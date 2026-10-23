@@ -1,0 +1,16 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="88" y1="26" x2="1094" y2="608" gradientUnits="userSpaceOnUse"><stop stop-color="#1646B5"/><stop offset="0.52" stop-color="#071B55"/><stop offset="1" stop-color="#030A20"/></linearGradient>
+    <linearGradient id="mark" x1="118" y1="128" x2="388" y2="416" gradientUnits="userSpaceOnUse"><stop stop-color="#1D57D5"/><stop offset="1" stop-color="#071B55"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" rx="36" fill="url(#bg)"/>
+  <circle cx="112" cy="74" r="230" stroke="white" stroke-opacity=".05" stroke-width="64"/>
+  <circle cx="1120" cy="590" r="310" stroke="white" stroke-opacity=".05" stroke-width="82"/>
+  <rect x="90" y="125" width="310" height="310" rx="88" fill="url(#mark)" stroke="white" stroke-opacity=".14" stroke-width="3"/>
+  <text x="245" y="326" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="126" font-weight="900" letter-spacing="-10">GC</text>
+  <circle cx="353" cy="171" r="18" fill="#FFD817"/>
+  <text x="472" y="259" fill="#FFD817" font-family="Arial, sans-serif" font-size="25" font-weight="800" letter-spacing="8">PLATAFORMA ELEITORAL</text>
+  <text x="468" y="329" fill="white" font-family="Arial, sans-serif" font-size="54" font-weight="900">Gerenciador</text>
+  <text x="468" y="391" fill="white" font-family="Arial, sans-serif" font-size="54" font-weight="900">de Campanha</text>
+  <text x="472" y="443" fill="white" fill-opacity=".6" font-family="Arial, sans-serif" font-size="23">Toda a operação eleitoral em um só lugar.</text>
+</svg>

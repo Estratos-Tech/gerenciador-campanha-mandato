@@ -1,0 +1,2165 @@
+{
+  "arq-648": {
+    "latitude": -15.830553017726,
+    "longitude": -48.01338394606,
+    "quality": "address",
+    "matchedAddress": "Avenida Parque Águas Claras, Taguatinga, Brasília, Distrito Federal, 71906",
+    "score": 93
+  },
+  "arq-3403": {
+    "latitude": -15.836354681516,
+    "longitude": -48.036458362773,
+    "quality": "address",
+    "matchedAddress": "Boulevard Águas Claras, Taguatinga, Brasília, Distrito Federal, 71900-100",
+    "score": 91.74
+  },
+  "arq-647": {
+    "latitude": -15.829901042741,
+    "longitude": -48.031582754043,
+    "quality": "approximate",
+    "matchedAddress": "Quadra 107, Taguatinga, Brasília, Distrito Federal, 71919-700",
+    "score": 85.8
+  },
+  "arq-555": {
+    "latitude": -15.7636726,
+    "longitude": -47.8775348,
+    "quality": "approximate",
+    "matchedAddress": "Asa Norte, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 82.68
+  },
+  "arq-550": {
+    "latitude": -15.7636726,
+    "longitude": -47.8775348,
+    "quality": "approximate",
+    "matchedAddress": "Asa Norte, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 82.56
+  },
+  "arq-549-capela-1": {
+    "latitude": -15.782566139812,
+    "longitude": -47.87056234005,
+    "quality": "approximate",
+    "matchedAddress": "Sgan, Plano Piloto de Brasília, Brasília, Distrito Federal, 70636",
+    "score": 84.93
+  },
+  "arq-549": {
+    "latitude": -15.782566139812,
+    "longitude": -47.87056234005,
+    "quality": "approximate",
+    "matchedAddress": "Sgan, Plano Piloto de Brasília, Brasília, Distrito Federal, 70636",
+    "score": 84.93
+  },
+  "arq-1823": {
+    "latitude": -15.774388711364,
+    "longitude": -47.892967821613,
+    "quality": "approximate",
+    "matchedAddress": "Sgan 905, Plano Piloto de Brasília, Brasília, Distrito Federal, 70790-050",
+    "score": 89.03
+  },
+  "arq-551": {
+    "latitude": -15.750773201835,
+    "longitude": -47.900345147428,
+    "quality": "approximate",
+    "matchedAddress": "Sgan 913, Plano Piloto de Brasília, Brasília, Distrito Federal, 70636",
+    "score": 87.55
+  },
+  "arq-548": {
+    "latitude": -15.77093576546,
+    "longitude": -47.897464931823,
+    "quality": "approximate",
+    "matchedAddress": "Sgan 908, Plano Piloto de Brasília, Brasília, Distrito Federal, 70636",
+    "score": 87.55
+  },
+  "arq-547-capela-1": {
+    "latitude": -15.745384097446,
+    "longitude": -47.901912842832,
+    "quality": "approximate",
+    "matchedAddress": "Sgan 915, Plano Piloto de Brasília, Brasília, Distrito Federal, 70636",
+    "score": 89.05
+  },
+  "arq-547": {
+    "latitude": -15.745384097446,
+    "longitude": -47.901912842832,
+    "quality": "approximate",
+    "matchedAddress": "Sgan 915, Plano Piloto de Brasília, Brasília, Distrito Federal, 70636",
+    "score": 89.05
+  },
+  "arq-554": {
+    "latitude": -15.77122647187,
+    "longitude": -47.872698165225,
+    "quality": "address",
+    "matchedAddress": "Sgan 604, Plano Piloto de Brasília, Brasília, Distrito Federal, 70840-040",
+    "score": 90.2
+  },
+  "arq-553": {
+    "latitude": -15.7636726,
+    "longitude": -47.8775348,
+    "quality": "approximate",
+    "matchedAddress": "Asa Norte, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 81.92
+  },
+  "arq-540": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-538-capela-1": {
+    "latitude": -15.80768,
+    "longitude": -47.9097,
+    "quality": "approximate",
+    "matchedAddress": "SGAS, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-538-capela-2": {
+    "latitude": -15.80768,
+    "longitude": -47.9097,
+    "quality": "approximate",
+    "matchedAddress": "SGAS, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-538": {
+    "latitude": -15.80768,
+    "longitude": -47.9097,
+    "quality": "approximate",
+    "matchedAddress": "SGAS, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-530-capela-1": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-530": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-539": {
+    "latitude": -15.795676633616,
+    "longitude": -47.8681218349,
+    "quality": "address",
+    "matchedAddress": "Esplanada dos Ministérios, Plano Piloto de Brasília, Brasília, Distrito Federal, 70636",
+    "score": 95.33
+  },
+  "arq-1833": {
+    "latitude": -15.812735602172,
+    "longitude": -47.914965100547,
+    "quality": "approximate",
+    "matchedAddress": "70390-100, Brasília, Distrito Federal",
+    "score": 84.5
+  },
+  "arq-532-capela-1": {
+    "latitude": -15.80768,
+    "longitude": -47.9097,
+    "quality": "approximate",
+    "matchedAddress": "SGAS, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-532": {
+    "latitude": -15.80768,
+    "longitude": -47.9097,
+    "quality": "approximate",
+    "matchedAddress": "SGAS, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-531": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 83.7
+  },
+  "arq-501": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 84.24
+  },
+  "arq-536": {
+    "latitude": -15.8253695191,
+    "longitude": -47.900317808567,
+    "quality": "approximate",
+    "matchedAddress": "70200-690, Brasília, Distrito Federal",
+    "score": 82.5
+  },
+  "arq-4513": {
+    "latitude": -15.806023,
+    "longitude": -47.908639,
+    "quality": "approximate",
+    "matchedAddress": "Cep",
+    "score": 87.23
+  },
+  "arq-537": {
+    "latitude": -15.80768,
+    "longitude": -47.9097,
+    "quality": "approximate",
+    "matchedAddress": "SGAS, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-488": {
+    "latitude": -15.812812495868,
+    "longitude": -47.915201428954,
+    "quality": "address",
+    "matchedAddress": "Sgas 911, Plano Piloto de Brasília, Brasília, Distrito Federal, 70390-110",
+    "score": 91.39
+  },
+  "arq-510": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 83.16
+  },
+  "arq-529": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 82.01
+  },
+  "arq-528": {
+    "latitude": -15.8301635,
+    "longitude": -47.9148153,
+    "quality": "approximate",
+    "matchedAddress": "Asa Sul, Plano Piloto de Brasília, Brasília, Distrito Federal",
+    "score": 80.36
+  },
+  "arq-636-capela-1": {
+    "latitude": -15.660792,
+    "longitude": -48.1951933,
+    "quality": "approximate",
+    "matchedAddress": "Vila São José",
+    "score": 80.68
+  },
+  "arq-636-capela-2": {
+    "latitude": -15.660792,
+    "longitude": -48.1951933,
+    "quality": "approximate",
+    "matchedAddress": "Vila São José",
+    "score": 80.68
+  },
+  "arq-636-capela-3": {
+    "latitude": -15.660792,
+    "longitude": -48.1951933,
+    "quality": "approximate",
+    "matchedAddress": "Vila São José",
+    "score": 80.68
+  },
+  "arq-636-capela-4": {
+    "latitude": -15.660792,
+    "longitude": -48.1951933,
+    "quality": "approximate",
+    "matchedAddress": "Vila São José",
+    "score": 80.68
+  },
+  "arq-636": {
+    "latitude": -15.660792,
+    "longitude": -48.1951933,
+    "quality": "approximate",
+    "matchedAddress": "Vila São José",
+    "score": 80.68
+  },
+  "arq-633": {
+    "latitude": -15.671895424811,
+    "longitude": -48.193956830418,
+    "quality": "approximate",
+    "matchedAddress": "Setor Norte Rua F, Quadra 12, Brazlândia, Brasília, Distrito Federal, 72710-126",
+    "score": 82.42
+  },
+  "arq-633-capela-aparecida-maria-torre": {
+    "latitude": -15.671895424811,
+    "longitude": -48.193956830418,
+    "quality": "approximate",
+    "matchedAddress": "Comunidade Maria da Torre, Brazlândia, Distrito Federal",
+    "score": 60
+  },
+  "arq-635": {
+    "latitude": -15.740534013948,
+    "longitude": -48.161736963392,
+    "quality": "approximate",
+    "matchedAddress": "Nucleo Rural Alexandre Gusmao 2, Brasília, Distrito Federal, 72773-010",
+    "score": 88.01
+  },
+  "arq-634": {
+    "latitude": -15.684549,
+    "longitude": -48.20224,
+    "quality": "approximate",
+    "matchedAddress": "São Sebastião",
+    "score": 85
+  },
+  "arq-558": {
+    "latitude": -15.851407,
+    "longitude": -47.951271,
+    "quality": "approximate",
+    "matchedAddress": "Candangolândia, Brasília, Distrito Federal",
+    "score": 85.07
+  },
+  "arq-595-capela-1": {
+    "latitude": -15.807000494472,
+    "longitude": -48.115478748509,
+    "quality": "address",
+    "matchedAddress": "Eqnn 5 7, Ceilândia, Brasília, Distrito Federal, 72225-540",
+    "score": 90.17
+  },
+  "arq-595": {
+    "latitude": -15.807000494472,
+    "longitude": -48.115478748509,
+    "quality": "address",
+    "matchedAddress": "Eqnn 5 7, Ceilândia, Brasília, Distrito Federal, 72225-540",
+    "score": 90.17
+  },
+  "arq-598-capela-1": {
+    "latitude": -15.785671241419,
+    "longitude": -48.138699173297,
+    "quality": "approximate",
+    "matchedAddress": "Condomínio Privê, Ceilândia, Brasília, Distrito Federal, 72215",
+    "score": 89.38
+  },
+  "arq-598-capela-2": {
+    "latitude": -15.785671241419,
+    "longitude": -48.138699173297,
+    "quality": "approximate",
+    "matchedAddress": "Condomínio Privê, Ceilândia, Brasília, Distrito Federal, 72215",
+    "score": 89.38
+  },
+  "arq-598": {
+    "latitude": -15.785671241419,
+    "longitude": -48.138699173297,
+    "quality": "approximate",
+    "matchedAddress": "Condomínio Privê, Ceilândia, Brasília, Distrito Federal, 72215",
+    "score": 89.38
+  },
+  "arq-587-capela-1": {
+    "latitude": -15.793308704451,
+    "longitude": -48.127330603278,
+    "quality": "approximate",
+    "matchedAddress": "EQNO 11 13 Bloco E, Ceilândia, Brasília, Distrito Federal, 72255-515",
+    "score": 83.95
+  },
+  "arq-587": {
+    "latitude": -15.793308704451,
+    "longitude": -48.127330603278,
+    "quality": "approximate",
+    "matchedAddress": "EQNO 11 13 Bloco E, Ceilândia, Brasília, Distrito Federal, 72255-515",
+    "score": 83.95
+  },
+  "arq-602-capela-1": {
+    "latitude": -15.850501061718,
+    "longitude": -48.11977686187,
+    "quality": "approximate",
+    "matchedAddress": "EQNP 32-36-6, Ceilândia, Brasília, Distrito Federal, 72236-204",
+    "score": 78.24
+  },
+  "arq-602": {
+    "latitude": -15.850501061718,
+    "longitude": -48.11977686187,
+    "quality": "approximate",
+    "matchedAddress": "EQNP 32-36-6, Ceilândia, Brasília, Distrito Federal, 72236-204",
+    "score": 78.24
+  },
+  "arq-589-capela-1": {
+    "latitude": -15.803514869327,
+    "longitude": -48.104512319663,
+    "quality": "approximate",
+    "matchedAddress": "QNM 30, Taguatinga, Brasília, Distrito Federal, 72210-300",
+    "score": 88.34
+  },
+  "arq-589": {
+    "latitude": -15.803514869327,
+    "longitude": -48.104512319663,
+    "quality": "approximate",
+    "matchedAddress": "QNM 30, Taguatinga, Brasília, Distrito Federal, 72210-300",
+    "score": 88.34
+  },
+  "arq-588-capela-1": {
+    "latitude": -15.818706765221,
+    "longitude": -48.109301369688,
+    "quality": "address",
+    "matchedAddress": "QNN 1, Ceilândia, Brasília, Distrito Federal, 72225-010",
+    "score": 90.31
+  },
+  "arq-588": {
+    "latitude": -15.818706765221,
+    "longitude": -48.109301369688,
+    "quality": "address",
+    "matchedAddress": "QNN 1, Ceilândia, Brasília, Distrito Federal, 72225-010",
+    "score": 90.31
+  },
+  "arq-592-capela-1": {
+    "latitude": -15.804943763308,
+    "longitude": -48.148636355922,
+    "quality": "address",
+    "matchedAddress": "QNQ 5, Ceilândia, Brasília, Distrito Federal, 72270-519",
+    "score": 91.04
+  },
+  "arq-592-capela-2": {
+    "latitude": -15.804943763308,
+    "longitude": -48.148636355922,
+    "quality": "address",
+    "matchedAddress": "QNQ 5, Ceilândia, Brasília, Distrito Federal, 72270-519",
+    "score": 91.04
+  },
+  "arq-592-capela-3": {
+    "latitude": -15.804943763308,
+    "longitude": -48.148636355922,
+    "quality": "address",
+    "matchedAddress": "QNQ 5, Ceilândia, Brasília, Distrito Federal, 72270-519",
+    "score": 91.04
+  },
+  "arq-592": {
+    "latitude": -15.804943763308,
+    "longitude": -48.148636355922,
+    "quality": "address",
+    "matchedAddress": "QNQ 5, Ceilândia, Brasília, Distrito Federal, 72270-519",
+    "score": 91.04
+  },
+  "arq-603": {
+    "latitude": -15.843137561271,
+    "longitude": -48.128829485797,
+    "quality": "approximate",
+    "matchedAddress": "EQNP 24 28 Bloco A, Ceilândia, Brasília, Distrito Federal, 72235-521",
+    "score": 81.39
+  },
+  "arq-597-capela-1": {
+    "latitude": -15.833375849477,
+    "longitude": -48.114288372557,
+    "quality": "approximate",
+    "matchedAddress": "QNN 30, Ceilândia, Brasília, Distrito Federal, 72220-300",
+    "score": 89.02
+  },
+  "arq-597-capela-2": {
+    "latitude": -15.833375849477,
+    "longitude": -48.114288372557,
+    "quality": "approximate",
+    "matchedAddress": "QNN 30, Ceilândia, Brasília, Distrito Federal, 72220-300",
+    "score": 89.02
+  },
+  "arq-597": {
+    "latitude": -15.833375849477,
+    "longitude": -48.114288372557,
+    "quality": "approximate",
+    "matchedAddress": "QNN 30, Ceilândia, Brasília, Distrito Federal, 72220-300",
+    "score": 89.02
+  },
+  "arq-601": {
+    "latitude": -15.82492800235,
+    "longitude": -48.100413031923,
+    "quality": "approximate",
+    "matchedAddress": "Eqnm 3 5, Ceilândia, Brasília, Distrito Federal, 72215-530",
+    "score": 89.63
+  },
+  "arq-600": {
+    "latitude": -15.809508401812,
+    "longitude": -48.120505753029,
+    "quality": "address",
+    "matchedAddress": "Eqnn 21 23, Ceilândia, Brasília, Distrito Federal, 72225-580",
+    "score": 95.47
+  },
+  "arq-599": {
+    "latitude": -15.798396994732,
+    "longitude": -48.136414521437,
+    "quality": "approximate",
+    "matchedAddress": "Qno 18 Conjunto A, Ceilândia, Brasília, Distrito Federal, 72260-889",
+    "score": 89.63
+  },
+  "arq-594-capela-1": {
+    "latitude": -15.836648948932,
+    "longitude": -48.098653548505,
+    "quality": "approximate",
+    "matchedAddress": "Eqnm 7 9, Ceilândia, Brasília, Distrito Federal, 72215-550",
+    "score": 89.63
+  },
+  "arq-594": {
+    "latitude": -15.836648948932,
+    "longitude": -48.098653548505,
+    "quality": "approximate",
+    "matchedAddress": "Eqnm 7 9, Ceilândia, Brasília, Distrito Federal, 72215-550",
+    "score": 89.63
+  },
+  "arq-596": {
+    "latitude": -15.842932498009,
+    "longitude": -48.109213275886,
+    "quality": "approximate",
+    "matchedAddress": "EQNP 14 18 Bloco E, Ceilândia, Brasília, Distrito Federal, 72231-545",
+    "score": 82.26
+  },
+  "arq-586": {
+    "latitude": -15.8217589,
+    "longitude": -48.1134824,
+    "quality": "approximate",
+    "matchedAddress": "Ceilândia, Brasília, Distrito Federal",
+    "score": 75.77
+  },
+  "arq-593": {
+    "latitude": -15.8217589,
+    "longitude": -48.1134824,
+    "quality": "approximate",
+    "matchedAddress": "Ceilândia, Brasília, Distrito Federal",
+    "score": 80.97
+  },
+  "arq-590": {
+    "latitude": -15.841068261982,
+    "longitude": -48.115600685759,
+    "quality": "approximate",
+    "matchedAddress": "EQNP 12 16 Bloco E, Ceilândia, Brasília, Distrito Federal, 72231-525",
+    "score": 81.8
+  },
+  "arq-534": {
+    "latitude": -15.78551,
+    "longitude": -47.93383,
+    "quality": "approximate",
+    "matchedAddress": "Cruzeiro Velho, Distrito Federal",
+    "score": 84.8
+  },
+  "arq-1067": {
+    "latitude": -15.800900043521,
+    "longitude": -47.939279983457,
+    "quality": "approximate",
+    "matchedAddress": "Shces Quadra 801, Cruzeiro, Brasília, Distrito Federal, 70655-810",
+    "score": 89.88
+  },
+  "arq-4531-capela-4": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-4531-capela-2": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-4531-capela-1": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-4531-capela-3": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-4531": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-604-capela-1": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 81.18
+  },
+  "arq-604-capela-2": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 81.18
+  },
+  "arq-604": {
+    "latitude": -16.0164772,
+    "longitude": -48.061719,
+    "quality": "approximate",
+    "matchedAddress": "Gama, Brasília, Distrito Federal",
+    "score": 81.18
+  },
+  "arq-606-capela-2": {
+    "latitude": -16.031149324671,
+    "longitude": -48.060496495176,
+    "quality": "approximate",
+    "matchedAddress": "Setor Sul, Gama, Brasília, Distrito Federal, 72405-050",
+    "score": 88.1
+  },
+  "arq-606": {
+    "latitude": -16.031149324671,
+    "longitude": -48.060496495176,
+    "quality": "approximate",
+    "matchedAddress": "Setor Sul, Gama, Brasília, Distrito Federal, 72405-050",
+    "score": 88.1
+  },
+  "arq-606-capela-1": {
+    "latitude": -16.031149324671,
+    "longitude": -48.060496495176,
+    "quality": "approximate",
+    "matchedAddress": "Setor Sul, Gama, Brasília, Distrito Federal, 72405-050",
+    "score": 88.1
+  },
+  "arq-609-capela-1": {
+    "latitude": -16.013330300448,
+    "longitude": -48.060615759615,
+    "quality": "approximate",
+    "matchedAddress": "Setor Central, Gama, Brasília, Distrito Federal, 72405",
+    "score": 88.98
+  },
+  "arq-609": {
+    "latitude": -16.013330300448,
+    "longitude": -48.060615759615,
+    "quality": "approximate",
+    "matchedAddress": "Setor Central, Gama, Brasília, Distrito Federal, 72405",
+    "score": 88.98
+  },
+  "arq-4528-capela-1": {
+    "latitude": -16.003085205325,
+    "longitude": -48.075859656162,
+    "quality": "address",
+    "matchedAddress": "Setor Oeste 72, Gama, Brasília, Distrito Federal, 72425-080",
+    "score": 94.07
+  },
+  "arq-4528": {
+    "latitude": -16.003085205325,
+    "longitude": -48.075859656162,
+    "quality": "address",
+    "matchedAddress": "Setor Oeste 72, Gama, Brasília, Distrito Federal, 72425-080",
+    "score": 94.07
+  },
+  "arq-605-capela-2": {
+    "latitude": -16.017338032084,
+    "longitude": -48.054283322258,
+    "quality": "approximate",
+    "matchedAddress": "Setor Leste, Gama, Brasília, Distrito Federal, 72405-165",
+    "score": 84.76
+  },
+  "arq-605-capela-3": {
+    "latitude": -16.017338032084,
+    "longitude": -48.054283322258,
+    "quality": "approximate",
+    "matchedAddress": "Setor Leste, Gama, Brasília, Distrito Federal, 72405-165",
+    "score": 84.76
+  },
+  "arq-605": {
+    "latitude": -16.017338032084,
+    "longitude": -48.054283322258,
+    "quality": "approximate",
+    "matchedAddress": "Setor Leste, Gama, Brasília, Distrito Federal, 72405-165",
+    "score": 84.76
+  },
+  "arq-605-capela-1": {
+    "latitude": -16.017338032084,
+    "longitude": -48.054283322258,
+    "quality": "approximate",
+    "matchedAddress": "Setor Leste, Gama, Brasília, Distrito Federal, 72405-165",
+    "score": 84.76
+  },
+  "arq-611-capela-1": {
+    "latitude": -16.018524757129,
+    "longitude": -48.073516300914,
+    "quality": "approximate",
+    "matchedAddress": "Setor Oeste, Gama, Brasília, Distrito Federal, 72405-250",
+    "score": 88.56
+  },
+  "arq-611-capela-3": {
+    "latitude": -16.018524757129,
+    "longitude": -48.073516300914,
+    "quality": "approximate",
+    "matchedAddress": "Setor Oeste, Gama, Brasília, Distrito Federal, 72405-250",
+    "score": 88.56
+  },
+  "arq-611-capela-2": {
+    "latitude": -16.018524757129,
+    "longitude": -48.073516300914,
+    "quality": "approximate",
+    "matchedAddress": "Setor Oeste, Gama, Brasília, Distrito Federal, 72405-250",
+    "score": 88.56
+  },
+  "arq-611": {
+    "latitude": -16.018524757129,
+    "longitude": -48.073516300914,
+    "quality": "approximate",
+    "matchedAddress": "Setor Oeste, Gama, Brasília, Distrito Federal, 72405-250",
+    "score": 88.56
+  },
+  "arq-608": {
+    "latitude": -16.031149324671,
+    "longitude": -48.060496495176,
+    "quality": "approximate",
+    "matchedAddress": "Setor Sul, Gama, Brasília, Distrito Federal, 72405-050",
+    "score": 89.57
+  },
+  "arq-607": {
+    "latitude": -16.017338032084,
+    "longitude": -48.054283322258,
+    "quality": "address",
+    "matchedAddress": "Setor Leste, Gama, Brasília, Distrito Federal, 72405-165",
+    "score": 90
+  },
+  "arq-607-capela-1": {
+    "latitude": -16.017338032084,
+    "longitude": -48.054283322258,
+    "quality": "address",
+    "matchedAddress": "Setor Leste, Gama, Brasília, Distrito Federal, 72405-165",
+    "score": 90
+  },
+  "arq-565-capela-1": {
+    "latitude": -15.846859071328,
+    "longitude": -47.965341575395,
+    "quality": "approximate",
+    "matchedAddress": "Guará, Brasília, Distrito Federal, 71020",
+    "score": 80.25
+  },
+  "arq-565": {
+    "latitude": -15.846859071328,
+    "longitude": -47.965341575395,
+    "quality": "approximate",
+    "matchedAddress": "Guará, Brasília, Distrito Federal, 71020",
+    "score": 80.25
+  },
+  "arq-7662": {
+    "latitude": -15.826649135237,
+    "longitude": -47.960332783426,
+    "quality": "address",
+    "matchedAddress": "SGCV, Guará, Brasília, Distrito Federal, 71215-100",
+    "score": 90.56
+  },
+  "arq-561": {
+    "latitude": -15.814582312123,
+    "longitude": -47.97859607904,
+    "quality": "approximate",
+    "matchedAddress": "Qe 7, Guará, Brasília, Distrito Federal, 71020-007",
+    "score": 88.86
+  },
+  "arq-564-capela-1": {
+    "latitude": -15.83751,
+    "longitude": -47.97765,
+    "quality": "approximate",
+    "matchedAddress": "Guará II, Distrito Federal",
+    "score": 82.99
+  },
+  "arq-564": {
+    "latitude": -15.83751,
+    "longitude": -47.97765,
+    "quality": "approximate",
+    "matchedAddress": "Guará II, Distrito Federal",
+    "score": 82.99
+  },
+  "arq-563-capela-1": {
+    "latitude": -15.832939718772,
+    "longitude": -47.976340329264,
+    "quality": "approximate",
+    "matchedAddress": "71050-155, Brasília, Distrito Federal",
+    "score": 89.52
+  },
+  "arq-563": {
+    "latitude": -15.832939718772,
+    "longitude": -47.976340329264,
+    "quality": "approximate",
+    "matchedAddress": "71050-155, Brasília, Distrito Federal",
+    "score": 89.52
+  },
+  "arq-562": {
+    "latitude": -15.849698993968,
+    "longitude": -47.965617123777,
+    "quality": "approximate",
+    "matchedAddress": "QE 42, Guará, Brasília, Distrito Federal, 71070-420",
+    "score": 86.43
+  },
+  "arq-637-capela-4": {
+    "latitude": -15.74937,
+    "longitude": -47.7686,
+    "quality": "approximate",
+    "matchedAddress": "Itapoã, Distrito Federal",
+    "score": 82.04
+  },
+  "arq-637-capela-2": {
+    "latitude": -15.74937,
+    "longitude": -47.7686,
+    "quality": "approximate",
+    "matchedAddress": "Itapoã, Distrito Federal",
+    "score": 82.04
+  },
+  "arq-637-capela-1": {
+    "latitude": -15.74937,
+    "longitude": -47.7686,
+    "quality": "approximate",
+    "matchedAddress": "Itapoã, Distrito Federal",
+    "score": 82.04
+  },
+  "arq-637-capela-3": {
+    "latitude": -15.74937,
+    "longitude": -47.7686,
+    "quality": "approximate",
+    "matchedAddress": "Itapoã, Distrito Federal",
+    "score": 82.04
+  },
+  "arq-637": {
+    "latitude": -15.74937,
+    "longitude": -47.7686,
+    "quality": "approximate",
+    "matchedAddress": "Itapoã, Distrito Federal",
+    "score": 82.04
+  },
+  "arq-1793": {
+    "latitude": -15.726154026476,
+    "longitude": -47.751964225818,
+    "quality": "address",
+    "matchedAddress": "Condomínio Mansões Entre Lagos 1, Sobradinho, Brasília, Distrito Federal, 73015",
+    "score": 90.74
+  },
+  "arq-1793-capela-1": {
+    "latitude": -15.726154026476,
+    "longitude": -47.751964225818,
+    "quality": "address",
+    "matchedAddress": "Condomínio Mansões Entre Lagos 1, Sobradinho, Brasília, Distrito Federal, 73015",
+    "score": 90.74
+  },
+  "arq-1793-capela-2": {
+    "latitude": -15.726154026476,
+    "longitude": -47.751964225818,
+    "quality": "address",
+    "matchedAddress": "Condomínio Mansões Entre Lagos 1, Sobradinho, Brasília, Distrito Federal, 73015",
+    "score": 90.74
+  },
+  "arq-638-capela-1": {
+    "latitude": -15.879728939706,
+    "longitude": -47.816609977837,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Dom Bosco, São Sebastião, Brasília, Distrito Federal, 71686-301",
+    "score": 84.94
+  },
+  "arq-638": {
+    "latitude": -15.879728939706,
+    "longitude": -47.816609977837,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Dom Bosco, São Sebastião, Brasília, Distrito Federal, 71686-301",
+    "score": 84.94
+  },
+  "arq-639": {
+    "latitude": -15.844764715859,
+    "longitude": -47.808590253009,
+    "quality": "approximate",
+    "matchedAddress": "Condomínio Solar de Brasília Quadra III, São Sebastião, Brasília, Distrito Federal, 71691",
+    "score": 80.73
+  },
+  "arq-1623": {
+    "latitude": -15.892052466608,
+    "longitude": -47.806247951985,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Mangueiral, São Sebastião, Brasília, Distrito Federal, 71691",
+    "score": 86.15
+  },
+  "arq-4438-capela-1": {
+    "latitude": -15.718612,
+    "longitude": -47.8628792,
+    "quality": "approximate",
+    "matchedAddress": "Lago Norte, Brasília, Distrito Federal",
+    "score": 79.48
+  },
+  "arq-4438-capela-3": {
+    "latitude": -15.718612,
+    "longitude": -47.8628792,
+    "quality": "approximate",
+    "matchedAddress": "Lago Norte, Brasília, Distrito Federal",
+    "score": 79.48
+  },
+  "arq-4438-capela-4": {
+    "latitude": -15.718612,
+    "longitude": -47.8628792,
+    "quality": "approximate",
+    "matchedAddress": "Lago Norte, Brasília, Distrito Federal",
+    "score": 79.48
+  },
+  "arq-4438-capela-2": {
+    "latitude": -15.718612,
+    "longitude": -47.8628792,
+    "quality": "approximate",
+    "matchedAddress": "Lago Norte, Brasília, Distrito Federal",
+    "score": 79.48
+  },
+  "arq-4438": {
+    "latitude": -15.718612,
+    "longitude": -47.8628792,
+    "quality": "approximate",
+    "matchedAddress": "Lago Norte, Brasília, Distrito Federal",
+    "score": 79.48
+  },
+  "arq-1817": {
+    "latitude": -15.725128583936,
+    "longitude": -47.871588802255,
+    "quality": "address",
+    "matchedAddress": "Shin Qi 3, Lago Norte, Brasília, Distrito Federal, 71505-200",
+    "score": 91.25
+  },
+  "arq-640-capela-1": {
+    "latitude": -15.827204467683,
+    "longitude": -47.81869274216,
+    "quality": "address",
+    "matchedAddress": "Shis Qi 26, Lago Sul, Brasília, Distrito Federal, 71670-000",
+    "score": 90.71
+  },
+  "arq-640": {
+    "latitude": -15.827204467683,
+    "longitude": -47.81869274216,
+    "quality": "address",
+    "matchedAddress": "Shis Qi 26, Lago Sul, Brasília, Distrito Federal, 71670-000",
+    "score": 90.71
+  },
+  "arq-542-capela-1": {
+    "latitude": -15.8413299,
+    "longitude": -47.8702379,
+    "quality": "approximate",
+    "matchedAddress": "Lago Sul, Brasília, Distrito Federal",
+    "score": 81.18
+  },
+  "arq-542": {
+    "latitude": -15.8413299,
+    "longitude": -47.8702379,
+    "quality": "approximate",
+    "matchedAddress": "Lago Sul, Brasília, Distrito Federal",
+    "score": 81.18
+  },
+  "arq-543": {
+    "latitude": -15.858671889109,
+    "longitude": -47.923428643459,
+    "quality": "address",
+    "matchedAddress": "Shis Qi 1 Conjunto 1, Lago Sul, Brasília, Distrito Federal, 70311-000",
+    "score": 93.08
+  },
+  "arq-566-capela-1": {
+    "latitude": -15.8707,
+    "longitude": -47.96892,
+    "quality": "approximate",
+    "matchedAddress": "Núcleo Bandeirante, Brasília, Distrito Federal",
+    "score": 81.86
+  },
+  "arq-566-capela-2": {
+    "latitude": -15.8707,
+    "longitude": -47.96892,
+    "quality": "approximate",
+    "matchedAddress": "Núcleo Bandeirante, Brasília, Distrito Federal",
+    "score": 81.86
+  },
+  "arq-566-capela-3": {
+    "latitude": -15.8707,
+    "longitude": -47.96892,
+    "quality": "approximate",
+    "matchedAddress": "Núcleo Bandeirante, Brasília, Distrito Federal",
+    "score": 81.86
+  },
+  "arq-566": {
+    "latitude": -15.8707,
+    "longitude": -47.96892,
+    "quality": "approximate",
+    "matchedAddress": "Núcleo Bandeirante, Brasília, Distrito Federal",
+    "score": 81.86
+  },
+  "arq-641-capela-2": {
+    "latitude": -15.94868,
+    "longitude": -47.79339,
+    "quality": "approximate",
+    "matchedAddress": "Nova Betânia, Distrito Federal",
+    "score": 72.75
+  },
+  "arq-641-capela-3": {
+    "latitude": -15.94868,
+    "longitude": -47.79339,
+    "quality": "approximate",
+    "matchedAddress": "Nova Betânia, Distrito Federal",
+    "score": 72.75
+  },
+  "arq-641-capela-1": {
+    "latitude": -15.94868,
+    "longitude": -47.79339,
+    "quality": "approximate",
+    "matchedAddress": "Nova Betânia, Distrito Federal",
+    "score": 72.75
+  },
+  "arq-641": {
+    "latitude": -15.94868,
+    "longitude": -47.79339,
+    "quality": "approximate",
+    "matchedAddress": "Nova Betânia, Distrito Federal",
+    "score": 72.75
+  },
+  "arq-642-capela-3": {
+    "latitude": -15.7811415,
+    "longitude": -47.794945,
+    "quality": "approximate",
+    "matchedAddress": "Paranoá, Brasília, Distrito Federal",
+    "score": 80.72
+  },
+  "arq-642-capela-2": {
+    "latitude": -15.7811415,
+    "longitude": -47.794945,
+    "quality": "approximate",
+    "matchedAddress": "Paranoá, Brasília, Distrito Federal",
+    "score": 80.72
+  },
+  "arq-642": {
+    "latitude": -15.7811415,
+    "longitude": -47.794945,
+    "quality": "approximate",
+    "matchedAddress": "Paranoá, Brasília, Distrito Federal",
+    "score": 80.72
+  },
+  "arq-642-capela-1": {
+    "latitude": -15.7811415,
+    "longitude": -47.794945,
+    "quality": "approximate",
+    "matchedAddress": "Paranoá, Brasília, Distrito Federal",
+    "score": 80.72
+  },
+  "arq-6317": {
+    "latitude": -15.761201836394,
+    "longitude": -47.791709324318,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Parque Tamanduá, Paranoá, Brasília, Distrito Federal, 71571",
+    "score": 80.18
+  },
+  "arq-6317-capela-1": {
+    "latitude": -15.761201836394,
+    "longitude": -47.791709324318,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Parque Tamanduá, Paranoá, Brasília, Distrito Federal, 71571",
+    "score": 80.18
+  },
+  "arq-6317-capela-2": {
+    "latitude": -15.761201836394,
+    "longitude": -47.791709324318,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Parque Tamanduá, Paranoá, Brasília, Distrito Federal, 71571",
+    "score": 80.18
+  },
+  "arq-675-capela-2": {
+    "latitude": -15.67491898827,
+    "longitude": -47.656757443903,
+    "quality": "address",
+    "matchedAddress": "Vale do Amanhecer, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 90.56
+  },
+  "arq-675-capela-4": {
+    "latitude": -15.67491898827,
+    "longitude": -47.656757443903,
+    "quality": "address",
+    "matchedAddress": "Vale do Amanhecer, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 90.56
+  },
+  "arq-675-capela-3": {
+    "latitude": -15.67491898827,
+    "longitude": -47.656757443903,
+    "quality": "address",
+    "matchedAddress": "Vale do Amanhecer, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 90.56
+  },
+  "arq-675-capela-5": {
+    "latitude": -15.67491898827,
+    "longitude": -47.656757443903,
+    "quality": "address",
+    "matchedAddress": "Vale do Amanhecer, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 90.56
+  },
+  "arq-675-capela-1": {
+    "latitude": -15.67491898827,
+    "longitude": -47.656757443903,
+    "quality": "address",
+    "matchedAddress": "Vale do Amanhecer, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 90.56
+  },
+  "arq-675-capela-6": {
+    "latitude": -15.67491898827,
+    "longitude": -47.656757443903,
+    "quality": "address",
+    "matchedAddress": "Vale do Amanhecer, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 90.56
+  },
+  "arq-675": {
+    "latitude": -15.67491898827,
+    "longitude": -47.656757443903,
+    "quality": "address",
+    "matchedAddress": "Vale do Amanhecer, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 90.56
+  },
+  "arq-4461-capela-3": {
+    "latitude": -15.617673817268,
+    "longitude": -47.685587851693,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Módulo 2 3, Planaltina, Brasília, Distrito Federal, 73380-300",
+    "score": 85.59
+  },
+  "arq-4461-capela-1": {
+    "latitude": -15.617673817268,
+    "longitude": -47.685587851693,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Módulo 2 3, Planaltina, Brasília, Distrito Federal, 73380-300",
+    "score": 85.59
+  },
+  "arq-4461-capela-2": {
+    "latitude": -15.617673817268,
+    "longitude": -47.685587851693,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Módulo 2 3, Planaltina, Brasília, Distrito Federal, 73380-300",
+    "score": 85.59
+  },
+  "arq-4461-capela-4": {
+    "latitude": -15.617673817268,
+    "longitude": -47.685587851693,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Módulo 2 3, Planaltina, Brasília, Distrito Federal, 73380-300",
+    "score": 85.59
+  },
+  "arq-4461": {
+    "latitude": -15.617673817268,
+    "longitude": -47.685587851693,
+    "quality": "approximate",
+    "matchedAddress": "Estrada Módulo 2 3, Planaltina, Brasília, Distrito Federal, 73380-300",
+    "score": 85.59
+  },
+  "arq-4455-capela-4": {
+    "latitude": -15.604244016858,
+    "longitude": -47.655302960265,
+    "quality": "approximate",
+    "matchedAddress": "Edf Setor Residencial Oeste Vila Ns De Fatima Q G Cj G3 2, Brasília, Distrito Federal, 73340-773",
+    "score": 81.38
+  },
+  "arq-4455-capela-2": {
+    "latitude": -15.604244016858,
+    "longitude": -47.655302960265,
+    "quality": "approximate",
+    "matchedAddress": "Edf Setor Residencial Oeste Vila Ns De Fatima Q G Cj G3 2, Brasília, Distrito Federal, 73340-773",
+    "score": 81.38
+  },
+  "arq-4455-capela-3": {
+    "latitude": -15.604244016858,
+    "longitude": -47.655302960265,
+    "quality": "approximate",
+    "matchedAddress": "Edf Setor Residencial Oeste Vila Ns De Fatima Q G Cj G3 2, Brasília, Distrito Federal, 73340-773",
+    "score": 81.38
+  },
+  "arq-4455-capela-5": {
+    "latitude": -15.604244016858,
+    "longitude": -47.655302960265,
+    "quality": "approximate",
+    "matchedAddress": "Edf Setor Residencial Oeste Vila Ns De Fatima Q G Cj G3 2, Brasília, Distrito Federal, 73340-773",
+    "score": 81.38
+  },
+  "arq-4455-capela-1": {
+    "latitude": -15.604244016858,
+    "longitude": -47.655302960265,
+    "quality": "approximate",
+    "matchedAddress": "Edf Setor Residencial Oeste Vila Ns De Fatima Q G Cj G3 2, Brasília, Distrito Federal, 73340-773",
+    "score": 81.38
+  },
+  "arq-4455": {
+    "latitude": -15.604244016858,
+    "longitude": -47.655302960265,
+    "quality": "approximate",
+    "matchedAddress": "Edf Setor Residencial Oeste Vila Ns De Fatima Q G Cj G3 2, Brasília, Distrito Federal, 73340-773",
+    "score": 81.38
+  },
+  "arq-671-capela-1": {
+    "latitude": -15.605554844691,
+    "longitude": -47.670158677265,
+    "quality": "approximate",
+    "matchedAddress": "Estância Planaltina, Planaltina, Brasília, Distrito Federal, 73380-050",
+    "score": 88.82
+  },
+  "arq-671": {
+    "latitude": -15.605554844691,
+    "longitude": -47.670158677265,
+    "quality": "approximate",
+    "matchedAddress": "Estância Planaltina, Planaltina, Brasília, Distrito Federal, 73380-050",
+    "score": 88.82
+  },
+  "arq-673-capela-1": {
+    "latitude": -15.621383903815,
+    "longitude": -47.658149462516,
+    "quality": "approximate",
+    "matchedAddress": "Praça PE Antônio, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 87.38
+  },
+  "arq-673": {
+    "latitude": -15.621383903815,
+    "longitude": -47.658149462516,
+    "quality": "approximate",
+    "matchedAddress": "Praça PE Antônio, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 87.38
+  },
+  "arq-674-capela-1": {
+    "latitude": -15.61791,
+    "longitude": -47.64874,
+    "quality": "approximate",
+    "matchedAddress": "Planaltina, Brasília, Federal District",
+    "score": 72.75
+  },
+  "arq-674": {
+    "latitude": -15.61791,
+    "longitude": -47.64874,
+    "quality": "approximate",
+    "matchedAddress": "Planaltina, Brasília, Federal District",
+    "score": 72.75
+  },
+  "arq-676-capela-1": {
+    "latitude": -15.636061839094,
+    "longitude": -47.669577010631,
+    "quality": "address",
+    "matchedAddress": "Conjunto F 3, Planaltina, Brasília, Distrito Federal, 73375-555",
+    "score": 92.35
+  },
+  "arq-676": {
+    "latitude": -15.636061839094,
+    "longitude": -47.669577010631,
+    "quality": "address",
+    "matchedAddress": "Conjunto F 3, Planaltina, Brasília, Distrito Federal, 73375-555",
+    "score": 92.35
+  },
+  "arq-670": {
+    "latitude": -15.610186618571,
+    "longitude": -47.645649564287,
+    "quality": "approximate",
+    "matchedAddress": "Vila Buritis II, Planaltina, Brasília, Distrito Federal, 73391",
+    "score": 81.43
+  },
+  "arq-672": {
+    "latitude": -15.627508431041,
+    "longitude": -47.653938642309,
+    "quality": "approximate",
+    "matchedAddress": "V. Vicentina, Planaltina, Brasília, Distrito Federal, 73320-140",
+    "score": 77.01
+  },
+  "arq-663-capela-1": {
+    "latitude": -15.9150117,
+    "longitude": -48.0580108,
+    "quality": "approximate",
+    "matchedAddress": "Recanto das Emas, Brasília, Distrito Federal",
+    "score": 76.49
+  },
+  "arq-663": {
+    "latitude": -15.9150117,
+    "longitude": -48.0580108,
+    "quality": "approximate",
+    "matchedAddress": "Recanto das Emas, Brasília, Distrito Federal",
+    "score": 76.49
+  },
+  "arq-660-capela-1": {
+    "latitude": -15.909456031963,
+    "longitude": -48.088979857846,
+    "quality": "address",
+    "matchedAddress": "Avenida Recanto das Emas, Recanto das Emas, Brasília, Distrito Federal, 72610",
+    "score": 92.61
+  },
+  "arq-660-capela-2": {
+    "latitude": -15.909456031963,
+    "longitude": -48.088979857846,
+    "quality": "address",
+    "matchedAddress": "Avenida Recanto das Emas, Recanto das Emas, Brasília, Distrito Federal, 72610",
+    "score": 92.61
+  },
+  "arq-660": {
+    "latitude": -15.909456031963,
+    "longitude": -48.088979857846,
+    "quality": "address",
+    "matchedAddress": "Avenida Recanto das Emas, Recanto das Emas, Brasília, Distrito Federal, 72610",
+    "score": 92.61
+  },
+  "arq-661-capela-1": {
+    "latitude": -15.908133337556,
+    "longitude": -48.058905268464,
+    "quality": "address",
+    "matchedAddress": "Avenida Buritis, Recanto das Emas, Brasília, Distrito Federal, 72426-095",
+    "score": 96.72
+  },
+  "arq-661": {
+    "latitude": -15.908133337556,
+    "longitude": -48.058905268464,
+    "quality": "address",
+    "matchedAddress": "Avenida Buritis, Recanto das Emas, Brasília, Distrito Federal, 72426-095",
+    "score": 96.72
+  },
+  "arq-662-capela-1": {
+    "latitude": -15.902082531036,
+    "longitude": -48.057392870213,
+    "quality": "address",
+    "matchedAddress": "Quadra 201, Recanto das Emas, Brasília, Distrito Federal, 72610",
+    "score": 91.25
+  },
+  "arq-662": {
+    "latitude": -15.902082531036,
+    "longitude": -48.057392870213,
+    "quality": "address",
+    "matchedAddress": "Quadra 201, Recanto das Emas, Brasília, Distrito Federal, 72610",
+    "score": 91.25
+  },
+  "arq-1812-capela-2": {
+    "latitude": -15.924521063419,
+    "longitude": -48.103640148464,
+    "quality": "address",
+    "matchedAddress": "Quadra 309, Recanto das Emas, Brasília, Distrito Federal, 71593-195",
+    "score": 97.21
+  },
+  "arq-1812": {
+    "latitude": -15.924521063419,
+    "longitude": -48.103640148464,
+    "quality": "address",
+    "matchedAddress": "Quadra 309, Recanto das Emas, Brasília, Distrito Federal, 71593-195",
+    "score": 97.21
+  },
+  "arq-1812-capela-1": {
+    "latitude": -15.924521063419,
+    "longitude": -48.103640148464,
+    "quality": "address",
+    "matchedAddress": "Quadra 309, Recanto das Emas, Brasília, Distrito Federal, 71593-195",
+    "score": 97.21
+  },
+  "arq-632": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 82.25
+  },
+  "arq-629-capela-1": {
+    "latitude": -15.859996005089,
+    "longitude": -48.083577447516,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 406 Conjunto A, Samambaia, Brasília, Distrito Federal, 72318-561",
+    "score": 84.11
+  },
+  "arq-629": {
+    "latitude": -15.859996005089,
+    "longitude": -48.083577447516,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 406 Conjunto A, Samambaia, Brasília, Distrito Federal, 72318-561",
+    "score": 84.11
+  },
+  "arq-628-capela-1": {
+    "latitude": -15.895389764458,
+    "longitude": -48.141388443831,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 431 Conjunto B, Samambaia, Brasília, Distrito Federal, 72329-552",
+    "score": 79.57
+  },
+  "arq-628-capela-2": {
+    "latitude": -15.895389764458,
+    "longitude": -48.141388443831,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 431 Conjunto B, Samambaia, Brasília, Distrito Federal, 72329-552",
+    "score": 79.57
+  },
+  "arq-628": {
+    "latitude": -15.895389764458,
+    "longitude": -48.141388443831,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 431 Conjunto B, Samambaia, Brasília, Distrito Federal, 72329-552",
+    "score": 79.57
+  },
+  "arq-631": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 82.69
+  },
+  "arq-626-capela-1": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 81.4
+  },
+  "arq-626-capela-3": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 81.4
+  },
+  "arq-626-capela-2": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 81.4
+  },
+  "arq-626": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 81.4
+  },
+  "arq-624-capela-3": {
+    "latitude": -15.880699949749,
+    "longitude": -48.08044901494,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 304 Conjunto 5, Samambaia, Brasília, Distrito Federal, 72306",
+    "score": 83.56
+  },
+  "arq-624": {
+    "latitude": -15.880699949749,
+    "longitude": -48.08044901494,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 304 Conjunto 5, Samambaia, Brasília, Distrito Federal, 72306",
+    "score": 83.56
+  },
+  "arq-624-capela-2": {
+    "latitude": -15.880699949749,
+    "longitude": -48.08044901494,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 304 Conjunto 5, Samambaia, Brasília, Distrito Federal, 72306",
+    "score": 83.56
+  },
+  "arq-624-capela-1": {
+    "latitude": -15.880699949749,
+    "longitude": -48.08044901494,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 304 Conjunto 5, Samambaia, Brasília, Distrito Federal, 72306",
+    "score": 83.56
+  },
+  "arq-630": {
+    "latitude": -15.872374645375,
+    "longitude": -48.065968900018,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 316 Conjunto 3, Samambaia, Brasília, Distrito Federal, 72308",
+    "score": 83.28
+  },
+  "arq-4539-capela-2": {
+    "latitude": -15.881673787714,
+    "longitude": -48.123171197091,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 421 Conjunto D, Samambaia, Brasília, Distrito Federal, 72325-544",
+    "score": 81.71
+  },
+  "arq-4539-capela-3": {
+    "latitude": -15.881673787714,
+    "longitude": -48.123171197091,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 421 Conjunto D, Samambaia, Brasília, Distrito Federal, 72325-544",
+    "score": 81.71
+  },
+  "arq-4539-capela-1": {
+    "latitude": -15.881673787714,
+    "longitude": -48.123171197091,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 421 Conjunto D, Samambaia, Brasília, Distrito Federal, 72325-544",
+    "score": 81.71
+  },
+  "arq-4539": {
+    "latitude": -15.881673787714,
+    "longitude": -48.123171197091,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 421 Conjunto D, Samambaia, Brasília, Distrito Federal, 72325-544",
+    "score": 81.71
+  },
+  "arq-623-capela-1": {
+    "latitude": -15.886390864044,
+    "longitude": -48.103368231255,
+    "quality": "approximate",
+    "matchedAddress": "QN 311, Samambaia, Brasília, Distrito Federal, 72307-000",
+    "score": 87.27
+  },
+  "arq-623": {
+    "latitude": -15.886390864044,
+    "longitude": -48.103368231255,
+    "quality": "approximate",
+    "matchedAddress": "QN 311, Samambaia, Brasília, Distrito Federal, 72307-000",
+    "score": 87.27
+  },
+  "arq-4535-capela-2": {
+    "latitude": -15.867542981642,
+    "longitude": -48.08596588113,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 404 Conjunto A, Samambaia, Brasília, Distrito Federal, 72318-551",
+    "score": 87.85
+  },
+  "arq-4535": {
+    "latitude": -15.867542981642,
+    "longitude": -48.08596588113,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 404 Conjunto A, Samambaia, Brasília, Distrito Federal, 72318-551",
+    "score": 87.85
+  },
+  "arq-4535-capela-1": {
+    "latitude": -15.867542981642,
+    "longitude": -48.08596588113,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QS 404 Conjunto A, Samambaia, Brasília, Distrito Federal, 72318-551",
+    "score": 87.85
+  },
+  "arq-627-capela-1": {
+    "latitude": -15.854809109985,
+    "longitude": -48.071603592519,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 414 Conjunto B, Samambaia, Brasília, Distrito Federal, 72320-562",
+    "score": 82.69
+  },
+  "arq-627": {
+    "latitude": -15.854809109985,
+    "longitude": -48.071603592519,
+    "quality": "approximate",
+    "matchedAddress": "Quadra QN 414 Conjunto B, Samambaia, Brasília, Distrito Federal, 72320-562",
+    "score": 82.69
+  },
+  "arq-4544-capela-2": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 85.17
+  },
+  "arq-4544-capela-1": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 85.17
+  },
+  "arq-4544": {
+    "latitude": -15.8672999,
+    "longitude": -48.0844682,
+    "quality": "approximate",
+    "matchedAddress": "Samambaia, Brasília, Distrito Federal",
+    "score": 85.17
+  },
+  "arq-666-capela-1": {
+    "latitude": -15.996643719112,
+    "longitude": -47.993833190519,
+    "quality": "approximate",
+    "matchedAddress": "QRC 10 12, Santa Maria, Brasília, Distrito Federal, 72593-110",
+    "score": 79.31
+  },
+  "arq-666": {
+    "latitude": -15.996643719112,
+    "longitude": -47.993833190519,
+    "quality": "approximate",
+    "matchedAddress": "QRC 10 12, Santa Maria, Brasília, Distrito Federal, 72593-110",
+    "score": 79.31
+  },
+  "arq-625-capela-1": {
+    "latitude": -16.0446675786,
+    "longitude": -48.028276343283,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Santa Maria 72, Santa Maria, Brasília, Distrito Federal, 72501-501",
+    "score": 77.5
+  },
+  "arq-625-capela-2": {
+    "latitude": -16.0446675786,
+    "longitude": -48.028276343283,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Santa Maria 72, Santa Maria, Brasília, Distrito Federal, 72501-501",
+    "score": 77.5
+  },
+  "arq-625-capela-3": {
+    "latitude": -16.0446675786,
+    "longitude": -48.028276343283,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Santa Maria 72, Santa Maria, Brasília, Distrito Federal, 72501-501",
+    "score": 77.5
+  },
+  "arq-625": {
+    "latitude": -16.0446675786,
+    "longitude": -48.028276343283,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Santa Maria 72, Santa Maria, Brasília, Distrito Federal, 72501-501",
+    "score": 77.5
+  },
+  "arq-669-capela-2": {
+    "latitude": -16.037609372068,
+    "longitude": -48.034072233525,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Alagado, Santa Maria, Brasília, Distrito Federal, 72503-220",
+    "score": 80.07
+  },
+  "arq-669-capela-1": {
+    "latitude": -16.037609372068,
+    "longitude": -48.034072233525,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Alagado, Santa Maria, Brasília, Distrito Federal, 72503-220",
+    "score": 80.07
+  },
+  "arq-669": {
+    "latitude": -16.037609372068,
+    "longitude": -48.034072233525,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Alagado, Santa Maria, Brasília, Distrito Federal, 72503-220",
+    "score": 80.07
+  },
+  "arq-7860-capela-3": {
+    "latitude": -15.916718454527,
+    "longitude": -47.761834602692,
+    "quality": "approximate",
+    "matchedAddress": "Quadra Quatorze, São Sebastião, Brasília, Distrito Federal, 71693",
+    "score": 82.63
+  },
+  "arq-7860-capela-5": {
+    "latitude": -15.916718454527,
+    "longitude": -47.761834602692,
+    "quality": "approximate",
+    "matchedAddress": "Quadra Quatorze, São Sebastião, Brasília, Distrito Federal, 71693",
+    "score": 82.63
+  },
+  "arq-7860-capela-1": {
+    "latitude": -15.916718454527,
+    "longitude": -47.761834602692,
+    "quality": "approximate",
+    "matchedAddress": "Quadra Quatorze, São Sebastião, Brasília, Distrito Federal, 71693",
+    "score": 82.63
+  },
+  "arq-7860-capela-2": {
+    "latitude": -15.916718454527,
+    "longitude": -47.761834602692,
+    "quality": "approximate",
+    "matchedAddress": "Quadra Quatorze, São Sebastião, Brasília, Distrito Federal, 71693",
+    "score": 82.63
+  },
+  "arq-7860-capela-4": {
+    "latitude": -15.916718454527,
+    "longitude": -47.761834602692,
+    "quality": "approximate",
+    "matchedAddress": "Quadra Quatorze, São Sebastião, Brasília, Distrito Federal, 71693",
+    "score": 82.63
+  },
+  "arq-7860": {
+    "latitude": -15.916718454527,
+    "longitude": -47.761834602692,
+    "quality": "approximate",
+    "matchedAddress": "Quadra Quatorze, São Sebastião, Brasília, Distrito Federal, 71693",
+    "score": 82.63
+  },
+  "arq-646-capela-2": {
+    "latitude": -15.903213993135,
+    "longitude": -47.779768480817,
+    "quality": "address",
+    "matchedAddress": "Quadra 202 Conjunto 17, São Sebastião, Brasília, Distrito Federal, 71692",
+    "score": 90.32
+  },
+  "arq-646-capela-1": {
+    "latitude": -15.903213993135,
+    "longitude": -47.779768480817,
+    "quality": "address",
+    "matchedAddress": "Quadra 202 Conjunto 17, São Sebastião, Brasília, Distrito Federal, 71692",
+    "score": 90.32
+  },
+  "arq-646": {
+    "latitude": -15.903213993135,
+    "longitude": -47.779768480817,
+    "quality": "address",
+    "matchedAddress": "Quadra 202 Conjunto 17, São Sebastião, Brasília, Distrito Federal, 71692",
+    "score": 90.32
+  },
+  "arq-643": {
+    "latitude": -15.901324307707,
+    "longitude": -47.770920665356,
+    "quality": "address",
+    "matchedAddress": "Rua Quarenta e Oito 450, São Sebastião, Brasília, Distrito Federal, 71691-010",
+    "score": 96.53
+  },
+  "arq-643-capela-2": {
+    "latitude": -15.901324307707,
+    "longitude": -47.770920665356,
+    "quality": "address",
+    "matchedAddress": "Rua Quarenta e Oito 450, São Sebastião, Brasília, Distrito Federal, 71691-010",
+    "score": 96.53
+  },
+  "arq-643-capela-1": {
+    "latitude": -15.901324307707,
+    "longitude": -47.770920665356,
+    "quality": "address",
+    "matchedAddress": "Rua Quarenta e Oito 450, São Sebastião, Brasília, Distrito Federal, 71691-010",
+    "score": 96.53
+  },
+  "arq-644": {
+    "latitude": -15.964607776149,
+    "longitude": -47.727402689377,
+    "quality": "approximate",
+    "matchedAddress": "São Sebastião, Brasília, Distrito Federal",
+    "score": 81.93
+  },
+  "arq-535": {
+    "latitude": -15.80152,
+    "longitude": -47.92706,
+    "quality": "approximate",
+    "matchedAddress": "Sudoeste, Distrito Federal",
+    "score": 83.83
+  },
+  "arq-618": {
+    "latitude": -15.661326537682,
+    "longitude": -47.807899195611,
+    "quality": "address",
+    "matchedAddress": "Quadra 4, Sobradinho, Brasília, Distrito Federal, 73020-000",
+    "score": 90.87
+  },
+  "arq-618-capela-1": {
+    "latitude": -15.661326537682,
+    "longitude": -47.807899195611,
+    "quality": "address",
+    "matchedAddress": "Quadra 4, Sobradinho, Brasília, Distrito Federal, 73020-000",
+    "score": 90.87
+  },
+  "arq-618-capela-2": {
+    "latitude": -15.661326537682,
+    "longitude": -47.807899195611,
+    "quality": "address",
+    "matchedAddress": "Quadra 4, Sobradinho, Brasília, Distrito Federal, 73020-000",
+    "score": 90.87
+  },
+  "arq-615-capela-1": {
+    "latitude": -15.648255654195,
+    "longitude": -47.783009725824,
+    "quality": "approximate",
+    "matchedAddress": "Quadra 13 Conjunto A, Sobradinho, Brasília, Distrito Federal, 73040-131",
+    "score": 85.23
+  },
+  "arq-615": {
+    "latitude": -15.648255654195,
+    "longitude": -47.783009725824,
+    "quality": "approximate",
+    "matchedAddress": "Quadra 13 Conjunto A, Sobradinho, Brasília, Distrito Federal, 73040-131",
+    "score": 85.23
+  },
+  "arq-4450-capela-2": {
+    "latitude": -15.656873597787,
+    "longitude": -47.80580960756,
+    "quality": "address",
+    "matchedAddress": "Quadra 1 Conjunto A 1, Sobradinho, Brasília, Distrito Federal, 73020-011",
+    "score": 92.03
+  },
+  "arq-4450-capela-3": {
+    "latitude": -15.656873597787,
+    "longitude": -47.80580960756,
+    "quality": "address",
+    "matchedAddress": "Quadra 1 Conjunto A 1, Sobradinho, Brasília, Distrito Federal, 73020-011",
+    "score": 92.03
+  },
+  "arq-4450-capela-1": {
+    "latitude": -15.656873597787,
+    "longitude": -47.80580960756,
+    "quality": "address",
+    "matchedAddress": "Quadra 1 Conjunto A 1, Sobradinho, Brasília, Distrito Federal, 73020-011",
+    "score": 92.03
+  },
+  "arq-4450": {
+    "latitude": -15.656873597787,
+    "longitude": -47.80580960756,
+    "quality": "address",
+    "matchedAddress": "Quadra 1 Conjunto A 1, Sobradinho, Brasília, Distrito Federal, 73020-011",
+    "score": 92.03
+  },
+  "arq-617": {
+    "latitude": -15.6503785,
+    "longitude": -47.7885004,
+    "quality": "approximate",
+    "matchedAddress": "Sobradinho, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-614": {
+    "latitude": -15.648496366675,
+    "longitude": -47.795736153668,
+    "quality": "address",
+    "matchedAddress": "Quadra 8, Sobradinho, Brasília, Distrito Federal, 73005-080",
+    "score": 92.39
+  },
+  "arq-1826-capela-5": {
+    "latitude": -15.837274062733,
+    "longitude": -48.123718454196,
+    "quality": "address",
+    "matchedAddress": "Sol Nascente, Ceilândia, Brasília, Distrito Federal, 72235-202",
+    "score": 96.14
+  },
+  "arq-1826-capela-1": {
+    "latitude": -15.837274062733,
+    "longitude": -48.123718454196,
+    "quality": "address",
+    "matchedAddress": "Sol Nascente, Ceilândia, Brasília, Distrito Federal, 72235-202",
+    "score": 96.14
+  },
+  "arq-1826-capela-2": {
+    "latitude": -15.837274062733,
+    "longitude": -48.123718454196,
+    "quality": "address",
+    "matchedAddress": "Sol Nascente, Ceilândia, Brasília, Distrito Federal, 72235-202",
+    "score": 96.14
+  },
+  "arq-1826-capela-3": {
+    "latitude": -15.837274062733,
+    "longitude": -48.123718454196,
+    "quality": "address",
+    "matchedAddress": "Sol Nascente, Ceilândia, Brasília, Distrito Federal, 72235-202",
+    "score": 96.14
+  },
+  "arq-1826-capela-4": {
+    "latitude": -15.837274062733,
+    "longitude": -48.123718454196,
+    "quality": "address",
+    "matchedAddress": "Sol Nascente, Ceilândia, Brasília, Distrito Federal, 72235-202",
+    "score": 96.14
+  },
+  "arq-1826": {
+    "latitude": -15.837274062733,
+    "longitude": -48.123718454196,
+    "quality": "address",
+    "matchedAddress": "Sol Nascente, Ceilândia, Brasília, Distrito Federal, 72235-202",
+    "score": 96.14
+  },
+  "arq-571-capela-1": {
+    "latitude": -15.8225,
+    "longitude": -48.0662,
+    "quality": "approximate",
+    "matchedAddress": "Norte Taguatinga",
+    "score": 86.48
+  },
+  "arq-571": {
+    "latitude": -15.8225,
+    "longitude": -48.0662,
+    "quality": "approximate",
+    "matchedAddress": "Norte Taguatinga",
+    "score": 86.48
+  },
+  "arq-584-capela-1": {
+    "latitude": -15.802941,
+    "longitude": -48.076723,
+    "quality": "approximate",
+    "matchedAddress": "Taguatinga Norte",
+    "score": 77.89
+  },
+  "arq-584": {
+    "latitude": -15.802941,
+    "longitude": -48.076723,
+    "quality": "approximate",
+    "matchedAddress": "Taguatinga Norte",
+    "score": 77.89
+  },
+  "arq-585": {
+    "latitude": -15.8314149,
+    "longitude": -48.0577999,
+    "quality": "approximate",
+    "matchedAddress": "Taguatinga, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-583": {
+    "latitude": -15.798723595138,
+    "longitude": -48.103841813357,
+    "quality": "approximate",
+    "matchedAddress": "Eqnm 38 40, Taguatinga, Brasília, Distrito Federal, 72145-520",
+    "score": 87.02
+  },
+  "arq-582": {
+    "latitude": -15.819603409847,
+    "longitude": -48.069941697472,
+    "quality": "address",
+    "matchedAddress": "QNC 12, Taguatinga, Brasília, Distrito Federal, 72130",
+    "score": 95.22
+  },
+  "arq-581": {
+    "latitude": -15.838880937471,
+    "longitude": -48.048371932492,
+    "quality": "approximate",
+    "matchedAddress": "Setor D Sul, Taguatinga, Brasília, Distrito Federal, 72130",
+    "score": 88.73
+  },
+  "arq-580": {
+    "latitude": -15.797309175693,
+    "longitude": -48.060032339834,
+    "quality": "approximate",
+    "matchedAddress": "QNG, Taguatinga, Brasília, Distrito Federal, 72130",
+    "score": 87.45
+  },
+  "arq-579": {
+    "latitude": -15.864271835417,
+    "longitude": -48.036421273157,
+    "quality": "address",
+    "matchedAddress": "QSF 5, Taguatinga, Brasília, Distrito Federal, 72025-550",
+    "score": 95.1
+  },
+  "arq-569": {
+    "latitude": -15.814534901518,
+    "longitude": -48.082791679001,
+    "quality": "address",
+    "matchedAddress": "QNJ 19, Taguatinga, Brasília, Distrito Federal, 72140-190",
+    "score": 91.25
+  },
+  "arq-570": {
+    "latitude": -15.834049210341,
+    "longitude": -48.058658245978,
+    "quality": "approximate",
+    "matchedAddress": "Avenida Central, Taguatinga, Brasília, Distrito Federal, 72010-100",
+    "score": 83.88
+  },
+  "arq-578": {
+    "latitude": -15.812952986831,
+    "longitude": -48.071169996667,
+    "quality": "approximate",
+    "matchedAddress": "Edf Setor F Norte Qnf 22 24, Brasília, Distrito Federal, 72125-720",
+    "score": 86.53
+  },
+  "arq-577": {
+    "latitude": -15.808868401595,
+    "longitude": -48.062368034414,
+    "quality": "approximate",
+    "matchedAddress": "CND, Taguatinga, Brasília, Distrito Federal, 72120-055",
+    "score": 86.64
+  },
+  "arq-576": {
+    "latitude": -15.816622536263,
+    "longitude": -48.092425360459,
+    "quality": "approximate",
+    "matchedAddress": "Rua Onze 2, Taguatinga, Brasília, Distrito Federal, 72161-803",
+    "score": 86.43
+  },
+  "arq-574": {
+    "latitude": -15.805306805207,
+    "longitude": -48.094024890146,
+    "quality": "approximate",
+    "matchedAddress": "Eqnm 34 36, Taguatinga, Brasília, Distrito Federal, 72145-500",
+    "score": 89.44
+  },
+  "arq-575": {
+    "latitude": -15.851496,
+    "longitude": -48.046625,
+    "quality": "approximate",
+    "matchedAddress": "Taguatinga Sul",
+    "score": 83.62
+  },
+  "arq-573": {
+    "latitude": -15.837565222571,
+    "longitude": -48.054755471257,
+    "quality": "approximate",
+    "matchedAddress": "Qsa 2, Taguatinga, Brasília, Distrito Federal, 72015-020",
+    "score": 79.86
+  },
+  "arq-572": {
+    "latitude": -15.8314149,
+    "longitude": -48.0577999,
+    "quality": "approximate",
+    "matchedAddress": "Taguatinga, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-652": {
+    "latitude": -15.826501720702,
+    "longitude": -48.049307553473,
+    "quality": "approximate",
+    "matchedAddress": "Colônia Agricola Samambaia, Taguatinga, Brasília, Distrito Federal, 72110-600",
+    "score": 87.01
+  },
+  "arq-659": {
+    "latitude": -15.803166786597,
+    "longitude": -48.034281724037,
+    "quality": "approximate",
+    "matchedAddress": "Rua 8, Taguatinga, Brasília, Distrito Federal, 72006-670",
+    "score": 85.03
+  },
+  "arq-655": {
+    "latitude": -15.828367550871,
+    "longitude": -48.039348142987,
+    "quality": "approximate",
+    "matchedAddress": "Chácara 127, Taguatinga, Brasília, Distrito Federal, 72110-600",
+    "score": 88.16
+  },
+  "arq-4501": {
+    "latitude": -15.81009,
+    "longitude": -48.03077,
+    "quality": "approximate",
+    "matchedAddress": "Vicente Pires, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-546-capela-1": {
+    "latitude": -15.790535613657,
+    "longitude": -47.854722851566,
+    "quality": "approximate",
+    "matchedAddress": "Rua da Igreja, Plano Piloto de Brasília, Brasília, Distrito Federal, 70804-010",
+    "score": 86.25
+  },
+  "arq-546": {
+    "latitude": -15.790535613657,
+    "longitude": -47.854722851566,
+    "quality": "approximate",
+    "matchedAddress": "Rua da Igreja, Plano Piloto de Brasília, Brasília, Distrito Federal, 70804-010",
+    "score": 86.25
+  },
+  "arq-541": {
+    "latitude": -15.845638595661,
+    "longitude": -47.886799336736,
+    "quality": "address",
+    "matchedAddress": "Shis Qi 7, Lago Sul, Brasília, Distrito Federal, 71615-907",
+    "score": 91.81
+  },
+  "arq-568": {
+    "latitude": -15.824072150344,
+    "longitude": -48.009391871702,
+    "quality": "address",
+    "matchedAddress": "SMPW Quadra 5 Conjunto 13 1, Núcleo Bandeirante, Brasília, Distrito Federal, 71735-513",
+    "score": 98.64
+  },
+  "arq-568-capela-1": {
+    "latitude": -15.824072150344,
+    "longitude": -48.009391871702,
+    "quality": "address",
+    "matchedAddress": "SMPW Quadra 5 Conjunto 13 1, Núcleo Bandeirante, Brasília, Distrito Federal, 71735-513",
+    "score": 98.64
+  },
+  "arq-653-capela-1": {
+    "latitude": -15.88378,
+    "longitude": -48.01634,
+    "quality": "approximate",
+    "matchedAddress": "Riacho Fundo I, Distrito Federal",
+    "score": 86.07
+  },
+  "arq-653": {
+    "latitude": -15.88378,
+    "longitude": -48.01634,
+    "quality": "approximate",
+    "matchedAddress": "Riacho Fundo I, Distrito Federal",
+    "score": 86.07
+  },
+  "arq-654-capela-1": {
+    "latitude": -15.88378,
+    "longitude": -48.01634,
+    "quality": "approximate",
+    "matchedAddress": "Riacho Fundo I, Distrito Federal",
+    "score": 80.82
+  },
+  "arq-654": {
+    "latitude": -15.88378,
+    "longitude": -48.01634,
+    "quality": "approximate",
+    "matchedAddress": "Riacho Fundo I, Distrito Federal",
+    "score": 80.82
+  },
+  "arq-651": {
+    "latitude": -15.8255993,
+    "longitude": -48.0477987,
+    "quality": "address",
+    "matchedAddress": "Capela Santa Luzia",
+    "score": 95.91
+  },
+  "arq-620-capela-2": {
+    "latitude": -15.63361,
+    "longitude": -47.83478,
+    "quality": "approximate",
+    "matchedAddress": "Sobradinho II, Distrito Federal",
+    "score": 81.93
+  },
+  "arq-620-capela-1": {
+    "latitude": -15.63361,
+    "longitude": -47.83478,
+    "quality": "approximate",
+    "matchedAddress": "Sobradinho II, Distrito Federal",
+    "score": 81.93
+  },
+  "arq-620-capela-3": {
+    "latitude": -15.63361,
+    "longitude": -47.83478,
+    "quality": "approximate",
+    "matchedAddress": "Sobradinho II, Distrito Federal",
+    "score": 81.93
+  },
+  "arq-620": {
+    "latitude": -15.63361,
+    "longitude": -47.83478,
+    "quality": "approximate",
+    "matchedAddress": "Sobradinho II, Distrito Federal",
+    "score": 81.93
+  },
+  "arq-619-capela-1": {
+    "latitude": -15.62759873327,
+    "longitude": -47.825968059776,
+    "quality": "approximate",
+    "matchedAddress": "Setor de Mansões de Sobradinho 73, Sobradinho, Brasília, Distrito Federal, 73080-350",
+    "score": 82.49
+  },
+  "arq-619-capela-2": {
+    "latitude": -15.62759873327,
+    "longitude": -47.825968059776,
+    "quality": "approximate",
+    "matchedAddress": "Setor de Mansões de Sobradinho 73, Sobradinho, Brasília, Distrito Federal, 73080-350",
+    "score": 82.49
+  },
+  "arq-619-capela-3": {
+    "latitude": -15.62759873327,
+    "longitude": -47.825968059776,
+    "quality": "approximate",
+    "matchedAddress": "Setor de Mansões de Sobradinho 73, Sobradinho, Brasília, Distrito Federal, 73080-350",
+    "score": 82.49
+  },
+  "arq-619": {
+    "latitude": -15.62759873327,
+    "longitude": -47.825968059776,
+    "quality": "approximate",
+    "matchedAddress": "Setor de Mansões de Sobradinho 73, Sobradinho, Brasília, Distrito Federal, 73080-350",
+    "score": 82.49
+  },
+  "arq-621-capela-2": {
+    "latitude": -15.626945982513,
+    "longitude": -47.93126899187,
+    "quality": "approximate",
+    "matchedAddress": "Edf Nucleo Rural Lago Oeste Rua 4 9, Brasília, Distrito Federal, 73100-120",
+    "score": 83.63
+  },
+  "arq-621-capela-1": {
+    "latitude": -15.626945982513,
+    "longitude": -47.93126899187,
+    "quality": "approximate",
+    "matchedAddress": "Edf Nucleo Rural Lago Oeste Rua 4 9, Brasília, Distrito Federal, 73100-120",
+    "score": 83.63
+  },
+  "arq-621": {
+    "latitude": -15.626945982513,
+    "longitude": -47.93126899187,
+    "quality": "approximate",
+    "matchedAddress": "Edf Nucleo Rural Lago Oeste Rua 4 9, Brasília, Distrito Federal, 73100-120",
+    "score": 83.63
+  },
+  "arq-616": {
+    "latitude": -15.59135,
+    "longitude": -47.8828,
+    "quality": "approximate",
+    "matchedAddress": "Fercal, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-622": {
+    "latitude": -15.603341203133,
+    "longitude": -47.851693002669,
+    "quality": "approximate",
+    "matchedAddress": "Sobradinho, Brasília, Distrito Federal",
+    "score": 79.2
+  },
+  "arq-7867": {
+    "latitude": -15.844165819819,
+    "longitude": -48.105477066792,
+    "quality": "approximate",
+    "matchedAddress": "QNN 34 Área Especial E, Ceilândia, Brasília, Distrito Federal, 72220-345",
+    "score": 87.43
+  },
+  "ponte-alta-capela-sao-francisco": {
+    "latitude": -15.9651732,
+    "longitude": -48.103986,
+    "quality": "address",
+    "matchedAddress": "Capela São Francisco de Assis, Núcleo Rural Casa Grande, Ponte Alta Norte",
+    "score": 100
+  },
+  "ponte-alta-capela-nossa-senhora-do-carmo": {
+    "latitude": -15.9583115,
+    "longitude": -48.0412021,
+    "quality": "address",
+    "matchedAddress": "Capela Nossa Senhora do Carmo, SH Ponte de Terra, Ponte Alta Norte",
+    "score": 100
+  },
+  "ponte-alta-capela-sagrada-familia": {
+    "latitude": -15.9790607,
+    "longitude": -48.0716276,
+    "quality": "address",
+    "matchedAddress": "Capela Sagrada Família, Rodovia DF-475 km 3, Ponte Alta Norte",
+    "score": 100
+  },
+  "ponte-alta-de-baixo-capela-sao-jose": {
+    "latitude": -16.0253083,
+    "longitude": -48.1321596,
+    "quality": "address",
+    "matchedAddress": "Capela São José, Núcleo Rural Ponte Alta de Baixo, Gama",
+    "score": 100
+  }
+}

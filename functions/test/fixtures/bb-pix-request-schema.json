@@ -1,0 +1,225 @@
+{
+  "source": "https://apoio.developers.bb.com.br/apis/23?versaoApi=1",
+  "version": "1.2.1",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "numeroRequisicao": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Identificação da solicitação de pagamento. Número único, não sequencial, controlado pelo cliente.",
+        "examples": [
+          "1210"
+        ]
+      },
+      "numeroContrato": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Contrato de pagamento entre o terceiro e o Banco do Brasil.",
+        "examples": [
+          "123456"
+        ]
+      },
+      "agenciaDebito": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Número da agência utilizada para débito.",
+        "examples": [
+          "1234"
+        ]
+      },
+      "contaCorrenteDebito": {
+        "type": "integer",
+        "format": "int64",
+        "description": "Número da conta corrente utilizada para débito.",
+        "examples": [
+          "56789"
+        ]
+      },
+      "digitoVerificadorContaCorrente": {
+        "type": "string",
+        "description": "Dígito verificador da conta corrente de débito.",
+        "maxLength": 1,
+        "examples": [
+          "X"
+        ]
+      },
+      "tipoPagamento": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Código do produto. <br>\nDomínio: <br>\n126=Pagamento a Fornecedores; <br>\n127=Pagamento de Salários; <br>\n128=Pagamentos Diversos. <br>",
+        "examples": [
+          "128"
+        ]
+      },
+      "listaTransferencias": {
+        "type": "array",
+        "description": "Lista de Transferências",
+        "maxItems": 320,
+        "items": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Data da efetuação do pagamento.\n\nFormato: ddMMyyyy",
+              "examples": [
+                "17042026"
+              ]
+            },
+            "valor": {
+              "type": "number",
+              "format": "float",
+              "description": "Valor do lançamento.",
+              "examples": [
+                "40.75"
+              ]
+            },
+            "documentoDebito": {
+              "type": "integer",
+              "format": "int64",
+              "description": "Quando não informado ou informados números idênticos para todos os lançamentos de uma mesma requisição: o débito na conta do pagador será exibido em um único registro no valor total dos lançamentos validados.<br>\nQuando informados números diversos para cada lançamento: os débitos serão exibidos de forma individualizada no extrato da conta debitada.<br>\nO número de documento do débito é consolidado a partir do dia seguinte da efetivação destes lançamentos.",
+              "examples": [
+                "361751"
+              ]
+            },
+            "documentoCredito": {
+              "type": "integer",
+              "format": "int64",
+              "description": "Permite a personalização do número do documento de crédito exibido no extrato do favorecido.",
+              "examples": [
+                "0"
+              ]
+            },
+            "descricaoPagamento": {
+              "type": "string",
+              "description": "Campo de uso livre pelo Cliente Conveniado - sem tratamento pelo Banco.",
+              "maxLength": 40
+            },
+            "descricaoPagamentoInstantaneo": {
+              "type": "string",
+              "description": "Descrição do pagamento instantâneo para fins de conciliação do próprio cliente.\n\nCampo de uso livre pelo Cliente Conveniado - sem tratamento pelo Banco.",
+              "maxLength": 35
+            },
+            "formaIdentificacao": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Código da forma de identificação da conta transacional, a fim de que a transferência seja feita por meio da utilização de chaves ou apelidos.\n\nDomínio:\n\n1 - Chave Pix tipo Telefone\n\n2 - Chave Pix tipo Email\n\n3 - Chave Pix tipo CPF/CNPJ\n\n4 - Chave Aleatória\n\n5 - Dados Bancários",
+              "examples": [
+                "5"
+              ]
+            },
+            "dddTelefone": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Número de Discagem Direta à Distancia (DDD) do telefone do favorecido do crédito.Campo numérico contendo dois dígitos.\n\nObrigatório caso campo \"formaIdentificacao\" seja 1.",
+              "examples": [
+                "0"
+              ]
+            },
+            "telefone": {
+              "type": "integer",
+              "format": "int64",
+              "description": "Número do telefone do favorecido do crédito.Campo numérico contendo nove dígitos.\n\nObrigatório caso campo \"formaIdentificacao\" seja 1.",
+              "examples": [
+                "0"
+              ]
+            },
+            "email": {
+              "type": "string",
+              "description": "Email do favorecido do crédito.\n\nObrigatório caso campo \"formaIdentificacao\" seja 2.",
+              "maxLength": 99
+            },
+            "cpf": {
+              "type": "integer",
+              "format": "int64",
+              "description": "Número do CPF do favorecido do crédito. <br>\nQuando informado, o campo \"\"CNPJ\"\" deverá ser vazio.",
+              "examples": [
+                "12345678910"
+              ]
+            },
+            "cnpj": {
+              "type": "string",
+              "description": "Número do CNPJ do favorecido do crédito.<br>\nQuando informado, o campo \"\"CPF\"\" deverá ser vazio.",
+              "maxLength": 14,
+              "examples": [
+                "12345678000110"
+              ]
+            },
+            "identificacaoAleatoria": {
+              "type": "string",
+              "description": "Código de identificação Aleatória do favorecido do crédito.\n\nObrigatório caso campo \"formaIdentificacao\" seja 4.",
+              "maxLength": 99
+            },
+            "numeroCOMPE": {
+              "type": "string",
+              "description": "Número COMPE (Código do Sistema de Operações Monetárias e Compensações de Outros Papéis) da instituição detentora da conta do favorecido. Uma lista de códigos permitidos é obtida através do [site do Banco Central](https://dadosabertos.bcb.gov.br/dataset/lista-de-participantes-do-str).",
+              "maxLength": 4,
+              "examples": [
+                "1"
+              ]
+            },
+            "numeroISPB": {
+              "type": "string",
+              "description": "Número ISPB (Identificador de Sistema de Pagamento Brasileiro) da instituição detentora da conta do favorecido. Uma lista de códigos permitidos é obtida através do [site do Banco Central](https://dadosabertos.bcb.gov.br/dataset/lista-de-participantes-do-str). Se atentar para o código \"0\" que é existente na relação do Banco Central.",
+              "maxLength": 8,
+              "examples": [
+                "0"
+              ]
+            },
+            "tipoConta": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Codigo do tipo de conta de crédito do favorecido.\n\nDomínio:\n\n1 - Conta Corrente\n\n2 - Conta Pagamento\n\n3 - Conta Poupança\n\nObrigatório caso campo \"formaIdentificacao\" seja 5.",
+              "examples": [
+                "1"
+              ]
+            },
+            "agencia": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Número da Agência da Conta do favorecido onde deverá ser efetuado o crédito.",
+              "examples": [
+                "4321"
+              ]
+            },
+            "conta": {
+              "type": "integer",
+              "format": "int64",
+              "description": "Número da Conta Corrente do favorecido onde deverá ser efetuado o crédito.",
+              "examples": [
+                "98765"
+              ]
+            },
+            "digitoVerificadorConta": {
+              "type": "string",
+              "description": "Dígito verificador da Conta Corrente do favorecido, onde deverá ser efetuado o crédito.",
+              "maxLength": 1,
+              "examples": [
+                "X"
+              ]
+            },
+            "contaPagamento": {
+              "type": "string",
+              "description": "Número da conta pagamento do favorecido onde deverá ser efetuado crédito.<br>\nQuando informado, os campos Número Agência de Crédito, Número da Conta Corrente Crédito, Dígito Verificador da Conta Corrente Crédito e Número Depósito Judicial deverão ser vazios.",
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "data",
+            "valor",
+            "formaIdentificacao"
+          ]
+        }
+      }
+    },
+    "required": [
+      "numeroRequisicao",
+      "agenciaDebito",
+      "contaCorrenteDebito",
+      "digitoVerificadorContaCorrente",
+      "tipoPagamento",
+      "listaTransferencias"
+    ]
+  }
+}

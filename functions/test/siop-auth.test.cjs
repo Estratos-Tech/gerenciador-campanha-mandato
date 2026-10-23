@@ -1,0 +1,31 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {siopAccessToken,siopCredentials,siop}=require('../lib/amendments-core');
+test('SIOP preserves, replaces and removes credentials without mixing users',()=>{
+ const old={siopCpf:'12345678901',siopPassword:'old secret'};
+ assert.deepEqual(siopCredentials({},old),old);
+ assert.throws(()=>siopCredentials({siopCpf:'12345678902'},old),/senha/);
+ assert.throws(()=>siopCredentials({siopCpf:'123'},{}),/juntos/);
+ assert.deepEqual(siopCredentials({clear_siopLogin:true},old),{siopCpf:'',siopPassword:''});
+ assert.equal(siopCredentials({siopPassword:' new secret '},old).siopPassword,' new secret ');
+});
+test('each tenant logs in independently and fresh credentials override expired manual tokens',async()=>{
+ const original=global.fetch;const calls=[];
+ global.fetch=async(url,init)=>{calls.push({url,init});return new Response(JSON.stringify('abcdefghijklmnopqrstuv.'+JSON.parse(init.body).cpf.replace(/\D/g,'')));};
+ try{for(const cpf of ['12345678901','12345678902','12345678901'])assert.equal(await siopAccessToken({siopCpf:cpf,siopPassword:'private',siopToken:'expired'}),'abcdefghijklmnopqrstuv.'+cpf);
+ assert.equal(calls.length,3);assert.equal(calls[0].init.redirect,'error');}finally{global.fetch=original;}
+});
+test('login failures never expose response secrets or silently use a stale token',async()=>{
+ const original=global.fetch;
+ try{for(const response of [new Response('password secret',{status:401}),new Response(JSON.stringify({error:'password secret'})),new Response('<html>password secret</html>')]){
+ global.fetch=async()=>response;await assert.rejects(()=>siopAccessToken({siopCpf:'12345678901',siopPassword:'private',siopToken:'fallback'}),e=>!e.message.includes('secret')&&!e.message.includes('private'));
+ }}finally{global.fetch=original;}
+});
+test('fresh login token is used for the GraphQL query and only results are returned',async()=>{
+ const original=global.fetch;let count=0;
+ global.fetch=async(url,init)=>{if(++count===1){assert.equal(JSON.parse(init.body).cpf,'123.456.789-01');return new Response(JSON.stringify({tokenSiop:'abcdefghijklmnopqrstuv',refreshToken:'not-exposed'}));}assert.equal(init.headers.Authorization,'Bearer abcdefghijklmnopqrstuv');return new Response(JSON.stringify({data:{itens:[]}}));};
+ try{assert.deepEqual(await siop({siopCpf:'12345678901',siopPassword:'private',authorCode:'4360',year:2025}),[]);assert.equal(count,2);}finally{global.fetch=original;}
+});
+test('SIOP uses string filters and joins short official codes only with matching year and author',async()=>{
+ const original=global.fetch;let author='4360';global.fetch=async(url,init)=>{const q=JSON.parse(init.body).query;assert.ok(q.includes('exercicio:"2025",autor:"4360"'));return new Response(JSON.stringify({data:{itens:[{classificacao:{emenda:'43600001',exercicio:'2025',autor:author},valor:{dotacao:0},detalhamento:[]}]}}));};
+ try{const cfg={siopToken:'manual',year:2025,authorCode:'4360'};const rows=await siop(cfg);assert.equal(rows[0].amendment,'202543600001');author='9999';await assert.rejects(()=>siop(cfg),/outro autor/);}finally{global.fetch=original;}
+});

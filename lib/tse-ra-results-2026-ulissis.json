@@ -1,0 +1,157 @@
+{
+  "generatedAt": "2026-10-05T20:12:46.477Z",
+  "source": "TSE — votação por seção e eleitorado por local de votação (2026)",
+  "candidateNumber": "2211",
+  "candidateName": "PAULO ULISSIS BATISTA LIMA",
+  "officeCode": "6",
+  "totalVotes": 12648,
+  "mappedVotes": 12648,
+  "unmappedVotes": 0,
+  "regions": [
+    {
+      "ra": "SAMAMBAIA",
+      "votes": 1960
+    },
+    {
+      "ra": "TAGUATINGA",
+      "votes": 1930
+    },
+    {
+      "ra": "CEILÂNDIA",
+      "votes": 1721
+    },
+    {
+      "ra": "PLANO PILOTO",
+      "votes": 672
+    },
+    {
+      "ra": "SÃO SEBASTIÃO",
+      "votes": 642
+    },
+    {
+      "ra": "GAMA",
+      "votes": 532
+    },
+    {
+      "ra": "GUARÁ",
+      "votes": 471
+    },
+    {
+      "ra": "SOBRADINHO",
+      "votes": 431
+    },
+    {
+      "ra": "SANTA MARIA",
+      "votes": 414
+    },
+    {
+      "ra": "PLANALTINA",
+      "votes": 394
+    },
+    {
+      "ra": "ÁGUAS CLARAS",
+      "votes": 353
+    },
+    {
+      "ra": "VICENTE PIRES",
+      "votes": 353
+    },
+    {
+      "ra": "PARANOÁ",
+      "votes": 272
+    },
+    {
+      "ra": "BRAZLÂNDIA",
+      "votes": 256
+    },
+    {
+      "ra": "RECANTO DAS EMAS",
+      "votes": 227
+    },
+    {
+      "ra": "RIACHO FUNDO II",
+      "votes": 201
+    },
+    {
+      "ra": "RIACHO FUNDO",
+      "votes": 200
+    },
+    {
+      "ra": "NÚCLEO BANDEIRANTE",
+      "votes": 176
+    },
+    {
+      "ra": "LAGO SUL",
+      "votes": 175
+    },
+    {
+      "ra": "SUDOESTE/OCTOGONAL",
+      "votes": 151
+    },
+    {
+      "ra": "SOBRADINHO II",
+      "votes": 149
+    },
+    {
+      "ra": "LAGO NORTE",
+      "votes": 140
+    },
+    {
+      "ra": "CRUZEIRO",
+      "votes": 120
+    },
+    {
+      "ra": "SCIA",
+      "votes": 110
+    },
+    {
+      "ra": "ITAPOÃ",
+      "votes": 86
+    },
+    {
+      "ra": "PARK WAY",
+      "votes": 81
+    },
+    {
+      "ra": "ARNIQUEIRA",
+      "votes": 73
+    },
+    {
+      "ra": "ARAPOANGA",
+      "votes": 70
+    },
+    {
+      "ra": "CANDANGOLÂNDIA",
+      "votes": 60
+    },
+    {
+      "ra": "SOL NASCENTE E POR DO SOL",
+      "votes": 57
+    },
+    {
+      "ra": "JARDIM BOTÂNICO",
+      "votes": 47
+    },
+    {
+      "ra": "FERCAL",
+      "votes": 40
+    },
+    {
+      "ra": "AGUA QUENTE",
+      "votes": 33
+    },
+    {
+      "ra": "VARJÃO",
+      "votes": 24
+    },
+    {
+      "ra": "PONTE ALTA",
+      "votes": 20
+    },
+    {
+      "ra": "SIA",
+      "votes": 7
+    }
+  ],
+  "unmapped": []
+}

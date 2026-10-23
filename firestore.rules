@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function admin() { return signedIn() && profile().data.active == true && profile().data.role == 'admin'; }
+    function platformAdmin() { return admin() && (profile().data.platformRole == 'platform_admin' || request.auth.token.email == 'gabrielols381@gmail.com'); }
+    function masterAdmin() { return platformAdmin(); }
+    function leader() { return signedIn() && profile().data.active == true && profile().data.role == 'leader'; }
+    function territoryAccess() { return signedIn() && profile().data.active == true && profile().data.accessScope == 'territory_agenda'; }
+    function leandroMusicAccess() { return leader() && profile().data.name == 'Leandro de Oliveira Araújo'; }
+    function leaderId() { return profile().data.leaderId; }
+    function belongsToLeader(data) { return leader() && data.rootLeaderId == leaderId(); }
+    function tenantId() { return profile().data.tenantId; }
+    function sameTenant(data) { return signedIn() && data.tenantId == tenantId(); }
+    function tenantActive() {
+      return platformAdmin() || (
+        signedIn() &&
+        exists(/databases/$(database)/documents/tenants/$(tenantId())) &&
+        get(/databases/$(database)/documents/tenants/$(tenantId())).data.status != 'paused'
+      );
+    }
+    function tenantAdmin() { return admin() && tenantActive(); }
+    function financeAdmin() { return tenantAdmin() && profile().data.get("accessScope", "full") != "territory_agenda"; }
+
+    match /tenants/{id} { allow read: if platformAdmin() || (signedIn() && id == tenantId()); allow write: if platformAdmin(); }
+    match /users/{uid} { allow read: if platformAdmin() || (tenantAdmin() && sameTenant(resource.data)) || (signedIn() && request.auth.uid == uid); allow write: if false; }
+    match /sources/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || (leader() && resource.data.rootLeaderId == leaderId())); allow create: if tenantAdmin() && sameTenant(request.resource.data); allow update: if tenantAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if tenantAdmin() && sameTenant(resource.data); }
+    match /people/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || belongsToLeader(resource.data)); allow write: if false; }
+    match /groups/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || belongsToLeader(resource.data)); allow update: if tenantActive() && sameTenant(resource.data) && sameTenant(request.resource.data) && (admin() || belongsToLeader(resource.data)); allow create: if tenantAdmin() && sameTenant(request.resource.data); allow delete: if tenantAdmin() && sameTenant(resource.data); }
+    match /engagements/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || belongsToLeader(resource.data)); allow create: if tenantActive() && sameTenant(request.resource.data) && (admin() || belongsToLeader(request.resource.data)); allow update: if tenantActive() && sameTenant(resource.data) && sameTenant(request.resource.data) && (admin() || (belongsToLeader(resource.data) && belongsToLeader(request.resource.data))); allow delete: if tenantAdmin() && sameTenant(resource.data); }
+    match /events/{id} {
+      allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leader());
+      allow create: if tenantActive() && sameTenant(request.resource.data) && (admin() || leandroMusicAccess());
+      allow update: if tenantActive() && sameTenant(resource.data) && sameTenant(request.resource.data) && (admin() || leandroMusicAccess());
+      allow delete: if tenantAdmin() && sameTenant(resource.data);
+    }
+    match /communityNotes/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leader() || territoryAccess()); allow write: if false; }
+    match /campaignExpenses/{id} {
+      allow read: if financeAdmin() && sameTenant(resource.data);
+      allow create: if financeAdmin() && sameTenant(request.resource.data);
+      allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data);
+      allow delete: if financeAdmin() && sameTenant(resource.data);
+    }
+    match /bbPaymentModes/{id} { allow read, write: if false; }
+    match /bbPixProductionExpenseClaims/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /bbPixProductionBatches/{document=**} { allow read, write: if false; }
+    match /bbPixProductionNumbers/{document=**} { allow read, write: if false; }
+    match /bbPixSandboxExpenseClaims/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /fuelEntries/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
+    match /campaignVehicles/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
+    match /financeSettings/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
+    match /financeContractors/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
+    match /financeDuplicateReviews/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
+    match /auditLogs/{id} { allow read: if platformAdmin() || (tenantAdmin() && sameTenant(resource.data)); allow write: if false; }
+    match /tseRaResults2026/{id} { allow read: if signedIn(); allow write: if platformAdmin(); }
+    match /music_event_candidates/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
+    match /music_venues/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
+    match /music_monitor_runs/{id} { allow read: if masterAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /music_monitor_errors/{id} { allow read: if masterAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /music_source_posts/{id} { allow read: if masterAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /sunday_mass_schedules/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
+    match /sunday_mobilizations/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
+    match /sunday_mass_runs/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
+    match /sunday_mass_requests/{id} { allow read, write: if false; }
+    match /weekday_mass_schedules/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
+    match /weekday_mass_runs/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
+    match /assistant_notifications/{id} { allow read: if tenantAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /communication_campaigns/{id} { allow read: if tenantAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /bbBankConfigurations/{document=**} { allow read, write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

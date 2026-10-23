@@ -1,0 +1,89 @@
+const {test,before,after}=require('node:test');const assert=require('node:assert/strict');
+if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8180')throw Error('Somente emulador.');
+process.env.GCLOUD_PROJECT='demo-campanha-bb';
+const {getFirestore}=require('firebase-admin/firestore');
+const {handleWhatsAppAssistant,assistantData}=require('../lib/whatsapp-assistant');
+const db=getFirestore(),prefix='wa-'+Date.now(),a=prefix+'-a',b=prefix+'-b',uid=prefix+'-u';
+const req=(data,tenantId=a)=>({auth:{uid,token:{email:'admin@example.test'}},data:{tenantId,...data}});
+let contact;
+before(async()=>{await db.collection('users').doc(uid).set({active:true,role:'admin',tenantId:a});for(const id of [a,b])await db.collection('tenants').doc(id).set({status:'active'});});
+after(()=>db.terminate());
+test('configuração e consultas isoladas por cliente',async()=>{
+ const result=await handleWhatsAppAssistant(req({assistantAction:'saveContact',contact:{name:'Teste',phone:'5561999995555',modules:['financeiro'],enabled:true,consent:true}}));contact=result.contacts[0];assert.equal(contact.tenantId,a);
+ await assert.rejects(handleWhatsAppAssistant(req({assistantAction:'state'},b)),{code:'permission-denied'});
+ await assert.rejects(handleWhatsAppAssistant(req({assistantAction:'saveIntegration',values:{enabled:true}})),{code:'permission-denied'});
+ await db.collection('campaignExpenses').doc(a).set({tenantId:a,description:'OWN',totalValue:40,cpfCnpj:'secret'});await db.collection('campaignExpenses').doc(b).set({tenantId:b,description:'OTHER',totalValue:99});
+ const data=await assistantData(contact,'financeiro');assert.equal(data.records.length,1);assert.equal(data.records[0].description,'OWN');assert.equal(data.records[0].totalValue,40);assert.equal(data.records[0].cpfCnpj,undefined);
+ await assert.rejects(assistantData(contact,'emendas'),/não autorizado/);
+});
+test('telefone não pode ser apropriado por outro cliente',async()=>{
+ await db.collection('users').doc(uid).update({tenantId:b});await assert.rejects(handleWhatsAppAssistant(req({assistantAction:'saveContact',contact:{...contact,name:'Other'}},b)),{code:'already-exists'});await assert.rejects(handleWhatsAppAssistant(req({assistantAction:'saveContact',contact:{...contact,phone:contact.phone.slice(0,4)+contact.phone.slice(5),name:'Other'}},b)),{code:'already-exists'});await db.collection('users').doc(uid).update({tenantId:a});
+});
+test('revogação e suspensão impedem acesso',async()=>{
+ await handleWhatsAppAssistant(req({assistantAction:'saveContact',contact:{...contact,enabled:false},version:contact.version}));
+ await assert.rejects(assistantData({...contact,enabled:false},'financeiro'),/não autorizado/);
+ await db.collection('tenants').doc(a).update({status:'paused'});await assert.rejects(assistantData(contact,'financeiro'),/inativo/);
+});
+test('webhook assinado, deduplicação e resposta usam somente o cliente do contato',async()=>{
+ process.env.BB_BANK_CONFIG_KEY=Buffer.alloc(32,7).toString('base64');
+ const {assistantWhatsAppWebhook,processAssistantWhatsApp}=require('../lib/whatsapp-assistant');
+ const {hash}=require('../lib/whatsapp-assistant-core');const {createHmac}=require('node:crypto');
+ await db.collection('tenants').doc(a).update({status:'active'});await db.collection('users').doc(uid).update({platformRole:'platform_admin'});
+ let state=await handleWhatsAppAssistant(req({assistantAction:'state'}));let old=state.contacts[0];
+ state=await handleWhatsAppAssistant(req({assistantAction:'saveContact',contact:{...old,enabled:true},version:old.version}));
+ await handleWhatsAppAssistant(req({assistantAction:'saveIntegration',version:state.integration.version,values:{enabled:true,accountId:'a'.repeat(32),aiToken:'test',phoneNumberId:'123',metaToken:'test',appSecret:'test-secret',verifyToken:'verify'}}));
+ const message={id:'wamid-'+prefix,from:contact.phone.slice(0,4)+contact.phone.slice(5),type:'text',timestamp:String(Math.floor(Date.now()/1000)),text:{body:'Consultar financeiro'}};
+ async function receive(m,signed=true){const body={entry:[{changes:[{value:{metadata:{phone_number_id:'123'},messages:[m]}}]}]},rawBody=Buffer.from(JSON.stringify(body));let status;
+  await assistantWhatsAppWebhook({method:'POST',body,rawBody,get:()=>signed?'sha256='+createHmac('sha256','test-secret').update(rawBody).digest('hex'):'bad'},{sendStatus:s=>status=s,status(s){status=s;return this;},send(){}});return status;
+ }
+ assert.equal(await receive(message,false),403);assert.equal(await receive(message),200);assert.equal(await receive(message),200);
+ const ref=db.collection('whatsappAssistantJobs').doc(hash(message.id));assert.equal((await ref.get()).data().status,'queued');
+ const unknown={...message,id:'unknown-'+prefix,from:'5561999990000'};await receive(unknown);assert.equal((await db.collection('whatsappAssistantJobs').doc(hash(unknown.id)).get()).exists,false);
+ const original=global.fetch;let aiCalls=0,sendCalls=0;
+ global.fetch=async(url,options)=>{const payload=JSON.parse(options.body);if(String(url).includes('cloudflare')){aiCalls++;assert.doesNotMatch(options.body,/OWN|OTHER|cpfCnpj/);return {ok:true,json:async()=>({success:true,result:{response:{module:'financeiro'}}})};}assert.equal(payload.to,contact.phone);sendCalls++;return {ok:true,json:async()=>({messages:[{id:'out-'+prefix}]})};};
+ try{await processAssistantWhatsApp.run({data:await ref.get()});await processAssistantWhatsApp.run({data:await ref.get()});assert.equal(aiCalls,1);assert.equal(sendCalls,1);assert.equal((await ref.get()).data().status,'accepted');}finally{global.fetch=original;}
+});
+test('contato revogado após entrada na fila não recebe resposta',async()=>{
+ const {processAssistantWhatsApp}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');
+ const ref=db.collection('whatsappAssistantJobs').doc(prefix+'-revoked'),current=(await db.collection('whatsappAssistantContacts').doc(hash(contact.phone)).get()).data();
+ await ref.set({tenantId:a,contactId:hash(contact.phone),contactVersion:current.version,status:'queued',kind:'reply',text:'financeiro'});await db.collection('whatsappAssistantContacts').doc(hash(contact.phone)).update({enabled:false});
+ const original=global.fetch;global.fetch=()=>{throw Error('Não deve chamar provedor');};try{await processAssistantWhatsApp.run({data:await ref.get()});assert.equal((await ref.get()).data().status,'cancelled');}finally{global.fetch=original;}
+});
+test('alertas: pagamento explícito, escopo atual e deduplicação por documento',async()=>{
+ const {queueAssistantPaymentAlerts}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');const {createCipheriv,randomBytes}=require('node:crypto');const {Timestamp}=require('firebase-admin/firestore');
+ const s=await handleWhatsAppAssistant(req({assistantAction:'state'}));const old=s.contacts[0];await handleWhatsAppAssistant(req({assistantAction:'saveContact',version:old.version,contact:{...old,enabled:true,modules:['emendas'],paymentAlerts:true}}));await handleWhatsAppAssistant(req({assistantAction:'saveIntegration',version:s.integration.version,values:{enabled:true,alertTemplate:'pagamento_emenda'}}));
+ const cfg={name:'Parlamentar Teste',authorCode:'9999',year:2025};await db.collection('tenants').doc(a).update({parliamentarian:{name:cfg.name,budgetAuthorCode:cfg.authorCode}});
+ const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',Buffer.from(process.env.BB_BANK_CONFIG_KEY,'base64'),iv);cipher.setAAD(Buffer.from('amendments:'+a));const ciphertext=Buffer.concat([cipher.update(JSON.stringify(cfg)),cipher.final()]).toString('base64');const root=db.collection('amendmentMonitors').doc(a);await root.set({encrypted:{iv:iv.toString('base64'),ciphertext,tag:cipher.getAuthTag().toString('base64')}});
+ const scope=hash(JSON.stringify([cfg.name,cfg.year,cfg.authorCode]));const row={source:'transparencia',id:'doc-test-payment',amendment:'202599990001',payment:true,status:'Pagamento',date:'2026-10-20',amount:100};await root.collection('sources').doc('transparencia').set({scope,rows:[row]});await root.collection('sources').doc('siop').set({scope:'old',rows:[]});
+ for(const [id,eventScope,data] of [['valid',scope,row],['repeated',scope,{...row,amount:101}],['stale','old',{...row,id:'doc-other'}],['not-paid',scope,{...row,id:'doc-commitment',payment:false,status:'Empenho'}]])await root.collection('notifications').doc(id).set({scope:eventScope,row:data,createdAt:Timestamp.now()});
+ await queueAssistantPaymentAlerts.run({});await queueAssistantPaymentAlerts.run({});const queued=await db.collection('whatsappAssistantJobs').where('tenantId','==',a).get();assert.equal(queued.docs.filter(d=>d.data().kind==='alert').length,1);
+});
+test('áudio autorizado usa os mesmos limites de cliente e áudio de desconhecido é ignorado',async()=>{
+ const {assistantWhatsAppWebhook,processAssistantWhatsApp}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');const {createHmac,createHash}=require('node:crypto');
+ let s=await handleWhatsAppAssistant(req({assistantAction:'state'}));const old=s.contacts[0];s=await handleWhatsAppAssistant(req({assistantAction:'saveContact',version:old.version,contact:{...old,enabled:true,modules:['financeiro'],paymentAlerts:false}}));
+ const bytes=Buffer.from('test audio');const message={id:'audio-'+prefix,from:contact.phone,type:'audio',timestamp:String(Math.floor(Date.now()/1000)),audio:{id:'987',sha256:createHash('sha256').update(bytes).digest('base64')}};
+ async function receive(m){const body={entry:[{changes:[{value:{metadata:{phone_number_id:'123'},messages:[m]}}]}]},rawBody=Buffer.from(JSON.stringify(body));await assistantWhatsAppWebhook({method:'POST',body,rawBody,get:()=> 'sha256='+createHmac('sha256','test-secret').update(rawBody).digest('hex')},{sendStatus(){}});}
+ await receive({...message,id:'unknown-audio-'+prefix,from:'5561999990000'});assert.equal((await db.collection('whatsappAssistantJobs').doc(hash('unknown-audio-'+prefix)).get()).exists,false);
+ await receive(message);const ref=db.collection('whatsappAssistantJobs').doc(hash(message.id));
+ const original=global.fetch;let inference=0,send=0;
+ global.fetch=async(url,opts)=>{
+  if(String(url).includes('/987?'))return Response.json({id:'987',file_size:bytes.length,mime_type:'audio/ogg',url:'https://lookaside.fbsbx.com/audio'});
+  if(String(url).includes('lookaside.fbsbx.com'))return new Response(bytes);
+  if(String(url).includes('whisper'))return Response.json({success:true,result:{text:'Consultar financeiro'}});
+  if(String(url).includes('cloudflare')){inference++;assert.doesNotMatch(opts.body,/OWN|OTHER/);return Response.json({success:true,result:{response:inference===1?'\u007b"module":"financeiro"\u007d':'Despesa OWN: R$ 40.'}});}
+  send++;assert.equal(JSON.parse(opts.body).to,contact.phone);return Response.json({messages:[{id:'out-audio-'+prefix}]});
+ };
+ try{await processAssistantWhatsApp.run({data:await ref.get()});const saved=(await ref.get()).data();assert.equal(saved.status,'accepted');assert.equal(saved.audioId,'');assert.equal(saved.text,'');assert.equal(send,1);}finally{global.fetch=original;}
+});
+test('relatório anexa somente projeções do cliente e a IA não recebe os registros',async()=>{
+ const {processAssistantWhatsApp}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');
+ const current=(await db.collection('whatsappAssistantContacts').doc(hash(contact.phone)).get()).data(),ref=db.collection('whatsappAssistantJobs').doc(prefix+'-report');
+ await ref.set({tenantId:a,contactId:hash(contact.phone),contactVersion:current.version,status:'queued',kind:'reply',text:'Exportar relatório financeiro'});
+ const original=global.fetch;let uploaded=false,sent=false;
+ global.fetch=async(url,opts)=>{
+  if(String(url).includes('cloudflare')){assert.doesNotMatch(opts.body,/OWN|OTHER|cpfCnpj/);return Response.json({success:true,result:{response:{module:'financeiro',format:'txt'}}});}
+  if(String(url).endsWith('/media')){const content=await opts.body.get('file').text();assert.match(content,/OWN/);assert.doesNotMatch(content,/OTHER|cpfCnpj|secret/);uploaded=true;return Response.json({id:'456'});}
+  const payload=JSON.parse(opts.body);assert.equal(payload.to,contact.phone);assert.equal(payload.type,'document');assert.equal(payload.document.id,'456');sent=true;return Response.json({messages:[{id:'report-out'}]});
+ };
+ try{await processAssistantWhatsApp.run({data:await ref.get()});assert.equal((await ref.get()).data().status,'accepted');assert.equal(uploaded,true);assert.equal(sent,true);}finally{global.fetch=original;}
+});
