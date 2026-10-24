@@ -1,0 +1,375 @@
+import photoElections from './data/mandate-photo-elections.json';
+import elected2022 from './data/mandate-elected-2022.json';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { getFirestore } from 'firebase-admin/firestore';
+import { parliamentarianCatalog } from './parliamentarians';
+const photoCache = new Map<string, { until: number; data: any }>();
+const cache = new Map<string, { until: number; data: any }>();
+async function read(url: string) {
+  const c = cache.get(url);
+  if (c && c.until > Date.now()) return c.data;
+  const r = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!r.ok) throw Error(`A fonte oficial respondeu HTTP ${r.status}.`);
+  const data = await r.json();
+  if (cache.size >= 512) cache.delete(cache.keys().next().value!);
+  cache.set(url, { until: Date.now() + 300000, data });
+  return data;
+}
+const arr = (v: any): any[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
+export function senateSessions(raw: any) {
+  return arr(raw.AgendaPlenario?.Sessoes?.Sessao).map((s) => ({
+    id: String(s.CodigoSessao),
+    title: String(s.TipoSessao || 'Sessão do Senado').trim(),
+    start: `${s.Data}T${s.Hora || '00:00'}`,
+    place: s.LocalSessao || '',
+    status: s.SituacaoSessao || '',
+    url: 'https://www25.senado.leg.br/web/atividade/sessao-plenaria',
+    source: 'Senado — Plenário',
+  }));
+}
+export function senateMeetings(raw: any) {
+  return arr(raw.AgendaReuniao?.reunioes?.reuniao)
+    .filter(
+      (r) =>
+        String(r.secreta) !== 'true' && String(r.isExibirNoPortal) !== 'false',
+    )
+    .map((r) => ({
+      id: `comissao-${r.codigo}`,
+      title: `${r.colegiadoCriador?.sigla || ''} · ${r.titulo || r.descricao || 'Reunião'}`,
+      start: r.dataInicio || '',
+      place: r.local || '',
+      status: r.situacao || '',
+      url:
+        r.urlUltimaPautaSimplesPublicada ||
+        'https://legis.senado.leg.br/atividade/comissoes/',
+      source: 'Senado — Comissões',
+    }));
+}
+export function electedRows(
+  raw: any,
+  office: string,
+  year: number,
+  url: string,
+) {
+  const uf = url.match(/\/dados\/([a-z]{2})\//)?.[1];
+  const photo = (id: unknown) =>
+    uf && /^\d+$/.test(String(id))
+      ? `https://resultados.tse.jus.br/oficial/ele${year}/${year === 2024 ? '619' : '6259'}/fotos/${uf}/${id}.jpeg`
+      : '';
+  return arr(raw.carg).flatMap((c) =>
+    arr(c.agr).flatMap((a) =>
+      arr(a.par).flatMap((p) =>
+        arr(p.cand)
+          .filter((v) => v.e === 's')
+          .flatMap((v) => [
+            {
+              id: String(v.sqcand),
+              name: v.nmu || v.nm,
+              party: p.sg,
+              office,
+              status: `Eleito em ${year}`,
+              url,
+              photoUrl: photo(v.sqcand),
+              photoYear: year,
+              photoTerritory:
+                url.match(/\/dados\/[a-z]{2}\/[a-z]{2}(\d{5})-/)?.[1] || uf,
+            },
+            ...(['Prefeito', 'Governador', 'Presidente'].includes(office)
+              ? arr(v.vs).map((w) => ({
+                  id: String(w.sqcand),
+                  name: w.nmu || w.nm,
+                  party: w.sgp || '',
+                  office: `Vice-${office.toLowerCase()}`,
+                  status: `Eleito em ${year}`,
+                  url,
+                  photoUrl: photo(w.sqcand),
+                  photoYear: year,
+                  photoTerritory:
+                    url.match(/\/dados\/[a-z]{2}\/[a-z]{2}(\d{5})-/)?.[1] || uf,
+                }))
+              : []),
+          ]),
+      ),
+    ),
+  );
+}
+export const mandatePublicData = onCall(
+  {
+    region: 'southamerica-east1',
+    cors: true,
+    // Domain Restricted Sharing: Cloud Run uses invokerIamDisabled;
+    // Firebase Auth and the registered-user check below remain mandatory.
+    invoker: 'private',
+    serviceAccount:
+      'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',
+    timeoutSeconds: 120,
+    memory: '512MiB',
+  },
+  async (request) => {
+    if (!request.auth)
+      throw new HttpsError('unauthenticated', 'Entre no sistema.');
+    const user = await getFirestore()
+      .collection('users')
+      .doc(request.auth.uid)
+      .get();
+    if (!user.exists)
+      throw new HttpsError('permission-denied', 'Acesso não cadastrado.');
+    return queryMandatePublicData(request.data || {});
+  },
+);
+export async function queryMandatePublicData(data: any) {
+  const { action, source, date, uf, municipality, period } = data;
+  try {
+    if (action === 'photo') {
+      const { id, year } = data;
+      if (
+        !/^\d{1,18}$/.test(String(id)) ||
+        !/^[a-z]{2}$/.test(uf || '') ||
+        !photoElections.some((e) => e.year === year)
+      )
+        throw new HttpsError(
+          'invalid-argument',
+          'Identificador de foto inválido.',
+        );
+      const territory = String(data.territory || uf).toUpperCase();
+      if (!/^(?:[A-Z]{2}|\d{5})$/.test(territory))
+        throw new HttpsError(
+          'invalid-argument',
+          'Território de foto inválido.',
+        );
+      const elections = photoElections
+        .filter((e) => e.year === year)
+        .sort(
+          (a, b) =>
+            Number(b.name.endsWith(' - AP') && uf === 'ap') -
+            Number(a.name.endsWith(' - AP') && uf === 'ap'),
+        );
+      const key = `photo:${year}:${territory}:${id}`;
+      const cached = photoCache.get(key);
+      if (cached && cached.until > Date.now()) return cached.data;
+      let response: Response | undefined;
+      for (const election of elections) {
+        const candidate = await fetch(
+          `https://divulgacandcontas.tse.jus.br/divulga/rest/arquivo/img/${election.id}/${id}/${territory}`,
+          {
+            headers: {
+              Referer: 'https://divulgacandcontas.tse.jus.br/',
+              'User-Agent': 'Mozilla/5.0',
+            },
+            signal: AbortSignal.timeout(15000),
+          },
+        );
+        if (
+          candidate.ok &&
+          candidate.headers.get('content-type')?.startsWith('image/')
+        ) {
+          response = candidate;
+          break;
+        }
+        if (candidate.status >= 500 || candidate.status === 429)
+          throw new HttpsError(
+            'unavailable',
+            'Fonte de fotos temporariamente indisponível.',
+          );
+      }
+      if (!response)
+        throw new HttpsError('not-found', 'Foto não disponibilizada pelo TSE.');
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length > 1500000)
+        throw new HttpsError(
+          'resource-exhausted',
+          'Foto excede o limite de tamanho.',
+        );
+      const result = {
+        photoUrl: `data:${response.headers.get('content-type')};base64,${bytes.toString('base64')}`,
+      };
+      if (photoCache.size >= 64)
+        photoCache.delete(photoCache.keys().next().value!);
+      photoCache.set(key, { until: Date.now() + 3600000, data: result });
+      return result;
+    }
+    if (action === 'agenda') {
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(date || '') ||
+        !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0, 10) !== date ||
+        !['camara', 'senado'].includes(source)
+      )
+        throw new HttpsError(
+          'invalid-argument',
+          'Selecione uma data e fonte válidas.',
+        );
+      if (source === 'senado') {
+        const day = date.replaceAll('-', '');
+        const results = await Promise.allSettled([
+          read(
+            `https://legis.senado.leg.br/dadosabertos/plenario/agenda/dia/${day}.json`,
+          ),
+          read(
+            `https://legis.senado.leg.br/dadosabertos/comissao/agenda/${day}.json`,
+          ),
+        ]);
+        if (results.every((r) => r.status === 'rejected'))
+          throw Error('Agenda do Senado indisponível.');
+        const rows = results
+          .flatMap((r, i) =>
+            r.status === 'fulfilled'
+              ? i === 0
+                ? senateSessions(r.value)
+                : senateMeetings(r.value)
+              : [],
+          )
+          .sort((a, b) => a.start.localeCompare(b.start));
+        return {
+          rows,
+          scope: 'Plenário e comissões do Senado e Congresso',
+          warnings: results.flatMap((r, i) =>
+            r.status === 'rejected'
+              ? [
+                  `${i === 0 ? 'Plenário' : 'Comissões'} indisponível; agenda parcial.`,
+                ]
+              : [],
+          ),
+          checkedAt: new Date().toISOString(),
+        };
+      }
+      let rows: any[] = [];
+      for (let page = 1; page <= 20; page++) {
+        const r = await read(
+          `https://dadosabertos.camara.leg.br/api/v2/eventos?dataInicio=${date}&dataFim=${date}&itens=100&pagina=${page}`,
+        );
+        rows.push(
+          ...arr(r.dados).map((e) => ({
+            id: String(e.id),
+            title: e.descricao || e.descricaoTipo,
+            start: e.dataHoraInicio,
+            place: e.localCamara?.nome || e.localExterno || '',
+            status: e.situacao,
+            url: `https://www.camara.leg.br/evento-legislativo/${e.id}`,
+            source: 'Câmara dos Deputados',
+          })),
+        );
+        if (!r.links?.some((l: any) => l.rel === 'next'))
+          return {
+            rows,
+            scope: 'Agenda pública da Câmara',
+            checkedAt: new Date().toISOString(),
+          };
+      }
+      throw Error('A agenda ultrapassou o limite de consulta. Refine a data.');
+    }
+    if (action === 'politicians') {
+      if (
+        !/^(br|ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$/.test(
+          uf || '',
+        )
+      )
+        throw new HttpsError('invalid-argument', 'UF inválida.');
+      const rows: any[] = [];
+      const warnings: string[] = [];
+      if (municipality) {
+        if (uf === 'df' || !/^\d{7}$/.test(municipality))
+          throw new HttpsError('invalid-argument', 'Município inválido.');
+        const config = await read(
+          'https://resultados.tse.jus.br/oficial/ele2024/619/config/mun-e000619-cm.json',
+        );
+        const city = arr(config.abr)
+          .find((s) => s.cd === uf)
+          ?.mu?.find((m: any) => m.cdi === municipality);
+        if (!city)
+          throw Error('Município não encontrado no catálogo eleitoral.');
+        for (const [code, label] of [
+          ['11', 'Prefeito'],
+          ['13', 'Vereador'],
+        ]) {
+          const base = (e: string) =>
+            `https://resultados.tse.jus.br/oficial/ele2024/${e}/dados/${uf}/${uf}${city.cd}-c${code.padStart(4, '0')}-e${e.padStart(6, '0')}-u.json`;
+          try {
+            let url = base('619'),
+              raw = await read(url);
+            if (code === '11' && !electedRows(raw, label, 2024, url).length) {
+              url = base('620');
+              raw = await read(url);
+            }
+            rows.push(...electedRows(raw, label, 2024, url));
+          } catch {
+            warnings.push(
+              `Não foi possível consultar ${label.toLowerCase()} no TSE.`,
+            );
+          }
+        }
+        return {
+          rows,
+          warnings,
+          note: 'Eleitos em 2024 segundo o TSE. Suplências, afastamentos e eleições suplementares podem alterar quem exerce o cargo.',
+          checkedAt: new Date().toISOString(),
+        };
+      }
+      if (period !== '2026')
+        for (const src of ['camara', 'senado'])
+          try {
+            const r = await parliamentarianCatalog(src);
+            rows.push(
+              ...r.rows
+                .filter((p) => p.uf === uf)
+                .map((p) => ({
+                  ...p,
+                  office: src === 'camara' ? 'Deputado federal' : 'Senador',
+                  url: p.officialUrl,
+                })),
+            );
+          } catch {
+            warnings.push(`Catálogo do ${src} indisponível.`);
+          }
+      if (period !== '2026') {
+        rows.push(...elected2022.rows.filter((p) => p.uf === uf));
+        return {
+          rows,
+          warnings,
+          note: `Câmara e Senado: em exercício. Governo e assembleia: eleitos em 2022 para 2023–2026 (TSE, ${elected2022.generatedAt}). Afastamentos e substituições não estão incluídos nessa base eleitoral.`,
+          checkedAt: new Date().toISOString(),
+        };
+      }
+      for (const [code, label] of uf === 'br'
+        ? [['1', 'Presidente']]
+        : [
+            ['3', 'Governador'],
+            ['5', 'Senador'],
+            ['6', 'Deputado federal'],
+            [
+              uf === 'df' ? '8' : '7',
+              uf === 'df' ? 'Deputado distrital' : 'Deputado estadual',
+            ],
+          ]) {
+        try {
+          const url = `https://resultados.tse.jus.br/oficial/ele2026/6259/dados/${uf}/${uf}-c${code.padStart(4, '0')}-e006259-u.json`;
+          const raw = await read(url);
+          const elected = electedRows(raw, label, 2026, url);
+          rows.push(...elected);
+          if (!elected.length)
+            warnings.push(
+              `${label}: nenhum eleito no primeiro turno de 2026. Resultado ainda não define o ocupante do cargo.`,
+            );
+        } catch {
+          warnings.push(`${label}: resultado eleitoral indisponível.`);
+        }
+      }
+      return {
+        rows,
+        warnings,
+        note: 'Eleitos no primeiro turno de 2026, para o próximo mandato. Resultados não representam os atuais ocupantes. Cargos definidos no segundo turno ainda não estão incluídos nesta consulta.',
+        checkedAt: new Date().toISOString(),
+      };
+    }
+    throw new HttpsError('invalid-argument', 'Consulta inválida.');
+  } catch (e) {
+    if (e instanceof HttpsError) throw e;
+    throw new HttpsError(
+      'unavailable',
+      e instanceof Error ? e.message : 'Fonte indisponível.',
+    );
+  }
+}

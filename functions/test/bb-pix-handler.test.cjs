@@ -392,3 +392,21 @@ test('configurações: salva certificado válido, mantém campos em branco e rej
     await assert.rejects(call('settingsSave', { environment: 'production', version: saved.version, values: {} }), e => e.code === 'aborted');
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
+
+test('historico resumido omite pagamentos e detalhes sao carregados sem enviar ao banco', async () => {
+  const {batchId,batch}=await prepare();
+  const beforeSubmit=submitCount, beforeRelease=releaseCount;
+  const history=await call('list',{summariesOnly:true});
+  const summary=history.batches.find(b=>b.id===batch.id);
+  assert.ok(summary);
+  assert.equal(summary.paymentCount,1);
+  assert.equal(summary.summaryOnly,true);
+  assert.deepEqual(summary.payments,[]);
+  assert.equal(summary.bankResponse,undefined);
+  assert.equal(summary.expenseSources,undefined);
+  const full=await call('batchGet',{batchId});
+  assert.equal(full.batch.payments.length,1);
+  assert.equal(submitCount,beforeSubmit);
+  assert.equal(releaseCount,beforeRelease);
+  await assert.rejects(call('batchGet',{batchId,tenantId:tenantB}),e=>e.code==='permission-denied');
+});

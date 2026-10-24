@@ -1,8 +1,17 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {parseWebhookEvents,validWebhookEdge,webhookEventId,batchContainsWebhook}=require('../lib/bb-webhook-core');
+const {parseWebhookEvents,validWebhookEdge,webhookEdgeChecks,webhookEventId,batchContainsWebhook}=require('../lib/bb-webhook-core');
 const body={numeroRequisicaoPagamento:123,codigoIdentificadorPagamento:'90147999731030001',valorPagamento:500,codigoTextoEstado:1,dataPagamento:'2026-10-22',textoEstado:'Pago'};
 const parse=v=>parseWebhookEvents(Buffer.from(JSON.stringify(v)));
+test('authentication diagnostics expose only booleans and identify the rejected check',()=>{
+ const key='a'.repeat(64), pin='b'.repeat(64);
+ const h={'x-bb-edge-key':key,'x-bb-client-verified':'true','x-bb-client-fingerprint':Buffer.from(pin,'hex').toString('base64')};
+ const checks=webhookEdgeChecks(n=>h[n]||'',key,['c'.repeat(64)]);
+ assert.deepEqual(checks,{accepted:false,edgeKeyMatched:true,certificateVerified:true,fingerprintValid:true,fingerprintTrusted:false});
+ assert.ok(Object.values(checks).every(x=>typeof x==='boolean'));
+ assert.equal(webhookEdgeChecks(n=>h[n]||'','wrong',[pin]).edgeKeyMatched,false);
+ assert.equal(webhookEdgeChecks(()=>'',key,[pin]).fingerprintValid,false);
+});
 test('preserves 17 digit IDs, including numeric JSON supplied by bank',()=>{
  const raw=JSON.stringify([body]).replace('"90147999731030001"','90147999731030001');
  assert.equal(parseWebhookEvents(Buffer.from(raw))[0].paymentId,body.codigoIdentificadorPagamento);

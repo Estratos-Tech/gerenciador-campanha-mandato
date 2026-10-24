@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, useRef } from 'react';
+import {StatePicker} from './mandate-geography';
 import { CandidateTerritoryDialog } from './candidate-territory-dialog';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
@@ -62,6 +63,7 @@ export function ElectionResultsView({
   description = 'Consulte candidatos e votos oficiais do TSE por Brasil, estado e município.',
   campaignCost,
   personalized = false,
+  mandate = false,
 }: {
   initialOfficeCode?: string;
   initialUf?: string;
@@ -73,6 +75,7 @@ export function ElectionResultsView({
   description?: string;
   campaignCost?: number;
   personalized?: boolean;
+  mandate?: boolean;
 }) {
   const [turn,setTurn]=useState<1|2>(1);
   const [firstRound,setFirstRound]=useState<TseResultPayload|null>(null);
@@ -348,6 +351,7 @@ export function ElectionResultsView({
         </a>
       </div>
 
+      {mandate && !personalized && <StatePicker value={uf} onChange={value=>{setMunicipalityCode('');setUf(value)}}/>}
       {hasRunoff&&<div className="flex gap-2" aria-label="Turno da eleição">{([1,2] as const).map(t=><Button key={t} aria-pressed={turn===t} variant={turn===t?'default':'outline'} onClick={()=>{if(t===turn)return;requestVersion.current++;setResult(null);setTurn(t);setTerritoryCandidate(null);setCityResults([]);}}>{t}º turno</Button>)}</div>}
       {!personalized && (
       <article className="rounded-2xl border bg-card p-5">
@@ -450,7 +454,7 @@ export function ElectionResultsView({
       {!loading && !error && personalized && !selected && <p role="status" className="rounded-xl border p-5">Nenhum candidato desta eleição foi vinculado a este cliente. Selecione o parlamentar no cadastro; nenhum resultado de outra pessoa será exibido.</p>}
       {!loading && result && personalized && selected && (
         <>
-          <article className="rounded-2xl border bg-card p-5">
+          <article className="result-hero rounded-2xl border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <CandidatePhoto
@@ -461,7 +465,7 @@ export function ElectionResultsView({
                 />
                 <div>
                 <p className="text-xs font-bold uppercase text-muted-foreground">
-                  Candidato vinculado a esta campanha
+                  {mandate ? 'Seu resultado nas urnas' : 'Candidato vinculado a esta campanha'}
                 </p>
                 <h2 className="mt-2 text-2xl font-black">
                   {selected?.ballotName || 'Candidato não localizado'}
@@ -480,11 +484,11 @@ export function ElectionResultsView({
                 )}
                 </div>
               </div>
-              <Badge variant="outline">{turn}º turno</Badge>
+              {mandate ? <div className="flex items-center gap-5"><div className="relative size-28"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="#ffffff26" strokeWidth="10"/><circle cx="60" cy="60" r="48" fill="none" stroke="#adcaff" strokeWidth="10" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,selected.percent))} 100`} transform="rotate(-90 60 60)"/></svg><span className="absolute inset-0 grid place-items-center text-xl font-black">{percentFormat.format(selected.percent)}%</span></div><div className="text-sm"><strong>dos votos válidos</strong><p className="mt-1 opacity-75">{turn}º turno · 2026</p></div></div> : <Badge variant="outline">{turn}º turno</Badge>}
             </div>
           </article>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="result-metrics grid gap-4 md:grid-cols-3">
             <article className="rounded-2xl border bg-card p-5">
               <p className="text-xs font-bold uppercase text-muted-foreground">
                 Votos em {result.scopeName}
@@ -529,6 +533,7 @@ export function ElectionResultsView({
             </article>
           </div>
 
+          {mandate && (displayedRaResults.length > 0 || cityResults.length > 0) && <article className="rounded-2xl border bg-card p-6"><p className="eyebrow">Presença no território</p><h2 className="my-3 text-2xl font-black">Onde seu voto tem mais força</h2><div className="mandate-bars">{(uf==='df'?displayedRaResults.map(r=>({name:r.ra,votes:r.votes})):cityResults.map(r=>({name:r.city,votes:r.votes}))).sort((a,b)=>b.votes-a.votes).slice(0,8).map(r=><div key={r.name}><div className="flex justify-between text-sm"><strong>{r.name}</strong><span>{numberFormat.format(r.votes)} votos</span></div><div role="meter" aria-valuemin={0} aria-valuemax={Math.max(1,selected.votes)} aria-valuenow={r.votes} aria-label={`${r.name}: ${r.votes} votos`} className="mt-2 h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:`${Math.min(100,100*r.votes/Math.max(1,selected.votes))}%`}}/></div></div>)}</div></article>}
           <article className="rounded-2xl border bg-card p-5">
             <div className="flex items-center gap-3">
               <MapPinned className="text-primary" />
@@ -612,7 +617,7 @@ export function ElectionResultsView({
       )}
       {!loading && result && !personalized && (
         <>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="result-metrics grid gap-4 md:grid-cols-3">
             <article className="rounded-2xl border bg-card p-5">
               <div className="flex items-center gap-4">
                 <CandidatePhoto

@@ -6230,3 +6230,5 @@ export const reviewFinanceDuplicate = onCall(
 export { manageAmendments, pollAmendments } from "./amendments";
 
 export { manageBbBankSettings } from "./bb-settings-callable";
+
+export {mandatePublicData} from "./mandate-public";

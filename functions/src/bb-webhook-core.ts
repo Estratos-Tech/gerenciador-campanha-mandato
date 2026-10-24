@@ -4,15 +4,23 @@ import {object, parseBankJson} from './bb-pix-core';
 // These headers are overwritten by our mTLS load balancer. The receiver must
 // also have INTERNAL_AND_GCLB ingress: headers alone are not authentication.
 export function validWebhookEdge(get: (name: string) => string, secret: string, pins: string[]) {
+  return webhookEdgeChecks(get, secret, pins).accepted;
+}
+
+// Log only these booleans, never incoming headers, certificates or the secret.
+export function webhookEdgeChecks(get: (name: string) => string, secret: string, pins: string[]) {
   const supplied = Buffer.from(get('x-bb-edge-key'));
   const expected = Buffer.from(secret);
   const encodedFingerprint = get('x-bb-client-fingerprint');
   const fingerprint = /^[A-Za-z0-9+/]{43}=$/.test(encodedFingerprint)
     ? Buffer.from(encodedFingerprint,'base64').toString('hex') : '';
-  return expected.length >= 32 && supplied.length === expected.length &&
-    timingSafeEqual(supplied, expected) &&
-    get('x-bb-client-verified') === 'true' &&
-    /^[a-f0-9]{64}$/.test(fingerprint) && pins.includes(fingerprint);
+  const edgeKeyMatched = expected.length >= 32 && supplied.length === expected.length &&
+    timingSafeEqual(supplied, expected);
+  const certificateVerified = get('x-bb-client-verified') === 'true';
+  const fingerprintValid = /^[a-f0-9]{64}$/.test(fingerprint);
+  const fingerprintTrusted = fingerprintValid && pins.includes(fingerprint);
+  return {accepted:edgeKeyMatched && certificateVerified && fingerprintTrusted,
+    edgeKeyMatched, certificateVerified, fingerprintValid, fingerprintTrusted};
 }
 
 export function parseWebhookEvents(raw: Buffer) {

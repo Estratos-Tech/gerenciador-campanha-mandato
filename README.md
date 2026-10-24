@@ -97,3 +97,9 @@ Código privado. Acesso e uso sujeitos à autorização do proprietário.
 ## Dependências
 
 Os locks preservam as versões usadas pelo projeto. A instalação pode apontar avisos de segurança em dependências existentes; revise com `npm audit` e valide as atualizações antes de publicar. Não use `npm audit fix --force` diretamente em produção.
+
+## Modo Mandato — atualização de 24/10/2026
+
+Interface branca e azul GC, Meu Resultado como entrada, agenda com fontes do gabinete/Câmara/Senado e mapa navegável Brasil/UF/município ou RA. Histórico por ano da eleição desde 1990, conforme disponibilidade do TSE; não representa ocupação efetiva do cargo em qualquer data.
+
+Detalhes de fontes, fotos, lacunas do acervo e publicação: [docs/mandato-layout.md](docs/mandato-layout.md). Os dados históricos públicos são carregados por ano e UF sob demanda. Instalação e deploy continuam pelos comandos npm descritos acima.

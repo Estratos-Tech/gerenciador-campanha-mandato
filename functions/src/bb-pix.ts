@@ -204,7 +204,21 @@ export const manageBbPixSandbox = onCall(
           .limit(30)
           .get();
         return {
-          batches: result.docs.map((item) => publicBatch(item.id, item.data())),
+          batches: result.docs.map((item) => {
+            const data = item.data();
+            if (!request.data?.summariesOnly) return publicBatch(item.id, data);
+            const transfers = data.bankResponse?.listaTransferencias || [];
+            return {
+              id:item.id, requestNumber:data.requestNumber, status:data.status,
+              date:data.date, totalCents:data.totalCents, payments:[],
+              paymentCount:data.payments?.length || 0, summaryOnly:true,
+              allPaid:transfers.length>0 && transfers.every((p:JsonObject)=>String(data.paymentStatuses?.[String(p.identificadorPagamento)]||'').toUpperCase()==='PAGO'),
+              bankState:data.bankState || '', bankStateLabel:data.bankStateLabel || '',
+              paymentStatuses:data.paymentStatuses || {},
+              conferenceSummary:data.conferenceSummary || null,
+              outcomeSummary:data.outcomeSummary || null,
+            };
+          }),
         };
       }
       if (missing.length)
@@ -333,6 +347,7 @@ export const manageBbPixSandbox = onCall(
           'not-found',
           'Lote de teste não encontrado nesta campanha.',
         );
+      if (action === 'batchGet') return {batch:publicBatch(ref.id,batch)};
       if (action === 'outcomeReportGet') return {outcomeReport:(await ref.collection('outcomeReports').doc('current').get()).data() || null};
       // Historical lots keep their original bank account after credential changes.
       if (action === 'conference' || action === 'conferenceGet') {

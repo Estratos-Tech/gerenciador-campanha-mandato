@@ -6,9 +6,11 @@ import { AmendmentsView } from './amendments-view';
 
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
 import { MandateOverview } from './mandate-overview';
+const MandateTerritory = lazy(() => import('./mandate-territory').then(m => ({default:m.MandateTerritory})));
+const MandateAgenda = lazy(() => import('./mandate-agenda').then(m => ({default:m.MandateAgenda})));
 import { BbBankSettings } from './bb-bank-settings';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   EmailAuthProvider,
   onAuthStateChanged,
@@ -3946,13 +3948,26 @@ export default function ProductionPage() {
   const [campaignMode, setCampaignMode] = useState<'source' | 'staff' | null>(
     null,
   );
+  const initialMandateTenant = useRef('');
   useEffect(() => {
-    if (tenant && !sectionAvailableInMode(active, tenant)) {
+    document.documentElement.dataset.systemMode = isMandate(tenant) ? 'mandate' : 'campaign';
+    return () => { delete document.documentElement.dataset.systemMode; };
+  }, [tenant]);
+  useEffect(() => {
+    if (!profile) { initialMandateTenant.current = ''; return; }
+    if (!tenant) return;
+    const firstVisit = initialMandateTenant.current !== tenant.id;
+    initialMandateTenant.current = tenant.id;
+    if (firstVisit && isMandate(tenant) && active === 'Visão geral' && profile.role === 'admin' && profile.accessScope !== 'territory_agenda' && profile.platformRole !== 'platform_admin') {
+      setActive('Meu Resultado');
+      window.history.replaceState({}, '', sectionRoutes['Meu Resultado']);
+      setRoute(sectionRoutes['Meu Resultado']);
+    } else if (tenant && !sectionAvailableInMode(active, tenant)) {
       setActive('Visão geral');
       window.history.replaceState({}, '', sectionRoutes['Visão geral'] || '/');
       setRoute(window.location.pathname);
     }
-  }, [tenant, active]);
+  }, [tenant, active, profile]);
   useEffect(() => {
     setRoute(window.location.pathname);
     const handlePopState = () => {
@@ -4172,6 +4187,7 @@ export default function ProductionPage() {
     ...(admin ? [['Configurações', Settings2]] : []),
   ] as [string, any][];
   const nav = allNav.filter(([label]) => sectionAvailableInMode(label, tenant));
+  if (mandate) nav.sort((a,b) => Number(b[0] === 'Meu Resultado') - Number(a[0] === 'Meu Resultado'));
   const overviewPeople = profile.role === 'leader'
     ? people.filter((person) => person.rootLeaderId === profile.leaderId)
     : people;
@@ -4259,6 +4275,7 @@ export default function ProductionPage() {
         </div>
       </>
     );
+  else if (active === 'Mapa territorial' && mandate) content = <Suspense fallback={<p role="status">Carregando mapa territorial…</p>}><MandateTerritory /></Suspense>;
   else if (active === 'Mapa territorial')
     content = (
       <TerritoryMapView
@@ -4281,6 +4298,7 @@ export default function ProductionPage() {
         onImport={() => setMobilizaOpen(true)}
       />
     );
+  else if (active === 'Agenda' && mandate) content = <Suspense fallback={<p role="status">Carregando agenda…</p>}><MandateAgenda events={events} canCreate={admin || leandroMusicAccess} tenantId={currentTenantId} /></Suspense>;
   else if (active === 'Agenda')
     content = (
       <AgendaView
@@ -4322,11 +4340,11 @@ export default function ProductionPage() {
   else if (active === 'Emendas' && admin)
     content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} /> : <p>Carregando cliente…</p>;
   else if (active === 'Resultado Eleições 2026')
-    content = <ElectionResultsView key="general-election-results" />;
+    content = <ElectionResultsView key="general-election-results" mandate={mandate} />;
   else if (active === 'Meu Resultado') {
     const campaignCost = expenses.filter((item) => item.status !== 'canceled').reduce((sum, item) => sum + Number(item.totalValue || 0), 0);
     const isUlissisTenant = currentTenantId === 'ulissis-lima-2026' || tenant?.email?.trim().toLowerCase() === 'ulissislima2026@gmail.com';
-    content = <><ElectionResultsView key={`my-election-result-${tenant?.id || currentTenantId}-${tenant?.tseOfficeCode || ''}-${tenant?.tseCandidateNumber || ''}`} candidateOfficeLabel={currentTenantId === "celina-leao-2026" ? "Governadora do Distrito Federal" : undefined} candidateName={tenant?.clientName || (isUlissisTenant ? 'Ulissis Lima' : '')} initialOfficeCode={tenant?.tseOfficeCode || (isUlissisTenant ? '6' : '')} initialUf={tenant?.tseUf || (isUlissisTenant ? 'df' : '')} initialCandidateSequence={tenant?.tseCandidateSequence} initialCandidateNumber={tenant?.tseCandidateNumber || (isUlissisTenant ? '2211' : '')} title="Meu Resultado" description="Votos do candidato vinculado a esta campanha, distribuídos por Região Administrativa no DF ou por cidade nos demais estados." campaignCost={campaignCost} personalized /><InstagramAnalyticsSettings mode="analytics" /></>;
+    content = <><ElectionResultsView mandate={mandate} key={`my-election-result-${tenant?.id || currentTenantId}-${tenant?.tseOfficeCode || ''}-${tenant?.tseCandidateNumber || ''}`} candidateOfficeLabel={currentTenantId === "celina-leao-2026" ? "Governadora do Distrito Federal" : undefined} candidateName={tenant?.clientName || (isUlissisTenant ? 'Ulissis Lima' : '')} initialOfficeCode={tenant?.tseOfficeCode || (isUlissisTenant ? '6' : '')} initialUf={tenant?.tseUf || (isUlissisTenant ? 'df' : '')} initialCandidateSequence={tenant?.tseCandidateSequence} initialCandidateNumber={tenant?.tseCandidateNumber || (isUlissisTenant ? '2211' : '')} title="Meu Resultado" description={mandate ? "Seu desempenho nas urnas, com votos por Região Administrativa no DF e por município nos demais estados." : "Votos do candidato vinculado a esta campanha, distribuídos por Região Administrativa no DF ou por cidade nos demais estados."} campaignCost={campaignCost} personalized /><InstagramAnalyticsSettings mode="analytics" /></>;
   }
   else if (active === 'Estratégias')
     content = <StrategyView />;
@@ -4390,7 +4408,7 @@ export default function ProductionPage() {
     );
   if (tenant?.status === 'paused' && !platformAdmin) return <div className="grid min-h-screen place-items-center bg-background p-6 text-foreground"><div className="max-w-lg rounded-3xl border bg-card p-8 text-center"><PauseCircle className="mx-auto size-10 text-amber-500" /><h1 className="mt-4 text-2xl font-black">Acesso temporariamente pausado</h1><p className="mt-2 text-sm text-muted-foreground">Entre em contato com a administração da plataforma para regularizar o acesso.</p><Button className="mt-6" variant="outline" onClick={() => signOut(auth)}>Sair</Button></div></div>;
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className={`min-h-screen bg-background text-foreground ${mandate ? 'mandate-shell' : ''}`}>
       <NewPersonDialog
         open={personOpen}
         onClose={() => setPersonOpen(false)}

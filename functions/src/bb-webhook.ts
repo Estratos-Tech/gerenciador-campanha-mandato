@@ -4,7 +4,8 @@ import {getFirestore, FieldValue} from 'firebase-admin/firestore';
 import {onRequest} from 'firebase-functions/v2/https';
 import {onDocumentCreated} from 'firebase-functions/v2/firestore';
 import {defineSecret} from 'firebase-functions/params';
-import {validWebhookEdge, parseWebhookEvents, webhookEventId, batchContainsWebhook, type BbWebhookEvent} from './bb-webhook-core';
+import {webhookEdgeChecks, parseWebhookEvents, webhookEventId, batchContainsWebhook, type BbWebhookEvent} from './bb-webhook-core';
+import {warn} from 'firebase-functions/logger';
 import {bankConfig} from './bb-bank-settings';
 import {BbSandboxClient, type BbSandboxConfig} from './bb-pix-core';
 import {productionPayer} from './bb-production-core';
@@ -25,7 +26,9 @@ export const receiveBbPaymentsWebhook = onRequest({region, serviceAccount,
   try {
     const trust = (await db.doc('bbWebhookInfrastructure/production').get()).data();
     const pins = Array.isArray(trust?.fingerprints) ? trust.fingerprints : [];
-    if (!validWebhookEdge(name => req.get(name) || '', edgeKey.value(), pins)) {
+    const edgeChecks = webhookEdgeChecks(name => req.get(name) || '', edgeKey.value(), pins);
+    if (!edgeChecks.accepted) {
+      warn('BB webhook authentication rejected', edgeChecks);
       res.sendStatus(403); return;
     }
     if (req.method !== 'POST') {res.sendStatus(405); return;}

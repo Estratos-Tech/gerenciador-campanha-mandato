@@ -196,12 +196,14 @@ function EventDialog({
   calendarType,
   tenantId,
   mandate = false,
+  selectedDate,
 }: {
   open: boolean;
   onClose: () => void;
   calendarType: CalendarType;
   tenantId: string;
   mandate?: boolean;
+  selectedDate?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -279,7 +281,7 @@ function EventDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>Início</Label>
-              <Input name="startsAt" type="datetime-local" max={mandate ? undefined : "2026-10-05T23:59"} required />
+              <Input name="startsAt" type="datetime-local" defaultValue={selectedDate ? `${selectedDate}T09:00` : undefined} max={mandate ? undefined : "2026-10-05T23:59"} required />
             </div>
             <div className="space-y-2">
               <Label>Término</Label>
@@ -771,13 +773,15 @@ export function AgendaView({
   canCreate,
   tenantId,
   mandate = false,
+  selectedDate,
 }: {
   events: CampaignEvent[];
   canCreate: boolean;
   tenantId: string;
   mandate?: boolean;
+  selectedDate?: string;
 }) {
-  const [calendarType, setCalendarType] = useState<CalendarType | null>(null);
+  const [calendarType, setCalendarType] = useState<CalendarType | null>(mandate ? 'ulissis' : null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CampaignEvent | null>(null);
   const [selected, setSelected] = useState<CampaignEvent | null>(null);
@@ -790,13 +794,13 @@ export function AgendaView({
     .filter((event) => calendarType === 'ulissis'
       ? (event.calendarType ?? 'ulissis') === 'ulissis'
       : event.calendarType === 'team_coverage')
-    .filter((event) => period === 'past' ? isPast(event) : !isPast(event))
+    .filter((event) => selectedDate || (period === 'past' ? isPast(event) : !isPast(event)))
     .sort((a, b) => period === 'past'
       ? b.startsAt.toMillis() - a.startsAt.toMillis()
       : a.startsAt.toMillis() - b.startsAt.toMillis());
   return (
     <>
-      {calendarType && <EventDialog open={creating} onClose={() => setCreating(false)} calendarType={calendarType} tenantId={tenantId} mandate={mandate} />}
+      {calendarType && <EventDialog open={creating} onClose={() => setCreating(false)} calendarType={calendarType} tenantId={tenantId} mandate={mandate} selectedDate={selectedDate} />}
       {editing && <EditEventDialog key={editing.id} event={editing} mandate={mandate} onClose={() => setEditing(null)} />}
       <SuggestionsDialog
         event={selected}
@@ -831,21 +835,21 @@ export function AgendaView({
       ) : <>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <Button variant="ghost" className="mb-3 -ml-3" onClick={() => setCalendarType(null)}><ArrowLeft /> Voltar para as agendas</Button>
+          {!selectedDate && <Button variant="ghost" className="mb-3 -ml-3" onClick={() => setCalendarType(null)}><ArrowLeft /> Voltar para as agendas</Button>}
           <p className="eyebrow">{mandate ? "Compromissos do mandato" : calendarDetails[calendarType].eyebrow}</p>
-          <h1 className="mt-2 text-3xl font-black">{mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendarDetails[calendarType].title}</h1>
+          <h2 className="mt-2 text-3xl font-black">{mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendarDetails[calendarType].title}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {mandate ? "Compromissos do mandato, sem o limite de datas da campanha eleitoral." : `${calendarDetails[calendarType].description} Use a localização para mobilizar as pessoas mais próximas. Agenda válida até 5 de outubro de 2026.`}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Select value={period} onValueChange={(value) => setPeriod((value ?? 'upcoming') as 'upcoming' | 'past')}>
+          {!selectedDate && <Select value={period} onValueChange={(value) => setPeriod((value ?? 'upcoming') as 'upcoming' | 'past')}>
             <SelectTrigger className="h-10 w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="upcoming">Próximos compromissos</SelectItem>
               <SelectItem value="past">Compromissos passados</SelectItem>
             </SelectContent>
-          </Select>
+          </Select>}
           {canCreate && (
             <Button onClick={() => setCreating(true)}>
               <Plus />
@@ -908,7 +912,7 @@ export function AgendaView({
         ) : (
           <div className="rounded-2xl border border-dashed border-border bg-card/55 px-6 py-14 text-center">
             <CalendarDays className="mx-auto size-10 text-muted-foreground" />
-            <h3 className="mt-4 font-black">{period === 'past' ? 'Nenhum compromisso passado' : 'Nenhum próximo compromisso'}</h3>
+            <h3 className="mt-4 font-black">{selectedDate ? 'Nenhum compromisso nesta data' : period === 'past' ? 'Nenhum compromisso passado' : 'Nenhum próximo compromisso'}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {period === 'past' ? 'Os compromissos encerrados aparecerão aqui.' : `Cadastre o próximo compromisso em ${mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendarDetails[calendarType].title}.`}
             </p>

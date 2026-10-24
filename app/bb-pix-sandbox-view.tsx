@@ -26,6 +26,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
+function LazyDetails({summary,children,className,initialOpen=false}: {summary:React.ReactNode;children:()=>React.ReactNode;className?:string;initialOpen?:boolean}) {
+  const [open,setOpen]=useState(initialOpen);
+  return <details className={className} open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer text-sm font-semibold">{summary}</summary>
+    {open ? children() : null}
+  </details>;
+}
+
 async function downloadOutcome(report:OutcomeReport) {
   const ExcelJS=await import('exceljs');
   const book=new ExcelJS.Workbook(); const sheet=book.addWorksheet('Erros e cancelamentos');
@@ -62,6 +70,9 @@ type Payable = {
   keyType?: string;
 };
 type Batch = {
+  paymentCount?: number;
+  summaryOnly?: boolean;
+  allPaid?: boolean;
   outcomeSummary?: {final:boolean;pending:number;occurrences:number};
   conferenceSummary?: {generatedAtIso:string;counts:Conference['counts'];total:number};
   expenseSources?: Payable[];
@@ -205,13 +216,14 @@ export function BbPixSandboxView({
     try {
       const result=await call(refresh || !batch.outcomeSummary ? 'outcomeReport' : 'outcomeReportGet',{batchId:batch.id.split('--').pop()});
       if(result.outcomeReport) {setOutcome(result.outcomeReport);setOutcomeBatch(batch);}
-      await load();
+      if (refresh || !batch.outcomeSummary) await load();
     } catch(error) {setMessage(messageOf(error));}
     finally {setBusy(false);}
   }
   const pendingConferences = latestSubmittedBatch && !latestSubmittedBatch.conferenceSummary ? [latestSubmittedBatch] : [];
   const [showPaid, setShowPaid] = useState(false);
   const isPaid = (batch: Batch) => {
+    if (batch.summaryOnly) return !!batch.allPaid;
     const transfers = batch.bankResponse?.listaTransferencias || [];
     return transfers.length > 0 && transfers.every((payment) =>
       String(batch.paymentStatuses?.[String(payment.identificadorPagamento)] || '').toUpperCase() === 'PAGO');
@@ -246,7 +258,7 @@ export function BbPixSandboxView({
   const load = useCallback(async () => {
     const [configuration, history, queue] = await Promise.all([
       call('status').then((configuration) => { setStatus(configuration); return configuration; }),
-      call('list'),
+      call('list', {summariesOnly:true}),
       call('payables'),
     ]);
     setPayables(queue.expenses || []);
@@ -256,12 +268,35 @@ export function BbPixSandboxView({
     setStatus(configuration);
     setBatches(history.batches || []);
   }, [call]);
+  async function fetchBatch(batch:Batch) {
+    const result=await call('batchGet',{batchId:localId(batch)});
+    if (!result.batch) throw new Error('Não foi possível carregar o lote.');
+    return result.batch;
+  }
+  const [openBatches,setOpenBatches]=useState<Record<string,boolean>>({});
+  const [batchDetails,setBatchDetails]=useState<Record<string,Batch>>({});
+  const [batchErrors,setBatchErrors]=useState<Record<string,string>>({});
+  const [loadingBatches,setLoadingBatches]=useState<Record<string,boolean>>({});
+  useEffect(()=>{
+    setOpenBatches({});setBatchDetails({});setBatchErrors({});setLoadingBatches({});
+  },[tenantId,status?.environment]);
+  async function expandBatch(batch:Batch,open:boolean) {
+    setOpenBatches(current=>({...current,[batch.id]:open}));
+    if (!open || batchDetails[batch.id] || loadingBatches[batch.id]) return;
+    setLoadingBatches(current=>({...current,[batch.id]:true}));
+    setBatchErrors(current=>({...current,[batch.id]:''}));
+    try {
+      const full=await fetchBatch(batch);
+      setBatchDetails(current=>({...current,[batch.id]:full}));
+    } catch(error) {setBatchErrors(current=>({...current,[batch.id]:messageOf(error)}));}
+    finally {setLoadingBatches(current=>({...current,[batch.id]:false}));}
+  }
   async function openConference(batch:Batch) {
     setBusy(true);
     try {
       const result=await call(batch.conferenceSummary?'conferenceGet':'conference',{batchId:batch.id.split('--').pop()});
       if(result.conference)setConference(result.conference);
-      await load();
+      if (!batch.conferenceSummary) await load();
     } catch(error){setMessage(messageOf(error));}
     finally {setBusy(false);}
   }
@@ -271,7 +306,7 @@ export function BbPixSandboxView({
       try {
         const [configuration, history, queue] = await Promise.all([
           call('status').then((configuration) => { if (active) setStatus(configuration); return configuration; }),
-          call('list'),
+          call('list', {summariesOnly:true}),
           call('payables'),
         ]);
         if (active) {
@@ -362,7 +397,8 @@ export function BbPixSandboxView({
           body: bankDetail(action, result.response),
           downloadable: action === 'receipt' && result.receiptAvailable === true,
         });
-      if (action !== 'prepare') await load();
+      if (result.batch) setBatchDetails(current=>({...current,[result.batch!.id]:result.batch!}));
+      if (!['prepare','receipt'].includes(action)) await load();
     } catch (error) {
       setMessage(messageOf(error));
       if (action === 'send') {
@@ -758,7 +794,7 @@ export function BbPixSandboxView({
           </p>
         )}
         <div className="mt-4 space-y-4">
-          {displayedBatches.map((batch) => (
+          {displayedBatches.map((summary) => { const batch=batchDetails[summary.id] ? {...batchDetails[summary.id],...summary,bankResponse:batchDetails[summary.id].bankResponse,expenseSources:batchDetails[summary.id].expenseSources} : summary; return (
             <div key={batch.id} className="rounded-xl border p-4">
               <div className="flex flex-wrap justify-between gap-3">
                 <div>
@@ -773,7 +809,7 @@ export function BbPixSandboxView({
                   </p>
                   {batch.paymentStatuses && Object.keys(batch.paymentStatuses).length>0 && <p className="mt-1 text-sm font-semibold">Situação dos pagamentos: {Object.entries(Object.values(batch.paymentStatuses).reduce<Record<string,number>>((counts,state)=>{counts[state]=(counts[state]||0)+1;return counts;},{})).map(([state,count])=>`${count} ${state}`).join(' · ')}. Débito não confirma crédito ao destinatário.</p>}
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Data prevista: {batch.date} · {batch.payments.length}{' '}
+                    Data prevista: {batch.date} · {batch.paymentCount ?? batch.payments.length}{' '}
                     {real ? 'lançamento(s)' : 'lançamento(s) fictício(s)'}
                   </p>
                 </div>
@@ -784,9 +820,11 @@ export function BbPixSandboxView({
                     <Button
                       variant="outline"
                       disabled={busy}
-                      onClick={() => {
-                        setReview(batch);
-                        setConfirmation('');
+                      onClick={async () => {
+                        setBusy(true);
+                        try {setReview(batch.summaryOnly ? await fetchBatch(batch) : batch);setConfirmation('');}
+                        catch(error){setMessage(messageOf(error));}
+                        finally {setBusy(false);}
                       }}
                     >
                       Revisar
@@ -807,9 +845,11 @@ export function BbPixSandboxView({
                     <Button
                       variant="outline"
                       disabled={busy}
-                      onClick={() => {
-                        setReleaseBatch(batch);
-                        setConfirmation('');
+                      onClick={async () => {
+                        setBusy(true);
+                        try {setReleaseBatch(batch.summaryOnly ? await fetchBatch(batch) : batch);setConfirmation('');}
+                        catch(error){setMessage(messageOf(error));}
+                        finally {setBusy(false);}
                       }}
                     >
                       <ArrowUpRight />
@@ -818,8 +858,11 @@ export function BbPixSandboxView({
                   )}
                 </div>
               </div>
-              <details className="mt-3">
-              <summary className="cursor-pointer text-sm font-semibold">Ver pessoas, situação e comprovantes ({batch.payments.length})</summary>
+              <details className="mt-3" open={!!openBatches[batch.id]} onToggle={event=>void expandBatch(summary,event.currentTarget.open)}>
+              <summary className="cursor-pointer text-sm font-semibold">Ver pessoas, situação e comprovantes ({batch.paymentCount ?? batch.payments.length})</summary>
+              {openBatches[batch.id] && <>
+              {loadingBatches[batch.id] && <p role="status">Carregando pessoas e comprovantes…</p>}
+              {batchErrors[batch.id] && <p role="alert">{batchErrors[batch.id]} <button onClick={()=>void expandBatch(summary,true)}>Tentar novamente</button></p>}
               {batch.status === 'released' && (
                 <p className="mt-2 text-sm text-muted-foreground">Liberação solicitada ao BB. Aguarde o processamento e consulte a situação de cada pagamento. O comprovante depende da disponibilização pelo banco.</p>
               )}
@@ -894,11 +937,13 @@ export function BbPixSandboxView({
                   ),
                 )}
               </div>
+              </>}
               </details>
             </div>
-          ))}
+          );})}
         </div>
       </article>
+      {busy && <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border bg-background p-3 shadow-lg"><LoaderCircle className="animate-spin" size={18}/>Processando solicitação…</div>}
       <Dialog open={!!outcome} onOpenChange={open=>{if(!open)setOutcome(null);}}>
         <DialogContent className="flex max-h-[85vh] min-w-0 flex-col overflow-y-auto sm:max-w-6xl">
           <DialogHeader><DialogTitle>Relatório {outcome?.final ? 'final' : 'parcial'} de erros e cancelamentos · {outcome?.requestNumber}</DialogTitle><DialogDescription>Ocorrências retornadas pelo BB. Cancelamentos permanecem no histórico e não voltam automaticamente à fila de pagamentos.</DialogDescription></DialogHeader>
@@ -914,10 +959,9 @@ export function BbPixSandboxView({
           {conference && <>
             <p className="text-sm">{conference.counts.exact} correspondências exatas · {conference.counts.similar} nomes semelhantes/cortados · {conference.counts.attention} casos de atenção. Salva em {new Date(conference.generatedAtIso).toLocaleString('pt-BR')}.</p>
             <Button onClick={()=>void downloadConference(conference).catch(error=>setMessage(messageOf(error)))}><FileText/>Baixar relatório Excel</Button>
-            {(['attention','similar','exact'] as const).map(category=><details key={category} open={category==='attention'} className="rounded-lg border p-3">
-              <summary className="cursor-pointer font-bold">{category==='attention'?'Precisam de atenção':category==='similar'?'Nomes semelhantes / cortados':'Nome e documento correspondem'} ({conference.counts[category]})</summary>
+            {(['attention','similar','exact'] as const).map(category=><LazyDetails key={category} initialOpen={category==='attention'} className="rounded-lg border p-3" summary={<>{category==='attention'?'Precisam de atenção':category==='similar'?'Nomes semelhantes / cortados':'Nome e documento correspondem'} ({conference.counts[category]})</>}>{()=>(
               <div className="overflow-x-auto"><table className="mt-3 w-full text-left text-sm"><thead><tr><th className="p-2">Despesa</th><th className="p-2">Nome BB</th><th className="p-2">CPF/CNPJ (despesa / BB)</th><th className="p-2">Situação / observação</th></tr></thead><tbody>{conference.rows.filter(r=>r.category===category).map(r=><tr key={r.paymentId} className="border-t"><td className="p-2">{r.expectedName}<div className="text-xs">{money(r.amountCents)} · ordem {r.order}</div></td><td className="p-2">{r.bankName||'Não informado'}</td><td className="p-2">{r.expectedCpf||'Sem referência'}<br/>{r.bankCpf||'Não informado'}</td><td className="p-2">{r.bankState}<p>{r.reason}</p></td></tr>)}</tbody></table></div>
-            </details>)}
+            )}</LazyDetails>)}
           </>}
         </DialogContent>
       </Dialog>
