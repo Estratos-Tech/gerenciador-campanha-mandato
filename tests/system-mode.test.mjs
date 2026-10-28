@@ -8,8 +8,8 @@ test('clientes legados e campanha preservam os módulos atuais', () => {
     for (const section of sections) assert.equal(sectionAvailableInMode(section, tenant), true);
   }
 });
-test('mandato exclui os quatro módulos sem remover agenda e financeiro', () => {
+test('mandato exclui visão geral e os módulos exclusivos da campanha', () => {
   const tenant = { systemMode: 'mandate' };
-  for (const section of ['Apoiadores', 'Rede e jornada', 'Líderes / campanha', 'Grupos']) assert.equal(sectionAvailableInMode(section, tenant), false);
-  for (const section of ['Visão geral', 'Agenda', 'Financeiro', 'Pagamentos', 'Configurações']) assert.equal(sectionAvailableInMode(section, tenant), true);
+  for (const section of ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Líderes / campanha', 'Grupos']) assert.equal(sectionAvailableInMode(section, tenant), false);
+  for (const section of ['Agenda', 'Financeiro', 'Pagamentos', 'Configurações']) assert.equal(sectionAvailableInMode(section, tenant), true);
 });

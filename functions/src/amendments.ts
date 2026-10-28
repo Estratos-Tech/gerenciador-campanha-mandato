@@ -1,3 +1,5 @@
+import {executionDocument} from './amendment-documents';
+import { collectiveSearch, collectiveMonitor, collectiveDocuments, collectiveDocumentDetail } from './amendments-collective';
 import { authorCatalog, unifiedSearch, unifiedDetails } from './amendments-unified';
 import { clientMandates, clientAuthor, assertClientAmendment, Identity } from './amendment-scope';
 import { legislativeEvidence } from './amendment-legislative';
@@ -69,7 +71,7 @@ export async function syncAmendments(tenant:string) {
     const activeScopes=resolved.map(({config:c})=>({year:c.year,authorCode:c.authorCode,scope:digest([c.name,c.year,c.authorCode])}));
     await db.runTransaction(async tx=>{const current=(await tx.get(r)).data();if(current?.version!==raw.version||current?.run!==run)throw Error('Configuração alterada.');tx.update(r,{activeScopes});});
     for(const {config,error} of resolved){const scope=digest([config.name,config.year,config.authorCode]);
-    for (const [source,adapter] of Object.entries({transferegov,transparencia,siop}) as [Source,(c:MonitorConfig)=>Promise<AmendmentRow[]>][]) {
+    for (const [source,adapter] of Object.entries({transferegov,transparencia,siop,coletivas:collectiveMonitor}) as [Source,(c:MonitorConfig)=>Promise<AmendmentRow[]>][]) {
       const ref=r.collection('sources').doc(saved.monitorAllYears?`${config.year}-${source}`:source);
       try {
         if(error)throw new Error(error);
@@ -103,7 +105,7 @@ export async function syncAmendments(tenant:string) {
 export async function handleAmendments(req:CallableRequest) {
   const tenant=await authorize(req), action=req.data?.action;
   if(action==='context'){try{return await clientMandates(await identity(tenant));}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
-  if(['authors','unifiedSearch','unifiedDetails'].includes(action)) {
+  if(['authors','unifiedSearch','unifiedDetails','executionDocument','collectiveSearch','collectiveDocuments','collectiveExecutionDocument'].includes(action)) {
     const v=req.data.filter||{}, year=Number(v.year||req.data.year),page=Number(v.page||1);
     if(!Number.isInteger(year)||year<2009||year>new Date().getFullYear()+1||!Number.isInteger(page)||page<1||page>10000)throw new HttpsError('invalid-argument','Ano ou página inválida.');
     const stored=(await root(tenant).get()).data(), saved=stored?.encrypted?unseal(stored.encrypted,tenant):{};
@@ -113,10 +115,15 @@ export async function handleAmendments(req:CallableRequest) {
     if(config.name.length>120||!/^\d{0,8}$/.test(config.authorCode))throw new HttpsError('invalid-argument','Autor inválido.');
     try {
       if(action==='authors')return await authorCatalog(year);
-      if(action==='unifiedDetails'){
+      if(action==='collectiveSearch')return await collectiveSearch(config);
+      if(action==='collectiveDocuments'||action==='collectiveExecutionDocument'){
+        const code=String(req.data.amendment||'');if(!new RegExp(`^${year}\\d{8}$`).test(code))throw new Error('Código completo da emenda coletiva inválido.');
+        return action==='collectiveDocuments'?await collectiveDocuments(config,code):await collectiveDocumentDetail(config,code,String(req.data.document||''));
+      }
+      if(action==='unifiedDetails'||action==='executionDocument'){
         const code=String(req.data.amendment||'');if(!new RegExp(`^${year}\\d{8}$`).test(code))throw new Error('Não há código completo confirmado para cruzar esta emenda.');
         assertClientAmendment(code,year,config.authorCode);
-        return await unifiedDetails(config,code);
+        return action==='executionDocument'?await executionDocument(config,code,String(req.data.document||'')):await unifiedDetails(config,code);
       }
       if(!v.all&&config.name.length<3)throw new Error('Selecione um parlamentar.');
       return await unifiedSearch(config,v.all===true,page);

@@ -1,11 +1,12 @@
-'use client';
-import { useEffect, useState } from 'react';
+"use client";
+import { useEffect, useState } from "react";
 import {
   queryMandatePublic,
   type MandatePublicQuery,
-} from '@/lib/mandate-public-client';
-import { AgendaView } from './agenda-view';
-import type { CampaignEvent } from '@/lib/campaign-types';
+} from "@/lib/mandate-public-client";
+import { MandateLegislativeActivity } from "./mandate-content";
+import { AgendaView } from "./agenda-view";
+import type { CampaignEvent } from "@/lib/campaign-types";
 export function MandateAgenda({
   events,
   canCreate,
@@ -17,24 +18,25 @@ export function MandateAgenda({
   tenantId: string;
   publicQuery?: MandatePublicQuery;
 }) {
-  const [source, setSource] = useState('politico'),
+  const [source, setSource] = useState("politico"),
     [date, setDate] = useState(
       () =>
-        `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
+        `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`,
     ),
     [rows, setRows] = useState<any[]>([]),
-    [error, setError] = useState(''),
+    [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
-    [scope, setScope] = useState(''),
+    [scope, setScope] = useState(""),
     [warnings, setWarnings] = useState<string[]>([]);
+  const [rangeDays, setDays] = useState(7);
   useEffect(() => {
-    if (source === 'politico') return;
+    if (source === "politico") return;
     let current = true;
     setLoading(true);
     setRows([]);
-    setError('');
+    setError("");
     setWarnings([]);
-    publicQuery({ action: 'agenda', source, date })
+    publicQuery({ action: "agenda", source, date, days: rangeDays })
       .then((r: any) => {
         if (current) {
           setRows(r.data.rows);
@@ -51,8 +53,8 @@ export function MandateAgenda({
     return () => {
       current = false;
     };
-  }, [source, date, publicQuery]);
-  const monthDate = new Date(date + 'T12:00:00');
+  }, [source, date, rangeDays, publicQuery]);
+  const monthDate = new Date(date + "T12:00:00");
   const days = new Date(
     monthDate.getFullYear(),
     monthDate.getMonth() + 1,
@@ -67,7 +69,7 @@ export function MandateAgenda({
       12,
     );
     setDate(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`,
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`,
     );
   }
   return (
@@ -85,12 +87,13 @@ export function MandateAgenda({
         aria-label="Fonte da agenda"
       >
         {[
-          ['politico', 'Agenda do político'],
-          ['camara', 'Câmara dos Deputados'],
-          ['senado', 'Senado Federal'],
+          ["politico", "Agenda do político"],
+          ["camara", "Câmara dos Deputados"],
+          ["senado", "Senado Federal"],
+          ["stf", "Supremo Tribunal Federal"],
         ].map(([id, label]) => (
           <button
-            className={`rounded-full border px-5 py-3 font-bold ${source === id ? 'bg-primary text-primary-foreground' : 'bg-card'}`}
+            className={`rounded-full border px-5 py-3 font-bold ${source === id ? "bg-primary text-primary-foreground" : "bg-card"}`}
             key={id}
             aria-pressed={source === id}
             onClick={() => setSource(id)}
@@ -109,9 +112,9 @@ export function MandateAgenda({
             ←
           </button>
           <h2 className="text-xl font-black capitalize">
-            {monthDate.toLocaleDateString('pt-BR', {
-              month: 'long',
-              year: 'numeric',
+            {monthDate.toLocaleDateString("pt-BR", {
+              month: "long",
+              year: "numeric",
             })}
           </h2>
           <button
@@ -123,7 +126,7 @@ export function MandateAgenda({
           </button>
         </div>
         <div className="grid grid-cols-7 gap-2">
-          {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d) => (
+          {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d) => (
             <span
               key={d}
               className="text-center text-xs font-bold text-muted-foreground"
@@ -144,25 +147,27 @@ export function MandateAgenda({
             ),
           )}
           {Array.from({ length: days }, (_, i) => {
-            const day = `${monthPrefix}-${String(i + 1).padStart(2, '0')}`;
-            const count = events.filter((e) => {
-              const d = e.startsAt.toDate();
-              return (
-                d.getFullYear() === monthDate.getFullYear() &&
-                d.getMonth() === monthDate.getMonth() &&
-                d.getDate() === i + 1
-              );
-            }).length;
+            const day = `${monthPrefix}-${String(i + 1).padStart(2, "0")}`;
+            const count = source === "politico"
+              ? events.filter((e) => {
+                  const d = e.startsAt.toDate();
+                  return (
+                    d.getFullYear() === monthDate.getFullYear() &&
+                    d.getMonth() === monthDate.getMonth() &&
+                    d.getDate() === i + 1
+                  );
+                }).length
+              : rows.filter((row) => String(row.start || "").slice(0, 10) === day).length;
             return (
               <button
                 key={day}
-                aria-label={`${day}${source === 'politico' ? `, ${count} compromissos` : ''}`}
+                aria-label={`${day}, ${count} ${source === "politico" ? "compromissos" : "itens oficiais"}`}
                 aria-pressed={date === day}
                 onClick={() => setDate(day)}
-                className={`relative min-h-12 rounded-xl border p-2 font-bold ${date === day ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                className={`relative min-h-12 rounded-xl border p-2 font-bold ${date === day ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
               >
                 {i + 1}
-                {source === 'politico' && count > 0 && (
+                {count > 0 && (
                   <span className="ml-2 rounded-full bg-muted px-1 text-xs text-foreground">
                     {count}
                   </span>
@@ -172,15 +177,15 @@ export function MandateAgenda({
           })}
         </div>
       </article>
-      {source === 'politico' ? (
+      {source === "politico" ? (
         <AgendaView
           selectedDate={date}
           mandate
           events={events.filter((e) => {
             const start = e.startsAt.toDate();
             const end = e.endsAt?.toDate() || start;
-            const dayStart = new Date(date + 'T00:00:00'),
-              dayEnd = new Date(date + 'T23:59:59');
+            const dayStart = new Date(date + "T00:00:00"),
+              dayEnd = new Date(date + "T23:59:59");
             return start <= dayEnd && end >= dayStart;
           })}
           canCreate={canCreate}
@@ -188,6 +193,17 @@ export function MandateAgenda({
         />
       ) : (
         <>
+          <label className="flex items-center gap-3 font-bold">
+            Período
+            <select
+              className="rounded-xl border p-3"
+              value={rangeDays}
+              onChange={(e) => setDays(Number(e.target.value))}
+            >
+              <option value={1}>Somente o dia</option>
+              <option value={7}>Próximos 7 dias</option>
+            </select>
+          </label>
           <label className="flex items-center gap-3 font-bold">
             Data
             <input
@@ -203,6 +219,11 @@ export function MandateAgenda({
             {scope} · Horário de Brasília. Eventos públicos não são compromissos
             confirmados do seu parlamentar.
           </p>
+          {!loading && !error && (
+            <p className="rounded-2xl border bg-card p-4 font-semibold">
+              {rows.length} item(ns) oficial(is) retornado(s) para o período selecionado.
+            </p>
+          )}
           {warnings.map((w) => (
             <p key={w} role="status" className="text-amber-700">
               {w}
@@ -219,7 +240,9 @@ export function MandateAgenda({
             </p>
           ) : !rows.length ? (
             <article className="rounded-2xl border bg-card p-8">
-              Nenhum evento publicado para esta data.
+              Nenhum evento retornado pela fonte para o período selecionado.
+              Experimente outra data; isso não comprova ausência de atividade
+              legislativa.
             </article>
           ) : (
             <div className="grid gap-4">
@@ -229,7 +252,10 @@ export function MandateAgenda({
                   className="flex gap-6 rounded-2xl border bg-card p-6"
                 >
                   <div className="text-3xl font-black text-primary">
-                    {r.start?.slice(11, 16) || '—'}
+                    <span className="block text-sm">
+                      {r.start?.slice(0, 10)}
+                    </span>
+                    {r.start?.slice(11, 16) || "—"}
                   </div>
                   <div>
                     <p className="eyebrow">
@@ -237,6 +263,8 @@ export function MandateAgenda({
                     </p>
                     <h2 className="my-2 text-xl font-bold">{r.title}</h2>
                     <p className="text-sm text-muted-foreground">{r.place}</p>
+                    {r.relator && <p className="mt-2 text-sm"><strong>Relator:</strong> {r.relator}</p>}
+                    {r.detail && <p className="mt-2 text-sm text-muted-foreground">{r.detail}</p>}
                     <a
                       href={r.url}
                       target="_blank"
@@ -252,6 +280,7 @@ export function MandateAgenda({
           )}
         </>
       )}
+      <MandateLegislativeActivity publicQuery={publicQuery} />
     </section>
   );
 }

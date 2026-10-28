@@ -257,9 +257,11 @@ export function GeometryMap({
 export function StatePicker({
   value,
   onChange,
+  allowed,
 }: {
   value: string;
   onChange: (uf: string) => void;
+  allowed?: readonly string[];
 }) {
   const [features, setFeatures] = useState<GeoFeature[]>([]);
   useEffect(() => {
@@ -273,7 +275,7 @@ export function StatePicker({
   }, []);
   return (
     <div className="mandate-state-picker" aria-label="Escolha um estado">
-      {BRAZIL_STATES.map(([uf, name]) => (
+      {BRAZIL_STATES.filter(([uf]) => !allowed || allowed.includes(uf)).map(([uf, name]) => (
         <button
           key={uf}
           aria-pressed={value === uf}

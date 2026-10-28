@@ -1,11 +1,11 @@
 'use client';
+import {MandateProposals,MandateCommunication} from './mandate-content';
 import {AmendmentNotificationButton} from './amendment-notification-button';
 import { ReimbursementsView } from './reimbursements-view';
 import { LegislativeResearchView } from './legislative-research-view';
 import { AmendmentsView } from './amendments-view';
 
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
-import { MandateOverview } from './mandate-overview';
 const MandateTerritory = lazy(() => import('./mandate-territory').then(m => ({default:m.MandateTerritory})));
 const MandateAgenda = lazy(() => import('./mandate-agenda').then(m => ({default:m.MandateAgenda})));
 import { BbBankSettings } from './bb-bank-settings';
@@ -42,6 +42,7 @@ import {
   Check,
   CheckCircle2,
   CircleGauge,
+  CircleDollarSign,
   ClipboardCheck,
   Copy,
   Crown,
@@ -49,12 +50,14 @@ import {
   Eye,
   EyeOff,
   FileUp,
+  HandCoins,
   Link2,
   Lightbulb,
   LoaderCircle,
   LogOut,
   Menu,
   MessageCircle,
+  Megaphone,
   MapPinned,
   Moon,
   Network,
@@ -62,6 +65,7 @@ import {
   Plus,
   Pencil,
   QrCode,
+  ReceiptText,
   Search,
   Settings2,
   ShieldCheck,
@@ -148,6 +152,8 @@ const sectionRoutes: Record<string, string> = {
   Pagamentos: '/pagamentos',
   'Emendas': '/emendas',
   'Pesquisa legislativa': '/pesquisa-legislativa',
+  'Propostas': '/propostas',
+  'Comunicação': '/comunicacao',
   'Notas e reembolsos': '/reembolsos',
   'Resultado Eleições 2026': '/resultados-2026',
   'Meu Resultado': '/meu-resultado',
@@ -3958,14 +3964,12 @@ export default function ProductionPage() {
     if (!tenant) return;
     const firstVisit = initialMandateTenant.current !== tenant.id;
     initialMandateTenant.current = tenant.id;
-    if (firstVisit && isMandate(tenant) && active === 'Visão geral' && profile.role === 'admin' && profile.accessScope !== 'territory_agenda' && profile.platformRole !== 'platform_admin') {
-      setActive('Meu Resultado');
-      window.history.replaceState({}, '', sectionRoutes['Meu Resultado']);
-      setRoute(sectionRoutes['Meu Resultado']);
-    } else if (tenant && !sectionAvailableInMode(active, tenant)) {
-      setActive('Visão geral');
-      window.history.replaceState({}, '', sectionRoutes['Visão geral'] || '/');
-      setRoute(window.location.pathname);
+    const mandateFallback = profile.accessScope === 'territory_agenda' ? 'Mapa territorial' : 'Meu Resultado';
+    const fallback = isMandate(tenant) ? mandateFallback : 'Visão geral';
+    if ((firstVisit && isMandate(tenant) && active === 'Visão geral') || !sectionAvailableInMode(active, tenant)) {
+      setActive(fallback);
+      window.history.replaceState({}, '', sectionRoutes[fallback]);
+      setRoute(sectionRoutes[fallback]);
     }
   }, [tenant, active, profile]);
   useEffect(() => {
@@ -3998,7 +4002,7 @@ export default function ProductionPage() {
             nextProfile.platformRole === 'platform_admin' ||
             u.email === 'gabrielols381@gmail.com';
           const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
-          const adminSections = ['Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
+          const adminSections = ['Propostas', 'Comunicação', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
           const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda'];
           const allowedSections = isPlatformAdmin
             ? ['Administração da plataforma']
@@ -4182,11 +4186,32 @@ export default function ProductionPage() {
     ['Grupos', MessageCircle],
     ...(admin ? [['Financeiro', Banknote], ['Pagamentos', Banknote]] : []),
     ...(admin ? [['Emendas', Banknote], ['Pesquisa legislativa', Lightbulb]] : []),
-    ...(admin && mandate ? [['Notas e reembolsos', Banknote]] : []),
+    ...(admin && mandate ? [['Notas e reembolsos', Banknote], ['Propostas', Lightbulb], ['Comunicação', Lightbulb]] : []),
     ...(admin ? [['Resultado Eleições 2026', BarChart3], ['Meu Resultado', Vote], ['Estratégias', Lightbulb]] : []),
     ...(admin ? [['Configurações', Settings2]] : []),
   ] as [string, any][];
   const nav = allNav.filter(([label]) => sectionAvailableInMode(label, tenant));
+  if (mandate && !territoryAgendaOnly && !platformAdmin && !nav.some(([label]) => label === 'Meu Resultado')) {
+    nav.unshift(['Meu Resultado', Vote]);
+  }
+  if (mandate) {
+    const mandateIcons: Record<string, typeof Vote> = {
+      'Meu Resultado': Vote,
+      'Mapa territorial': MapPinned,
+      Agenda: CalendarDays,
+      Financeiro: Banknote,
+      Pagamentos: CircleDollarSign,
+      Emendas: HandCoins,
+      'Pesquisa legislativa': Search,
+      'Notas e reembolsos': ReceiptText,
+      Propostas: ClipboardCheck,
+      Comunicação: Megaphone,
+      'Resultado Eleições 2026': BarChart3,
+      Estratégias: Lightbulb,
+      Configurações: Settings2,
+    };
+    nav.forEach((item) => { item[1] = mandateIcons[item[0]] || item[1]; });
+  }
   if (mandate) nav.sort((a,b) => Number(b[0] === 'Meu Resultado') - Number(a[0] === 'Meu Resultado'));
   const overviewPeople = profile.role === 'leader'
     ? people.filter((person) => person.rootLeaderId === profile.leaderId)
@@ -4237,7 +4262,7 @@ export default function ProductionPage() {
   if (platformAdmin)
     content = <PlatformAdminView />;
   else if (mandate && (active === 'Visão geral' || !sectionAvailableInMode(active, tenant)))
-    content = <MandateOverview name={tenant?.clientName || profile.name} expenses={expenses} eventsCount={events.length} canManage={admin && !territoryAgendaOnly} onNavigate={label => { setActive(label); const path = sectionRoutes[label] || '/'; window.history.pushState({}, '', path); setRoute(path); }} />;
+    content = null;
   else if (active === 'Visão geral')
     content = (
       <Dashboard
@@ -4337,6 +4362,8 @@ export default function ProductionPage() {
     content = <ReimbursementsView key={currentTenantId} tenantId={currentTenantId} clientName={tenant?.parliamentarian?.name || tenant?.clientName || ''} />;
   else if (active === 'Pesquisa legislativa' && admin)
     content = <LegislativeResearchView key={currentTenantId} tenantId={currentTenantId} />;
+  else if (active === 'Propostas' && admin && mandate) content = <MandateProposals />;
+  else if (active === 'Comunicação' && admin && mandate) content = <MandateCommunication key={currentTenantId} tenantId={currentTenantId} name={tenant?.parliamentarian?.name || ''} />;
   else if (active === 'Emendas' && admin)
     content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} /> : <p>Carregando cliente…</p>;
   else if (active === 'Resultado Eleições 2026')
@@ -4439,11 +4466,11 @@ export default function ProductionPage() {
         />
       )}
       <aside
-        className={`campaign-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-sidebar-border bg-sidebar p-4 transition-transform lg:translate-x-0 ${mobile ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`campaign-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-sidebar-border bg-sidebar p-4 transition-transform lg:translate-x-0 ${mandate ? 'mandate-sidebar' : ''} ${mobile ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex items-center gap-3 p-2">
           <GCMark compact />
-          <div>
+          <div className={mandate ? 'mandate-sidebar-copy' : ''}>
             <p className="font-black">{platformAdmin ? 'Gerenciador de Campanha' : mandate ? `Mandato ${tenant?.clientName || ''}` : tenant?.branding?.displayName || 'Gerenciador de Campanha'}</p>
             <p className="text-xs text-muted-foreground">{platformAdmin ? 'Administração da plataforma' : mandate ? 'Gestão de mandato' : tenant?.branding?.electionLabel || 'Operação 2026'}</p>
           </div>
@@ -4467,10 +4494,12 @@ export default function ProductionPage() {
                 setRoute(nextPath);
                 setMobile(false);
               }}
+              aria-label={label}
+              title={mandate ? label : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${active === label ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent'}`}
             >
-              <Icon className="size-[18px]" />
-              {label}
+              <Icon className="size-[18px] shrink-0" />
+              <span className={mandate ? 'mandate-sidebar-label' : ''}>{label}</span>
             </button>
           ))}
         </nav>
@@ -4479,7 +4508,7 @@ export default function ProductionPage() {
             <Avatar>
               <AvatarFallback>{initials(profile.name)}</AvatarFallback>
             </Avatar>
-            <div className="min-w-0">
+            <div className={`min-w-0 ${mandate ? 'mandate-sidebar-account-copy' : ''}`}>
               <p className="truncate text-sm font-bold">{profile.name}</p>
               <p className="text-xs text-muted-foreground">
                 {profile.role === 'admin' ? 'Administrador' : 'Líder'}
@@ -4488,7 +4517,7 @@ export default function ProductionPage() {
             <Button
               size="icon-sm"
               variant="ghost"
-              className="ml-auto"
+              className={`ml-auto ${mandate ? 'mandate-sidebar-exit' : ''}`}
               onClick={() => signOut(auth)}
             >
               <LogOut />
@@ -4496,7 +4525,7 @@ export default function ProductionPage() {
           </div>
         </div>
       </aside>
-      <main className="min-h-screen lg:pl-[272px]">
+      <main className={`min-h-screen ${mandate ? 'lg:pl-[72px]' : 'lg:pl-[272px]'}`}>
         <header className="sticky top-0 z-20 flex h-[72px] items-center border-b bg-background/88 px-4 backdrop-blur-xl sm:px-7">
           <Button
             className="lg:hidden"

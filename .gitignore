@@ -1,27 +1,58 @@
-node_modules/
+# dependencies
+/node_modules
+/functions/node_modules/
+/functions/lib/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/.vinext/
+/out/
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# local environment
 .env*
 !.env.example
-.secret.local
+!**/.env.example
 **/.secret.local
 **/bb-sandbox-config.json
-*.pfx
-*.p12
-*.pem
-*.key
-*.log
-.DS_Store
-.firebase/
-.local-audits/
-.bb-sandbox/
-.openai/
-.next/
-.vinext/
-.wrangler/
-dist/
-firebase-dist/
-functions/lib/
-outputs/
-work/
-tmp/
-coverage/
+**/*.pfx
+**/*.p12
+**/*.key
+
+# deployment and generated files
+.vercel
+next-env.d.ts
+/dist/
+/.wrangler/
+/outputs/
+/work/
+/.local-audits/
+/firebase-dist/
+/tmp/
+/output/
+/*.log
+/.firebase/
+/.openai/
 *.tsbuildinfo
+
+# Material local de integração BB
+/.bb-sandbox/

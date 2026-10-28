@@ -1,6 +1,6 @@
 # Interface do modo Mandato
 
-Atualização de 24/10/2026. Tema Manrope/Barlow Condensed com paleta branca, azul GC e texto preto, condicionado a `data-system-mode=mandate`. Campanha conserva o tema anterior. Meu Resultado é a entrada dos administradores de cliente em Mandato; links diretos e restrições de acesso continuam respeitados.
+Atualização de 24/10/2026. Tema Manrope/Barlow Condensed com paleta verde-petróleo, condicionado a `data-system-mode=mandate`. Campanha conserva o tema anterior. Meu Resultado é a entrada dos administradores de cliente em Mandato; links diretos e restrições de acesso continuam respeitados.
 
 ## Dados e limites
 

@@ -1,7 +1,7 @@
 // Read-only government adapters. Never treat an issued bank order as a credited deposit.
-export type Source = 'transparencia' | 'transferegov' | 'siop';
+export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas';
 export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; enabled: boolean; monitorAllYears?: boolean };
-export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string };
+export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; documentCode?:string };
 type Obj = Record<string, any>;
 export const normalize = (s: unknown) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Search names differ across official catalogs; identity is still enforced by budget code.
@@ -107,6 +107,10 @@ export async function siopAccessToken(config: Partial<MonitorConfig>): Promise<s
   if (!config.siopToken) throw new Error('Informe CPF e senha ou token SIOP nas configurações.');
   return config.siopToken;
 }
+export function siopClassification(programacao:unknown,dotacao:unknown) {
+  const p=String(programacao||'').split('.'),d=String(dotacao||'').split('.');
+  return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:''};
+}
 export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
   const token = await siopAccessToken(config);
   if (!config.authorCode) throw new Error('Informe o código do autor nas configurações.');
@@ -119,7 +123,7 @@ export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
     const amendment = /^\d{8}$/.test(sourceCode) ? `${config.year}${sourceCode}` : sourceCode;
     if (String(item.classificacao?.exercicio) !== String(config.year) || String(item.classificacao?.autor) !== config.authorCode || !new RegExp(`^${config.year}${config.authorCode}\\d{4}$`).test(amendment)) throw new Error('SIOP retornou emenda de outro autor ou exercício.');
     const details = Array.isArray(item.detalhamento) && item.detalhamento.length ? item.detalhamento : [{}];
-    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao), payment:false, detail:`Dotação: ${item.valor?.dotacao ?? 'não informada'}; empenhado: ${d.valor?.empenhado ?? 'não informado'}; impedimento: ${d.valor?.impedimento ?? 'não informado'}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
+    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, year:config.year,...siopClassification(item.classificacao?.programacao,item.classificacao?.dotacao), beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao), payment:false, detail:`Dotação: ${item.valor?.dotacao ?? 'não informada'}; empenhado: ${d.valor?.empenhado ?? 'não informado'}; impedimento: ${d.valor?.impedimento ?? 'não informado'}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
   });
 }
 export function changes(previous: AmendmentRow[] | null, current: AmendmentRow[]) {

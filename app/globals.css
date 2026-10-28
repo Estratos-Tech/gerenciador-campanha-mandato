@@ -118,6 +118,17 @@ html.dark[data-system-mode="mandate"],.dark .mandate-shell{--background:#07152f;
 .mandate-shell h1{font-size:clamp(2rem,3.4vw,3.5rem);letter-spacing:-.055em;line-height:1.1}
 .mandate-shell h2{letter-spacing:-.035em}.mandate-shell .eyebrow{color:var(--primary);letter-spacing:.16em}
 .mandate-shell article{box-shadow:0 5px 20px #0a2a7210}.mandate-shell .campaign-sidebar nav button{border-radius:12px;transition:background .18s,transform .18s}.mandate-shell .campaign-sidebar nav button:hover{transform:translateX(3px)}
+@media(min-width:1024px){
+  .mandate-shell .campaign-sidebar.mandate-sidebar{width:72px;padding-left:10px;padding-right:10px;overflow-x:hidden;box-shadow:5px 0 24px transparent;transition:width .24s cubic-bezier(.2,.8,.2,1),box-shadow .24s ease}
+  .mandate-shell .campaign-sidebar.mandate-sidebar:hover,.mandate-shell .campaign-sidebar.mandate-sidebar:focus-within{width:272px;box-shadow:10px 0 30px #0a2a721f}
+  .mandate-sidebar .mandate-sidebar-copy,.mandate-sidebar .mandate-sidebar-label,.mandate-sidebar .mandate-sidebar-account-copy,.mandate-sidebar .mandate-sidebar-exit{visibility:hidden;opacity:0;white-space:nowrap;transition:opacity .12s ease,visibility .12s ease}
+  .mandate-sidebar:hover .mandate-sidebar-copy,.mandate-sidebar:focus-within .mandate-sidebar-copy,.mandate-sidebar:hover .mandate-sidebar-label,.mandate-sidebar:focus-within .mandate-sidebar-label,.mandate-sidebar:hover .mandate-sidebar-account-copy,.mandate-sidebar:focus-within .mandate-sidebar-account-copy,.mandate-sidebar:hover .mandate-sidebar-exit,.mandate-sidebar:focus-within .mandate-sidebar-exit{visibility:visible;opacity:1;transition-delay:.08s}
+  .mandate-sidebar nav button{min-height:42px;overflow:hidden}
+  .mandate-sidebar nav button svg{min-width:18px}
+  .mandate-sidebar>div:first-child{padding:4px}
+  .mandate-sidebar>div:last-child{padding:5px}
+  .mandate-sidebar:hover>div:last-child,.mandate-sidebar:focus-within>div:last-child{padding:12px}
+}
 .mandate-shell .result-hero{background:linear-gradient(125deg,#071e52,#0a2a72);color:#fff;padding:clamp(24px,4vw,48px);border:0;border-radius:24px;position:relative;overflow:hidden}
 .mandate-shell .result-hero .text-muted-foreground{color:#e7efff}.mandate-shell .result-hero h2{font-size:clamp(1.8rem,3vw,3rem)}
 .mandate-shell .result-metrics article{border-top:4px solid var(--primary)}.mandate-shell .result-metrics .text-3xl{font-size:clamp(2rem,3vw,3.4rem);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
@@ -188,3 +199,14 @@ html.dark[data-system-mode="mandate"],.dark .mandate-shell{--secondary:#182f58;-
 .mandate-map-label{fill:#000000;stroke:#fff;stroke-width:3px;paint-order:stroke fill;stroke-linejoin:round;font-weight:700;pointer-events:none;user-select:none}
 
 html[data-system-mode="mandate"] body{background-image:none}
+
+/* Visual discovery of official government plans. */
+.proposal-intro{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:12px 0 20px;border-bottom:3px solid var(--primary)}
+.proposal-intro p{max-width:680px}.proposal-edition{flex-shrink:0;text-align:right;color:var(--primary);font-size:12px;font-weight:700;letter-spacing:.06em}.proposal-edition strong{display:block;font-size:40px;line-height:1.1;letter-spacing:-.05em}.proposal-edition span{display:block;margin-top:8px;letter-spacing:0}
+.proposal-panel{padding:28px;border:1px solid var(--border);border-radius:22px;background:var(--card);display:flex;flex-direction:column;gap:20px;min-width:0}
+.proposal-step{display:flex;align-items:center;gap:16px}.proposal-step>span{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border-radius:13px;background:var(--muted);color:var(--primary);font-weight:800}.proposal-step h2{font-size:22px;line-height:1.3}.proposal-step p{font-size:14px;margin-top:4px;color:var(--muted-foreground)}.proposal-count{margin-left:auto;color:var(--primary);white-space:nowrap}
+.proposal-national{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:22px;border-radius:14px;background:var(--muted);border-left:4px solid var(--primary)}
+.proposal-explorer .mandate-state-picker{margin:0;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.proposal-explorer .mandate-state-shape{width:52px;flex-shrink:0;color:var(--primary)}.proposal-explorer .mandate-state-picker button[aria-pressed=true] .mandate-state-shape{color:var(--primary-foreground)}
+.proposal-candidates{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:12px}.proposal-candidate{display:flex;align-items:center;gap:12px;padding:12px;text-align:left;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--foreground);transition:border-color .15s,background .15s,transform .15s;min-width:0}.proposal-candidate:hover:not(:disabled){border-color:var(--primary);transform:translateY(-2px)}.proposal-candidate[aria-pressed=true]{background:var(--muted);border:2px solid var(--primary);padding:11px}.proposal-candidate strong{font-size:15px;line-height:1.35;overflow-wrap:anywhere}.proposal-candidate small{display:block;font-size:12px;margin-top:5px;color:var(--muted-foreground)}.proposal-candidate:disabled{opacity:.55}.proposal-check{display:grid;place-items:center;flex-shrink:0;width:26px;height:26px;border:1px solid var(--border);border-radius:50%;font-size:20px;color:var(--primary)}.proposal-candidate[aria-pressed=true] .proposal-check{color:var(--primary-foreground);background:var(--primary);border-color:var(--primary);font-size:14px}
+.proposal-explorer button:focus-visible{outline:3px solid var(--primary);outline-offset:3px}.proposal-empty{padding:20px;border:1px dashed var(--border);border-radius:14px;background:var(--muted)}
+@media(max-width:640px){.proposal-panel{padding:18px;gap:16px}.proposal-intro{align-items:flex-start}.proposal-edition{display:none}.proposal-step{gap:10px}.proposal-step h2{font-size:19px}.proposal-explorer .mandate-state-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.proposal-candidates{grid-template-columns:1fr}.proposal-explorer .mandate-state-picker>button{padding:10px;gap:8px}.proposal-explorer .mandate-state-shape{width:40px}}

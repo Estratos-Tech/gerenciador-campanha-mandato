@@ -1,3 +1,4 @@
+import {contentQuery} from './mandate-content';
 import photoElections from './data/mandate-photo-elections.json';
 import elected2022 from './data/mandate-elected-2022.json';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -47,6 +48,62 @@ export function senateMeetings(raw: any) {
         'https://legis.senado.leg.br/atividade/comissoes/',
       source: 'Senado — Comissões',
     }));
+}
+function brazilianDateTime(value: unknown) {
+  const match = String(value || '').match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  return match
+    ? `${match[3]}-${match[2]}-${match[1]}T${match[4] || '00'}:${match[5] || '00'}`
+    : '';
+}
+type StfAgendaRow = {
+  id: string;
+  title: string;
+  start: string;
+  place: string;
+  status: string;
+  detail: string;
+  relator: string;
+  ministerView: string;
+  url: string;
+  source: string;
+};
+export function stfSessions(raw: any): StfAgendaRow[] {
+  return arr(raw?.colegiados).flatMap((colegiado) =>
+    arr(colegiado?.sessoes).flatMap((sessao) => {
+      const start = brazilianDateTime(sessao?.dataInicio || raw?.data);
+      const incidents = arr(sessao?.incidentes);
+      if (!incidents.length)
+        return [{
+          id: `stf-${sessao?.id || `${raw?.data}-${colegiado?.codigo}`}`,
+          title: sessao?.observacao || `Sessão do ${colegiado?.descricao || 'STF'}`,
+          start,
+          place: colegiado?.descricao || 'Supremo Tribunal Federal',
+          status: 'Sessão publicada',
+          detail: '',
+          relator: '',
+          ministerView: '',
+          url: 'https://portal.stf.jus.br/pauta/pesquisarCalendario.asp?aba=processo',
+          source: 'STF — Pauta de julgamentos',
+        }];
+      return incidents.map((incident, index) => ({
+        id: `stf-${sessao?.id || raw?.data}-${incident?.idInformacaoPautaProcesso || index}`,
+        title: [incident?.classe, incident?.numero, incident?.cadeia]
+          .filter(Boolean)
+          .join(' · '),
+        start,
+        place: colegiado?.descricao || 'Supremo Tribunal Federal',
+        status: incident?.situacaoProcessoSessao || 'Na pauta',
+        detail: incident?.resumoTema || sessao?.observacao || '',
+        relator: incident?.relator || '',
+        ministerView: incident?.ministroVista || '',
+        url:
+          incident?.classe && incident?.numero
+            ? `https://portal.stf.jus.br/processos/listarProcessos.asp?classe=${encodeURIComponent(incident.classe)}&numeroProcesso=${encodeURIComponent(incident.numero)}`
+            : 'https://portal.stf.jus.br/pauta/pesquisarCalendario.asp?aba=processo',
+        source: 'STF — Pauta de julgamentos',
+      }));
+    }),
+  );
 }
 export function electedRows(
   raw: any,
@@ -117,12 +174,28 @@ export const mandatePublicData = onCall(
       .get();
     if (!user.exists)
       throw new HttpsError('permission-denied', 'Acesso não cadastrado.');
-    return queryMandatePublicData(request.data || {});
+    const data = { ...(request.data || {}) };
+    if (data.action === 'communication') {
+      const profile = user.data()!;
+      const tenantId = String(data.tenantId || profile.tenantId || '');
+      if (
+        !/^[\w-]{1,100}$/.test(tenantId) ||
+        !profile.active ||
+        (profile.tenantId !== tenantId && profile.platformRole !== 'platform_admin')
+      )
+        throw new HttpsError('permission-denied', 'Cliente não autorizado.');
+      const tenant = (await getFirestore().collection('tenants').doc(tenantId).get()).data();
+      if (!tenant?.parliamentarian?.name) throw new HttpsError('failed-precondition', 'Selecione o parlamentar no cadastro do cliente.');
+      data.name = tenant.parliamentarian.name;
+      data.identity = tenant.parliamentarian;
+    }
+    return queryMandatePublicData(data);
   },
 );
 export async function queryMandatePublicData(data: any) {
   const { action, source, date, uf, municipality, period } = data;
   try {
+    if (['communication','votes','laws','proposalCandidates','proposalDocument','proposalCities'].includes(action)) return await contentQuery(data);
     if (action === 'photo') {
       const { id, year } = data;
       if (
@@ -191,17 +264,39 @@ export async function queryMandatePublicData(data: any) {
       photoCache.set(key, { until: Date.now() + 3600000, data: result });
       return result;
     }
+    if (action === 'agenda' && data.days === 7) {
+      const start = new Date(date+'T12:00:00Z');
+      if(!Number.isFinite(start.getTime()))throw new HttpsError('invalid-argument','Data inválida.');
+      const results:any[]=[];
+      for(let i=0;i<7;i+=3){
+        const chunk=await Promise.allSettled(Array.from({length:Math.min(3,7-i)},(_,j)=>queryMandatePublicData({...data,days:1,date:new Date(start.getTime()+(i+j)*86400000).toISOString().slice(0,10)})));
+        results.push(...chunk);
+      }
+      if(results.every(r=>r.status==='rejected'))throw new HttpsError('unavailable','Agenda indisponível.');
+      return {rows:results.flatMap(r=>r.status==='fulfilled'?r.value.rows:[]),scope:'Agenda oficial para os 7 dias a partir da data selecionada',warnings:results.flatMap((r,i)=>r.status==='rejected'?[`Consulta do dia ${i+1} indisponível.`]:r.value.warnings||[]),checkedAt:new Date().toISOString()};
+    }
     if (action === 'agenda') {
       if (
         !/^\d{4}-\d{2}-\d{2}$/.test(date || '') ||
         !Number.isFinite(Date.parse(date)) ||
         new Date(date).toISOString().slice(0, 10) !== date ||
-        !['camara', 'senado'].includes(source)
+        !['camara', 'senado', 'stf'].includes(source)
       )
         throw new HttpsError(
           'invalid-argument',
           'Selecione uma data e fonte válidas.',
         );
+      if (source === 'stf') {
+        const formatted = date.split('-').reverse().join('/');
+        const raw = await read(
+          `https://portal.stf.jus.br/pauta/services/calendario-service.asp?dados=sessao-presencial&data=${encodeURIComponent(formatted)}`,
+        );
+        return {
+          rows: stfSessions(raw).sort((a, b) => a.start.localeCompare(b.start)),
+          scope: 'Pauta oficial de julgamentos presenciais do STF',
+          checkedAt: new Date().toISOString(),
+        };
+      }
       if (source === 'senado') {
         const day = date.replaceAll('-', '');
         const results = await Promise.allSettled([

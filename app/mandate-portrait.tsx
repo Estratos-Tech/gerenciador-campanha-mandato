@@ -19,10 +19,12 @@ export function MandatePortrait({
   person,
   uf,
   publicQuery,
+  compact = false,
 }: {
   person: any;
   uf: string;
   publicQuery: MandatePublicQuery;
+  compact?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -106,7 +108,7 @@ export function MandatePortrait({
   return (
     <div
       ref={box}
-      className="mb-3 h-28 w-24 overflow-hidden rounded-xl bg-muted"
+      className={compact ? 'h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-muted' : 'mb-3 h-28 w-24 overflow-hidden rounded-xl bg-muted'}
     >
       {visible && src && !failed ? (
         <img
@@ -126,8 +128,8 @@ export function MandatePortrait({
           role="status"
           className="flex h-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted-foreground"
         >
-          {failed ? reason : 'Carregando foto…'}
-          {failed && reason === 'Falha ao carregar foto' && (
+          {compact ? <span title={failed ? reason : 'Carregando foto…'} aria-label={failed ? reason : 'Carregando foto…'} className="text-lg font-bold">{String(person.name || '').split(/\s+/).filter(Boolean).slice(0,2).map((s: string) => s[0]).join('')}</span> : failed ? reason : 'Carregando foto…'}
+          {!compact && failed && reason === 'Falha ao carregar foto' && (
             <button
               type="button"
               className="font-bold text-primary underline"

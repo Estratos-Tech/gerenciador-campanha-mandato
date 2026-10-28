@@ -122,5 +122,8 @@
       ],
       "site": "gerenciador-campanha-mandato"
     }
-  ]
+  ],
+  "storage": {
+    "rules": "storage.rules"
+  }
 }
