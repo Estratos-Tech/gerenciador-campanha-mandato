@@ -49,7 +49,7 @@ function sourceRank(field:ReconciliationField,source:string){
 function rpFromEvidence(row:Evidence){
   if(row.rp)return row.rp.toUpperCase().replace(/\s/g,'');
   const value=normalize(row.status);
-  return value.includes('individual')?'RP6':value.includes('bancada')?'RP7':value.includes('comissao')?'RP8':value.includes('relator')?'RP9':'';
+  return value.includes('individual')?'RP6':value.includes('bancada')?'RP7':value.includes('comissaomista')?'RP8':value.includes('comissao')?'RP3':value.includes('relator')?'RP5':'';
 }
 
 export function reconcileAmendment(records:Evidence[],year:number,amendment:string,clientAuthorCode=''){
