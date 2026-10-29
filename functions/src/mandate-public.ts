@@ -1,6 +1,7 @@
 import {contentQuery} from './mandate-content';
 import photoElections from './data/mandate-photo-elections.json';
 import elected2022 from './data/mandate-elected-2022.json';
+import currentVotes from './data/mandate-votes-current.json';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { parliamentarianCatalog } from './parliamentarians';
@@ -20,6 +21,36 @@ async function read(url: string) {
   return data;
 }
 const arr = (v: any): any[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
+const normalizedName = (value: unknown) =>
+  String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Z0-9]/gi, '')
+    .toUpperCase();
+function currentVoteFor(person: any) {
+  const officeCode = String(person.officeCode || '');
+  const matches = currentVotes.rows.filter(
+    (vote) =>
+      vote.uf === person.uf &&
+      vote.officeCode === officeCode &&
+      [vote.name, vote.fullName].some(
+        (name) => normalizedName(name) === normalizedName(person.name),
+      ),
+  );
+  const sameParty = matches.filter((vote) => vote.party === person.party);
+  const selected = (sameParty.length ? sameParty : matches).sort(
+    (a, b) => b.year - a.year,
+  )[0];
+  return selected
+    ? {
+        votes: selected.votes,
+        voteYear: selected.year,
+        voteTurn: selected.turn,
+        voteType: selected.voteType,
+        voteSource: selected.voteSource,
+      }
+    : {};
+}
 export function senateSessions(raw: any) {
   return arr(raw.AgendaPlenario?.Sessoes?.Sessao).map((s) => ({
     id: String(s.CodigoSessao),
@@ -116,6 +147,16 @@ export function electedRows(
     uf && /^\d+$/.test(String(id))
       ? `https://resultados.tse.jus.br/oficial/ele${year}/${year === 2024 ? '619' : '6259'}/fotos/${uf}/${id}.jpeg`
       : '';
+  const vote = (candidate: any, type: 'nominal' | 'ticket' = 'nominal') => ({
+    votes: Number(candidate.vap || 0),
+    votePercent: Number(
+      String(candidate.pvapn ?? candidate.pvap ?? '0').replace(',', '.'),
+    ),
+    voteYear: year,
+    voteTurn: Number(raw.t || 1),
+    voteType: type,
+    voteSource: url,
+  });
   return arr(raw.carg).flatMap((c) =>
     arr(c.agr).flatMap((a) =>
       arr(a.par).flatMap((p) =>
@@ -133,6 +174,7 @@ export function electedRows(
               photoYear: year,
               photoTerritory:
                 url.match(/\/dados\/[a-z]{2}\/[a-z]{2}(\d{5})-/)?.[1] || uf,
+              ...vote(v),
             },
             ...(['Prefeito', 'Governador', 'Presidente'].includes(office)
               ? arr(v.vs).map((w) => ({
@@ -146,6 +188,7 @@ export function electedRows(
                   photoYear: year,
                   photoTerritory:
                     url.match(/\/dados\/[a-z]{2}\/[a-z]{2}(\d{5})-/)?.[1] || uf,
+                  ...vote(v, 'ticket'),
                 }))
               : []),
           ]),
@@ -414,6 +457,7 @@ export async function queryMandatePublicData(data: any) {
                   ...p,
                   office: src === 'camara' ? 'Deputado federal' : 'Senador',
                   url: p.officialUrl,
+                  ...currentVoteFor(p),
                 })),
             );
           } catch {

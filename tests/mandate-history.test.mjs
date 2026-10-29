@@ -62,6 +62,11 @@ test('snapshot público não contém CPF, nascimento, contato nem identificador 
     'status',
     'url',
     'photoUrl',
+    'votes',
+    'voteYear',
+    'voteTurn',
+    'voteType',
+    'voteSource',
   ]);
   for (const r of data.rows)
     for (const k of Object.keys(r)) assert.ok(allowed.has(k), k);

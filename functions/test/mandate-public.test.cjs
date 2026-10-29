@@ -128,6 +128,11 @@ test('catálogo estadual contém governador do AM e não inclui identificadores 
         'status',
         'url',
         'photoUrl',
+        'votes',
+        'voteYear',
+        'voteTurn',
+        'voteType',
+        'voteSource',
       ].sort(),
     );
   }

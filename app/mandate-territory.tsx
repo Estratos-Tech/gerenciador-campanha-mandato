@@ -14,6 +14,7 @@ import {
   UF_IDS,
   type GeoFeature,
 } from './mandate-geography';
+const voteNumber = new Intl.NumberFormat('pt-BR');
 export function MandateTerritory({
   publicQuery = queryMandatePublic,
 }: { publicQuery?: MandatePublicQuery } = {}) {
@@ -345,13 +346,61 @@ export function MandateTerritory({
                         key={`${period}-${uf}-${city}-${r.id}-${i}`}
                         className="rounded-2xl border bg-card p-4"
                       >
-                        {(() => {
-                          const codes:Record<string,string>={'presidente':'1','governador':'3','senador':'5','deputado federal':'6','deputado estadual':'7','deputado distrital':'8','prefeito':'11','vereador':'13'};
-                          const cargo=codes[String(r.office).toLowerCase()];
-                          const latest=['11','13'].includes(cargo)?'2024':'2026';
-                          if(!cargo||(period!=='current'&&period!==latest))return null;
-                          return <a className="mb-3 inline-block rounded-full border px-4 py-2 text-sm font-bold text-primary" href={'/propostas?'+new URLSearchParams({cargo,uf:r.uf||uf||'df',municipio:city,nome:r.name})}>Propostas · {latest} ↗</a>;
-                        })()}
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                          {(() => {
+                            const codes: Record<string, string> = {
+                              presidente: '1',
+                              governador: '3',
+                              senador: '5',
+                              'deputado federal': '6',
+                              'deputado estadual': '7',
+                              'deputado distrital': '8',
+                              prefeito: '11',
+                              vereador: '13',
+                            };
+                            const cargo =
+                              codes[String(r.office).toLowerCase()];
+                            const latest = ['11', '13'].includes(cargo)
+                              ? '2024'
+                              : '2026';
+                            if (
+                              !cargo ||
+                              (period !== 'current' && period !== latest)
+                            )
+                              return null;
+                            return (
+                              <a
+                                className="rounded-full border px-4 py-2 text-sm font-bold text-primary"
+                                href={
+                                  '/propostas?' +
+                                  new URLSearchParams({
+                                    cargo,
+                                    uf: r.uf || uf || 'df',
+                                    municipio: city,
+                                    nome: r.name,
+                                  })
+                                }
+                              >
+                                Propostas · {latest} ↗
+                              </a>
+                            );
+                          })()}
+                          {Number.isFinite(Number(r.votes)) && (
+                            <a
+                              href={r.voteSource || r.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`Votação oficial do ${r.voteTurn || 1}º turno de ${r.voteYear || r.year}`}
+                              className="rounded-full bg-primary px-4 py-2 text-sm font-black text-primary-foreground"
+                            >
+                              {voteNumber.format(Number(r.votes))}{' '}
+                              {r.voteType === 'ticket'
+                                ? 'votos da chapa'
+                                : 'votos'}{' '}
+                              · {r.voteYear || r.year}
+                            </a>
+                          )}
+                        </div>
                         <MandatePortrait
                           person={r}
                           uf={r.uf || uf || 'br'}

@@ -52,6 +52,8 @@ next-env.d.ts
 /*.log
 /.firebase/
 /.openai/
+/.codex-cache/
+/functions/node_modules
 *.tsbuildinfo
 
 # Material local de integração BB
