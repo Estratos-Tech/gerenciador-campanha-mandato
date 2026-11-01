@@ -28,7 +28,15 @@ Em outro:
 npm run dev
 ```
 
-O Vite informa a URL local. Em desenvolvimento, Auth, Firestore e Functions usam os emuladores do projeto fictício `demo-campanha-local`. A interface dos emuladores fica em http://127.0.0.1:4000. Os emuladores começam vazios: crie usuários e dados fictícios, com os vínculos de cliente e permissões necessários às regras do sistema.
+Com o backend local ainda aberto, carregue os dados fictícios em um terceiro terminal:
+
+```bash
+npm run seed:dev
+```
+
+O seed é idempotente e grava exclusivamente nos emuladores locais. Ele cria um cliente de demonstração, registros relacionados e três acessos com a senha `Demo@123456`: `admin@demo.local`, `lider@demo.local` e `territorio@demo.local`.
+
+O Vite informa a URL local. Em desenvolvimento, Auth, Firestore e Functions usam os emuladores do projeto fictício `demo-campanha-local`. A interface dos emuladores fica em http://127.0.0.1:4000. Sem o seed, os emuladores começam vazios.
 
 Integrações externas (BB, SIOP, Meta, Cloudflare etc.) exigem configuração e não são simuladas automaticamente. Functions que dependem de segredos precisam de valores de teste em `functions/.secret.local`; nunca copie segredos de produção para uma instalação de demonstração. Para consultar o backend real durante o desenvolvimento, é necessário optar explicitamente por `VITE_USE_EMULATORS=false` em `firebase-app/.env.local`, ter autorização e usar uma conta de teste adequada. Isso permite alterações no banco real.
 
