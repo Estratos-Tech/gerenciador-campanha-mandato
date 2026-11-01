@@ -24,6 +24,7 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Apresentação comercial e dores solucionadas | [Roteiro de pitch](pitch-roteiro.md) |
 | Visão dos componentes e fluxos | [Arquitetura](architecture.md) |
 | Entidades, coleções e vocabulário | [Modelo de domínio](domain-model.md) |
+| Fontes, persistência, transformações e consumidores | [Mapa de fontes e linhagem de dados](data-lineage.md) |
 | Tenants, papéis, autorização e segredos | [Modelo de segurança](security-model.md) |
 | Serviços e fontes externas | [Integrações](integrations.md) |
 | Desenvolvimento, deploy e resposta operacional | [Operação](operations.md) |
@@ -37,6 +38,9 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Estratégias, Instagram e IA | [Módulo Estratégia e Analytics](modules/strategy.md) |
 | Clientes, usuários e administração global | [Módulo Plataforma](modules/platform.md) |
 | Decisões arquiteturais | [ADRs](adr/README.md) |
+| Especificações reversas por funcionalidade | [Specs reconstruídas](specs/plataforma-e-tenants.md) |
+| Regras para mudanças humanas e por IA | [Constituição e guardrails](constitution.md) |
+| Lacunas, inconsistências e prioridades | [Plano de ação da auditoria](plano-de-acao.md) |
 | Evidências históricas de validação | [Registro de validações](validation-log.md) |
 
 ## Artefatos que também são canônicos

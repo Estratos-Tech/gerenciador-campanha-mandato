@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#071b55" />
+    <meta name="description" content="Conheça o Gerenciador de Campanha e Mandato: pessoas, território, recursos e informação em uma única operação." />
+    <title>Gerenciador de Campanha e Mandato</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+
+    <div class="ambient ambient-one" aria-hidden="true"></div>
+    <div class="ambient ambient-two" aria-hidden="true"></div>
+
+    <header class="topbar glass" aria-label="Navegação da apresentação">
+      <a class="brand" href="#inicio" aria-label="Gerenciador de Campanha e Mandato — início">
+        <span class="brand-mark" aria-hidden="true">GC<i></i></span>
+        <span class="brand-copy"><strong>Gerenciador</strong><small>Campanha &amp; Mandato</small></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="chapter-label" id="chapter-label" aria-live="polite">Apresentação</span>
+        <button class="summary-button" id="summary-open" type="button" aria-haspopup="dialog" aria-controls="summary-dialog">
+          <span class="summary-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+          Sumário
+        </button>
+      </div>
+    </header>
+
+    <div class="story-progress" aria-hidden="true">
+      <span id="story-progress-bar"></span>
+    </div>
+
+    <div class="mobile-story-segments" id="mobile-story-segments" aria-hidden="true"></div>
+
+    <div class="mobile-story-nav" aria-label="Controles dos Stories">
+      <button id="story-previous" type="button" aria-label="Voltar para a tela anterior">‹</button>
+      <span id="story-counter" aria-live="polite">1 / 1</span>
+      <button id="story-next" type="button" aria-label="Avançar para a próxima tela">›</button>
+    </div>
+
+    <div class="mobile-story-hint" id="mobile-story-hint" aria-hidden="true">
+      <span>Toque à esquerda para voltar</span><i></i><span>Toque à direita para avançar</span>
+    </div>
+
+    <main id="conteudo">
+      <section class="story hero" id="inicio" data-title="Apresentação" data-section="abertura">
+        <div class="hero-orbit orbit-one" aria-hidden="true"></div>
+        <div class="hero-orbit orbit-two" aria-hidden="true"></div>
+        <div class="story-inner hero-grid">
+          <div class="hero-copy reveal">
+            <p class="eyebrow"><span></span> Documentação visual</p>
+            <h1>Duas operações.<br /><em>Uma memória</em> compartilhada.</h1>
+            <p class="hero-lead">Organize a campanha, preserve o conhecimento e estruture o mandato com pessoas, território, recursos e informação no mesmo contexto.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#campanha">Explorar a plataforma <span aria-hidden="true">↓</span></a>
+              <button class="button button-ghost" type="button" data-open-summary>Ver sumário</button>
+            </div>
+            <div class="trust-row" aria-label="Princípios do produto">
+              <span>Origem visível</span><span>Decisão humana</span><span>Acesso responsável</span>
+            </div>
+          </div>
+
+          <div class="continuity-card glass reveal" aria-label="Continuidade entre campanha e mandato">
+            <div class="continuity-top">
+              <span class="status-dot"></span>
+              <small>Memória da organização</small>
+              <strong>Ativa</strong>
+            </div>
+            <div class="continuity-path">
+              <article>
+                <span class="step-number">01</span>
+                <div><small>Gestão de</small><strong>Campanha</strong></div>
+              </article>
+              <div class="path-line"><i></i></div>
+              <article>
+                <span class="step-number">02</span>
+                <div><small>Transição</small><strong>Eleição</strong></div>
+              </article>
+              <div class="path-line"><i></i></div>
+              <article>
+                <span class="step-number">03</span>
+                <div><small>Gestão de</small><strong>Mandato</strong></div>
+              </article>
+            </div>
+            <div class="continuity-data">
+              <span>Pessoas</span><span>Território</span><span>Agenda</span><span>Histórico</span>
+            </div>
+          </div>
+        </div>
+        <a class="scroll-cue" href="#problema"><span></span> Deslize para conhecer</a>
+      </section>
+
+      <section class="story problem-story" id="problema" data-title="O problema" data-section="problema">
+        <div class="story-inner split-story">
+          <div class="story-copy reveal">
+            <p class="eyebrow danger"><span></span> O problema central</p>
+            <h2>Informação demais.<br />Contexto de menos.</h2>
+            <p class="story-intro">Quando cada área trabalha em um lugar diferente, a operação perde clareza antes mesmo de perder dados.</p>
+          </div>
+          <div class="narrative-stack reveal">
+            <article class="narrative-card pain">
+              <span class="narrative-index">01</span>
+              <div><small>Dor</small><p>Contatos, agendas, despesas e dados públicos ficam espalhados entre celulares, planilhas, grupos e portais.</p></div>
+            </article>
+            <article class="narrative-card wound">
+              <span class="narrative-index">02</span>
+              <div><small>A ferida</small><p>A equipe reconstrói o contexto a cada decisão, repete tarefas e depende da memória de poucas pessoas.</p></div>
+            </article>
+            <article class="narrative-card cure">
+              <span class="narrative-index">03</span>
+              <div><small>A cura</small><p>Uma memória operacional que conecta pessoas, território, compromissos, recursos e evidências.</p></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="story chapter campaign-chapter" id="campanha" data-title="Gestão de Campanhas" data-section="campanha">
+        <div class="story-inner chapter-grid">
+          <div class="chapter-number" aria-hidden="true">01</div>
+          <div class="chapter-copy reveal">
+            <p class="eyebrow"><span></span> Capítulo um</p>
+            <h2>Gestão de<br /><em>Campanhas</em></h2>
+            <p>Da primeira liderança à leitura do resultado eleitoral: pessoas, território, agenda, mobilização e recursos trabalhando com o mesmo contexto.</p>
+            <div class="chapter-metrics"><span><strong>13</strong> frentes organizadas</span><span><strong>1</strong> visão compartilhada</span></div>
+          </div>
+          <div class="chapter-map glass reveal" aria-hidden="true">
+            <div class="map-node node-main">Campanha</div>
+            <div class="map-node node-a">Pessoas</div>
+            <div class="map-node node-b">Território</div>
+            <div class="map-node node-c">Agenda</div>
+            <div class="map-node node-d">Recursos</div>
+            <svg viewBox="0 0 500 420" preserveAspectRatio="none"><path d="M250 210 C170 180 150 115 105 88 M250 210 C330 180 350 115 395 88 M250 210 C170 245 155 315 105 338 M250 210 C330 245 345 315 395 338" /></svg>
+          </div>
+        </div>
+      </section>
+
+      <div id="campaign-features" aria-label="Funcionalidades de gestão de campanhas"></div>
+
+      <section class="story bridge" id="transicao" data-title="Da eleição ao mandato" data-section="transicao">
+        <div class="story-inner bridge-grid">
+          <div class="bridge-copy reveal">
+            <p class="eyebrow"><span></span> A transição</p>
+            <h2>A eleição não precisa apagar o caminho percorrido.</h2>
+            <div class="bridge-narrative">
+              <p><strong>Dor</strong> Campanha e mandato normalmente começam com bases separadas.</p>
+              <p><strong>Ferida</strong> Relacionamentos e conhecimento territorial desaparecem justamente quando poderiam orientar o trabalho público.</p>
+              <p><strong>Cura</strong> A memória operacional atravessa a eleição e ganha uma nova forma no mandato.</p>
+            </div>
+          </div>
+          <div class="bridge-visual glass reveal" aria-label="Fluxo da campanha ao mandato">
+            <div class="bridge-stage"><span>01</span><strong>Campanha</strong><small>Construir</small></div>
+            <div class="bridge-arrow"><i></i><b>Memória preservada</b></div>
+            <div class="bridge-stage election"><span>02</span><strong>Eleição</strong><small>Conectar</small></div>
+            <div class="bridge-arrow"><i></i><b>Contexto transferido</b></div>
+            <div class="bridge-stage"><span>03</span><strong>Mandato</strong><small>Continuar</small></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="story chapter mandate-chapter" id="mandato" data-title="Gestão de Mandatos" data-section="mandato">
+        <div class="story-inner chapter-grid">
+          <div class="chapter-number" aria-hidden="true">02</div>
+          <div class="chapter-copy reveal">
+            <p class="eyebrow"><span></span> Capítulo dois</p>
+            <h2>Gestão de<br /><em>Mandatos</em></h2>
+            <p>Território, atividade pública e recursos acompanhados com evidências, sem perder a origem e os limites de cada informação.</p>
+            <div class="chapter-metrics"><span><strong>13</strong> frentes acompanhadas</span><span><strong>1</strong> fonte de contexto</span></div>
+          </div>
+          <div class="evidence-card glass reveal">
+            <div class="evidence-head"><span></span><small>Evidência consultada</small><b>Origem preservada</b></div>
+            <div class="evidence-line"><i style="--w: 84%"></i><small>Portal oficial</small></div>
+            <div class="evidence-line"><i style="--w: 68%"></i><small>Período identificado</small></div>
+            <div class="evidence-line"><i style="--w: 92%"></i><small>Contexto do gabinete</small></div>
+            <div class="evidence-foot">Informação organizada sem apagar a fonte.</div>
+          </div>
+        </div>
+      </section>
+
+      <div id="mandate-features" aria-label="Funcionalidades de gestão de mandatos"></div>
+
+      <section class="story foundation" id="base-comum" data-title="Base comum" data-section="base">
+        <div class="story-inner foundation-grid">
+          <div class="foundation-copy reveal">
+            <p class="eyebrow"><span></span> Base comum</p>
+            <h2>Colaboração sem perder o controle.</h2>
+            <p>As duas operações compartilham uma fundação de segurança, responsabilidade e rastreabilidade.</p>
+          </div>
+          <div class="foundation-cards reveal">
+            <article class="glass"><span>01</span><h3>Ambientes separados</h3><p>Cada organização trabalha no próprio contexto.</p></article>
+            <article class="glass"><span>02</span><h3>Papéis e permissões</h3><p>Cada pessoa vê somente as áreas necessárias.</p></article>
+            <article class="glass"><span>03</span><h3>Segredos protegidos</h3><p>Credenciais e configurações sensíveis não ficam expostas.</p></article>
+            <article class="glass"><span>04</span><h3>Origem identificada</h3><p>Informações públicas mantêm fonte, período e limites.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="story before-after" id="resultado" data-title="O resultado" data-section="resultado">
+        <div class="story-inner result-grid">
+          <div class="result-heading reveal">
+            <p class="eyebrow"><span></span> O que muda</p>
+            <h2>Da informação espalhada à memória da organização.</h2>
+          </div>
+          <div class="comparison reveal">
+            <article class="comparison-card before">
+              <small>Antes</small>
+              <ul><li>Contatos sem contexto</li><li>Agenda fragmentada</li><li>Decisões por impressão</li><li>Recursos sujeitos a interpretações</li><li>Histórico dependente de pessoas</li></ul>
+            </article>
+            <div class="comparison-arrow" aria-hidden="true">→</div>
+            <article class="comparison-card after glass">
+              <small>Depois</small>
+              <ul><li>Rede organizada</li><li>Agenda conectada</li><li>Decisões com contexto</li><li>Recursos rastreáveis</li><li>Memória preservada</li></ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="story transparency" id="transparencia" data-title="Transparência" data-section="resultado">
+        <div class="story-inner quote-wrap reveal">
+          <p class="eyebrow"><span></span> Princípio central</p>
+          <blockquote>“Transparência é permitir que a equipe entenda <em>de onde a informação veio</em>, o que ela significa e qual decisão pode ser tomada com segurança.”</blockquote>
+          <div class="quote-principles"><span>Origem</span><span>Significado</span><span>Decisão</span><span>Segurança</span></div>
+        </div>
+      </section>
+
+      <section class="story final-cta" id="contato" data-title="Fale conosco" data-section="contato">
+        <div class="story-inner cta-panel glass reveal">
+          <div class="cta-copy">
+            <p class="eyebrow"><span></span> Próximo passo</p>
+            <h2>Quer ver como isso funciona na sua operação?</h2>
+            <p>Conheça uma demonstração do Gerenciador de Campanha e Mandato adaptada à realidade da sua equipe.</p>
+            <a class="button whatsapp-button" id="whatsapp-cta" href="#" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3a12.7 12.7 0 0 0-11 19.1L3.4 28l6-1.6A12.8 12.8 0 1 0 16 3Zm0 22.9c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.6 1 1-3.5-.3-.4A10.1 10.1 0 1 1 16 25.9Zm5.6-7.6c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.7.1-1.9-1-3.2-1.7-4.5-3.9-.3-.6.3-.6.9-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.4-1.2 1.2-1.2 2.9s1.3 3.4 1.5 3.6c.2.2 2.5 3.8 6 5.3 2.2.9 3.1 1 4.2.8.7-.1 1.8-.7 2.1-1.5.3-.7.3-1.3.2-1.5-.2-.2-.4-.3-.7-.4Z" /></svg>
+              Falar com a equipe pelo WhatsApp
+            </a>
+            <small>Campanha, mandato ou uma operação preparada para os dois momentos.</small>
+          </div>
+          <div class="cta-options" aria-label="Áreas de interesse">
+            <article><span>01</span><div><small>Conhecer</small><strong>Gestão de Campanhas</strong></div></article>
+            <article><span>02</span><div><small>Conhecer</small><strong>Gestão de Mandatos</strong></div></article>
+            <article><span>03</span><div><small>Conectar</small><strong>Os dois momentos</strong></div></article>
+          </div>
+        </div>
+        <footer>Gerenciador de Campanha e Mandato <span>•</span> Informação com contexto para decisões responsáveis.</footer>
+      </section>
+    </main>
+
+    <dialog class="summary-dialog" id="summary-dialog" aria-labelledby="summary-title">
+      <div class="summary-shell glass">
+        <header>
+          <div><p class="eyebrow"><span></span> Navegação</p><h2 id="summary-title">Sumário</h2></div>
+          <button id="summary-close" type="button" aria-label="Fechar sumário">×</button>
+        </header>
+        <nav id="summary-nav" aria-label="Capítulos da apresentação"></nav>
+        <div class="summary-footer"><span id="summary-count">Seção 1</span><a href="#inicio">Voltar ao início ↑</a></div>
+      </div>
+    </dialog>
+  </body>
+</html>

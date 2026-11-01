@@ -1,5 +1,7 @@
 # Integrações
 
+O inventário detalhado de endpoints, arquivos materializados, coleções intermediárias e telas consumidoras está no [Mapa de fontes e linhagem de dados](data-lineage.md). Este documento mantém as regras normativas das integrações; o mapa mantém a rastreabilidade ponta a ponta.
+
 ## Política comum
 
 Toda integração deve ter proprietário funcional, autenticação protegida, timeout, tratamento de paginação, limite de volume, comportamento de falha e fonte identificável. Uma fonte indisponível gera resultado parcial explícito; não autoriza inventar, completar ou afirmar ausência de dados.

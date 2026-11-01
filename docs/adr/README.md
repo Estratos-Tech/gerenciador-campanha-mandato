@@ -14,5 +14,10 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 - [ADR 0001 — Repositório como fonte única de verdade](0001-repository-source-of-truth.md)
 - [ADR 0002 — Isolamento multi-tenant](0002-multi-tenant-boundary.md)
 - [ADR 0003 — Fronteira de confirmação financeira](0003-financial-confirmation-boundary.md)
+- [ADR 004 — Plataforma gerenciada pelo Firebase](ADR-004-plataforma-firebase-gerenciada.md)
+- [ADR 005 — Monólito modular com API baseada em Firebase Callable](ADR-005-monolito-modular-e-api-callable.md)
+- [ADR 006 — Preservação de evidência de fontes oficiais](ADR-006-evidencia-de-fontes-oficiais.md)
+- [ADR 007 — Processamento assíncrono com deduplicação e idempotência](ADR-007-processamento-assincrono-e-idempotencia.md)
+- [ADR 008 — Frontend SPA em React e Vite](ADR-008-frontend-spa-react-vite.md)
 
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.
