@@ -30,6 +30,7 @@ import {
 } from './roster-import-data';
 import { biaPaidRosterRecords } from './bia-paid-roster-data';
 import { ulissisPaidRosterFixes } from './ulissis-paid-roster-fixes';
+import { buildComplianceMatrix, validateCnpj, type ReceitaData } from './compliance-core';
 
 import {
   handleMusicEvents,
@@ -789,6 +790,28 @@ async function currentProfile(uid?: string) {
     tenantId?: string;
     platformRole?: string;
   };
+}
+
+async function runComplianceCheck(profile: { role: AppRole }, raw: any) {
+  if (profile.role !== 'admin') throw new HttpsError('permission-denied', 'Acesso restrito ao administrador.');
+  const validation = validateCnpj(raw?.cnpj);
+  if (!validation.valid) return buildComplianceMatrix({ cnpj: String(raw?.cnpj ?? '') });
+  let receita: ReceitaData | undefined;
+  let unavailable = '';
+  const template = String(process.env.COMPLIANCE_RECEITA_URL || '').trim();
+  if (template) {
+    try {
+      const response = await fetch(template.replace('{cnpj}', validation.digits), { signal: AbortSignal.timeout(15_000), headers: { accept: 'application/json' } });
+      if (response.status === 404) unavailable = 'CNPJ não encontrado na fonte Receita Federal.';
+      else if (!response.ok) unavailable = `Fonte Receita Federal respondeu HTTP ${response.status}.`;
+      else receita = await response.json() as ReceitaData;
+    } catch (error) { unavailable = error instanceof Error ? error.message : 'Fonte Receita Federal indisponível.'; }
+  }
+  const result = buildComplianceMatrix({ cnpj: validation.digits, receita, sourceConfigured: {
+    'MDS / SUAS': Boolean(process.env.COMPLIANCE_MDS_URL), CNES: Boolean(process.env.COMPLIANCE_CNES_URL), CAUC: Boolean(process.env.COMPLIANCE_CAUC_URL), Transferegov: Boolean(process.env.COMPLIANCE_TRANSFEREGOV_URL), 'Transparência: CEIS/CNEP/CEPIM': Boolean(process.env.COMPLIANCE_TRANSPARENCIA_URL),
+  }});
+  if (unavailable) result.checks[0] = { ...result.checks[0], status: unavailable.includes('não encontrado') ? 'not_found' : 'unavailable', observation: `${unavailable} Falha técnica não equivale a irregularidade.` };
+  return result;
 }
 
 async function getCampaignDashboardSummary(profile: {
@@ -1578,6 +1601,7 @@ export const createPerson = onCall(
   },
   async (request) => {
     const profile = await currentProfile(request.auth?.uid);
+    if (request.data?.action === 'compliance') return runComplianceCheck(profile, request.data);
     if (request.data?.action === 'parliamentarianCatalog') {
       if(profile.role !== 'admin') throw new HttpsError('permission-denied','Acesso restrito ao administrador.');
       try { return await parliamentarianCatalog(String(request.data.source)); } catch(e) { throw new HttpsError('unavailable',e instanceof Error?e.message:'Fonte indisponível.'); }
