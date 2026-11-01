@@ -1,0 +1,39 @@
+# Integrações
+
+## Política comum
+
+Toda integração deve ter proprietário funcional, autenticação protegida, timeout, tratamento de paginação, limite de volume, comportamento de falha e fonte identificável. Uma fonte indisponível gera resultado parcial explícito; não autoriza inventar, completar ou afirmar ausência de dados.
+
+| Integração | Uso | Autenticação/configuração | Comportamento crítico |
+| --- | --- | --- | --- |
+| Firebase Auth | sessão dos usuários | projeto Firebase | perfil persistido ainda precisa ser validado |
+| Firestore | dados operacionais | Auth no cliente; Admin SDK no backend | isolamento por `tenantId` |
+| Cloud Storage | propostas/documentos públicos arquivados | backend | acesso direto bloqueado |
+| Banco do Brasil | Pix, lotes, conferência e webhook | configuração cifrada por tenant, certificado e segredos | aceite técnico não é pagamento concluído |
+| TSE | candidatos, resultados, propostas e fotos | fonte pública | validar eleição, cargo, território e identificador |
+| Câmara dos Deputados | agenda, discursos, proposições e notas | fonte pública | paginação e cobertura parcial explícitas |
+| Senado Federal | agenda, pronunciamentos e processos | fonte pública | paginação e cobertura parcial explícitas |
+| Portal da Transparência | execução/pagamentos de emendas | token protegido | fase/documento não prova crédito em conta |
+| SIOP | orçamento, autoria e remanejamentos | CPF/senha cifrados ou token legado | sessão em memória; não registrar resposta de login |
+| Transferegov | planos e documentos de transferência | fonte pública | não somar valores sem semântica compatível |
+| Meta WhatsApp | mensagens, templates, webhook e status | tokens/segredos protegidos | validar assinatura e consentimento/destino |
+| Meta Instagram | métricas e snapshots | OAuth/segredos protegidos | vínculo com tenant e validade do token |
+| OpenAI/Workers AI | classificação, análise e transcrição | chave protegida | limitar dados enviados e validar saída |
+
+## Regras de implementação
+
+- Nunca confiar em nome livre quando existe identificador oficial.
+- Persistir a origem, o identificador externo e o instante de coleta quando necessário à auditoria.
+- Separar erro de autenticação, indisponibilidade, limite, resposta vazia e dado ausente.
+- Não repetir automaticamente operações com efeito financeiro sem idempotência.
+- Aplicar deduplicação em webhooks, notificações e lotes.
+- Não registrar tokens, senhas, certificados, payloads pessoais completos ou respostas de login.
+- Testes externos devem usar credenciais e destinatários de teste autorizados.
+
+## Fonte normativa por área
+
+- Emendas e pesquisa: [Módulo Emendas](modules/amendments.md).
+- Pagamentos BB: [Módulo Financeiro](modules/finance.md).
+- TSE e atividade pública: [Módulo Mandato](modules/mandate.md).
+- Meta/WhatsApp: [Módulo Comunicação](modules/communications.md).
+- Evidências datadas: [Registro de validações](validation-log.md).

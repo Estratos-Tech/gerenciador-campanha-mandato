@@ -35,11 +35,12 @@ Integrações externas (BB, SIOP, Meta, Cloudflare etc.) exigem configuração e
 ## Validar
 
 ```bash
+npm run check:docs
 npm run check:deploy
 npm run test:unit
 ```
 
-`check:deploy` compila frontend e backend. `test:unit` executa testes locais sem chamar os serviços bancários. Para a suíte com Firestore Emulator e Java 21:
+`check:docs` verifica a estrutura canônica e os links locais da documentação. `check:deploy` compila frontend e backend. `test:unit` executa testes locais sem chamar os serviços bancários. Para a suíte com Firestore Emulator e Java 21:
 
 ```bash
 node scripts/validate-local.mjs
@@ -76,6 +77,12 @@ Segredos ficam no Secret Manager e nas configurações protegidas por cliente. A
 - `firestore.rules`, `firestore.indexes.json`: controle de acesso e índices.
 - `public/`: imagens e dados públicos de apresentação.
 - `app/` preserva a estrutura original de componentes; o build e o deploy Firebase usam `vite.firebase.config.ts`.
+
+## Documentação e fonte única de verdade
+
+O índice oficial da documentação está em [docs/README.md](docs/README.md). Ele define onde registrar arquitetura, regras de negócio, segurança, integrações, operação, decisões e evidências de validação.
+
+Ao alterar comportamento, dados, permissões ou operação, atualize no mesmo pull request o documento correspondente e os testes afetados. Relatos datados de deploy ou validação são evidências históricas e não substituem a especificação vigente.
 
 ## Regras de negócio que precisam ser preservadas
 

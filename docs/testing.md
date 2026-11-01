@@ -1,0 +1,68 @@
+# Testes
+
+## Objetivo
+
+Os testes são parte da fonte de verdade porque protegem regras que não podem depender apenas de revisão visual ou memória operacional.
+
+## Camadas
+
+| Camada | Local | Finalidade |
+| --- | --- | --- |
+| Unidade frontend/compartilhada | `tests/` | períodos, estados, históricos, exportações e regras puras |
+| Unidade backend | `functions/test/` | autorização, integrações, consolidação e transições |
+| Integração com Firestore | `functions/test/` + emulador | regras, handlers e isolamento por tenant |
+| Build/TypeScript | scripts npm | compatibilidade e empacotamento |
+| Teste externo controlado | execução manual autorizada | contrato real com fonte externa |
+
+## Comandos canônicos
+
+```bash
+npm run check:deploy
+npm run check:docs
+npm run test:unit
+node scripts/validate-local.mjs
+```
+
+Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`.
+
+## Cenários mínimos por risco
+
+### Multi-tenant e autorização
+
+- perfil autorizado no próprio tenant;
+- tentativa de outro tenant;
+- usuário inativo;
+- tenant pausado;
+- líder fora da própria árvore;
+- administrador com escopo territorial tentando acessar finanças.
+
+### Financeiro
+
+- despesa elegível e inelegível;
+- duplicidade e idempotência;
+- lote parcial com rejeições individuais;
+- reconsulta sem reenvio indevido;
+- cancelamento e comprovante;
+- resposta bancária que não confirma pagamento.
+
+### Fontes externas
+
+- sucesso, resposta vazia, timeout, erro de autenticação e resposta parcial;
+- paginação e limites;
+- identificador ou autoria divergente;
+- ausência de campos sem conversão indevida para zero;
+- deduplicação entre fontes.
+
+### Webhooks e filas
+
+- assinatura/segredo inválido;
+- evento repetido;
+- evento de outro tenant ou lote;
+- processamento parcial e repetição segura;
+- destinatário sem consentimento ou configuração válida.
+
+## Evidência e atualização
+
+O número de testes aprovados é uma evidência datada, não uma propriedade permanente do módulo. Registre execuções relevantes em [validation-log.md](validation-log.md), informando data, ambiente, comando ou cenário e limitações.
+
+Ao corrigir um defeito, acrescente primeiro ou junto um teste que reproduza a regressão. Ao mudar intencionalmente uma regra, atualize teste e documento canônico no mesmo conjunto de mudanças.

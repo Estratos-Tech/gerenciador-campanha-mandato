@@ -1,5 +1,7 @@
 # Interface do modo Mandato
 
+> Referência detalhada de interface e validações históricas. A especificação vigente está em [Módulo Mandato](modules/mandate.md).
+
 Atualização de 24/10/2026. Tema Manrope/Barlow Condensed com paleta verde-petróleo, condicionado a `data-system-mode=mandate`. Campanha conserva o tema anterior. Meu Resultado é a entrada dos administradores de cliente em Mandato; links diretos e restrições de acesso continuam respeitados.
 
 ## Dados e limites

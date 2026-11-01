@@ -1,0 +1,41 @@
+# Módulo Estratégia e Analytics
+
+## Objetivo
+
+Reunir contexto do candidato, estratégias de campanha, publicações selecionadas, inteligência eleitoral/financeira, métricas do Instagram e conversas assistidas por IA.
+
+## Acesso
+
+As operações são administrativas e limitadas ao tenant resolvido pelo backend. IDs de estratégia, conta social ou candidato enviados pelo navegador não podem alterar o escopo autorizado.
+
+## Dados principais
+
+- `campaignAiProfiles`: contexto persistido do candidato e conversas gerais.
+- `campaignStrategies`: objetivo, contexto, roteiros, publicações relacionadas e mensagens por estratégia.
+- `instagramConnections`: vínculo OAuth da conta profissional com o tenant.
+- `instagramFollowerSnapshots`: série histórica de seguidores.
+- `instagramStoryMedia`: dados temporais necessários às métricas de stories.
+
+## Fluxos
+
+1. Administrador configura o perfil estratégico do candidato.
+2. OAuth conecta uma conta profissional do Instagram ao tenant.
+3. O backend consulta e normaliza métricas e publicações.
+4. Estratégias vinculam objetivo, contexto, roteiros e até o limite aceito de publicações selecionadas.
+5. A IA recebe contexto limitado e produz análise ou sugestões; a decisão continua humana.
+6. Snapshot agendado preserva métricas que a API externa não mantém indefinidamente.
+
+## Regras
+
+- Estado OAuth deve ser de uso único, ter validade e estar vinculado ao tenant/usuário que iniciou o fluxo.
+- Tokens Meta e chaves de IA ficam em configuração protegida e nunca retornam ao frontend.
+- Métricas devem exibir período, limitações e indisponibilidades da API.
+- Dados eleitorais, financeiros e sociais mantêm sua origem; agregação não transforma estimativa em fato.
+- A IA não recebe autoridade para alterar dados, publicar conteúdo ou consultar outro tenant.
+- Links e IDs citados pela IA devem ser validados contra o contexto permitido quando usados como evidência.
+
+## Implementação e testes
+
+- Interface: `app/strategy-view.tsx`, `app/instagram-analytics-settings.tsx`.
+- Backend: `functions/src/instagram-analytics.ts` e roteamento administrativo em `functions/src/index.ts`.
+- Agendamento: `snapshotInstagramAnalytics`.
