@@ -9,14 +9,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { amendmentSourceStatus } from '@/lib/amendment-status';
 import {AmendmentConflictsPanel, AmendmentConflict} from './amendment-conflicts-panel';
-type Row={id:string;source:string;amendment:string;beneficiary:string;status:string;date:string;amount:number|null;detail:string;payment:boolean;year?:number;rp?:string;budgetUnit?:string;documentCode?:string};
+import {ProgramNotification,TransferProgramsView} from './transfer-programs-view';
+type Row={id:string;source:string;amendment:string;beneficiary:string;status:string;date:string;amount:number|null;detail:string;payment:boolean;year?:number;rp?:string;budgetUnit?:string;actionCode?:string;documentCode?:string};
 type Essential={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
 type Unified={id:string;amendment:string;rows:Row[];paymentStatus:string;budgetSituation?:{title:string;description:string};reallocations?:{requestId:string;date:string;destinations:string[]}[];paid:number|null;committed:number|null;settled:number|null;essential:Essential;conflicts:AmendmentConflict[]};
 type Coverage={source:string;status:string;message:string};
 type SearchResult={rows:Unified[];page:number;hasMore:boolean;total:number;partial:boolean;sources:Coverage[];conflictCount:number;conflicts:AmendmentConflict[]};
 const currency=(value:number|null)=>value===null?'Não informado':value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Settings={name:string;year:number;authorCode:string;enabled:boolean;monitorAllYears?:boolean;portalKeyStored?:boolean;siopTokenStored?:boolean;siopLoginStored?:boolean;version?:string};
-type State={settings:Settings|null;sources:{source:string;status:string;message:string;checkedAt?:string;successAt?:string;rows?:Row[]}[];notifications:{id:string;title:string;read:boolean;createdAt:string;row:Row}[]};
+type State={settings:Settings|null;sources:{source:string;status:string;message:string;checkedAt?:string;successAt?:string;rows?:Row[]}[];notifications:{id:string;title:string;read:boolean;createdAt:string;row:Row}[];programNotifications:ProgramNotification[]};
 const labels:Record<string,string>={coletivas:'Emendas coletivas — vínculos oficiais','siop-historico':'SIOP — histórico e situação',transferegov:'Transferegov — transferências especiais',transparencia:'Portal da Transparência',siop:'SIOP — orçamento impositivo'};
 const links:Record<string,string>={transferegov:'https://api-publica.transferegov.gestao.gov.br/especiais/docs',transparencia:'https://portaldatransparencia.gov.br/emendas',siop:'https://www1.siop.planejamento.gov.br/siopdoc/doku.php/api:impositivo'};
 function SourceStatus({row}:{row:Row}) {const status=amendmentSourceStatus(row);return <span><span className="text-muted-foreground">{status.label}: </span><strong>{status.value}</strong></span>;}
@@ -129,6 +130,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
       </section>}
       {context?.years.includes(filter.year)&&<CollectiveAmendmentsView key={`${tenantId}:${filter.year}`} tenantId={tenantId} year={filter.year} name={context.name} type={amendmentType} refreshVersion={refreshVersion} onConflicts={setCollectiveConflicts}/>}
     </article>
+    <TransferProgramsView tenantId={tenantId} year={filter.year} notifications={state?.programNotifications||[]} onRead={id=>{void call('readProgram',{id});}}/>
     {details&&<article ref={detailsRef} className="scroll-mt-6 rounded-2xl border bg-card p-5 space-y-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">Uma emenda · informações reunidas por código oficial</p><h2 className="font-bold text-xl">Emenda {details.row.amendment}</h2></div><Button variant="ghost" onClick={()=>{setDetails(null);setVoteSelection(null);}}>Fechar</Button></div>
       <p className={`font-semibold ${paymentSummary(details.row).color}`}>{paymentSummary(details.row).title}</p>
       <p className="text-sm text-muted-foreground">{paymentSummary(details.row).note}</p>

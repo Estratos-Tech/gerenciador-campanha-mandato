@@ -57,7 +57,9 @@ Os estados financeiros têm significados distintos. Situação da despesa, situa
 
 ## Mandato e fontes públicas
 
-O tenant contém a identidade parlamentar ou eleitoral que limita consultas. Resultados históricos públicos ficam em arquivos estáticos sob `public/data/mandate-history/` e são carregados por ano e território. Emendas e pesquisa legislativa usam coleções privadas, entre elas `amendmentMonitors` e `legislativeResearchClients` com subcoleções próprias.
+O tenant contém a identidade parlamentar ou eleitoral que limita consultas. Resultados históricos públicos ficam em arquivos estáticos sob `public/data/mandate-history/` e são carregados por ano e território. Emendas e pesquisa legislativa usam coleções privadas, entre elas `amendmentMonitors` e `legislativeResearchClients` com subcoleções próprias. O monitor de emendas mantém também snapshots de programas do Transferegov e alertas deduplicados em `programNotifications`, sempre limitados à UF resolvida no cadastro do tenant.
+
+Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries` como histórico imutável e em `complianceCnpjLatest` como último retrato por tenant/CNPJ. Ambos preservam resultado normalizado, payload da fonte, autor e proveniência; credenciais nunca são persistidas.
 
 ## Comunicação e mobilização especializada
 

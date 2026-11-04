@@ -1,7 +1,7 @@
 # Spec: Matriz de Conformidade por CNPJ
 
-**Status:** Em revisão
-**Versão:** 0.9
+**Status:** Implementado parcialmente; integrações complementares pendentes
+**Versão:** 1.0
 **Relacionado a:** ADR 006 — Evidência de fontes oficiais
 
 ## 1. Contexto
@@ -19,6 +19,7 @@ Apresentar uma matriz rastreável por área sem produzir uma conclusão universa
 - classificação de entidade, matriz/filial e aplicabilidade de saúde;
 - status, fonte, data, pendência e observação por área;
 - distinção entre não configurado, indisponível, não encontrado e irregular.
+- histórico completo das consultas e último retrato por tenant/CNPJ no Firestore.
 
 **Fora de escopo:**
 - parecer jurídico ou certificação oficial;
@@ -36,6 +37,8 @@ Apresentar uma matriz rastreável por área sem produzir uma conclusão universa
 | RF04 | CNES deve ser não aplicável quando a entidade não é estabelecimento de saúde. |
 | RF05 | Fundo, conselho, plano, cadastro e repasse do SUAS devem permanecer conceitos distintos. |
 | RF06 | Consulta deve ser restrita a administrador autenticado. |
+| RF07 | Cada consulta deve salvar resultado normalizado, resposta integral da fonte, usuário, tenant, fonte e data. |
+| RF08 | O último retrato de um CNPJ não deve apagar o histórico de consultas. |
 
 ## 5. Critérios de Aceite (Gherkin)
 
@@ -57,7 +60,7 @@ Cenário: Entidade não é estabelecimento de saúde
 ```yaml
 callable createPerson
   body: { action: compliance, cnpj }
-  response: { cnpj, entity, universalEligibility: false, checks[] }
+  response: { cnpj, entity, universalEligibility: false, checks[], saved, queryId }
   errors: [unauthenticated, permission-denied]
 ```
 
@@ -73,4 +76,4 @@ callable createPerson
 
 - Apenas a Receita possui consulta implementada; as demais fontes hoje só informam configuração.
 - O contrato não inclui ainda data de atualização por todas as fontes.
-- Não há persistência/auditoria das consultas no código analisado; validar requisito de retenção e LGPD.
+- Definir política formal de retenção do histórico conforme a governança e a LGPD do cliente.

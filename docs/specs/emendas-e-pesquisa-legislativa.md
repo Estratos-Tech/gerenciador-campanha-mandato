@@ -17,6 +17,7 @@ Permitir consulta, monitoramento e pesquisa com escopo limitado ao parlamentar d
 **Incluso:**
 - configuração cifrada de credenciais por tenant;
 - busca unificada e coletiva, detalhes e documentos;
+- catálogo de programas e chamamentos do Transferegov, com prazos, instrumentos, elegibilidade, ação e RP;
 - votação e evidência legislativa;
 - monitor horário, baseline, alertas e deduplicação;
 - pesquisa por tema e análise limitada aos documentos encontrados.
@@ -38,6 +39,10 @@ Permitir consulta, monitoramento e pesquisa com escopo limitado ao parlamentar d
 | RF05 | Remanejamento só pode ser rotulado quando todas as condições verificáveis forem satisfeitas. |
 | RF06 | IA só pode citar IDs presentes na pesquisa validada. |
 | RF07 | Credenciais e respostas de login não podem aparecer em logs ou respostas. |
+| RF08 | Programas devem ser limitados à UF do tenant e preservar separadamente as janelas voluntária, de emenda e de beneficiário específico. |
+| RF09 | RP inferido deve ser identificado como inferência; emenda sem distinção oficial não pode ser reduzida silenciosamente a RP6 ou RP8. |
+| RF10 | A primeira coleta de programas forma baseline; alertas posteriores devem ser deduplicados por programa, instrumento, janela, situação e prazo. |
+| RF11 | O cruzamento com emendas indicadas exige ação orçamentária compatível e evidência SIOP do próprio tenant. |
 
 ## 5. Critérios de Aceite (Gherkin)
 
@@ -52,6 +57,17 @@ Cenário: IA cita documento fora da pesquisa
   Dado que a pesquisa validada contém apenas o documento A
   Quando a análise retorna evidência B
   Então a análise é rejeitada
+
+Cenário: Programa de emenda sem RP explícito
+  Dado que o Transferegov identifica apenas uma proposta de emenda parlamentar
+  Quando o programa é normalizado
+  Então o painel apresenta RP6 e RP8 como possibilidades
+  E informa que a fonte não distinguiu a classificação
+
+Cenário: Prazo entra na janela de alerta
+  Dado que a coleta anterior estabeleceu a linha de base
+  Quando um programa aberto passa a ter até 30 dias para encerrar
+  Então um alerta deduplicado é criado no painel
 ```
 
 ## 6. Contrato de API
@@ -71,6 +87,7 @@ callable createPerson
 ## 7. Regras de Negócio / Guardrails
 
 - campo ausente não vira zero;
+- classificação inferida deve informar sua evidência e limite;
 - valor negativo de ajuste deve ser preservado;
 - documentos paginados só são completos se todas as páginas forem validadas;
 - credencial nova inválida não faz fallback silencioso para credencial antiga;

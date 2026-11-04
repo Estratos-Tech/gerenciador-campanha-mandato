@@ -17,7 +17,7 @@ Toda integração deve ter proprietário funcional, autenticação protegida, ti
 | Senado Federal | agenda, pronunciamentos e processos | fonte pública | paginação e cobertura parcial explícitas |
 | Portal da Transparência | execução/pagamentos de emendas | token protegido | fase/documento não prova crédito em conta |
 | SIOP | orçamento, autoria e remanejamentos | CPF/senha cifrados ou token legado | sessão em memória; não registrar resposta de login |
-| Transferegov | planos e documentos de transferência | fonte pública | não somar valores sem semântica compatível |
+| Transferegov | planos, documentos, programas, chamamentos, prazos e elegibilidade | fonte pública | não somar valores sem semântica compatível; RP inferido deve ser sinalizado |
 | Meta WhatsApp | mensagens, templates, webhook e status | tokens/segredos protegidos | validar assinatura e consentimento/destino |
 | Meta Instagram | métricas e snapshots | OAuth/segredos protegidos | vínculo com tenant e validade do token |
 | OpenAI/Workers AI | classificação, análise e transcrição | chave protegida | limitar dados enviados e validar saída |

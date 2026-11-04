@@ -40,13 +40,27 @@ export function buildComplianceMatrix(input: { cnpj: string; checkedAt?: string;
   if (!validation.valid) return { cnpj: validation.digits, validation, classification: null, checks: [{ area: 'Receita Federal', status: 'invalid' as const, source: 'Validação local do CNPJ', checkedAt, observation: validation.reason || 'CNPJ inválido.' }] };
   const classification = input.receita ? classifyEntity(input.receita) : null;
   const situation = String(input.receita?.situacao_cadastral ?? '').toUpperCase();
+  const entity = input.receita ? {
+    legalName: String(input.receita.razao_social ?? '').trim(),
+    tradeName: String(input.receita.nome_fantasia ?? '').trim(),
+    registrationStatus: String(input.receita.descricao_situacao_cadastral ?? input.receita.situacao_cadastral ?? '').trim(),
+    legalNature: String(input.receita.natureza_juridica ?? '').trim(),
+    municipality: String(input.receita.municipio ?? '').trim(),
+  } : null;
   const checks: ComplianceCheck[] = [{ area: 'Receita Federal', status: input.receita ? (situation.includes('ATIVA') || situation === '2' ? 'regular' : 'not_regular') : 'not_configured', source: input.receita ? 'Receita Federal (dados básicos)' : 'Fonte Receita Federal não configurada', checkedAt, updatedAt: String(input.receita?.updated_at ?? '') || undefined, observation: input.receita ? `Cadastro encontrado; situação cadastral: ${input.receita.descricao_situacao_cadastral || input.receita.situacao_cadastral}. Isso não comprova habilitação em programas.` : 'Configure uma fonte oficial no backend.' }];
   const add = (area: string, source: string, observation: string, applicable = true) => checks.push({ area, status: !applicable ? 'not_applicable' : input.sourceConfigured?.[area] ? 'pending' : 'not_configured', source, checkedAt, pending: applicable && !input.sourceConfigured?.[area] ? 'Integração não configurada.' : applicable ? 'Consulta específica ainda pendente.' : undefined, observation });
   const kind = classification?.kind;
+  const beneficiaryPending = kind === 'municipal_fund'
+    ? 'Confirmar conselho, plano e habilitação no programa específico.'
+    : kind === 'ong'
+      ? 'Confirmar cadastro, certidões e habilitação no programa específico.'
+      : kind === 'municipality'
+        ? 'Confirmar regularidade fiscal, plano de trabalho e habilitação no programa específico.'
+        : 'Confirmar os requisitos e a habilitação no programa específico.';
   add('MDS / SUAS', 'CadSUAS, CNEAS, CMAS, CEBAS e FNAS', 'Cadastro, regularidade e habilitação devem ser verificadas separadamente.', !kind || ['ong', 'municipality', 'municipal_fund', 'municipal_secretariat', 'public_entity'].includes(kind));
   add('CNES', 'Cadastro Nacional de Estabelecimentos de Saúde', 'CNES só se aplica quando há estabelecimento de saúde.', Boolean(classification?.hasHealthEstablishment));
   add('CAUC', 'CAUC / STN', 'Regularidade fiscal não equivale à habilitação de programa específico.');
   add('Transferegov', 'Transferegov.br', 'Verificar instrumento, proponente, plano de trabalho e pendências específicas.');
   add('Transparência: CEIS/CNEP/CEPIM', 'Portal da Transparência', 'Consultar listas de sanções com escopo e data próprios.');
-  return { cnpj: validation.digits, validation, classification, checks, universalEligibility: false, disclaimer: 'Não existe status universal de habilitação; cada programa possui requisitos e evidências próprios.' };
+  return { cnpj: validation.digits, validation, entity, classification, beneficiaryPending, checks, universalEligibility: false, disclaimer: 'Não existe status universal de habilitação; cada programa possui requisitos e evidências próprios.' };
 }

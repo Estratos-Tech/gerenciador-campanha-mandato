@@ -1,7 +1,7 @@
 // Read-only government adapters. Never treat an issued bank order as a credited deposit.
 export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas';
 export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; enabled: boolean; monitorAllYears?: boolean };
-export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; documentCode?:string };
+export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; documentCode?:string };
 type Obj = Record<string, any>;
 export const normalize = (s: unknown) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Search names differ across official catalogs; identity is still enforced by budget code.
@@ -109,7 +109,7 @@ export async function siopAccessToken(config: Partial<MonitorConfig>): Promise<s
 }
 export function siopClassification(programacao:unknown,dotacao:unknown) {
   const p=String(programacao||'').split('.'),d=String(dotacao||'').split('.');
-  return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:''};
+  return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',actionCode:p.length===7&&/^[A-Z0-9]{4}$/i.test(p[5])?p[5].toUpperCase():'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:''};
 }
 export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
   const token = await siopAccessToken(config);

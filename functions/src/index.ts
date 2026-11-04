@@ -792,14 +792,15 @@ async function currentProfile(uid?: string) {
   };
 }
 
-async function runComplianceCheck(profile: { role: AppRole }, raw: any) {
+async function runComplianceCheck(profile: { id: string; role: AppRole; tenantId?: string }, raw: any) {
   if (profile.role !== 'admin') throw new HttpsError('permission-denied', 'Acesso restrito ao administrador.');
+  if (!profile.tenantId) throw new HttpsError('failed-precondition', 'O usuário não está vinculado a um cliente.');
   const validation = validateCnpj(raw?.cnpj);
-  if (!validation.valid) return buildComplianceMatrix({ cnpj: String(raw?.cnpj ?? '') });
+  const inputCnpj = String(raw?.cnpj ?? '').slice(0, 40);
   let receita: ReceitaData | undefined;
   let unavailable = '';
   const template = String(process.env.COMPLIANCE_RECEITA_URL || '').trim();
-  if (template) {
+  if (validation.valid && template) {
     try {
       const response = await fetch(template.replace('{cnpj}', validation.digits), { signal: AbortSignal.timeout(15_000), headers: { accept: 'application/json' } });
       if (response.status === 404) unavailable = 'CNPJ não encontrado na fonte Receita Federal.';
@@ -807,11 +808,47 @@ async function runComplianceCheck(profile: { role: AppRole }, raw: any) {
       else receita = await response.json() as ReceitaData;
     } catch (error) { unavailable = error instanceof Error ? error.message : 'Fonte Receita Federal indisponível.'; }
   }
-  const result = buildComplianceMatrix({ cnpj: validation.digits, receita, sourceConfigured: {
+  const result = buildComplianceMatrix({ cnpj: validation.valid ? validation.digits : inputCnpj, receita, sourceConfigured: {
     'MDS / SUAS': Boolean(process.env.COMPLIANCE_MDS_URL), CNES: Boolean(process.env.COMPLIANCE_CNES_URL), CAUC: Boolean(process.env.COMPLIANCE_CAUC_URL), Transferegov: Boolean(process.env.COMPLIANCE_TRANSFEREGOV_URL), 'Transparência: CEIS/CNEP/CEPIM': Boolean(process.env.COMPLIANCE_TRANSPARENCIA_URL),
   }});
   if (unavailable) result.checks[0] = { ...result.checks[0], status: unavailable.includes('não encontrado') ? 'not_found' : 'unavailable', observation: `${unavailable} Falha técnica não equivale a irregularidade.` };
-  return result;
+  const persistedResult = JSON.parse(JSON.stringify(result)) as typeof result;
+  const sourcePayload = receita ? JSON.parse(JSON.stringify(receita)) as ReceitaData : null;
+  const serialized = JSON.stringify({ result: persistedResult, sourcePayload });
+  if (Buffer.byteLength(serialized, 'utf8') > 800_000) throw new HttpsError('resource-exhausted', 'A resposta da fonte excede o limite seguro de armazenamento.');
+  const queryRef = db.collection('complianceCnpjQueries').doc();
+  const batch = db.batch();
+  const saved = {
+    tenantId: profile.tenantId,
+    requestedBy: profile.id,
+    inputCnpj,
+    cnpj: persistedResult.cnpj,
+    valid: persistedResult.validation.valid,
+    result: persistedResult,
+    sourcePayload,
+    source: template ? 'Receita Federal por endpoint configurado' : 'Validação local; fonte Receita Federal não configurada',
+    checkedAt: persistedResult.checks[0]?.checkedAt || new Date().toISOString(),
+    createdAt: FieldValue.serverTimestamp(),
+  };
+  batch.set(queryRef, saved);
+  if (validation.valid) {
+    const latestId = createHash('sha256').update(`${profile.tenantId}:${validation.digits}`).digest('hex');
+    batch.set(db.collection('complianceCnpjLatest').doc(latestId), {
+      ...saved,
+      queryId: queryRef.id,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
+  batch.set(db.collection('auditLogs').doc(), {
+    tenantId: profile.tenantId,
+    action: 'compliance.cnpj_consulted',
+    actorId: profile.id,
+    targetId: validation.valid ? validation.digits : 'invalid-cnpj',
+    queryId: queryRef.id,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  await batch.commit();
+  return { ...persistedResult, saved: true, queryId: queryRef.id };
 }
 
 async function getCampaignDashboardSummary(profile: {

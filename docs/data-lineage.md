@@ -49,7 +49,7 @@ flowchart LR
 | EXT-07 | STF pauta (`portal.stf.jus.br`): sessões e processos pautados | `mandate-public.ts` | Converte resposta do serviço de calendário em eventos e links oficiais | Agenda pública no modo mandato | Ao vivo; somente pauta presencial implementada. |
 | EXT-08 | Portal da Transparência API (`api.portaldatransparencia.gov.br`): emendas, documentos e pagamentos | `amendments-core.ts`, `amendments-unified.ts`, `amendments-collective.ts`, `amendment-documents.ts` | Paginação, normalização monetária e preservação de fase/documento; snapshots e notificações em `amendmentMonitors` | Emendas individuais/coletivas, documentos, monitor e alertas WhatsApp | Ao vivo/agendado; requer chave. Documento/fase não prova crédito em conta. |
 | EXT-09 | SIOP (`www.siop.planejamento.gov.br`): login, itens, autoria, beneficiários, impedimentos e remanejamentos | `amendments-core.ts`, `amendment-reallocation.ts`, `amendment-documents.ts` | Credenciais cifradas; sessão em memória; resultados normalizados e cruzados sob regras estritas | Emendas, explicações orçamentárias e monitor | Ao vivo/agendado; autenticação protegida. Resposta de login não deve ser persistida. |
-| EXT-10 | Transferegov API (`api-publica.transferegov.gestao.gov.br`): planos especiais, beneficiários e documentos | `amendments-core.ts`, `amendments-unified.ts`, `amendments-collective.ts` | Paginação e consolidação com origem preservada | Emendas individuais e coletivas | Ao vivo/agendado; não somar com outras fontes sem equivalência semântica. |
+| EXT-10 | Transferegov API (`api-publica.transferegov.gestao.gov.br`): planos especiais, beneficiários, documentos e catálogo de programas Discricionárias e Legais | `amendments-core.ts`, `amendments-unified.ts`, `amendments-collective.ts`, `transfer-programs.ts` | Paginação; consolidação por programa/instrumento/janela; prazos, ação, elegibilidade e RP com evidência preservada; snapshots e alertas por tenant | Emendas individuais/coletivas e painel de programas/chamamentos | Ao vivo/agendado; não somar fontes sem equivalência. RP2 inferido e RP6/RP8 ambíguo são sinalizados. |
 | EXT-11 | IBGE Serviço de Dados (`servicodados.ibge.gov.br`): malhas estaduais/municipais e catálogo de municípios | chamadas diretas em `app/mandate-territory.tsx` | GeoJSON e municípios ficam em estado/memória do navegador | Mapa navegável de mandato | Ao vivo no navegador; depende de rede/CORS e não gera trilha no backend. |
 | EXT-12 | OpenStreetMap Nominatim (`nominatim.openstreetmap.org`): geocodificação de endereço | `functions/src/index.ts` | Resultado é reduzido a latitude/longitude e cacheado em `location_cache`; negativos também são cacheados | Agenda, sugestões territoriais e mobilização | Ao vivo sob demanda; endereço é enviado ao terceiro. Exige revisão de privacidade/termos. |
 
@@ -127,6 +127,9 @@ Firebase Authentication é a fonte de identidade de sessão. O perfil de autoriz
 | `amendmentMonitors/{tenant}` | configuração cifrada do monitor | identidade/credenciais/lock e estado da integração |
 | `amendmentMonitors/{tenant}/sources/{source}` | sincronização de Portal/SIOP/Transferegov | estado e snapshots mostrados em emendas e consultados pelo WhatsApp |
 | `amendmentMonitors/{tenant}/notifications/{digest}` | diferenças detectadas pelo monitor | botão de notificações e alertas WhatsApp |
+| `amendmentMonitors/{tenant}/programNotifications/{digest}` | programas abertos, prazos alterados ou próximos do encerramento após baseline | painel e sino de alertas de emendas/programas |
+| `complianceCnpjQueries/{query}` | histórico integral de cada consulta, isolado por `tenantId` | auditoria e evolução da conformidade do beneficiário |
+| `complianceCnpjLatest/{tenantCnpjHash}` | último retrato integral por tenant e CNPJ | consulta rápida do estado mais recente |
 | `legislativeResearchClients/{tenant}` | rate limit/metadados | controle da pesquisa legislativa |
 | `legislativeResearchClients/{tenant}/searches/{id}` | busca Câmara/Senado e análise | histórico/detalhe na pesquisa e consulta pelo assistente |
 | `reimbursementClients/{tenant}/invoices/{hash}` | formulário de reembolso | lista/revisão em `reimbursements-view` |
@@ -237,7 +240,7 @@ Firebase Authentication é a fonte de identidade de sessão. O perfil de autoriz
 | Comunicação | Contato/configuração → webhook/job → consulta allowlisted no Firestore → Cloudflare AI → Meta WhatsApp → status/notificação. |
 | Estratégia | Tenant + despesas + TSE/RA + Instagram + contexto humano → agregados → OpenAI → chats/estratégias → telas de estratégia/analytics. |
 | Música/missas | Catálogo local + Arquidiocese/Lírio/Meta → `music_venues`/posts → OpenAI → candidatos → decisão humana → `events`/agendas/mobilizações. |
-| Conformidade | CNPJ humano → Receita configurável + classificador local → matriz em memória → `compliance-view`; demais áreas ainda não consultam fonte. |
+| Conformidade | CNPJ humano → Receita configurável + classificador local → matriz → `complianceCnpjQueries`/`complianceCnpjLatest` → `compliance-view`; demais áreas ainda não consultam fonte. |
 
 ## 7. Dados derivados relevantes
 

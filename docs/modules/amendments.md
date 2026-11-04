@@ -31,6 +31,18 @@ Valores de fontes distintas não devem ser somados sem equivalência semântica 
 
 O monitor consulta escopos configurados por tenant. A primeira coleta forma linha de base e não deve disparar alertas históricos. Notificações usam chave de deduplicação e respeitam ativação do tenant, identidade, contato e configuração.
 
+## Programas, chamamentos e prazos do Transferegov
+
+O painel consulta o catálogo público de Transferências Discricionárias e Legais para o exercício e a UF vinculada ao parlamentar do tenant. Registros repetidos pela fonte são agregados por programa, instrumento e janela de proposta. A interface permite filtrar situação, RP, instrumento, público elegível, órgão, programa e ação orçamentária.
+
+- Prazos voluntários, de emenda e de beneficiário específico permanecem separados.
+- Programas com até 30 dias para o encerramento são destacados como prazo próximo.
+- RP publicado no nome, descrição ou qualificação é preservado. Proposta voluntária sem indicação de emenda pode ser classificada como RP2 com rótulo explícito de inferência.
+- Quando a fonte informa apenas que se trata de emenda, sem distinguir autoria individual ou de comissão, o sistema exibe RP6/RP8 como possibilidades, sem fabricar uma classificação única.
+- Quando há credencial SIOP e ação orçamentária compatível, o painel cruza o programa com as emendas indicadas do tenant e usa o RP confirmado nesse item orçamentário.
+- A primeira sincronização automática forma baseline. Consultas posteriores criam alertas para programa recém-aberto, prazo alterado ou transição para até 30 dias do encerramento.
+- A elegibilidade exibida reproduz a natureza jurídica publicada; não substitui a conferência dos critérios completos do programa.
+
 ## Pesquisa legislativa
 
 Consultas possuem limites de fonte e paginação. Análise automatizada deve citar somente IDs presentes no conjunto validado. O resultado não confirma ineditismo, vigência, constitucionalidade ou viabilidade jurídica.
@@ -41,7 +53,7 @@ CPF/senha SIOP e demais credenciais são cifrados. Sessões obtidas no login fic
 
 ## Implementação e testes
 
-- Backend: `functions/src/amendments*.ts`, `legislative-research*.ts`, `amendment-*.ts`.
-- Interface: `app/amendments-view.tsx`, `app/legislative-research-view.tsx` e painéis relacionados.
-- Testes: `functions/test/amendment*.test.cjs`, `amendments*.test.cjs`, `siop-auth.test.cjs`, `legislative-research*.test.cjs`.
+- Backend: `functions/src/amendments*.ts`, `functions/src/transfer-programs.ts`, `legislative-research*.ts`, `amendment-*.ts`.
+- Interface: `app/amendments-view.tsx`, `app/transfer-programs-view.tsx`, `app/legislative-research-view.tsx` e painéis relacionados.
+- Testes: `functions/test/amendment*.test.cjs`, `amendments*.test.cjs`, `transfer-programs.test.cjs`, `siop-auth.test.cjs`, `legislative-research*.test.cjs`.
 - Registro detalhado existente: [emendas-e-pesquisa-legislativa.md](../emendas-e-pesquisa-legislativa.md).
