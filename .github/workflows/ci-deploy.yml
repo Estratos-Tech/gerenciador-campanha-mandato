@@ -1,0 +1,130 @@
+name: CI and Firebase deployment
+
+on:
+  pull_request:
+    branches: [developer, main]
+  push:
+    branches: [developer, main]
+
+permissions:
+  contents: read
+
+# No workflow-level cancellation: a new CI run must never interrupt a deployment.
+# External prerequisites:
+# - Create homologacao (developer only) and producao (main only) environments.
+# - Require reviewers on producao, prevent self-review/bypass as appropriate.
+# - Set these environment variables in EACH environment:
+#   FIREBASE_PROJECT_ID, FIREBASE_HOSTING_SITES (JSON array),
+#   FIREBASE_WEB_CONFIG (public JSON config), GCP_WORKLOAD_IDENTITY_PROVIDER,
+#   GCP_DEPLOY_SERVICE_ACCOUNT.
+# - Provision sites, APIs, service account IAM and WIF externally. Restrict WIF
+#   trust to this repository, branch and GitHub environment; no PR trust.
+# - Production project is fixed to campanha-ulissis-lima; homologacao must differ.
+# - Storage is intentionally NOT deployed, matching the existing npm run deploy.
+# - Require both validation jobs in branch protection.
+
+jobs:
+  validate:
+    name: Static, build and unit validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: node --test scripts/prepare-deploy.test.mjs
+      - run: npm run lint
+      - run: npm run check:docs
+      - run: npm run check:deploy
+      - run: npm run test:unit
+
+  integration:
+    name: Firestore emulator integration validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm ci --prefix functions
+      # This script owns the existing five integration test files and invokes
+      # firebase emulators:exec with firebase.test.json and a demo-* project.
+      - run: npm run test:integration
+
+  deploy:
+    name: Deploy validated SHA
+    needs: [validate, integration]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
+    concurrency:
+      group: firebase-deploy-${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+      FIREBASE_HOSTING_SITES: ${{ vars.FIREBASE_HOSTING_SITES }}
+      FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      VITE_DEPLOY_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - name: Validate target and prepare explicit Firebase configuration
+        run: node scripts/prepare-deploy.mjs
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - name: Build environment-specific frontend and Functions
+        run: npm run check:deploy
+      # Authenticate only after config validation and build; ADC is sufficient
+      # for firebase-tools, so setup-gcloud and long-lived keys are unnecessary.
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.FIREBASE_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+      - name: Deploy Hosting, Functions, Firestore rules and indexes
+        run: npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.ci.json --only hosting,functions,firestore:rules,firestore:indexes --non-interactive
+      - name: Summarize successful deployment
+        run: |
+          printf 'Deployment succeeded: %s; SHA: %s; project: %s.\n' \
+            "$VITE_DEPLOY_ENVIRONMENT" "$GITHUB_SHA" "$FIREBASE_PROJECT_ID" >> "$GITHUB_STEP_SUMMARY"

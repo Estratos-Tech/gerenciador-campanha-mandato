@@ -5,7 +5,10 @@
 | Ambiente | Identificação | Observações |
 | --- | --- | --- |
 | Desenvolvimento local | projeto fictício `demo-campanha-local` | Auth, Firestore e Functions em emuladores |
-| Produção | projeto indicado por `.firebaserc` | contém dados reais e integrações protegidas |
+| Homologação | projeto Firebase separado, a provisionar | branch `developer`, GitHub environment `homologacao`, dados fictícios e integrações isoladas |
+| Produção | `campanha-ulissis-lima` | branch `main`, GitHub environment `producao`, dados reais e integrações protegidas |
+
+O fluxo de branches, variáveis, autenticação de deploy e aprovação está em [CI/CD](ci-cd.md). A configuração externa ainda precisa ser ativada; consultar os resultados locais e bloqueios em [Registro de validações](validation-log.md).
 
 O frontend usa emuladores em desenvolvimento, salvo opção explícita `VITE_USE_EMULATORS=false`. Essa opção pode apontar o navegador local para o backend real e não deve ser usada sem autorização e conta adequada.
 
@@ -48,6 +51,10 @@ node scripts/validate-local.mjs
 `validate-local.mjs` inclui cenários que dependem dos emuladores. Testes externos devem ser executados separadamente, com autorização, e registrados como evidência datada.
 
 ## Publicação
+
+O caminho planejado é o [workflow de CI/CD](ci-cd.md): `developer` publica homologação após CI aprovado; `main` publica produção após CI aprovado e aprovação no environment do GitHub. Essa aprovação depende de configuração administrativa, não apenas do YAML.
+
+Os comandos abaixo são o caminho manual legado e não selecionam homologação automaticamente. O script `deploy` usa o projeto default de `.firebaserc` (produção) e os sites de `firebase.json`; não utilizá-lo para testar homologação. Uma publicação manual continua exigindo autorização e conferência explícita do projeto, sites e configuração do frontend.
 
 ```bash
 npm run firebase:login
