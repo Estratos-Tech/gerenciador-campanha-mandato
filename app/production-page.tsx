@@ -107,6 +107,7 @@ import { PlatformAdminView } from '@/app/platform-admin-view';
 import { WhatsAppAssistantSettings } from '@/app/whatsapp-assistant-settings';
 import { InstagramAnalyticsSettings } from '@/app/instagram-analytics-settings';
 import { StrategyView } from '@/app/strategy-view';
+import { ComplianceView } from '@/app/compliance-view';
 import { DataDeletionPage, PrivacyPolicyPage } from '@/app/legal-pages';
 import { CatholicCommunityField } from '@/components/catholic-community-field';
 import { DfNeighborhoodField } from '@/components/df-neighborhood-field';
@@ -158,6 +159,7 @@ const sectionRoutes: Record<string, string> = {
   'Resultado Eleições 2026': '/resultados-2026',
   'Meu Resultado': '/meu-resultado',
   Estratégias: '/estrategias',
+  Conformidade: '/conformidade',
   'Administração da plataforma': '/administracao-plataforma',
   Configurações: '/configuracoes',
 };
@@ -4181,6 +4183,7 @@ export default function ProductionPage() {
     ...(admin ? [['Emendas', Banknote], ['Pesquisa legislativa', Lightbulb]] : []),
     ...(admin && mandate ? [['Notas e reembolsos', Banknote], ['Propostas', Lightbulb], ['Comunicação', Lightbulb]] : []),
     ...(admin ? [['Resultado Eleições 2026', BarChart3], ['Meu Resultado', Vote], ['Estratégias', Lightbulb]] : []),
+    ...(admin ? [['Conformidade', ShieldCheck]] : []),
     ...(admin ? [['Configurações', Settings2]] : []),
   ] as [string, any][];
   const nav = allNav.filter(([label]) => sectionAvailableInMode(label, tenant));
@@ -4201,6 +4204,7 @@ export default function ProductionPage() {
       Comunicação: Megaphone,
       'Resultado Eleições 2026': BarChart3,
       Estratégias: Lightbulb,
+      Conformidade: ShieldCheck,
       Configurações: Settings2,
     };
     nav.forEach((item) => { item[1] = mandateIcons[item[0]] || item[1]; });
@@ -4368,6 +4372,8 @@ export default function ProductionPage() {
   }
   else if (active === 'Estratégias')
     content = <StrategyView />;
+  else if (active === 'Conformidade' && admin)
+    content = <ComplianceView />;
   else
     content = (
       <>

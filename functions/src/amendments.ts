@@ -12,6 +12,7 @@ import { onCall, HttpsError, CallableRequest } from 'firebase-functions/v2/https
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { siopCredentials, json, browseAmendments, changes, siop, transferegov, transparencia, MonitorConfig, AmendmentRow, Source, normalize } from './amendments-core';
+import { matchTransferPrograms, programChanges, searchTransferPrograms, transferPrograms } from './transfer-programs';
 if (!getApps().length) initializeApp();
 const db=getFirestore(), master=defineSecret('BB_BANK_CONFIG_KEY');
 const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com', secrets:[master], timeoutSeconds:540, memory:'512MiB' as const};
@@ -28,6 +29,12 @@ function root(tenant:string){return db.collection('amendmentMonitors').doc(tenan
 function paymentDateCache(tenant:string,config:MonitorConfig):PaymentDateCache {
   const ref=(code:string)=>root(tenant).collection('paymentDates').doc(digest([config.name,config.year,config.authorCode,config.portalKey||'',code]));
   return {read:async code=>(await ref(code).get()).data()?.summary,write:async(code,summary)=>{await ref(code).set({amendment:code,year:config.year,source:'transparencia',summary});}};
+}
+async function programUf(tenant:string) {
+  const data=(await db.collection('tenants').doc(tenant).get()).data();
+  const uf=String(data?.parliamentarian?.uf||data?.tseUf||'').toUpperCase();
+  if(!/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/.test(uf))throw new Error('UF do parlamentar não está configurada no cliente.');
+  return uf;
 }
 async function identity(tenant:string):Promise<Identity> {
  const data=(await db.collection('tenants').doc(tenant).get()).data();
@@ -55,9 +62,49 @@ async function state(tenant:string) {
   const scopes=new Set<string>(belongs?(raw?.activeScopes?.filter((x:any)=>x.authorCode===config!.authorCode&&(config!.monitorAllYears||x.year===config!.year)).map((x:any)=>x.scope)||[digest([config!.name,config!.year,config!.authorCode])]):[]);
   const snapshots=await root(tenant).collection('sources').get();
   const notices=await root(tenant).collection('notifications').orderBy('createdAt','desc').limit(100).get();
+  const programNotices=await root(tenant).collection('programNotifications').orderBy('createdAt','desc').limit(100).get();
   return { settings:config?{name:owner.name,year:config.year,authorCode:owner.budgetAuthorCode||'',enabled:config.enabled,monitorAllYears:config.monitorAllYears===true,portalKeyStored:!!config.portalKey,siopTokenStored:!!config.siopToken,siopLoginStored:!!(config.siopCpf&&config.siopPassword),version:raw?.version}:null,
     sources:snapshots.docs.filter(d=>scopes.has(d.data().scope)).map(d=>({source:d.id,...d.data(),checkedAt:d.data().checkedAt?.toDate().toISOString(),successAt:d.data().successAt?.toDate().toISOString()})),
-    notifications:notices.docs.filter(d=>scopes.has(d.data().scope)).map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toDate().toISOString()})) };
+    notifications:notices.docs.filter(d=>scopes.has(d.data().scope)).map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toDate().toISOString()})),
+    programNotifications:programNotices.docs.filter(d=>d.data().scope===raw?.programScope).map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toDate().toISOString()})) };
+}
+
+async function syncPrograms(tenant:string, raw:any, saved:MonitorConfig, run:string) {
+  const r=root(tenant),year=new Date().getFullYear(),uf=await programUf(tenant),scope=digest(['programs',year,uf]);
+  const ref=r.collection('sources').doc('programas-transferegov');
+  try{
+    let rows=await transferPrograms(year,uf);
+    try{
+      const own=await scopedAuthor(tenant,year);
+      const indicated=await siop({...saved,...own});
+      rows=matchTransferPrograms(rows,indicated);
+    }catch{/* Programas continuam disponíveis; o cruzamento SIOP fica sem confirmação. */}
+    if(Buffer.byteLength(JSON.stringify(rows))>650000)throw new Error('Catálogo de programas acima do limite de armazenamento.');
+    await db.runTransaction(async tx=>{
+      const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();
+      if(current?.version!==raw.version||current?.run!==run)throw new Error('Configuração alterada durante a consulta de programas.');
+      const previous=before?.scope===scope&&Array.isArray(before.rows)?before.rows:null;
+      const changed=programChanges(previous,rows);
+      if(changed.length>400)throw new Error('Mais de 400 alterações de programas nesta consulta. Revisão necessária.');
+      const now=Timestamp.now();
+      tx.update(r,{programScope:scope});
+      tx.set(ref,{scope,source:'programas-transferegov',year,uf,rows,status:'ok',message:`${rows.length} programas e janelas de prazo consultados para ${uf}.`,checkedAt:now,successAt:now});
+      for(const program of changed){
+        const eventId=digest([scope,program.id,program.status,program.startDate,program.endDate,program.rps]);
+        const title=program.status==='closing'?'Prazo de programa prestes a vencer':'Programa aberto no Transferegov';
+        const match=program.matchedAmendments.length?` Cruzamento: ${program.matchedAmendments.join(', ')}.`:'';
+        tx.set(r.collection('programNotifications').doc(eventId),{scope,source:'programas-transferegov',createdAt:now,read:false,program,title,note:`${program.windowLabel}. Confira elegibilidade e instrumento na fonte oficial.${match}`});
+      }
+    });
+  }catch(e){
+    const message=e instanceof Error?e.message:'Falha ao consultar programas.';
+    await db.runTransaction(async tx=>{
+      const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();
+      if(current?.version!==raw.version||current?.run!==run)return;
+      tx.update(r,{programScope:scope});
+      tx.set(ref,{...(before?.scope===scope?before:{}),scope,source:'programas-transferegov',year,uf,status:'error',message,checkedAt:Timestamp.now()});
+    });
+  }
 }
 export async function syncAmendments(tenant:string) {
   const r=root(tenant), run=randomUUID();
@@ -113,11 +160,23 @@ export async function syncAmendments(tenant:string) {
       }
     }
     }
+    await syncPrograms(tenant,raw,saved,run);
   } finally {await db.runTransaction(async tx=>{const d=(await tx.get(r)).data();if(d?.run===run)tx.update(r,{lockUntil:Timestamp.fromMillis(0)});});}
 }
 export async function handleAmendments(req:CallableRequest) {
   const tenant=await authorize(req), action=req.data?.action;
   if(action==='context'){try{return await clientMandates(await identity(tenant));}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
+  if(action==='programs'){
+    const filter=req.data.filter||{},year=Number(filter.year||new Date().getFullYear());
+    if(!Number.isInteger(year)||year<2009||year>new Date().getFullYear()+1)throw new HttpsError('invalid-argument','Ano inválido.');
+    try{
+      const uf=await programUf(tenant),result=await searchTransferPrograms(year,uf,filter);
+      const stored=(await root(tenant).get()).data(),saved:Partial<MonitorConfig>=stored?.encrypted?unseal(stored.encrypted,tenant):{};
+      let rows=result.rows;
+      try{const own=await scopedAuthor(tenant,year);rows=matchTransferPrograms(rows,await siop({...saved,...own,enabled:false} as MonitorConfig));}catch{}
+      return {...result,rows,uf};
+    }catch(e){throw new HttpsError('unavailable',e instanceof Error?e.message:'Catálogo de programas indisponível.');}
+  }
   if(['authors','unifiedSearch','unifiedDetails','executionDocument','collectiveSearch','collectiveDocuments','collectiveExecutionDocument'].includes(action)) {
     const v=req.data.filter||{}, year=Number(v.year||req.data.year),page=Number(v.page||1);
     if(!Number.isInteger(year)||year<2009||year>new Date().getFullYear()+1||!Number.isInteger(page)||page<1||page>10000)throw new HttpsError('invalid-argument','Ano ou página inválida.');
@@ -165,6 +224,10 @@ export async function handleAmendments(req:CallableRequest) {
       tx.set(root(tenant),{encrypted:seal(config,tenant),enabled:config.enabled,version:randomUUID(),updatedAt:Timestamp.now(),updatedBy:req.auth!.uid},{merge:true});
     });
   } else if(action==='sync') await syncAmendments(tenant);
+  else if(action==='readProgram') {
+    const id=String(req.data.id||'');if(!/^[a-f0-9]{64}$/.test(id))throw new HttpsError('invalid-argument','Alerta inválido.');
+    await root(tenant).collection('programNotifications').doc(id).update({read:true});
+  }
   else if(action==='read') {
     const id=String(req.data.id||'');if(!/^[a-f0-9]{64}$/.test(id))throw new HttpsError('invalid-argument','Alerta inválido.');
     await root(tenant).collection('notifications').doc(id).update({read:true});

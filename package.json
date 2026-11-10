@@ -11,6 +11,7 @@
     "build:firebase": "vite build --config vite.firebase.config.ts",
     "build:mandatoprime": "npm run build:firebase && node scripts/package-mandato-prime-landing.mjs",
     "check:deploy": "npm run build:firebase && npm --prefix functions run build",
+    "check:docs": "node scripts/check-docs.mjs",
     "test:bb": "npm --prefix functions run build && node --test functions/test/bb-pix-core.test.cjs",
     "test:bb:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --test functions/test/bb-pix-handler.test.cjs\"",
     "preview:firebase": "vite preview --config vite.firebase.config.ts --host 127.0.0.1",
@@ -21,8 +22,11 @@
     "test:bb:connection": "npm --prefix functions run build && node scripts/test-bb-sandbox.mjs",
     "setup": "npm ci && npm --prefix functions ci",
     "dev:backend": "npm --prefix functions run build && firebase emulators:start --only functions,firestore,auth --config firebase.local.json --project demo-campanha-local",
+    "seed:dev": "node scripts/seed-dev.mjs",
     "firebase:login": "firebase login",
-    "test:unit": "npm --prefix functions run build && node scripts/test-unit.mjs"
+    "test:unit": "npm --prefix functions run build && node scripts/test-unit.mjs",
+    "test:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --test functions/test/bb-pix-handler.test.cjs functions/test/tenant-rules.test.cjs functions/test/whatsapp-assistant-handler.test.cjs functions/test/legislative-research-handler.test.cjs functions/test/amendments-auth-handler.test.cjs\"",
+    "test:ci-config": "node --test scripts/prepare-deploy.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

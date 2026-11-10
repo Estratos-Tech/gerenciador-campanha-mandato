@@ -1,5 +1,7 @@
 # Propostas e Comunicação
 
+> Referência detalhada de fontes e validações. A especificação vigente está em [Módulo Mandato](modules/mandate.md).
+
 ## Propostas
 
 O catálogo e os planos vêm dos arquivos oficiais do TSE (`consulta_cand` e `proposta_governo`). A candidatura é validada por ano, cargo, território e identificador antes de obter o PDF. O arquivo fica em `public-proposals/` no Firebase Storage; não há importação de planilha nesta integração.

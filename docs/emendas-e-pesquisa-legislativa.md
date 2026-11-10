@@ -1,5 +1,7 @@
 # Emendas e pesquisa legislativa — 20/10/2026
 
+> Registro histórico de implementação e validação. A especificação vigente está em [Módulo Emendas e Pesquisa Legislativa](modules/amendments.md).
+
 ## Pesquisa legislativa
 
 Rota `/pesquisa-legislativa`, administradores do cliente. Backend usa a autorização do cliente, sem permitir acesso ao histórico de outro cliente. Pesquisas persistem em `legislativeResearchClients/{tenant}/searches`, sem acesso Firestore direto pelo navegador.

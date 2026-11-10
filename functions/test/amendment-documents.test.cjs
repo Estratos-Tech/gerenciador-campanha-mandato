@@ -3,8 +3,8 @@ const assert=require('node:assert/strict');
 const {executionDocument,executionFields,portalDocuments}=require('../lib/amendment-documents');
 const {siopClassification}=require('../lib/amendments-core');
 test('SIOP preserves RP and budget unit without inventing invalid classifications',()=>{
- assert.deepEqual(siopClassification('10.30101.06.181.5116.21BM.0011','9999.0.1000.4430.6'),{budgetUnit:'30101',rp:'RP6'});
- assert.deepEqual(siopClassification('30101','6'),{budgetUnit:'',rp:''});
+ assert.deepEqual(siopClassification('10.30101.06.181.5116.21BM.0011','9999.0.1000.4430.6'),{budgetUnit:'30101',actionCode:'21BM',rp:'RP6'});
+ assert.deepEqual(siopClassification('30101','6'),{budgetUnit:'',actionCode:'',rp:''});
 });
 test('execution values retain negative adjustments and missing values',()=>{
  const code='257001000012026OB029378';

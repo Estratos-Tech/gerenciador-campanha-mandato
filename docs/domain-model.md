@@ -1,0 +1,81 @@
+# Modelo de domínio
+
+## Vocabulário central
+
+| Termo | Definição |
+| --- | --- |
+| Tenant / cliente | unidade de isolamento de dados e configuração; identificada por `tenantId` |
+| Usuário | conta autenticada com perfil em `users/{uid}` |
+| Administrador de plataforma | operador autorizado a administrar múltiplos tenants |
+| Administrador do cliente | administrador limitado ao próprio tenant |
+| Líder | usuário de campanha limitado à própria árvore de origem |
+| Origem | canal, líder ou ação que originou um cadastro |
+| Pessoa / apoiador | cadastro vinculado a origem, tenant e jornada de campanha |
+| Mandato | modo do tenant voltado a dados parlamentares, território e fontes públicas |
+| Evidência oficial | registro obtido de uma fonte governamental identificada; pode ser parcial |
+
+Os tipos compartilhados de frontend ficam em `lib/campaign-types.ts`. Tipos locais de backend podem ser mais restritos e devem validar entrada em tempo de execução.
+
+## Núcleo de plataforma
+
+| Coleção | Identidade e uso | Acesso principal |
+| --- | --- | --- |
+| `tenants` | cliente, status, modo, marca e identidade eleitoral/parlamentar | leitura do próprio tenant; escrita de plataforma |
+| `users` | perfil, papel, escopo, vínculo com tenant e líder | leitura controlada; escrita pelo backend |
+| `auditLogs` | eventos administrativos e operacionais | plataforma ou administrador do tenant |
+
+Estados de tenant: `active`, `paused` e `onboarding`. Tenant pausado não deve continuar oferecendo acesso operacional normal.
+
+## Campanha e mobilização
+
+| Coleção | Conteúdo |
+| --- | --- |
+| `sources` | origens, líderes, administradores e canais de aquisição |
+| `people` | apoiadores/eleitores e vínculo com a árvore de origem |
+| `groups` | grupos de mobilização e capacidade |
+| `engagements` | jornada de mensagens, enquete e anotações |
+| `events` | agenda privada e mobilizações |
+| `communityNotes` | anotações territoriais/comunitárias |
+
+Uma pessoa pertence a um tenant, possui uma origem e pode carregar `rootLeaderId`, `parentId` e `ancestorIds`. Esses campos sustentam a visibilidade por árvore; não são apenas metadados de interface.
+
+## Financeiro
+
+| Coleção | Conteúdo |
+| --- | --- |
+| `campaignExpenses` | despesas, fornecedor, valores, fases e situação |
+| `fuelEntries` | lançamentos de combustível |
+| `campaignVehicles` | veículos vinculados à operação |
+| `financeSettings` | parâmetros financeiros do tenant |
+| `financeContractors` | prestadores e contratos usados pelo financeiro |
+| `financeDuplicateReviews` | revisão de possíveis duplicidades |
+| `bbBankConfigurations` | configuração bancária cifrada; backend apenas |
+| `bbPixProductionBatches` | lotes de produção; backend apenas |
+| `bbPixProductionExpenseClaims` | trava/vínculo de despesas em lote |
+
+Os estados financeiros têm significados distintos. Situação da despesa, situação do lote, resposta bancária e comprovação de crédito não devem ser condensadas em um único booleano.
+
+## Mandato e fontes públicas
+
+O tenant contém a identidade parlamentar ou eleitoral que limita consultas. Resultados históricos públicos ficam em arquivos estáticos sob `public/data/mandate-history/` e são carregados por ano e território. Emendas e pesquisa legislativa usam coleções privadas, entre elas `amendmentMonitors` e `legislativeResearchClients` com subcoleções próprias. O monitor de emendas mantém também snapshots de programas do Transferegov e alertas deduplicados em `programNotifications`, sempre limitados à UF resolvida no cadastro do tenant.
+
+Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries` como histórico imutável e em `complianceCnpjLatest` como último retrato por tenant/CNPJ. Ambos preservam resultado normalizado, payload da fonte, autor e proveniência; credenciais nunca são persistidas.
+
+## Comunicação e mobilização especializada
+
+Coleções como `assistant_notifications`, `communication_campaigns`, `whatsappAssistantJobs`, `music_event_candidates`, `music_venues`, `music_monitor_runs`, `sunday_mass_schedules` e `weekday_mass_schedules` armazenam filas, resultados e configurações. Configurações privadas do assistente e de integrações não devem ter leitura direta pelo navegador.
+
+## Estratégia e analytics
+
+`campaignAiProfiles` armazena contexto estratégico do candidato, `campaignStrategies` mantém planos e conversas vinculados ao tenant, e as coleções `instagramConnections`, `instagramFollowerSnapshots` e `instagramStoryMedia` sustentam conexão e métricas do Instagram. Tokens e segredos OAuth não fazem parte do modelo público.
+
+## Regras de modelagem
+
+- Todo documento operacional de cliente deve conter `tenantId`, salvo quando o caminho do documento já é a fronteira exclusiva e o backend a valida explicitamente.
+- Criação e atualização devem impedir troca de tenant.
+- IDs ou nomes fornecidos pelo navegador não substituem a identidade do perfil autenticado.
+- Campos derivados usados em autorização, como `rootLeaderId`, exigem validação no backend.
+- Segredos e credenciais devem ser cifrados ou mantidos no Secret Manager, nunca em tipos públicos ou logs.
+- Snapshots públicos devem conter somente os campos necessários à funcionalidade.
+
+Consulte [Modelo de segurança](security-model.md) para a matriz de acesso e [Módulo Financeiro](modules/finance.md) para estados de pagamento.

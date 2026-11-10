@@ -28,18 +28,27 @@ Em outro:
 npm run dev
 ```
 
-O Vite informa a URL local. Em desenvolvimento, Auth, Firestore e Functions usam os emuladores do projeto fictício `demo-campanha-local`. A interface dos emuladores fica em http://127.0.0.1:4000. Os emuladores começam vazios: crie usuários e dados fictícios, com os vínculos de cliente e permissões necessários às regras do sistema.
+Com o backend local ainda aberto, carregue os dados fictícios em um terceiro terminal:
+
+```bash
+npm run seed:dev
+```
+
+O seed é idempotente e grava exclusivamente nos emuladores locais. Ele cria um cliente de demonstração, registros relacionados e três acessos com a senha `Demo@123456`: `admin@demo.local`, `lider@demo.local` e `territorio@demo.local`.
+
+O Vite informa a URL local. Em desenvolvimento, Auth, Firestore e Functions usam os emuladores do projeto fictício `demo-campanha-local`. A interface dos emuladores fica em http://127.0.0.1:4000. Sem o seed, os emuladores começam vazios.
 
 Integrações externas (BB, SIOP, Meta, Cloudflare etc.) exigem configuração e não são simuladas automaticamente. Functions que dependem de segredos precisam de valores de teste em `functions/.secret.local`; nunca copie segredos de produção para uma instalação de demonstração. Para consultar o backend real durante o desenvolvimento, é necessário optar explicitamente por `VITE_USE_EMULATORS=false` em `firebase-app/.env.local`, ter autorização e usar uma conta de teste adequada. Isso permite alterações no banco real.
 
 ## Validar
 
 ```bash
+npm run check:docs
 npm run check:deploy
 npm run test:unit
 ```
 
-`check:deploy` compila frontend e backend. `test:unit` executa testes locais sem chamar os serviços bancários. Para a suíte com Firestore Emulator e Java 21:
+`check:docs` verifica a estrutura canônica e os links locais da documentação. `check:deploy` compila frontend e backend. `test:unit` executa testes locais sem chamar os serviços bancários. Para a suíte com Firestore Emulator e Java 21:
 
 ```bash
 node scripts/validate-local.mjs
@@ -76,6 +85,12 @@ Segredos ficam no Secret Manager e nas configurações protegidas por cliente. A
 - `firestore.rules`, `firestore.indexes.json`: controle de acesso e índices.
 - `public/`: imagens e dados públicos de apresentação.
 - `app/` preserva a estrutura original de componentes; o build e o deploy Firebase usam `vite.firebase.config.ts`.
+
+## Documentação e fonte única de verdade
+
+O índice oficial da documentação está em [docs/README.md](docs/README.md). Ele define onde registrar arquitetura, regras de negócio, segurança, integrações, operação, decisões e evidências de validação.
+
+Ao alterar comportamento, dados, permissões ou operação, atualize no mesmo pull request o documento correspondente e os testes afetados. Relatos datados de deploy ou validação são evidências históricas e não substituem a especificação vigente.
 
 ## Regras de negócio que precisam ser preservadas
 
