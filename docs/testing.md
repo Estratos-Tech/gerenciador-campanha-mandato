@@ -16,7 +16,7 @@ Os testes são parte da fonte de verdade porque protegem regras que não podem d
 
 ## Comandos canônicos
 
-Requisitos: Node.js 22.13+ da linha 22, npm, Java 21 para integração e OpenSSL no `PATH` para os testes de certificados.
+Requisitos: Node.js 22.13+ da linha 22, npm, Java 21 para integração e OpenSSL no `PATH` para os testes de certificados. No NixOS, usar `devenv shell`: essas ferramentas estão declaradas no `devenv.nix`. Também é possível executar cada comando com `devenv shell -- npm run NOME_DO_SCRIPT`.
 
 ```bash
 npm run lint

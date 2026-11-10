@@ -14,7 +14,7 @@ O frontend usa emuladores em desenvolvimento, salvo opção explícita `VITE_USE
 
 ## Preparação local
 
-Requisitos: Node.js 22.13 ou superior da linha 22, npm, Git e Java 21 para emuladores.
+Requisitos: Node.js 22.13 ou superior da linha 22, npm, Git e Java 21 para emuladores. No NixOS, entrar com `devenv shell`; o ambiente também fornece OpenSSL para os testes de certificados e actionlint para revisar o workflow.
 
 ```bash
 npm run setup
@@ -52,7 +52,7 @@ node scripts/validate-local.mjs
 
 ## Publicação
 
-O caminho planejado é o [workflow de CI/CD](ci-cd.md): `developer` publica homologação após CI aprovado; `main` publica produção após CI aprovado e aprovação no environment do GitHub. Essa aprovação depende de configuração administrativa, não apenas do YAML.
+**O deploy automático está explicitamente desativado no [workflow de CI/CD](ci-cd.md), inclusive quando o CI passa.** O caminho futuro, após ativação revisada, é: `developer` publica homologação após CI aprovado; `main` publica produção após CI aprovado e aprovação no environment do GitHub. Essa aprovação depende de configuração administrativa, não apenas do YAML.
 
 Os comandos abaixo são o caminho manual legado e não selecionam homologação automaticamente. O script `deploy` usa o projeto default de `.firebaserc` (produção) e os sites de `firebase.json`; não utilizá-lo para testar homologação. Uma publicação manual continua exigindo autorização e conferência explícita do projeto, sites e configuração do frontend.
 

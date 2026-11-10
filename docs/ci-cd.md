@@ -2,7 +2,9 @@
 
 ## Estado da implementação
 
-O workflow está em `.github/workflows/ci-deploy.yml`. A implementação no repositório foi validada localmente, mas **o conjunto de testes ainda tem bloqueios e o CD não foi ativado ou executado remotamente**. Consulte os resultados e limitações em [Registro de validações](validation-log.md).
+O workflow está em `.github/workflows/ci-deploy.yml`. **Nesta etapa somente o CI está habilitado. O job `deploy` está explicitamente desativado com `if: ${{ false }}`, mesmo se todas as validações passarem.** O conjunto de testes ainda tem bloqueios preexistentes, e não há execução remota validada nesta entrega. Consulte os resultados e limitações em [Registro de validações](validation-log.md).
+
+A ativação futura do CD exige uma alteração revisada que restaure a condição de push para `developer`/`main`, mantenha `needs: [validate, integration]` e confirme todos os pré-requisitos administrativos abaixo. Não reativar o deploy apenas para contornar um CI vermelho. O comando manual `npm run deploy` não é desabilitado por essa trava e continua exigindo autorização própria.
 
 Não cadastrar credenciais/permissões de produção antes de confirmar as proteções descritas abaixo. Apenas declarar `environment: producao` no YAML **não cria uma aprovação obrigatória**: os revisores e restrições devem estar configurados no GitHub. Se o plano/visibilidade do repositório não oferecer essa proteção, não ativar o deploy de produção até definir e revisar uma alternativa efetiva.
 
@@ -11,9 +13,9 @@ Não cadastrar credenciais/permissões de produção antes de confirmar as prote
 | Evento | Validação | Publicação |
 | --- | --- | --- |
 | PR para `developer` | estática/build/unitários e integração | nenhuma |
-| Push/merge em `developer` | mesmos dois jobs | `homologacao`, automaticamente se todos passarem |
+| Push/merge em `developer` | mesmos dois jobs | nenhuma; deploy explicitamente desativado |
 | PR para `main` | estática/build/unitários e integração | nenhuma |
-| Push/merge em `main` | mesmos dois jobs | `producao`, após aprovação configurada no environment |
+| Push/merge em `main` | mesmos dois jobs | nenhuma; deploy explicitamente desativado |
 
 Fluxo de trabalho: branch de trabalho → PR para `developer` → homologação → PR de promoção para `main` → produção. O workflow verifica o SHA final de cada push, mesmo quando o merge altera o SHA antes testado no PR. Não há deploy em PR, `pull_request_target` ou `workflow_run`.
 
@@ -37,9 +39,9 @@ O build Vite não equivale a uma checagem TypeScript independente do frontend. O
 - Executa os cinco arquivos existentes: handlers bancários, regras multi-tenant, WhatsApp, pesquisa legislativa e autorização de emendas.
 - Não executa `test:bb:connection`, seed em projeto real ou testes externos de pagamento/mensagens.
 
-### Publicação
+### Publicação (desativada)
 
-O job `deploy` depende dos dois jobs anteriores, faz checkout do mesmo SHA e seleciona o environment pela branch. Ele:
+A implementação abaixo está preservada para ativação futura, mas não é executada enquanto `if: ${{ false }}` estiver no job. O job `deploy` depende dos dois jobs anteriores, faz checkout do mesmo SHA e seleciona o environment pela branch. Ele:
 
 1. Valida todas as variáveis obrigatórias antes de autenticar.
 2. Gera `firebase.ci.json`, preservando regras/índices/Functions e o template de Hosting de `firebase.json`, mas substituindo os sites pelos explicitamente configurados no environment. Templates de Hosting divergentes são rejeitados, em vez de escolher silenciosamente um deles.
@@ -131,7 +133,9 @@ npm run test:integration
 npm run test:ci-config
 ```
 
-Em sistema Nix sem essas ferramentas no shell, uma opção usada na validação foi `nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#nodejs_22 nixpkgs#jdk21 nixpkgs#openssl`; executar os comandos acima nesse ambiente. A revisão do YAML foi feita com `actionlint .github/workflows/ci-deploy.yml` (pacote `nixpkgs#actionlint`). Essa checagem é local; não há job de actionlint no workflow atual.
+No NixOS, usar `devenv shell` antes dos comandos acima ou `devenv shell -- npm run NOME_DO_SCRIPT`. O `devenv.nix` fornece Node.js 22, npm, Java 21, OpenSSL e actionlint; não é necessário complementar essas ferramentas com um shell Nix separado.
+
+Para revisar o YAML nesta etapa, executar `devenv shell -- actionlint -ignore 'constant expression "false" in condition' .github/workflows/ci-deploy.yml`. A exceção é restrita ao aviso da condição constante usada deliberadamente para desativar o CD. Sem essa exceção, o actionlint reporta essa trava como aviso; demais achados continuam falhando. Essa checagem é local; não há job de actionlint no workflow atual.
 
 Não ignorar um comando que falhou: registrar o resultado e corrigir a causa. A passagem dos testes de configuração não significa que unitários e integração completos passaram.
 
@@ -143,6 +147,7 @@ Não ignorar um comando que falhou: registrar o resultado e corrigir a causa. A 
 - [ ] Provisionar homologação e comprovar isolamento de dados e efeitos externos.
 - [ ] Configurar variáveis, WIF/IAM e permissões por ambiente.
 - [ ] Executar um PR no GitHub e confirmar ambos os checks; conferir que PR não executa deploy.
+- [ ] Reativar o job de deploy por alteração revisada, somente após CI aprovado e pré-requisitos externos verificados.
 - [ ] Após merge autorizado em `developer`, verificar o resumo, SHA, projeto e sites publicados.
 - [ ] Verificar login/perfil, tenant e papéis, módulo alterado, Functions/logs, índices e falhas parciais. Não realizar pagamentos nem enviar mensagens reais como smoke test.
 - [ ] Confirmar que alteração de código com teste falho impede deploy e que identidade de homologação não consegue publicar em produção.

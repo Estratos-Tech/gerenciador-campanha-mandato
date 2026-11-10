@@ -77,7 +77,10 @@ jobs:
   deploy:
     name: Deploy validated SHA
     needs: [validate, integration]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main')
+    # CD is intentionally disabled during CI rollout, even if both checks pass.
+    # Restore the push/branch guard only in a reviewed CD activation change:
+    # github.event_name == 'push' && (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main')
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
