@@ -12,7 +12,7 @@ export type ReconciliationConflict={
   reason:string;
 };
 
-type Evidence=AmendmentRow&{paid?:number|null};
+type Evidence=AmendmentRow&{paid?:number|null;remainsPaid?:number|null};
 
 const fieldLabels:Record<ReconciliationField,string>={
   rp:'Resultado primário (RP)',year:'Exercício',amendment:'Número da emenda',
@@ -49,7 +49,7 @@ function sourceRank(field:ReconciliationField,source:string){
 function rpFromEvidence(row:Evidence){
   if(row.rp)return row.rp.toUpperCase().replace(/\s/g,'');
   const value=normalize(row.status);
-  return value.includes('individual')?'RP6':value.includes('bancada')?'RP7':value.includes('comissaomista')?'RP8':value.includes('comissao')?'RP3':value.includes('relator')?'RP5':'';
+  return value.includes('individual')?'RP6':value.includes('bancada')?'RP7':value.includes('comissao')?'RP8':value.includes('relator')?'RP9':'';
 }
 
 export function reconcileAmendment(records:Evidence[],year:number,amendment:string,clientAuthorCode=''){
@@ -59,7 +59,7 @@ export function reconcileAmendment(records:Evidence[],year:number,amendment:stri
     observations.year.push({source:row.source,value:String(row.year||year)});
     observations.amendment.push({source:row.source,value:row.amendment});
     if(row.budgetUnit)observations.budgetUnit.push({source:row.source,value:row.budgetUnit});
-    if(typeof row.paid==='number')observations.paid.push({source:row.source,value:String(row.paid)});
+    if(typeof row.paid==='number'&&row.remainsPaid!==null)observations.paid.push({source:row.source,value:String(row.paid+(row.remainsPaid??0))});
   }
   const conflicts:ReconciliationConflict[]=[];
   const resolved:Partial<Record<ReconciliationField,string>>={};

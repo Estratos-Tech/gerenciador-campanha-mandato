@@ -1,6 +1,8 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import Home from '../app/page';
+import { auth } from '../lib/firebase';
+import { initializeBrowserSession, isPublicPanelRoute } from './browser-session';
 import '../app/globals.css';
 
 class AppErrorBoundary extends React.Component<
@@ -37,10 +39,27 @@ class AppErrorBoundary extends React.Component<
   }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <AppErrorBoundary>
-      <Home />
-    </AppErrorBoundary>
-  </React.StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+
+async function startPanel() {
+  if (!isPublicPanelRoute(window.location.pathname)) await initializeBrowserSession(auth);
+  root.render(
+    <React.StrictMode>
+      <AppErrorBoundary>
+        <Home />
+      </AppErrorBoundary>
+    </React.StrictMode>,
+  );
+}
+
+void startPanel().catch(() => {
+  root.render(
+    <main className="grid min-h-screen place-items-center p-6">
+      <div className="max-w-md rounded-2xl border bg-card p-6">
+        <h1 className="text-xl font-bold">Não foi possível iniciar a sessão</h1>
+        <p className="mt-3">Verifique se o armazenamento está disponível neste navegador e tente novamente.</p>
+        <button className="mt-4 rounded-lg bg-primary px-4 py-2 text-primary-foreground" onClick={() => window.location.reload()}>Tentar novamente</button>
+      </div>
+    </main>,
+  );
+});

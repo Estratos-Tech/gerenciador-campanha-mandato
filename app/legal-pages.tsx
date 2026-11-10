@@ -22,7 +22,7 @@ function LegalShell({
           <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-blue-900 text-white">
             {icon}
           </div>
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-800">Gerenciador de Campanha</p>
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-800">Mandato Prime</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">{title}</h1>
           <p className="mt-3 text-base leading-7 text-slate-600">{subtitle}</p>
           <p className="mt-3 text-sm text-slate-500">Última atualização: 5 de outubro de 2026</p>
@@ -44,7 +44,7 @@ export function PrivacyPolicyPage() {
   return (
     <LegalShell
       title="Política de Privacidade"
-      subtitle="Esta política explica como o Gerenciador de Campanha trata os dados usados na gestão eleitoral e na integração opcional com o Instagram."
+      subtitle="Esta política explica como o Mandato Prime trata os dados usados na gestão eleitoral e na integração opcional com o Instagram."
       icon={<ShieldCheck className="size-6" />}
     >
       <Section title="1. Dados tratados">
@@ -54,7 +54,7 @@ export function PrivacyPolicyPage() {
         <p>Os dados do Instagram são usados exclusivamente para exibir indicadores ao próprio usuário da campanha, acompanhar a evolução do perfil e produzir análises estratégicas solicitadas dentro do sistema. Essa integração não publica conteúdo, não envia mensagens e não altera nem exclui dados do Instagram.</p>
       </Section>
       <Section title="3. Base legal e controle do usuário">
-        <p>O tratamento decorrente da integração acontece mediante autorização expressa do administrador da conta profissional. A conexão é opcional e pode ser revogada a qualquer momento nas Configurações do Gerenciador de Campanha.</p>
+        <p>O tratamento decorrente da integração acontece mediante autorização expressa do administrador da conta profissional. A conexão é opcional e pode ser revogada a qualquer momento nas Configurações do Mandato Prime.</p>
       </Section>
       <Section title="4. Compartilhamento e operadores">
         <p>Usamos serviços de infraestrutura e processamento necessários ao funcionamento da plataforma, incluindo Firebase/Google Cloud para autenticação e armazenamento e OpenAI para gerar análises estratégicas quando o usuário solicitar. Cada campanha permanece isolada por identificador próprio. Não vendemos dados pessoais.</p>
@@ -78,13 +78,13 @@ export function DataDeletionPage() {
     >
       <Section title="Desconectar o Instagram">
         <ol className="list-decimal space-y-2 pl-5">
-          <li>Entre no Gerenciador de Campanha com a conta administradora da campanha.</li>
+          <li>Entre no Mandato Prime com a conta administradora da campanha.</li>
           <li>Abra <strong>Configurações</strong> e localize <strong>Conexão com o Instagram</strong>.</li>
           <li>Clique em <strong>Desconectar</strong>. A plataforma deixará de consultar novos dados imediatamente.</li>
         </ol>
       </Section>
       <Section title="Solicitar exclusão definitiva">
-        <p>Envie um pedido para <a className="font-semibold text-blue-800 underline" href={`mailto:${supportEmail}?subject=Exclusão de dados do Gerenciador de Campanha`}>{supportEmail}</a>, usando o e-mail cadastrado na campanha e informando o nome da conta do Instagram conectada. Confirmaremos a identidade do solicitante antes de excluir os dados.</p>
+        <p>Envie um pedido para <a className="font-semibold text-blue-800 underline" href={`mailto:${supportEmail}?subject=Exclusão de dados do Mandato Prime`}>{supportEmail}</a>, usando o e-mail cadastrado na campanha e informando o nome da conta do Instagram conectada. Confirmaremos a identidade do solicitante antes de excluir os dados.</p>
       </Section>
       <Section title="Prazo e alcance">
         <p>Após a validação, os dados da integração — conexão, tokens, métricas e históricos vinculados — serão excluídos dos sistemas ativos em até 15 dias. Registros que precisem ser preservados por obrigação legal ou segurança serão mantidos somente pelo período exigido e com acesso restrito.</p>

@@ -1,3 +1,4 @@
+import {PaymentDateCache} from './amendment-payments';
 import {executionDocument} from './amendment-documents';
 import { collectiveSearch, collectiveMonitor, collectiveDocuments, collectiveDocumentDetail } from './amendments-collective';
 import { authorCatalog, unifiedSearch, unifiedDetails } from './amendments-unified';
@@ -24,6 +25,10 @@ function unseal(value:any, tenant:string): MonitorConfig {
   return JSON.parse(Buffer.concat([d.update(Buffer.from(value.ciphertext,'base64')),d.final()]).toString());
 }
 function root(tenant:string){return db.collection('amendmentMonitors').doc(tenant);}
+function paymentDateCache(tenant:string,config:MonitorConfig):PaymentDateCache {
+  const ref=(code:string)=>root(tenant).collection('paymentDates').doc(digest([config.name,config.year,config.authorCode,config.portalKey||'',code]));
+  return {read:async code=>(await ref(code).get()).data()?.summary,write:async(code,summary)=>{await ref(code).set({amendment:code,year:config.year,source:'transparencia',summary});}};
+}
 async function identity(tenant:string):Promise<Identity> {
  const data=(await db.collection('tenants').doc(tenant).get()).data();
  if(!data?.parliamentarian)throw new HttpsError('failed-precondition','Selecione o parlamentar no cadastro do cliente.');
@@ -81,13 +86,21 @@ export async function syncAmendments(tenant:string) {
           const current=(await tx.get(r)).data(), before=(await tx.get(ref)).data();
           if(current?.version!==raw.version||current?.run!==run)throw new Error('Configuração alterada durante a consulta. Execute novamente.');
           const previous=before?.scope===scope && Array.isArray(before.rows)?before.rows:null;
-          const changed=changes(previous,rows);
+          const partial=rows.some(row=>row.coverageStatus==='partial');
+          const incompleteCodes=new Set(rows.filter(row=>row.coverageStatus==='partial').map(row=>row.amendment));
+          const currentIds=new Set(rows.map(row=>row.id));
+          const retained=partial?(previous||[]).filter((row:AmendmentRow)=>!currentIds.has(row.id)).map((row:AmendmentRow)=>({...row,coverageStatus:'partial' as const,coverageMessage:'Registro anterior preservado; a fonte correspondente não foi atualizada nesta consulta.'})):[];
+          const persisted=[...rows.map(row=>{const old=row.coverageStatus==='partial'?(previous||[]).find((r:AmendmentRow)=>r.id===row.id):null;return old?{...old,coverageStatus:'partial' as const,coverageMessage:row.coverageMessage}:row;}),...retained];
+          if(Buffer.byteLength(JSON.stringify(persisted))>650000)throw new Error('Volume acima do limite desta consulta. Restrinja o ano/parlamentar.');
+          const changed=changes(previous,rows.filter(row=>!row.coverageStatus));
           if(changed.length>400)throw new Error('Mais de 400 alterações nesta consulta. Revisão necessária.');
           const now=Timestamp.now();
-          tx.set(ref,{scope,source,year:config.year,rows,status:'ok',message:rows.length?`${rows.length} registros consultados.`:'Nenhum registro encontrado para o filtro. Confira nome e código do autor.',checkedAt:now,successAt:now});
-          for(const row of changed) {
-            const eventId=digest([scope,source,row.id,row.status,row.date,row.amount]);
-            tx.set(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:row.payment?'Pagamento registrado na fonte oficial':'Atualização de emenda',note:'Não confirma crédito em conta. Consulte a fonte e o documento.'});
+          const events=changed.map(row=>({row,eventId:digest([scope,source,row.id,row.status,row.date,row.amount])}));
+          const existing=events.length?await tx.getAll(...events.map(e=>r.collection('notifications').doc(e.eventId))):[];
+          tx.set(ref,{scope,source,year:config.year,rows:persisted,status:partial?'partial':'ok',message:partial?`${rows.length} registros consultados. Fontes incompletas em ${incompleteCodes.size} emenda(s); histórico anterior preservado. ${[...new Set(rows.filter(row=>row.coverageMessage).map(row=>row.coverageMessage))].join(' ')}`:rows.length?`${rows.length} registros consultados.`:'Nenhum registro encontrado para o filtro. Confira nome e código do autor.',checkedAt:now,...(!partial?{successAt:now}:before?.successAt?{successAt:before.successAt}:{})});
+          for(const [i,{row,eventId}] of events.entries()) {
+            if(existing[i]?.exists)continue;
+            tx.create(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:row.payment?'Pagamento registrado na fonte oficial':'Atualização de emenda',note:'Não confirma crédito em conta. Consulte a fonte e o documento.'});
           }
         });
       } catch(e) {
@@ -115,10 +128,10 @@ export async function handleAmendments(req:CallableRequest) {
     if(config.name.length>120||!/^\d{0,8}$/.test(config.authorCode))throw new HttpsError('invalid-argument','Autor inválido.');
     try {
       if(action==='authors')return await authorCatalog(year);
-      if(action==='collectiveSearch')return await collectiveSearch(config);
+      if(action==='collectiveSearch')return await collectiveSearch(config,true,paymentDateCache(tenant,config));
       if(action==='collectiveDocuments'||action==='collectiveExecutionDocument'){
         const code=String(req.data.amendment||'');if(!new RegExp(`^${year}\\d{8}$`).test(code))throw new Error('Código completo da emenda coletiva inválido.');
-        return action==='collectiveDocuments'?await collectiveDocuments(config,code):await collectiveDocumentDetail(config,code,String(req.data.document||''));
+        return action==='collectiveDocuments'?await collectiveDocuments(config,code,page):await collectiveDocumentDetail(config,code,String(req.data.document||''),page);
       }
       if(action==='unifiedDetails'||action==='executionDocument'){
         const code=String(req.data.amendment||'');if(!new RegExp(`^${year}\\d{8}$`).test(code))throw new Error('Não há código completo confirmado para cruzar esta emenda.');
@@ -126,7 +139,7 @@ export async function handleAmendments(req:CallableRequest) {
         return action==='executionDocument'?await executionDocument(config,code,String(req.data.document||'')):await unifiedDetails(config,code);
       }
       if(!v.all&&config.name.length<3)throw new Error('Selecione um parlamentar.');
-      return await unifiedSearch(config,v.all===true,page);
+      return await unifiedSearch(config,v.all===true,page,v.onlyPaid===true,paymentDateCache(tenant,config));
     }catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Consulta indisponível.');}
   }
   if(action==='votes') {

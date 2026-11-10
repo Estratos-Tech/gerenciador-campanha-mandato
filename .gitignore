@@ -58,3 +58,5 @@ next-env.d.ts
 
 # Material local de integração BB
 /.bb-sandbox/
+
+/firebase-landing-dist/

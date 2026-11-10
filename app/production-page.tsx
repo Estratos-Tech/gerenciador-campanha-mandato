@@ -141,7 +141,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
 const sectionRoutes: Record<string, string> = {
-  'Visão geral': '/',
+  'Visão geral': '/painel',
   Apoiadores: '/apoiadores',
   'Rede e jornada': '/rede-e-jornada',
   'Mapa territorial': '/mapa-territorial',
@@ -225,20 +225,21 @@ function inviteUrl(slug: string) {
 }
 
 const defaultPublicBranding: TenantBranding = {
-  displayName: 'Gerenciador de Campanha',
-  shortName: 'GC',
+  displayName: 'Mandato Prime',
+  shortName: 'MP',
   electionLabel: 'Campanha 2026',
   primaryColor: '#123b8e',
   accentColor: '#ffd817',
   publicTheme: 'generic',
 };
 
-function GCMark({ compact = false }: { compact?: boolean }) {
+function MandatoPrimeMark({ compact = false }: { compact?: boolean }) {
   return (
-    <span className={`relative grid shrink-0 place-items-center overflow-hidden bg-gradient-to-br from-[#1646b5] to-[#071b55] font-black tracking-[-.08em] text-white shadow-lg ${compact ? 'size-11 rounded-2xl text-base' : 'size-14 rounded-[18px] text-xl'}`}>
-      GC
-      <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#ffd817]" />
-    </span>
+    <img
+      src="/mandato-prime/simbolo-v2.png"
+      alt="Mandato Prime"
+      className={`shrink-0 object-contain ${compact ? 'size-11' : 'size-14'}`}
+    />
   );
 }
 
@@ -266,9 +267,9 @@ function PublicCampaignArtwork({ branding = defaultPublicBranding }: { branding?
       <div className="absolute -left-24 -top-24 size-[420px] rounded-full border-[70px] border-white/[.04]" />
       <div className="absolute -bottom-32 right-[-5%] size-[560px] rounded-full border-[90px] border-white/[.04]" />
       <div className="absolute right-[5%] top-[9%] z-10 max-w-[52%] text-right text-white">
-        {branding.campaignLogoUrl ? <img src={branding.campaignLogoUrl} alt={branding.displayName} className="ml-auto max-h-40 max-w-full object-contain" /> : <><p className="text-xs font-black uppercase tracking-[.3em] text-white/55">Gerenciador de Campanha</p><h2 className="mt-4 text-4xl font-black uppercase leading-none sm:text-6xl">{branding.displayName}</h2>{branding.candidateNumber && <p className="mt-3 text-5xl font-black" style={{ color: accent }}>{branding.candidateNumber}</p>}</>}
+        {branding.campaignLogoUrl ? <img src={branding.campaignLogoUrl} alt={branding.displayName} className="ml-auto max-h-40 max-w-full object-contain" /> : <><p className="text-xs font-black uppercase tracking-[.3em] text-white/55">Mandato Prime</p><h2 className="mt-4 text-4xl font-black uppercase leading-none sm:text-6xl">{branding.displayName}</h2>{branding.candidateNumber && <p className="mt-3 text-5xl font-black" style={{ color: accent }}>{branding.candidateNumber}</p>}</>}
       </div>
-      {branding.candidatePhotoUrl ? <img src={branding.candidatePhotoUrl} alt={branding.displayName} className="absolute bottom-0 left-[3%] z-10 h-[88%] max-w-[48%] object-contain object-bottom drop-shadow-[0_28px_45px_rgba(0,0,0,.45)]" /> : <div className="absolute bottom-[8%] left-[5%] hidden max-w-sm rounded-[28px] border border-white/15 bg-white/[.06] p-7 text-white backdrop-blur-sm sm:block"><GCMark /><p className="mt-5 text-2xl font-black">Gerenciador de Campanha</p><p className="mt-2 text-sm leading-relaxed text-white/60">Identidade visual preparada para receber a foto e os elementos da campanha.</p></div>}
+      {branding.candidatePhotoUrl ? <img src={branding.candidatePhotoUrl} alt={branding.displayName} className="absolute bottom-0 left-[3%] z-10 h-[88%] max-w-[48%] object-contain object-bottom drop-shadow-[0_28px_45px_rgba(0,0,0,.45)]" /> : <div className="absolute bottom-[8%] left-[5%] hidden max-w-sm rounded-[28px] border border-white/15 bg-white/[.06] p-7 text-white backdrop-blur-sm sm:block"><MandatoPrimeMark /><p className="mt-5 text-2xl font-black">Mandato Prime</p><p className="mt-2 text-sm leading-relaxed text-white/60">Identidade visual preparada para receber a foto e os elementos da campanha.</p></div>}
     </div>
   );
 }
@@ -276,9 +277,9 @@ function PublicCampaignArtwork({ branding = defaultPublicBranding }: { branding?
 function PublicBrandHeader({ branding = defaultPublicBranding }: { branding?: TenantBranding }) {
   return (
     <div className="flex items-center gap-3 border-b border-slate-200 pb-5">
-      {branding.publicTheme === 'ulissis' ? <span className="grid size-12 place-items-center rounded-2xl bg-[#0a2a72] text-lg font-black text-[#ffd817]">22</span> : <GCMark compact />}
+      {branding.publicTheme === 'ulissis' ? <span className="grid size-12 place-items-center rounded-2xl bg-[#0a2a72] text-lg font-black text-[#ffd817]">22</span> : <MandatoPrimeMark compact />}
       <div>
-        <p className="font-black">{branding.displayName || 'Gerenciador de Campanha'}</p>
+        <p className="font-black">{branding.displayName || 'Mandato Prime'}</p>
         <p className="text-sm text-slate-500">Conclusão do cadastro</p>
       </div>
     </div>
@@ -317,10 +318,10 @@ function EmptyState({
 
 function LoadingScreen() {
   return (
-    <main className="grid min-h-screen place-items-center bg-[#061438] text-white">
+    <main className="grid min-h-screen place-items-center bg-[#070b16] text-white">
       <div className="text-center">
-        <LoaderCircle className="mx-auto size-8 animate-spin text-[#ffd817]" />
-        <p className="mt-4 text-sm font-bold">Carregando campanha…</p>
+        <LoaderCircle className="mx-auto size-8 animate-spin text-[#a6c5ff]" />
+        <p className="mt-4 text-sm font-bold">Carregando Mandato Prime…</p>
       </div>
     </main>
   );
@@ -332,6 +333,12 @@ function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const loginHost = window.location.hostname;
+  const homeUrl = loginHost === 'login.mandatoprime.com.br'
+    ? 'https://mandatoprime.com.br/'
+    : ['localhost', '127.0.0.1'].includes(loginHost)
+      ? '/'
+      : 'https://mandato-prime-public.web.app/';
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -344,91 +351,77 @@ function LoginPage() {
     }
   }
   return (
-    <main className="relative grid min-h-screen overflow-hidden bg-[#050533] px-4 text-white lg:grid-cols-[1.1fr_.9fr]">
-      <div className="invite-glow absolute inset-0" />
-      <section className="relative z-10 hidden items-end p-14 lg:flex">
-        <div>
-          <p className="text-sm font-black uppercase tracking-[.24em] text-[#ffd817]">Gerenciador de Campanha</p>
-          <h1 className="mt-6 max-w-2xl text-6xl font-black uppercase leading-[.9] tracking-[-.06em]">
-            Mobilização que vira presença.
-          </h1>
-          <p className="mt-5 max-w-lg text-base leading-relaxed text-blue-100/65">
-            Gestão de lideranças, origens, apoiadores, eleitores e grupos em uma
-            única operação.
-          </p>
-        </div>
-      </section>
-      <section className="relative z-10 grid place-items-center py-8">
-        <div className="w-full max-w-md rounded-[28px] border border-white/15 bg-white p-7 text-[#10182b] shadow-2xl sm:p-9">
-          <div className="flex items-center gap-3">
-            <GCMark compact />
-            <div>
-              <p className="font-black">Gerenciador de Campanha</p>
-              <p className="text-xs text-slate-500">Acesso à gestão eleitoral</p>
+    <main className="prime-login relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:py-12">
+      <section className="prime-login-card relative w-full max-w-md rounded-2xl border p-7 shadow-2xl sm:p-9" aria-labelledby="prime-login-title">
+        <header className="text-center">
+          <a href={homeUrl} className="prime-login-brand inline-flex items-center gap-3" aria-label="Mandato Prime, página inicial">
+            <MandatoPrimeMark />
+            <span>MANDATO <strong>PRIME</strong></span>
+          </a>
+          <p className="prime-login-kicker mt-6">Área do gabinete</p>
+          <h1 id="prime-login-title" className="mt-2 text-3xl font-black tracking-tight">Acesse seu gabinete</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Entre com o e-mail e a senha cadastrados pela sua equipe.</p>
+        </header>
+        <form className="mt-7 grid gap-4" onSubmit={submit}>
+          <div className="space-y-2">
+            <Label htmlFor="login-email">Email</Label>
+            <Input
+              id="login-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              className="h-11"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="login-password">Senha</Label>
+            <div className="relative">
+              <Input
+                id="login-password"
+                type={show ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                className="h-11 pr-11"
+              />
+              <button
+                type="button"
+                aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
+                onClick={() => setShow(!show)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              >
+                {show ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </button>
             </div>
           </div>
-          <h2 className="mt-8 text-2xl font-black">Entrar no sistema</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Acesso exclusivo para administradores e líderes cadastrados.
-          </p>
-          <form className="mt-7 grid gap-4" onSubmit={submit}>
-            <div className="space-y-2">
-              <Label htmlFor="login-email">Email</Label>
-              <Input
-                id="login-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
-                className="h-11"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="login-password">Senha</Label>
-              <div className="relative">
-                <Input
-                  id="login-password"
-                  type={show ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  className="h-11 pr-11"
-                />
-                <button
-                  type="button"
-                  aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
-                  onClick={() => setShow(!show)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                >
-                  {show ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-            {error && (
-              <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-600">
-                {error}
-              </p>
+          {error && (
+            <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm font-semibold text-red-200">
+              {error}
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={busy}
+            className="prime-login-submit mt-2 h-12"
+          >
+            {busy ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <ShieldCheck />
             )}
-            <Button
-              type="submit"
-              disabled={busy}
-              className="mt-2 h-12 bg-[#0a2a72] text-white hover:bg-[#123b8e]"
-            >
-              {busy ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <ShieldCheck />
-              )}
-              Entrar
-            </Button>
-          </form>
-        </div>
+            Entrar
+          </Button>
+        </form>
+        <footer className="prime-login-footer mt-7 border-t pt-5 text-center">
+          <a href={homeUrl} className="text-sm font-semibold">Conheça o Mandato Prime <span aria-hidden="true">↗</span></a>
+        </footer>
       </section>
     </main>
   );
@@ -4469,9 +4462,10 @@ export default function ProductionPage() {
         className={`campaign-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-sidebar-border bg-sidebar p-4 transition-transform lg:translate-x-0 ${mandate ? 'mandate-sidebar' : ''} ${mobile ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex items-center gap-3 p-2">
-          <GCMark compact />
+          <MandatoPrimeMark compact />
           <div className={mandate ? 'mandate-sidebar-copy' : ''}>
-            <p className="font-black">{platformAdmin ? 'Gerenciador de Campanha' : mandate ? `Mandato ${tenant?.clientName || ''}` : tenant?.branding?.displayName || 'Gerenciador de Campanha'}</p>
+            <p className="font-black">Mandato Prime</p>
+            {!platformAdmin && <p className="text-xs font-semibold">{mandate ? tenant?.clientName : tenant?.branding?.displayName}</p>}
             <p className="text-xs text-muted-foreground">{platformAdmin ? 'Administração da plataforma' : mandate ? 'Gestão de mandato' : tenant?.branding?.electionLabel || 'Operação 2026'}</p>
           </div>
           <Button

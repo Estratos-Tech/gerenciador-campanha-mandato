@@ -1,0 +1,40 @@
+{
+  "hosting": [
+    {
+      "site": "campanha-ulissis-lima",
+      "public": "firebase-legacy-dist",
+      "redirects": [
+        { "source": "/", "destination": "https://mandatoprime.com.br/", "type": 302 },
+        { "source": "/data/:rest*", "destination": "https://login.mandatoprime.com.br/data/:rest", "type": 302 }
+      ],
+      "rewrites": [
+        {
+          "source": "/integrations/contracts-finance",
+          "function": { "functionId": "syncCompletedContractToFinance", "region": "southamerica-east1" }
+        },
+        { "source": "**", "destination": "/migracao.html" }
+      ],
+      "headers": [
+        { "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-store" }, { "key": "X-Robots-Tag", "value": "noindex" }] }
+      ]
+    },
+    {
+      "site": "gerenciador-campanha-mandato",
+      "public": "firebase-legacy-dist",
+      "redirects": [
+        { "source": "/", "destination": "https://mandatoprime.com.br/", "type": 302 },
+        { "source": "/data/:rest*", "destination": "https://login.mandatoprime.com.br/data/:rest", "type": 302 }
+      ],
+      "rewrites": [
+        {
+          "source": "/integrations/contracts-finance",
+          "function": { "functionId": "syncCompletedContractToFinance", "region": "southamerica-east1" }
+        },
+        { "source": "**", "destination": "/migracao.html" }
+      ],
+      "headers": [
+        { "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-store" }, { "key": "X-Robots-Tag", "value": "noindex" }] }
+      ]
+    }
+  ]
+}

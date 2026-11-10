@@ -4,6 +4,7 @@ import {
   queryMandatePublic,
   type MandatePublicQuery,
 } from '@/lib/mandate-public-client';
+import { latestGeneralElectionYear, loadTerritoryPoliticians } from '@/lib/mandate-territory-data';
 import { BRAZIL_STATES } from '@/lib/tse-results';
 import { ELECTION_YEARS, loadMandateHistory } from '@/lib/mandate-history';
 import { MandatePortrait } from './mandate-portrait';
@@ -18,6 +19,8 @@ const voteNumber = new Intl.NumberFormat('pt-BR');
 export function MandateTerritory({
   publicQuery = queryMandatePublic,
 }: { publicQuery?: MandatePublicQuery } = {}) {
+  const latestYear = latestGeneralElectionYear();
+  const electionYears = [...new Set([latestYear, ...ELECTION_YEARS])].sort((a, b) => b - a);
   const [baseFeatures, setBaseFeatures] = useState<GeoFeature[]>([]);
   const [period, setPeriod] = useState('current');
   const [office, setOffice] = useState('');
@@ -85,16 +88,15 @@ export function MandateTerritory({
     setError('');
     setNote('');
     setLoading(true);
+    const selectedYear = period === 'current' ? latestYear : Number(period);
     const query =
-      period === 'current' && !uf
-        ? loadMandateHistory(2022, 'br')
-        : period !== 'current' && period !== '2026'
-          ? loadMandateHistory(Number(period), uf || 'br', city || undefined)
-          : publicQuery({
-              action: 'politicians',
-              uf: uf || 'br',
-              municipality: city || undefined,
-              period,
+      period !== 'current' && city && selectedYear % 4 !== 0
+        ? Promise.resolve({ data: { rows: [], warnings: ['Eleição geral: volte ao estado para consultar os eleitos ou selecione uma eleição municipal.'], note: `Eleição de ${selectedYear} · TSE` } })
+        : selectedYear < 2026 || (period !== 'current' && selectedYear % 4 === 0)
+          ? loadMandateHistory(selectedYear, uf || 'br', city || undefined)
+          : loadTerritoryPoliticians(publicQuery, {
+              action: 'politicians', uf: uf || 'br',
+              municipality: city || undefined, period: String(selectedYear),
             });
     query
       .then((r: any) => {
@@ -113,7 +115,7 @@ export function MandateTerritory({
     return () => {
       current = false;
     };
-  }, [uf, city, period, publicQuery]);
+  }, [uf, city, period, publicQuery, latestYear]);
   function state(v: string) {
     setUf(v);
     setCity('');
@@ -204,6 +206,8 @@ export function MandateTerritory({
                 selected={city || ra}
                 onSelect={select}
                 label={label}
+                stateLabels={!uf}
+                mapLabel={!uf ? (id) => Object.keys(UF_IDS).find(key => UF_IDS[key] === id)?.toUpperCase() || '' : label}
               />
             ) : (
               <p
@@ -273,7 +277,7 @@ export function MandateTerritory({
           <>
             <p className="my-3 text-sm">
               Escolha um ano de eleição para consultar o acervo histórico. Para
-              o panorama atual, use “Visão atual”.
+              panorama mais recente, use “Última eleição geral”.
             </p>
             <div className="my-4">
               <label className="text-sm font-bold">
@@ -287,8 +291,8 @@ export function MandateTerritory({
                     setOffice('');
                   }}
                 >
-                  <option value="current">Visão atual</option>
-                  {ELECTION_YEARS.map((year) => (
+                  <option value="current">Última eleição geral · {latestYear}</option>
+                  {electionYears.map((year) => (
                     <option key={year} value={year}>
                       {year} · {year % 4 === 0 ? 'Municipal' : 'Geral'}
                     </option>
