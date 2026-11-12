@@ -7,7 +7,7 @@ export type Dossier={
   objects:{stage:string;value:string;source:string;sourceRecordId:string}[];
   physicalExecution:{status:string;message:string;projects:{projectId:string;name:string|null;situation:string|null;percent:number|null;updatedAt:string|null;sourceRecordId:string}[]};accountability:{status:string;message:string};
 };
-const names:Record<string,string>={siop:'SIOP',transparencia:'Portal da Transparência',transferegov:'Transferegov — especiais',parcerias:'Transferegov — parcerias','execucao-direta':'Execução direta / Portal','investsus-fns':'InvestSUS / FNS',estruturasuas:'EstruturaSUAS','simec-fnde':'SIMEC / FNDE',obrasgov:'Obrasgov'};
+const names:Record<string,string>={siop:'SIOP',transparencia:'Portal da Transparência',transferegov:'Transferegov — especiais',parcerias:'Transferegov — parcerias','execucao-direta':'Execução direta / Portal','investsus-fns':'InvestSUS / FNS',fnas:'FNAS (não conectado)',fnde:'FNDE (não conectado)',estruturasuas:'EstruturaSUAS (legado)','simec-fnde':'SIMEC / FNDE (legado)',obrasgov:'Obrasgov'};
 const sectorNames:Record<string,string>={health:'Saúde',social:'Assistência social',education:'Educação',general:'Execução geral',undetermined:'Rota não determinada'};
 const money=(value:number|null)=>value===null?'Não informado':value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 export function AmendmentDossierView({dossier,provenance=[],tenantId,year,amendment}: {dossier:Dossier;provenance?:Provenance[];tenantId:string;year:number;amendment:string}){

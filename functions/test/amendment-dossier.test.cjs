@@ -22,6 +22,14 @@ test('modalidade direta e ação especial não exigem parceria comum',()=>{
   assert.ok(!special.includes('parcerias'));
 });
 
+test('rota social e educacional indica fonte nova sem atribuir consulta a snapshot legado',()=>{
+  for(const [unit,source,legacy] of [['55901','fnas','estruturasuas'],['26901','fnde','simec-fnde']]){
+    const d=buildDossier([row('siop','s1',{budgetUnit:unit}),row(legacy,'antigo')],[],{committed:null,settled:null,paid:null},[]);
+    assert.equal(d.route.coverage.find(c=>c.source===source).status,'not_connected');
+    assert.ok(!d.route.coverage.some(c=>c.source===legacy));
+  }
+});
+
 test('memória usa apenas o total consolidado e enumera parcelas excluídas',()=>{
   const rows=[row('transparencia','total',{paid:100,committed:150,settled:120}),row('transparencia','doc',{amount:100,documentCode:'257001000012026OB029378'}),row('parcerias','proposta',{amount:300})];
   const d=buildDossier(rows,[{source:'transparencia',status:'ok',message:'ok'}],{committed:150,settled:120,paid:100},[]);

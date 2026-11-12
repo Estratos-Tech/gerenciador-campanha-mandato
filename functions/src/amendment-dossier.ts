@@ -8,7 +8,7 @@ export type Route = {sector:'health'|'social'|'education'|'general'|'undetermine
 export type Calculation = {field:'committed'|'settled'|'paid';value:number|null;rule:string;included:{source:string;sourceRecordId:string;value:number|null;reason:string}[];excluded:{source:string;sourceRecordId:string;value:number|null;reason:string}[]};
 export type DossierEvent = {id:string;date:string;stage:string;title:string;source:string;sourceRecordId:string;documentCode?:string};
 
-const sectorSource:Record<Exclude<Route['sector'],'general'|'undetermined'>,string>={health:'investsus-fns',social:'estruturasuas',education:'simec-fnde'};
+const sectorSource:Record<Exclude<Route['sector'],'general'|'undetermined'>,string>={health:'investsus-fns',social:'fnas',education:'fnde'};
 const agencySector=(unit:string):Route['sector']=>unit.startsWith('36')?'health':unit.startsWith('55')?'social':unit.startsWith('26')?'education':'general';
 const statusFor=(source:string,sources:readonly SourceCoverage[]):SourceCoverage|undefined=>sources.find(s=>s.source===source);
 

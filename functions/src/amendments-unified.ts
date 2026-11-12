@@ -143,9 +143,10 @@ export async function unifiedDetails(c:MonitorConfig,code:string){
  else try{obras={source:'obrasgov',status:'ok',message:'Consulta por UG e número integral do empenho concluída.',rows:await obrasgovForFacts(code,preliminaryFacts)};}
  catch(e){obras={source:'obrasgov',status:'unavailable',message:e instanceof Error?e.message:'Obrasgov indisponível.',rows:[]};}
  const sector=buildRoute(baseRows,baseSources.map(({rows:_,...s})=>s)).sector;
- const sectorSource:SectorSource|undefined=sector==='health'?'investsus-fns':sector==='social'?'estruturasuas':sector==='education'?'simec-fnde':undefined;
+ const sectorSource:SectorSource|undefined=sector==='health'?'investsus-fns':sector==='social'?'fnas':sector==='education'?'fnde':undefined;
  let sectorResult:{source:SectorSource;status:string;message:string;rows:Evidence[]}|undefined;
- if(sectorSource)try{sectorResult={source:sectorSource,status:'ok',message:'Consulta setorial concluída para a emenda.',rows:await sectorForAmendment(sectorSource,code,c,baseRows.filter(r=>r.source==='siop'))};}
+ if(sectorSource==='fnas'||sectorSource==='fnde')sectorResult={source:sectorSource,status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado; nenhum registro setorial foi consultado.',rows:[]};
+ else if(sectorSource)try{sectorResult={source:sectorSource,status:'ok',message:'Consulta setorial concluída para a emenda.',rows:await sectorForAmendment(sectorSource,code,c,baseRows.filter(r=>r.source==='siop'))};}
  catch(e){const message=e instanceof Error?e.message:'Fonte setorial indisponível.';sectorResult={source:sectorSource,status:/Token institucional não configurado|HTTP 40[13]/.test(message)?'unauthorized':/CNPJ de beneficiário|endpoint oficial/.test(message)?'not_linked':'unavailable',message,rows:[]};}
  const sources=[...baseSources,obras,...(sectorResult?[sectorResult]:[])];
  const rows=sources.flatMap(s=>s.rows);

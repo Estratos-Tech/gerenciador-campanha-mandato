@@ -1,12 +1,15 @@
 import {createHash} from 'node:crypto';
 import {AmendmentRow,MonitorConfig,SectorAccess,SectorSource,changes,json,money} from './amendments-core';
 
-const sources:SectorSource[]=['investsus-fns','estruturasuas','simec-fnde'];
-const sectorByBudgetUnit:Record<string,SectorSource>={'36':'investsus-fns','55':'estruturasuas','26':'simec-fnde'};
+const sources:SectorSource[]=['investsus-fns','fnas','fnde'];
+const configurableSources:SectorSource[]=['investsus-fns','estruturasuas','simec-fnde'];
+const sectorByBudgetUnit:Record<string,SectorSource>={'36':'investsus-fns','55':'fnas','26':'fnde'};
 const allowedHosts:Record<SectorSource,string[]>={
   'investsus-fns':['investsus-geral-api.saude.gov.br'],
   estruturasuas:['estruturasuas.mds.gov.br','api.estruturasuas.mds.gov.br','fnas.mds.gov.br','aplicacoes.mds.gov.br'],
   'simec-fnde':['simec.mec.gov.br','api.simec.mec.gov.br','www.fnde.gov.br','api.fnde.gov.br'],
+  fnas:[],
+  fnde:[],
 };
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,20);
 const digits=(value:unknown)=>String(value??'').replace(/\D/g,'');
@@ -28,7 +31,7 @@ export function sectorMonitorDelta(previousRows:readonly AmendmentRow[],previous
 }
 
 export function sectorMonitorTargets(rows:readonly AmendmentRow[],year:number):Record<SectorSource,SectorMonitorTarget[]> {
-  const result:Record<SectorSource,SectorMonitorTarget[]>={'investsus-fns':[],estruturasuas:[],'simec-fnde':[]};
+  const result:Record<SectorSource,SectorMonitorTarget[]>={'investsus-fns':[],estruturasuas:[],'simec-fnde':[],fnas:[],fnde:[]};
   const byCode=new Map<string,AmendmentRow[]>(),pattern=new RegExp(`^${year}\\d{8}$`);
   for(const row of rows){
     if(!pattern.test(row.amendment))continue;
@@ -72,7 +75,8 @@ export async function collectSectorMonitor(source:SectorSource,targets:readonly 
 }
 
 export function validateSectorAccess(source:SectorSource,input:unknown,old?:Partial<SectorAccess>):SectorAccess {
-  if(!sources.includes(source)||!input||typeof input!=='object'||Array.isArray(input))throw new Error('Configuração setorial inválida.');
+  if(source==='fnas'||source==='fnde')throw new Error('Fonte sem contrato oficial de API de emendas; integração indisponível.');
+  if(!configurableSources.includes(source)||!input||typeof input!=='object'||Array.isArray(input))throw new Error('Configuração setorial inválida.');
   const value=input as Record<string,unknown>;
   const token=value.clear===true?'':typeof value.token==='string'?value.token.trim()||old?.token||'':old?.token||'';
   const endpoint=source==='investsus-fns'||value.clear===true?'':typeof value.endpoint==='string'?value.endpoint.trim()||old?.endpoint||'':old?.endpoint||'';
@@ -134,6 +138,7 @@ async function institutional(source:Exclude<SectorSource,'investsus-fns'>,code:s
 }
 
 export async function sectorForAmendment(source:SectorSource,code:string,c:MonitorConfig,siopRows:readonly AmendmentRow[]):Promise<AmendmentRow[]>{
+  if(source==='fnas'||source==='fnde')throw new Error('Fonte sem contrato oficial de API de emendas; integração indisponível.');
   const access=c.sectorAccess?.[source];
   if(!access?.token)throw new Error('Token institucional não configurado para esta fonte.');
   const valid=validateSectorAccess(source,access,access);

@@ -63,9 +63,22 @@ test('monitor setorial deriva a fonte somente de código e unidade orçamentári
     monitored('codigo-incompleto','36901'),
   ],2026);
   assert.deepEqual(targets['investsus-fns'].map(item=>item.code),[health]);
-  assert.deepEqual(targets.estruturasuas.map(item=>item.code),[social]);
-  assert.deepEqual(targets['simec-fnde'].map(item=>item.code),[education]);
+  assert.deepEqual(targets.fnas.map(item=>item.code),[social]);
+  assert.deepEqual(targets.fnde.map(item=>item.code),[education]);
+  assert.deepEqual(targets.estruturasuas,[]);
+  assert.deepEqual(targets['simec-fnde'],[]);
   assert.equal(targets['investsus-fns'][0].siopRows.length,1);
+});
+
+test('FNAS e FNDE sem contrato confirmado não consultam URL institucional antiga',async()=>{
+  const original=global.fetch;
+  global.fetch=async()=>{throw new Error('fetch indevido');};
+  try{
+    for(const source of ['fnas','fnde']){
+      await assert.rejects(()=>sectorForAmendment(source,'202643600007',{year:2026,sectorAccess:{[source]:{token:'segredo',endpoint:'https://example.org',authMode:'bearer'}}},[]),/sem contrato oficial/);
+      assert.throws(()=>validateSectorAccess(source,{token:'segredo'}),/sem contrato oficial/);
+    }
+  }finally{global.fetch=original;}
 });
 
 test('coleta setorial preserva sucessos e classifica falhas por emenda',async()=>{

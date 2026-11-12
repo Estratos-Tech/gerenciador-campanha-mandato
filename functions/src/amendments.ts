@@ -274,7 +274,16 @@ export async function syncAmendments(tenant:string) {
       return data.scope===scope&&data.year===config.year&&Array.isArray(data.rows)?data.rows as AmendmentRow[]:[];
     });
     const targetsBySource=sectorMonitorTargets(routingRows,config.year);
-    for(const source of ['investsus-fns','estruturasuas','simec-fnde'] as SectorSource[]){
+    for(const source of ['investsus-fns','fnas','fnde'] as SectorSource[]){
+      if(source==='fnas'||source==='fnde'){
+        const ref=r.collection('sources').doc(saved.monitorAllYears?`${config.year}-${source}`:source);
+        await db.runTransaction(async tx=>{
+          const current=(await tx.get(r)).data();
+          if(current?.version!==raw.version||current?.run!==run)throw new Error('Configuração alterada durante a consulta. Execute novamente.');
+          tx.set(ref,{scope,source,year:config.year,rows:[],status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado; nenhum registro foi consultado.',checkedAt:Timestamp.now()});
+        });
+        continue;
+      }
       if(!config.sectorAccess?.[source]?.token)continue;
       const ref=r.collection('sources').doc(saved.monitorAllYears?`${config.year}-${source}`:source),targets=targetsBySource[source],now=Timestamp.now();
       if(!targets.length){

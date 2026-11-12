@@ -3,7 +3,7 @@ import {isPaymentDocument} from './amendment-payments';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {createHash} from 'node:crypto';
 import {observedFetch} from './observability';
-export type SectorSource='investsus-fns'|'estruturasuas'|'simec-fnde';
+export type SectorSource='investsus-fns'|'estruturasuas'|'simec-fnde'|'fnas'|'fnde';
 export type SectorAccess={token:string;endpoint:string;authMode:'bearer'|'api-key';headerName:string};
 export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas' | 'parcerias' | 'obrasgov' | SectorSource;
 export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; sectorAccess?:Partial<Record<SectorSource,SectorAccess>>; enabled: boolean; monitorAllYears?: boolean };
