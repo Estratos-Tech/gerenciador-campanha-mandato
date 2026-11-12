@@ -34,7 +34,7 @@ function unseal(value:any, tenant:string): MonitorConfig {
 }
 function root(tenant:string){return db.collection('amendmentMonitors').doc(tenant);}
 const materializedSources=new Set(['transferegov','transparencia','siop','coletivas','investsus-fns','fnas','fnde']);
-async function materializeAmendments(tenant:string,config:MonitorConfig,sourceScope:string,sourceConfigVersion:string){
+export async function materializeAmendments(tenant:string,config:MonitorConfig,sourceScope:string,sourceConfigVersion:string){
   if(!config.authorCode)return;
   const parent=root(tenant),scope=parent.collection('scopes').doc(amendmentScopeHash(config.year,config.authorCode));
   const snapshots=await parent.collection('sources').get();

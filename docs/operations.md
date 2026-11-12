@@ -157,3 +157,7 @@ Em incidente de segurança ou financeiro:
 6. registre decisão estrutural em ADR quando aplicável.
 
 O `README.md` da raiz continua sendo o guia rápido. Este documento é a referência operacional detalhada.
+# Migração local da visão de emendas
+
+Com o Firestore Emulator ativo e um seed local carregado, execute `node scripts/migrate-amendment-cache.mjs --dry-run` e depois `node scripts/migrate-amendment-cache.mjs`, definindo `FIRESTORE_EMULATOR_HOST` e `GCLOUD_PROJECT` para o projeto fictício. O script é idempotente, lê os arrays legados, grava documentos por emenda e preserva a origem. Sem emulador, recusa a execução salvo quando `--allow-production` e `--project=<id>` forem informados explicitamente; a execução em produção requer autorização separada.
+
