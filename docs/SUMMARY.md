@@ -21,6 +21,7 @@
 - [Mandato](modules/mandate.md)
 - [Financeiro](modules/finance.md)
 - [Emendas e pesquisa legislativa](modules/amendments.md)
+- [Notas taquigráficas](modules/shorthand-notes.md)
 - [Comunicação e WhatsApp](modules/communications.md)
 - [Estratégia e Analytics](modules/strategy.md)
 - [Mobilização musical](modules/music.md)

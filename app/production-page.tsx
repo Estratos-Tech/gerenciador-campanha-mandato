@@ -3,6 +3,7 @@ import {MandateProposals,MandateCommunication} from './mandate-content';
 import {AmendmentNotificationButton} from './amendment-notification-button';
 import { ReimbursementsView } from './reimbursements-view';
 import { LegislativeResearchView } from './legislative-research-view';
+import { ShorthandNotesView } from './shorthand-notes-view';
 import { AmendmentsView } from './amendments-view';
 
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
@@ -153,6 +154,7 @@ const sectionRoutes: Record<string, string> = {
   Pagamentos: '/pagamentos',
   'Emendas': '/emendas',
   'Pesquisa legislativa': '/pesquisa-legislativa',
+  'Notas taquigráficas': '/notas-taquigraficas',
   'Propostas': '/propostas',
   'Comunicação': '/comunicacao',
   'Notas e reembolsos': '/reembolsos',
@@ -4004,7 +4006,7 @@ export default function ProductionPage() {
             nextProfile.platformRole === 'platform_admin' ||
             u.email === 'gabrielols381@gmail.com';
           const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
-          const adminSections = ['Propostas', 'Comunicação', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
+          const adminSections = ['Propostas', 'Comunicação', 'Notas e reembolsos', 'Notas taquigráficas', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
           const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda'];
           const allowedSections = isPlatformAdmin
             ? ['Administração da plataforma']
@@ -4188,7 +4190,7 @@ export default function ProductionPage() {
     ['Grupos', MessageCircle],
     ...(admin ? [['Financeiro', Banknote], ['Pagamentos', Banknote]] : []),
     ...(admin ? [['Emendas', Banknote], ['Pesquisa legislativa', Lightbulb]] : []),
-    ...(admin && mandate ? [['Notas e reembolsos', Banknote], ['Propostas', Lightbulb], ['Comunicação', Lightbulb]] : []),
+    ...(admin && mandate ? [['Notas e reembolsos', Banknote], ['Notas taquigráficas', ReceiptText], ['Propostas', Lightbulb], ['Comunicação', Lightbulb]] : []),
     ...(admin ? [['Resultado Eleições 2026', BarChart3], ['Meu Resultado', Vote], ['Estratégias', Lightbulb]] : []),
     ...(admin ? [['Conformidade', ShieldCheck]] : []),
     ...(admin ? [['Configurações', Settings2]] : []),
@@ -4207,6 +4209,7 @@ export default function ProductionPage() {
       Emendas: HandCoins,
       'Pesquisa legislativa': Search,
       'Notas e reembolsos': ReceiptText,
+      'Notas taquigráficas': ReceiptText,
       Propostas: ClipboardCheck,
       Comunicação: Megaphone,
       'Resultado Eleições 2026': BarChart3,
@@ -4364,6 +4367,8 @@ export default function ProductionPage() {
     );
   else if (active === 'Notas e reembolsos' && admin && mandate)
     content = <ReimbursementsView key={currentTenantId} tenantId={currentTenantId} clientName={tenant?.parliamentarian?.name || tenant?.clientName || ''} />;
+  else if (active === 'Notas taquigráficas' && admin && mandate)
+    content = <ShorthandNotesView key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Pesquisa legislativa' && admin)
     content = <LegislativeResearchView key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Propostas' && admin && mandate) content = <MandateProposals />;

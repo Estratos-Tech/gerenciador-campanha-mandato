@@ -203,5 +203,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "shorthandNotes",
+      "fieldPath": "text",
+      "indexes": []
+    }
+  ]
 }

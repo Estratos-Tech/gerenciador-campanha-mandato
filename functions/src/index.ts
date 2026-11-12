@@ -1,3 +1,5 @@
+import { handleShorthandNotes } from './shorthand-notes';
+export { refreshShorthandNotes } from './shorthand-notes';
 import { handleLegislativeResearch } from './legislative-research';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
@@ -1643,6 +1645,7 @@ export const createPerson = onCall(
       if(profile.role !== 'admin') throw new HttpsError('permission-denied','Acesso restrito ao administrador.');
       try { return await parliamentarianCatalog(String(request.data.source)); } catch(e) { throw new HttpsError('unavailable',e instanceof Error?e.message:'Fonte indisponível.'); }
     }
+    if (request.data?.action === 'shorthandNotes') return handleShorthandNotes(request);
     if (request.data?.action === 'legislativeResearch') return handleLegislativeResearch(request);
     if (request.data?.action === 'whatsappAssistant') return handleWhatsAppAssistant(request);
     if (request.data?.action === 'reimbursements') return handleReimbursements(request);
