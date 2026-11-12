@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {json,money,MonitorConfig} from './amendments-core';
+import {json,money,MonitorConfig,isCapturingSourcePayloads} from './amendments-core';
 
 type PortalDocument={id?:number;codigoDocumento:string;fase?:string;data?:string;especieTipo?:string};
 const base='https://api.portaldatransparencia.gov.br/api-de-dados';
@@ -8,7 +8,7 @@ async function portalDocumentsByCode(c:MonitorConfig,code:string):Promise<Portal
   if(!c.portalKey)throw new Error('Chave do Portal ainda não configurada.');
   if(!new RegExp(`^${c.year}\\d{8}$`).test(code))throw new Error('Código de emenda inválido para o exercício autorizado.');
   const key=createHash('sha256').update(c.portalKey+'\0'+code).digest('hex'),old=cache.get(key);
-  if(old&&old.until>Date.now())return old.rows;
+  if(old&&old.until>Date.now()&&!isCapturingSourcePayloads())return old.rows;
   const rows:PortalDocument[]=[];
   for(let page=1;page<=100;page++){
     const list=await json(`${base}/emendas/documentos/${code}?pagina=${page}`,{headers:{'chave-api-dados':c.portalKey}});

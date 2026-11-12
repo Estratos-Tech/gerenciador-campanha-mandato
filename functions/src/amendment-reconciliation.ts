@@ -1,4 +1,5 @@
 import {AmendmentRow, normalize} from './amendments-core';
+import {canonicalizeFinancialFacts} from './amendment-financial-facts';
 
 export type ReconciliationField='rp'|'year'|'amendment'|'budgetUnit'|'paid';
 export type ReconciliationConflict={
@@ -77,14 +78,16 @@ export function reconcileAmendment(records:Evidence[],year:number,amendment:stri
   }
   const beneficiaries=[...new Set(records.map(r=>r.beneficiary.trim()).filter(Boolean))];
   const budgetUnits=[...new Set(records.map(r=>r.budgetUnit?.trim()||'').filter(Boolean))];
-  const commitments=[...new Set(records.map(r=>r.documentCode||'').filter(d=>/NE\d{6}$/i.test(d)))];
-  const payments=[...new Set(records.map(r=>r.documentCode||'').filter(d=>/OB\d{6}$/i.test(d)))];
+  const financialFacts=canonicalizeFinancialFacts(records);
+  const commitments=financialFacts.filter(f=>f.phase==='COMMITMENT').map(f=>f.documentCode);
+  const liquidations=financialFacts.filter(f=>f.phase==='LIQUIDATION').map(f=>f.documentCode);
+  const payments=financialFacts.filter(f=>f.phase==='PAYMENT').map(f=>f.documentCode);
   const rp=resolved.rp||null,paid=resolved.paid===undefined?null:Number(resolved.paid);
   const isIndividual=rp==='RP6'||records.some(r=>normalize(r.status).includes('individual'));
   const belongsToClient=!!clientAuthorCode&&new RegExp(`^${year}${clientAuthorCode}\\d{4}$`).test(amendment);
   return {
     conflicts,
-    essential:{rp,year,amendment,budgetUnits,beneficiaries,commitments,payments,totalPaid:paid,
+    essential:{rp,year,amendment,budgetUnits,beneficiaries,commitments,liquidations,payments,totalPaid:paid,
       clientAttributedPaid:isIndividual&&belongsToClient?paid:null,
       clientAttributionStatus:isIndividual&&belongsToClient?'Autoria individual confirmada pelo código oficial':'Pagamento não individualizado para o parlamentar nas fontes consultadas'},
   };

@@ -25,6 +25,8 @@ node scripts/validate-local.mjs
 
 Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`.
 
+O seed fictício `npm run seed:dev` continua sendo a base isolada para testes comuns. Para smoke tests locais com estrutura próxima da produção, use o seed lean sanitizado descrito em [operations.md](operations.md); ele não substitui fixtures determinísticas nem autoriza conexão do frontend ao projeto real.
+
 ## Cenários mínimos por risco
 
 ### Multi-tenant e autorização

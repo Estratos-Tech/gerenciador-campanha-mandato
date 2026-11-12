@@ -46,6 +46,8 @@ next-env.d.ts
 /outputs/
 /work/
 /.local-audits/
+/.local/
+/firebase-app/.local/
 /firebase-dist/
 /tmp/
 /output/

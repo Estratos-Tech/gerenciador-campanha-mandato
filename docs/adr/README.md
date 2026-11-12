@@ -19,5 +19,6 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 - [ADR 006 — Preservação de evidência de fontes oficiais](ADR-006-evidencia-de-fontes-oficiais.md)
 - [ADR 007 — Processamento assíncrono com deduplicação e idempotência](ADR-007-processamento-assincrono-e-idempotencia.md)
 - [ADR 008 — Frontend SPA em React e Vite](ADR-008-frontend-spa-react-vite.md)
+- [ADR 009 — Observabilidade estruturada e rastreável](ADR-009-observabilidade-rastreavel.md)
 
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.

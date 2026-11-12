@@ -18,6 +18,7 @@ Toda integração deve ter proprietário funcional, autenticação protegida, ti
 | Portal da Transparência | execução/pagamentos de emendas | token protegido | fase/documento não prova crédito em conta |
 | SIOP | orçamento, autoria e remanejamentos | CPF/senha cifrados ou token legado | sessão em memória; não registrar resposta de login |
 | Transferegov | planos, documentos, programas, chamamentos, prazos e elegibilidade | fonte pública | não somar valores sem semântica compatível; RP inferido deve ser sinalizado |
+| InvestSUS/FNS, EstruturaSUAS e SIMEC/FNDE | propostas, instrumentos e situações operacionais de emendas com rota setorial confirmada | token e endpoint institucional cifrados por tenant quando aplicável | exigir código oficial completo; falha parcial preserva snapshot e não confirma ausência nem pagamento |
 | Meta WhatsApp | mensagens, templates, webhook e status | tokens/segredos protegidos | validar assinatura e consentimento/destino |
 | Meta Instagram | métricas e snapshots | OAuth/segredos protegidos | vínculo com tenant e validade do token |
 | OpenAI/Workers AI | classificação, análise e transcrição | chave protegida | limitar dados enviados e validar saída |

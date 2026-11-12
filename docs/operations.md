@@ -7,7 +7,7 @@
 | Desenvolvimento local | projeto fictício `demo-campanha-local` | Auth, Firestore e Functions em emuladores |
 | Produção | projeto indicado por `.firebaserc` | contém dados reais e integrações protegidas |
 
-O frontend usa emuladores em desenvolvimento, salvo opção explícita `VITE_USE_EMULATORS=false`. Essa opção pode apontar o navegador local para o backend real e não deve ser usada sem autorização e conta adequada.
+O frontend usa emuladores quando servido em `localhost`, `127.0.0.1` ou `::1`, inclusive no preview local da build, salvo opção explícita `VITE_USE_EMULATORS=false`. Essa opção pode apontar o navegador local para o backend real e não deve ser usada sem autorização e conta adequada.
 
 ## Preparação local
 
@@ -36,6 +36,40 @@ Contas criadas no Auth Emulator, todas com a senha `Demo@123456`:
 | Território | `territorio@demo.local` | mapa e agenda |
 
 Os emuladores começam vazios quando o seed não é executado. Dados de demonstração devem ser fictícios e possuir os vínculos de tenant e permissão necessários às regras.
+
+### Snapshot sanitizado de produção
+
+Para reproduzir estrutura e relacionamentos reais sem copiar credenciais, use `scripts/firebase-prod-snapshot.mjs`. O export preserva caminhos, IDs, UID e e-mail de login, mas sanitiza CPF/CNPJ, outros e-mails, telefones, endereços, conteúdo livre, dados bancários e segredos. Senhas e hashes de senha nunca são exportados.
+
+```bash
+npm run firebase:login
+npm run snapshot:prod:export
+npm run snapshot:dev:import
+```
+
+Para o recorte funcional sanitizado do tenant do Dr. Fernando Máximo, sem payloads brutos, anexos ou credenciais de integrações:
+
+```bash
+npm run snapshot:fernando:export
+npm run snapshot:fernando:import
+```
+
+O recorte preserva IDs, vínculos e e-mails de login, substitui senhas no Auth Emulator e deixa monitores e contatos de integração desativados até receberem configuração local.
+
+Para gerar e usar um seed lean desse recorte, inicie os emuladores, importe o snapshot sanitizado e crie a baseline de programas com **Consultar agora**. Em seguida:
+
+```bash
+npm run snapshot:fernando:lean
+npm run seed:fernando
+```
+
+O seed lean mantém as raízes do tenant, o usuário de login, as fontes oficiais de emendas de 2026 e amostras determinísticas de alertas, datas de pagamento e pesquisas. A baseline local de programas preserva automaticamente todos os registros com prazo aberto ou próximo do encerramento, sem limite configurável; futuros e encerrados são excluídos. O e-mail de login permanece igual; a senha existe somente no Auth Emulator e continua sendo `DEV_SNAPSHOT_PASSWORD` ou, na ausência da variável, `Demo@123456`.
+
+No uso normal, abrir o painel de programas cria a baseline quando ela não existe e a renova quando a última consulta bem-sucedida tem mais de uma hora. Essa leitura usa a API pública do Transferegov e independe das credenciais das demais fontes. Depois de uma falha, novas tentativas aguardam cinco minutos para evitar sobrecarga da fonte externa.
+
+O comando de geração recusa baselines remotas, exige um snapshot já sanitizado e grava `.local/firebase-dr-fernando-lean`, também ignorado pelo Git. Execute-o novamente depois de atualizar a baseline de programas quando quiser renovar os exemplos do seed.
+
+O export fica exclusivamente em `.local/firebase-prod-sanitized`, ignorado pelo Git. A importação se recusa a usar hosts remotos e recria os usuários no Auth Emulator com `DEV_SNAPSHOT_PASSWORD` ou, quando ausente, `Demo@123456`. O snapshot cobre Firestore e Firebase Auth; objetos do Cloud Storage não são copiados.
 
 ## Validação antes de publicar
 
@@ -97,6 +131,12 @@ O GitBook é uma apresentação sincronizada, não uma segunda fonte de verdade.
 - webhooks/agendamentos afetados;
 - comportamento de falha parcial das fontes externas;
 - nenhuma operação financeira real como teste exploratório.
+
+## Logs e rastreamento de emendas
+
+No console Firebase, abra **Hosting & Serverless → Functions → Logs** e filtre os eventos estruturados por `jsonPayload.module="amendments"`. Para seguir uma execução, filtre por `jsonPayload.operationId`. O mesmo identificador aparece no Firestore em `operationRuns/{operationId}`, com as chamadas externas e etapas de linhagem na subcoleção `steps`.
+
+`clientRequestId` correlaciona a interação do navegador quando presente. `operationId` é a referência autoritativa criada pelo backend. Não copie payloads ou credenciais para consultas salvas, alertas ou registros de incidente.
 
 ## Incidentes
 

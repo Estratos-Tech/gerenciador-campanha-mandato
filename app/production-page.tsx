@@ -1,16 +1,31 @@
 'use client';
-import {MandateProposals,MandateCommunication} from './mandate-content';
 import {AmendmentNotificationButton} from './amendment-notification-button';
-import { ReimbursementsView } from './reimbursements-view';
-import { LegislativeResearchView } from './legislative-research-view';
-import { AmendmentsView } from './amendments-view';
-
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
+import { dataScopesForSection, isPublicAppPath, sectionFromPath, sectionRoutes } from '@/lib/app-routes';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+
+const MandateProposals = lazy(() => import('./mandate-content').then(m => ({default:m.MandateProposals})));
+const MandateCommunication = lazy(() => import('./mandate-content').then(m => ({default:m.MandateCommunication})));
 const MandateTerritory = lazy(() => import('./mandate-territory').then(m => ({default:m.MandateTerritory})));
 const MandateAgenda = lazy(() => import('./mandate-agenda').then(m => ({default:m.MandateAgenda})));
-import { BbBankSettings } from './bb-bank-settings';
-
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+const ReimbursementsView = lazy(() => import('./reimbursements-view').then(m => ({default:m.ReimbursementsView})));
+const LegislativeResearchView = lazy(() => import('./legislative-research-view').then(m => ({default:m.LegislativeResearchView})));
+const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
+const BbBankSettings = lazy(() => import('./bb-bank-settings').then(m => ({default:m.BbBankSettings})));
+const AgendaView = lazy(() => import('./agenda-view').then(m => ({default:m.AgendaView})));
+const FinanceView = lazy(() => import('./finance-view').then(m => ({default:m.FinanceView})));
+const BbPixSandboxView = lazy(() => import('./bb-pix-sandbox-view').then(m => ({default:m.BbPixSandboxView})));
+const MobilizaImportDialog = lazy(() => import('./mobiliza-import-dialog').then(m => ({default:m.MobilizaImportDialog})));
+const TerritoryMapView = lazy(() => import('./territory-map-view').then(m => ({default:m.TerritoryMapView})));
+const ElectionResultsView = lazy(() => import('./election-results-view').then(m => ({default:m.ElectionResultsView})));
+const PlatformAdminView = lazy(() => import('./platform-admin-view').then(m => ({default:m.PlatformAdminView})));
+const WhatsAppAssistantSettings = lazy(() => import('./whatsapp-assistant-settings').then(m => ({default:m.WhatsAppAssistantSettings})));
+const InstagramAnalyticsSettings = lazy(() => import('./instagram-analytics-settings').then(m => ({default:m.InstagramAnalyticsSettings})));
+const StrategyView = lazy(() => import('./strategy-view').then(m => ({default:m.StrategyView})));
+const ComplianceView = lazy(() => import('./compliance-view').then(m => ({default:m.ComplianceView})));
+const PrivacyPolicyPage = lazy(() => import('./legal-pages').then(m => ({default:m.PrivacyPolicyPage})));
+const DataDeletionPage = lazy(() => import('./legal-pages').then(m => ({default:m.DataDeletionPage})));
 import {
   EmailAuthProvider,
   onAuthStateChanged,
@@ -97,18 +112,6 @@ import type {
   TenantBranding,
 } from '@/lib/campaign-types';
 import { tenantIdFor } from '@/lib/tenant';
-import { AgendaView } from '@/app/agenda-view';
-import { FinanceView } from '@/app/finance-view';
-import { BbPixSandboxView } from '@/app/bb-pix-sandbox-view';
-import { MobilizaImportDialog } from '@/app/mobiliza-import-dialog';
-import { TerritoryMapView } from '@/app/territory-map-view';
-import { ElectionResultsView } from '@/app/election-results-view';
-import { PlatformAdminView } from '@/app/platform-admin-view';
-import { WhatsAppAssistantSettings } from '@/app/whatsapp-assistant-settings';
-import { InstagramAnalyticsSettings } from '@/app/instagram-analytics-settings';
-import { StrategyView } from '@/app/strategy-view';
-import { ComplianceView } from '@/app/compliance-view';
-import { DataDeletionPage, PrivacyPolicyPage } from '@/app/legal-pages';
 import { CatholicCommunityField } from '@/components/catholic-community-field';
 import { DfNeighborhoodField } from '@/components/df-neighborhood-field';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -141,42 +144,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
-const sectionRoutes: Record<string, string> = {
-  'Visão geral': '/',
-  Apoiadores: '/apoiadores',
-  'Rede e jornada': '/rede-e-jornada',
-  'Mapa territorial': '/mapa-territorial',
-  'Líderes / campanha': '/lideres-campanha',
-  Agenda: '/agenda',
-  Grupos: '/grupos',
-  Financeiro: '/financeiro',
-  Pagamentos: '/pagamentos',
-  'Emendas': '/emendas',
-  'Pesquisa legislativa': '/pesquisa-legislativa',
-  'Propostas': '/propostas',
-  'Comunicação': '/comunicacao',
-  'Notas e reembolsos': '/reembolsos',
-  'Resultado Eleições 2026': '/resultados-2026',
-  'Meu Resultado': '/meu-resultado',
-  Estratégias: '/estrategias',
-  Conformidade: '/conformidade',
-  'Administração da plataforma': '/administracao-plataforma',
-  Configurações: '/configuracoes',
-};
-
-function sectionFromPath(pathname: string) {
-  const normalized = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
-  if (normalized.startsWith('/estrategias/')) return 'Estratégias';
-  return Object.entries(sectionRoutes).find(([, path]) => path === normalized)?.[0] || null;
-}
-
-function isPublicAppPath(pathname: string) {
-  return pathname.startsWith('/a/') ||
-    pathname.startsWith('/grupo/') ||
-    pathname === '/completar' ||
-    pathname === '/completar/' ||
-    pathname.startsWith('/completar/');
-}
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -3923,13 +3890,15 @@ function GroupsView({
 }
 
 export default function ProductionPage() {
-  const [route, setRoute] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const route = location.pathname;
+  const active = sectionFromPath(route) || 'Visão geral';
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [dark, setDark] = useState(false);
-  const [active, setActive] = useState('Visão geral');
   const [mobile, setMobile] = useState(false);
   const [sources, setSources] = useState<CampaignSource[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
@@ -3964,25 +3933,16 @@ export default function ProductionPage() {
   useEffect(() => {
     if (!profile) { initialMandateTenant.current = ''; return; }
     if (!tenant) return;
+    if (isPublicAppPath(route)) return;
     const firstVisit = initialMandateTenant.current !== tenant.id;
     initialMandateTenant.current = tenant.id;
     const mandateFallback = profile.accessScope === 'territory_agenda' ? 'Mapa territorial' : 'Meu Resultado';
     const fallback = isMandate(tenant) ? mandateFallback : 'Visão geral';
     if ((firstVisit && isMandate(tenant) && active === 'Visão geral') || !sectionAvailableInMode(active, tenant)) {
-      setActive(fallback);
-      window.history.replaceState({}, '', sectionRoutes[fallback]);
-      setRoute(sectionRoutes[fallback]);
+      navigate(sectionRoutes[fallback], {replace:true});
     }
-  }, [tenant, active, profile]);
+  }, [tenant, active, profile, navigate, route]);
   useEffect(() => {
-    setRoute(window.location.pathname);
-    const handlePopState = () => {
-      const pathname = window.location.pathname;
-      setRoute(pathname);
-      const section = sectionFromPath(pathname);
-      if (section) setActive(section);
-    };
-    window.addEventListener('popstate', handlePopState);
     const saved = localStorage.getItem('gc-theme') || localStorage.getItem('ulissis-theme');
     const d = saved ? saved === 'dark' : false;
     setDark(d);
@@ -4019,10 +3979,8 @@ export default function ProductionPage() {
               ? 'Administração da plataforma'
               : 'Visão geral';
             const nextSection = requestedSection && allowedSections.includes(requestedSection) ? requestedSection : fallbackSection;
-            setActive(nextSection);
             if (!requestedSection || !allowedSections.includes(requestedSection)) {
-              window.history.replaceState({}, '', sectionRoutes[nextSection]);
-              setRoute(sectionRoutes[nextSection]);
+              navigate(sectionRoutes[nextSection], {replace:true});
             }
           }
         }
@@ -4032,73 +3990,78 @@ export default function ProductionPage() {
     });
     return () => {
       stopAuth();
-      window.removeEventListener('popstate', handlePopState);
     };
-  }, []);
+  }, [navigate]);
   useEffect(() => {
-    if (!profile) return;
+    if (!profile) { setTenant(null); return; }
     const isPlatformAdmin =
       profile.platformRole === 'platform_admin' ||
       user?.email?.trim().toLocaleLowerCase('pt-BR') ===
         'gabrielols381@gmail.com';
-    if (isPlatformAdmin) {
-      setTenant(null);
-      setSources([]);
-      setPeople([]);
-      setGroups([]);
-      setEngagements([]);
-      setEvents([]);
-      setExpenses([]);
-      setFuelEntries([]);
-      setCampaignVehicles([]);
-      setFinanceContractors([]);
-      setFinanceDuplicateReviews([]);
-      setFinanceSettings(undefined);
-      setCommunityNotes([]);
-      setStaffUsers([]);
-      return;
-    }
+    if (isPlatformAdmin) { setTenant(null); return; }
     const currentTenantId = tenantIdFor(profile);
-    const stopTenant = onSnapshot(doc(db, 'tenants', currentTenantId), (snapshot) => setTenant(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() }) as Tenant : null));
-    const territoryAgendaOnly = profile.accessScope === 'territory_agenda';
+    return onSnapshot(doc(db, 'tenants', currentTenantId), (snapshot) => setTenant(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() }) as Tenant : null));
+  }, [profile, user?.email]);
+  useEffect(() => {
+    const resetAll = () => {
+      setSources([]);setPeople([]);setGroups([]);setEngagements([]);setEvents([]);
+      setExpenses([]);setFuelEntries([]);setCampaignVehicles([]);setFinanceContractors([]);
+      setFinanceDuplicateReviews([]);setFinanceSettings(undefined);setCommunityNotes([]);setStaffUsers([]);
+    };
+    if (!profile) { resetAll(); return; }
+    if (isPublicAppPath(route)) { resetAll(); return; }
+    const isPlatformAdmin = profile.platformRole === 'platform_admin' || user?.email?.trim().toLocaleLowerCase('pt-BR') === 'gabrielols381@gmail.com';
+    if (isPlatformAdmin) { resetAll(); return; }
+    const currentTenantId = tenantIdFor(profile),scopes=dataScopesForSection(active);
     const tenantScoped = (name: string) => query(collection(db, name), where('tenantId', '==', currentTenantId));
-    const teamScoped = tenantScoped;
-    const mapScoped = tenantScoped;
-    const unsub = [
-      onSnapshot(mapScoped('sources'), (s) =>
+    const unsub: (()=>void)[] = [];
+    if(scopes.sources)unsub.push(
+      onSnapshot(tenantScoped('sources'), (s) =>
         setSources(
           s.docs.map((d) => ({ id: d.id, ...d.data() }) as CampaignSource).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId),
         ),
-      ),
-      onSnapshot(mapScoped('people'), (s) =>
+      ));
+    else setSources([]);
+    if(scopes.people)unsub.push(
+      onSnapshot(tenantScoped('people'), (s) =>
         setPeople(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Person).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId)),
-      ),
-      onSnapshot(teamScoped('groups'), (s) =>
+      ));
+    else setPeople([]);
+    if(scopes.groups)unsub.push(
+      onSnapshot(tenantScoped('groups'), (s) =>
         setGroups(s.docs.map((d) => ({ id: d.id, ...d.data() }) as CampaignGroup).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId)),
-      ),
-      onSnapshot(teamScoped('engagements'), (s) =>
+      ));
+    else setGroups([]);
+    if(scopes.engagements)unsub.push(
+      onSnapshot(tenantScoped('engagements'), (s) =>
         setEngagements(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Engagement).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId)),
-      ),
+      ));
+    else setEngagements([]);
+    if(scopes.events)unsub.push(
       onSnapshot(tenantScoped('events'), (s) =>
         setEvents(
           s.docs.map((d) => ({ id: d.id, ...d.data() }) as CampaignEvent),
         ),
-      ),
+      ));
+    else setEvents([]);
+    if(scopes.communityNotes)unsub.push(
       onSnapshot(tenantScoped('communityNotes'), (s) =>
         setCommunityNotes(
           s.docs.map((d) => ({ id: d.id, ...d.data() }) as CommunityNote),
         ),
-      ),
-    ];
+      ));
+    else setCommunityNotes([]);
     if (profile.role === 'admin') {
-      unsub.push(
+      if(scopes.staffUsers)unsub.push(
         onSnapshot(query(collection(db, 'users'), where('tenantId', '==', currentTenantId)), (snapshot) =>
           setStaffUsers(
             snapshot.docs.map(
               (item) => ({ id: item.id, ...item.data() }) as UserProfile,
             ),
           ),
-        ),
+        ));
+      else setStaffUsers([]);
+      if(scopes.expenses)unsub.push(
         onSnapshot(tenantScoped('campaignExpenses'), (snapshot) =>
           setExpenses([...snapshot.docs].sort((a, b) => {
             const x = a.data(), y = b.data();
@@ -4106,7 +4069,9 @@ export default function ProductionPage() {
               || (Number(x.sourceRow) || Number.MAX_SAFE_INTEGER) - (Number(y.sourceRow) || Number.MAX_SAFE_INTEGER)
               || a.id.localeCompare(b.id);
           }).map((item) => ({ id: item.id, ...item.data() }) as CampaignExpense)),
-        ),
+        ));
+      else setExpenses([]);
+      if(scopes.financeDetails)unsub.push(
         onSnapshot(tenantScoped('fuelEntries'), (snapshot) =>
           setFuelEntries(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as FuelEntry)),
         ),
@@ -4121,11 +4086,11 @@ export default function ProductionPage() {
         ),
         onSnapshot(doc(db, 'financeSettings', `${currentTenantId}--current`), (snapshot) =>
           setFinanceSettings(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() }) as FinanceSettings : undefined),
-        ),
-      );
-    }
-    return () => { stopTenant(); unsub.forEach((fn) => fn()); };
-  }, [profile, user?.email]);
+        ));
+      else {setFuelEntries([]);setCampaignVehicles([]);setFinanceContractors([]);setFinanceDuplicateReviews([]);setFinanceSettings(undefined);}
+    } else {setStaffUsers([]);setExpenses([]);setFuelEntries([]);setCampaignVehicles([]);setFinanceContractors([]);setFinanceDuplicateReviews([]);setFinanceSettings(undefined);}
+    return () => { unsub.forEach((fn) => fn()); };
+  }, [profile, user?.email, active, route]);
   useEffect(() => {
     if (!profile || profile.role !== 'leader') {
       setCampaignSummary(null);
@@ -4145,11 +4110,10 @@ export default function ProductionPage() {
     const timer = window.setInterval(loadSummary, 60_000);
     return () => { activeRequest = false; window.clearInterval(timer); };
   }, [profile?.id, profile?.role, active]);
-  if (!route) return <LoadingScreen />;
   if (route === '/politica-de-privacidade' || route === '/politica-de-privacidade/')
-    return <PrivacyPolicyPage />;
+    return <Suspense fallback={<LoadingScreen />}><PrivacyPolicyPage /></Suspense>;
   if (route === '/exclusao-de-dados' || route === '/exclusao-de-dados/')
-    return <DataDeletionPage />;
+    return <Suspense fallback={<LoadingScreen />}><DataDeletionPage /></Suspense>;
   if (route.startsWith('/a/'))
     return <PublicInvite slug={decodeURIComponent(route.slice(3))} />;
   if (route.startsWith('/grupo/')) {
@@ -4453,10 +4417,10 @@ export default function ProductionPage() {
         onClose={() => setGroupOpen(false)}
         sources={sources}
       />
-      <MobilizaImportDialog
-        open={mobilizaOpen}
+      {mobilizaOpen&&<Suspense fallback={null}><MobilizaImportDialog
+        open
         onClose={() => setMobilizaOpen(false)}
-      />
+      /></Suspense>}
       {campaignMode && (
         <CampaignDialog
           open
@@ -4494,10 +4458,8 @@ export default function ProductionPage() {
             <button
               key={label}
               onClick={() => {
-                setActive(label);
                 const nextPath = sectionRoutes[label] || '/';
-                window.history.pushState({}, '', nextPath);
-                setRoute(nextPath);
+                navigate(nextPath);
                 setMobile(false);
               }}
               aria-label={label}
@@ -4545,7 +4507,7 @@ export default function ProductionPage() {
             <span className="mr-2 size-2 rounded-full bg-emerald-500" />
             Dados Firebase
           </Badge>
-          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} onOpen={()=>{setActive('Emendas');window.history.pushState({},'','/emendas');setRoute('/emendas');}}/>}
+          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} onOpen={()=>navigate('/emendas')}/>}
           <Button
             className="ml-2"
             size="icon"
@@ -4556,7 +4518,9 @@ export default function ProductionPage() {
           </Button>
         </header>
         <div className="mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9">
-          {content}
+          <Suspense fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
+            {content}
+          </Suspense>
         </div>
       </main>
     </div>

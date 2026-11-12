@@ -1,8 +1,20 @@
 // Read-only government adapters. Never treat an issued bank order as a credited deposit.
-export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas';
-export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; enabled: boolean; monitorAllYears?: boolean };
-export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; documentCode?:string };
+import {AsyncLocalStorage} from 'node:async_hooks';
+import {createHash} from 'node:crypto';
+import {observedFetch} from './observability';
+export type SectorSource='investsus-fns'|'estruturasuas'|'simec-fnde';
+export type SectorAccess={token:string;endpoint:string;authMode:'bearer'|'api-key';headerName:string};
+export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas' | 'parcerias' | 'obrasgov' | SectorSource;
+export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; sectorAccess?:Partial<Record<SectorSource,SectorAccess>>; enabled: boolean; monitorAllYears?: boolean };
+export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number };
 type Obj = Record<string, any>;
+export type CapturedPayload={url:string;payload:string;payloadHash:string};
+const rawCapture=new AsyncLocalStorage<CapturedPayload[]>();
+export function isCapturingSourcePayloads(){return rawCapture.getStore()!==undefined;}
+export async function captureSourcePayloads<T>(task:()=>Promise<T>):Promise<{result?:T;error?:unknown;payloads:CapturedPayload[]}>{
+  const payloads:CapturedPayload[]=[];
+  return rawCapture.run(payloads,async()=>{try{return {result:await task(),payloads};}catch(error){return {error,payloads};}});
+}
 export const normalize = (s: unknown) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Search names differ across official catalogs; identity is still enforced by budget code.
 export function portalAuthorName(c: MonitorConfig): string {
@@ -17,9 +29,24 @@ export function money(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 export async function json(url: string, init: RequestInit = {}): Promise<any> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) });
-  if (!response.ok) throw new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
-  try { return await response.json(); } catch { throw new Error('A fonte não retornou JSON válido.'); }
+  const method=String(init.method||'GET').toUpperCase(),attempts=method==='GET'?2:1;
+  for(let attempt=1;attempt<=attempts;attempt++){
+    let response:Response;
+    try{response=await observedFetch(url, { ...init, signal: AbortSignal.timeout(25000) },{attempt});}
+    catch(error){if(attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}throw error;}
+    if (!response.ok) {
+      const transient=response.status===429||response.status>=500;
+      if(transient&&attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}
+      throw new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
+    }
+    try {
+      const payload=await response.json();
+      const captures=rawCapture.getStore();
+      if(captures){const raw=JSON.stringify(payload);captures.push({url,payload:raw,payloadHash:createHash('sha256').update(raw).digest('hex')});}
+      return payload;
+    } catch(e) { if(e instanceof SyntaxError)throw new Error('A fonte não retornou JSON válido.');throw e; }
+  }
+  throw new Error('Fonte indisponível após nova tentativa.');
 }
 const transferBase = 'https://api-publica.transferegov.gestao.gov.br/especiais';
 export async function transferPages(path: string, params: Record<string, string>): Promise<Obj[]> {
@@ -39,11 +66,12 @@ export async function transferegov(config: MonitorConfig, planId?: string): Prom
     if (!planId && !config.authorCode && normalize(p.nome_parlamentar_emenda_plano_acao) !== normalize(config.name)) continue;
     const ben = p.id_beneficiario ? await transferPages('beneficiarios-especiais', { id_beneficiario: String(p.id_beneficiario) }) : [];
     const beneficiary = String(ben[0]?.nome_beneficiario || ben[0]?.nome_beneficiario_especial || p.id_beneficiario || '');
-    rows.push({ id: `pa-${p.id_plano_acao}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(p.situacao_plano_acao), date: '', amount: Number(p.valor_custeio_plano_acao || 0) + Number(p.valor_investimento_plano_acao || 0), payment: false, detail: `Plano ${p.codigo_plano_acao}; autor ${p.nome_parlamentar_emenda_plano_acao} (${p.codigo_parlamentar_emenda_plano_acao}). Valor do plano, não pagamento.` });
+    rows.push({ id: `pa-${p.id_plano_acao}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(p.situacao_plano_acao), date: '', amount: Number(p.valor_custeio_plano_acao || 0) + Number(p.valor_investimento_plano_acao || 0), payment: false, object:String(p.nome_objeto||p.detalhamento_objeto||'')||undefined, detail: `Plano ${p.codigo_plano_acao}; autor ${p.nome_parlamentar_emenda_plano_acao} (${p.codigo_parlamentar_emenda_plano_acao}). Valor do plano, não pagamento.` });
     for (const e of await transferPages('empenhos-especiais', { id_plano_acao: String(p.id_plano_acao) })) {
       for (const d of await transferPages('documentos-habeis-especiais', { id_empenho: String(e.id_empenho) })) {
         for (const o of await transferPages('ordens-pagamentos-ordens-bancarias-especiais', { id_dh: String(d.id_dh) })) {
-          rows.push({ id: `ob-${o.id_op_ob}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(o.descricao_situacao_op || 'Situação não informada'), date: String(o.data_situacao_op || o.data_emissao_ob || ''), amount: null, payment: false, detail: `${o.numero_ordem_bancaria || o.numero_ordem_pagamento || ''}. Documento hábil ${d.numero_documento_habil}; valor do DH: ${d.valor_dh}. Não confirma crédito bancário nem valor individual da OB.` });
+          const documentCode=[o.numero_ordem_bancaria,o.numero_ordem_pagamento].map(v=>String(v||'').trim().toUpperCase()).find(v=>/^\d{15}[A-Z]{2}\d{6}$/.test(v));
+          rows.push({ id: `ob-${o.id_op_ob}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(o.descricao_situacao_op || 'Situação não informada'), date: String(o.data_situacao_op || o.data_emissao_ob || ''), amount: null, payment: false, documentCode, detail: `${o.numero_ordem_bancaria || o.numero_ordem_pagamento || ''}. Documento hábil ${d.numero_documento_habil}; valor do DH: ${d.valor_dh}. Não confirma crédito bancário nem valor individual da OB.` });
         }
       }
     }
@@ -90,11 +118,11 @@ export async function siopAccessToken(config: Partial<MonitorConfig>): Promise<s
   if (config.siopCpf && config.siopPassword) {
     let response: Response;
     try {
-      response = await fetch('https://www.siop.planejamento.gov.br/modulo/login/rest/login', {
+      response = await observedFetch('https://www.siop.planejamento.gov.br/modulo/login/rest/login', {
         method:'POST', redirect:'error', signal:AbortSignal.timeout(25000),
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({cpf:config.siopCpf.replace(/\D/g,'').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'),senha:config.siopPassword})
-      });
+      },{provider:'siop',endpointKey:'www.siop.planejamento.gov.br/modulo/login/rest/login',source:'siop-auth'});
     } catch { throw new Error('Não foi possível conectar ao login SIOP. Tente novamente mais tarde.'); }
     if (!response.ok) throw new Error(`Login SIOP respondeu HTTP ${response.status}. Confira CPF, senha e acesso do usuário ao SIOP.`);
     const text = (await response.text()).trim();
@@ -109,7 +137,8 @@ export async function siopAccessToken(config: Partial<MonitorConfig>): Promise<s
 }
 export function siopClassification(programacao:unknown,dotacao:unknown) {
   const p=String(programacao||'').split('.'),d=String(dotacao||'').split('.');
-  return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',actionCode:p.length===7&&/^[A-Z0-9]{4}$/i.test(p[5])?p[5].toUpperCase():'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:''};
+  const nature=d.length===5&&/^\d{4}(?:\d{4})?$/.test(d[3])?d[3]:'';
+  return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',actionCode:p.length===7&&/^[A-Z0-9]{4}$/i.test(p[5])?p[5].toUpperCase():'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:'',expenseGroup:nature?nature[1]:'',applicationMode:nature?nature.slice(2,4):''};
 }
 export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
   const token = await siopAccessToken(config);

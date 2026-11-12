@@ -81,7 +81,7 @@ export async function assistantData(c:Contact,module:Module){
   const cfg=JSON.parse(Buffer.concat([d.update(Buffer.from(root.encrypted.ciphertext,'base64')),d.final()]).toString());
   if(owner.budgetAuthorCode?cfg.authorCode!==owner.budgetAuthorCode:cfg.name!==owner.name)return {records:[],notice:'Atualize o monitoramento do parlamentar.'};
   const scope=hash(JSON.stringify([cfg.name,cfg.year,cfg.authorCode]));
-  const scopes:string[]=root.activeScopes?.filter((x:any)=>x.authorCode===cfg.authorCode&&(cfg.monitorAllYears||x.year===cfg.year)).map((x:any)=>x.scope)||[scope];
+  const scopes:string[]=root.activeScopes?.filter((x:any)=>x.authorCode===cfg.authorCode).map((x:any)=>x.scope)||[scope];
   return {scope,scopes,records:snapshots.docs.filter(d=>scopes.includes(d.data().scope)).map(d=>({source:d.data().source||d.id,year:d.data().year||cfg.year,checkedAt:d.data().checkedAt?.toDate().toISOString(),status:d.data().status,records:(d.data().rows||[]).slice(0,100).map((r:any)=>projectRecord(r.id,r,['amendment','beneficiary','status','date','amount','detail','payment']))})),notice:'Histórico salvo da última consulta; máximo de 100 registros por fonte. Não confirma crédito bancário.'};
  }
  const def=definitions[module];

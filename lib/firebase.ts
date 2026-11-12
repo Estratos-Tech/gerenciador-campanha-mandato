@@ -3,7 +3,11 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 
-const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS !== 'false';
+const localFrontend =
+  typeof window !== 'undefined' &&
+  ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname);
+const useEmulators =
+  import.meta.env.VITE_USE_EMULATORS !== 'false' && (import.meta.env.DEV || localFrontend);
 const firebaseConfig = {
   apiKey: 'AIzaSyAm6thIcL_AvfpGuvZu8_2U8oF7jo6iIjY',
   authDomain: 'campanha-ulissis-lima.firebaseapp.com',
