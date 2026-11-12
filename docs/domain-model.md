@@ -61,6 +61,8 @@ O tenant contém a identidade parlamentar ou eleitoral que limita consultas. Res
 
 Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries` como histórico imutável e em `complianceCnpjLatest` como último retrato por tenant/CNPJ. Ambos preservam resultado normalizado, payload da fonte, autor e proveniência; credenciais nunca são persistidas.
 
+A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém subcoleções `amendments` (uma emenda por documento, com versões por hash) e `sources` (cobertura e linhas normalizadas). O hash usa versão do esquema, ano e código oficial do autor; o tenant está no caminho. O navegador acessa a visão somente pela callable autorizada, conforme o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
+
 ## Comunicação e mobilização especializada
 
 Coleções como `assistant_notifications`, `communication_campaigns`, `whatsappAssistantJobs`, `music_event_candidates`, `music_venues`, `music_monitor_runs`, `sunday_mass_schedules` e `weekday_mass_schedules` armazenam filas, resultados e configurações. Configurações privadas do assistente e de integrações não devem ter leitura direta pelo navegador.

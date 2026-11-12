@@ -54,6 +54,8 @@ flowchart LR
 | EXT-11 | IBGE Serviço de Dados (`servicodados.ibge.gov.br`): malhas estaduais/municipais e catálogo de municípios | chamadas diretas em `app/mandate-territory.tsx` | GeoJSON e municípios ficam em estado/memória do navegador | Mapa navegável de mandato | Ao vivo no navegador; depende de rede/CORS e não gera trilha no backend. |
 | EXT-12 | OpenStreetMap Nominatim (`nominatim.openstreetmap.org`): geocodificação de endereço | `functions/src/index.ts` | Resultado é reduzido a latitude/longitude e cacheado em `location_cache`; negativos também são cacheados | Agenda, sugestões territoriais e mobilização | Ao vivo sob demanda; endereço é enviado ao terceiro. Exige revisão de privacidade/termos. |
 
+A busca individual lê a visão materializada em `amendmentMonitors/{tenantId}/scopes/{scopeHash}/amendments` em vez de consultar as fontes ao vivo. O monitor grava snapshots por fonte, reconcilia pelo código completo, calcula hashes e preserva versões. O estado do escopo registra cobertura e frescor; evidências brutas continuam em `rawPayloads`, fora do TTL da lista. Veja o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
+
 ### 2.2 Financeiro e integrações operacionais
 
 | ID | Fonte e dados | Entrada/adaptador | Transformação e persistência | Consumidores | Atualização e limites |

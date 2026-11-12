@@ -22,18 +22,26 @@ test('monitor obrigatório de todos os mandatos isola ano indisponível e estabe
  try{const state=await handleAmendments(req({action:'state'}));await handleAmendments(req({action:'save',version:state.settings.version,values:{enabled:false,monitorAllYears:false}}));const result=await handleAmendments(req({action:'sync'}));assert.equal(result.sources.find(s=>s.year===2026&&s.source==='siop').status,'error');assert.equal(result.sources.find(s=>s.year===2025&&s.source==='transparencia').rows.length,1);assert.equal(result.notifications.length,0);assert.equal(result.settings.enabled,true);assert.equal(result.settings.monitorAllYears,true);}finally{scope.clientAuthor=original.author;scope.clientMandates=original.mandates;Object.assign(core,{siop:original.siop,transparencia:original.transparencia,transferegov:original.transferegov});Object.assign(programs,{transferPrograms:original.transferPrograms,addExplicitProgramMatches:original.addExplicitProgramMatches});}
 });
 test('payment notifications preserve read state on repeated events and carry the official date',async()=>{
- const core=require('../lib/amendments-core'),collective=require('../lib/amendments-collective');
- const saved={siop:core.siop,transferegov:core.transferegov,transparencia:core.transparencia,collective:collective.collectiveMonitor};
- const tenant=prefix+'notice',root=db.collection('amendmentMonitors').doc(tenant);await db.collection('tenants').doc(tenant).set({status:'active',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999'}});
+ const core=require('../lib/amendments-core'),collective=require('../lib/amendments-collective'),programs=require('../lib/transfer-programs');
+ const saved={siop:core.siop,transferegov:core.transferegov,transparencia:core.transparencia,collective:collective.collectiveMonitor,transferPrograms:programs.transferPrograms,addExplicitProgramMatches:programs.addExplicitProgramMatches};
+ const tenant=prefix+'notice',root=db.collection('amendmentMonitors').doc(tenant);await db.collection('tenants').doc(tenant).set({status:'active',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999',uf:'RO'}});
  await db.collection('users').doc(uid).update({tenantId:tenant});
  let row={id:'test-payment',source:'transparencia',amendment:'202599990001',beneficiary:'Beneficiário',status:'Pagamento',date:'03/11/2026',amount:10,payment:true,detail:'Documento oficial'};
- core.siop=core.transferegov=collective.collectiveMonitor=async()=>[];core.transparencia=async()=>[row];
+ core.siop=core.transferegov=collective.collectiveMonitor=async()=>[];core.transparencia=async config=>config.year===2025?[row]:[];programs.transferPrograms=async()=>[];programs.addExplicitProgramMatches=async rows=>rows;
  const call=data=>handleAmendments(req({tenantId:tenant,...data}));
  try{
   await call({action:'save',values:{year:2025,enabled:true}});await call({action:'sync'});assert.equal((await root.collection('notifications').get()).size,0);
+  const originalFetch=global.fetch;global.fetch=async()=>{throw new Error('A busca em cache não pode chamar fonte externa.');};
+  try{const cached=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(cached.total,1);assert.equal(cached.rows[0].amendment,row.amendment);assert.equal(cached.cacheStatus,'fresh');}finally{global.fetch=originalFetch;}
+  const {amendmentScopeHash}=require('../lib/amendment-cache');const scopeRef=root.collection('scopes').doc(amendmentScopeHash(2025,'9999')),amendmentRef=scopeRef.collection('amendments').doc(row.amendment);
+  assert.equal((await amendmentRef.collection('versions').get()).size,1);
+  assert.ok(!JSON.stringify((await scopeRef.get()).data()).includes('test-portal-secret'));
+  await call({action:'sync'});assert.equal((await amendmentRef.collection('versions').get()).size,1);
   row={...row,date:'04/11/2026'};const next=await call({action:'sync'});assert.equal(next.notifications.length,1);assert.equal(next.notifications[0].row.date,'04/11/2026');const id=next.notifications[0].id;
   await call({action:'read',id});const createdAt=(await root.collection('notifications').doc(id).get()).data().createdAt.toMillis();
   row={...row,date:'03/11/2026'};await call({action:'sync'});row={...row,date:'04/11/2026'};await call({action:'sync'});
   const event=(await root.collection('notifications').doc(id).get()).data();assert.equal(event.read,true);assert.equal(event.createdAt.toMillis(),createdAt);
- }finally{Object.assign(core,{siop:saved.siop,transferegov:saved.transferegov,transparencia:saved.transparencia});collective.collectiveMonitor=saved.collective;await db.collection('users').doc(uid).update({tenantId:a});}
+  core.transparencia=async()=>{throw new Error('Fonte indisponível');};await call({action:'sync'});
+  const preserved=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(preserved.total,1);assert.equal(preserved.cacheStatus,'partial');assert.equal(preserved.rows[0].amendment,row.amendment);
+ }finally{Object.assign(core,{siop:saved.siop,transferegov:saved.transferegov,transparencia:saved.transparencia});collective.collectiveMonitor=saved.collective;Object.assign(programs,{transferPrograms:saved.transferPrograms,addExplicitProgramMatches:saved.addExplicitProgramMatches});await db.collection('users').doc(uid).update({tenantId:a});}
 });
