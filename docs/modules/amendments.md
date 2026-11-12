@@ -20,6 +20,8 @@ Valores de fontes distintas não devem ser somados sem equivalência semântica 
 
 ## Consolidação
 
+A busca individual lê a visão materializada descrita no [ADR 010](../adr/ADR-010-visao-materializada-emendas.md). O cache vencido permanece legível com estado explícito; falhas de fonte não convertem o snapshot anterior em lista vazia.
+
 - Preservar a fonte e o identificador de cada evidência.
 - Código, ano e autor devem ser validados antes da união.
 - Campo ausente não equivale a zero.
