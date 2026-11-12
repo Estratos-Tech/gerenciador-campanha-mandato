@@ -24,6 +24,8 @@ A busca individual lê a visão materializada descrita no [ADR 010](../adr/ADR-0
 
 A lista individual usa cards responsivos por emenda, com código, RP, beneficiário ou quantidade, situação, valor pago publicado, data do último documento de pagamento e uma ação de detalhes. Frescor e cobertura aparecem uma vez acima da lista. O modal mostra primeiro identificação, valores e beneficiários; documentos e linha do tempo vêm antes de cobertura, memória de cálculo e payloads. Atribuição ao parlamentar aparece como valor separado somente quando difere do total. Seções técnicas ficam fechadas por padrão.
 
+Uma segunda solicitação de atualização durante a coleta ativa usa o mesmo snapshot e recebe estado `refreshing`; o lock do monitor expira para permitir recuperação. A chave da visão e os eventos do cache não contêm credenciais.
+
 - Preservar a fonte e o identificador de cada evidência.
 - Código, ano e autor devem ser validados antes da união.
 - Campo ausente não equivale a zero.

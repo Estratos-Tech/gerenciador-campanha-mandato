@@ -36,6 +36,11 @@ test('payment notifications preserve read state on repeated events and carry the
   const {amendmentScopeHash}=require('../lib/amendment-cache');const scopeRef=root.collection('scopes').doc(amendmentScopeHash(2025,'9999')),amendmentRef=scopeRef.collection('amendments').doc(row.amendment);
   assert.equal((await amendmentRef.collection('versions').get()).size,1);
   assert.ok(!JSON.stringify((await scopeRef.get()).data()).includes('test-portal-secret'));
+  const {Timestamp}=require('firebase-admin/firestore');
+  await root.update({lockUntil:Timestamp.fromMillis(Date.now()+60_000)});
+  const concurrent=await call({action:'sync'});assert.equal(concurrent.refreshing,true);
+  const whileRefreshing=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(whileRefreshing.cacheStatus,'refreshing');assert.equal(whileRefreshing.total,1);
+  await root.update({lockUntil:Timestamp.fromMillis(Date.now()-1)});
   await call({action:'sync'});assert.equal((await amendmentRef.collection('versions').get()).size,1);
   row={...row,date:'04/11/2026'};const next=await call({action:'sync'});assert.equal(next.notifications.length,1);assert.equal(next.notifications[0].row.date,'04/11/2026');const id=next.notifications[0].id;
   await call({action:'read',id});const createdAt=(await root.collection('notifications').doc(id).get()).data().createdAt.toMillis();
