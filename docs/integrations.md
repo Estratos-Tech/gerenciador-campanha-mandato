@@ -18,7 +18,17 @@ Toda integração deve ter proprietário funcional, autenticação protegida, ti
 | Portal da Transparência | execução/pagamentos de emendas | token protegido | fase/documento não prova crédito em conta |
 | SIOP | orçamento, autoria e remanejamentos | CPF/senha cifrados ou token legado | sessão em memória; não registrar resposta de login |
 | Transferegov | planos, documentos, programas, chamamentos, prazos e elegibilidade | fonte pública | não somar valores sem semântica compatível; RP inferido deve ser sinalizado |
-| InvestSUS/FNS, EstruturaSUAS e SIMEC/FNDE | propostas, instrumentos e situações operacionais de emendas com rota setorial confirmada | token e endpoint institucional cifrados por tenant quando aplicável | exigir código oficial completo; falha parcial preserva snapshot e não confirma ausência nem pagamento |
+| InvestSUS/FNS | recursos de saúde com rota setorial confirmada | token cifrado por tenant | exigir código oficial completo; falha parcial preserva snapshot e não confirma ausência nem pagamento |
+| FNAS e FNDE | repasses da assistência social e programas educacionais | `not_connected`: contrato oficial de API de emendas não confirmado | painéis públicos não bastam para vínculo automatizado pelo código completo |
+
+## Viabilidade das fontes setoriais de emendas — 12/11/2026
+
+| Rota | Evidência oficial | Contrato e conclusão |
+| --- | --- | --- |
+| Assistência social | [Portal de Dados do FNAS](https://paineis.mds.gov.br/public/extensions/RFF/RFF.html); [orientação sobre EstruturaSUAS e repasses](https://fnas.mds.gov.br/novo-fluxo-para-execucao-financeira-de-emendas-parlamentares-no-suas/) | O painel público mostra repasses fundo a fundo, mas essas páginas não publicam endpoint de API, autenticação, paginação, limites ou esquema verificável para código completo da emenda, beneficiário, fundo, proposta, instrumento, situação e tipo de valor. FNAS fica `not_connected`; cadastro no EstruturaSUAS não comprova repasse ou pagamento. |
+| Educação | [FNDE — SIMEC](https://www.gov.br/fnde/pt-br/assuntos/sistemas/simec); [dados abertos do FNDE](https://www.gov.br/fnde/pt-br/acesso-a-informacao/dados-abertos) | O nome oficial do fundo é **Fundo Nacional de Desenvolvimento da Educação (FNDE)**. “FDES” não foi confirmado como sigla desse órgão ou API de emendas. Essas páginas não publicam contrato de API com endpoint, autenticação, paginação, limites e código completo da emenda. FNDE fica `not_connected`. |
+
+Os conectores genéricos anteriores aceitavam URLs institucionais configuradas sem contrato oficial versionado. Snapshots `estruturasuas` e `simec-fnde` permanecem como evidência histórica, com os identificadores originais; não atestam consulta ao FNAS ou a uma API de emendas do FNDE.
 | Meta WhatsApp | mensagens, templates, webhook e status | tokens/segredos protegidos | validar assinatura e consentimento/destino |
 | Meta Instagram | métricas e snapshots | OAuth/segredos protegidos | vínculo com tenant e validade do token |
 | OpenAI/Workers AI | classificação, análise e transcrição | chave protegida | limitar dados enviados e validar saída |

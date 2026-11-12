@@ -13,7 +13,7 @@ O módulo é destinado a administradores autorizados do tenant. O backend resolv
 - Portal da Transparência: execução e documentos de pagamento.
 - SIOP: orçamento, autoria, beneficiários, impedimentos, bloqueios e histórico de pedidos.
 - Transferegov: planos e instrumentos relacionados.
-- InvestSUS/FNS, EstruturaSUAS e SIMEC/FNDE: propostas e situações operacionais das emendas cuja rota setorial foi confirmada pela unidade orçamentária do SIOP e cujo acesso institucional foi configurado.
+- InvestSUS/FNS: recursos de saúde vinculados pelo código completo da emenda. FNAS e FNDE estão `not_connected` até confirmação de contratos oficiais adequados; consulte [Integrações](../integrations.md#viabilidade-das-fontes-setoriais-de-emendas--12112026). EstruturaSUAS e SIMEC/FNDE são IDs de snapshots legados, não fontes consultadas pelo fluxo novo.
 - Câmara, Senado e referências legais: pesquisa legislativa.
 
 Valores de fontes distintas não devem ser somados sem equivalência semântica comprovada.
