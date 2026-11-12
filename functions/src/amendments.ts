@@ -33,6 +33,18 @@ function unseal(value:any, tenant:string): MonitorConfig {
   return {...parsed,enabled:true,monitorAllYears:true};
 }
 function root(tenant:string){return db.collection('amendmentMonitors').doc(tenant);}
+async function acquireSourceRefreshLock(parent:FirebaseFirestore.DocumentReference,year:number,authorCode:string,source:string,owner:string,sourceConfigVersion:string){
+  const ref=parent.collection('refreshLocks').doc(digest([year,authorCode,source]));
+  return db.runTransaction(async tx=>{
+    const previous=(await tx.get(ref)).data();
+    if(previous?.until?.toMillis?.()>Date.now()&&previous?.owner!==owner)return null;
+    tx.set(ref,{year,authorCode,source,sourceConfigVersion,owner,until:Timestamp.fromMillis(Date.now()+570000)});
+    return ref;
+  });
+}
+async function releaseSourceRefreshLock(ref:FirebaseFirestore.DocumentReference,owner:string){
+  await db.runTransaction(async tx=>{const current=(await tx.get(ref)).data();if(current?.owner===owner)tx.update(ref,{until:Timestamp.fromMillis(0)});});
+}
 const materializedSources=new Set(['transferegov','transparencia','siop','coletivas','investsus-fns','fnas','fnde']);
 export async function materializeAmendments(tenant:string,config:MonitorConfig,sourceScope:string,sourceConfigVersion:string){
   const startedAt=Date.now();
@@ -281,8 +293,11 @@ export async function syncAmendments(tenant:string) {
     const collected:AmendmentRow[]=[],capturedPayloads:CapturedPayload[]=[];
     for (const [source,adapter] of Object.entries({transferegov,transparencia,siop,coletivas:collectiveMonitor}) as [Source,(c:MonitorConfig)=>Promise<AmendmentRow[]>][]) {
       const ref=r.collection('sources').doc(saved.monitorAllYears?`${config.year}-${source}`:source);
+      let sourceLock:FirebaseFirestore.DocumentReference|null=null;
       try {
         if(error)throw new Error(error);
+        sourceLock=await acquireSourceRefreshLock(r,config.year,config.authorCode,source,run,String(raw.version||''));
+        if(!sourceLock)throw new Error('Atualização da fonte em andamento; snapshot anterior preservado.');
         const connectorRunId=`${run}-${config.year}-${source}`;
         const captured=await captureSourcePayloads(()=>adapter(config));
         capturedPayloads.push(...captured.payloads);
@@ -322,7 +337,7 @@ export async function syncAmendments(tenant:string) {
           tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,status:'error',message,checkedAt:Timestamp.now()});
         });
         await recordLineageStep({name:'amendments.source.failed',sourceSystems:[source],transformation:'normalize-amendment-source',transformationVersion:'v1',outputRefs:[ref.path],status:'error',warnings:1});
-      }
+      } finally {if(sourceLock)await releaseSourceRefreshLock(sourceLock,run);}
     }
     const routingSnapshots=await r.collection('sources').get();
     const routingRows=routingSnapshots.docs.flatMap(doc=>{
@@ -352,7 +367,10 @@ export async function syncAmendments(tenant:string) {
         continue;
       }
       const connectorRunId=`${run}-${config.year}-${source}`;
+      let sourceLock:FirebaseFirestore.DocumentReference|null=null;
       try{
+        sourceLock=await acquireSourceRefreshLock(r,config.year,config.authorCode,source,run,String(raw.version||''));
+        if(!sourceLock)throw new Error('Atualização da fonte em andamento; snapshot anterior preservado.');
         const captured=await captureSourcePayloads(()=>collectSectorMonitor(source,targets,config));
         capturedPayloads.push(...captured.payloads);
         await persistRawPayloads(tenant,connectorRunId,captured.payloads);
@@ -388,7 +406,7 @@ export async function syncAmendments(tenant:string) {
           tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,status:'error',message,checkedAt:Timestamp.now()});
         });
         await recordLineageStep({name:'amendments.sector.failed',sourceSystems:[source,'siop'],transformation:'resolve-route-and-normalize-sector-source',transformationVersion:'v1',outputRefs:[ref.path],status:'error',warnings:1});
-      }
+      }finally{if(sourceLock)await releaseSourceRefreshLock(sourceLock,run);}
     }
     await persistFinancialFacts(tenant,canonicalizeFinancialFacts(collected),capturedPayloads);
     await recordLineageStep({name:'amendments.financial-facts.persisted',sourceSystems:[...new Set(collected.map(row=>row.source))],transformation:'canonicalize-financial-facts',transformationVersion:'v1',outputRefs:[`${r.path}/financialFacts`],recordsRead:collected.length,status:'ok'});
