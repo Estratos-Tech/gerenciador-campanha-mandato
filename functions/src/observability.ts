@@ -119,6 +119,15 @@ function baseFields(context:OperationContext){
   });
 }
 
+export function cacheObservationFields(input:{cacheHit:boolean;cacheAgeMs:number|null;staleServed:boolean;refreshReason:string;refreshKey:string;sourceStatus:string;recordsRead:number;recordsWritten:number;durationMs:number}){
+  return {cacheHit:input.cacheHit,cacheLayer:'firestore',cacheAgeMs:input.cacheAgeMs===null?null:Math.max(0,Math.floor(input.cacheAgeMs)),staleServed:input.staleServed,refreshReason:['monitor','manual','miss','stale','partial','fresh','refreshing'].includes(input.refreshReason)?input.refreshReason:'unknown',refreshKey:/^[a-f0-9]{64}$/.test(input.refreshKey)?input.refreshKey:'invalid',source:'materialized-amendments',sourceStatus:['miss','fresh','stale','partial','refreshing'].includes(input.sourceStatus)?input.sourceStatus:'unknown',recordsRead:Math.max(0,Math.floor(input.recordsRead)),recordsWritten:Math.max(0,Math.floor(input.recordsWritten)),durationMs:Math.max(0,Math.floor(input.durationMs))};
+}
+
+export function recordCacheObservation(input:Parameters<typeof cacheObservationFields>[0]){
+  const context=operationStorage.getStore();if(!context)return;
+  info('amendments.cache',{...baseFields(context),eventName:'amendments.cache',...cacheObservationFields(input)});
+}
+
 async function writeRun(context:OperationContext,data:Record<string,unknown>,merge=true){
   try{await getFirestore().collection('operationRuns').doc(context.operationId).set(compact(data),{merge});}
   catch(cause){warn('observability.persistence_failed',{...baseFields(context),eventName:'observability.persistence_failed',errorCode:errorCode(cause)});}

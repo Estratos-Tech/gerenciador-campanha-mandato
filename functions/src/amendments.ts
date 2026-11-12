@@ -18,7 +18,7 @@ import { addExplicitProgramMatches, containsTransferProgram, matchTransferProgra
 import { canonicalizeFinancialFacts, CanonicalFinancialFact } from './amendment-financial-facts';
 import {collectSectorMonitor,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
 import {SectorSource} from './amendments-core';
-import {recordLineageStep, runObservedOperation} from './observability';
+import {recordCacheObservation,recordLineageStep, runObservedOperation} from './observability';
 if (!getApps().length) initializeApp();
 const db=getFirestore(), master=defineSecret('BB_BANK_CONFIG_KEY');
 const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com', secrets:[master], timeoutSeconds:540, memory:'512MiB' as const};
@@ -35,6 +35,7 @@ function unseal(value:any, tenant:string): MonitorConfig {
 function root(tenant:string){return db.collection('amendmentMonitors').doc(tenant);}
 const materializedSources=new Set(['transferegov','transparencia','siop','coletivas','investsus-fns','fnas','fnde']);
 export async function materializeAmendments(tenant:string,config:MonitorConfig,sourceScope:string,sourceConfigVersion:string){
+  const startedAt=Date.now();
   if(!config.authorCode)return;
   const parent=root(tenant),scope=parent.collection('scopes').doc(amendmentScopeHash(config.year,config.authorCode));
   const snapshots=await parent.collection('sources').get();
@@ -69,18 +70,21 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   if(primaryComplete)for(const doc of existing.docs)if(!changed.has(doc.id)&&doc.data().active!==false)await doc.ref.update({active:false,updatedAt:now});
   const before=(await scope.get()).data();
   await scope.set({year:config.year,authorCode:config.authorCode,schemaVersion:AMENDMENT_CACHE_SCHEMA_VERSION,generatedAt:now,lastAttemptAt:now,lastSuccessAt:primaryComplete?now:before?.lastSuccessAt||null,nextScheduledRefreshAt:Timestamp.fromMillis(now.toMillis()+AMENDMENT_SOURCE_TTL_MS),cacheStatus:primaryComplete?'fresh':'partial',sourceStatuses,sourceConfigVersion,contentHash:digest(merged.map(row=>[row.amendment,digest(row)]))});
+  recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'monitor',refreshKey:scope.id,sourceStatus:primaryComplete?'fresh':'partial',recordsRead:allRows.length,recordsWritten:merged.filter(row=>previous.get(row.amendment)?.contentHash!==digest(row)).length,durationMs:Date.now()-startedAt});
 }
 async function readMaterializedAmendments(tenant:string,config:MonitorConfig,page:number,onlyPaid:boolean,refreshLockUntil?:number){
+  const startedAt=Date.now();
   if(!config.authorCode)throw new Error('Código oficial do autor ainda não confirmado para esta busca.');
   const scope=root(tenant).collection('scopes').doc(amendmentScopeHash(config.year,config.authorCode));
   const metadata=(await scope.get()).data();
   const stamp=(value:any)=>value?.toMillis?.()??null;
   const freshness=cacheFreshness(metadata?{schemaVersion:metadata.schemaVersion,generatedAt:stamp(metadata.generatedAt),lastAttemptAt:stamp(metadata.lastAttemptAt),lastSuccessAt:stamp(metadata.lastSuccessAt),sourceStatuses:metadata.sourceStatuses,refreshLockUntil,contentHash:metadata.contentHash}:null);
-  if(!metadata)return {rows:[] as Unified[],page,total:0,hasMore:false,sources:[],conflictCount:0,conflicts:[],...freshness,partial:true,message:'Nenhuma coleta materializada para este exercício. Use Atualizar para iniciar a consulta.'};
+  if(!metadata){recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'miss',refreshKey:scope.id,sourceStatus:'miss',recordsRead:0,recordsWritten:0,durationMs:Date.now()-startedAt});return {rows:[] as Unified[],page,total:0,hasMore:false,sources:[],conflictCount:0,conflicts:[],...freshness,partial:true,message:'Nenhuma coleta materializada para este exercício. Use Atualizar para iniciar a consulta.'};}
   const documents=await scope.collection('amendments').get();
   const rows=documents.docs.filter(doc=>doc.data().active!==false).map(doc=>doc.data().row as Unified);
   const ordered=paidAmendments(rows,row=>row.paymentStatus==='Pagamento registrado',onlyPaid);
   const conflicts=ordered.flatMap(row=>row.conflicts||[]);
+  recordCacheObservation({cacheHit:true,cacheAgeMs:freshness.cacheAgeMs,staleServed:freshness.stale,refreshReason:freshness.cacheStatus,refreshKey:scope.id,sourceStatus:freshness.cacheStatus,recordsRead:documents.size,recordsWritten:0,durationMs:Date.now()-startedAt});
   return {rows:ordered.slice((page-1)*20,page*20),page,total:ordered.length,hasMore:page*20<ordered.length,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>({source,status,message:status==='not_connected'?'Fonte sem contrato de API de emendas confirmado.':status==='ok'?'Última coleta concluída.':'Último snapshot preservado; fonte não atualizada.'})),conflictCount:conflicts.length,conflicts,...freshness,partial:freshness.partial||freshness.cacheStatus==='miss'};
 }
 function payloadSource(url:string){const parsed=new URL(url),host=parsed.hostname;return host.includes('investsus')?'investsus-fns':host.includes('estruturasuas')||host.includes('mds.gov.br')?'estruturasuas':host.includes('simec')||host.includes('fnde.gov.br')?'simec-fnde':parsed.pathname.startsWith('/parcerias/')?'parcerias':host.includes('obrasgov')?'obrasgov':host.includes('transferegov')?'transferegov':host.includes('transparencia')?'transparencia':host.includes('siop')?'siop':host;}
