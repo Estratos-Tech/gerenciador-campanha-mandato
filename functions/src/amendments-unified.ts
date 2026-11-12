@@ -1,7 +1,8 @@
+import {isPaymentDocument, loadPaymentDates, paidAmendments, PaymentDates, PaymentDateCache} from './amendment-payments';
 import {portalDocuments} from './amendment-documents';
 import { reallocationHistory, Reallocation, BudgetSituation } from './amendment-reallocation';
 import { createHash } from 'node:crypto';
-import { AmendmentRow, MonitorConfig, Source, SectorSource, json, money, portalAuthorName, portalBelongs, normalize, siop, transferPages, transferegov, captureSourcePayloads } from './amendments-core';
+import { AmendmentRow, MonitorConfig, SectorSource, json, money, portalAuthorName, portalBelongs, normalize, siop, transferPages, transferegov, captureSourcePayloads } from './amendments-core';
 import { loaAuthors, budgetYears } from './budget-catalog';
 import {reconcileAmendment, ReconciliationConflict} from './amendment-reconciliation';
 import {canonicalizeFinancialFacts} from './amendment-financial-facts';
@@ -11,7 +12,7 @@ import {obrasgovForFacts} from './amendments-obrasgov';
 import {sectorForAmendment} from './amendments-sector';
 export type Evidence = AmendmentRow & { paid?:number|null; remainsPaid?:number|null; committed?:number|null; settled?:number|null };
 export type EssentialFields={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];liquidations:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
-export type Unified = {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;essential:EssentialFields;conflicts:ReconciliationConflict[]};
+export type Unified = Partial<PaymentDates> & {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;essential:EssentialFields;conflicts:ReconciliationConflict[]};
 export function mergeAmendments(rows:Evidence[],year:number,clientAuthorCode=''):Unified[]{
  const map=new Map<string,Evidence[]>();
  for(const row of rows){
@@ -85,7 +86,7 @@ async function portalRows(c:MonitorConfig,all:boolean):Promise<Evidence[]>{
  }
  throw new Error('Consulta muito ampla no Portal. Escolha um parlamentar.');
 }
-export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number){
+export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,onlyPaid=false,dateCache?:PaymentDateCache){
  const adapters:Record<'transferegov'|'transparencia'|'siop',()=>Promise<Evidence[]>>={
   transferegov:async()=>{
    const plans=all?await yearPlans(c.year):await transferPages('planos-acao-especiais',{ano_emenda_parlamentar_plano_acao:String(c.year),...(c.authorCode?{codigo_parlamentar_emenda_plano_acao:c.authorCode}:{nome_parlamentar_emenda_plano_acao:c.name})});
@@ -110,8 +111,13 @@ export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number){
   }
  }
 
+ const dates=await loadPaymentDates(merged.filter(r=>c.portalKey&&new RegExp(`^${c.year}${c.authorCode}\\d{4}$`).test(r.amendment)).map(r=>r.amendment),code=>portalDocuments(c,code),dateCache);
+ for(const row of merged)Object.assign(row,dates.get(row.amendment)||{lastPaymentDate:null,paymentDates:[],paymentDocumentCount:0,paymentDateStatus:'unavailable',paymentDateMessage:'O Portal não retornou documentos desta emenda.'});
+ const ordered=paidAmendments(merged,r=>r.paymentStatus==='Pagamento registrado'||(r.paymentDocumentCount||0)>0,onlyPaid);
+ const dateFailures=merged.filter(r=>r.paymentDateStatus==='unavailable'&&r.rows.some(x=>x.source==='transparencia'));
+ if(dateFailures.length)sources.push({source:'datas-pagamentos',status:'pending',message:`Data de pagamento incompleta em ${dateFailures.length} emenda(s). As datas disponíveis vêm dos documentos do Portal da Transparência.`,rows:[]});
  const conflicts=merged.flatMap(row=>row.conflicts);
- return {rows:merged.slice((page-1)*20,page*20),page,total:merged.length,hasMore:page*20<merged.length,sources:sources.map(({rows,...s})=>s),partial:sources.some(s=>s.status!=='ok'),conflictCount:conflicts.length,conflicts};
+ return {rows:ordered.slice((page-1)*20,page*20),page,total:ordered.length,hasMore:page*20<ordered.length,sources:sources.map(({rows,...s})=>s),partial:sources.some(s=>s.status!=='ok'),conflictCount:conflicts.length,conflicts};
 }
 export async function unifiedDetails(c:MonitorConfig,code:string){
  const captured=await captureSourcePayloads(async()=>{
@@ -123,7 +129,7 @@ export async function unifiedDetails(c:MonitorConfig,code:string){
     for(const p of plans)rows.push(...await transferegov(c,String(p.id_plano_acao)));
    }else if(source==='transparencia'){
     rows.push(...(await portalRows(c,false)).filter(r=>r.amendment===code));
-    for(const d of await portalDocuments(c,code))rows.push({id:`doc-${d.id}-${d.codigoDocumento}`,source,amendment:code,year:c.year,documentCode:d.codigoDocumento,beneficiary:'',status:String(d.fase||''),date:String(d.data||''),amount:null,payment:normalize(d.fase)==='pagamento',detail:`Documento ${d.codigoDocumento}; espécie ${d.especieTipo||''}. Não confirma crédito em conta.`});
+    for(const d of await portalDocuments(c,code))rows.push({id:`doc-${d.id}-${d.codigoDocumento}`,source,amendment:code,year:c.year,documentCode:d.codigoDocumento,beneficiary:'',status:String(d.fase||''),date:String(d.data||''),amount:null,payment:isPaymentDocument(d),detail:`Documento ${d.codigoDocumento}; espécie ${d.especieTipo||''}. Não confirma crédito em conta.`});
    }else if(source==='siop')rows=(await siop({...c,authorCode:code.slice(4,8)})).filter(r=>r.amendment===code);
    else rows=await parceriasForAmendment(code);
    return {source,status:'ok',message:'Consulta concluída',rows};

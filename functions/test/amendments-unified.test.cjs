@@ -29,10 +29,11 @@ test('Portal catalog spelling differences preserve exact year and author isolati
 test('UI-scoped author retrieves Portal payment despite catalog title and accents',async()=>{
  const old=global.fetch;let queried=false;
  global.fetch=async url=>{const u=new URL(url);if(u.hostname==='api.portaldatransparencia.gov.br'){
+   if(u.pathname.includes('/emendas/documentos/'))return new Response(JSON.stringify(u.searchParams.get('pagina')==='1'?[{codigoDocumento:'170001000012025OB000001',fase:'Pagamento',data:'03/11/2026',especieTipo:'Original'}]:[]));
    queried=true;assert.equal(u.searchParams.get('nomeAutor'),'FERNANDO MAXIMO');
    return new Response(JSON.stringify(u.searchParams.get('pagina')==='1'?[
      {codigoEmenda:'202543600004',nomeAutor:'FERNANDO MAXIMO',valorPago:'1.386.000,00',valorRestoPago:'0,00'},
      {codigoEmenda:'202599990004',nomeAutor:'FERNANDO MAXIMO',valorPago:'9.000.000,00'}]:[]));
  }return new Response(JSON.stringify({data:[],total_pages:1}));};
- try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',authorCode:'4360',year:2025,portalKey:'test',enabled:false},false,1);assert.equal(queried,true);assert.equal(r.total,1);assert.equal(r.rows[0].paid,1386000);assert.equal(r.rows[0].paymentStatus,'Pagamento registrado');}finally{global.fetch=old;}
+ try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',authorCode:'4360',year:2025,portalKey:'test',enabled:false},false,1);assert.equal(queried,true);assert.equal(r.total,1);assert.equal(r.rows[0].paid,1386000);assert.equal(r.rows[0].lastPaymentDate,'2026-11-03');assert.equal(r.rows[0].paymentStatus,'Pagamento registrado');}finally{global.fetch=old;}
 });

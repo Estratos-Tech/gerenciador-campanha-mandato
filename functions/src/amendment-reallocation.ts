@@ -20,7 +20,7 @@ export function confirmedReallocations(data:any,year:number,author:string):Map<s
  }
  return result;
 }
-export type BudgetSituation={title:string;description:string};
+export type BudgetSituation={title:string;description:string;committed?:number;budgetAmount?:number};
 export function budgetSituations(data:any,year:number,author:string):Map<string,BudgetSituation>{
  const result=new Map<string,BudgetSituation>();
  if(!Array.isArray(data?.itens))throw new Error('Situação orçamentária indisponível.');
@@ -35,7 +35,7 @@ export function budgetSituations(data:any,year:number,author:string):Map<string,
   else if(typeof v.dotacao==='number'&&v.dotacao>0&&v.beneficiario===0&&v.empenhado===0)reason={title:'Sem beneficiário indicado no SIOP',description:'Há dotação, mas o valor indicado a beneficiários e o empenhado estão zerados no SIOP.'};
   else if(typeof v.dotacao==='number'&&v.dotacao>0&&typeof v.beneficiario==='number'&&v.beneficiario>0&&v.empenhado===0)reason={title:'Sem empenho registrado no SIOP',description:'Há dotação e indicação a beneficiários, mas o SIOP informa valor empenhado zero.'};
   else if(typeof v.empenhado==='number'&&v.empenhado>0)reason={title:'Empenho registrado; pagamento não confirmado',description:`O SIOP registra ${money(v.empenhado)} empenhados. Empenho é um compromisso orçamentário; a fonte não explica a ausência de informação de pagamento.`};
-  if(reason)result.set(String(year)+code,reason);
+  if(reason)result.set(String(year)+code,{...reason,committed:typeof v.empenhado==='number'?v.empenhado:undefined,budgetAmount:typeof v.dotacao==='number'?v.dotacao:undefined});
  }
  return result;
 }

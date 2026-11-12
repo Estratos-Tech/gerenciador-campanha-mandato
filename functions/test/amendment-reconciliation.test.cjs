@@ -36,3 +36,9 @@ test('não apresenta valor indicado como se fosse valor pago',()=>{
   const result=reconcileAmendment([row('transferegov',{amount:900,paid:null})],2026,'202643600012','4360');
   assert.equal(result.essential.totalPaid,null);
 });
+test('total pago inclui restos pagos sem confundir zero no exercício com ausência de pagamento',()=>{
+ const result=reconcileAmendment([row('transparencia',{rp:'RP6',paid:0,remainsPaid:200000})],2026,'202643600012','4360');
+ assert.equal(result.essential.totalPaid,200000);assert.equal(result.essential.clientAttributedPaid,200000);
+ const incomplete=reconcileAmendment([row('transparencia',{rp:'RP6',paid:100,remainsPaid:null})],2026,'202643600012','4360');
+ assert.equal(incomplete.essential.totalPaid,null);
+});

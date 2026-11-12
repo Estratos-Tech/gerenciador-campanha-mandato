@@ -210,3 +210,79 @@ html[data-system-mode="mandate"] body{background-image:none}
 .proposal-candidates{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:12px}.proposal-candidate{display:flex;align-items:center;gap:12px;padding:12px;text-align:left;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--foreground);transition:border-color .15s,background .15s,transform .15s;min-width:0}.proposal-candidate:hover:not(:disabled){border-color:var(--primary);transform:translateY(-2px)}.proposal-candidate[aria-pressed=true]{background:var(--muted);border:2px solid var(--primary);padding:11px}.proposal-candidate strong{font-size:15px;line-height:1.35;overflow-wrap:anywhere}.proposal-candidate small{display:block;font-size:12px;margin-top:5px;color:var(--muted-foreground)}.proposal-candidate:disabled{opacity:.55}.proposal-check{display:grid;place-items:center;flex-shrink:0;width:26px;height:26px;border:1px solid var(--border);border-radius:50%;font-size:20px;color:var(--primary)}.proposal-candidate[aria-pressed=true] .proposal-check{color:var(--primary-foreground);background:var(--primary);border-color:var(--primary);font-size:14px}
 .proposal-explorer button:focus-visible{outline:3px solid var(--primary);outline-offset:3px}.proposal-empty{padding:20px;border:1px dashed var(--border);border-radius:14px;background:var(--muted)}
 @media(max-width:640px){.proposal-panel{padding:18px;gap:16px}.proposal-intro{align-items:flex-start}.proposal-edition{display:none}.proposal-step{gap:10px}.proposal-step h2{font-size:19px}.proposal-explorer .mandate-state-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.proposal-candidates{grid-template-columns:1fr}.proposal-explorer .mandate-state-picker>button{padding:10px;gap:8px}.proposal-explorer .mandate-state-shape{width:40px}}
+
+/* Shared Mandato Prime dark palette for login and signed-in screens. */
+html.dark,
+html.dark[data-system-mode="mandate"],
+html.dark .mandate-shell,
+.prime-login {
+  --background: #070b16;
+  --foreground: #f3f6ff;
+  --card: #0d172b;
+  --card-foreground: #f3f6ff;
+  --popover: #0d172b;
+  --popover-foreground: #f3f6ff;
+  --primary: #a6c5ff;
+  --primary-foreground: #09162e;
+  --muted: #15233d;
+  --muted-foreground: #aebbd3;
+  --secondary: #15233d;
+  --secondary-foreground: #e4eeff;
+  --accent: #1e355b;
+  --accent-foreground: #e4eeff;
+  --border: #253451;
+  --input: #3b5074;
+  --ring: #a6c5ff;
+  --sidebar: #0a1224;
+  --sidebar-foreground: #f3f6ff;
+  --sidebar-border: #253451;
+  --sidebar-primary: #a6c5ff;
+  --sidebar-primary-foreground: #09162e;
+  --sidebar-accent: #15233d;
+  --sidebar-accent-foreground: #e4eeff;
+  --sidebar-ring: #a6c5ff;
+  --chart-1: #a6c5ff;
+}
+html.dark .eyebrow { color: var(--primary); }
+html.dark .campaign-glow::after { background: #79a2ff; }
+html.dark .mandate-shell .result-hero {
+  background: radial-gradient(ellipse at 92% 0%, #21375f, transparent 72%), linear-gradient(145deg, #121e36, #0a1121);
+  border: 1px solid var(--border);
+}
+html.dark .mandate-shell .result-metrics article { border-top-color: #6b92d9; }
+
+.prime-login {
+  color-scheme: dark;
+  font-family: Manrope, system-ui, sans-serif;
+  color: var(--foreground);
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 37%, #1a3472 0%, #101d3c 31%, transparent 69%), var(--background);
+}
+.prime-login::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: linear-gradient(#729afa25 1px, transparent 1px), linear-gradient(90deg, #729afa25 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(ellipse at 50% 44%, #000, transparent 74%);
+}
+.prime-login-card {
+  background: radial-gradient(ellipse at 94% 0%, #21375f, transparent 54%), linear-gradient(145deg, #121e36, #0a1121 79%);
+  border-color: #547ab380;
+  box-shadow: 0 26px 86px #030713a8, inset 0 1px #a6c5ff2e;
+}
+.prime-login-brand { color: var(--foreground); font-weight: 800; letter-spacing: .12em; }
+.prime-login-brand strong, .prime-login-kicker, .prime-login-footer a { color: var(--primary); }
+.prime-login-kicker { font-size: .66rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+.prime-login-footer a:hover { color: var(--foreground); }
+.prime-login-card input {
+  background-color: #0a1427;
+  color: var(--foreground);
+  border-color: var(--input);
+}
+.prime-login-submit {
+  background: linear-gradient(135deg, #eff6ff, #a4c5ff);
+  color: #09162e;
+}
+.prime-login-submit:hover { background: #dfebff; }

@@ -3,7 +3,6 @@
 ## Visão geral
 
 - [Início](README.md)
-- [Roteiro de pitch](pitch-roteiro.md)
 
 ## Fundamentos
 
@@ -40,6 +39,7 @@
 ## Operação
 
 - [Operação do sistema](operations.md)
+- [CI/CD — homologação e produção](ci-cd.md)
 - [Testes](testing.md)
 
 ## Governança

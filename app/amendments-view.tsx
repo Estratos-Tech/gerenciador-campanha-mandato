@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
 import { AmendmentDocumentView } from './amendment-document-view';
 import { AmendmentDossierView, Dossier } from './amendment-dossier-view';
+import {formatPaymentDate} from '@/lib/amendment-payment-date';
 import { CollectiveAmendmentsView } from './amendments-collective-view';
 import { AmendmentVotesPanel } from './amendment-votes-panel';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,7 @@ import {AmendmentConflictsPanel, AmendmentConflict} from './amendment-conflicts-
 import {ProgramNotification,TransferProgram,TransferProgramsView} from './transfer-programs-view';
 type Row={id:string;source:string;amendment:string;beneficiary:string;status:string;date:string;amount:number|null;detail:string;payment:boolean;year?:number;rp?:string;budgetUnit?:string;actionCode?:string;documentCode?:string};
 type Essential={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];liquidations:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
-type Unified={id:string;amendment:string;rows:Row[];paymentStatus:string;budgetSituation?:{title:string;description:string};reallocations?:{requestId:string;date:string;destinations:string[]}[];paid:number|null;committed:number|null;settled:number|null;essential:Essential;conflicts:AmendmentConflict[]};
+type Unified={lastPaymentDate?:string|null;paymentDates?:string[];paymentDateStatus?:string;paymentDateMessage?:string;paymentDateCheckedAt?:string;id:string;amendment:string;rows:Row[];paymentStatus:string;budgetSituation?:{title:string;description:string};reallocations?:{requestId:string;date:string;destinations:string[]}[];paid:number|null;committed:number|null;settled:number|null;essential:Essential;conflicts:AmendmentConflict[]};
 type FinancialFact={factId:string;key:string;year:number;managementUnit:string;management:string;documentType:string;documentNumber:string;documentCode:string;phase:'COMMITMENT'|'LIQUIDATION'|'PAYMENT'|'OTHER';sources:string[];sourceRecords:{source:string;sourceRecordId:string;amount:number|null}[];amount:number|null;amountConflict:boolean};
 type Coverage={source:string;status:string;message:string};
 type SearchResult={rows:Unified[];page:number;hasMore:boolean;total:number;partial:boolean;sources:Coverage[];conflictCount:number;conflicts:AmendmentConflict[]};
@@ -84,7 +85,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
   const programPeriod=useRef({start:'',end:''});
   const programMonitorSuccess=useRef('');
   const [programs,setPrograms]=useState<TransferProgram[]>([]);
-  const [filter,setFilter]=useState({name:defaultName,year:new Date().getFullYear(),authorCode:defaultAuthorCode,all:false,source:'transferegov',page:1});
+  const [filter,setFilter]=useState({name:defaultName,year:new Date().getFullYear(),authorCode:defaultAuthorCode,all:false,source:'transferegov',page:1,onlyPaid:false});
   const activeFilter=useRef('');activeFilter.current=JSON.stringify({...filter,page:0});
   const [results,setResults]=useState<SearchResult|null>(null);
   const [consultedAt,setConsultedAt]=useState('');
@@ -129,7 +130,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
     detailsRequest.current++;
     const requestedFilter=activeFilter.current;
     setBusy('search');setError('');setResults(null);setDetails(null);
-    try {const r=await httpsCallable<unknown,SearchResult>(functions,'createPerson',{timeout:540000})({tenantId,action:'amendments',amendmentsAction:'unifiedSearch',clientRequestId:crypto.randomUUID(),filter:{year,page}});if(activeFilter.current===requestedFilter){setResults(r.data);setConsultedAt(new Date().toLocaleString('pt-BR'));setFilter(f=>({...f,page}));}}
+    try {const r=await httpsCallable<unknown,SearchResult>(functions,'createPerson',{timeout:540000})({tenantId,action:'amendments',amendmentsAction:'unifiedSearch',clientRequestId:crypto.randomUUID(),filter:{year,page,onlyPaid:filter.onlyPaid}});if(activeFilter.current===requestedFilter){setResults(r.data);setConsultedAt(new Date().toLocaleString('pt-BR'));setFilter(f=>({...f,page}));}}
     catch(e){setError(e instanceof Error?e.message:'Falha na pesquisa.');}finally{setBusy('');}
   }
   useEffect(()=>{let active=true;setBusy('state');setError('');void (async()=>{
@@ -149,7 +150,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
     if(failure?.status==='rejected')setError(failure.reason instanceof Error?failure.reason.message:'Não foi possível carregar todos os dados de emendas.');
     setBusy('');
   })();return()=>{active=false;};},[tenantId]);
-  useEffect(()=>{if(context&&context.years.includes(filter.year))void search();},[context,filter.year]);
+  useEffect(()=>{if(context&&context.years.includes(filter.year))void search();},[context,filter.year,filter.onlyPaid]);
   useEffect(()=>{let active=true,loading=false;const timer=setInterval(async()=>{if(document.hidden||loading)return;loading=true;try{const r=await httpsCallable<unknown,State>(functions,'createPerson')({tenantId,action:'amendments',amendmentsAction:'state',clientRequestId:crypto.randomUUID()});if(active){const previous=programMonitorSuccess.current,next=r.data.programMonitor?.successAt||'';programMonitorSuccess.current=next||previous;setState(r.data);if(previous&&next&&previous!==next)void refreshProgramAlerts(programPeriod.current.start,programPeriod.current.end,true);}}catch{}finally{loading=false;}},60000);return()=>{active=false;clearInterval(timer);};},[tenantId]);
 
   useEffect(()=>{detailsRequest.current++;setResults(null);setDetails(null);setVoteSelection(null);},[filter.name,filter.year,filter.authorCode,filter.all,filter.source]);
@@ -164,6 +165,8 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
       {context&&<details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Ver mandatos e anos disponíveis</summary><p className="mt-2 text-sm">{context.terms.map(t=>`${t.id}ª legislatura: ${t.start.split('-').reverse().join('/')} a ${t.end.split('-').reverse().join('/')}`).join(' · ')}</p><a href={context.sourceUrl} className="text-xs underline" target="_blank" rel="noreferrer">Conferir histórico oficial</a></details>}
       <div className="grid gap-4 sm:grid-cols-2 max-w-2xl"><label className="block">Ano do mandato<select className="block w-full rounded border bg-background p-2" disabled={!context?.years.length||!!busy} value={context?.years.includes(filter.year)?filter.year:''} onChange={e=>setFilter({...filter,year:Number(e.target.value),page:1})}><option value="" disabled>Selecione um ano disponível</option>{context?.years.map(y=><option key={y} value={y}>{y}</option>)}</select></label>
       <label className="block">Tipo de emenda<select className="block w-full rounded border bg-background p-2" disabled={!!busy} value={amendmentType} onChange={e=>setAmendmentType(e.target.value)}><option value="all">Todas</option><option value="RP3">Comissão — RP3</option><option value="RP5">Relator — RP5</option><option value="RP6">Individuais — RP6</option><option value="RP7">Bancada — RP7</option><option value="RP8">Comissão mista permanente — RP8</option></select></label></div>
+      <label className="block max-w-sm text-sm font-medium">Pagamentos<select className="mt-1 block w-full rounded border bg-background p-2" value={filter.onlyPaid?'paid':'all'} onChange={e=>setFilter(f=>({...f,onlyPaid:e.target.value==='paid',page:1}))}><option value="all">Todas as emendas</option><option value="paid">Somente com pagamentos registrados</option></select></label>
+      <p className="text-xs text-muted-foreground">Pagamentos mais recentes primeiro. A data é a do documento oficial de pagamento mais recente; estornos e cancelamentos não contam como novos pagamentos.</p>
       {context&&!context.years.length&&<p>Nenhum exercício publicado da LOA coincide com o histórico parlamentar disponível.</p>}
       <Button disabled={!!busy||!context?.years.includes(filter.year)} onClick={()=>{void search();setRefreshVersion(v=>v+1);}}>{busy==='search'&&<LoaderCircle className="animate-spin"/>}{busy==='search'?'Consultando…':'Atualizar emendas'}</Button>
       <Accordion>
@@ -183,7 +186,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
         <ListPagination page={results.page} pageSize={20} total={results.total} label="emendas individuais" disabled={!!busy} onPageChange={page=>void search(page)}/>
       </>}
       </section>}
-      {context?.years.includes(filter.year)&&<CollectiveAmendmentsView key={`${tenantId}:${filter.year}`} tenantId={tenantId} year={filter.year} name={context.name} type={amendmentType} refreshVersion={refreshVersion} onConflicts={setCollectiveConflicts}/>}
+      {context?.years.includes(filter.year)&&<CollectiveAmendmentsView key={`${tenantId}:${filter.year}`} tenantId={tenantId} year={filter.year} name={context.name} type={amendmentType} onlyPaid={filter.onlyPaid} refreshVersion={refreshVersion} onConflicts={setCollectiveConflicts}/>}
       </AccordionContent>
       </AccordionItem>
       </Accordion>
@@ -202,7 +205,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
       <div className="grid gap-3 md:grid-cols-3">{[{title:'Empenhado',value:details.row.committed,note:'Valor comprometido no orçamento.'},{title:'Liquidado',value:details.row.settled,note:'Despesa verificada para pagamento.'},{title:`Pago em ${filter.year}`,value:details.row.paid,note:'Valor de pagamento registrado no exercício.'}].map(v=><div key={v.title} className="rounded-xl bg-muted/50 p-4"><p className="text-sm">{v.title}</p><p className="my-1 text-xl font-bold">{currency(v.value)}</p><p className="text-xs text-muted-foreground">{v.note}</p></div>)}</div>
       {!!details.financialFacts.length&&<section className="rounded-xl border p-4 space-y-3"><div><h3 className="font-bold">Documentos financeiros reconciliados</h3><p className="text-sm text-muted-foreground">Cada documento aparece uma única vez pela chave exercício + UG + gestão + tipo + número. As fontes de evidência permanecem identificadas.</p></div>{details.financialFacts.map(f=><div key={f.factId} className="border-t pt-3 text-sm"><p className="font-semibold">{f.phase==='COMMITMENT'?'Empenho':f.phase==='LIQUIDATION'?'Liquidação':f.phase==='PAYMENT'?'Pagamento':'Documento'} · {f.documentCode}</p><p>UG {f.managementUnit} · Gestão {f.management} · Exercício {f.year}</p><p className="text-muted-foreground">Fontes: {f.sources.map(s=>labels[s]||s).join(' · ')}</p>{f.amountConflict?<p className="text-amber-700">As fontes publicaram valores diferentes; nenhum total foi escolhido automaticamente.</p>:f.amount!==null&&<p>Valor do documento: {currency(f.amount)}</p>}<details className="mt-2"><summary className="cursor-pointer underline">Ver registros de origem</summary>{f.sourceRecords.map(r=><p key={`${r.source}:${r.sourceRecordId}`} className="break-all text-xs">{labels[r.source]||r.source} · {r.sourceRecordId} · {currency(r.amount)}</p>)}</details></div>)}</section>}
       <p className="text-xs text-muted-foreground">Valores do Portal da Transparência obtidos na pesquisa. São etapas da execução da mesma emenda: não devem ser somados. “Não informado” indica falta de um valor consolidado confirmado, não valor zero. Restos a pagar aparecem nos registros abaixo.</p>
-      {busy==='details'?<DetailSkeleton/>:<DetailSources details={details} tenantId={tenantId}/>}
+      {busy==='details'?<DetailSkeleton/>:<><div className="rounded-xl border p-4"><h3 className="font-bold">Datas dos pagamentos oficiais</h3><p className="mt-1">Último pagamento: <strong>{formatPaymentDate(details.row.lastPaymentDate)}</strong></p><p className="mt-1 text-sm">{details.row.paymentDates?.length?details.row.paymentDates.map(formatPaymentDate).join(' · '):'Nenhuma data de pagamento confirmada nesta consulta.'}</p><p className="mt-2 text-xs text-muted-foreground">{details.row.paymentDateMessage||'Documentos de pagamento do Portal da Transparência. Não inclui datas de empenho, liquidação, consulta ou estorno.'}</p></div><DetailSources details={details} tenantId={tenantId}/></>}
       <Button variant="outline" onClick={()=>setVoteSelection({amendment:details.row.amendment,year:filter.year})}>Consultar vínculo com votações</Button>
       {voteSelection&&<AmendmentVotesPanel tenantId={tenantId} {...voteSelection} onClose={()=>setVoteSelection(null)}/>}
       </>}

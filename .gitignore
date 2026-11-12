@@ -39,6 +39,8 @@ yarn-error.log*
 **/*.key
 
 # deployment and generated files
+/firebase.ci.json
+gha-creds-*.json
 .vercel
 next-env.d.ts
 /dist/
@@ -60,6 +62,8 @@ next-env.d.ts
 
 # Material local de integração BB
 /.bb-sandbox/
+
+/firebase-landing-dist/
 
 # Devenv
 .devenv*

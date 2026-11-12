@@ -21,7 +21,6 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 
 | Assunto | Documento canônico |
 | --- | --- |
-| Apresentação comercial e dores solucionadas | [Roteiro de pitch](pitch-roteiro.md) |
 | Visão dos componentes e fluxos | [Arquitetura](architecture.md) |
 | Entidades, coleções e vocabulário | [Modelo de domínio](domain-model.md) |
 | Fontes, persistência, transformações e consumidores | [Mapa de fontes e linhagem de dados](data-lineage.md) |

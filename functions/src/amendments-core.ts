@@ -1,3 +1,4 @@
+import {isPaymentDocument} from './amendment-payments';
 // Read-only government adapters. Never treat an issued bank order as a credited deposit.
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {createHash} from 'node:crypto';
@@ -6,7 +7,7 @@ export type SectorSource='investsus-fns'|'estruturasuas'|'simec-fnde';
 export type SectorAccess={token:string;endpoint:string;authMode:'bearer'|'api-key';headerName:string};
 export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas' | 'parcerias' | 'obrasgov' | SectorSource;
 export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; sectorAccess?:Partial<Record<SectorSource,SectorAccess>>; enabled: boolean; monitorAllYears?: boolean };
-export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number };
+export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number; budgetAmount?:number|null; beneficiaryAmount?:number|null; committed?:number|null; paid?:number|null; remainsPaid?:number|null; coverageStatus?:'partial'; coverageMessage?:string; attributionType?:string };
 type Obj = Record<string, any>;
 export type CapturedPayload={url:string;payload:string;payloadHash:string};
 const rawCapture=new AsyncLocalStorage<CapturedPayload[]>();
@@ -28,7 +29,16 @@ export function money(v: unknown): number | null {
   const n = typeof v === 'number' ? v : Number(String(v).includes(',') ? String(v).replace(/\./g, '').replace(',', '.') : v);
   return Number.isFinite(n) ? n : null;
 }
+// Keep this instance below the Portal's published daytime request ceiling.
+// A shared per-client date cache additionally avoids repeating large scans.
+const portalSlots=new Map<string,number>();
+const blockedPortalKeys=new Map<string,number>();
 export async function json(url: string, init: RequestInit = {}): Promise<any> {
+  const parsedUrl=new URL(url),isPortal=parsedUrl.hostname==='api.portaldatransparencia.gov.br';
+  if(isPortal){
+    const key=new Headers(init.headers).get('chave-api-dados');
+    if(key){if((blockedPortalKeys.get(key)||0)>Date.now())throw new Error('Portal da Transparência: chave bloqueada por limite de consultas. Siga o e-mail de desbloqueio do Portal.');const now=Date.now(),slot=Math.max(now,portalSlots.get(key)||0);portalSlots.set(key,slot+1000);if(slot>now)await new Promise(resolve=>setTimeout(resolve,slot-now));}
+  }
   const method=String(init.method||'GET').toUpperCase(),attempts=method==='GET'?2:1;
   for(let attempt=1;attempt<=attempts;attempt++){
     let response:Response;
@@ -40,7 +50,15 @@ export async function json(url: string, init: RequestInit = {}): Promise<any> {
       throw new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
     }
     try {
-      const payload=await response.json();
+      let payload:any;
+      if(isPortal&&response.headers?.get('content-type')?.includes('text/plain')){
+        const body=await response.text();
+        if(/bloqueado/i.test(body)&&/limite de acesso/i.test(body)){
+          const key=new Headers(init.headers).get('chave-api-dados');if(key)blockedPortalKeys.set(key,Date.now()+300000);
+          throw new Error('Portal da Transparência: chave bloqueada por limite de consultas. Siga o e-mail de desbloqueio do Portal.');
+        }
+        payload=JSON.parse(body);
+      }else payload=await response.json();
       const captures=rawCapture.getStore();
       if(captures){const raw=JSON.stringify(payload);captures.push({url,payload:raw,payloadHash:createHash('sha256').update(raw).digest('hex')});}
       return payload;
@@ -97,10 +115,10 @@ export async function transparencia(config: MonitorConfig): Promise<AmendmentRow
     if (!portalBelongs(config,a)) continue;
     rows.push({ id: `emenda-${a.codigoEmenda}`, source: 'transparencia', amendment: String(a.codigoEmenda), beneficiary: String(a.localidadeDoGasto || ''), status: String(a.tipoEmenda || 'Emenda'), date: '', amount: money(a.valorPago), payment: false, detail: `Empenhado: ${a.valorEmpenhado}; liquidado: ${a.valorLiquidado}; pago no exercício: ${a.valorPago}; restos pagos: ${a.valorRestoPago}. Valores consolidados, não somar com documentos.` });
     for (const d of await pages(`emendas/documentos/${encodeURIComponent(a.codigoEmenda)}`, {})) {
-      rows.push({ id: `doc-${a.codigoEmenda}-${d.id}-${d.codigoDocumento}`, source: 'transparencia', amendment: String(a.codigoEmenda), beneficiary: String(a.localidadeDoGasto || ''), status: String(d.fase || ''), date: String(d.data || ''), amount: null, payment: normalize(d.fase) === 'pagamento', detail: `Documento ${d.codigoDocumento}; espécie ${d.especieTipo || ''}. Registro oficial; não é consulta ao saldo bancário.` });
+      rows.push({ id: `doc-${a.codigoEmenda}-${d.codigoDocumento}-${normalize(d.fase)}-${normalize(d.data)}-${normalize(d.especieTipo)}`, source: 'transparencia', amendment: String(a.codigoEmenda), documentCode:String(d.codigoDocumento),beneficiary: String(a.localidadeDoGasto || ''), status: String(d.fase || ''), date: String(d.data || ''), amount: null, payment: isPaymentDocument(d), detail: `Documento ${d.codigoDocumento}; espécie ${d.especieTipo || ''}. Registro oficial; não é consulta ao saldo bancário.` });
     }
   }
-  return rows;
+  return [...new Map(rows.map(row=>[row.id,row])).values()];
 }
 export function siopCredentials(values: Record<string, unknown>, old: Partial<MonitorConfig>): Partial<MonitorConfig> {
   if (values.clear_siopLogin === true) return {siopCpf:'',siopPassword:''};
@@ -152,14 +170,18 @@ export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
     const amendment = /^\d{8}$/.test(sourceCode) ? `${config.year}${sourceCode}` : sourceCode;
     if (String(item.classificacao?.exercicio) !== String(config.year) || String(item.classificacao?.autor) !== config.authorCode || !new RegExp(`^${config.year}${config.authorCode}\\d{4}$`).test(amendment)) throw new Error('SIOP retornou emenda de outro autor ou exercício.');
     const details = Array.isArray(item.detalhamento) && item.detalhamento.length ? item.detalhamento : [{}];
-    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, year:config.year,...siopClassification(item.classificacao?.programacao,item.classificacao?.dotacao), beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao), payment:false, detail:`Dotação: ${item.valor?.dotacao ?? 'não informada'}; empenhado: ${d.valor?.empenhado ?? 'não informado'}; impedimento: ${d.valor?.impedimento ?? 'não informado'}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
+    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, year:config.year,...siopClassification(item.classificacao?.programacao,item.classificacao?.dotacao), beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao),budgetAmount:money(item.valor?.dotacao),beneficiaryAmount:money(d.valor?.beneficiario),committed:money(d.valor?.empenhado), payment:false, detail:`Dotação: ${item.valor?.dotacao ?? 'não informada'}; empenhado: ${d.valor?.empenhado ?? 'não informado'}; impedimento: ${d.valor?.impedimento ?? 'não informado'}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
   });
 }
 export function changes(previous: AmendmentRow[] | null, current: AmendmentRow[]) {
   if (previous === null) return []; // First successful snapshot establishes a baseline, not new payments.
-  const map = new Map(previous.map(row => [row.id,row]));
+  const key=(row:AmendmentRow)=>{
+    const document=row.documentCode||row.detail?.match(/^Documento ([^; ]+)/)?.[1];
+    return row.source==='transparencia'&&row.id.startsWith('doc-')&&document?JSON.stringify([row.source,row.amendment,document,row.status,row.date,row.detail?.match(/espécie (.*?)\. Registro oficial/)?.[1]||'']):row.id;
+  };
+  const map = new Map(previous.map(row => [key(row),row]));
   return current.filter(row => {
-    const before=map.get(row.id);
+    const before=map.get(key(row));
     return !before || before.status!==row.status || before.amount!==row.amount || before.date!==row.date;
   });
 }
