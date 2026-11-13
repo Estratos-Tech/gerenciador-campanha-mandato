@@ -1,5 +1,5 @@
 import {loadPaymentDates, PaymentDates, PaymentDateCache, isPaymentDocument} from './amendment-payments';
-import { json, money, normalize, MonitorConfig, portalAuthorName, siop } from './amendments-core';
+import { json, money, formatMoney, normalize, MonitorConfig, portalAuthorName, siop } from './amendments-core';
 import { collectiveExecutionDocument, collectivePortalDocumentPage, collectivePortalDocuments } from './amendment-documents';
 import {reconcileAmendment} from './amendment-reconciliation';
 import {loaAuthors, BudgetAuthor} from './budget-catalog';
@@ -154,7 +154,7 @@ export async function collectiveMonitor(c:MonitorConfig):Promise<import('./amend
   // source totals; retrieve documents page by page when the user opens them.
   for(let i=0;i<rows.length;i++){
     const link=result.rows[i];
-    if(link.paid!==null){rows[i].amount=link.paid+(link.remainsPaid||0);rows[i].payment=rows[i].amount!>0;rows[i].detail+=` Pago no exercício: ${link.paid}; restos pagos: ${link.remainsPaid??'não informado'}.`;}
+    if(link.paid!==null){rows[i].amount=link.paid+(link.remainsPaid||0);rows[i].payment=rows[i].amount!>0;rows[i].detail+=` Pago no exercício: ${formatMoney(link.paid)}; restos pagos: ${formatMoney(link.remainsPaid)}.`;}
     if(result.partial){rows[i].coverageStatus='partial';rows[i].coverageMessage=result.sources.filter(s=>s.status!=='ok').map(s=>`${s.source}: ${s.message}`).join(' ');}
   }
   return rows;

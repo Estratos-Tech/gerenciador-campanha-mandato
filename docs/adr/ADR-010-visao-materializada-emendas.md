@@ -22,6 +22,8 @@ A lista consolidada é fresca por 15 minutos; monitor de fontes, por uma hora; d
 
 O contrato de leitura distingue `fresh`, `stale`, `partial` e `refreshing` e inclui `generatedAt`, `lastAttemptAt`, `lastSuccessAt`, `nextScheduledRefreshAt`, `cacheAgeMs`, `contentHash` e `schemaVersion`. Cache inexistente tem estado `miss`. Nenhuma chave, token, senha, CPF ou nome parlamentar integra a chave lógica ou documentos do cache. A consulta detalhada e documentos têm política própria; a lista não os toma como prova de pagamento ao beneficiário.
 
+Na interface, os detalhes já carregados de cada emenda, seus documentos consultados e payloads abertos ficam em cache **somente na memória da instância da tela**. As chaves incluem tenant, exercício, código da emenda e identificador do item; o detalhe também considera a versão da configuração. O cache não usa `localStorage`, `sessionStorage` nem IndexedDB e desaparece ao desmontar a tela. A ação “Atualizar emendas”, a troca de tenant e a alteração de configuração limpam o cache inteiro. Respostas de consultas iniciadas antes da limpeza não podem preenchê-lo novamente. Esse cache de navegação não altera o frescor nem a persistência da visão materializada no Firestore.
+
 ## Consequências
 
 A busca pode responder sem chamadas externas e preservar o último resultado válido. O monitor passa a materializar por emenda, com versões criadas apenas quando o conteúdo muda. Dados legados continuam legíveis até migração idempotente. Regras do Firestore bloqueiam leitura direta da visão; a callable valida tenant e autoria antes de retornar dados.

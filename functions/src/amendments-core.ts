@@ -10,6 +10,16 @@ export type MonitorConfig = { name: string; year: number; authorCode: string; po
 export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number; budgetAmount?:number|null; beneficiaryAmount?:number|null; committed?:number|null; settled?:number|null; paid?:number|null; remainsPaid?:number|null; coverageStatus?:'partial'; coverageMessage?:string; attributionType?:string };
 type Obj = Record<string, any>;
 export type CapturedPayload={url:string;payload:string;payloadHash:string};
+export function siopPayloadIncludesAmendment(payload:string,code:string):boolean{
+  if(!/^\d{12}$/.test(code))return false;
+  try{
+    const response=JSON.parse(payload);
+    return Array.isArray(response?.data?.itens)&&response.data.itens.some((item:Obj)=>{
+      const classification=item?.classificacao;
+      return String(classification?.emenda)===code.slice(4)&&String(classification?.exercicio)===code.slice(0,4)&&String(classification?.autor)===code.slice(4,8);
+    });
+  }catch{return false;}
+}
 const rawCapture=new AsyncLocalStorage<CapturedPayload[]>();
 export function isCapturingSourcePayloads(){return rawCapture.getStore()!==undefined;}
 export async function captureSourcePayloads<T>(task:()=>Promise<T>):Promise<{result?:T;error?:unknown;payloads:CapturedPayload[]}>{
@@ -29,6 +39,7 @@ export function money(v: unknown): number | null {
   const n = typeof v === 'number' ? v : Number(String(v).includes(',') ? String(v).replace(/\./g, '').replace(',', '.') : v);
   return Number.isFinite(n) ? n : null;
 }
+export function formatMoney(v:unknown){const amount=money(v);return amount===null?'não informado pela fonte':amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
 // Keep this instance below the Portal's published daytime request ceiling.
 // A shared per-client date cache additionally avoids repeating large scans.
 const portalSlots=new Map<string,number>();
@@ -89,7 +100,7 @@ export async function transferegov(config: MonitorConfig, planId?: string): Prom
       for (const d of await transferPages('documentos-habeis-especiais', { id_empenho: String(e.id_empenho) })) {
         for (const o of await transferPages('ordens-pagamentos-ordens-bancarias-especiais', { id_dh: String(d.id_dh) })) {
           const documentCode=[o.numero_ordem_bancaria,o.numero_ordem_pagamento].map(v=>String(v||'').trim().toUpperCase()).find(v=>/^\d{15}[A-Z]{2}\d{6}$/.test(v));
-          rows.push({ id: `ob-${o.id_op_ob}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(o.descricao_situacao_op || 'Situação não informada'), date: String(o.data_situacao_op || o.data_emissao_ob || ''), amount: null, payment: false, documentCode, detail: `${o.numero_ordem_bancaria || o.numero_ordem_pagamento || ''}. Documento hábil ${d.numero_documento_habil}; valor do DH: ${d.valor_dh}. Não confirma crédito bancário nem valor individual da OB.` });
+          rows.push({ id: `ob-${o.id_op_ob}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(o.descricao_situacao_op || 'Situação não informada'), date: String(o.data_situacao_op || o.data_emissao_ob || ''), amount: null, payment: false, documentCode, detail: `${o.numero_ordem_bancaria || o.numero_ordem_pagamento || ''}. Documento hábil ${d.numero_documento_habil}; valor do DH: ${formatMoney(d.valor_dh)}. Não confirma crédito bancário nem valor individual da OB.` });
         }
       }
     }
@@ -113,7 +124,7 @@ export async function transparencia(config: MonitorConfig): Promise<AmendmentRow
   const rows: AmendmentRow[] = [];
   for (const a of amendments) {
     if (!portalBelongs(config,a)) continue;
-    rows.push({ id: `emenda-${a.codigoEmenda}`, source: 'transparencia', amendment: String(a.codigoEmenda), beneficiary: String(a.localidadeDoGasto || ''), status: String(a.tipoEmenda || 'Emenda'), date: '', amount: money(a.valorPago), committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),payment: false, detail: `Empenhado: ${a.valorEmpenhado}; liquidado: ${a.valorLiquidado}; pago no exercício: ${a.valorPago}; restos pagos: ${a.valorRestoPago}. Valores consolidados, não somar com documentos.` });
+    rows.push({ id: `emenda-${a.codigoEmenda}`, source: 'transparencia', amendment: String(a.codigoEmenda), beneficiary: String(a.localidadeDoGasto || ''), status: String(a.tipoEmenda || 'Emenda'), date: '', amount: money(a.valorPago), committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),payment: false, detail: `Empenhado: ${formatMoney(a.valorEmpenhado)}; liquidado: ${formatMoney(a.valorLiquidado)}; pago no exercício: ${formatMoney(a.valorPago)}; restos pagos: ${formatMoney(a.valorRestoPago)}. Valores consolidados, não somar com documentos.` });
     for (const d of await pages(`emendas/documentos/${encodeURIComponent(a.codigoEmenda)}`, {})) {
       rows.push({ id: `doc-${a.codigoEmenda}-${d.codigoDocumento}-${normalize(d.fase)}-${normalize(d.data)}-${normalize(d.especieTipo)}`, source: 'transparencia', amendment: String(a.codigoEmenda), documentCode:String(d.codigoDocumento),beneficiary: String(a.localidadeDoGasto || ''), status: String(d.fase || ''), date: String(d.data || ''), amount: null, payment: isPaymentDocument(d), detail: `Documento ${d.codigoDocumento}; espécie ${d.especieTipo || ''}. Registro oficial; não é consulta ao saldo bancário.` });
     }
@@ -170,7 +181,7 @@ export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
     const amendment = /^\d{8}$/.test(sourceCode) ? `${config.year}${sourceCode}` : sourceCode;
     if (String(item.classificacao?.exercicio) !== String(config.year) || String(item.classificacao?.autor) !== config.authorCode || !new RegExp(`^${config.year}${config.authorCode}\\d{4}$`).test(amendment)) throw new Error('SIOP retornou emenda de outro autor ou exercício.');
     const details = Array.isArray(item.detalhamento) && item.detalhamento.length ? item.detalhamento : [{}];
-    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, year:config.year,...siopClassification(item.classificacao?.programacao,item.classificacao?.dotacao), beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao),budgetAmount:money(item.valor?.dotacao),beneficiaryAmount:money(d.valor?.beneficiario),committed:money(d.valor?.empenhado), payment:false, detail:`Dotação: ${item.valor?.dotacao ?? 'não informada'}; empenhado: ${d.valor?.empenhado ?? 'não informado'}; impedimento: ${d.valor?.impedimento ?? 'não informado'}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
+    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, year:config.year,...siopClassification(item.classificacao?.programacao,item.classificacao?.dotacao), beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao),budgetAmount:money(item.valor?.dotacao),beneficiaryAmount:money(d.valor?.beneficiario),committed:money(d.valor?.empenhado), payment:false, detail:`Dotação: ${formatMoney(item.valor?.dotacao)}; empenhado: ${formatMoney(d.valor?.empenhado)}; impedimento: ${formatMoney(d.valor?.impedimento)}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
   });
 }
 export function changes(previous: AmendmentRow[] | null, current: AmendmentRow[]) {
@@ -200,7 +211,7 @@ export async function browseAmendments(config: MonitorConfig, source: Source, pa
     const params:Record<string,string>={ano:String(config.year),pagina:String(page)};if(!all)params.nomeAutor=config.name;
     const rows=await json(`https://api.portaldatransparencia.gov.br/api-de-dados/emendas?${new URLSearchParams(params)}`,{headers:{'chave-api-dados':config.portalKey}});
     if(!Array.isArray(rows))throw new Error('Formato inesperado do Portal da Transparência.');
-    return {page,hasMore:rows.length>0,total:null,rows:rows.map((a:Obj)=>({id:`emenda-${a.codigoEmenda}`,source,amendment:String(a.codigoEmenda),beneficiary:`${a.nomeAutor} · ${a.localidadeDoGasto||''}`,status:String(a.tipoEmenda),date:'',amount:money(a.valorPago),payment:false,detail:`Empenhado: ${a.valorEmpenhado}; liquidado: ${a.valorLiquidado}; pago: ${a.valorPago}; restos pagos: ${a.valorRestoPago}. Valor consolidado do exercício.`}))};
+    return {page,hasMore:rows.length>0,total:null,rows:rows.map((a:Obj)=>({id:`emenda-${a.codigoEmenda}`,source,amendment:String(a.codigoEmenda),beneficiary:`${a.nomeAutor} · ${a.localidadeDoGasto||''}`,status:String(a.tipoEmenda),date:'',amount:money(a.valorPago),payment:false,detail:`Empenhado: ${formatMoney(a.valorEmpenhado)}; liquidado: ${formatMoney(a.valorLiquidado)}; pago: ${formatMoney(a.valorPago)}; restos pagos: ${formatMoney(a.valorRestoPago)}. Valor consolidado do exercício.`}))};
   }
   if(all)throw new Error('A consulta geral está disponível no Portal da Transparência e no Transferegov. Para o SIOP, escolha um autor autorizado na sua conta.');
   const rows=await siop(config);return {page,hasMore:page*50<rows.length,total:rows.length,rows:rows.slice((page-1)*50,page*50)};

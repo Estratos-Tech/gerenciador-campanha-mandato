@@ -37,6 +37,7 @@ Handlers devem:
 - carregar o tenant e respeitar `status`;
 - validar forma, tamanho e enumerações de toda entrada;
 - conferir que identidades eleitorais/parlamentares pertencem ao tenant;
+- em leitura da visão materializada de emendas, usar somente o código do parlamentar persistido no tenant e conferir ano e autor no documento de escopo antes de retornar linhas; se o código faltar, validar a autoria na fonte oficial;
 - evitar retornar respostas brutas que possam conter segredos de terceiros.
 
 ### Storage

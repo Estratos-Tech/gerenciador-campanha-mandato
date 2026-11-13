@@ -2,7 +2,7 @@ import {isPaymentDocument, loadPaymentDates, paidAmendments, PaymentDates, Payme
 import {portalDocuments} from './amendment-documents';
 import { reallocationHistory, Reallocation, BudgetSituation } from './amendment-reallocation';
 import { createHash } from 'node:crypto';
-import { AmendmentRow, MonitorConfig, SectorSource, json, money, portalAuthorName, portalBelongs, normalize, siop, transferPages, transferegov, captureSourcePayloads } from './amendments-core';
+import { AmendmentRow, MonitorConfig, SectorSource, json, money, formatMoney, portalAuthorName, portalBelongs, normalize, siop, transferPages, transferegov, captureSourcePayloads } from './amendments-core';
 import { loaAuthors, budgetYears } from './budget-catalog';
 import {reconcileAmendment, ReconciliationConflict} from './amendment-reconciliation';
 import {canonicalizeFinancialFacts} from './amendment-financial-facts';
@@ -81,7 +81,7 @@ async function portalRows(c:MonitorConfig,all:boolean):Promise<Evidence[]>{
   if(!Array.isArray(list))throw new Error('Formato inesperado do Portal.');if(!list.length)return out;
   for(const a of list){
    const code=String(a.codigoEmenda||'');if(!all&&!portalBelongs(c,a))continue;
-   out.push({id:`emenda-${code}-${createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0,16)}`,source:'transparencia',amendment:code,beneficiary:String(a.localidadeDoGasto||''),status:String(a.tipoEmenda||'Emenda'),date:'',amount:null,payment:false,paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),detail:`Autor: ${a.nomeAutor||'não informado'}. Empenhado: ${a.valorEmpenhado}; liquidado: ${a.valorLiquidado}; pago no exercício: ${a.valorPago}; restos pagos: ${a.valorRestoPago}. Não somar com valores das outras fontes.`});
+   out.push({id:`emenda-${code}-${createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0,16)}`,source:'transparencia',amendment:code,beneficiary:String(a.localidadeDoGasto||''),status:String(a.tipoEmenda||'Emenda'),date:'',amount:null,payment:false,paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),detail:`Autor: ${a.nomeAutor||'não informado'}. Empenhado: ${formatMoney(a.valorEmpenhado)}; liquidado: ${formatMoney(a.valorLiquidado)}; pago no exercício: ${formatMoney(a.valorPago)}; restos pagos: ${formatMoney(a.valorRestoPago)}. Não somar com valores das outras fontes.`});
   }
  }
  throw new Error('Consulta muito ampla no Portal. Escolha um parlamentar.');

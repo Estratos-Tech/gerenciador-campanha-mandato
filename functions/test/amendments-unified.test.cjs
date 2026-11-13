@@ -35,5 +35,5 @@ test('UI-scoped author retrieves Portal payment despite catalog title and accent
      {codigoEmenda:'202543600004',nomeAutor:'FERNANDO MAXIMO',valorPago:'1.386.000,00',valorRestoPago:'0,00'},
      {codigoEmenda:'202599990004',nomeAutor:'FERNANDO MAXIMO',valorPago:'9.000.000,00'}]:[]));
  }return new Response(JSON.stringify({data:[],total_pages:1}));};
- try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',authorCode:'4360',year:2025,portalKey:'test',enabled:false},false,1);assert.equal(queried,true);assert.equal(r.total,1);assert.equal(r.rows[0].paid,1386000);assert.equal(r.rows[0].lastPaymentDate,'2026-11-03');assert.equal(r.rows[0].paymentStatus,'Pagamento registrado');}finally{global.fetch=old;}
+ try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',authorCode:'4360',year:2025,portalKey:'test',enabled:false},false,1);assert.equal(queried,true);assert.equal(r.total,1);assert.equal(r.rows[0].paid,1386000);assert.match(r.rows[0].rows.find(row=>row.source==='transparencia').detail,/R\$\s*1\.386\.000,00/);assert.equal(r.rows[0].lastPaymentDate,'2026-11-03');assert.equal(r.rows[0].paymentStatus,'Pagamento registrado');}finally{global.fetch=old;}
 });
