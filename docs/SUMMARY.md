@@ -3,7 +3,6 @@
 ## Visão geral
 
 - [Início](README.md)
-- [Roteiro de pitch](pitch-roteiro.md)
 
 ## Fundamentos
 
@@ -40,6 +39,7 @@
 ## Operação
 
 - [Operação do sistema](operations.md)
+- [CI/CD — homologação e produção](ci-cd.md)
 - [Testes](testing.md)
 
 ## Governança
@@ -53,6 +53,8 @@
   - [ADR 006 — Preservação de evidência de fontes oficiais](adr/ADR-006-evidencia-de-fontes-oficiais.md)
   - [ADR 007 — Processamento assíncrono e idempotência](adr/ADR-007-processamento-assincrono-e-idempotencia.md)
   - [ADR 008 — Frontend SPA em React e Vite](adr/ADR-008-frontend-spa-react-vite.md)
+  - [ADR 009 — Observabilidade estruturada e rastreável](adr/ADR-009-observabilidade-rastreavel.md)
+  - [ADR 010 — Visão materializada de emendas por tenant](adr/ADR-010-visao-materializada-emendas.md)
 - [Constituição e guardrails](constitution.md)
 - [Plano de ação da auditoria](plano-de-acao.md)
 - [Registro de validações](validation-log.md)

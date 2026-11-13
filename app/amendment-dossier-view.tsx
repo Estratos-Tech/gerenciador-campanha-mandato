@@ -1,0 +1,45 @@
+import {AmendmentClientCache} from './amendment-client-cache';
+import {AmendmentDetailList} from './amendment-detail-pagination';
+import {SiopRecordIdTooltip} from './amendment-siop-record-tooltip';
+import {AmendmentProvenance,AmendmentRawPayloads} from './amendment-raw-payloads';
+
+type Coverage={source:string;status:string;message:string;reason:string};
+type Reference={source:string;sourceRecordId:string;value:number|null;reason:string};
+export type Dossier={
+  route:{sector:string;agency:string|null;actions:string[];applicationModes:string[];expenseGroups:string[];object:string|null;basis:string;coverage:Coverage[]};
+  calculations:{field:'committed'|'settled'|'paid';value:number|null;rule:string;included:Reference[];excluded:Reference[]}[];
+  timeline:{id:string;date:string;stage:string;title:string;source:string;sourceRecordId:string;documentCode?:string}[];
+  objects:{stage:string;value:string;source:string;sourceRecordId:string}[];
+  physicalExecution:{status:string;message:string;projects:{projectId:string;name:string|null;situation:string|null;percent:number|null;updatedAt:string|null;sourceRecordId:string}[]};
+  accountability:{status:string;message:string};
+};
+
+const names:Record<string,string>={siop:'SIOP',transparencia:'Portal da Transparência',transferegov:'Transferegov — especiais',parcerias:'Transferegov — parcerias','execucao-direta':'Execução direta / Portal','investsus-fns':'InvestSUS / FNS',fnas:'FNAS (não conectado)',fnde:'FNDE (não conectado)',estruturasuas:'EstruturaSUAS (legado)','simec-fnde':'SIMEC / FNDE (legado)',obrasgov:'Obrasgov'};
+const sectorNames:Record<string,string>={health:'Saúde',social:'Assistência social',education:'Educação',general:'Execução geral',undetermined:'Rota não determinada'};
+const money=(value:number|null)=>value===null?'Não informado':value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+
+export function AmendmentDossierView({dossier,provenance=[],tenantId,year,amendment,onSelectReference,onSelectDocument,cache}: {
+  dossier:Dossier;provenance?:AmendmentProvenance[];tenantId:string;year:number;amendment:string;
+  onSelectReference:(source:string,sourceRecordId:string)=>void;onSelectDocument:(code:string,source:string)=>void;cache:AmendmentClientCache;
+}){
+  const reference=(source:string,id:string)=><><button type="button" className="break-all text-left text-primary underline" onClick={()=>onSelectReference(source,id)}>{id}</button>{source==='siop'&&<SiopRecordIdTooltip id={id}/>}</>;
+  return <div className="space-y-4">
+    <section className="rounded-xl border p-4 space-y-2">
+      <h3 className="font-bold">Linha do tempo</h3>
+      {dossier.timeline.length?<AmendmentDetailList items={dossier.timeline} label="eventos" render={event=><p key={event.id} className="border-t pt-2 text-sm"><strong>{event.date}</strong> · {event.stage===event.title?event.stage:`${event.stage} · ${event.title}`}<span className="block text-xs text-muted-foreground">{names[event.source]||event.source} · registro {reference(event.source,event.sourceRecordId)}{event.documentCode&&event.documentCode!==event.sourceRecordId&&<> · documento <button type="button" className="text-primary underline" onClick={()=>onSelectDocument(event.documentCode!,event.source)}>{event.documentCode}</button></>}</span></p>}/>:<p className="text-sm text-muted-foreground">As fontes consultadas não publicaram datas de evento para esta emenda.</p>}
+    </section>
+    <section className="rounded-xl border p-4 space-y-2">
+      <h3 className="font-bold">Objeto por etapa</h3>
+      {(['indication','proposal','instrument'] as const).map(stage=>{const objects=dossier.objects.filter(item=>item.stage===stage);return <div key={stage} className="border-t pt-2 text-sm"><strong>{stage==='indication'?'Indicação':stage==='proposal'?'Proposta / plano':'Instrumento'}</strong>{objects.length?<AmendmentDetailList items={objects} label="objetos" render={item=><p key={`${item.source}:${item.sourceRecordId}`}>{item.value}<span className="block text-xs text-muted-foreground">{names[item.source]||item.source} · {reference(item.source,item.sourceRecordId)}</span></p>}/>:<p className="text-muted-foreground">Objeto não publicado nas fontes conectadas.</p>}</div>;})}
+    </section>
+    <section className="rounded-xl border p-4 space-y-2 text-sm">
+      <h3 className="font-bold">Execução física e prestação de contas</h3>
+      <p>Execução física: {dossier.physicalExecution.message}</p>
+      <AmendmentDetailList items={dossier.physicalExecution.projects} label="projetos" render={project=><p key={project.projectId} className="border-t pt-2"><strong>Projeto {project.projectId}</strong> · {project.name||'Nome não informado'} · {project.situation||'Situação não informada'} · {project.percent===null?'Percentual não informado':`${project.percent}% da execução física do projeto`}<span className="block text-xs text-muted-foreground">Atualização: {project.updatedAt||'não informada'} · registro {reference('obrasgov',project.sourceRecordId)}</span></p>}/>
+      <p>Prestação de contas: {dossier.accountability.message}</p>
+    </section>
+    <details className="rounded-xl border p-4 space-y-2 text-sm"><summary className="cursor-pointer font-bold">Evidência e payloads</summary><p className="mt-2 text-xs text-muted-foreground">Cada consulta guarda uma cópia imutável com identificador da execução e hash SHA-256. Uma resposta pode reunir várias emendas.</p><AmendmentRawPayloads provenance={provenance} tenantId={tenantId} year={year} amendment={amendment} cache={cache}/></details>
+    <details className="rounded-xl border p-4 space-y-3"><summary className="cursor-pointer font-bold">Cobertura das fontes</summary><p className="mt-2 text-sm">{sectorNames[dossier.route.sector]||dossier.route.sector} · UO {dossier.route.agency||'não informada'} · ação {dossier.route.actions.join(', ')||'não informada'} · modalidade {dossier.route.applicationModes.join(', ')||'não informada'} · GND {dossier.route.expenseGroups.join(', ')||'não informado'}</p><p className="text-xs text-muted-foreground">{dossier.route.basis}</p><AmendmentDetailList items={dossier.route.coverage} label="fontes" render={coverage=><div key={coverage.source} className="border-t pt-2 text-sm"><strong>{names[coverage.source]||coverage.source}</strong> · {coverage.status==='ok'?'Consulta concluída':coverage.status==='not_connected'?'Pendente de integração':coverage.status==='not_linked'?'Sem vínculo ou endpoint':coverage.status==='unauthorized'?'Acesso não autorizado':'Consulta indisponível'}<p className="text-muted-foreground">{coverage.reason}. {coverage.message}</p></div>}/></details>
+    <details className="rounded-xl border p-4 space-y-2"><summary className="cursor-pointer font-bold">Memória de cálculo</summary><p className="mt-2 text-xs text-muted-foreground">Valores consolidados pertencem a etapas diferentes; as parcelas excluídas não entram no total.</p>{dossier.calculations.map(calculation=><details key={calculation.field} className="border-t pt-2 text-sm"><summary className="cursor-pointer font-semibold">{calculation.field==='committed'?'Empenhado':calculation.field==='settled'?'Liquidado':'Pago'}: {money(calculation.value)} · Ver memória de cálculo</summary><p className="mt-2">{calculation.rule}</p><p className="mt-2 font-medium">Incluídas</p>{calculation.included.length?<AmendmentDetailList items={calculation.included} label="parcelas incluídas" render={item=><p key={`${item.source}:${item.sourceRecordId}`} className="break-all">{names[item.source]||item.source} · {reference(item.source,item.sourceRecordId)} · {money(item.value)} · {item.reason}</p>}/>:<p>Nenhuma parcela com valor consolidado confirmado.</p>}<p className="mt-2 font-medium">Excluídas ({calculation.excluded.length})</p><AmendmentDetailList items={calculation.excluded} label="parcelas excluídas" render={item=><p key={`${item.source}:${item.sourceRecordId}`} className="break-all text-muted-foreground">{names[item.source]||item.source} · {reference(item.source,item.sourceRecordId)} · {item.reason}</p>}/></details>)}</details>
+  </div>;
+}

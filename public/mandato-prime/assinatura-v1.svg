@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="100" viewBox="0 0 420 100" role="img" aria-label="Mandato Prime">
+  <defs><linearGradient id="mp" x1="14" y1="84" x2="84" y2="15" gradientUnits="userSpaceOnUse"><stop stop-color="#396af9"/><stop offset="1" stop-color="#bbd8ff"/></linearGradient></defs>
+  <path fill="#102044" stroke="#5478cb" d="M17 3h66l14 14v66L83 97H17L3 83V17z"/>
+  <path fill="url(#mp)" d="M19 72V35l11-9 20 20 20-20h11v28l-11 11H60v-9h7l5-5V37L50 60 30 40v32z"/>
+  <path fill="#a8c9ff" d="M44 64h12v8H44zM44 77h12v4H44z"/>
+  <path fill="#dceaff" d="M73 17h9v4h-9z"/>
+  <text x="123" y="47" fill="#f5f8ff" font-family="Arial,sans-serif" font-size="34" font-weight="800" letter-spacing="2">MANDATO</text>
+  <text x="124" y="76" fill="#9abaff" font-family="Arial,sans-serif" font-size="19" font-weight="700" letter-spacing="8">PRIME</text>
+</svg>

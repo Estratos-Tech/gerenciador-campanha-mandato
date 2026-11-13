@@ -74,7 +74,7 @@ function Notice({
 }
 function SpeechText({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  return <details className="mb-4 rounded-xl border p-4" onToggle={e => setOpen(e.currentTarget.open)}><summary className="font-bold cursor-pointer">Ler transcrição completa</summary>{open && <p className="mt-4 whitespace-pre-line">{text}</p>}</details>;
+  return <details className="mb-4 rounded-xl border p-4" onToggle={e => setOpen(e.currentTarget.open)}><summary className="font-bold cursor-pointer">Ler texto da fonte</summary>{open && <p className="mt-4 whitespace-pre-line">{text}</p>}</details>;
 }
 export function MandateCommunication({
   name,
@@ -91,14 +91,17 @@ export function MandateCommunication({
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
     [relation, setRelation] = useState("Todas"),
-    [visible, setVisible] = useState(20);
+    [visible, setVisible] = useState(20),
+    [showErrors, setShowErrors] = useState(false),
+    [sourceFilter, setSourceFilter] = useState("Todas as fontes");
   const run = useRef(0);
-  useEffect(() => () => { run.current++; }, []);
+  useEffect(() => { run.current++; setResult(null); setError(''); setLoading(false); return () => { run.current++; }; }, [name, tenantId]);
   async function search() {
     const current = ++run.current;
     setLoading(true);
     setError("");
     setResult(null);
+    setShowErrors(false);
     setVisible(20);
     let offset: number | null = 0, snapshot = '', accumulated: any[] = [], warnings: string[] = [], unavailable: any[] = [];
     try {
@@ -126,8 +129,16 @@ export function MandateCommunication({
     }
   }
   const rows = (result?.rows || []).filter(
-    (r: any) => relation === "Todas" || r.relation === relation,
+    (r: any) => (relation === "Todas" || r.relation === relation) && (sourceFilter === "Todas as fontes" || r.source === sourceFilter),
   );
+  const issues = [...new Map((result?.unavailable || []).map((item: any) => [item.source + '|' + item.date + '|' + item.url + '|' + item.reason, item])).values()] as any[];
+  for (const warning of result?.warnings || []) {
+    if (/^\d+ (transcrição|evento)/.test(warning) || issues.some(item => warning.startsWith(item.source + ':'))) continue;
+    issues.push({source:'Consulta', reason:warning});
+  }
+  if (error) issues.push({source:'Consulta', reason:error});
+  const failedDocuments = issues.filter(item => item.kind !== 'source' && item.url).length;
+  const readCount = Math.max(0, (result?.scanned || 0) - failedDocuments);
   return (
     <section className="space-y-6">
       <header>
@@ -135,8 +146,7 @@ export function MandateCommunication({
         <h1 className="mt-2">Comunicação</h1>
         <p className="mt-3">
           Falas e menções a{" "}
-          <strong>{name || "parlamentar não cadastrado"}</strong> na Câmara e no
-          Senado.
+          <strong>{name || "parlamentar não cadastrado"}</strong> na Câmara, no Senado e nas notícias oficiais do STF.
         </p>
       </header>
       <article className="rounded-2xl border bg-card p-6 space-y-4">
@@ -144,6 +154,7 @@ export function MandateCommunication({
           <label>
             De
             <input
+              disabled={loading}
               aria-label="Comunicação: data inicial"
               className={input + " block"}
               type="date"
@@ -154,6 +165,7 @@ export function MandateCommunication({
           <label>
             Até
             <input
+              disabled={loading}
               aria-label="Comunicação: data final"
               className={input + " block"}
               type="date"
@@ -168,6 +180,9 @@ export function MandateCommunication({
           >
             Buscar comunicações
           </button>
+          <select aria-label="Fonte da comunicação" className={input} value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)}>
+            {['Todas as fontes','Câmara','Senado','STF'].map(value=><option key={value}>{value}</option>)}
+          </select>
           <select
             aria-label="Tipo de comunicação"
             className={input}
@@ -180,12 +195,22 @@ export function MandateCommunication({
           </select>
         </div>
         <p className="text-sm text-muted-foreground">
-          Até 32 dias por consulta. A busca lê os textos integrais publicados em etapas. Falas ainda não transcritas podem aparecer somente após atualização da Câmara ou do Senado.
+          Até 32 dias por consulta. A busca lê os textos integrais publicados em etapas. Falas ainda não transcritas podem aparecer somente após publicação da fonte oficial. O STF cobre notícias institucionais, não todas as falas de sessões ou processos.
         </p>
       </article>
-      <Notice result={result} error={error} loading={loading} />
-      {result && <p role="status">{result.scanned} de {result.total} documentos examinados · {result.rows.length} registros encontrados{loading ? ' · leitura em andamento' : result.nextOffset != null ? ' · leitura incompleta' : ' · consulta finalizada; confira os avisos de cobertura'}</p>}
-      {!!result?.unavailable?.length && <details className="rounded-2xl border p-5"><summary className="cursor-pointer font-bold">Publicações com leitura indisponível ({result.unavailable.length})</summary><ul className="mt-3 space-y-2">{result.unavailable.map((r: any, i: number) => <li key={r.url + i}>{r.source} · {r.date} · {r.reason} · <OfficialLink url={r.url}>Conferir na fonte</OfficialLink></li>)}</ul></details>}
+      {(result || error || loading) && <article className="rounded-2xl border bg-card p-5 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <strong>{result?.rows?.length || 0} publicações encontradas</strong>
+          <span>{readCount} transcrições lidas</span>
+          <button type="button" className={button} aria-expanded={showErrors} onClick={()=>setShowErrors(value=>!value)}>Erros ({issues.length})</button>
+          <span role="status" className="text-sm">{loading ? `Pesquisando: ${result?.scanned || 0} de ${result?.total || '…'} transcrições examinadas` : error || issues.length ? 'Consulta com falhas de cobertura' : 'Consulta concluída'}</span>
+        </div>
+        {result?.checkedAt && <p className="text-xs text-muted-foreground">Atualizado em {new Date(result.checkedAt).toLocaleString('pt-BR')}</p>}
+        {showErrors && <div role="region" aria-label="Erros da consulta de comunicação" className="space-y-3 border-t pt-3">
+          {!issues.length && <p>Nenhuma falha registrada nesta consulta.</p>}
+          {issues.map((item,index)=><div key={item.url + String(index)} className="rounded-xl border p-3 text-sm"><strong>{item.source}{item.date ? ' · ' + item.date : ''}</strong><p>{item.reason}</p>{item.url && <OfficialLink url={item.url}>Conferir na fonte</OfficialLink>}</div>)}
+        </div>}
+      </article>}
       {loading && <button className={button} onClick={() => { run.current++; setLoading(false); setError('Consulta interrompida. Inicie novamente para completar a cobertura.'); }}>Interromper leitura</button>}
       <details className="rounded-2xl border p-5">
         <summary className="font-bold cursor-pointer">Diários e assinatura oficial da Câmara</summary>
@@ -213,7 +238,7 @@ export function MandateCommunication({
             </p>
             <p className="mb-3 text-sm text-muted-foreground">{r.kind} · {r.matchSource}</p>
             {r.text && <SpeechText text={r.text} />}
-            <OfficialLink url={r.url}>Discurso original</OfficialLink>
+            <OfficialLink url={r.url}>{r.source === "STF" ? "Notícia original no STF" : "Discurso original"}</OfficialLink>
             {r.audio && <div><OfficialLink url={r.audio}>Áudio oficial</OfficialLink></div>}
             {r.video && <div><OfficialLink url={r.video}>Vídeo oficial</OfficialLink></div>}
             {r.diary?.map((d: any) => (

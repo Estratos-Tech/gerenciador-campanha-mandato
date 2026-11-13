@@ -1,16 +1,31 @@
 'use client';
-import {MandateProposals,MandateCommunication} from './mandate-content';
 import {AmendmentNotificationButton} from './amendment-notification-button';
-import { ReimbursementsView } from './reimbursements-view';
-import { LegislativeResearchView } from './legislative-research-view';
-import { AmendmentsView } from './amendments-view';
-
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
+import { dataScopesForSection, isPublicAppPath, sectionFromPath, sectionRoutes } from '@/lib/app-routes';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+
+const MandateProposals = lazy(() => import('./mandate-content').then(m => ({default:m.MandateProposals})));
+const MandateCommunication = lazy(() => import('./mandate-content').then(m => ({default:m.MandateCommunication})));
 const MandateTerritory = lazy(() => import('./mandate-territory').then(m => ({default:m.MandateTerritory})));
 const MandateAgenda = lazy(() => import('./mandate-agenda').then(m => ({default:m.MandateAgenda})));
-import { BbBankSettings } from './bb-bank-settings';
-
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+const ReimbursementsView = lazy(() => import('./reimbursements-view').then(m => ({default:m.ReimbursementsView})));
+const LegislativeResearchView = lazy(() => import('./legislative-research-view').then(m => ({default:m.LegislativeResearchView})));
+const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
+const BbBankSettings = lazy(() => import('./bb-bank-settings').then(m => ({default:m.BbBankSettings})));
+const AgendaView = lazy(() => import('./agenda-view').then(m => ({default:m.AgendaView})));
+const FinanceView = lazy(() => import('./finance-view').then(m => ({default:m.FinanceView})));
+const BbPixSandboxView = lazy(() => import('./bb-pix-sandbox-view').then(m => ({default:m.BbPixSandboxView})));
+const MobilizaImportDialog = lazy(() => import('./mobiliza-import-dialog').then(m => ({default:m.MobilizaImportDialog})));
+const TerritoryMapView = lazy(() => import('./territory-map-view').then(m => ({default:m.TerritoryMapView})));
+const ElectionResultsView = lazy(() => import('./election-results-view').then(m => ({default:m.ElectionResultsView})));
+const PlatformAdminView = lazy(() => import('./platform-admin-view').then(m => ({default:m.PlatformAdminView})));
+const WhatsAppAssistantSettings = lazy(() => import('./whatsapp-assistant-settings').then(m => ({default:m.WhatsAppAssistantSettings})));
+const InstagramAnalyticsSettings = lazy(() => import('./instagram-analytics-settings').then(m => ({default:m.InstagramAnalyticsSettings})));
+const StrategyView = lazy(() => import('./strategy-view').then(m => ({default:m.StrategyView})));
+const ComplianceView = lazy(() => import('./compliance-view').then(m => ({default:m.ComplianceView})));
+const PrivacyPolicyPage = lazy(() => import('./legal-pages').then(m => ({default:m.PrivacyPolicyPage})));
+const DataDeletionPage = lazy(() => import('./legal-pages').then(m => ({default:m.DataDeletionPage})));
 import {
   EmailAuthProvider,
   onAuthStateChanged,
@@ -97,18 +112,6 @@ import type {
   TenantBranding,
 } from '@/lib/campaign-types';
 import { tenantIdFor } from '@/lib/tenant';
-import { AgendaView } from '@/app/agenda-view';
-import { FinanceView } from '@/app/finance-view';
-import { BbPixSandboxView } from '@/app/bb-pix-sandbox-view';
-import { MobilizaImportDialog } from '@/app/mobiliza-import-dialog';
-import { TerritoryMapView } from '@/app/territory-map-view';
-import { ElectionResultsView } from '@/app/election-results-view';
-import { PlatformAdminView } from '@/app/platform-admin-view';
-import { WhatsAppAssistantSettings } from '@/app/whatsapp-assistant-settings';
-import { InstagramAnalyticsSettings } from '@/app/instagram-analytics-settings';
-import { StrategyView } from '@/app/strategy-view';
-import { ComplianceView } from '@/app/compliance-view';
-import { DataDeletionPage, PrivacyPolicyPage } from '@/app/legal-pages';
 import { CatholicCommunityField } from '@/components/catholic-community-field';
 import { DfNeighborhoodField } from '@/components/df-neighborhood-field';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -141,42 +144,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
-const sectionRoutes: Record<string, string> = {
-  'Visão geral': '/',
-  Apoiadores: '/apoiadores',
-  'Rede e jornada': '/rede-e-jornada',
-  'Mapa territorial': '/mapa-territorial',
-  'Líderes / campanha': '/lideres-campanha',
-  Agenda: '/agenda',
-  Grupos: '/grupos',
-  Financeiro: '/financeiro',
-  Pagamentos: '/pagamentos',
-  'Emendas': '/emendas',
-  'Pesquisa legislativa': '/pesquisa-legislativa',
-  'Propostas': '/propostas',
-  'Comunicação': '/comunicacao',
-  'Notas e reembolsos': '/reembolsos',
-  'Resultado Eleições 2026': '/resultados-2026',
-  'Meu Resultado': '/meu-resultado',
-  Estratégias: '/estrategias',
-  Conformidade: '/conformidade',
-  'Administração da plataforma': '/administracao-plataforma',
-  Configurações: '/configuracoes',
-};
-
-function sectionFromPath(pathname: string) {
-  const normalized = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
-  if (normalized.startsWith('/estrategias/')) return 'Estratégias';
-  return Object.entries(sectionRoutes).find(([, path]) => path === normalized)?.[0] || null;
-}
-
-function isPublicAppPath(pathname: string) {
-  return pathname.startsWith('/a/') ||
-    pathname.startsWith('/grupo/') ||
-    pathname === '/completar' ||
-    pathname === '/completar/' ||
-    pathname.startsWith('/completar/');
-}
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -227,20 +194,21 @@ function inviteUrl(slug: string) {
 }
 
 const defaultPublicBranding: TenantBranding = {
-  displayName: 'Gerenciador de Campanha',
-  shortName: 'GC',
+  displayName: 'Mandato Prime',
+  shortName: 'MP',
   electionLabel: 'Campanha 2026',
   primaryColor: '#123b8e',
   accentColor: '#ffd817',
   publicTheme: 'generic',
 };
 
-function GCMark({ compact = false }: { compact?: boolean }) {
+function MandatoPrimeMark({ compact = false }: { compact?: boolean }) {
   return (
-    <span className={`relative grid shrink-0 place-items-center overflow-hidden bg-gradient-to-br from-[#1646b5] to-[#071b55] font-black tracking-[-.08em] text-white shadow-lg ${compact ? 'size-11 rounded-2xl text-base' : 'size-14 rounded-[18px] text-xl'}`}>
-      GC
-      <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#ffd817]" />
-    </span>
+    <img
+      src="/mandato-prime/simbolo-v2.png"
+      alt="Mandato Prime"
+      className={`shrink-0 object-contain ${compact ? 'size-11' : 'size-14'}`}
+    />
   );
 }
 
@@ -268,9 +236,9 @@ function PublicCampaignArtwork({ branding = defaultPublicBranding }: { branding?
       <div className="absolute -left-24 -top-24 size-[420px] rounded-full border-[70px] border-white/[.04]" />
       <div className="absolute -bottom-32 right-[-5%] size-[560px] rounded-full border-[90px] border-white/[.04]" />
       <div className="absolute right-[5%] top-[9%] z-10 max-w-[52%] text-right text-white">
-        {branding.campaignLogoUrl ? <img src={branding.campaignLogoUrl} alt={branding.displayName} className="ml-auto max-h-40 max-w-full object-contain" /> : <><p className="text-xs font-black uppercase tracking-[.3em] text-white/55">Gerenciador de Campanha</p><h2 className="mt-4 text-4xl font-black uppercase leading-none sm:text-6xl">{branding.displayName}</h2>{branding.candidateNumber && <p className="mt-3 text-5xl font-black" style={{ color: accent }}>{branding.candidateNumber}</p>}</>}
+        {branding.campaignLogoUrl ? <img src={branding.campaignLogoUrl} alt={branding.displayName} className="ml-auto max-h-40 max-w-full object-contain" /> : <><p className="text-xs font-black uppercase tracking-[.3em] text-white/55">Mandato Prime</p><h2 className="mt-4 text-4xl font-black uppercase leading-none sm:text-6xl">{branding.displayName}</h2>{branding.candidateNumber && <p className="mt-3 text-5xl font-black" style={{ color: accent }}>{branding.candidateNumber}</p>}</>}
       </div>
-      {branding.candidatePhotoUrl ? <img src={branding.candidatePhotoUrl} alt={branding.displayName} className="absolute bottom-0 left-[3%] z-10 h-[88%] max-w-[48%] object-contain object-bottom drop-shadow-[0_28px_45px_rgba(0,0,0,.45)]" /> : <div className="absolute bottom-[8%] left-[5%] hidden max-w-sm rounded-[28px] border border-white/15 bg-white/[.06] p-7 text-white backdrop-blur-sm sm:block"><GCMark /><p className="mt-5 text-2xl font-black">Gerenciador de Campanha</p><p className="mt-2 text-sm leading-relaxed text-white/60">Identidade visual preparada para receber a foto e os elementos da campanha.</p></div>}
+      {branding.candidatePhotoUrl ? <img src={branding.candidatePhotoUrl} alt={branding.displayName} className="absolute bottom-0 left-[3%] z-10 h-[88%] max-w-[48%] object-contain object-bottom drop-shadow-[0_28px_45px_rgba(0,0,0,.45)]" /> : <div className="absolute bottom-[8%] left-[5%] hidden max-w-sm rounded-[28px] border border-white/15 bg-white/[.06] p-7 text-white backdrop-blur-sm sm:block"><MandatoPrimeMark /><p className="mt-5 text-2xl font-black">Mandato Prime</p><p className="mt-2 text-sm leading-relaxed text-white/60">Identidade visual preparada para receber a foto e os elementos da campanha.</p></div>}
     </div>
   );
 }
@@ -278,9 +246,9 @@ function PublicCampaignArtwork({ branding = defaultPublicBranding }: { branding?
 function PublicBrandHeader({ branding = defaultPublicBranding }: { branding?: TenantBranding }) {
   return (
     <div className="flex items-center gap-3 border-b border-slate-200 pb-5">
-      {branding.publicTheme === 'ulissis' ? <span className="grid size-12 place-items-center rounded-2xl bg-[#0a2a72] text-lg font-black text-[#ffd817]">22</span> : <GCMark compact />}
+      {branding.publicTheme === 'ulissis' ? <span className="grid size-12 place-items-center rounded-2xl bg-[#0a2a72] text-lg font-black text-[#ffd817]">22</span> : <MandatoPrimeMark compact />}
       <div>
-        <p className="font-black">{branding.displayName || 'Gerenciador de Campanha'}</p>
+        <p className="font-black">{branding.displayName || 'Mandato Prime'}</p>
         <p className="text-sm text-slate-500">Conclusão do cadastro</p>
       </div>
     </div>
@@ -319,10 +287,10 @@ function EmptyState({
 
 function LoadingScreen() {
   return (
-    <main className="grid min-h-screen place-items-center bg-[#061438] text-white">
+    <main className="grid min-h-screen place-items-center bg-[#070b16] text-white">
       <div className="text-center">
-        <LoaderCircle className="mx-auto size-8 animate-spin text-[#ffd817]" />
-        <p className="mt-4 text-sm font-bold">Carregando campanha…</p>
+        <LoaderCircle className="mx-auto size-8 animate-spin text-[#a6c5ff]" />
+        <p className="mt-4 text-sm font-bold">Carregando Mandato Prime…</p>
       </div>
     </main>
   );
@@ -334,6 +302,12 @@ function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const loginHost = window.location.hostname;
+  const homeUrl = loginHost === 'login.mandatoprime.com.br'
+    ? 'https://mandatoprime.com.br/'
+    : ['localhost', '127.0.0.1'].includes(loginHost)
+      ? '/'
+      : 'https://mandato-prime-public.web.app/';
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -346,91 +320,77 @@ function LoginPage() {
     }
   }
   return (
-    <main className="relative grid min-h-screen overflow-hidden bg-[#050533] px-4 text-white lg:grid-cols-[1.1fr_.9fr]">
-      <div className="invite-glow absolute inset-0" />
-      <section className="relative z-10 hidden items-end p-14 lg:flex">
-        <div>
-          <p className="text-sm font-black uppercase tracking-[.24em] text-[#ffd817]">Gerenciador de Campanha</p>
-          <h1 className="mt-6 max-w-2xl text-6xl font-black uppercase leading-[.9] tracking-[-.06em]">
-            Mobilização que vira presença.
-          </h1>
-          <p className="mt-5 max-w-lg text-base leading-relaxed text-blue-100/65">
-            Gestão de lideranças, origens, apoiadores, eleitores e grupos em uma
-            única operação.
-          </p>
-        </div>
-      </section>
-      <section className="relative z-10 grid place-items-center py-8">
-        <div className="w-full max-w-md rounded-[28px] border border-white/15 bg-white p-7 text-[#10182b] shadow-2xl sm:p-9">
-          <div className="flex items-center gap-3">
-            <GCMark compact />
-            <div>
-              <p className="font-black">Gerenciador de Campanha</p>
-              <p className="text-xs text-slate-500">Acesso à gestão eleitoral</p>
+    <main className="prime-login relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:py-12">
+      <section className="prime-login-card relative w-full max-w-md rounded-2xl border p-7 shadow-2xl sm:p-9" aria-labelledby="prime-login-title">
+        <header className="text-center">
+          <a href={homeUrl} className="prime-login-brand inline-flex items-center gap-3" aria-label="Mandato Prime, página inicial">
+            <MandatoPrimeMark />
+            <span>MANDATO <strong>PRIME</strong></span>
+          </a>
+          <p className="prime-login-kicker mt-6">Área do gabinete</p>
+          <h1 id="prime-login-title" className="mt-2 text-3xl font-black tracking-tight">Acesse seu gabinete</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Entre com o e-mail e a senha cadastrados pela sua equipe.</p>
+        </header>
+        <form className="mt-7 grid gap-4" onSubmit={submit}>
+          <div className="space-y-2">
+            <Label htmlFor="login-email">Email</Label>
+            <Input
+              id="login-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              className="h-11"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="login-password">Senha</Label>
+            <div className="relative">
+              <Input
+                id="login-password"
+                type={show ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                className="h-11 pr-11"
+              />
+              <button
+                type="button"
+                aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
+                onClick={() => setShow(!show)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              >
+                {show ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </button>
             </div>
           </div>
-          <h2 className="mt-8 text-2xl font-black">Entrar no sistema</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Acesso exclusivo para administradores e líderes cadastrados.
-          </p>
-          <form className="mt-7 grid gap-4" onSubmit={submit}>
-            <div className="space-y-2">
-              <Label htmlFor="login-email">Email</Label>
-              <Input
-                id="login-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
-                className="h-11"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="login-password">Senha</Label>
-              <div className="relative">
-                <Input
-                  id="login-password"
-                  type={show ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  className="h-11 pr-11"
-                />
-                <button
-                  type="button"
-                  aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
-                  onClick={() => setShow(!show)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                >
-                  {show ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-            {error && (
-              <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-600">
-                {error}
-              </p>
+          {error && (
+            <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm font-semibold text-red-200">
+              {error}
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={busy}
+            className="prime-login-submit mt-2 h-12"
+          >
+            {busy ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <ShieldCheck />
             )}
-            <Button
-              type="submit"
-              disabled={busy}
-              className="mt-2 h-12 bg-[#0a2a72] text-white hover:bg-[#123b8e]"
-            >
-              {busy ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <ShieldCheck />
-              )}
-              Entrar
-            </Button>
-          </form>
-        </div>
+            Entrar
+          </Button>
+        </form>
+        <footer className="prime-login-footer mt-7 border-t pt-5 text-center">
+          <a href={homeUrl} className="text-sm font-semibold">Conheça o Mandato Prime <span aria-hidden="true">↗</span></a>
+        </footer>
       </section>
     </main>
   );
@@ -3923,13 +3883,15 @@ function GroupsView({
 }
 
 export default function ProductionPage() {
-  const [route, setRoute] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const route = location.pathname;
+  const active = sectionFromPath(route) || 'Visão geral';
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [dark, setDark] = useState(false);
-  const [active, setActive] = useState('Visão geral');
   const [mobile, setMobile] = useState(false);
   const [sources, setSources] = useState<CampaignSource[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
@@ -3964,25 +3926,16 @@ export default function ProductionPage() {
   useEffect(() => {
     if (!profile) { initialMandateTenant.current = ''; return; }
     if (!tenant) return;
+    if (isPublicAppPath(route)) return;
     const firstVisit = initialMandateTenant.current !== tenant.id;
     initialMandateTenant.current = tenant.id;
     const mandateFallback = profile.accessScope === 'territory_agenda' ? 'Mapa territorial' : 'Meu Resultado';
     const fallback = isMandate(tenant) ? mandateFallback : 'Visão geral';
     if ((firstVisit && isMandate(tenant) && active === 'Visão geral') || !sectionAvailableInMode(active, tenant)) {
-      setActive(fallback);
-      window.history.replaceState({}, '', sectionRoutes[fallback]);
-      setRoute(sectionRoutes[fallback]);
+      navigate(sectionRoutes[fallback], {replace:true});
     }
-  }, [tenant, active, profile]);
+  }, [tenant, active, profile, navigate, route]);
   useEffect(() => {
-    setRoute(window.location.pathname);
-    const handlePopState = () => {
-      const pathname = window.location.pathname;
-      setRoute(pathname);
-      const section = sectionFromPath(pathname);
-      if (section) setActive(section);
-    };
-    window.addEventListener('popstate', handlePopState);
     const saved = localStorage.getItem('gc-theme') || localStorage.getItem('ulissis-theme');
     const d = saved ? saved === 'dark' : false;
     setDark(d);
@@ -4019,10 +3972,8 @@ export default function ProductionPage() {
               ? 'Administração da plataforma'
               : 'Visão geral';
             const nextSection = requestedSection && allowedSections.includes(requestedSection) ? requestedSection : fallbackSection;
-            setActive(nextSection);
             if (!requestedSection || !allowedSections.includes(requestedSection)) {
-              window.history.replaceState({}, '', sectionRoutes[nextSection]);
-              setRoute(sectionRoutes[nextSection]);
+              navigate(sectionRoutes[nextSection], {replace:true});
             }
           }
         }
@@ -4032,73 +3983,78 @@ export default function ProductionPage() {
     });
     return () => {
       stopAuth();
-      window.removeEventListener('popstate', handlePopState);
     };
-  }, []);
+  }, [navigate]);
   useEffect(() => {
-    if (!profile) return;
+    if (!profile) { setTenant(null); return; }
     const isPlatformAdmin =
       profile.platformRole === 'platform_admin' ||
       user?.email?.trim().toLocaleLowerCase('pt-BR') ===
         'gabrielols381@gmail.com';
-    if (isPlatformAdmin) {
-      setTenant(null);
-      setSources([]);
-      setPeople([]);
-      setGroups([]);
-      setEngagements([]);
-      setEvents([]);
-      setExpenses([]);
-      setFuelEntries([]);
-      setCampaignVehicles([]);
-      setFinanceContractors([]);
-      setFinanceDuplicateReviews([]);
-      setFinanceSettings(undefined);
-      setCommunityNotes([]);
-      setStaffUsers([]);
-      return;
-    }
+    if (isPlatformAdmin) { setTenant(null); return; }
     const currentTenantId = tenantIdFor(profile);
-    const stopTenant = onSnapshot(doc(db, 'tenants', currentTenantId), (snapshot) => setTenant(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() }) as Tenant : null));
-    const territoryAgendaOnly = profile.accessScope === 'territory_agenda';
+    return onSnapshot(doc(db, 'tenants', currentTenantId), (snapshot) => setTenant(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() }) as Tenant : null));
+  }, [profile, user?.email]);
+  useEffect(() => {
+    const resetAll = () => {
+      setSources([]);setPeople([]);setGroups([]);setEngagements([]);setEvents([]);
+      setExpenses([]);setFuelEntries([]);setCampaignVehicles([]);setFinanceContractors([]);
+      setFinanceDuplicateReviews([]);setFinanceSettings(undefined);setCommunityNotes([]);setStaffUsers([]);
+    };
+    if (!profile) { resetAll(); return; }
+    if (isPublicAppPath(route)) { resetAll(); return; }
+    const isPlatformAdmin = profile.platformRole === 'platform_admin' || user?.email?.trim().toLocaleLowerCase('pt-BR') === 'gabrielols381@gmail.com';
+    if (isPlatformAdmin) { resetAll(); return; }
+    const currentTenantId = tenantIdFor(profile),scopes=dataScopesForSection(active);
     const tenantScoped = (name: string) => query(collection(db, name), where('tenantId', '==', currentTenantId));
-    const teamScoped = tenantScoped;
-    const mapScoped = tenantScoped;
-    const unsub = [
-      onSnapshot(mapScoped('sources'), (s) =>
+    const unsub: (()=>void)[] = [];
+    if(scopes.sources)unsub.push(
+      onSnapshot(tenantScoped('sources'), (s) =>
         setSources(
           s.docs.map((d) => ({ id: d.id, ...d.data() }) as CampaignSource).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId),
         ),
-      ),
-      onSnapshot(mapScoped('people'), (s) =>
+      ));
+    else setSources([]);
+    if(scopes.people)unsub.push(
+      onSnapshot(tenantScoped('people'), (s) =>
         setPeople(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Person).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId)),
-      ),
-      onSnapshot(teamScoped('groups'), (s) =>
+      ));
+    else setPeople([]);
+    if(scopes.groups)unsub.push(
+      onSnapshot(tenantScoped('groups'), (s) =>
         setGroups(s.docs.map((d) => ({ id: d.id, ...d.data() }) as CampaignGroup).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId)),
-      ),
-      onSnapshot(teamScoped('engagements'), (s) =>
+      ));
+    else setGroups([]);
+    if(scopes.engagements)unsub.push(
+      onSnapshot(tenantScoped('engagements'), (s) =>
         setEngagements(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Engagement).filter((item) => profile.role !== 'leader' || item.rootLeaderId === profile.leaderId)),
-      ),
+      ));
+    else setEngagements([]);
+    if(scopes.events)unsub.push(
       onSnapshot(tenantScoped('events'), (s) =>
         setEvents(
           s.docs.map((d) => ({ id: d.id, ...d.data() }) as CampaignEvent),
         ),
-      ),
+      ));
+    else setEvents([]);
+    if(scopes.communityNotes)unsub.push(
       onSnapshot(tenantScoped('communityNotes'), (s) =>
         setCommunityNotes(
           s.docs.map((d) => ({ id: d.id, ...d.data() }) as CommunityNote),
         ),
-      ),
-    ];
+      ));
+    else setCommunityNotes([]);
     if (profile.role === 'admin') {
-      unsub.push(
+      if(scopes.staffUsers)unsub.push(
         onSnapshot(query(collection(db, 'users'), where('tenantId', '==', currentTenantId)), (snapshot) =>
           setStaffUsers(
             snapshot.docs.map(
               (item) => ({ id: item.id, ...item.data() }) as UserProfile,
             ),
           ),
-        ),
+        ));
+      else setStaffUsers([]);
+      if(scopes.expenses)unsub.push(
         onSnapshot(tenantScoped('campaignExpenses'), (snapshot) =>
           setExpenses([...snapshot.docs].sort((a, b) => {
             const x = a.data(), y = b.data();
@@ -4106,7 +4062,9 @@ export default function ProductionPage() {
               || (Number(x.sourceRow) || Number.MAX_SAFE_INTEGER) - (Number(y.sourceRow) || Number.MAX_SAFE_INTEGER)
               || a.id.localeCompare(b.id);
           }).map((item) => ({ id: item.id, ...item.data() }) as CampaignExpense)),
-        ),
+        ));
+      else setExpenses([]);
+      if(scopes.financeDetails)unsub.push(
         onSnapshot(tenantScoped('fuelEntries'), (snapshot) =>
           setFuelEntries(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as FuelEntry)),
         ),
@@ -4121,11 +4079,11 @@ export default function ProductionPage() {
         ),
         onSnapshot(doc(db, 'financeSettings', `${currentTenantId}--current`), (snapshot) =>
           setFinanceSettings(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() }) as FinanceSettings : undefined),
-        ),
-      );
-    }
-    return () => { stopTenant(); unsub.forEach((fn) => fn()); };
-  }, [profile, user?.email]);
+        ));
+      else {setFuelEntries([]);setCampaignVehicles([]);setFinanceContractors([]);setFinanceDuplicateReviews([]);setFinanceSettings(undefined);}
+    } else {setStaffUsers([]);setExpenses([]);setFuelEntries([]);setCampaignVehicles([]);setFinanceContractors([]);setFinanceDuplicateReviews([]);setFinanceSettings(undefined);}
+    return () => { unsub.forEach((fn) => fn()); };
+  }, [profile, user?.email, active, route]);
   useEffect(() => {
     if (!profile || profile.role !== 'leader') {
       setCampaignSummary(null);
@@ -4145,11 +4103,10 @@ export default function ProductionPage() {
     const timer = window.setInterval(loadSummary, 60_000);
     return () => { activeRequest = false; window.clearInterval(timer); };
   }, [profile?.id, profile?.role, active]);
-  if (!route) return <LoadingScreen />;
   if (route === '/politica-de-privacidade' || route === '/politica-de-privacidade/')
-    return <PrivacyPolicyPage />;
+    return <Suspense fallback={<LoadingScreen />}><PrivacyPolicyPage /></Suspense>;
   if (route === '/exclusao-de-dados' || route === '/exclusao-de-dados/')
-    return <DataDeletionPage />;
+    return <Suspense fallback={<LoadingScreen />}><DataDeletionPage /></Suspense>;
   if (route.startsWith('/a/'))
     return <PublicInvite slug={decodeURIComponent(route.slice(3))} />;
   if (route.startsWith('/grupo/')) {
@@ -4453,10 +4410,10 @@ export default function ProductionPage() {
         onClose={() => setGroupOpen(false)}
         sources={sources}
       />
-      <MobilizaImportDialog
-        open={mobilizaOpen}
+      {mobilizaOpen&&<Suspense fallback={null}><MobilizaImportDialog
+        open
         onClose={() => setMobilizaOpen(false)}
-      />
+      /></Suspense>}
       {campaignMode && (
         <CampaignDialog
           open
@@ -4475,9 +4432,10 @@ export default function ProductionPage() {
         className={`campaign-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-sidebar-border bg-sidebar p-4 transition-transform lg:translate-x-0 ${mandate ? 'mandate-sidebar' : ''} ${mobile ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex items-center gap-3 p-2">
-          <GCMark compact />
+          <MandatoPrimeMark compact />
           <div className={mandate ? 'mandate-sidebar-copy' : ''}>
-            <p className="font-black">{platformAdmin ? 'Gerenciador de Campanha' : mandate ? `Mandato ${tenant?.clientName || ''}` : tenant?.branding?.displayName || 'Gerenciador de Campanha'}</p>
+            <p className="font-black">Mandato Prime</p>
+            {!platformAdmin && <p className="text-xs font-semibold">{mandate ? tenant?.clientName : tenant?.branding?.displayName}</p>}
             <p className="text-xs text-muted-foreground">{platformAdmin ? 'Administração da plataforma' : mandate ? 'Gestão de mandato' : tenant?.branding?.electionLabel || 'Operação 2026'}</p>
           </div>
           <Button
@@ -4494,10 +4452,8 @@ export default function ProductionPage() {
             <button
               key={label}
               onClick={() => {
-                setActive(label);
                 const nextPath = sectionRoutes[label] || '/';
-                window.history.pushState({}, '', nextPath);
-                setRoute(nextPath);
+                navigate(nextPath);
                 setMobile(false);
               }}
               aria-label={label}
@@ -4545,7 +4501,7 @@ export default function ProductionPage() {
             <span className="mr-2 size-2 rounded-full bg-emerald-500" />
             Dados Firebase
           </Badge>
-          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} onOpen={()=>{setActive('Emendas');window.history.pushState({},'','/emendas');setRoute('/emendas');}}/>}
+          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} onOpen={()=>navigate('/emendas')}/>}
           <Button
             className="ml-2"
             size="icon"
@@ -4556,7 +4512,9 @@ export default function ProductionPage() {
           </Button>
         </header>
         <div className="mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9">
-          {content}
+          <Suspense fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
+            {content}
+          </Suspense>
         </div>
       </main>
     </div>

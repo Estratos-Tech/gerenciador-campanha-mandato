@@ -7,18 +7,26 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { parliamentarianCatalog } from './parliamentarians';
 const photoCache = new Map<string, { until: number; data: any }>();
 const cache = new Map<string, { until: number; data: any }>();
+const pendingReads = new Map<string, Promise<any>>();
 async function read(url: string) {
   const c = cache.get(url);
   if (c && c.until > Date.now()) return c.data;
-  const r = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!r.ok) throw Error(`A fonte oficial respondeu HTTP ${r.status}.`);
-  const data = await r.json();
-  if (cache.size >= 512) cache.delete(cache.keys().next().value!);
-  cache.set(url, { until: Date.now() + 300000, data });
-  return data;
+  const pending = pendingReads.get(url);
+  if (pending) return pending;
+  const request = (async () => {
+    const r = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!r.ok) throw Error(`A fonte oficial respondeu HTTP ${r.status}.`);
+    const data = await r.json();
+    if (cache.size >= 512) cache.delete(cache.keys().next().value!);
+    cache.set(url, { until: Date.now() + 300000, data });
+    return data;
+  })();
+  pendingReads.set(url, request);
+  try { return await request; }
+  finally { pendingReads.delete(url); }
 }
 const arr = (v: any): any[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const normalizedName = (value: unknown) =>
@@ -141,11 +149,12 @@ export function electedRows(
   office: string,
   year: number,
   url: string,
+  photoElection?: string,
 ) {
   const uf = url.match(/\/dados\/([a-z]{2})\//)?.[1];
   const photo = (id: unknown) =>
     uf && /^\d+$/.test(String(id))
-      ? `https://resultados.tse.jus.br/oficial/ele${year}/${year === 2024 ? '619' : '6259'}/fotos/${uf}/${id}.jpeg`
+      ? `https://resultados.tse.jus.br/oficial/ele${year}/${photoElection || (year === 2024 ? '619' : office === 'Presidente' ? '6257' : '6259')}/fotos/${uf}/${id}.jpeg`
       : '';
   const vote = (candidate: any, type: 'nominal' | 'ticket' = 'nominal') => ({
     votes: Number(candidate.vap || 0),
@@ -161,7 +170,7 @@ export function electedRows(
     arr(c.agr).flatMap((a) =>
       arr(a.par).flatMap((p) =>
         arr(p.cand)
-          .filter((v) => v.e === 's')
+          .filter((v) => v.e === 's' && (!v.st || /^eleit/i.test(String(v.st))))
           .flatMap((v) => [
             {
               id: String(v.sqcand),
@@ -446,7 +455,7 @@ export async function queryMandatePublicData(data: any) {
           checkedAt: new Date().toISOString(),
         };
       }
-      if (period !== '2026')
+      if (!period || period === 'current')
         for (const src of ['camara', 'senado'])
           try {
             const r = await parliamentarianCatalog(src);
@@ -463,7 +472,7 @@ export async function queryMandatePublicData(data: any) {
           } catch {
             warnings.push(`Catálogo do ${src} indisponível.`);
           }
-      if (period !== '2026') {
+      if (!period || period === 'current') {
         rows.push(...elected2022.rows.filter((p) => p.uf === uf));
         return {
           rows,
@@ -472,34 +481,42 @@ export async function queryMandatePublicData(data: any) {
           checkedAt: new Date().toISOString(),
         };
       }
-      for (const [code, label] of uf === 'br'
+      const year = Number(period);
+      if (!Number.isInteger(year) || year < 2026 || year % 4 !== 2 || year > new Date().getFullYear())
+        throw new HttpsError('invalid-argument', 'Ano de eleição geral inválido.');
+      const catalog = await read('https://resultados.tse.jus.br/oficial/comum/config/ele-c.json');
+      const election = arr(catalog.pl).find((p) => p.c === `ele${year}`);
+      const offices = uf === 'br'
         ? [['1', 'Presidente']]
-        : [
-            ['3', 'Governador'],
-            ['5', 'Senador'],
-            ['6', 'Deputado federal'],
-            [
-              uf === 'df' ? '8' : '7',
-              uf === 'df' ? 'Deputado distrital' : 'Deputado estadual',
-            ],
-          ]) {
+        : [['3', 'Governador'], ['5', 'Senador'], ['6', 'Deputado federal'],
+           [uf === 'df' ? '8' : '7', uf === 'df' ? 'Deputado distrital' : 'Deputado estadual']];
+      const results = await Promise.all(offices.map(async ([code, label]) => {
+        const selected = arr(election?.e).find((e) => String(e.t) === '1' &&
+          arr(e.abr).some((a) => arr(a.cp).some((c) => String(c.cd) === code)));
+        if (!selected || !/^\d+$/.test(String(selected.cd)))
+          return { rows: [], warning: `${label}: eleição de ${year} ainda não disponível no catálogo do TSE.` };
+        const urlFor = (id: string) => `https://resultados.tse.jus.br/oficial/ele${year}/${id}/dados/${uf}/${uf}-c${code.padStart(4, '0')}-e${id.padStart(6, '0')}-u.json`;
         try {
-          const url = `https://resultados.tse.jus.br/oficial/ele2026/6259/dados/${uf}/${uf}-c${code.padStart(4, '0')}-e006259-u.json`;
-          const raw = await read(url);
-          const elected = electedRows(raw, label, 2026, url);
-          rows.push(...elected);
-          if (!elected.length)
-            warnings.push(
-              `${label}: nenhum eleito no primeiro turno de 2026. Resultado ainda não define o ocupante do cargo.`,
-            );
-        } catch {
-          warnings.push(`${label}: resultado eleitoral indisponível.`);
+          let url = urlFor(String(selected.cd));
+          let raw = await read(url);
+          let elected = electedRows(raw, label, year, url, String(selected.cd));
+          if (!elected.length && ['1', '3'].includes(code) && /^\d+$/.test(String(selected.cdt2))) {
+            url = urlFor(String(selected.cdt2));
+            try { raw = await read(url); elected = electedRows(raw, label, year, url, String(selected.cd)); }
+            catch { return { rows: [], warning: `${label}: resultado do segundo turno de ${year} ainda indisponível.` }; }
+          }
+          return { rows: elected, warning: elected.length ? '' : `${label}: nenhum eleito definido pela fonte de ${year} neste recorte.` };
+        } catch (e) {
+          return { rows: [], warning: `${label}: resultado eleitoral indisponível. ${e instanceof Error ? e.message : ''}` };
         }
+      }));
+      for (const result of results) {
+        rows.push(...result.rows);
+        if (result.warning) warnings.push(result.warning);
       }
       return {
-        rows,
-        warnings,
-        note: 'Eleitos no primeiro turno de 2026, para o próximo mandato. Resultados não representam os atuais ocupantes. Cargos definidos no segundo turno ainda não estão incluídos nesta consulta.',
+        rows, warnings,
+        note: `Eleitos nas eleições gerais de ${year} · TSE. Inclui o segundo turno quando o cargo não foi definido no primeiro. Resultado eleitoral não confirma exercício atual do cargo.`,
         checkedAt: new Date().toISOString(),
       };
     }

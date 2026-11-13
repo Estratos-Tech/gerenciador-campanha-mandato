@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { layoutMapLabels, type Point } from '@/lib/mandate-map-labels';
 import { BRAZIL_STATES } from '@/lib/tse-results';
 export const UF_IDS: Record<string, string> = {
   ro: '11',
@@ -42,6 +43,8 @@ export function GeometryMap({
   label,
   decorative = false,
   projectionFeatures,
+  mapLabel,
+  stateLabels = false,
 }: {
   features: GeoFeature[];
   selected?: string;
@@ -49,8 +52,18 @@ export function GeometryMap({
   label: (id: string) => string;
   decorative?: boolean;
   projectionFeatures?: GeoFeature[];
+  mapLabel?: (id: string) => string;
+  stateLabels?: boolean;
 }) {
   const [zoom, setZoom] = useState(false);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [screenWidth, setScreenWidth] = useState(760);
+  useEffect(() => {
+    if (!svgRef.current || decorative) return;
+    const observer = new ResizeObserver(entries => setScreenWidth(entries[0].contentRect.width || 760));
+    observer.observe(svgRef.current);
+    return () => observer.disconnect();
+  }, [decorative]);
   useEffect(() => setZoom(Boolean(selected)), [selected]);
   const paths = useMemo(() => {
     const rings = (f: GeoFeature): number[][][] =>
@@ -97,7 +110,14 @@ export function GeometryMap({
           ((bottom - top) * 1.4 * 760) / 580,
         ),
         height = (width * 580) / 760;
+      const polygons = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+      const largest = [...polygons].sort((a, b) => {
+        const area = (ring: number[][]) => Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0));
+        return area(b[0]) - area(a[0]);
+      })[0] || [];
+      const labelRings: Point[][] = largest.map((ring: number[][]) => ring.map(p => [(p[0] - minX) * scale + ox, (-p[1] - minY) * scale + oy] as Point));
       return {
+        labelRings,
         center: [(left + right) / 2, (top + bottom) / 2],
         bounds: [left, top, right, bottom],
         frame: `${(left + right - width) / 2} ${(top + bottom - height) / 2} ${width} ${height}`,
@@ -168,36 +188,14 @@ export function GeometryMap({
     handle = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(handle);
   }, [target, decorative]);
-  const fontSize = Number(frame.split(' ')[2]) * 0.022;
-  const labels = paths
-    .map((p) => ({ ...p, name: label(p.id) }))
-    .sort((a, b) => Number(b.id === selected) - Number(a.id === selected));
-  const occupied: number[][] = [];
-  const visibleLabels = labels.filter((p) => {
-    const [x, y] = p.center,
-      width = p.name.length * fontSize * 0.52;
-    const box = [
-      x - width / 2,
-      y - fontSize / 2,
-      x + width / 2,
-      y + fontSize / 2,
-    ];
-    if (
-      occupied.some(
-        (b) =>
-          box[0] < b[2] + fontSize * 0.3 &&
-          box[2] > b[0] - fontSize * 0.3 &&
-          box[1] < b[3] + fontSize * 0.3 &&
-          box[3] > b[1] - fontSize * 0.3,
-      )
-    )
-      return false;
-    occupied.push(box);
-    return true;
-  });
+  const visibleLabels = useMemo(() => layoutMapLabels(
+    paths.map(p => ({id: p.id, rings: p.labelRings})),
+    mapLabel || label, target.split(' ').map(Number), selected, screenWidth, stateLabels,
+  ), [paths, mapLabel, label, target, selected, screenWidth, stateLabels]);
   return (
     <div className="relative">
       <svg
+        ref={svgRef}
         viewBox={frame}
         className="mandate-map"
         role={decorative ? undefined : 'group'}
@@ -228,18 +226,16 @@ export function GeometryMap({
         ))}
         {!decorative &&
           visibleLabels.map((p) => (
-            <text
-              key={`label-${p.id}`}
-              x={p.center[0]}
-              y={p.center[1]}
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fontSize={fontSize}
-              className="mandate-map-label"
-              style={{ strokeWidth: fontSize * 0.22 }}
-            >
-              {p.name}
-            </text>
+            <g key={`label-${p.id}`} pointerEvents="none" aria-hidden="true">
+              {stateLabels && Math.hypot(p.x - p.anchor[0], p.y - p.anchor[1]) > p.font && (
+                <line x1={p.anchor[0]} y1={p.anchor[1]} x2={p.x} y2={p.y} stroke="#526985" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
+              )}
+              <text x={p.x} y={p.y} textAnchor="middle" dominantBaseline="middle"
+                fontSize={p.font} className="mandate-map-label"
+                style={{fontFamily:'Arial, Helvetica, sans-serif', fontWeight:stateLabels ? 700 : 500, letterSpacing:0, strokeWidth:p.font * 0.12}}>
+                {p.lines.map((line, i) => <tspan key={i} x={p.x} dy={i ? p.font * 1.2 : -(p.lines.length - 1) * p.font * 0.6}>{line}</tspan>)}
+              </text>
+            </g>
           ))}
       </svg>
       {!decorative && selected && (

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { db, functions } from '@/lib/firebase';
 import { ParliamentarianSelect } from './parliamentarian-select';
+import { WhatsAppAssistantSettings } from './whatsapp-assistant-settings';
 import type { ParliamentarianIdentity } from '@/lib/campaign-types';
 import { CELINA_CAMPAIGN } from '@/lib/celina-campaign';
 import type {
@@ -96,6 +97,7 @@ export function PlatformAdminView() {
     [],
   );
   const active = tenants.filter((item) => item.status === 'active');
+  const assistantTenantId = active[0]?.id;
   const monthlyRevenue = useMemo(
     () => active.reduce((sum, item) => sum + Number(item.serviceValue || 0), 0),
     [active],
@@ -349,6 +351,13 @@ export function PlatformAdminView() {
           value={money.format(monthlyRevenue)}
         />
       </div>
+      {assistantTenantId && (
+        <WhatsAppAssistantSettings
+          key={assistantTenantId}
+          tenantId={assistantTenantId}
+          connectionOnly
+        />
+      )}
       {!open && saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
       <article className="overflow-hidden rounded-2xl border bg-card">
         <div className="overflow-auto">

@@ -19,11 +19,16 @@ Publicar uma single-page application React 19 compilada pelo Vite, com component
 - artefato estático simples para Hosting;
 - desenvolvimento local rápido e integração direta com emuladores;
 - componentes e tipos TypeScript são compartilhados no repositório;
-- rotas de interface podem ser tratadas no cliente.
+- rotas de interface são tratadas no cliente com React Router;
+- módulos funcionais podem ser divididos em chunks sem introduzir um servidor de renderização.
 
 ### Negativas e dívidas
 
 - coexistem vestígios de convenções Next.js e configuração Vite, aumentando ambiguidade;
-- `app/production-page.tsx` e outros componentes concentram muita navegação/estado;
-- não há roteador declarativo nem divisão explícita de bundles documentada;
+- `app/production-page.tsx` ainda concentra parte relevante do shell, autenticação e estado compartilhado;
+- áreas históricas declaradas dentro do componente central ainda podem ser extraídas para reduzir o bundle inicial;
 - configuração Firebase pública e URLs do produto estão acopladas ao projeto histórico.
+
+## Implementação vigente
+
+`firebase-app/main.tsx` monta o `BrowserRouter`. O catálogo de rotas e os escopos de listeners ficam em `lib/app-routes.ts`; módulos externos ao shell usam carregamento tardio. Essa evolução permanece dentro da decisão React/Vite e não adota runtime Next.js, SSR ou outra plataforma de publicação.
