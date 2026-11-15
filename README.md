@@ -16,6 +16,20 @@ npm run setup
 
 ## Rodar localmente
 
+### Demonstração com Docker Compose
+
+Com Docker Engine e Docker Compose v2 instalados, execute na raiz do repositório:
+
+```bash
+docker compose up --build --wait --wait-timeout 900
+```
+
+Não é necessário instalar Node.js, Java ou dependências no host. O comando prepara a imagem, inicia Auth/Firestore/Functions, aguarda a disponibilidade do backend, aplica automaticamente o seed fictício e inicia o frontend. Abra http://127.0.0.1:5173/painel e use `admin@demo.local`, `lider@demo.local` ou `territorio@demo.local`, com a senha `Demo@123456`. A interface dos emuladores fica em http://127.0.0.1:4000.
+
+A demonstração usa exclusivamente o projeto fictício `demo-campanha-local` para os serviços Firebase emulados, sem montar credenciais ou configurações do host. Não é uma instalação de produção nem simula integrações externas. Para parar, use `docker compose down`. Dados não são exportados entre reinicializações dos emuladores; o seed é reaplicado em cada início. Detalhes, portas e limitações estão em [Operação — Docker Compose](docs/operations.md#demonstração-com-docker-compose).
+
+### Desenvolvimento sem Docker
+
 Em um terminal:
 
 ```bash

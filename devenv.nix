@@ -12,6 +12,8 @@
     openssl
     jdk21_headless
     actionlint
+    podman
+    docker-compose
   ];
 
   languages = {
