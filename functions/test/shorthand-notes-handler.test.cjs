@@ -139,6 +139,96 @@ test('shorthand handler: integração sequencial com Firestore', { concurrency: 
       collect = async () => { throw Error('Coleta inesperada'); };
     });
 
+    await t.test('parser real: esquema Senado inválido preserva notas/alertas/leitura; vazio completo reconcilia', async () => {
+      const date = dates[1];
+      const previous = note(date, 'senado', 'schema-previous', `${parliamentarian.name} preservado.`);
+      const previousId = `${date}_senado_${previous.id}`;
+      await seedNote(previous);
+      await root(identity).collection('days').doc(`${date}_senado`).delete();
+      await call('sync'); // Generate and mark the previous alert before exercising the real importer.
+      await call('read', { id: previousId });
+      const originalFetch = global.fetch;
+      const plenary = { Data: date, CodigoSessao: '987654', Realizada: { Status: 'Sim' } };
+      const committee = { dataInicio: date, codigo: '987655', realizada: true };
+      const good = { sessao: { Sessao: [plenary] }, reuniao: { reuniao: [committee] } };
+      const generated = sources.splitShorthandNote({ source: 'senado', date, title: '', url: '', text: 'x' }, 'sessao-987654')
+        .concat(sources.splitShorthandNote({ source: 'senado', date, title: '', url: '', text: 'x' }, 'reuniao-987655'));
+      for (const value of generated) ownedNotes.add(`${date}_senado_${value.id}`);
+      try {
+        collect = (...args) => originalCollector(...args);
+        const scenarios = [
+          { broken: ['sessao'], nonempty: true, status: 'partial', count: 1 },
+          { broken: ['reuniao'], nonempty: true, status: 'partial', count: 1 },
+          { broken: ['sessao'], nonempty: false, status: 'partial', count: 0 },
+          { broken: ['sessao', 'reuniao'], nonempty: false, status: 'error', count: 0 },
+        ];
+        for (const scenario of scenarios) {
+          let transcriptCalls = 0;
+          global.fetch = async input => {
+            const url = new URL(input);
+            assert.equal(url.hostname, 'legis.senado.leg.br');
+            let payload;
+            if (url.pathname.includes('/agenda/')) {
+              const kind = url.pathname.includes('/plenario/') ? 'sessao' : 'reuniao';
+              const container = scenario.broken.includes(kind) ? { renamed: [] }
+                : scenario.nonempty ? good[kind] : { [kind === 'sessao' ? 'Sessao' : 'reuniao']: [] };
+              payload = { [kind === 'sessao' ? 'AgendaPlenario' : 'AgendaReuniao']: {
+                [kind === 'sessao' ? 'Sessoes' : 'reunioes']: container,
+              } };
+            } else {
+              assert.match(url.pathname, /\/taquigrafia\/notas\/(sessao\/987654|reuniao\/987655)$/);
+              transcriptCalls++;
+              payload = { notasTaquigraficas: { data: date, quartos: [{ sequencia: 1, etapa: '3', texto: `${parliamentarian.name} novo.` }] } };
+            }
+            return new Response(JSON.stringify(payload));
+          };
+          await dayRef(date, 'senado').update({ retryAt: 0 });
+          await root(identity).collection('days').doc(`${date}_senado`).delete();
+          const state = await call('sync');
+          assert.equal(transcriptCalls, scenario.count);
+          assert.equal(state.days.find(day => day.date === date && day.source === 'senado').status, scenario.status);
+          assert.equal((await dayRef(date, 'senado').get()).data().status, scenario.status);
+          assert.deepEqual((await db.collection('shorthandNotes').doc(previousId).get()).data(), previous);
+          assert.equal(state.alerts.find(row => row.id === previousId).read, true);
+          assert.equal(state.alerts.find(row => row.id === previousId).count, 1);
+          assert.equal((await call('search', { query: 'preservado', source: 'senado' })).partial, true);
+          if (scenario.nonempty) {
+            const kind = scenario.broken[0] === 'sessao' ? 'reuniao' : 'sessao';
+            const id = generated[kind === 'sessao' ? 0 : 1].id;
+            assert.equal((await db.collection('shorthandNotes').doc(`${date}_senado_${id}`).get()).exists, true);
+            assert.ok(state.alerts.some(row => row.id === `${date}_senado_${id}`));
+          }
+        }
+        for (const plenaryEmpty of [
+          { Metadados: { VersaoServico: '2', Versao: 'fixture', DescricaoDataSet: 'fixture' } },
+          { Sessoes: '' },
+          { Sessoes: { Sessao: [] } },
+        ]) {
+          await seedNote(previous);
+          // Recreate the obsolete alert so every supported empty form tests deletion.
+          await root(identity).collection('alerts').doc(previousId).set({ ...previous, noteId: previousId, count: 1, read: true });
+          global.fetch = async input => {
+            const url = new URL(input);
+            assert.equal(url.hostname, 'legis.senado.leg.br');
+            assert.match(url.pathname, /\/agenda\//);
+            return new Response(JSON.stringify(url.pathname.includes('/plenario/')
+              ? { AgendaPlenario: plenaryEmpty } : { AgendaReuniao: { reunioes: { reuniao: [] } } }));
+          };
+          await dayRef(date, 'senado').update({ retryAt: 0 });
+          await root(identity).collection('days').doc(`${date}_senado`).delete();
+          const state = await call('sync');
+          assert.equal(state.days.find(day => day.date === date && day.source === 'senado').status, 'ok');
+          for (const id of [previousId, ...generated.map(value => `${date}_senado_${value.id}`)]) {
+            assert.equal((await db.collection('shorthandNotes').doc(id).get()).exists, false);
+            assert.equal((await root(identity).collection('alerts').doc(id).get()).exists, false);
+          }
+        }
+      } finally {
+        global.fetch = originalFetch;
+        collect = async () => { throw Error('Coleta inesperada'); };
+      }
+    });
+
     await t.test('troca de parlamentar isola identidade, leitura e cursor', async () => {
       await db.collection('tenants').doc(tenantId).update({ parliamentarian: { ...parliamentarian, name: `Maria ${prefix}` } });
       const state = await call('state');

@@ -76,6 +76,72 @@ test('real Senate fixtures: day filtering, all speakers, plenary and commission'
     assert.equal(n.source, 'senado');
   }
 });
+test('renamed Senate inner keys: plenary alone, committee alone and both', async () => {
+  for (const broken of [['sessao'], ['reuniao'], ['sessao', 'reuniao']]) {
+    mock(url => {
+      if (url.pathname.includes('/plenario/agenda/') && broken.includes('sessao')) {
+        return response({ AgendaPlenario: { Sessoes: { NovoSessao: [] } } });
+      }
+      if (url.pathname.includes('/comissao/agenda/') && broken.includes('reuniao')) {
+        return response({ AgendaReuniao: { reunioes: { novaReuniao: [] } } });
+      }
+      return senateHandler(url);
+    });
+    const r = await api.collectShorthandDay('senado', day);
+    assert.equal(r.status, broken.length === 2 ? 'error' : 'partial');
+    assert.equal(r.notes.length, 2 - broken.length);
+    for (const kind of broken) assert.match(r.message, new RegExp(`Agenda Senado ${kind}: Agenda sem lista de eventos`));
+  }
+});
+test('Senate rejects ambiguous containers and event values, even with metadata', async () => {
+  const containers = [null, {}, [], [{}], 0, false, 'unexpected'];
+  const values = [undefined, null, '', 0, false, 'unexpected', {}, [null], [''], [[]]];
+  for (const kind of ['sessao', 'reuniao']) {
+    for (const container of [...containers, ...values.map(value => ({ [kind === 'sessao' ? 'Sessao' : 'reuniao']: value }))]) {
+      mock(url => {
+        if (url.pathname.includes(kind === 'sessao' ? '/plenario/agenda/' : '/comissao/agenda/')) {
+          return response({ [kind === 'sessao' ? 'AgendaPlenario' : 'AgendaReuniao']: {
+            Metadados: fixtures.senadoAgenda.AgendaPlenario.Metadados,
+            [kind === 'sessao' ? 'Sessoes' : 'reunioes']: container,
+          } });
+        }
+        return senateHandler(url);
+      });
+      const r = await api.collectShorthandDay('senado', day);
+      assert.equal(r.status, 'partial', `${kind}: ${JSON.stringify(container)}`);
+      assert.equal(r.notes.length, 1);
+      assert.match(r.message, new RegExp(`Agenda Senado ${kind}:`));
+    }
+  }
+});
+test('Senate accepts singleton events and additive keys', async () => {
+  mock(url => {
+    if (url.pathname.includes('/plenario/agenda/')) return response({ AgendaPlenario: {
+      extra: true, Sessoes: { extra: [], Sessao: { ...fixtures.senadoAgenda.AgendaPlenario.Sessoes.Sessao[0], extra: true } },
+    } });
+    if (url.pathname.includes('/comissao/agenda/')) return response({ AgendaReuniao: { extra: true,
+      reunioes: { extra: [], reuniao: Array.isArray(fixtures.senadoComissao.AgendaReuniao.reunioes.reuniao)
+        ? fixtures.senadoComissao.AgendaReuniao.reunioes.reuniao[0] : fixtures.senadoComissao.AgendaReuniao.reunioes.reuniao },
+    } });
+    return senateHandler(url);
+  });
+  const r = await api.collectShorthandDay('senado', day);
+  assert.equal(r.status, 'ok', r.message);
+  assert.equal(r.notes.length, 2);
+});
+test('Senate explicit empty arrays are complete; missing lists require accepted plenary metadata', async () => {
+  for (const plenary of [{ Sessoes: { Sessao: [] } }, { Metadados: fixtures.senadoAgenda.AgendaPlenario.Metadados }]) {
+    mock(url => response(url.pathname.includes('/plenario/') ? { AgendaPlenario: plenary }
+      : { AgendaReuniao: { reunioes: { reuniao: [] } } }));
+    const r = await api.collectShorthandDay('senado', day);
+    assert.equal(r.status, 'ok');
+    assert.deepEqual(r.notes, []);
+  }
+  for (const payload of [{}, { Metadados: {} }, { Metadados: { VersaoServico: '1', Versao: 'x', DescricaoDataSet: 'x' } }]) {
+    mock(url => response(url.pathname.includes('/plenario/') ? { AgendaPlenario: payload } : { AgendaReuniao: payload }));
+    assert.equal((await api.collectShorthandDay('senado', day)).status, 'error');
+  }
+});
 test('real Camara agenda: skip cancellations, collect Escriba, never YouTube', async () => {
   const calls = mock(url => url.pathname.endsWith('/eventos') ? response(fixtures.camaraAgenda) : response(fixtures.camaraHtml));
   const result = await api.collectShorthandDay('camara', day);

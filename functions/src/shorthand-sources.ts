@@ -206,7 +206,6 @@ export async function collectShorthandDay(source: Source, day: string): Promise<
         const data = object(await json(kind === 'sessao' ? `${SENADO}/plenario/agenda/mes/${compact}?v=2` : `${SENADO}/comissao/agenda/${compact}?v=2`));
         const root = object(data[kind === 'sessao' ? 'AgendaPlenario' : 'AgendaReuniao']);
         const container = root[kind === 'sessao' ? 'Sessoes' : 'reunioes'];
-        if (container !== '' && container != null && typeof container !== 'object') throw new Error('Agenda inválida');
         // Verified HTTP 200 for 2024-12-31: AgendaPlenario omits Sessoes entirely.
         // Require the official v2 metadata to distinguish that from a broken schema.
         if (!Object.prototype.hasOwnProperty.call(root, kind === 'sessao' ? 'Sessoes' : 'reunioes')) {
@@ -216,7 +215,16 @@ export async function collectShorthandDay(source: Source, day: string): Promise<
             throw new Error('Agenda sem lista de eventos');
           }
         }
-        const rows = list(container?.[kind === 'sessao' ? 'Sessao' : 'reuniao']);
+        let rows: unknown[] = [];
+        // Only the fixture-backed omitted plenary list and empty-string containers
+        // represent emptiness without an explicit event array.
+        if (Object.prototype.hasOwnProperty.call(root, kind === 'sessao' ? 'Sessoes' : 'reunioes') && container !== '') {
+          const agenda = object(container);
+          const key = kind === 'sessao' ? 'Sessao' : 'reuniao';
+          if (!Object.prototype.hasOwnProperty.call(agenda, key)) throw new Error(`Agenda sem lista de eventos: ${key}`);
+          const value = agenda[key];
+          rows = Array.isArray(value) ? value : [object(value)];
+        }
         for (const row of rows) {
           const e = object(row);
           const date = kind === 'sessao' ? e.Data : e.dataInicio;
