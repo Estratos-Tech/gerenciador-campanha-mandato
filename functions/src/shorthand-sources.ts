@@ -5,10 +5,13 @@ export type ShorthandNote = {
   id: string; source: 'camara' | 'senado'; date: string;
   title: string; url: string; text: string;
   contextBefore?: string;
+  eventId?: string;
+  part?: number;
 };
 type Source = ShorthandNote['source'];
-type Result = { notes: ShorthandNote[]; status: 'ok' | 'partial' | 'error'; message: string };
-type Event = { id: string; title: string; url: string };
+export type Result = { notes: ShorthandNote[]; events: { id: string; complete: boolean }[];
+  status: 'ok' | 'partial' | 'error'; message: string };
+type Event = { id: string; title: string; url: string; realized: boolean };
 // Bounds apply to each invocation, never silently discard text or events.
 export const SHORTHAND_LIMITS = Object.freeze({ timeoutMs: 30000, dayTimeoutMs: 240000,
   responseBytes: 20000000, totalTextChars: 20000000, pages: 100, events: 500, textChars: 150000, redirects: 3 });
@@ -139,7 +142,7 @@ export function splitShorthandNote(note: Omit<ShorthandNote, 'id'>, eventId: str
     // Do not split a UTF-16 surrogate pair.
     if (end < note.text.length && /[\uD800-\uDBFF]/.test(note.text[end - 1])) end--;
     const id = createHash('sha256').update(`${note.source}:${eventId}:part:${part}`).digest('hex');
-    parts.push({ ...note, id, text: note.text.slice(start, end),
+    parts.push({ ...note, id, eventId, part, text: note.text.slice(start, end),
       ...(start ? { contextBefore: note.text.slice(Math.max(0, start - 500), start) } : {}) });
     start = end;
   }
@@ -148,8 +151,9 @@ export function splitShorthandNote(note: Omit<ShorthandNote, 'id'>, eventId: str
 
 export async function collectShorthandDay(source: Source, day: string): Promise<Result> {
   const notes: ShorthandNote[] = [];
+  const outcomes = new Map<string, { id: string; complete: boolean }>();
   if (!['camara', 'senado'].includes(source) || !validDay(day)) {
-    return { notes, status: 'error', message: 'Fonte inválida ou dia inválido; esperado camara|senado e AAAA-MM-DD válido.' };
+    return { notes, events: [], status: 'error', message: 'Fonte inválida ou dia inválido; esperado camara|senado e AAAA-MM-DD válido.' };
   }
   const deadline = Date.now() + SHORTHAND_LIMITS.dayTimeoutMs;
   const warnings: string[] = [];
@@ -157,9 +161,14 @@ export async function collectShorthandDay(source: Source, day: string): Promise<
   let inventories = 0;
   const json = async (url: string) => JSON.parse(await request(url, deadline));
   const add = (event: Event) => {
-    if (events.has(event.id)) return;
+    const previous = events.get(event.id);
+    if (previous) {
+      previous.realized = previous.realized && event.realized;
+      return;
+    }
     if (events.size >= SHORTHAND_LIMITS.events) throw new Error('Limite de eventos/dia: 500');
     events.set(event.id, event);
+    outcomes.set(event.id, { id: event.id, complete: false });
   };
   const report = (where: string, error: unknown) => warnings.push(`${where}: ${error instanceof Error ? error.message : String(error)}`);
   if (source === 'camara') {
@@ -177,7 +186,7 @@ export async function collectShorthandDay(source: Source, day: string): Promise<
           if (typeof e.dataHoraInicio !== 'string' || e.dataHoraInicio.slice(0, 10) !== day) throw new Error('Evento fora do dia solicitado');
           if (/cancelad|não realizad/i.test(String(e.situacao))) continue;
           const id = numeric(e.id);
-          add({ id, title: `${e.descricaoTipo ?? 'Evento'} — ${e.descricao ?? id}`,
+          add({ id, realized: true, title: `${e.descricaoTipo ?? 'Evento'} — ${e.descricao ?? id}`,
             url: `https://escriba.camara.leg.br/escriba-servicosweb/html/${id}` });
         }
         const next = data.links.filter((l: any) => l.rel === 'next');
@@ -231,11 +240,12 @@ export async function collectShorthandDay(source: Source, day: string): Promise<
           if (typeof date !== 'string') throw new Error('Evento sem data');
           if (date.slice(0, 10) !== day) continue;
           if (/cancelad|não realizad/i.test(String(kind === 'sessao' ? e.SituacaoSessao : e.situacao))) continue;
-          if (kind === 'sessao' ? e.Realizada?.Status !== 'Sim' : String(e.realizada) !== 'true') {
+          const realized = kind === 'sessao' ? e.Realizada?.Status === 'Sim' : String(e.realizada) === 'true';
+          if (!realized) {
             warnings.push(`Evento Senado ${kind} ${e.CodigoSessao ?? e.codigo}: realização não confirmada; notas podem estar incompletas`);
           }
           const id = numeric(kind === 'sessao' ? e.CodigoSessao : e.codigo);
-          add({ id: `${kind}-${id}`, title: String(kind === 'sessao' ? `${e.NumeroSessao ?? ''} ${e.TipoSessao ?? 'Sessão'}` : e.titulo ?? e.descricao ?? 'Reunião de comissão'),
+          add({ id: `${kind}-${id}`, realized, title: String(kind === 'sessao' ? `${e.NumeroSessao ?? ''} ${e.TipoSessao ?? 'Sessão'}` : e.titulo ?? e.descricao ?? 'Reunião de comissão'),
             url: `${SENADO}/taquigrafia/notas/${kind}/${id}?v=1` });
         }
         inventories++;
@@ -248,10 +258,12 @@ export async function collectShorthandDay(source: Source, day: string): Promise<
     try {
       const body = await request(e.url, deadline);
       let text: string;
+      let warningFree = true;
       if (source === 'camara') text = parseCamaraTranscript(body);
       else {
         const parsed = parseSenadoTranscript(JSON.parse(body), day);
         text = parsed.text;
+        warningFree = parsed.warnings.length === 0;
         warnings.push(...parsed.warnings.map(w => `${e.id}: ${w}`));
       }
       if (totalTextChars + text.length > SHORTHAND_LIMITS.totalTextChars) {
@@ -260,8 +272,9 @@ export async function collectShorthandDay(source: Source, day: string): Promise<
       }
       totalTextChars += text.length;
       notes.push(...splitShorthandNote({ source, date: day, title: e.title.trim().slice(0, 1000), url: e.url, text }, e.id));
+      outcomes.get(e.id)!.complete = e.realized && warningFree;
     } catch (error) { report(`Notas ${e.id}`, error); }
   }
   const status: Result['status'] = warnings.length ? (notes.length || inventories ? 'partial' : 'error') : 'ok';
-  return { notes, status, message: `Escopo: plenário e comissões${source === 'senado' ? ' do Senado/Congresso' : ' da Câmara (eventos da API v2)'}; ${day}; ${events.size} eventos, ${notes.length} partes textuais. Limites: 100 páginas, 500 eventos, 30s/HTTP, 240s/dia, 20MB/resposta, 20000000 caracteres/dia; partes ≤150000 caracteres, sem truncamento dos eventos coletados. ${warnings.length ? `Avisos: ${warnings.join('; ')}` : 'Sem falhas detectadas; ausência de eventos não garante publicação futura de notas.'}` };
+  return { notes, events: [...outcomes.values()], status, message: `Escopo: plenário e comissões${source === 'senado' ? ' do Senado/Congresso' : ' da Câmara (eventos da API v2)'}; ${day}; ${events.size} eventos, ${notes.length} partes textuais. Limites: 100 páginas, 500 eventos, 30s/HTTP, 240s/dia, 20MB/resposta, 20000000 caracteres/dia; partes ≤150000 caracteres, sem truncamento dos eventos coletados. ${warnings.length ? `Avisos: ${warnings.join('; ')}` : 'Sem falhas detectadas; ausência de eventos não garante publicação futura de notas.'}` };
 }

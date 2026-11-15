@@ -13,7 +13,7 @@ Disponível em **Mandato → Notas taquigráficas** (`/notas-taquigraficas`) par
 - Escopo: plenário e comissões descobertos nessas agendas. Preserva texto de todos os oradores, fonte, data, título e link oficial, não apenas discursos do parlamentar monitorado.
 - Notas ainda não publicadas, quartos não finais, sessões encadeadas não coletadas, erros de esquema, paginação ou HTTP geram cobertura parcial/erro. Ausência de evento não comprova ausência definitiva de publicação.
 - Contrato das agendas do Senado: `Sessoes`/`reunioes` devem ser objetos não-array com propriedade própria `Sessao`/`reuniao`, contendo array (inclusive vazio) ou objeto de evento único, validado pelo coletor. Chaves adicionais são permitidas. Exceções vazias comprovadas por fixtures: contêiner `''` em ambas as agendas; ausência de `Sessoes` somente no plenário com `Metadados.VersaoServico` convertido em string igual a `'2'`, `Versao` e `DescricaoDataSet` strings. `null`, `{}`, arrays como contêiner, chave interna ausente/renomeada e valores internos ausentes, `null` ou escalares (inclusive `''`) são erros de esquema, não inventários vazios.
-- Um inventário válido e outro inválido resultam em `partial`, mesmo se o válido estiver vazio; ambos inválidos, sem notas coletadas, resultam em `error`. Notas válidas da outra agenda continuam sendo importadas. Esses estados preservam notas anteriores e seus alertas/leitura quando as menções não mudam. Somente resultado completo `ok`, inclusive vazio legítimo nas duas agendas, reconcilia e remove notas/alertas obsoletos.
+- Um inventário válido e outro inválido resultam em `partial`, mesmo se o válido estiver vazio; ambos inválidos, sem notas coletadas, resultam em `error`. Eventos coletados por completo na outra agenda continuam sendo importados e reconciliados individualmente. Eventos com falha, incompletos ou não coletados mantêm suas notas anteriores e seus alertas/leitura quando as menções não mudam. Somente resultado global `ok`, inclusive vazio legítimo nas duas agendas, autoriza limpar também eventos ausentes do inventário.
 
 ## Baseline e atualização
 
@@ -23,7 +23,13 @@ A função agendada `refreshShorthandNotes`, a cada cinco minutos, coleta até u
 
 O cache público é reconsultado após seis horas em caso de sucesso, uma hora se parcial e quinze minutos se erro. Pares nunca coletados têm prioridade. Locks de dez minutos evitam sincronizações concorrentes e expiram se um processo morrer. Cada requisição de coleta tem até 240 segundos, deixando tempo para persistência e alertas no callable de 540 segundos.
 
-Erros de fonte **não apagam** notas anteriores. Uma nova listagem completa substitui partes obsoletas daquele dia. A pesquisa consulta apenas a janela móvel; documentos antigos não são automaticamente eliminados. A política de retenção física deve ser definida conforme custos e necessidade histórica.
+A cobertura da fonte/data e a completude de cada evento são independentes. O coletor retorna `events: [{ id, complete }]` para os eventos descobertos; falhas e eventos não processados por prazo ou limites permanecem incompletos. Um evento só é completo após obter e validar toda a transcrição aceita pelo adaptador, sem avisos próprios. No Senado, quartos não finais, sessões encadeadas não coletadas e realização não confirmada impedem essa classificação. Na Câmara, mantém-se o contrato de validação da íntegra Escriba; não há verificação independente de completude da publicação na origem.
+
+Somente partes de eventos completos são publicadas. Todas as partes de reposição são gravadas antes de excluir as excedentes do mesmo evento, inclusive quando outro evento ou inventário deixa o dia `partial`. Eventos incompletos não sobrescrevem o acervo anterior, mesmo que retornem algum texto; se ainda não houver acervo, aguardam uma coleta completa. Falha, texto vazio ou transcrição ainda não publicada não equivalem a um evento completo vazio. A reconciliação global de um dia `ok` também remove notas de eventos que não constam mais do inventário. A remoção dos alertas acompanha o processamento de cada cliente, não é simultânea para todos os tenants.
+
+Novas partes incluem `eventId` e `part` (ordinal a partir de 1), preservando a fórmula dos IDs existentes. A separação inclui fonte, data e tipo de evento (`sessao`/`reuniao` no Senado). Para registros antigos sem `eventId`, somente URLs oficiais exatas geradas pelos adaptadores identificam o evento; registros sem identidade confiável são preservados em dias parciais e podem ser reconciliados num dia completo. Não há migração destrutiva ou novo índice composto.
+
+As gravações e exclusões podem envolver vários lotes: esta política não oferece publicação atômica por versão. Leitores concorrentes ou falhas de persistência entre lotes ainda podem observar uma atualização intermediária. A pesquisa consulta apenas a janela móvel; documentos antigos não são automaticamente eliminados. A política de retenção física deve ser definida conforme custos e necessidade histórica.
 
 ## Pesquisa
 
@@ -60,6 +66,6 @@ Implantar Hosting, Functions e índices pelo fluxo normal do projeto. A função
 - Adaptadores oficiais: `functions/src/shorthand-sources.ts`.
 - Persistência, autorização, pesquisa e scheduler: `functions/src/shorthand-notes.ts`; dispatch/export em `functions/src/index.ts`.
 - Unitários: `functions/test/shorthand-core.test.cjs`, `functions/test/shorthand-sources.test.cjs`, `tests/system-mode.test.mjs`.
-- Emulador: `functions/test/shorthand-notes-handler.test.cjs` (incluído em `npm run test:integration`). Verifica baseline de 60 pares com fixtures, isolamento, busca/cursor, deduplicação, leitura, falha de fonte e agendamento sem UI. Não efetua HTTP real às Casas.
+- Emulador: `functions/test/shorthand-notes-handler.test.cjs` (incluído em `npm run test:integration`). Verifica baseline de 60 pares com fixtures, isolamento, busca/cursor, deduplicação, leitura, falha de fonte e agendamento sem UI. Inclui parser real com HTTP simulado para esquemas inválidos e revisão/redivisão de transcrição em dia parcial, remoção de partes/alertas obsoletos, preservação de eventos incompletos e compatibilidade conservadora com registros antigos. Não efetua HTTP real às Casas.
 
 Build: `npm run check:deploy`. Testes: `npm run test:unit` e `npm run test:integration` (Node 22; integração requer Java e emulador Firestore).

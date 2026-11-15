@@ -118,7 +118,7 @@ test('shorthand handler: integração sequencial com Firestore', { concurrency: 
         await root(identity).collection('days').doc(`${value.date}_${value.source}`).set(value);
       }
       const calls = [];
-      collect = async (source, date) => { calls.push([source, date]); return { status: 'ok', message: 'Recuperado', notes: [] }; };
+      collect = async (source, date) => { calls.push([source, date]); return { status: 'ok', message: 'Recuperado', notes: [], events: [] }; };
       const state = await call('sync');
       assert.deepEqual(calls, [['senado', dates[2]]]);
       assert.equal(state.days.find(day => day.date === dates[2] && day.source === 'senado').status, 'ok');
@@ -130,7 +130,7 @@ test('shorthand handler: integração sequencial com Firestore', { concurrency: 
       await call('read', { id: firstId });
       await dayRef(first.date, first.source).update({ retryAt: 0 });
       const calls = [];
-      collect = async (source, date) => { calls.push([source, date]); return { status: 'error', message: 'Fonte indisponível', notes: [] }; };
+      collect = async (source, date) => { calls.push([source, date]); return { status: 'error', message: 'Fonte indisponível', notes: [], events: [] }; };
       const state = await revisit();
       assert.deepEqual(calls, [['camara', first.date]]);
       assert.equal(state.days.find(day => day.date === first.date && day.source === 'camara').status, 'error');
@@ -223,6 +223,152 @@ test('shorthand handler: integração sequencial com Firestore', { concurrency: 
             assert.equal((await root(identity).collection('alerts').doc(id).get()).exists, false);
           }
         }
+      } finally {
+        global.fetch = originalFetch;
+        collect = async () => { throw Error('Coleta inesperada'); };
+      }
+    });
+
+    await t.test('eventos completos substituem partes no dia parcial; incompletos preservam snapshot', async () => {
+      const date = dates[3], eventId = 'sessao-876541', failedId = 'reuniao-876541';
+      const url = 'https://legis.senado.leg.br/dadosabertos/taquigrafia/notas/sessao/876541?v=1';
+      const marker = `tail${prefix.replaceAll('-', '')}`;
+      const split = text => sources.splitShorthandNote({ source: 'senado', date, title: 'Sessão', url, text }, eventId);
+      const old = split(`${parliamentarian.name} ${'x'.repeat(150000)} ${marker} ${parliamentarian.name}`);
+      assert.equal(old.length, 2);
+      const failed = sources.splitShorthandNote({ source: 'senado', date, title: 'B', url: url.replace('/sessao/', '/reuniao/'), text: `${parliamentarian.name} B preservado` }, failedId)[0];
+      const legacy = note(date, 'senado', 'known-legacy', parliamentarian.name);
+      legacy.url = url;
+      const unknown = [
+        `${url}#fragment`, `${url}&extra=1`, url.replace('https:', 'http:'),
+        url.replace('https://', 'https://user@'), url.replace('.br/', '.br:443/'),
+        url.replace('/sessao/', '/reuniao/'),
+      ].map((link, i) => ({ ...note(date, 'senado', `unknown-${i}`, parliamentarian.name), url: link }));
+      const invalidMeta = { ...note(date, 'senado', 'invalid-event-id', parliamentarian.name), url, eventId: '876541' };
+      const otherDate = { ...old[1], date: dates[4] };
+      const otherSource = { ...old[1], source: 'camara' };
+      const initial = [...old, failed, legacy, ...unknown, invalidMeta, otherDate, otherSource];
+      const key = value => `${value.date}_${value.source}_${value.id}`;
+      for (const value of initial) { ownedNotes.add(key(value)); await seedNote(value); }
+      const refresh = async () => {
+        await dayRef(date, 'senado').update({ retryAt: 0 });
+        await root(identity).collection('days').doc(`${date}_senado`).delete();
+        return call('sync');
+      };
+      await root(identity).collection('days').doc(`${date}_senado`).delete();
+      await call('sync');
+      await call('read', { id: key(failed) });
+      const failedAlert = (await root(identity).collection('alerts').doc(key(failed)).get()).data();
+      const originalFetch = global.fetch;
+      let text = 'Transcrição revisada sem a menção anterior.', etapa = '3', chained = false, realized = true;
+      try {
+        collect = (...args) => originalCollector(...args);
+        global.fetch = async input => {
+          const u = new URL(input);
+          assert.equal(u.hostname, 'legis.senado.leg.br');
+          if (u.pathname.includes('/agenda/')) return new Response(JSON.stringify(u.pathname.includes('/plenario/')
+            ? { AgendaPlenario: { Sessoes: { Sessao: [{ Data: date, CodigoSessao: '876541', Realizada: { Status: realized ? 'Sim' : 'Não' } }] } } }
+            : { AgendaReuniao: { reunioes: { reuniao: [{ dataInicio: date, codigo: '876541', realizada: true }] } } }));
+          if (u.pathname.endsWith('/reuniao/876541')) return new Response('', { status: 503 });
+          assert.match(u.pathname, /\/notas\/sessao\/876541$/);
+          return new Response(JSON.stringify({ notasTaquigraficas: { data: date,
+            ...(chained ? { dadosSessao: { codigoEncontroContinuacao: '876542' } } : {}),
+            quartos: [{ sequencia: 1, etapa, texto: text }] } }));
+        };
+        let state = await refresh();
+        assert.equal(state.days.find(day => day.date === date && day.source === 'senado').status, 'partial');
+        for (const value of [old[1], legacy]) {
+          assert.equal((await db.collection('shorthandNotes').doc(key(value)).get()).exists, false);
+          assert.equal((await root(identity).collection('alerts').doc(key(value)).get()).exists, false);
+        }
+        assert.deepEqual((await db.collection('shorthandNotes').doc(key(old[0])).get()).data(), split(text)[0]);
+        assert.equal((await root(identity).collection('alerts').doc(key(old[0])).get()).exists, false);
+        const tailSearch = await call('search', { query: marker, source: 'senado' });
+        assert.ok(!tailSearch.rows.some(row => row.id === key(old[1])));
+        assert.ok(tailSearch.rows.some(row => row.id === key(otherDate)));
+        for (const value of [failed, ...unknown, invalidMeta, otherDate, otherSource]) {
+          assert.deepEqual((await db.collection('shorthandNotes').doc(key(value)).get()).data(), value);
+        }
+        assert.equal(state.alerts.find(row => row.id === key(failed)).read, true);
+        assert.equal(state.alerts.find(row => row.id === key(failed)).count, failedAlert.count);
+        // Grow, then change boundaries while shrinking: no surplus part may survive.
+        text = `${'y '.repeat(155000)}${marker} ${parliamentarian.name}`;
+        const expanded = split(text);
+        assert.equal(expanded.length, 3);
+        for (const value of expanded) ownedNotes.add(key(value));
+        await refresh();
+        text = `${'redividido '.repeat(16000)}${parliamentarian.name}`;
+        const replacement = split(text);
+        assert.equal(replacement.length, 2);
+        for (const value of replacement) ownedNotes.add(key(value));
+        await refresh();
+        for (const value of replacement) assert.deepEqual((await db.collection('shorthandNotes').doc(key(value)).get()).data(), value);
+        assert.equal((await db.collection('shorthandNotes').doc(key(expanded[2])).get()).exists, false);
+        assert.equal((await root(identity).collection('alerts').doc(key(expanded[2])).get()).exists, false);
+        assert.ok(!(await call('search', { query: marker, source: 'senado' })).rows.some(row => row.date === date));
+        await call('read', { id: key(replacement[1]) });
+        const snapshot = await Promise.all(replacement.map(async value => (await db.collection('shorthandNotes').doc(key(value)).get()).data()));
+        for (const mode of ['draft', 'chain', 'unconfirmed']) {
+          etapa = mode === 'draft' ? '1' : '3'; chained = mode === 'chain'; realized = mode !== 'unconfirmed';
+          text = `${parliamentarian.name} ${'z'.repeat(310000)}`;
+          const unpublished = split(text);
+          for (const value of unpublished) ownedNotes.add(key(value));
+          await refresh();
+          for (let i = 0; i < replacement.length; i++) assert.deepEqual((await db.collection('shorthandNotes').doc(key(replacement[i])).get()).data(), snapshot[i]);
+          for (const value of unpublished.slice(replacement.length)) assert.equal((await db.collection('shorthandNotes').doc(key(value)).get()).exists, false);
+          assert.equal((await root(identity).collection('alerts').doc(key(replacement[1])).get()).data().read, true);
+          assert.equal((await root(identity).collection('alerts').doc(key(failed)).get()).data().read, true);
+        }
+      } finally {
+        global.fetch = originalFetch;
+        collect = async () => { throw Error('Coleta inesperada'); };
+      }
+    });
+
+    await t.test('Câmara: revisão de legado reconcilia evento completo quando a próxima página falha', async () => {
+      const date = dates[5], id = '876551', failedId = '876552';
+      const url = `https://escriba.camara.leg.br/escriba-servicosweb/html/${id}`;
+      const marker = `camara${prefix.replaceAll('-', '')}`;
+      const old = sources.splitShorthandNote({ source: 'camara', date, title: 'Legado', url,
+        text: `${'x'.repeat(150001)} ${marker} ${parliamentarian.name}` }, id).map(value => {
+        const { eventId: _event, part: _part, ...legacy } = value;
+        return legacy;
+      });
+      assert.equal(old.length, 2);
+      const failed = sources.splitShorthandNote({ source: 'camara', date, title: 'Não descoberto',
+        url: url.replace(id, failedId), text: `${parliamentarian.name} preservado` }, failedId)[0];
+      const unknown = { ...note(date, 'camara', 'legacy-camara-unknown', parliamentarian.name), url: `${url}/` };
+      const key = value => `${value.date}_${value.source}_${value.id}`;
+      for (const value of [...old, failed, unknown]) { ownedNotes.add(key(value)); await seedNote(value); }
+      await root(identity).collection('days').doc(`${date}_camara`).delete();
+      await call('sync');
+      await call('read', { id: key(failed) });
+      const originalFetch = global.fetch;
+      try {
+        collect = (...args) => originalCollector(...args);
+        global.fetch = async input => {
+          const u = new URL(input);
+          if (u.hostname === 'dadosabertos.camara.leg.br') {
+            if (u.searchParams.get('pagina') === '2') return new Response('', { status: 503 });
+            assert.equal(u.searchParams.get('pagina'), '1');
+            const next = new URL(u); next.searchParams.set('pagina', '2');
+            return new Response(JSON.stringify({ dados: [{ id, dataHoraInicio: `${date}T10:00:00`,
+              situacao: 'Convocada', descricao: 'Câmara local' }], links: [{ rel: 'next', href: next.href }] }));
+          }
+          assert.equal(u.href, url);
+          return new Response('<table><tr><td class="justificado">Texto revisado sem a menção antiga.</td></tr></table>');
+        };
+        await dayRef(date, 'camara').update({ retryAt: 0 });
+        await root(identity).collection('days').doc(`${date}_camara`).delete();
+        const state = await call('sync');
+        assert.equal(state.days.find(day => day.date === date && day.source === 'camara').status, 'partial');
+        assert.equal((await db.collection('shorthandNotes').doc(key(old[0])).get()).data().eventId, id);
+        assert.equal((await db.collection('shorthandNotes').doc(key(old[1])).get()).exists, false);
+        assert.equal((await root(identity).collection('alerts').doc(key(old[1])).get()).exists, false);
+        assert.deepEqual((await db.collection('shorthandNotes').doc(key(failed)).get()).data(), failed);
+        assert.deepEqual((await db.collection('shorthandNotes').doc(key(unknown)).get()).data(), unknown);
+        assert.equal(state.alerts.find(row => row.id === key(failed)).read, true);
+        assert.deepEqual((await call('search', { query: marker, source: 'camara' })).rows, []);
       } finally {
         global.fetch = originalFetch;
         collect = async () => { throw Error('Coleta inesperada'); };

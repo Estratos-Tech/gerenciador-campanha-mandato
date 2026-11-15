@@ -70,6 +70,19 @@ async function dayNotes(source: Source, date: string) {
   return notesCollection.orderBy(FieldPath.documentId()).startAt(prefix).endAt(`${prefix}\uf8ff`).get();
 }
 
+function validEventId(source: Source, value: unknown): value is string {
+  return typeof value === 'string' && (source === 'camara' ? /^\d+$/.test(value) : /^(sessao|reuniao)-\d+$/.test(value));
+}
+
+/** Only exact official legacy URLs identify an event; ambiguous records survive partial days. */
+function eventOf(note: ShorthandNote): string | undefined {
+  if (note.eventId !== undefined) return validEventId(note.source, note.eventId) ? note.eventId : undefined;
+  const match = note.source === 'camara'
+    ? /^https:\/\/escriba\.camara\.leg\.br\/escriba-servicosweb\/html\/(\d+)$/.exec(note.url)
+    : /^https:\/\/legis\.senado\.leg\.br\/dadosabertos\/taquigrafia\/notas\/(sessao|reuniao)\/(\d+)\?v=1$/.exec(note.url);
+  return match ? (note.source === 'camara' ? match[1] : `${match[1]}-${match[2]}`) : undefined;
+}
+
 /** Public data is shared, but every tenant gets its own identity-scoped alerts. */
 async function importDay(source: Source, date: string): Promise<Day> {
   const ref = daysCollection.doc(dayKey(source, date));
@@ -82,19 +95,31 @@ async function importDay(source: Source, date: string): Promise<Day> {
     const latest = (await ref.get()).data();
     if (latest?.checkedAt && latest.retryAt > Date.now()) return publicDay(latest);
     const result = await collectShorthandDay(source, date).catch((error: unknown) => ({
-      notes: [] as ShorthandNote[], status: 'error' as const,
+      notes: [] as ShorthandNote[], events: [] as { id: string; complete: boolean }[], status: 'error' as const,
       message: error instanceof Error ? error.message : 'Falha inesperada na fonte oficial.',
     }));
-    const ids = new Set(result.notes.map(noteKey));
+    const complete = new Set(result.events.filter(event => event.complete && validEventId(source, event.id)).map(event => event.id));
+    const notes = result.notes.filter(note => note.source === source && note.date === date && complete.has(eventOf(note) || ''));
+    const ids = new Set(notes.map(noteKey));
+    const previous = await dayNotes(source, date);
+    // Write every replacement before deleting tails. This is not atomic version publication:
+    // readers can see intermediate writes, but an incomplete collection never overwrites a snapshot.
     // Ten documents of <=150k UTF-16 chars stay below Firestore's 10 MiB request limit.
-    for (let offset = 0; offset < result.notes.length; offset += 10) {
+    for (let offset = 0; offset < notes.length; offset += 10) {
       const batch = db.batch();
-      for (const note of result.notes.slice(offset, offset + 10)) batch.set(notesCollection.doc(noteKey(note)), note);
+      for (const note of notes.slice(offset, offset + 10)) batch.set(notesCollection.doc(noteKey(note)), note);
       await batch.commit();
     }
-    // Partial inventories may omit published records; never erase those on source failures.
-    if (result.status === 'ok') {
-      const obsolete = (await dayNotes(source, date)).docs.filter(doc => !ids.has(doc.id));
+    {
+      const obsolete = previous.docs.filter(doc => {
+        if (ids.has(doc.id)) return false;
+        const note = doc.data() as ShorthandNote;
+        if (note.source !== source || note.date !== date) return false;
+        const event = eventOf(note);
+        if (event && complete.has(event)) return true;
+        // Even an 'ok' inventory cannot authorize deleting an explicitly incomplete event.
+        return result.status === 'ok' && (!event || !result.events.some(item => item.id === event && !item.complete));
+      });
       for (let offset = 0; offset < obsolete.length; offset += 100) {
         const batch = db.batch();
         for (const doc of obsolete.slice(offset, offset + 100)) batch.delete(doc.ref);

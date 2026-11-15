@@ -146,6 +146,7 @@ test('real Camara agenda: skip cancellations, collect Escriba, never YouTube', a
   const calls = mock(url => url.pathname.endsWith('/eventos') ? response(fixtures.camaraAgenda) : response(fixtures.camaraHtml));
   const result = await api.collectShorthandDay('camara', day);
   assert.equal(result.status, 'ok', result.message);
+  assert.ok(result.events.every(event => event.complete));
   assert.equal(result.notes.length, 5);
   assert.ok(calls.every(u => !u.includes('youtube')));
   assert.ok(result.notes.every(n => n.text.length && !n.text.includes('<div')));
@@ -279,6 +280,100 @@ test('empty valid agendas are ok, not malformed-schema errors', async () => {
   const r = await api.collectShorthandDay('senado', day);
   assert.equal(r.status, 'ok');
   assert.deepEqual(r.notes, []);
+});
+test('event metadata overrides supplied metadata without changing legacy hashes', () => {
+  const { createHash } = require('node:crypto');
+  const parts = api.splitShorthandNote({ source: 'senado', date: day, title: 'x', url: 'x',
+    text: 'x'.repeat(150001), eventId: 'wrong', part: 99 }, 'sessao-42');
+  assert.deepEqual(parts.map(p => [p.eventId, p.part]), [['sessao-42', 1], ['sessao-42', 2]]);
+  for (const p of parts) assert.equal(p.id, createHash('sha256').update(`senado:sessao-42:part:${p.part}`).digest('hex'));
+});
+test('event outcomes isolate transcript HTTP, date and byte failures', async () => {
+  for (const failure of ['http', 'date', 'bytes']) {
+    mock(url => {
+      if (url.pathname.endsWith('/reuniao/12919')) {
+        if (failure === 'http') return new Response('', { status: 503 });
+        if (failure === 'bytes') return response('x'.repeat(api.SHORTHAND_LIMITS.responseBytes + 1));
+        const p = copy(fixtures.senadoReuniao); p.notasTaquigraficas.data = '2024-10-16'; return response(p);
+      }
+      return senateHandler(url);
+    });
+    const r = await api.collectShorthandDay('senado', day);
+    assert.equal(r.status, 'partial');
+    assert.deepEqual(r.events, [{ id: 'sessao-418867', complete: true }, { id: 'reuniao-12919', complete: false }]);
+    assert.equal(r.notes.length, 1);
+    assert.equal(r.notes[0].eventId, 'sessao-418867');
+    assert.equal(r.notes[0].part, 1);
+  }
+});
+test('failed or partially parsed inventories preserve discovered complete events', async () => {
+  for (const mode of ['failed', 'partial']) {
+    mock(url => {
+      if (url.pathname.includes('/comissao/agenda/')) return new Response('', { status: 503 });
+      if (mode === 'partial' && url.pathname.includes('/plenario/agenda/')) {
+        const p = copy(fixtures.senadoAgenda);
+        p.AgendaPlenario.Sessoes.Sessao.push({ Data: day, CodigoSessao: 'invalid' });
+        return response(p);
+      }
+      return senateHandler(url);
+    });
+    const r = await api.collectShorthandDay('senado', day);
+    assert.equal(r.status, 'partial');
+    assert.deepEqual(r.events, [{ id: 'sessao-418867', complete: true }]);
+    assert.equal(r.notes.length, 1);
+  }
+});
+test('draft, chain and unconfirmed duplicate discoveries never become complete', async () => {
+  for (const mode of ['draft', 'chain', 'unconfirmed', 'duplicate-first', 'duplicate-last']) {
+    mock(url => {
+      if (url.pathname.includes('/plenario/agenda/') && !['draft', 'chain'].includes(mode)) {
+        const p = copy(fixtures.senadoAgenda);
+        const original = p.AgendaPlenario.Sessoes.Sessao[0];
+        const uncertain = { ...original, Realizada: { Status: 'Não' } };
+        p.AgendaPlenario.Sessoes.Sessao = mode === 'unconfirmed' ? [uncertain]
+          : mode === 'duplicate-first' ? [uncertain, original] : [original, uncertain];
+        return response(p);
+      }
+      if (url.pathname.endsWith('/sessao/418867')) {
+        const p = copy(fixtures.senadoNotas);
+        if (mode === 'draft') p.notasTaquigraficas.quartos[0].etapa = '1';
+        if (mode === 'chain') p.notasTaquigraficas.dadosSessao = { codigoEncontroContinuacao: '123' };
+        return response(p);
+      }
+      return senateHandler(url);
+    });
+    const r = await api.collectShorthandDay('senado', day);
+    assert.equal(r.status, 'partial', mode);
+    assert.equal(r.notes.length, 2, mode);
+    assert.deepEqual(r.events, [{ id: 'sessao-418867', complete: false }, { id: 'reuniao-12919', complete: true }]);
+  }
+});
+test('deadline leaves discovered but unattempted events incomplete', async t => {
+  const now = Date.now();
+  let expired = false;
+  t.mock.method(Date, 'now', () => expired ? now + api.SHORTHAND_LIMITS.dayTimeoutMs : now);
+  const calls = mock(url => {
+    if (url.pathname.endsWith('/sessao/418867')) expired = true;
+    return senateHandler(url);
+  });
+  const r = await api.collectShorthandDay('senado', day);
+  assert.equal(r.status, 'partial');
+  assert.deepEqual(r.events, [{ id: 'sessao-418867', complete: true }, { id: 'reuniao-12919', complete: false }]);
+  assert.equal(calls.length, 3);
+  assert.match(r.message, /Limite de duração/);
+});
+test('total text budget keeps completed events and marks current and remaining false', async () => {
+  const event = fixtures.camaraAgenda.dados.find(e => e.id === 74357);
+  const calls = mock(url => url.pathname.endsWith('/eventos')
+    ? response({ dados: [1, 2, 3, 4].map(id => ({ ...event, id })), links: [] })
+    : response(`<table><tr><td class="justificado">${'x'.repeat(10000001)}</td></tr></table>`));
+  const r = await api.collectShorthandDay('camara', day);
+  assert.equal(r.status, 'partial');
+  assert.deepEqual(r.events, [true, false, false, false].map((complete, i) => ({ id: String(i + 1), complete })));
+  assert.equal(r.notes.map(n => n.text).join('').length, 10000001);
+  assert.ok(r.notes.every(n => n.eventId === '1'));
+  assert.equal(calls.length, 3);
+  assert.match(r.message, /Limite de texto/);
 });
 // HTTP 200 official responses verified 2026-11-11. Notes/HTML and commission agenda
 // are explicit structural excerpts; the plenary and Camara agendas are complete.
