@@ -391,7 +391,10 @@ test('shorthand handler: integração sequencial com Firestore', { concurrency: 
       const matching = note(dates[0], 'senado', 'search-match', `${term} Educação saúde`);
       await seedNote(matching);
       await seedNote(note(dates[0], 'senado', 'search-no-and', `${term} Educação`));
-      const found = await call('search', { query: `${term} educacao saude`, source: 'senado' });
+      const expectedContext = { tenantId, identity, window: { from: window.from, to: window.to } };
+      const found = await call('search', { query: `${term} educacao saude`, source: 'senado',
+        context: { tenantId: other, identity: 'client-supplied', window: { from: '1900-01-01', to: '1900-01-30' } } });
+      assert.deepEqual(found.context, expectedContext);
       assert.equal(found.rows.length, 1);
       assert.equal(found.rows[0].id, `${matching.date}_senado_${matching.id}`);
       assert.equal(found.rows[0].text, undefined);
@@ -404,19 +407,22 @@ test('shorthand handler: integração sequencial com Firestore', { concurrency: 
       await batch.commit();
       const query = `${term} inexistente`;
       const page = await call('search', { query });
+      assert.deepEqual(page.context, expectedContext);
+      const cursorError = { code: 'invalid-argument', details: { reason: 'shorthand-search-cursor-invalid' } };
       assert.deepEqual(page.rows, []);
       assert.equal(page.scanned, 300);
       assert.ok(page.nextCursor);
       let cursor = page.nextCursor, iterations = 0;
       do {
         const next = await call('search', { query, cursor });
+        assert.deepEqual(next.context, expectedContext);
         assert.deepEqual(next.rows, []);
         assert.notEqual(next.nextCursor, cursor);
         cursor = next.nextCursor;
         assert.ok(++iterations < 100, 'paginação deve terminar');
       } while (cursor);
       for (const data of [{ query: `${query} diferente` }, { query, source: 'senado' }]) {
-        await assert.rejects(call('search', { ...data, cursor: page.nextCursor }), { code: 'invalid-argument' });
+        await assert.rejects(call('search', { ...data, cursor: page.nextCursor }), cursorError);
       }
       const parsed = JSON.parse(Buffer.from(page.nextCursor, 'base64url').toString());
       const previousWindow = baselineWindow(new Date(`${window.to}T12:00:00Z`));
@@ -424,10 +430,14 @@ test('shorthand handler: integração sequencial com Firestore', { concurrency: 
         identity, previousWindow.from, previousWindow.to, query.split(/\s+/), 'all',
       ])).digest('hex');
       for (const invalid of [{ ...parsed, fingerprint: oldFingerprint }, { ...parsed, after: `1900-01-01_camara_${'a'.repeat(64)}` }]) {
-        await assert.rejects(call('search', { query, cursor: Buffer.from(JSON.stringify(invalid)).toString('base64url') }), { code: 'invalid-argument' });
+        await assert.rejects(call('search', { query, cursor: Buffer.from(JSON.stringify(invalid)).toString('base64url') }), cursorError);
       }
       await db.collection('tenants').doc(tenantId).update({ parliamentarian: { ...parliamentarian, id: '456' } });
-      await assert.rejects(call('search', { query, cursor: page.nextCursor }), { code: 'invalid-argument' });
+      await assert.rejects(call('search', { query, cursor: page.nextCursor }), cursorError);
+      const changedState = await call('state');
+      const changedSearch = await call('search', { query });
+      assert.notEqual(changedSearch.context.identity, identity);
+      assert.deepEqual(changedSearch.context, { tenantId, identity: changedState.identity, window: changedState.window });
       await db.collection('tenants').doc(tenantId).set(tenant);
       for (const data of [{ query: 'x' }, { query, source: 'tse' }, { query, cursor: 'invalid' }]) {
         await assert.rejects(call('search', data), { code: 'invalid-argument' });

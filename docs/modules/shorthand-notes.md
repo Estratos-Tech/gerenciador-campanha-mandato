@@ -40,6 +40,13 @@ As gravações e exclusões podem envolver vários lotes: esta política não of
 - Cursor vinculado a consulta, fonte, janela e identidade do parlamentar; mudanças exigem nova busca.
 - Documentos extensos são divididos em partes de até 150 mil caracteres. Termos precisam ocorrer na mesma parte. O link abre a íntegra oficial.
 - A resposta informa cobertura parcial e não devolve a íntegra de cada parte, apenas trecho contextual.
+- Toda página inclui `context: { tenantId, identity, window: { from, to } }`, calculado com o cliente autorizado e a janela efetivamente usada na consulta, nunca com metadados de contexto enviados pelo navegador. Cursores inválidos/incompatíveis mantêm `invalid-argument` e incluem `details.reason: 'shorthand-search-cursor-invalid'` para orientar a recuperação da interface.
+
+A interface só permite pesquisar após receber o estado inicial. Atualização, sincronização e recarga após leitura usam a mesma aceitação de estado por tenant, identidade e janela. Mudança nessa chave limpa resultados/cursor e invalida respostas pendentes, mantendo termos e fonte; atualizações de cobertura/leitura na mesma chave preservam a pesquisa. Gerações de requisição também impedem que resultados, erros e finalizações antigos alterem uma busca nova. A troca de tenant mantém a sessão React isolada por chave.
+
+A resposta de busca precisa corresponder ao contexto capturado pela pesquisa. Metadados ausentes/divergentes ou cursor incompatível descartam os resultados, informam a necessidade de nova busca e solicitam estado atualizado. Se outra operação estiver em curso, essa recarga fica pendente até sua conclusão; novas buscas permanecem bloqueadas até a recarga válida. As chamadas Firebase em andamento não são canceladas no servidor: suas respostas obsoletas são ignoradas. Uma trava síncrona evita requisições duplicadas de busca/paginação antes do próximo render.
+
+A mudança de dia em Brasília é detectada no estado inicial, nas atualizações periódicas da aba visível (intervalo de 60 segundos, sem garantia sob atrasos/falhas), na sincronização, na recarga após leitura ou na conferência do contexto de uma resposta de busca. Não há timer específico à meia-noite. Frontend e backend devem ser publicados com esse contrato compatível: uma resposta antiga sem `context` não é exibida.
 
 ## Alertas e isolamento
 
@@ -61,11 +68,11 @@ Implantar Hosting, Functions e índices pelo fluxo normal do projeto. A função
 
 ## Implementação e testes
 
-- Interface: `app/shorthand-notes-view.tsx`; navegação em `app/production-page.tsx`; restrição de modo em `lib/system-mode.ts`.
+- Interface: `app/shorthand-notes-view.tsx`; controle de contexto/concorrência em `lib/shorthand-search-session.ts`; navegação em `app/production-page.tsx`; restrição de modo em `lib/system-mode.ts`.
 - Regras puras: `functions/src/shorthand-core.ts`.
 - Adaptadores oficiais: `functions/src/shorthand-sources.ts`.
 - Persistência, autorização, pesquisa e scheduler: `functions/src/shorthand-notes.ts`; dispatch/export em `functions/src/index.ts`.
-- Unitários: `functions/test/shorthand-core.test.cjs`, `functions/test/shorthand-sources.test.cjs`, `tests/system-mode.test.mjs`.
+- Unitários: `functions/test/shorthand-core.test.cjs`, `functions/test/shorthand-sources.test.cjs`, `tests/system-mode.test.mjs` e `tests/shorthand-search-session.test.mjs`. Os testes da sessão usam promessas controladas para contexto, respostas fora de ordem, recuperação e descarte após desmontagem; não substituem testes do componente montado ou de navegador.
 - Emulador: `functions/test/shorthand-notes-handler.test.cjs` (incluído em `npm run test:integration`). Verifica baseline de 60 pares com fixtures, isolamento, busca/cursor, deduplicação, leitura, falha de fonte e agendamento sem UI. Inclui parser real com HTTP simulado para esquemas inválidos e revisão/redivisão de transcrição em dia parcial, remoção de partes/alertas obsoletos, preservação de eventos incompletos e compatibilidade conservadora com registros antigos. Não efetua HTTP real às Casas.
 
 Build: `npm run check:deploy`. Testes: `npm run test:unit` e `npm run test:integration` (Node 22; integração requer Java e emulador Firestore).

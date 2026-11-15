@@ -218,7 +218,8 @@ async function search(client: Context, data: Record<string, unknown>) {
           !/^\d{4}-\d{2}-\d{2}_(camara|senado)_[a-f0-9]{64}$/.test(cursor.after) ||
           cursor.after < `${window.from}_` || cursor.after > `${window.to}_\uf8ff`) throw Error();
       after = cursor.after;
-    } catch { throw new HttpsError('invalid-argument', 'Paginação inválida ou janela alterada. Faça uma nova busca.'); }
+    } catch { throw new HttpsError('invalid-argument', 'Paginação inválida ou janela alterada. Faça uma nova busca.',
+      { reason: 'shorthand-search-cursor-invalid' }); }
   }
   let query = notesCollection.orderBy(FieldPath.documentId()).endAt(`${window.to}_\uf8ff`);
   query = after ? query.startAfter(after) : query.startAt(`${window.from}_`);
@@ -235,7 +236,8 @@ async function search(client: Context, data: Record<string, unknown>) {
     }
   }
   const relevant = coverage.docs.map(doc => doc.data() as Day).filter(day => source === 'all' || day.source === source);
-  return { rows, scanned, nextCursor: scanned < snapshot.size ? Buffer.from(JSON.stringify({ fingerprint, after: last })).toString('base64url') : null,
+  return { context: { tenantId: client.tenantId, identity: client.identity, window: { from: window.from, to: window.to } },
+    rows, scanned, nextCursor: scanned < snapshot.size ? Buffer.from(JSON.stringify({ fingerprint, after: last })).toString('base64url') : null,
     partial: relevant.length < (source === 'all' ? 60 : 30) || relevant.some(day => day.status !== 'ok') };
 }
 export async function handleShorthandNotes(req: CallableRequest) {

@@ -5,6 +5,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ShorthandSearchSession, isInvalidSearchCursor, type SearchContext } from "@/lib/shorthand-search-session";
 
 type Source = "camara" | "senado";
 type Note = {
@@ -32,6 +33,7 @@ type NotesState = {
   syncing: boolean;
 };
 type SearchResult = {
+  context: SearchContext;
   rows: (Note & { mentions: number })[];
   nextCursor: string | null;
   scanned: number;
@@ -87,13 +89,9 @@ function NotesSession({ tenantId }: { tenantId: string }) {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
-  const alive = useRef(false);
-  const syncLock = useRef(false);
-  const stateLock = useRef(false);
+  const session = useRef(new ShorthandSearchSession()).current;
   const cancel = useRef(false);
-  const stateVersion = useRef(0);
-  const searchVersion = useRef(0);
-  const readLock = useRef(false);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
 
   async function request<T>(
     notesAction: "state" | "sync" | "search" | "read",
@@ -106,79 +104,104 @@ function NotesSession({ tenantId }: { tenantId: string }) {
     )({ action: "shorthandNotes", tenantId, notesAction, ...extra });
     return response.data;
   }
-  async function refresh() {
-    if (stateLock.current || syncLock.current || readLock.current) return;
-    stateLock.current = true;
-    const version = ++stateVersion.current;
-    setLoading(true);
-    try {
-      const next = await request<NotesState>("state");
-      if (alive.current && version === stateVersion.current) {
-        setState(next);
-        setError("");
-      }
-    } catch {
-      if (alive.current && version === stateVersion.current)
-        setError(
-          "Não foi possível atualizar a cobertura. Os dados exibidos podem estar desatualizados.",
-        );
-    } finally {
-      stateLock.current = false;
-      if (alive.current) setLoading(false);
-    }
-  }
-  useEffect(() => {
-    alive.current = true;
-    void refresh();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, 60_000);
-    return () => {
-      alive.current = false;
-      cancel.current = true;
-      ++searchVersion.current;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  async function synchronize() {
-    if (syncLock.current || stateLock.current || readLock.current) return;
-    syncLock.current = true;
-    cancel.current = false;
-    ++stateVersion.current;
-    setSyncing(true);
-    setCancelling(false);
-    setError("");
-    try {
-      while (alive.current && !cancel.current) {
-        const next = await request<NotesState>("sync");
-        if (!alive.current) break;
-        setState(next);
-        if (next.progress.completed === next.progress.total) break;
-      }
-    } catch {
-      if (alive.current)
-        setError(
-          "Sincronização interrompida por falha. A cobertura pode estar incompleta; a busca continua disponível.",
-        );
-    } finally {
-      syncLock.current = false;
-      if (alive.current) {
-        setSyncing(false);
-        setCancelling(false);
-      }
-    }
-  }
-  function invalidateSearch() {
-    ++searchVersion.current;
+  function clearSearch() {
     setSearching(false);
     setResult(null);
     setSearchError("");
   }
+  function invalidateSearch() {
+    session.invalidateSearch();
+    clearSearch();
+  }
+  function acceptState(ticket: NonNullable<ReturnType<typeof session.beginState>>, next: NotesState) {
+    const accepted = session.acceptState(ticket, { tenantId, identity: next.identity, window: next.window });
+    if (!accepted) return false;
+    if (accepted.changed) {
+      clearSearch();
+      if (state) setSearchError("O parlamentar ou a janela mudou. Faça uma nova busca.");
+    }
+    setState(next);
+    setError("");
+    return true;
+  }
+  function finishState(ticket: NonNullable<ReturnType<typeof session.beginState>>) {
+    const finished = session.finishState(ticket);
+    if (!finished) return;
+    setLoading(false);
+    setSyncing(false);
+    setCancelling(false);
+    setReading(null);
+    if (finished.refresh) void refreshRef.current();
+  }
+  async function refresh() {
+    const ticket = session.beginState();
+    if (!ticket) return;
+    setLoading(true);
+    try {
+      acceptState(ticket, await request<NotesState>("state"));
+    } catch {
+      if (session.currentState(ticket))
+        setError("Não foi possível atualizar a cobertura. Os dados exibidos podem estar desatualizados.");
+    } finally {
+      finishState(ticket);
+    }
+  }
+  refreshRef.current = refresh;
+  useEffect(() => {
+    session.activate();
+    setState(null);
+    setError("");
+    setLoading(false);
+    setSyncing(false);
+    setCancelling(false);
+    setReading(null);
+    clearSearch();
+    void refreshRef.current();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshRef.current();
+    }, 60_000);
+    return () => {
+      session.dispose();
+      cancel.current = true;
+      window.clearInterval(timer);
+    };
+  }, [session]);
+
+  async function synchronize() {
+    const ticket = session.beginState();
+    if (!ticket) return;
+    cancel.current = false;
+    setSyncing(true);
+    setCancelling(false);
+    setError("");
+    try {
+      while (session.currentState(ticket) && !cancel.current) {
+        const next = await request<NotesState>("sync");
+        if (!acceptState(ticket, next)) break;
+        if (next.progress.completed === next.progress.total) break;
+      }
+    } catch {
+      if (session.currentState(ticket))
+        setError("Sincronização interrompida por falha. A cobertura pode estar incompleta; tente novamente.");
+    } finally {
+      finishState(ticket);
+    }
+  }
+  function recoverSearchContext(message: string) {
+    session.requireRefresh();
+    clearSearch();
+    setSearchError(message);
+    void refreshRef.current();
+  }
   async function search(more = false) {
     const term = query.trim();
     if (!term || (more && !result?.nextCursor)) return;
-    const version = ++searchVersion.current;
+    const ticket = session.beginSearch();
+    if (!ticket) return;
+    if (more && !session.matches(ticket, result?.context)) {
+      session.finishSearch(ticket);
+      return;
+    }
     setSearching(true);
     setSearchError("");
     if (!more) setResult(null);
@@ -188,7 +211,11 @@ function NotesSession({ tenantId }: { tenantId: string }) {
         source,
         ...(more ? { cursor: result!.nextCursor } : {}),
       });
-      if (!alive.current || version !== searchVersion.current) return;
+      if (!session.currentSearch(ticket)) return;
+      if (!session.matches(ticket, next.context)) {
+        recoverSearchContext("O contexto da busca mudou. Atualizando cobertura; faça uma nova busca.");
+        return;
+      }
       setResult((previous) =>
         more && previous
           ? {
@@ -202,35 +229,31 @@ function NotesSession({ tenantId }: { tenantId: string }) {
             }
           : next,
       );
-    } catch {
-      if (alive.current && version === searchVersion.current)
+    } catch (error) {
+      if (!session.currentSearch(ticket)) return;
+      if (isInvalidSearchCursor(error)) {
+        recoverSearchContext("A continuação da busca expirou ou mudou. Atualizando cobertura; faça uma nova busca.");
+      } else {
         setSearchError("Não foi possível buscar. Tente novamente.");
+      }
     } finally {
-      if (alive.current && version === searchVersion.current) setSearching(false);
+      if (session.finishSearch(ticket)) setSearching(false);
     }
   }
   async function markRead(id: string) {
-    if (readLock.current || syncLock.current) return;
-    readLock.current = true;
-    ++stateVersion.current;
+    const ticket = session.beginState();
+    if (!ticket) return;
     setReading(id);
     try {
       await request<{ ok: true }>("read", { id });
-      if (alive.current) {
-        // Invalidate any polling response that predates the read.
-        const version = ++stateVersion.current;
-        const next = await request<NotesState>("state");
-        if (alive.current && version === stateVersion.current) {
-          setState(next);
-          setError("");
-        }
+      if (session.currentState(ticket)) {
+        acceptState(ticket, await request<NotesState>("state"));
       }
     } catch {
-      if (alive.current)
+      if (session.currentState(ticket))
         setError("Não foi possível marcar o alerta como lido ou recarregar os dados.");
     } finally {
-      readLock.current = false;
-      if (alive.current) setReading(null);
+      finishState(ticket);
     }
   }
 
@@ -342,7 +365,7 @@ function NotesSession({ tenantId }: { tenantId: string }) {
             </p>
             <Button
               variant="outline"
-              disabled={alert.read || reading !== null || syncing}
+              disabled={alert.read || reading !== null || loading || syncing}
               aria-busy={reading === alert.id}
               onClick={() => void markRead(alert.id)}
             >
@@ -396,7 +419,7 @@ function NotesSession({ tenantId }: { tenantId: string }) {
               <option value="senado">Senado</option>
             </select>
           </label>
-          <Button type="submit" disabled={searching || !query.trim()} aria-busy={searching}>
+          <Button type="submit" disabled={!session.canSearch() || searching || !query.trim()} aria-busy={searching}>
             {searching ? "Buscando…" : "Buscar"}
           </Button>
         </form>
@@ -406,7 +429,7 @@ function NotesSession({ tenantId }: { tenantId: string }) {
           Cada página pode examinar apenas 300 partes; continue mesmo se uma página não trouxer resultados.
         </p>
         {searchError && <p role="alert">{searchError}</p>}
-        {result && (
+        {session.canSearch() && result && (
           <div className="space-y-3" aria-busy={searching}>
             <p role="status">
               {result.rows.length} resultados carregados · {result.scanned} notas examinadas nesta
@@ -423,7 +446,7 @@ function NotesSession({ tenantId }: { tenantId: string }) {
               </article>
             ))}
             {result.nextCursor && (
-              <Button variant="outline" disabled={searching} onClick={() => void search(true)}>
+              <Button variant="outline" disabled={!session.canSearch() || searching} onClick={() => void search(true)}>
                 Continuar busca
               </Button>
             )}
