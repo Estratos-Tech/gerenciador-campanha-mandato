@@ -21,7 +21,6 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 
 | Assunto | Documento canônico |
 | --- | --- |
-| Apresentação comercial e dores solucionadas | [Roteiro de pitch](pitch-roteiro.md) |
 | Visão dos componentes e fluxos | [Arquitetura](architecture.md) |
 | Entidades, coleções e vocabulário | [Modelo de domínio](domain-model.md) |
 | Fontes, persistência, transformações e consumidores | [Mapa de fontes e linhagem de dados](data-lineage.md) |
@@ -33,6 +32,7 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Mandato, território, propostas e atividade pública | [Módulo Mandato](modules/mandate.md) |
 | Despesas, pagamentos BB e reembolsos | [Módulo Financeiro](modules/finance.md) |
 | Emendas e pesquisa legislativa | [Módulo Emendas](modules/amendments.md) |
+| Acervo e alertas de notas taquigráficas | [Módulo Notas taquigráficas](modules/shorthand-notes.md) |
 | WhatsApp e comunicação | [Módulo Comunicação](modules/communications.md) |
 | Monitoramento musical e missas | [Módulo Mobilização musical](modules/music.md) |
 | Estratégias, Instagram e IA | [Módulo Estratégia e Analytics](modules/strategy.md) |

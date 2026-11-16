@@ -23,6 +23,10 @@
     {
       "public": "firebase-dist",
       "ignore": [
+        "index.html",
+        "robots.txt",
+        "sitemap.xml",
+        "assets/landing-*",
         "firebase.json",
         "**/.*",
         "**/node_modules/**"
@@ -37,7 +41,7 @@
         },
         {
           "source": "**",
-          "destination": "/index.html"
+          "destination": "/painel.html"
         }
       ],
       "headers": [
@@ -46,16 +50,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate"
-            }
-          ]
-        },
-        {
-          "source": "/agenda",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate"
+              "value": "public,max-age=60,s-maxage=300,stale-while-revalidate=86400"
             }
           ]
         },
@@ -74,6 +69,10 @@
     {
       "public": "firebase-dist",
       "ignore": [
+        "index.html",
+        "robots.txt",
+        "sitemap.xml",
+        "assets/landing-*",
         "firebase.json",
         "**/.*",
         "**/node_modules/**"
@@ -88,7 +87,7 @@
         },
         {
           "source": "**",
-          "destination": "/index.html"
+          "destination": "/painel.html"
         }
       ],
       "headers": [
@@ -97,16 +96,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate"
-            }
-          ]
-        },
-        {
-          "source": "/agenda",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate"
+              "value": "public,max-age=60,s-maxage=300,stale-while-revalidate=86400"
             }
           ]
         },

@@ -1,8 +1,9 @@
 'use client';
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
+import {formatAmendmentMoneyString} from '@/lib/format-amendment-money';
 
-export type AmendmentConflict={id:string;amendment:string;label:string;values:{source:string;value:string}[];resolvedValue:string;authoritativeSource:string;reason:string};
+export type AmendmentConflict={id:string;amendment:string;field?:string;label:string;values:{source:string;value:string}[];resolvedValue:string;authoritativeSource:string;reason:string};
 
 export function AmendmentConflictsPanel({conflicts}:{conflicts:AmendmentConflict[]}){
   const [open,setOpen]=useState(false);
@@ -13,8 +14,8 @@ export function AmendmentConflictsPanel({conflicts}:{conflicts:AmendmentConflict
       {!conflicts.length&&<p className="text-sm">Nenhum conflito foi encontrado nos campos comparáveis desta consulta. Campo ausente em uma fonte é tratado como cobertura incompleta, não como conflito.</p>}
       {conflicts.map(conflict=><article key={conflict.id} className="rounded-xl border bg-background p-4 text-sm space-y-2">
         <p className="font-semibold">Emenda {conflict.amendment} · {conflict.label}</p>
-        <ul className="list-disc pl-5">{conflict.values.map((value,index)=><li key={`${value.source}:${value.value}:${index}`}><strong>{value.source}</strong>: {value.value}</li>)}</ul>
-        <p><span className="text-muted-foreground">Valor adotado: </span><strong>{conflict.resolvedValue}</strong></p>
+        <ul className="list-disc pl-5">{conflict.values.map((value,index)=><li key={`${value.source}:${value.value}:${index}`}><strong>{value.source}</strong>: {conflict.field==='paid'||conflict.label==='Valor pago total'?formatAmendmentMoneyString(value.value):value.value}</li>)}</ul>
+        <p><span className="text-muted-foreground">Valor adotado: </span><strong>{conflict.field==='paid'||conflict.label==='Valor pago total'?formatAmendmentMoneyString(conflict.resolvedValue):conflict.resolvedValue}</strong></p>
         <p><span className="text-muted-foreground">Fonte usada para resolver: </span>{conflict.authoritativeSource}</p>
         <p className="text-muted-foreground">{conflict.reason}</p>
       </article>)}

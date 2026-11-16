@@ -212,3 +212,46 @@ test('foto histórica aceita identificador curto e rejeita território arbitrár
     /Território/,
   );
 });
+
+test('eleições gerais consultam cargos em paralelo, compartilham chamadas e usam catálogo presidencial e segundo turno', async () => {
+  const original = global.fetch;
+  const requests = [];
+  let stateRequests = 0;
+  let active = 0, peak = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const candidate = (name, elected = 's') => ({ t: '1', carg: [{ agr: [{ par: [{ sg: 'X', cand: [{ sqcand: '123', nmu: name, e: elected, vap: '321' }] }] }] }] });
+  const catalog = { pl: [{ c: 'ele2026', e: [
+    { cd: '6257', cdt2: '6258', t: '1', abr: [{ cp: [{ cd: '1' }] }] },
+    { cd: '6259', cdt2: '6260', t: '1', abr: [{ cp: ['3','5','6','7','8'].map(cd => ({ cd })) }] },
+  ] }] };
+  global.fetch = async (url) => {
+    const path = String(url); requests.push(path);
+    if (path.endsWith('ele-c.json')) return Response.json(catalog);
+    if (path.includes('/dados/rr/')) {
+      stateRequests++; active++; peak = Math.max(peak, active);
+      if (stateRequests === 4) release();
+      await gate; active--;
+      return Response.json(candidate('Eleito RR'));
+    }
+    if (path.includes('/6257/')) { const raw = candidate('Ainda em disputa'); raw.carg[0].agr[0].par[0].cand[0].st = '2º turno'; return Response.json(raw); }
+    if (path.includes('/6258/')) return Response.json({ ...candidate('Presidente eleito'), t: '2' });
+    throw Error('URL inesperada: ' + path);
+  };
+  const watchdog = setTimeout(() => release(), 1500);
+  try {
+    const input = { action: 'politicians', period: '2026', uf: 'rr' };
+    const [a, b] = await Promise.all([queryMandatePublicData(input), queryMandatePublicData(input)]);
+    assert.equal(stateRequests, 4, 'requisições simultâneas são deduplicadas');
+    assert.equal(peak, 4, 'todos os cargos são consultados em paralelo');
+    assert.equal(a.rows.length, 4);
+    assert.deepEqual(a, b);
+    assert.deepEqual(a.warnings, []);
+    const president = await queryMandatePublicData({ ...input, uf: 'br' });
+    assert.equal(president.rows[0].name, 'Presidente eleito');
+    assert.equal(president.rows[0].voteTurn, 2);
+    assert.match(president.rows[0].url, /6258\/dados\/br/);
+    assert.equal(requests.filter(url => url.endsWith('ele-c.json')).length, 1);
+    assert.ok(!requests.some(url => /camara|senado/.test(url)));
+  } finally { clearTimeout(watchdog); global.fetch = original; }
+});

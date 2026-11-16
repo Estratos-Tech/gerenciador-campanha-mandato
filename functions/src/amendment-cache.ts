@@ -1,0 +1,23 @@
+import {createHash} from 'node:crypto';
+
+export const AMENDMENT_CACHE_SCHEMA_VERSION=1;
+export const AMENDMENT_LIST_TTL_MS=15*60_000;
+export const AMENDMENT_SOURCE_TTL_MS=60*60_000;
+export const AMENDMENT_DOCUMENT_TTL_MS=5*60_000;
+export const AMENDMENT_ERROR_RETRY_MS=5*60_000;
+
+export type CacheStatus='miss'|'fresh'|'stale'|'partial'|'refreshing';
+export type CacheMetadata={schemaVersion:number;generatedAt?:number|null;lastAttemptAt?:number|null;lastSuccessAt?:number|null;sourceStatuses?:Record<string,string>;refreshLockUntil?:number|null;contentHash?:string};
+
+export function amendmentScopeHash(year:number,authorCode:string,schemaVersion=AMENDMENT_CACHE_SCHEMA_VERSION){
+  if(!Number.isInteger(year)||year<2009||!/^[0-9]{1,8}$/.test(authorCode))throw new Error('Escopo de cache inválido.');
+  return createHash('sha256').update(JSON.stringify([schemaVersion,year,authorCode])).digest('hex');
+}
+
+export function cacheFreshness(metadata:CacheMetadata|null,now=Date.now()){
+  const age=metadata?.generatedAt==null?null:Math.max(0,now-metadata.generatedAt);
+  const versionOk=metadata?.schemaVersion===AMENDMENT_CACHE_SCHEMA_VERSION;
+  const partial=Object.values(metadata?.sourceStatuses||{}).some(status=>status!=='ok'&&status!=='empty');
+  const cacheStatus:CacheStatus=metadata?.refreshLockUntil&&metadata.refreshLockUntil>now?'refreshing':!metadata?.generatedAt||!versionOk?'miss':partial?'partial':age!==null&&age<AMENDMENT_LIST_TTL_MS?'fresh':'stale';
+  return {cacheStatus,stale:cacheStatus==='stale'||(cacheStatus==='partial'&&age!==null&&age>=AMENDMENT_LIST_TTL_MS),partial:cacheStatus==='partial',cacheAgeMs:age,generatedAt:metadata?.generatedAt||null,lastAttemptAt:metadata?.lastAttemptAt||null,lastSuccessAt:metadata?.lastSuccessAt||null,nextScheduledRefreshAt:metadata?.lastAttemptAt?metadata.lastAttemptAt+(partial?AMENDMENT_ERROR_RETRY_MS:AMENDMENT_SOURCE_TTL_MS):null,contentHash:metadata?.contentHash||null,schemaVersion:metadata?.schemaVersion??AMENDMENT_CACHE_SCHEMA_VERSION};
+}

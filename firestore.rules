@@ -49,10 +49,14 @@ service cloud.firestore {
     match /bbPixSandboxExpenseClaims/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow write: if false; }
     match /fuelEntries/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
     match /campaignVehicles/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
-    match /financeSettings/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
+    match /financeSettings/{id} { allow read: if financeAdmin() && (id == tenantId() + "--current" || sameTenant(resource.data)); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
     match /financeContractors/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
     match /financeDuplicateReviews/{id} { allow read: if financeAdmin() && sameTenant(resource.data); allow create: if financeAdmin() && sameTenant(request.resource.data); allow update: if financeAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if financeAdmin() && sameTenant(resource.data); }
     match /auditLogs/{id} { allow read: if platformAdmin() || (tenantAdmin() && sameTenant(resource.data)); allow write: if false; }
+    match /operationRuns/{runId} {
+      allow read, write: if false;
+      match /steps/{stepId} { allow read, write: if false; }
+    }
     match /tseRaResults2026/{id} { allow read: if signedIn(); allow write: if platformAdmin(); }
     match /music_event_candidates/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
     match /music_venues/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }

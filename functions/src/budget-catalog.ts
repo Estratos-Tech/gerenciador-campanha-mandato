@@ -1,11 +1,12 @@
 import { json, normalize } from './amendments-core';
+import {observedFetch} from './observability';
 
 // Public endpoints used by the Câmara's own LOA search form. Internal codPL
 // values are discovered from that form, never inferred from the fiscal year.
 export const loaBase = 'https://www.camara.leg.br/orcamento-da-uniao/loa';
 export type BudgetAuthor = { name: string; code: string; source: string; year: number };
 export async function officialHtml(url: string): Promise<string> {
-  const r = await fetch(url, { signal: AbortSignal.timeout(25000) });
+  const r = await observedFetch(url, { signal: AbortSignal.timeout(25000) },{provider:'camara',source:'camara-orcamento'});
   if (!r.ok) throw new Error(`Consulta da Câmara indisponível (HTTP ${r.status}).`);
   const text = await r.text();
   if (text.length > 2000000) throw new Error('Resposta da Câmara excedeu o limite de leitura.');
@@ -23,11 +24,12 @@ export function parseBudgetYears(html: string): Map<number, string> {
   return years;
 }
 let yearsCache: { until: number; years: Map<number, string> } | undefined;
+let yearsPending:Promise<Map<number,string>>|undefined;
 export async function budgetYears() {
   if (yearsCache && yearsCache.until > Date.now()) return yearsCache.years;
-  const years = parseBudgetYears(await officialHtml(`${loaBase}/emendas`));
-  yearsCache = { until: Date.now() + 300000, years };
-  return years;
+  if(yearsPending)return yearsPending;
+  yearsPending=(async()=>{const years=parseBudgetYears(await officialHtml(`${loaBase}/emendas`));yearsCache={until:Date.now()+300000,years};return years;})();
+  try{return await yearsPending;}finally{yearsPending=undefined;}
 }
 export function parseAuthors(value: unknown, year: number): BudgetAuthor[] {
   if (!Array.isArray(value)) throw new Error('Formato inesperado dos autores da Câmara.');
@@ -45,6 +47,7 @@ export function parseAuthors(value: unknown, year: number): BudgetAuthor[] {
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 const cache = new Map<number, { until: number; rows: BudgetAuthor[] }>();
+const pendingAuthors=new Map<number,Promise<BudgetAuthor[]>>();
 export async function budgetStage(year: number, description: string) {
   const stages = await json(`${loaBase}/emendas-loa/momentos?ano=${year}`);
   if (!Array.isArray(stages)) throw new Error('Etapas da LOA indisponíveis.');
@@ -55,13 +58,17 @@ export async function budgetStage(year: number, description: string) {
 export async function loaAuthors(year: number): Promise<BudgetAuthor[]> {
   const old = cache.get(year);
   if (old && old.until > Date.now()) return old.rows;
-  const id = (await budgetYears()).get(year);
-  if (!id) throw new Error(`A Câmara ainda não disponibilizou o catálogo da LOA ${year}.`);
-  // Presented amendments include authors beyond special transfers and are not
-  // restricted to parliamentarians who still hold office today.
-  const stage = await budgetStage(year, 'Emendas Apresentadas');
-  const rows = parseAuthors(await json(`${loaBase}/emendas-loa/autores?${new URLSearchParams({ codPL: id, numMomento: stage })}`), year);
-  if (cache.size >= 20) cache.clear();
-  cache.set(year, { until: Date.now() + 300000, rows });
-  return rows;
+  const pending=pendingAuthors.get(year);if(pending)return pending;
+  const work=(async()=>{
+    const id = (await budgetYears()).get(year);
+    if (!id) throw new Error(`A Câmara ainda não disponibilizou o catálogo da LOA ${year}.`);
+    // Presented amendments include authors beyond special transfers and are not
+    // restricted to parliamentarians who still hold office today.
+    const stage = await budgetStage(year, 'Emendas Apresentadas');
+    const rows = parseAuthors(await json(`${loaBase}/emendas-loa/autores?${new URLSearchParams({ codPL: id, numMomento: stage })}`), year);
+    if (cache.size >= 20) cache.clear();
+    cache.set(year, { until: Date.now() + 300000, rows });
+    return rows;
+  })();
+  pendingAuthors.set(year,work);try{return await work;}finally{pendingAuthors.delete(year);}
 }

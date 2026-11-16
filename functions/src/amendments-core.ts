@@ -1,8 +1,31 @@
+import {isPaymentDocument} from './amendment-payments';
 // Read-only government adapters. Never treat an issued bank order as a credited deposit.
-export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas';
-export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; enabled: boolean; monitorAllYears?: boolean };
-export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; documentCode?:string };
+import {AsyncLocalStorage} from 'node:async_hooks';
+import {createHash} from 'node:crypto';
+import {observedFetch} from './observability';
+export type SectorSource='investsus-fns'|'estruturasuas'|'simec-fnde'|'fnas'|'fnde';
+export type SectorAccess={token:string;endpoint:string;authMode:'bearer'|'api-key';headerName:string};
+export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas' | 'parcerias' | 'obrasgov' | SectorSource;
+export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; sectorAccess?:Partial<Record<SectorSource,SectorAccess>>; enabled: boolean; monitorAllYears?: boolean };
+export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number; budgetAmount?:number|null; beneficiaryAmount?:number|null; committed?:number|null; settled?:number|null; paid?:number|null; remainsPaid?:number|null; coverageStatus?:'partial'; coverageMessage?:string; attributionType?:string };
 type Obj = Record<string, any>;
+export type CapturedPayload={url:string;payload:string;payloadHash:string};
+export function siopPayloadIncludesAmendment(payload:string,code:string):boolean{
+  if(!/^\d{12}$/.test(code))return false;
+  try{
+    const response=JSON.parse(payload);
+    return Array.isArray(response?.data?.itens)&&response.data.itens.some((item:Obj)=>{
+      const classification=item?.classificacao;
+      return String(classification?.emenda)===code.slice(4)&&String(classification?.exercicio)===code.slice(0,4)&&String(classification?.autor)===code.slice(4,8);
+    });
+  }catch{return false;}
+}
+const rawCapture=new AsyncLocalStorage<CapturedPayload[]>();
+export function isCapturingSourcePayloads(){return rawCapture.getStore()!==undefined;}
+export async function captureSourcePayloads<T>(task:()=>Promise<T>):Promise<{result?:T;error?:unknown;payloads:CapturedPayload[]}>{
+  const payloads:CapturedPayload[]=[];
+  return rawCapture.run(payloads,async()=>{try{return {result:await task(),payloads};}catch(error){return {error,payloads};}});
+}
 export const normalize = (s: unknown) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Search names differ across official catalogs; identity is still enforced by budget code.
 export function portalAuthorName(c: MonitorConfig): string {
@@ -16,10 +39,43 @@ export function money(v: unknown): number | null {
   const n = typeof v === 'number' ? v : Number(String(v).includes(',') ? String(v).replace(/\./g, '').replace(',', '.') : v);
   return Number.isFinite(n) ? n : null;
 }
+export function formatMoney(v:unknown){const amount=money(v);return amount===null?'não informado pela fonte':amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+// Keep this instance below the Portal's published daytime request ceiling.
+// A shared per-client date cache additionally avoids repeating large scans.
+const portalSlots=new Map<string,number>();
+const blockedPortalKeys=new Map<string,number>();
 export async function json(url: string, init: RequestInit = {}): Promise<any> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) });
-  if (!response.ok) throw new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
-  try { return await response.json(); } catch { throw new Error('A fonte não retornou JSON válido.'); }
+  const parsedUrl=new URL(url),isPortal=parsedUrl.hostname==='api.portaldatransparencia.gov.br';
+  if(isPortal){
+    const key=new Headers(init.headers).get('chave-api-dados');
+    if(key){if((blockedPortalKeys.get(key)||0)>Date.now())throw new Error('Portal da Transparência: chave bloqueada por limite de consultas. Siga o e-mail de desbloqueio do Portal.');const now=Date.now(),slot=Math.max(now,portalSlots.get(key)||0);portalSlots.set(key,slot+1000);if(slot>now)await new Promise(resolve=>setTimeout(resolve,slot-now));}
+  }
+  const method=String(init.method||'GET').toUpperCase(),attempts=method==='GET'?2:1;
+  for(let attempt=1;attempt<=attempts;attempt++){
+    let response:Response;
+    try{response=await observedFetch(url, { ...init, signal: AbortSignal.timeout(25000) },{attempt});}
+    catch(error){if(attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}throw error;}
+    if (!response.ok) {
+      const transient=response.status===429||response.status>=500;
+      if(transient&&attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}
+      throw new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
+    }
+    try {
+      let payload:any;
+      if(isPortal&&response.headers?.get('content-type')?.includes('text/plain')){
+        const body=await response.text();
+        if(/bloqueado/i.test(body)&&/limite de acesso/i.test(body)){
+          const key=new Headers(init.headers).get('chave-api-dados');if(key)blockedPortalKeys.set(key,Date.now()+300000);
+          throw new Error('Portal da Transparência: chave bloqueada por limite de consultas. Siga o e-mail de desbloqueio do Portal.');
+        }
+        payload=JSON.parse(body);
+      }else payload=await response.json();
+      const captures=rawCapture.getStore();
+      if(captures){const raw=JSON.stringify(payload);captures.push({url,payload:raw,payloadHash:createHash('sha256').update(raw).digest('hex')});}
+      return payload;
+    } catch(e) { if(e instanceof SyntaxError)throw new Error('A fonte não retornou JSON válido.');throw e; }
+  }
+  throw new Error('Fonte indisponível após nova tentativa.');
 }
 const transferBase = 'https://api-publica.transferegov.gestao.gov.br/especiais';
 export async function transferPages(path: string, params: Record<string, string>): Promise<Obj[]> {
@@ -39,11 +95,12 @@ export async function transferegov(config: MonitorConfig, planId?: string): Prom
     if (!planId && !config.authorCode && normalize(p.nome_parlamentar_emenda_plano_acao) !== normalize(config.name)) continue;
     const ben = p.id_beneficiario ? await transferPages('beneficiarios-especiais', { id_beneficiario: String(p.id_beneficiario) }) : [];
     const beneficiary = String(ben[0]?.nome_beneficiario || ben[0]?.nome_beneficiario_especial || p.id_beneficiario || '');
-    rows.push({ id: `pa-${p.id_plano_acao}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(p.situacao_plano_acao), date: '', amount: Number(p.valor_custeio_plano_acao || 0) + Number(p.valor_investimento_plano_acao || 0), payment: false, detail: `Plano ${p.codigo_plano_acao}; autor ${p.nome_parlamentar_emenda_plano_acao} (${p.codigo_parlamentar_emenda_plano_acao}). Valor do plano, não pagamento.` });
+    rows.push({ id: `pa-${p.id_plano_acao}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(p.situacao_plano_acao), date: '', amount: Number(p.valor_custeio_plano_acao || 0) + Number(p.valor_investimento_plano_acao || 0), payment: false, object:String(p.nome_objeto||p.detalhamento_objeto||'')||undefined, detail: `Plano ${p.codigo_plano_acao}; autor ${p.nome_parlamentar_emenda_plano_acao} (${p.codigo_parlamentar_emenda_plano_acao}). Valor do plano, não pagamento.` });
     for (const e of await transferPages('empenhos-especiais', { id_plano_acao: String(p.id_plano_acao) })) {
       for (const d of await transferPages('documentos-habeis-especiais', { id_empenho: String(e.id_empenho) })) {
         for (const o of await transferPages('ordens-pagamentos-ordens-bancarias-especiais', { id_dh: String(d.id_dh) })) {
-          rows.push({ id: `ob-${o.id_op_ob}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(o.descricao_situacao_op || 'Situação não informada'), date: String(o.data_situacao_op || o.data_emissao_ob || ''), amount: null, payment: false, detail: `${o.numero_ordem_bancaria || o.numero_ordem_pagamento || ''}. Documento hábil ${d.numero_documento_habil}; valor do DH: ${d.valor_dh}. Não confirma crédito bancário nem valor individual da OB.` });
+          const documentCode=[o.numero_ordem_bancaria,o.numero_ordem_pagamento].map(v=>String(v||'').trim().toUpperCase()).find(v=>/^\d{15}[A-Z]{2}\d{6}$/.test(v));
+          rows.push({ id: `ob-${o.id_op_ob}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(o.descricao_situacao_op || 'Situação não informada'), date: String(o.data_situacao_op || o.data_emissao_ob || ''), amount: null, payment: false, documentCode, detail: `${o.numero_ordem_bancaria || o.numero_ordem_pagamento || ''}. Documento hábil ${d.numero_documento_habil}; valor do DH: ${formatMoney(d.valor_dh)}. Não confirma crédito bancário nem valor individual da OB.` });
         }
       }
     }
@@ -67,12 +124,12 @@ export async function transparencia(config: MonitorConfig): Promise<AmendmentRow
   const rows: AmendmentRow[] = [];
   for (const a of amendments) {
     if (!portalBelongs(config,a)) continue;
-    rows.push({ id: `emenda-${a.codigoEmenda}`, source: 'transparencia', amendment: String(a.codigoEmenda), beneficiary: String(a.localidadeDoGasto || ''), status: String(a.tipoEmenda || 'Emenda'), date: '', amount: money(a.valorPago), payment: false, detail: `Empenhado: ${a.valorEmpenhado}; liquidado: ${a.valorLiquidado}; pago no exercício: ${a.valorPago}; restos pagos: ${a.valorRestoPago}. Valores consolidados, não somar com documentos.` });
+    rows.push({ id: `emenda-${a.codigoEmenda}`, source: 'transparencia', amendment: String(a.codigoEmenda), beneficiary: String(a.localidadeDoGasto || ''), status: String(a.tipoEmenda || 'Emenda'), date: '', amount: money(a.valorPago), committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),payment: false, detail: `Empenhado: ${formatMoney(a.valorEmpenhado)}; liquidado: ${formatMoney(a.valorLiquidado)}; pago no exercício: ${formatMoney(a.valorPago)}; restos pagos: ${formatMoney(a.valorRestoPago)}. Valores consolidados, não somar com documentos.` });
     for (const d of await pages(`emendas/documentos/${encodeURIComponent(a.codigoEmenda)}`, {})) {
-      rows.push({ id: `doc-${a.codigoEmenda}-${d.id}-${d.codigoDocumento}`, source: 'transparencia', amendment: String(a.codigoEmenda), beneficiary: String(a.localidadeDoGasto || ''), status: String(d.fase || ''), date: String(d.data || ''), amount: null, payment: normalize(d.fase) === 'pagamento', detail: `Documento ${d.codigoDocumento}; espécie ${d.especieTipo || ''}. Registro oficial; não é consulta ao saldo bancário.` });
+      rows.push({ id: `doc-${a.codigoEmenda}-${d.codigoDocumento}-${normalize(d.fase)}-${normalize(d.data)}-${normalize(d.especieTipo)}`, source: 'transparencia', amendment: String(a.codigoEmenda), documentCode:String(d.codigoDocumento),beneficiary: String(a.localidadeDoGasto || ''), status: String(d.fase || ''), date: String(d.data || ''), amount: null, payment: isPaymentDocument(d), detail: `Documento ${d.codigoDocumento}; espécie ${d.especieTipo || ''}. Registro oficial; não é consulta ao saldo bancário.` });
     }
   }
-  return rows;
+  return [...new Map(rows.map(row=>[row.id,row])).values()];
 }
 export function siopCredentials(values: Record<string, unknown>, old: Partial<MonitorConfig>): Partial<MonitorConfig> {
   if (values.clear_siopLogin === true) return {siopCpf:'',siopPassword:''};
@@ -90,11 +147,11 @@ export async function siopAccessToken(config: Partial<MonitorConfig>): Promise<s
   if (config.siopCpf && config.siopPassword) {
     let response: Response;
     try {
-      response = await fetch('https://www.siop.planejamento.gov.br/modulo/login/rest/login', {
+      response = await observedFetch('https://www.siop.planejamento.gov.br/modulo/login/rest/login', {
         method:'POST', redirect:'error', signal:AbortSignal.timeout(25000),
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({cpf:config.siopCpf.replace(/\D/g,'').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'),senha:config.siopPassword})
-      });
+      },{provider:'siop',endpointKey:'www.siop.planejamento.gov.br/modulo/login/rest/login',source:'siop-auth'});
     } catch { throw new Error('Não foi possível conectar ao login SIOP. Tente novamente mais tarde.'); }
     if (!response.ok) throw new Error(`Login SIOP respondeu HTTP ${response.status}. Confira CPF, senha e acesso do usuário ao SIOP.`);
     const text = (await response.text()).trim();
@@ -109,7 +166,8 @@ export async function siopAccessToken(config: Partial<MonitorConfig>): Promise<s
 }
 export function siopClassification(programacao:unknown,dotacao:unknown) {
   const p=String(programacao||'').split('.'),d=String(dotacao||'').split('.');
-  return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',actionCode:p.length===7&&/^[A-Z0-9]{4}$/i.test(p[5])?p[5].toUpperCase():'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:''};
+  const nature=d.length===5&&/^\d{4}(?:\d{4})?$/.test(d[3])?d[3]:'';
+  return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',actionCode:p.length===7&&/^[A-Z0-9]{4}$/i.test(p[5])?p[5].toUpperCase():'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:'',expenseGroup:nature?nature[1]:'',applicationMode:nature?nature.slice(2,4):''};
 }
 export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
   const token = await siopAccessToken(config);
@@ -123,14 +181,18 @@ export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
     const amendment = /^\d{8}$/.test(sourceCode) ? `${config.year}${sourceCode}` : sourceCode;
     if (String(item.classificacao?.exercicio) !== String(config.year) || String(item.classificacao?.autor) !== config.authorCode || !new RegExp(`^${config.year}${config.authorCode}\\d{4}$`).test(amendment)) throw new Error('SIOP retornou emenda de outro autor ou exercício.');
     const details = Array.isArray(item.detalhamento) && item.detalhamento.length ? item.detalhamento : [{}];
-    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, year:config.year,...siopClassification(item.classificacao?.programacao,item.classificacao?.dotacao), beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao), payment:false, detail:`Dotação: ${item.valor?.dotacao ?? 'não informada'}; empenhado: ${d.valor?.empenhado ?? 'não informado'}; impedimento: ${d.valor?.impedimento ?? 'não informado'}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
+    return details.map((d: Obj) => ({ id: `${item.classificacao?.emenda}-${item.classificacao?.programacao}-${item.classificacao?.dotacao}-${d.classificacao?.beneficiario || 'total'}`, source:'siop' as Source, amendment, year:config.year,...siopClassification(item.classificacao?.programacao,item.classificacao?.dotacao), beneficiary:String(d.classificacao?.beneficiario || ''), status: Number(d.valor?.impedimento) > 0 ? 'Com impedimento' : 'Orçamento / indicação', date:'', amount:money(d.valor?.beneficiario ?? item.valor?.dotacao),budgetAmount:money(item.valor?.dotacao),beneficiaryAmount:money(d.valor?.beneficiario),committed:money(d.valor?.empenhado), payment:false, detail:`Dotação: ${formatMoney(item.valor?.dotacao)}; empenhado: ${formatMoney(d.valor?.empenhado)}; impedimento: ${formatMoney(d.valor?.impedimento)}; prioridade: ${d.metadados?.prioridade ?? 'não informada'}. Não confirma pagamento.` }));
   });
 }
 export function changes(previous: AmendmentRow[] | null, current: AmendmentRow[]) {
   if (previous === null) return []; // First successful snapshot establishes a baseline, not new payments.
-  const map = new Map(previous.map(row => [row.id,row]));
+  const key=(row:AmendmentRow)=>{
+    const document=row.documentCode||row.detail?.match(/^Documento ([^; ]+)/)?.[1];
+    return row.source==='transparencia'&&row.id.startsWith('doc-')&&document?JSON.stringify([row.source,row.amendment,document,row.status,row.date,row.detail?.match(/espécie (.*?)\. Registro oficial/)?.[1]||'']):row.id;
+  };
+  const map = new Map(previous.map(row => [key(row),row]));
   return current.filter(row => {
-    const before=map.get(row.id);
+    const before=map.get(key(row));
     return !before || before.status!==row.status || before.amount!==row.amount || before.date!==row.date;
   });
 }
@@ -149,7 +211,7 @@ export async function browseAmendments(config: MonitorConfig, source: Source, pa
     const params:Record<string,string>={ano:String(config.year),pagina:String(page)};if(!all)params.nomeAutor=config.name;
     const rows=await json(`https://api.portaldatransparencia.gov.br/api-de-dados/emendas?${new URLSearchParams(params)}`,{headers:{'chave-api-dados':config.portalKey}});
     if(!Array.isArray(rows))throw new Error('Formato inesperado do Portal da Transparência.');
-    return {page,hasMore:rows.length>0,total:null,rows:rows.map((a:Obj)=>({id:`emenda-${a.codigoEmenda}`,source,amendment:String(a.codigoEmenda),beneficiary:`${a.nomeAutor} · ${a.localidadeDoGasto||''}`,status:String(a.tipoEmenda),date:'',amount:money(a.valorPago),payment:false,detail:`Empenhado: ${a.valorEmpenhado}; liquidado: ${a.valorLiquidado}; pago: ${a.valorPago}; restos pagos: ${a.valorRestoPago}. Valor consolidado do exercício.`}))};
+    return {page,hasMore:rows.length>0,total:null,rows:rows.map((a:Obj)=>({id:`emenda-${a.codigoEmenda}`,source,amendment:String(a.codigoEmenda),beneficiary:`${a.nomeAutor} · ${a.localidadeDoGasto||''}`,status:String(a.tipoEmenda),date:'',amount:money(a.valorPago),payment:false,detail:`Empenhado: ${formatMoney(a.valorEmpenhado)}; liquidado: ${formatMoney(a.valorLiquidado)}; pago: ${formatMoney(a.valorPago)}; restos pagos: ${formatMoney(a.valorRestoPago)}. Valor consolidado do exercício.`}))};
   }
   if(all)throw new Error('A consulta geral está disponível no Portal da Transparência e no Transferegov. Para o SIOP, escolha um autor autorizado na sua conta.');
   const rows=await siop(config);return {page,hasMore:page*50<rows.length,total:rows.length,rows:rows.slice((page-1)*50,page*50)};

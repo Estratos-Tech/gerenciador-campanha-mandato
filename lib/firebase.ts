@@ -5,7 +5,8 @@ import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 
 import { resolveFirebaseConfig } from './firebase-config.mjs';
 
-const { firebaseConfig, useEmulators } = resolveFirebaseConfig(import.meta.env);
+const hostname = typeof window === 'undefined' ? '' : window.location.hostname;
+const { firebaseConfig, useEmulators } = resolveFirebaseConfig(import.meta.env, hostname);
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);

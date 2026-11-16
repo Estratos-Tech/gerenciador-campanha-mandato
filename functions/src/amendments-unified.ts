@@ -1,12 +1,18 @@
+import {isPaymentDocument, loadPaymentDates, paidAmendments, PaymentDates, PaymentDateCache} from './amendment-payments';
 import {portalDocuments} from './amendment-documents';
 import { reallocationHistory, Reallocation, BudgetSituation } from './amendment-reallocation';
 import { createHash } from 'node:crypto';
-import { AmendmentRow, MonitorConfig, Source, json, money, portalAuthorName, portalBelongs, normalize, siop, transferPages, transferegov } from './amendments-core';
+import { AmendmentRow, MonitorConfig, SectorSource, json, money, formatMoney, portalAuthorName, portalBelongs, normalize, siop, transferPages, transferegov, captureSourcePayloads } from './amendments-core';
 import { loaAuthors, budgetYears } from './budget-catalog';
 import {reconcileAmendment, ReconciliationConflict} from './amendment-reconciliation';
+import {canonicalizeFinancialFacts} from './amendment-financial-facts';
+import {buildDossier,buildRoute} from './amendment-dossier';
+import {parceriasForAmendment} from './amendments-parcerias';
+import {obrasgovForFacts} from './amendments-obrasgov';
+import {sectorForAmendment} from './amendments-sector';
 export type Evidence = AmendmentRow & { paid?:number|null; remainsPaid?:number|null; committed?:number|null; settled?:number|null };
-export type EssentialFields={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
-export type Unified = {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;essential:EssentialFields;conflicts:ReconciliationConflict[]};
+export type EssentialFields={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];liquidations:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
+export type Unified = Partial<PaymentDates> & {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;essential:EssentialFields;conflicts:ReconciliationConflict[]};
 export function mergeAmendments(rows:Evidence[],year:number,clientAuthorCode=''):Unified[]{
  const map=new Map<string,Evidence[]>();
  for(const row of rows){
@@ -75,16 +81,16 @@ async function portalRows(c:MonitorConfig,all:boolean):Promise<Evidence[]>{
   if(!Array.isArray(list))throw new Error('Formato inesperado do Portal.');if(!list.length)return out;
   for(const a of list){
    const code=String(a.codigoEmenda||'');if(!all&&!portalBelongs(c,a))continue;
-   out.push({id:`emenda-${code}-${createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0,16)}`,source:'transparencia',amendment:code,beneficiary:String(a.localidadeDoGasto||''),status:String(a.tipoEmenda||'Emenda'),date:'',amount:null,payment:false,paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),detail:`Autor: ${a.nomeAutor||'não informado'}. Empenhado: ${a.valorEmpenhado}; liquidado: ${a.valorLiquidado}; pago no exercício: ${a.valorPago}; restos pagos: ${a.valorRestoPago}. Não somar com valores das outras fontes.`});
+   out.push({id:`emenda-${code}-${createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0,16)}`,source:'transparencia',amendment:code,beneficiary:String(a.localidadeDoGasto||''),status:String(a.tipoEmenda||'Emenda'),date:'',amount:null,payment:false,paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),detail:`Autor: ${a.nomeAutor||'não informado'}. Empenhado: ${formatMoney(a.valorEmpenhado)}; liquidado: ${formatMoney(a.valorLiquidado)}; pago no exercício: ${formatMoney(a.valorPago)}; restos pagos: ${formatMoney(a.valorRestoPago)}. Não somar com valores das outras fontes.`});
   }
  }
  throw new Error('Consulta muito ampla no Portal. Escolha um parlamentar.');
 }
-export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number){
- const adapters:Record<Exclude<Source,'coletivas'>,()=>Promise<Evidence[]>>={
+export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,onlyPaid=false,dateCache?:PaymentDateCache){
+ const adapters:Record<'transferegov'|'transparencia'|'siop',()=>Promise<Evidence[]>>={
   transferegov:async()=>{
    const plans=all?await yearPlans(c.year):await transferPages('planos-acao-especiais',{ano_emenda_parlamentar_plano_acao:String(c.year),...(c.authorCode?{codigo_parlamentar_emenda_plano_acao:c.authorCode}:{nome_parlamentar_emenda_plano_acao:c.name})});
-   return plans.filter(p=>all||(c.authorCode?String(p.codigo_parlamentar_emenda_plano_acao)===c.authorCode:normalize(p.nome_parlamentar_emenda_plano_acao)===normalize(c.name))).map(p=>({id:`pa-${p.id_plano_acao}`,source:'transferegov',amendment:String(p.numero_emenda_parlamentar_plano_acao),beneficiary:String(p.nome_beneficiario_plano_acao||p.nome_beneficiario||''),status:String(p.situacao_plano_acao),date:'',amount:Number(p.valor_custeio_plano_acao||0)+Number(p.valor_investimento_plano_acao||0),payment:false,detail:`Autor: ${p.nome_parlamentar_emenda_plano_acao||'não informado'}. Plano ${p.codigo_plano_acao}. Objeto: ${p.nome_objeto||p.detalhamento_objeto||'não informado'}. ${p.motivo_impedimento_plano_acao||''} Valor previsto no plano, não pagamento.`}));
+   return plans.filter(p=>all||(c.authorCode?String(p.codigo_parlamentar_emenda_plano_acao)===c.authorCode:normalize(p.nome_parlamentar_emenda_plano_acao)===normalize(c.name))).map(p=>({id:`pa-${p.id_plano_acao}`,source:'transferegov',amendment:String(p.numero_emenda_parlamentar_plano_acao),beneficiary:String(p.nome_beneficiario_plano_acao||p.nome_beneficiario||''),status:String(p.situacao_plano_acao),date:'',amount:Number(p.valor_custeio_plano_acao||0)+Number(p.valor_investimento_plano_acao||0),payment:false,object:String(p.nome_objeto||p.detalhamento_objeto||'')||undefined,detail:`Autor: ${p.nome_parlamentar_emenda_plano_acao||'não informado'}. Plano ${p.codigo_plano_acao}. Objeto: ${p.nome_objeto||p.detalhamento_objeto||'não informado'}. ${p.motivo_impedimento_plano_acao||''} Valor previsto no plano, não pagamento.`}));
   },
   transparencia:()=>portalRows(c,all),
   siop:async()=>{if(all)throw new Error('O SIOP exige um autor autorizado; não oferece consulta geral neste acesso.');return siop(c);}
@@ -105,21 +111,51 @@ export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number){
   }
  }
 
+ const dates=await loadPaymentDates(merged.filter(r=>c.portalKey&&new RegExp(`^${c.year}${c.authorCode}\\d{4}$`).test(r.amendment)).map(r=>r.amendment),code=>portalDocuments(c,code),dateCache);
+ for(const row of merged)Object.assign(row,dates.get(row.amendment)||{lastPaymentDate:null,paymentDates:[],paymentDocumentCount:0,paymentDateStatus:'unavailable',paymentDateMessage:'O Portal não retornou documentos desta emenda.'});
+ const ordered=paidAmendments(merged,r=>r.paymentStatus==='Pagamento registrado'||(r.paymentDocumentCount||0)>0,onlyPaid);
+ const dateFailures=merged.filter(r=>r.paymentDateStatus==='unavailable'&&r.rows.some(x=>x.source==='transparencia'));
+ if(dateFailures.length)sources.push({source:'datas-pagamentos',status:'pending',message:`Data de pagamento incompleta em ${dateFailures.length} emenda(s). As datas disponíveis vêm dos documentos do Portal da Transparência.`,rows:[]});
  const conflicts=merged.flatMap(row=>row.conflicts);
- return {rows:merged.slice((page-1)*20,page*20),page,total:merged.length,hasMore:page*20<merged.length,sources:sources.map(({rows,...s})=>s),partial:sources.some(s=>s.status!=='ok'),conflictCount:conflicts.length,conflicts};
+ return {rows:ordered.slice((page-1)*20,page*20),page,total:ordered.length,hasMore:page*20<ordered.length,sources:sources.map(({rows,...s})=>s),partial:sources.some(s=>s.status!=='ok'),conflictCount:conflicts.length,conflicts};
 }
 export async function unifiedDetails(c:MonitorConfig,code:string){
- const sources=await Promise.all((['transferegov','transparencia','siop'] as const).map(async source=>{
+ const captured=await captureSourcePayloads(async()=>{
+ const baseSources=await Promise.all((['transferegov','transparencia','siop','parcerias'] as const).map(async source=>{
   try{
    let rows:Evidence[]=[];
    if(source==='transferegov'){
-    const plans=(await yearPlans(c.year)).filter(p=>String(p.numero_emenda_parlamentar_plano_acao)===code);
+    const plans=(await transferPages('planos-acao-especiais',{numero_emenda_parlamentar_plano_acao:code})).filter(p=>String(p.numero_emenda_parlamentar_plano_acao)===code);
     for(const p of plans)rows.push(...await transferegov(c,String(p.id_plano_acao)));
    }else if(source==='transparencia'){
-    for(const d of await portalDocuments(c,code))rows.push({id:`doc-${d.id}-${d.codigoDocumento}`,source,amendment:code,year:c.year,documentCode:d.codigoDocumento,beneficiary:'',status:String(d.fase||''),date:String(d.data||''),amount:null,payment:normalize(d.fase)==='pagamento',detail:`Documento ${d.codigoDocumento}; espécie ${d.especieTipo||''}. Não confirma crédito em conta.`});
-   }else rows=(await siop({...c,authorCode:code.slice(4,8)})).filter(r=>r.amendment===code);
+    rows.push(...(await portalRows(c,false)).filter(r=>r.amendment===code));
+    for(const d of await portalDocuments(c,code))rows.push({id:`doc-${d.id}-${d.codigoDocumento}`,source,amendment:code,year:c.year,documentCode:d.codigoDocumento,beneficiary:'',status:String(d.fase||''),date:String(d.data||''),amount:null,payment:isPaymentDocument(d),detail:`Documento ${d.codigoDocumento}; espécie ${d.especieTipo||''}. Não confirma crédito em conta.`});
+   }else if(source==='siop')rows=(await siop({...c,authorCode:code.slice(4,8)})).filter(r=>r.amendment===code);
+   else rows=await parceriasForAmendment(code);
    return {source,status:'ok',message:'Consulta concluída',rows};
-  }catch(e){return {source,status:'pending',message:e instanceof Error?e.message:'Indisponível.',rows:[] as Evidence[]};}
+  }catch(e){const message=e instanceof Error?e.message:'Indisponível.';return {source,status:/credencial|chave|token|cpf|senha|HTTP 40[13]|permissões/i.test(message)?'unauthorized':'unavailable',message,rows:[] as Evidence[]};}
  }));
- return {rows:sources.flatMap(s=>s.rows),sources:sources.map(({rows,...s})=>s)};
+ const baseRows=baseSources.flatMap(s=>s.rows);
+ const preliminaryFacts=canonicalizeFinancialFacts(baseRows);
+ const hasCommitment=preliminaryFacts.some(f=>f.phase==='COMMITMENT'&&f.documentType==='NE');
+ let obras:{source:'obrasgov';status:string;message:string;rows:Evidence[]};
+ if(!hasCommitment)obras={source:'obrasgov',status:'not_linked',message:'Nenhuma NE completa foi publicada nas fontes consultadas para cruzamento por UG e número.',rows:[]};
+ else try{obras={source:'obrasgov',status:'ok',message:'Consulta por UG e número integral do empenho concluída.',rows:await obrasgovForFacts(code,preliminaryFacts)};}
+ catch(e){obras={source:'obrasgov',status:'unavailable',message:e instanceof Error?e.message:'Obrasgov indisponível.',rows:[]};}
+ const sector=buildRoute(baseRows,baseSources.map(({rows:_,...s})=>s)).sector;
+ const sectorSource:SectorSource|undefined=sector==='health'?'investsus-fns':sector==='social'?'fnas':sector==='education'?'fnde':undefined;
+ let sectorResult:{source:SectorSource;status:string;message:string;rows:Evidence[]}|undefined;
+ if(sectorSource==='fnas'||sectorSource==='fnde')sectorResult={source:sectorSource,status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado; nenhum registro setorial foi consultado.',rows:[]};
+ else if(sectorSource)try{sectorResult={source:sectorSource,status:'ok',message:'Consulta setorial concluída para a emenda.',rows:await sectorForAmendment(sectorSource,code,c,baseRows.filter(r=>r.source==='siop'))};}
+ catch(e){const message=e instanceof Error?e.message:'Fonte setorial indisponível.';sectorResult={source:sectorSource,status:/Token institucional não configurado|HTTP 40[13]/.test(message)?'unauthorized':/CNPJ de beneficiário|endpoint oficial/.test(message)?'not_linked':'unavailable',message,rows:[]};}
+ const sources=[...baseSources,obras,...(sectorResult?[sectorResult]:[])];
+ const rows=sources.flatMap(s=>s.rows);
+ const financialFacts=canonicalizeFinancialFacts(rows);
+ const coverage=sources.map(({rows:_,...s})=>s);
+ const portal=rows.filter(r=>r.source==='transparencia'&&r.paid!==undefined);
+ const summary={committed:portal.length===1?portal[0].committed??null:null,settled:portal.length===1?portal[0].settled??null:null,paid:portal.length===1?portal[0].paid??null:null};
+ return {rows,financialFacts,sources:coverage,dossier:buildDossier(rows,coverage,summary,financialFacts)};
+ });
+ if(captured.error)throw captured.error;
+ return {...captured.result!,rawPayloads:captured.payloads};
 }

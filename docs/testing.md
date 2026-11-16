@@ -27,13 +27,15 @@ npm run test:integration
 npm run test:ci-config
 ```
 
-`test:unit` inclui os testes de configuração Firebase do frontend. `test:integration` compila o backend e executa os cinco arquivos de integração existentes no emulador Firestore, com `firebase.test.json` e projeto fictício `demo-campanha-bb`. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
+`test:unit` inclui os testes de configuração Firebase, rotas, modo e contexto/concorrência das notas do frontend. `test:integration` compila o backend e executa os seis arquivos de integração (incluindo notas taquigráficas) no emulador Firestore, com `firebase.test.json` e projeto fictício `demo-campanha-bb`. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
 
 `node scripts/validate-local.mjs` continua disponível como validação agregada legada, mas repete parte dos testes/builds acima. Não é necessário executá-lo adicionalmente no workflow.
 
-Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`. O build Vite não substitui uma checagem TypeScript independente do frontend.
+Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`. O build Vite não substitui uma checagem TypeScript independente do frontend: execute `npx tsc --noEmit --incremental false`. O `tsconfig.json` da raiz exclui `functions/` para não aplicar os tipos de navegador/Cloudflare ao backend Node.js. Todos os arquivos do backend continuam verificados por `npm --prefix functions run build`, com seu próprio `tsconfig.json`; `check:deploy` inclui esse build.
 
 Consulte [CI/CD](ci-cd.md) para o fluxo de branches e ambientes e [Registro de validações](validation-log.md) para o resultado efetivamente obtido. A validação local de 2026-11-09 encontrou bloqueios nos testes de certificado legado e sincronização de emendas; eles não foram ignorados pelo workflow.
+
+O seed fictício `npm run seed:dev` continua sendo a base isolada para testes comuns. Para smoke tests locais com estrutura próxima da produção, use o seed lean sanitizado descrito em [operations.md](operations.md); ele não substitui fixtures determinísticas nem autoriza conexão do frontend ao projeto real.
 
 ## Cenários mínimos por risco
 

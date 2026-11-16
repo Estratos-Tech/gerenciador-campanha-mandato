@@ -1,19 +1,225 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Gerenciador de Campanha</title>
-    <meta name="description" content="Gestão de campanha, apoiadores, território, agenda, financeiro e resultados eleitorais." />
-    <meta property="og:title" content="Gerenciador de Campanha" />
-    <meta property="og:description" content="Toda a operação eleitoral em um só lugar." />
-    <meta property="og:image" content="/gc-brand.svg" />
-    <meta name="twitter:card" content="summary_large_image" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/main.tsx"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080e1d">
+  <title>Mandato Prime | Gestão de Gabinete e Mandato</title>
+  <meta name="description" content="Solução de gestão de gabinete e mandato parlamentar com acompanhamento de emendas, pesquisa legislativa com IA, agenda, resultados eleitorais e assistente no WhatsApp.">
+  <link rel="canonical" href="https://mandatoprime.com.br/">
+  <link rel="icon" href="/mandato-prime/simbolo-v2.png" type="image/png">
+  <link rel="stylesheet" href="/mandato-prime.css">
+  <script type="module" src="/mandato-prime.ts"></script>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Mandato Prime">
+  <meta property="og:title" content="Mandato Prime | Gestão de Gabinete e Mandato">
+  <meta property="og:description" content="Acompanhe emendas, pesquise projetos de lei, consulte votos por município e organize a rotina do gabinete com o Mandato Prime.">
+  <meta property="og:url" content="https://mandatoprime.com.br/">
+  <meta property="og:image" content="https://mandatoprime.com.br/mandato-prime/compartilhar-v1.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Mandato Prime — Gestão de gabinete e mandato">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mandato Prime | Gestão de Gabinete e Mandato">
+  <meta name="twitter:description" content="Acompanhe emendas, pesquise projetos de lei, consulte votos por município e organize a rotina do gabinete com o Mandato Prime.">
+  <meta name="twitter:image" content="https://mandatoprime.com.br/mandato-prime/compartilhar-v1.png">
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebSite","name":"Mandato Prime","url":"https://mandatoprime.com.br/","inLanguage":"pt-BR","description":"Solução personalizável de gestão de gabinete e mandato parlamentar."}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Ir para o conteúdo</a>
+  <header class="site-header">
+    <div class="shell navigation">
+      <a href="/" class="brand" aria-label="Mandato Prime, início">
+        <img src="/mandato-prime/simbolo-v2.png" width="43" height="43" alt="">
+        <span>MANDATO <strong>PRIME</strong></span>
+      </a>
+      <nav aria-label="Menu principal" class="nav-links">
+        <a href="#solucao">Funcionalidades</a>
+        <a href="#personalizacao">Personalização</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="button button-quiet" href="/entrar">Entrar <span aria-hidden="true">↗</span></a>
+        <a class="button button-solid" href="#contato">Conhecer a solução <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-light" aria-hidden="true"></div>
+      <div class="shell hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> Gestão de gabinete e mandato</p>
+          <h1 id="hero-title">Seu gabinete.<br><em>Uma só operação.</em></h1>
+          <p class="hero-description">Acompanhe pagamentos de emendas, pesquise projetos de lei, consulte a votação por município e organize a agenda e as despesas do mandato. O Mandato Prime reúne essas informações em uma solução que se adapta à rotina do gabinete.</p>
+          <div class="hero-actions">
+            <a class="button button-solid" href="#contato">Conhecer a solução <span aria-hidden="true">↗</span></a>
+            <a class="button button-outline" href="/entrar">Entrar no painel <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <figure class="hero-figure">
+          <div class="orbit orbit-one" aria-hidden="true"></div><div class="orbit orbit-two" aria-hidden="true"></div>
+          <div class="figure-label" aria-hidden="true"><span>01</span> / EXPLORE O MANDATO PRIME</div>
+          <div class="dashboard">
+            <div class="dash-top"><div class="dash-brand"><img src="/mandato-prime/simbolo-v2.png" alt="" width="27" height="27"> MANDATO PRIME</div><span>AMBIENTE DEMONSTRATIVO</span></div>
+            <div class="dash-main">
+              <div class="dash-heading"><div><p>ESPAÇO DO GABINETE</p><h2>Visão do mandato</h2></div><span class="dash-pill"><i></i> Visão integrada</span></div>
+              <div class="dash-modules" role="tablist" aria-label="Áreas da demonstração" hidden>
+                <button type="button" role="tab" id="demo-tab-emendas" aria-selected="true" aria-controls="demo-emendas">Emendas</button>
+                <button type="button" role="tab" id="demo-tab-agenda" aria-selected="false" aria-controls="demo-agenda" tabindex="-1">Agenda</button>
+                <button type="button" role="tab" id="demo-tab-territorio" aria-selected="false" aria-controls="demo-territorio" tabindex="-1">Território</button>
+              </div>
+              <div class="demo-panels">
+              <div id="demo-emendas" role="tabpanel" aria-labelledby="demo-tab-emendas" tabindex="0">
+              <div class="dash-chart">
+                <div><strong>Execução de emendas</strong><span>Visão por período</span></div>
+                <svg viewBox="0 0 480 126" role="img" aria-label="Gráfico ilustrativo de execução de emendas">
+                  <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#578aff" stop-opacity=".45"/><stop offset="1" stop-color="#578aff" stop-opacity="0"/></linearGradient></defs>
+                  <path d="M0 23h480M0 55h480M0 87h480M0 119h480" stroke="#263758" stroke-dasharray="4 5"/>
+                  <path d="M0 106C37 102 53 88 87 91S123 107 150 83 178 60 210 65 240 80 266 58 298 44 320 49 354 50 377 34 410 48 435 23 465 17 480 9v117H0z" fill="url(#area)"/>
+                  <path class="chart-trace" pathLength="1" d="M0 106C37 102 53 88 87 91S123 107 150 83 178 60 210 65 240 80 266 58 298 44 320 49 354 50 377 34 410 48 435 23 465 17 480 9" fill="none" stroke="#a2c5ff" stroke-width="3" vector-effect="non-scaling-stroke"/>
+                  <circle cx="435" cy="23" r="5" fill="#c7ddff" stroke="#427bff" stroke-width="3"/>
+                </svg>
+              </div>
+              <div class="dash-row"><span class="dash-icon" aria-hidden="true">↗</span><div><strong>Atualização de emenda</strong><small>Movimentação para acompanhar</small></div><span class="dash-tag">EMENDAS</span></div>
+              <div class="dash-row"><span class="dash-icon" aria-hidden="true">≡</span><div><strong>Documentos da execução</strong><small>Empenhos e pagamentos por emenda</small></div><span class="dash-tag">EXECUÇÃO</span></div>
+              </div>
+              <div id="demo-agenda" role="tabpanel" aria-labelledby="demo-tab-agenda" tabindex="0" hidden>
+                <div class="dash-chart demo-detail">
+                  <div><strong>Agenda do gabinete</strong><span>Compromissos ilustrativos</span></div>
+                  <ol class="demo-list">
+                    <li><span>09:00</span><strong>Reunião com a assessoria</strong><small>Equipe</small></li>
+                    <li><span>11:30</span><strong>Reunião de comissão</strong><small>Pauta</small></li>
+                    <li><span>15:00</span><strong>Atendimento a municípios</strong><small>Agenda</small></li>
+                  </ol>
+                </div>
+              </div>
+              <div id="demo-territorio" role="tabpanel" aria-labelledby="demo-tab-territorio" tabindex="0" hidden>
+                <div class="dash-chart demo-detail">
+                  <div><strong>Inteligência territorial</strong><span>Exploração ilustrativa</span></div>
+                  <svg viewBox="0 0 480 138" role="img" aria-label="Diagrama ligando estado, municípios e resultados">
+                    <path d="M82 66H398M240 66V108" fill="none" stroke="#567cbd" stroke-width="2" stroke-dasharray="4 5"/>
+                    <circle cx="82" cy="66" r="22" fill="#192f56" stroke="#8ab5ff"/><circle cx="240" cy="66" r="31" fill="#203b70" stroke="#9ac3ff"/><circle cx="398" cy="66" r="22" fill="#192f56" stroke="#8ab5ff"/>
+                    <circle cx="82" cy="66" r="5" fill="#d3e5ff"/><circle cx="240" cy="66" r="8" fill="#d3e5ff"/><circle cx="398" cy="66" r="5" fill="#d3e5ff"/>
+                    <g text-anchor="middle" fill="#c6d6f3" font-size="13"><text x="82" y="113">Estado</text><text x="240" y="127">Municípios</text><text x="398" y="113">Resultados</text></g>
+                  </svg>
+                  <p>Do panorama estadual aos dados de cada município.</p>
+                </div>
+              </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Dados ilustrativos <span aria-hidden="true">◆</span> Explore as áreas da solução</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <div class="capability-bar" aria-label="Áreas da solução">
+      <div class="shell"><span>Emendas parlamentares</span><span>Agenda e equipe</span><span>Inteligência territorial</span><span>Assistente no WhatsApp</span><span>Pesquisa legislativa</span><span>Comunicação</span></div>
+    </div>
+
+    <section class="shell section" id="solucao">
+      <p class="eyebrow" data-reveal><span></span> Funcionalidades</p>
+      <div class="section-heading" data-reveal><h2>O que o gabinete pode <em>fazer na prática.</em></h2><p>Da consulta de um pagamento à preparação de um projeto de lei, cada área reúne os dados e documentos que a equipe precisa para trabalhar.</p></div>
+      <div class="features features-spotlight">
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">✦</span><span>PESQUISA LEGISLATIVA COM IA</span></div>
+          <h3>Do tema à ideia de projeto de lei</h3>
+          <p>Digite um tema, como uso de celular nas escolas. O sistema pesquisa proposições na Câmara e no Senado e consulta normas federais citadas nas ementas. A IA analisa os resultados disponíveis, sugere uma proposta preliminar e indica quais documentos e questões jurídicas a assessoria deve revisar.</p>
+          <div class="feature-flow" aria-hidden="true"><span>Tema</span><i></i><span>Fontes</span><i></i><span>Possíveis lacunas</span><i></i><span>Proposta</span></div>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">◉</span><span>COMUNICAÇÃO PARLAMENTAR</span></div>
+          <h3>Veja onde o parlamentar foi citado</h3>
+          <p>Pesquise por período para encontrar discursos do parlamentar, falas de terceiros que citam o parlamentar nas transcrições disponíveis da Câmara e do Senado e citações em notícias oficiais do STF. Cada resultado traz o contexto da menção e um link para a publicação original, quando disponível.</p>
+          <ul class="source-tags" aria-label="Fontes consultadas"><li>Câmara dos Deputados</li><li>Senado Federal</li><li>Notícias do STF</li></ul>
+        </article>
+      </div>
+      <div class="features features-catalog">
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">↗</span><span>EMENDAS PARLAMENTARES</span></div>
+          <h3>Do empenho ao pagamento</h3>
+          <p>Filtre por exercício, tipo de emenda ou pagamento registrado. Consulte unidade orçamentária, beneficiário, documentos de empenho e pagamento, valores e datas, conforme as fontes oficiais. Emendas coletivas aparecem quando o vínculo com o parlamentar pode ser identificado.</p>
+          <p>O painel reúne SIOP, Portal da Transparência e Transferegov, indica a origem dos dados e permite configurar alertas de novos pagamentos identificados.</p>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">⊞</span><span>AGENDA E PAUTAS</span></div>
+          <h3>Compromissos do gabinete e agenda institucional</h3>
+          <p>Registre reuniões, visitas e compromissos do parlamentar com data, horário e local. Alterne entre a agenda do gabinete e as agendas oficiais da Câmara, do Senado e do STF para acompanhar as pautas publicadas.</p>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">◎</span><span>MAPA E RESULTADOS ELEITORAIS</span></div>
+          <h3>Veja de onde vieram os votos</h3>
+          <p>Explore o mapa por estado, município ou região administrativa do DF. No Meu Resultado, acompanhe a votação do parlamentar. Nos resultados eleitorais, consulte outras candidaturas e veja a distribuição de votos por localidade e turno, conforme a cobertura dos dados do TSE.</p>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">≡</span><span>PLANOS DE GOVERNO</span></div>
+          <h3>Compare propostas pelo tema</h3>
+          <p>Selecione a disputa e as candidaturas para comparar o que os planos registrados no TSE dizem sobre saúde, educação, segurança e outros temas. Consulte os trechos localizados e abra o documento oficial para ver o contexto.</p>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">✦</span><span>ASSISTENTE NO WHATSAPP</span></div>
+          <h3>Consulte o gabinete por texto ou áudio</h3>
+          <p>Com o assistente habilitado, números autorizados podem perguntar sobre emendas, agenda, resultados eleitorais e pesquisa legislativa. As consultas respeitam as permissões do perfil e o acesso aos dados do próprio gabinete.</p>
+          <div class="feature-message">Quais emendas tiveram pagamentos registrados? <span aria-hidden="true">↗</span></div>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">◇</span><span>FINANCEIRO E PAGAMENTOS</span></div>
+          <h3>Organize despesas e acompanhe pagamentos</h3>
+          <p>Cadastre despesas por categoria e filtre por mês ou período. Quando a integração com o Banco do Brasil está habilitada, selecione despesas pendentes para montar lotes Pix, acompanhe o retorno do banco e consulte os comprovantes disponíveis. A autorização do lote fica com os responsáveis no BB PJ.</p>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">▤</span><span>NOTAS E REEMBOLSOS</span></div>
+          <h3>Faça a conferência interna das notas</h3>
+          <p>Organize documentos fiscais e acompanhe quais notas estão aguardando revisão, foram aprovadas internamente ou precisam de correção. Consulte também as despesas do parlamentar publicadas pela Câmara. A etapa de protocolo segue no Cotas Net.</p>
+        </article>
+        <article data-reveal>
+          <div class="feature-top"><span class="feature-icon" aria-hidden="true">⊙</span><span>EQUIPE E ACESSOS</span></div>
+          <h3>Defina o que cada assessor pode acessar</h3>
+          <p>Vincule a equipe ao gabinete e configure os acessos conforme o papel de cada pessoa. A assessoria pode distribuir o trabalho entre quem acompanha emendas, organiza compromissos e cuida das despesas.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="custom" id="personalizacao">
+      <div class="shell custom-layout">
+        <div data-reveal><p class="eyebrow"><span></span> Personalização</p><h2>O gabinete define<br><em>como quer trabalhar.</em></h2><p>Da primeira conversa à configuração, adaptamos a solução às demandas do mandato, ao papel de cada assessor e aos processos que a equipe quer automatizar.</p></div>
+        <ol class="process" data-reveal>
+          <li><span>01</span><div><h3>Entender a operação</h3><p>Identificamos com a equipe quais tarefas tomam mais tempo e quais informações precisam estar à mão.</p></div></li>
+          <li><span>02</span><div><h3>Configurar a solução</h3><p>Definimos as áreas, os acessos e as automações de acordo com a rotina do gabinete.</p></div></li>
+          <li><span>03</span><div><h3>Ajustar com o uso</h3><p>Revisamos a configuração com a equipe à medida que as necessidades do mandato evoluem.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="shell section questions" aria-labelledby="questions-title">
+      <div><p class="eyebrow"><span></span> Perguntas frequentes</p><h2 id="questions-title">Para quem<br>é o Mandato Prime?</h2></div>
+      <div class="faq">
+        <details><summary>O que um sistema para mandato ajuda a organizar?</summary><p>Uma solução de gestão de mandato reúne dados, compromissos e processos que a assessoria usa para organizar a rotina e acompanhar as prioridades do gabinete parlamentar.</p></details>
+        <details><summary>De onde vêm os dados públicos?</summary><p>As fontes variam por área. Entre elas estão o TSE para eleições, Câmara e Senado para proposições e discursos, STF para notícias institucionais e SIOP, Portal da Transparência e Transferegov para emendas. A cobertura acompanha os registros disponibilizados por essas fontes.</p></details>
+        <details><summary>O Mandato Prime é um sistema para políticos e assessores?</summary><p>Sim. A solução foi pensada para parlamentares e suas equipes. Na apresentação, identificamos as necessidades do mandato e mostramos quais áreas e automações podem atender ao gabinete.</p></details>
+      </div>
+    </section>
+
+    <section class="shell contact-wrap" id="contato">
+      <div class="contact" data-reveal>
+        <img src="/mandato-prime/simbolo-v2.png" width="57" height="57" alt="">
+        <p class="eyebrow">Apresentação para o seu gabinete</p>
+        <h2>Vamos conversar<br><em>sobre seu mandato?</em></h2>
+        <p>Conte como sua equipe trabalha hoje. A partir daí, mostramos como o Mandato Prime pode ajudar.</p>
+        <a class="button button-solid" href="mailto:gabriel@estratostech.com?subject=Quero%20conhecer%20o%20Mandato%20Prime">Falar com a equipe <span aria-hidden="true">↗</span></a>
+        <a class="email" href="mailto:gabriel@estratostech.com">gabriel@estratostech.com</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <a class="brand" href="/" aria-label="Mandato Prime, início"><img src="/mandato-prime/simbolo-v2.png" width="36" height="36" alt=""><span>MANDATO <strong>PRIME</strong></span></a>
+    <p>Gestão de gabinete e mandato parlamentar</p>
+    <a href="/entrar">Área do cliente <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
 </html>

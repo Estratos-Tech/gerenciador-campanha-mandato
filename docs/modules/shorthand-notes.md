@@ -6,6 +6,15 @@ Formar uma linha de base pesquisável dos **30 dias calendário anteriores**, ex
 
 Disponível em **Mandato → Notas taquigráficas** (`/notas-taquigraficas`) para administradores ativos fora do escopo territorial. O servidor exige tenant ativo, modo `mandate` e identidade `parliamentarian` da Câmara/Senado. Um identificador eleitoral `tse` não substitui o identificador parlamentar federal. A interface não pode escolher outro nome para gerar alertas.
 
+| Perfil/contexto | Acesso ao módulo |
+| --- | --- |
+| Administrador do tenant, ativo, em Mandato e com identidade federal válida | Permitido, conforme autorização do callable |
+| Administrador em Campanha | Indisponível no modo; backend rejeita |
+| Escopo `territory_agenda`, inclusive com papel admin | Menu/tela indisponíveis; backend rejeita |
+| Líder ou usuário sem autenticação | Sem acesso administrativo; backend rejeita |
+
+A rota está no catálogo central `lib/app-routes.ts`; `app/production-page.tsx` mantém menu, seleção autorizada e carregamento de `ShorthandNotesView` com `React.lazy`/`Suspense`, vinculando a sessão ao tenant. O shell de administração da plataforma não monta essa tela; eventuais operações de plataforma via API continuam sujeitas às verificações próprias do backend. Acesso direto e barra final resolvem a mesma seção privada; entrar pelo endereço não dispensa login, perfil ou modo. A tela não requer listeners operacionais adicionais do shell.
+
 ## Fontes e evidências
 
 - Câmara: `https://dadosabertos.camara.leg.br/api/v2/eventos`, paginado por data; íntegra em `https://escriba.camara.leg.br/escriba-servicosweb/html/{idEvento}`. O coletor não confunde `urlRegistro` de vídeo com transcrição.
@@ -68,11 +77,11 @@ Implantar Hosting, Functions e índices pelo fluxo normal do projeto. A função
 
 ## Implementação e testes
 
-- Interface: `app/shorthand-notes-view.tsx`; controle de contexto/concorrência em `lib/shorthand-search-session.ts`; navegação em `app/production-page.tsx`; restrição de modo em `lib/system-mode.ts`.
+- Interface: `app/shorthand-notes-view.tsx`; controle de contexto/concorrência em `lib/shorthand-search-session.ts`; catálogo central em `lib/app-routes.ts`, navegação/carregamento em `app/production-page.tsx`; restrição de modo em `lib/system-mode.ts`.
 - Regras puras: `functions/src/shorthand-core.ts`.
 - Adaptadores oficiais: `functions/src/shorthand-sources.ts`.
 - Persistência, autorização, pesquisa e scheduler: `functions/src/shorthand-notes.ts`; dispatch/export em `functions/src/index.ts`.
-- Unitários: `functions/test/shorthand-core.test.cjs`, `functions/test/shorthand-sources.test.cjs`, `tests/system-mode.test.mjs` e `tests/shorthand-search-session.test.mjs`. Os testes da sessão usam promessas controladas para contexto, respostas fora de ordem, recuperação e descarte após desmontagem; não substituem testes do componente montado ou de navegador.
+- Unitários: `functions/test/shorthand-core.test.cjs`, `functions/test/shorthand-sources.test.cjs`, `tests/app-routes.test.mjs`, `tests/system-mode.test.mjs` e `tests/shorthand-search-session.test.mjs`. Os testes da sessão usam promessas controladas para contexto, respostas fora de ordem, recuperação e descarte após desmontagem; não substituem testes do componente montado ou de navegador.
 - Emulador: `functions/test/shorthand-notes-handler.test.cjs` (incluído em `npm run test:integration`). Verifica baseline de 60 pares com fixtures, isolamento, busca/cursor, deduplicação, leitura, falha de fonte e agendamento sem UI. Inclui parser real com HTTP simulado para esquemas inválidos e revisão/redivisão de transcrição em dia parcial, remoção de partes/alertas obsoletos, preservação de eventos incompletos e compatibilidade conservadora com registros antigos. Não efetua HTTP real às Casas.
 
 Build: `npm run check:deploy`. Testes: `npm run test:unit` e `npm run test:integration` (Node 22; integração requer Java e emulador Firestore).

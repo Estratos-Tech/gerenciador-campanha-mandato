@@ -17,6 +17,10 @@ test('ordinary builds retain production fallback; local development uses fictiti
   assert.equal(resolveFirebaseConfig({ DEV: true, VITE_USE_EMULATORS: 'false' }).firebaseConfig.projectId, legacy.firebaseConfig.projectId);
   assert.equal(resolve(staging, { DEV: true }).firebaseConfig.projectId, 'demo-campanha-local');
   assert.deepEqual(resolve(staging, { DEV: true, VITE_USE_EMULATORS: 'false' }).firebaseConfig, staging);
+  const preview = resolveFirebaseConfig({}, '127.0.0.1');
+  assert.equal(preview.useEmulators, true);
+  assert.equal(preview.firebaseConfig.projectId, 'demo-campanha-local');
+  assert.equal(resolveFirebaseConfig({ VITE_USE_EMULATORS: 'false' }, 'localhost').useEmulators, false);
 });
 
 test('deployments require explicit JSON even in dev and reject unknown/empty deployment labels', () => {

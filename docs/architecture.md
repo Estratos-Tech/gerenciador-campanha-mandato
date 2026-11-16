@@ -30,12 +30,20 @@ flowchart LR
 | Arquivos | propostas públicas arquivadas e outros objetos controlados pelo backend | Cloud Storage, `storage.rules` |
 | Publicação | Hosting, Functions, regras e índices | `firebase.json`, `.firebaserc` |
 
+### Navegação e carregamento do frontend
+
+O frontend usa `BrowserRouter`; a URL é a fonte de verdade da seção ativa. `lib/app-routes.ts` concentra os caminhos, a resolução das seções, as rotas públicas e os escopos de dados necessários por área. Nos hosts da aplicação configurados em `firebase.json`, o Firebase Hosting direciona as rotas da SPA para `/painel.html`, preservando links diretos, atualização da página e histórico do navegador; a landing page é uma entrada separada.
+
+Áreas funcionais externas ao shell são carregadas com `React.lazy` e `Suspense`. Os listeners de coleções operacionais do Firestore são abertos apenas quando a seção ativa declara que consome aquele conjunto de dados; tenant, perfil e autorização continuam sendo carregados no shell. Essa otimização não altera as regras de segurança nem transforma a presença de um link em autorização.
+
 ## Modos do produto
 
 Um tenant pode operar em `campaign` ou `mandate`, conforme `Tenant.systemMode`.
 
 - Campanha: apoiadores, rede, líderes, agenda, grupos, financeiro, pagamentos, resultados e mobilização.
-- Mandato: resultado eleitoral, território, agenda pública/privada, emendas, pesquisa legislativa, propostas, comunicação e reembolsos.
+- Mandato: resultado eleitoral, território, agenda pública/privada, emendas, pesquisa legislativa, notas taquigráficas, propostas, comunicação e reembolsos.
+
+O módulo de [notas taquigráficas](modules/shorthand-notes.md) usa a rota privada `/notas-taquigraficas`, declarada no catálogo central e carregada sob demanda. A coleta pública é compartilhada, enquanto processamento nominal e alertas são separados por tenant e identidade parlamentar; todo acesso passa pelo callable autorizado, sem listeners diretos das coleções do acervo no navegador.
 
 O modo altera navegação e disponibilidade de seções, mas não substitui a autorização. Links diretos continuam sujeitos ao perfil, ao status do tenant e às verificações do backend.
 
@@ -53,6 +61,12 @@ O frontend chama Cloud Functions para criar usuários, importar dados, executar 
 
 Monitores de emendas, alertas, Instagram e mobilização executam por agenda ou fila. Webhooks de WhatsApp e Banco do Brasil entram por endpoints HTTP e precisam validar assinatura, segredo ou vínculo antes de alterar estado.
 
+O monitor de emendas alimenta uma visão de leitura por tenant, exercício e código oficial do autor em `amendmentMonitors/{tenantId}/scopes/{scopeHash}`. A busca usa essa visão e expõe frescor e cobertura; coletas externas ocorrem no monitor ou em atualização solicitada. Veja o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
+
+### Observabilidade
+
+Operações instrumentadas recebem um `operationId` no backend e podem receber um `clientRequestId` do frontend. Eventos técnicos estruturados seguem para o Cloud Logging; `operationRuns` mantém somente o resumo da execução e suas etapas de API ou linhagem para inspeção administrativa no Firestore. Auditoria de negócio, evidência bruta e observabilidade possuem ciclos de vida separados. A adoção inicial cobre o módulo de emendas, conforme o [ADR 009](adr/ADR-009-observabilidade-rastreavel.md).
+
 ## Fronteiras arquiteturais
 
 - `tenantId` é a fronteira primária de dados do cliente.
@@ -65,5 +79,7 @@ Monitores de emendas, alertas, Instagram e mobilização executam por agenda ou 
 ## Implantação
 
 `npm run deploy` compila frontend e backend e publica Hosting, Functions, regras e índices. O Firebase não garante atomicidade entre todos esses serviços. Em falha parcial, o operador deve conferir quais recursos foram publicados antes de repetir a operação.
+
+O documento HTML da SPA usa cache público curto no navegador e cache compartilhado de cinco minutos, com `stale-while-revalidate`; assets versionados por hash permanecem imutáveis por um ano. O deploy deve sempre publicar HTML e assets no mesmo conjunto.
 
 Consulte [Operação](operations.md), [Modelo de segurança](security-model.md) e os [ADRs](adr/README.md).

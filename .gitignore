@@ -48,6 +48,8 @@ next-env.d.ts
 /outputs/
 /work/
 /.local-audits/
+/.local/
+/firebase-app/.local/
 /firebase-dist/
 /tmp/
 /output/
@@ -60,6 +62,8 @@ next-env.d.ts
 
 # Material local de integração BB
 /.bb-sandbox/
+
+/firebase-landing-dist/
 
 # Devenv
 .devenv*
