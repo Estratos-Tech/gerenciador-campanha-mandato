@@ -23,6 +23,7 @@
 !scripts/
 !scripts/docker-dev.mjs
 !scripts/seed-dev.mjs
+!scripts/configure-demo-mandate.mjs
 !vite.firebase.config.ts
 !tsconfig.json
 !firestore.rules
