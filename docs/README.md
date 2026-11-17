@@ -4,6 +4,63 @@ Este diretório é o índice oficial da documentação do sistema. A fonte únic
 
 A documentação pode ser visualizada e editada no GitBook por meio do Git Sync. `.gitbook.yaml` define esta pasta como raiz e [SUMMARY.md](SUMMARY.md) controla a navegação publicada. O repositório continua sendo a fonte oficial; alterações visuais devem voltar por branch e revisão.
 
+## Rodar o projeto localmente
+
+### Requisitos
+
+- Node.js 22.13 ou superior da linha 22;
+- npm;
+- Git;
+- Java 21 para executar os emuladores do Firebase.
+
+Clone o repositório e instale as dependências da aplicação e das Cloud Functions:
+
+```bash
+git clone https://github.com/EstratosTech/gerenciador-campanha-mandato.git
+cd gerenciador-campanha-mandato
+npm run setup
+```
+
+Inicie o backend local em um terminal:
+
+```bash
+npm run dev:backend
+```
+
+Em outro terminal, inicie o frontend:
+
+```bash
+npm run dev
+```
+
+O Vite exibirá a URL local da aplicação. Quando o frontend é servido em `localhost`, `127.0.0.1` ou `::1`, Auth, Firestore e Functions usam os emuladores do projeto fictício `demo-campanha-local`, inclusive no preview local da build. A interface dos emuladores fica em <http://127.0.0.1:4000>.
+
+Com os emuladores em execução, carregue os dados fictícios em um terceiro terminal:
+
+```bash
+npm run seed:dev
+```
+
+O seed é idempotente e cria três acessos com a senha `Demo@123456`:
+
+| Perfil | E-mail |
+| --- | --- |
+| Administrador | `admin@demo.local` |
+| Liderança | `lider@demo.local` |
+| Território | `territorio@demo.local` |
+
+Sem o seed, os emuladores começam vazios. Integrações externas não são simuladas automaticamente. Functions que dependem de segredos devem usar apenas valores fictícios em `functions/.secret.local`; nunca copie segredos de produção. O uso de `VITE_USE_EMULATORS=false` conecta o frontend ao backend real e exige autorização e uma conta de teste adequada.
+
+Antes de publicar uma alteração, execute:
+
+```bash
+npm run check:docs
+npm run check:deploy
+npm run test:unit
+```
+
+Os detalhes de desenvolvimento, testes, deploy, segredos e resposta a incidentes estão em [Operação](operations.md) e [Testes](testing.md).
+
 ## Ordem de precedência
 
 Quando houver divergência, use esta ordem:
