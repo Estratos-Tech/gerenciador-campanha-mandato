@@ -40,6 +40,12 @@ Handlers devem:
 - em leitura da visão materializada de emendas, usar somente o código do parlamentar persistido no tenant e conferir ano e autor no documento de escopo antes de retornar linhas; se o código faltar, validar a autoria na fonte oficial;
 - evitar retornar respostas brutas que possam conter segredos de terceiros.
 
+### Notícias na web (Mandato)
+
+A action `webNews` de `mandatePublicData` exige autenticação, perfil persistido ativo com papel `admin`, sem escopo `territory_agenda`, e vínculo ao tenant selecionado. Somente `platformRole=platform_admin` explícito permite selecionar outro tenant; não há exceção por email. O tenant deve existir, estar `active`, em `systemMode=mandate`, e ter parlamentar cadastrado. Nome e identidade do payload são ignorados: o backend passa somente a identidade persistida e as datas validadas ao conector RSS. Falhas de vínculo são negadas antes de ler o tenant solicitado.
+
+Esta autorização é específica da nova action; não muda as actions legadas. A integração não aceita URLs de consulta do navegador e não segue redirecionamentos ou links dos itens. Não cria coleções nem exige alterações nas regras Firestore/Storage. Testes sem serviços externos: `functions/test/mandate-web-news.test.cjs`.
+
 ### Storage
 
 O acesso direto é bloqueado pelas regras atuais. O backend arquiva e entrega documentos públicos autorizados. Adicionar um novo caminho exige revisar `storage.rules` e o fluxo de download.

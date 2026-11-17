@@ -43,6 +43,17 @@ Os conectores genéricos anteriores aceitavam URLs institucionais configuradas s
 - Não registrar tokens, senhas, certificados, payloads pessoais completos ou respostas de login.
 - Testes externos devem usar credenciais e destinatários de teste autorizados.
 
+## Google News RSS — Notícias na web
+
+Integração opcional do [Módulo Mandato](modules/mandate.md#notícias-na-web--implementação-parcial-passos-1-a-3), separada da comunicação oficial Câmara/Senado/STF. Consulta exclusivamente `https://news.google.com/rss/search`, com `hl=pt-BR`, `gl=BR`, `ceid=BR:pt-419` e `q` formado pela frase entre aspas do nome persistido do parlamentar, `after:YYYY-MM-DD` e `before:YYYY-MM-DD`. Não há filtro de localidade. `before` recebe o dia seguinte ao fim solicitado, pois é exclusivo; os metadados retornados são também filtrados pelo dia UTC da publicação dentro do período inclusivo validado (até 32 dias reais).
+
+- Apenas metadados: título, data, link Google News e veículo. Descrição/conteúdo do artigo não integra a resposta; HTML de título/veículo é convertido em texto com Cheerio, sem execução ou renderização HTML.
+- Endpoint não configurável pelo cliente; redirecionamentos do fetch são rejeitados. Nenhum link de item, veículo ou artigo é acessado ou resolvido. Links retornados precisam ser HTTPS de `news.google.com/rss/articles/`, sem credenciais ou porta alternativa.
+- Timeout de 18 segundos, limite de 2 MB do corpo e 100 itens por feed; exceder limites gera erro explícito. Não há paginação ou garantia de cobertura histórica/exaustiva.
+- Exige MIME XML/RSS, XML bem formado e estrutura RSS 2.0; rejeita DTD/entidades declaradas, campos obrigatórios inválidos e links inesperados. XML é processado por `fast-xml-parser` já existente, sem novas dependências.
+- HTTP/rede/redirecionamento/timeout retornam `unavailable`; formato inválido retorna `data-loss`; volume excedido retorna `resource-exhausted`. RSS válido sem itens é sucesso vazio, sem inferir ausência factual de notícias.
+- Proveniência transitória inclui fonte, URL do feed, frase/período e instante da consulta. Não há armazenamento de evidência bruta, artigos, cache, cooldown ou coleções nesta etapa. Disponibilidade e formato do feed externo podem mudar; a integração não pressupõe SLA nem confirma a identidade de pessoas mencionadas nas notícias.
+
 ## Fonte normativa por área
 
 - Emendas e pesquisa: [Módulo Emendas](modules/amendments.md).

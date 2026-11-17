@@ -6,6 +6,7 @@ import {
 } from "@/lib/mandate-public-client";
 import { StatePicker } from "./mandate-geography";
 import { MandatePortrait } from "./mandate-portrait";
+import { MandateWebNews } from "./mandate-web-news";
 import { BRAZIL_STATES, TSE_OFFICES, candidatePhotoUrl } from "@/lib/tse-results";
 const input = "rounded-xl border bg-white px-4 py-3 text-black";
 const button = "rounded-full border px-5 py-3 font-bold disabled:opacity-50";
@@ -94,6 +95,14 @@ export function MandateCommunication({
     [visible, setVisible] = useState(20),
     [showErrors, setShowErrors] = useState(false),
     [sourceFilter, setSourceFilter] = useState("Todas as fontes");
+  const [mode, setMode] = useState('official');
+  const modePicker = <nav aria-label="Modo de comunicação" className="flex flex-wrap gap-3">
+    {[['official', 'Comunicação oficial'], ['web', 'Notícias na web']].map(([value, label]) =>
+      <button key={value} type="button" className={button} aria-pressed={mode === value} onClick={() => {
+        if (mode === value) return;
+        run.current++; setLoading(false); setResult(null); setError(''); setMode(value);
+      }}>{label}</button>)}
+  </nav>;
   const run = useRef(0);
   useEffect(() => { run.current++; setResult(null); setError(''); setLoading(false); return () => { run.current++; }; }, [name, tenantId]);
   async function search() {
@@ -139,8 +148,14 @@ export function MandateCommunication({
   if (error) issues.push({source:'Consulta', reason:error});
   const failedDocuments = issues.filter(item => item.kind !== 'source' && item.url).length;
   const readCount = Math.max(0, (result?.scanned || 0) - failedDocuments);
+  if (mode === 'web') return <section className="space-y-6">
+    <h1>Comunicação</h1>
+    {modePicker}
+    <MandateWebNews name={name} tenantId={tenantId} publicQuery={publicQuery} />
+  </section>;
   return (
     <section className="space-y-6">
+      {modePicker}
       <header>
         <p className="eyebrow">Voz do mandato</p>
         <h1 className="mt-2">Comunicação</h1>

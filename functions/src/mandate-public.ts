@@ -1,4 +1,5 @@
 import {contentQuery} from './mandate-content';
+import { webNewsQuery } from './mandate-web-news';
 import photoElections from './data/mandate-photo-elections.json';
 import elected2022 from './data/mandate-elected-2022.json';
 import currentVotes from './data/mandate-votes-current.json';
@@ -227,6 +228,20 @@ export const mandatePublicData = onCall(
     if (!user.exists)
       throw new HttpsError('permission-denied', 'Acesso não cadastrado.');
     const data = { ...(request.data || {}) };
+    if (data.action === 'webNews') {
+      const profile = user.data()!;
+      const tenantId = data.tenantId ?? profile.tenantId;
+      if (typeof tenantId !== 'string' || !/^[\w-]{1,100}$/.test(tenantId) ||
+          profile.active !== true || profile.role !== 'admin' || profile.accessScope === 'territory_agenda' ||
+          (profile.tenantId !== tenantId && profile.platformRole !== 'platform_admin'))
+        throw new HttpsError('permission-denied', 'Cliente não autorizado.');
+      const tenant = (await getFirestore().collection('tenants').doc(tenantId).get()).data();
+      if (tenant?.status !== 'active' || tenant.systemMode !== 'mandate')
+        throw new HttpsError('failed-precondition', 'Disponível para clientes ativos no modo Mandato.');
+      if (!tenant.parliamentarian?.name)
+        throw new HttpsError('failed-precondition', 'Selecione o parlamentar no cadastro do cliente.');
+      return webNewsQuery({ start: data.start, end: data.end, identity: tenant.parliamentarian });
+    }
     if (data.action === 'communication') {
       const profile = user.data()!;
       const tenantId = String(data.tenantId || profile.tenantId || '');

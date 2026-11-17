@@ -28,6 +28,18 @@ Na Comunicação, o frontend envia `sourceFilter` em cada etapa da consulta, inc
 
 Cobertura pode ser parcial por paginação, transcrição ainda indisponível ou bloqueio da fonte. Falha de uma publicação não significa ausência de fala ou menção.
 
+#### Notícias na web — implementação parcial (passos 1 a 3)
+
+Modo separado na Comunicação, fora de `Todas as fontes` e de `sourceFilter`. O formulário usa o parlamentar cadastrado e período de até 32 dias inclusivos, sem localidade ou nome editável. A action `webNews` da callable `mandatePublicData` resolve a identidade no tenant autorizado; não aceita a identidade livre enviada pelo navegador. As permissões estão no [Modelo de segurança](../security-model.md).
+
+O backend retorna metadados estruturados do Google News RSS (título em texto, data de publicação, link RSS e veículo), período, consulta e instante de coleta. A UI preserva carregamento, erro, vazio e instante de consulta e lista **somente título, data de publicação e link obrigatório para a matéria**. Não exibe veículo, resumo ou corpo. Títulos são renderizados como texto pelo React; datas usam `pt-BR` e UTC explícito para não deslocar o dia, inclusive quando recebidas somente como data. Links intermediários do Google News RSS são aceitos e abrem em nova aba com `rel="noopener noreferrer"`, sem visita ou decodificação automática do artigo.
+
+A lista e seu resultado são tipados. Como defesa adicional, a UI descarta registros sem título não vazio, data válida ou link HTTPS no formato esperado do RSS, sem credenciais ou porta alternativa. A contagem exibida corresponde às linhas válidas; se nenhum registro recebido for utilizável, o estado informa isso sem alegar RSS vazio. Trocar tenant/parlamentar limpa o estado e respostas tardias após troca ou desmontagem são ignoradas. O cache Firestore/cooldown de 30 minutos (passo 4) **não está implementado**; essa indisponibilidade continua explícita na interface. Não há novas fontes, coleções, persistência, cache ou cooldown neste fluxo; cada submissão consulta o feed novamente.
+
+Não se lê conteúdo de artigos nem se resolvem links externos. Os resultados podem incluir homônimos, são limitados pelo feed e não confirmam menção no corpo do artigo. Vazio significa apenas nenhum item retornado no recorte, não ausência de notícias. Falhas HTTP/rede e RSS inválido geram erro, nunca sucesso vazio. Contrato e limites da fonte: [Integrações](../integrations.md#google-news-rss--notícias-na-web).
+
+Implementação: `app/mandate-web-news.tsx`, navegação em `app/mandate-content.tsx`, autorização em `functions/src/mandate-public.ts` e integração isolada em `functions/src/mandate-web-news.ts`. Regressões de RSS/HTTP, identidade, autorização, listagem HTML/escape, datas UTC, links seguros, estados e respostas tardias entre tenants: `functions/test/mandate-web-news.test.cjs`.
+
 ### Retratos e representantes
 
 Fotos e catálogos usam identificadores oficiais. Ausência ou falha técnica deve ser exibida sem substituir a imagem por outra pessoa.
