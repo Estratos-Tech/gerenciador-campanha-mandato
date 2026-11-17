@@ -49,8 +49,11 @@ export function parseWebNewsRss(xml: string): WebNewsMetadata[] {
   });
 }
 
-// Called only after the callable resolves the registered identity from the authorized tenant.
-export async function webNewsQuery(data: { start: string; end: string; identity: { name: string } }) {
+export type WebNewsInput = { start: string; end: string; identity: { name: string } };
+export type WebNewsFeedResult = Awaited<ReturnType<typeof webNewsQuery>>;
+
+// Also used before constructing the persistent cache key/document.
+export function prepareWebNewsQuery(data: WebNewsInput) {
   if (typeof data.start !== 'string' || typeof data.end !== 'string') throw new HttpsError('invalid-argument', 'Informe datas válidas.');
   validPeriod(data.start, data.end);
   const name = data.identity?.name;
@@ -59,9 +62,15 @@ export async function webNewsQuery(data: { start: string; end: string; identity:
     throw new HttpsError('failed-precondition', 'Revise o nome do parlamentar no cadastro do cliente.');
   const before = new Date(Date.parse(data.end) + 86400000).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(before)) throw new HttpsError('invalid-argument', 'Data final fora do intervalo suportado.');
-  const query = `"${name.trim()}" after:${data.start} before:${before}`;
+  const query = `"${name.normalize('NFC').trim().replace(/\s+/g, ' ')}" after:${data.start} before:${before}`;
   const url = new URL(FEED);
   url.search = new URLSearchParams({ hl: 'pt-BR', gl: 'BR', ceid: 'BR:pt-419', q: query }).toString();
+  return { query, url };
+}
+
+// Called only after the callable resolves the registered identity from the authorized tenant.
+export async function webNewsQuery(data: WebNewsInput) {
+  const { query, url } = prepareWebNewsQuery(data);
   let xml: string;
   try {
     const response = await fetch(url.href, {

@@ -84,14 +84,14 @@ function handlerFixture(profile, tenant) {
       const data = collection === 'users' ? profile : tenant;
       return { exists: !!data, data: () => data };
     } }) }) }) };
-    if (id === './mandate-web-news') return { webNewsQuery: async data => { queries.push(data); return { count: 0 }; } };
+    if (id === './mandate-web-news-cache') return { cachedWebNewsQuery: async data => { queries.push(data); return { count: 0 }; } };
     return localRequire(id);
   } });
   return { handler: exports.mandatePublicData, reads, queries };
 }
 const profile = { active: true, role: 'admin', tenantId: 'tenant-a' };
 const tenant = { status: 'active', systemMode: 'mandate', parliamentarian: { name: 'Parlamentar Cadastrado', id: '999', source: 'camara' } };
-const request = { auth: { uid: 'test-user' }, data: { action: 'webNews', ...input, name: 'Nome não autorizado', identity: { name: 'Identidade falsa' } } };
+const request = { auth: { uid: 'test-user' }, data: { action: 'webNews', ...input, name: 'Nome não autorizado', identity: { name: 'Identidade falsa' }, force: true, sourceFilter: 'senado', locality: 'Local ignorado' } };
 
 test('handler resolve identidade exclusivamente no tenant autorizado', async () => {
   const fixture = handlerFixture(profile, tenant);
@@ -100,6 +100,8 @@ test('handler resolve identidade exclusivamente no tenant autorizado', async () 
   assert.equal(fixture.queries.length, 1);
   assert.equal(fixture.queries[0].identity, tenant.parliamentarian);
   assert.equal(fixture.queries[0].name, undefined);
+  assert.equal(fixture.queries[0].tenantId, 'tenant-a');
+  assert.deepEqual(Object.keys(fixture.queries[0]).sort(), ['end', 'identity', 'start', 'tenantId']);
 });
 
 test('handler nega anônimo, perfil ausente/inativo, outro tenant, papel e escopo incorretos', async () => {
@@ -187,7 +189,7 @@ function webUi(publicQuery) {
   };
 }
 const newsRow = { title: 'Título de exemplo', publishedAt: '2024-02-29T00:00:00.000Z', url: 'https://news.google.com/rss/articles/ABC_123?oc=5', publisher: 'Veículo oculto', summary: 'Resumo oculto', body: 'Corpo oculto' };
-const newsResult = rows => ({ data: { rows, count: rows.length, checkedAt: '2024-03-01T12:00:00.000Z' } });
+const newsResult = rows => ({ data: { rows, count: rows.length, checkedAt: '2024-03-01T12:00:00.000Z', nextRefreshAt: '2024-03-01T12:30:00.000Z', fromCache: false, stale: false } });
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function find(node, predicate) {
@@ -257,6 +259,39 @@ test('UI limpa resultados ao trocar tenant e ignora respostas tardias de tenant 
   ui.submit(); ui.unmount();
   resolvers[2](newsResult([newsRow])); await settle();
   assert.equal(find(ui.render(), n => n.type === 'a'), undefined);
+});
+
+test('UI mostra cache/prazos, preserva resultado no erro e trocar datas libera outra pesquisa', async () => {
+  const calls = [];
+  let fail = false;
+  const ui = webUi(async input => {
+    calls.push(input);
+    if (fail) throw Error('Consulta em andamento; tente novamente.');
+    return { data: { ...newsResult([newsRow]).data, fromCache: true } };
+  });
+  assert.match(ui.html(), /carregar cache/);
+  ui.submit(); await settle();
+  assert.match(ui.html(), /Atualizado em/);
+  assert.match(ui.html(), /Próxima consulta externa disponível/);
+  assert.match(ui.html(), /2024-03-01T12:30:00.000Z/);
+  assert.match(ui.html(), /Resultado carregado do cache do cliente/);
+  assert.equal(find(ui.render(), n => n.type === 'button').props.disabled, false);
+  fail = true;
+  ui.submit(); await settle();
+  assert.match(ui.html(), /role="alert"/);
+  assert.match(ui.html(), /possivelmente desatualizado/);
+  assert.ok(find(ui.render(), n => n.type === 'a'));
+  const date = find(ui.render(), n => n.type === 'input' && n.props['aria-label'].includes('inicial'));
+  date.props.onChange({ target: { value: '2024-02-28' } });
+  assert.equal(find(ui.render(), n => n.type === 'a'), undefined);
+  assert.ok(!ui.html().includes('Próxima consulta externa disponível'));
+  assert.equal(find(ui.render(), n => n.type === 'button').props.disabled, false);
+  fail = false;
+  ui.submit(); await settle();
+  assert.equal(calls.at(-1).start, '2024-02-28');
+  const reloaded = webUi(async () => ({ data: { ...newsResult([newsRow]).data, fromCache: true } }));
+  reloaded.submit(); await settle();
+  assert.match(reloaded.html(), /Resultado carregado do cache do cliente/);
 });
 
 test('UI web envia apenas action, tenant e datas; modo separado não altera Todas as fontes', async () => {

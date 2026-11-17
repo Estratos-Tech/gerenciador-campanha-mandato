@@ -1,5 +1,5 @@
 import {contentQuery} from './mandate-content';
-import { webNewsQuery } from './mandate-web-news';
+import { cachedWebNewsQuery } from './mandate-web-news-cache';
 import photoElections from './data/mandate-photo-elections.json';
 import elected2022 from './data/mandate-elected-2022.json';
 import currentVotes from './data/mandate-votes-current.json';
@@ -240,7 +240,7 @@ export const mandatePublicData = onCall(
         throw new HttpsError('failed-precondition', 'Disponível para clientes ativos no modo Mandato.');
       if (!tenant.parliamentarian?.name)
         throw new HttpsError('failed-precondition', 'Selecione o parlamentar no cadastro do cliente.');
-      return webNewsQuery({ start: data.start, end: data.end, identity: tenant.parliamentarian });
+      return cachedWebNewsQuery({ tenantId, start: data.start, end: data.end, identity: tenant.parliamentarian });
     }
     if (data.action === 'communication') {
       const profile = user.data()!;
