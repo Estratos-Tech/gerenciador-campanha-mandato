@@ -106,7 +106,7 @@ export function MandateCommunication({
     let offset: number | null = 0, snapshot = '', accumulated: any[] = [], warnings: string[] = [], unavailable: any[] = [];
     try {
       do {
-        const response: any = (await publicQuery({ action: 'communication', start, end, name, tenantId, offset, snapshot })).data;
+        const response: any = (await publicQuery({ action: 'communication', start, end, name, tenantId, offset, snapshot, sourceFilter })).data;
         if (run.current !== current) return;
         accumulated.push(...response.rows);
         // The same published speech may be present in the REST API and the legacy service.

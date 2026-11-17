@@ -24,7 +24,9 @@ Planos vêm de arquivos oficiais do TSE e são validados por eleição, cargo, t
 
 ### Comunicação e atividade parlamentar
 
-Consultas usam serviços oficiais da Câmara e do Senado. Cobertura pode ser parcial por paginação, transcrição ainda indisponível ou bloqueio da fonte. Falha de uma publicação não significa ausência de fala ou menção.
+Na Comunicação, o frontend envia `sourceFilter` em cada etapa da consulta, inclusive na continuidade por `offset`/`snapshot`. O backend consulta somente a opção selecionada: `Câmara` inclui discursos do serviço de sessões (SOAP), eventos/notas e discursos próprios da API; `Senado` inclui plenário e comissões; `STF` inclui somente notícias institucionais. `Todas as fontes` ou campo omitido mantém a consulta conjunta existente. O filtro não altera a identidade parlamentar resolvida pelo tenant. Regressões: `functions/test/mandate-communication.test.cjs`.
+
+Cobertura pode ser parcial por paginação, transcrição ainda indisponível ou bloqueio da fonte. Falha de uma publicação não significa ausência de fala ou menção.
 
 ### Retratos e representantes
 
