@@ -40,6 +40,14 @@ Handlers devem:
 - em leitura da visão materializada de emendas, usar somente o código do parlamentar persistido no tenant e conferir ano e autor no documento de escopo antes de retornar linhas; se o código faltar, validar a autoria na fonte oficial;
 - evitar retornar respostas brutas que possam conter segredos de terceiros.
 
+### Notícias na web (Mandato)
+
+A action `webNews` de `mandatePublicData` exige autenticação, perfil persistido ativo com papel `admin`, sem escopo `territory_agenda`, e vínculo ao tenant selecionado. Somente `platformRole=platform_admin` explícito permite selecionar outro tenant; não há exceção por email. O tenant deve existir, estar `active`, em `systemMode=mandate`, e ter parlamentar cadastrado. Nome e identidade do payload são ignorados: o backend passa somente a identidade persistida e as datas validadas ao conector RSS. Falhas de vínculo são negadas antes de ler o tenant solicitado.
+
+Esta autorização é específica da action; não muda as actions legadas. Ela é executada em cada chamada, antes de qualquer leitura de cache, incluindo cache hit. O nome e o par oficial `id`/`source` persistidos precisam ser válidos; a chave inclui esses valores e o tenant, impedindo reaproveitamento entre identidades ou clientes. A autorização/identidade é resolvida no início da requisição; uma alteração de cadastro afeta as chamadas seguintes e não transfere o resultado em andamento para a nova identidade.
+
+A integração não aceita URLs de consulta do navegador e não segue redirecionamentos ou links dos itens. `mandateWebNewsCache/{tenantId}/queries/{queryHash}` é backend-only, com negação explícita recursiva em `firestore.rules`, inclusive para administradores de plataforma. Não há leitura direta pelo frontend nem mudança em Storage. Cache e locks são manipulados pelo Admin SDK; `force` e filtros livres não são repassados ao serviço. Testes: `functions/test/mandate-web-news.test.cjs`, `functions/test/mandate-web-news-cache.test.cjs` e `functions/test/tenant-rules.test.cjs`.
+
 ### Storage
 
 O acesso direto é bloqueado pelas regras atuais. O backend arquiva e entrega documentos públicos autorizados. Adicionar um novo caminho exige revisar `storage.rules` e o fluxo de download.

@@ -74,6 +74,20 @@ O contexto de build usa a allowlist de `.dockerignore`, excluindo `.env*`, `.sec
 
 Esta separação direciona Auth/Firestore/Functions ao projeto fictício; não é um sandbox de rede: o backend ainda pode consultar APIs públicas externas. BB, Meta, IA e demais serviços com credenciais não são simulados nem ficam operacionais com placeholders vazios. Storage, Hosting, Pub/Sub, tarefas e agendamentos de produção não são reproduzidos por este Compose. Nenhuma configuração ou regra de produção é alterada.
 
+### Configurar Mandato na demonstração
+
+Após o seed e com os emuladores ativos, selecione um parlamentar pelo nome oficial completo e pela Casa (`camara` ou `senado`). Dentro do container dos emuladores, já com a imagem reconstruída:
+
+```bash
+docker compose exec emulators npm run seed:mandate -- --source=camara --name="Fernando Máximo"
+```
+
+No desenvolvimento sem containers, após instalar dependências e compilar as Functions, use `npm run seed:mandate -- --source=camara --name="Fernando Máximo"` no host. O script fixa o projeto `demo-campanha-local`, o tenant `demo-campanha-2026` e os emuladores em loopback; não aceita destino de produção. Exige o cliente fictício ativo marcado pelo seed e consulta o catálogo oficial. Falha de rede, nome ausente ou ambíguo não altera o cadastro anterior.
+
+A operação ativa o modo Mandato e grava a identidade parlamentar, preservando os outros campos do cliente. Os dados operacionais continuam fictícios; não há envio de mensagens ou pagamentos. Entre com `admin@demo.local` e recarregue `/comunicacao`. Como os dados dos emuladores são efêmeros, repita a configuração quando forem recriados. Esse comando não torna o cadastro automático no seed.
+
+Teste sem rede ou emuladores: `node --test tests/demo-mandate.test.mjs`.
+
 ### Snapshot sanitizado de produção
 
 Para reproduzir estrutura e relacionamentos reais sem copiar credenciais, use `scripts/firebase-prod-snapshot.mjs`. O export preserva caminhos, IDs, UID e e-mail de login, mas sanitiza CPF/CNPJ, outros e-mails, telefones, endereços, conteúdo livre, dados bancários e segredos. Senhas e hashes de senha nunca são exportados.

@@ -71,6 +71,7 @@ service cloud.firestore {
     match /weekday_mass_runs/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || leandroMusicAccess()); allow write: if false; }
     match /assistant_notifications/{id} { allow read: if tenantAdmin() && sameTenant(resource.data); allow write: if false; }
     match /communication_campaigns/{id} { allow read: if tenantAdmin() && sameTenant(resource.data); allow write: if false; }
+    match /mandateWebNewsCache/{document=**} { allow read, write: if false; }
     match /bbBankConfigurations/{document=**} { allow read, write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
