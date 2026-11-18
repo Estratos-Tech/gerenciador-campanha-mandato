@@ -47,6 +47,20 @@ test('escopo território/agenda não lê nem grava financeiro diretamente', asyn
   }
   await db.collection('users').doc(uid).update({accessScope:'full'});
 });
+test('cache de notícias é backend-only inclusive para admin de plataforma e outro tenant', async()=>{
+  for(const platformRole of ['client','platform_admin']) {
+    await db.collection('users').doc(uid).update({platformRole});
+    for(const tenant of [tenantA,tenantB]) {
+      const path = `mandateWebNewsCache/${tenant}/queries/query-hash`;
+      await db.doc(path).set({tenantId:tenant,result:{rows:[]}});
+      const target = doc(client,path);
+      await assert.rejects(getDoc(target),{code:'permission-denied'});
+      await assert.rejects(setDoc(target,{tenantId:tenant}),{code:'permission-denied'});
+      await assert.rejects(deleteDoc(target),{code:'permission-denied'});
+    }
+  }
+  await db.collection('users').doc(uid).update({platformRole:'client'});
+});
 test('cliente pausado e usuário desativado não alteram dados financeiros',async()=>{
   const target=doc(client,'campaignExpenses',`${prefix}-blocked`);
   await db.collection('users').doc(uid).update({active:false});

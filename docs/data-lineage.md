@@ -73,6 +73,8 @@ A busca individual lê a visão materializada em `amendmentMonitors/{tenantId}/s
 | EXT-18 | OpenAI Responses API (`api.openai.com`): extração de eventos, auditoria de missas, análises estratégicas e pesquisa web | `music-monitor.ts`, `instagram-analytics.ts` | Saída estruturada é validada; resultados de eventos vão para Firestore; conversas estratégicas são persistidas; pesquisa web retorna texto ao fluxo estratégico | Música/missas, estratégia e analytics | Ao vivo/agendado; modelos configuráveis por ambiente. A pesquisa web é uma meta-fonte e não há catálogo interno uniforme das URLs consultadas. |
 | EXT-19 | Cloudflare Workers AI (`api.cloudflare.com`): classificação/intenção e Whisper | `whatsapp-assistant.ts`, `whatsapp-audio.ts` | Saída JSON é validada contra módulos permitidos; áudio vira texto para consulta | Assistente WhatsApp | Ao vivo; áudio em base64 é enviado ao provedor. Configuração fica em `whatsappAssistantPrivate`. |
 
+Google News RSS (fonte intermediária, não oficial): `news.google.com/rss/search` → `mandate-web-news.ts` (validação XML e normalização de metadados) → `mandate-web-news-cache.ts` → `mandateWebNewsCache/{tenantId}/queries/{queryHash}` → action `webNews` de `mandatePublicData` → `app/mandate-web-news.tsx` (somente título/data/link). A identidade vem de `tenants/{tenantId}.parliamentarian`, após autorização por `users/{uid}`. Persistem fonte, feed URL, consulta, período e timestamps; RSS bruto, descrições e artigos não são armazenados. O frontend recebe também indicadores de cache/frescor e não lê a coleção diretamente. Política de atualização/falha: [Módulo Mandato](modules/mandate.md#notícias-na-web--cache-e-cooldown-passos-1-a-4).
+
 ### 2.4 Mobilização religiosa e conformidade
 
 | ID | Fonte e dados | Entrada/adaptador | Transformação e persistência | Consumidores | Atualização e limites |
@@ -127,6 +129,7 @@ Firebase Authentication é a fonte de identidade de sessão. O perfil de autoriz
 | Caminho | Origem/escrita | Leitura e uso |
 | --- | --- | --- |
 | `tseRaResults2026/{id}` | carga derivada dos ZIPs TSE + malha de RAs | `election-results-view` e inteligência eleitoral da estratégia |
+| `mandateWebNewsCache/{tenantId}/queries/{queryHash}` | Google News RSS normalizado e lease transacional pelo backend | `webNews` autorizada → lista de notícias; [esquema, tamanho e retenção](domain-model.md#cache-de-notícias-na-web) |
 | `amendmentMonitors/{tenant}` | configuração cifrada do monitor | identidade/credenciais/lock e estado da integração |
 | `amendmentMonitors/{tenant}/sources/{source}` | sincronização de Portal/SIOP/Transferegov e fontes setoriais configuradas; para programas, persiste automaticamente todos os prazos abertos da UF e a contagem total consultada | estado, cobertura parcial e snapshots mostrados em emendas e consultados pelo WhatsApp |
 | `amendmentMonitors/{tenant}/notifications/{digest}` | diferenças detectadas pelo monitor | botão de notificações e alertas WhatsApp |

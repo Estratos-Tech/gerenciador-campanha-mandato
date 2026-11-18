@@ -157,20 +157,24 @@ export async function stfCommunication(data: any, name: string) {
 const offsetIsFirst = (offset: unknown) => offset == null || Number(offset) === 0;
 export async function communicationQuery(data: any) {
   const name = String(data.name || ''), identity = data.identity || {};
+  const sourceFilter = data.sourceFilter ?? 'Todas as fontes';
+  const camara = sourceFilter === 'Todas as fontes' || sourceFilter === 'Câmara';
+  const senado = sourceFilter === 'Todas as fontes' || sourceFilter === 'Senado';
+  const stf = sourceFilter === 'Todas as fontes' || sourceFilter === 'STF';
   const warnings: string[] = [], records: any[] = [];
   const sourceIssues: {source:string; date:string; url:string; reason:string; kind?:string}[] = [];
   const q = new URLSearchParams({ dataInicio: data.start, dataFim: data.end });
   const br = (d: string) => d.split('-').reverse().join('/');
   const found = await Promise.allSettled([
-    read(L + '/ListarDiscursosPlenario?' + new URLSearchParams({ dataIni: br(data.start), dataFim: br(data.end), codigoSessao: '', parteNomeParlamentar: '', siglaPartido: '', siglaUF: '' })),
-    pages('/eventos?' + q),
-    read(`${S}/plenario/lista/discursos/${data.start.replaceAll('-', '')}/${data.end.replaceAll('-', '')}.json`),
+    camara ? read(L + '/ListarDiscursosPlenario?' + new URLSearchParams({ dataIni: br(data.start), dataFim: br(data.end), codigoSessao: '', parteNomeParlamentar: '', siglaPartido: '', siglaUF: '' })) : '<sessoesDiscursos/>',
+    camara ? pages('/eventos?' + q) : [],
+    senado ? read(`${S}/plenario/lista/discursos/${data.start.replaceAll('-', '')}/${data.end.replaceAll('-', '')}.json`) : '{}',
     (async () => {
-      if (!offsetIsFirst(data.offset) || identity.source !== 'camara' || !/^\d+$/.test(String(identity.id))) return [];
+      if (!camara || !offsetIsFirst(data.offset) || identity.source !== 'camara' || !/^\d+$/.test(String(identity.id))) return [];
       return pages(`/deputados/${identity.id}/discursos?${q}`);
     })(),
-    stfCommunication(data, name),
-    senateMeetings(data),
+    stf ? stfCommunication(data, name) : [],
+    senado ? senateMeetings(data) : [],
   ]);
   const tasks: any[] = [];
   found.forEach((f, i) => { if (f.status === 'rejected') {

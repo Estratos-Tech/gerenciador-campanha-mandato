@@ -40,6 +40,54 @@ Contas criadas no Auth Emulator, todas com a senha `Demo@123456`:
 
 Os emuladores começam vazios quando o seed não é executado. Dados de demonstração devem ser fictícios e possuir os vínculos de tenant e permissão necessários às regras.
 
+### Demonstração com Docker Compose
+
+Na raiz do repositório, com Docker Engine e Compose v2 com suporte a `--wait`:
+
+```bash
+docker compose up --build --wait --wait-timeout 900
+```
+
+O `Dockerfile` instala as dependências pelos locks, inclui Node.js 22 e Java 21 e compila as Functions. Os serviços `emulators` e `frontend` usam a mesma definição de imagem, sem bind mounts do código ou das credenciais do host. Alterações no código exigem repetir o comando com `--build`.
+
+`scripts/docker-dev.mjs` gera uma configuração independente de `firebase.json` e `.firebaserc`, fixa `demo-campanha-local` e inicia somente Auth, Firestore e Functions. Os listeners escutam em `0.0.0.0` dentro do container; as portas publicadas pelo Compose ficam restritas a `127.0.0.1` do host:
+
+| Porta | Serviço |
+| --- | --- |
+| 5173 | Vite; painel em `/painel` |
+| 4000 | Interface dos emuladores |
+| 9099 | Auth Emulator |
+| 8080 | Firestore Emulator |
+| 5001 | Functions Emulator, região `southamerica-east1` |
+| 4400 | Emulator Hub, usado pela interface dos emuladores |
+| 4500 | Logging dos emuladores |
+
+O navegador deve rodar no mesmo host Docker e acessar `http://127.0.0.1:5173/painel`; acesso por LAN, host Docker remoto e HTTPS não são suportados por esta configuração. O frontend mantém os endpoints de emuladores em loopback e o launcher força `VITE_USE_EMULATORS=true`.
+
+A prontidão exige resposta de Auth e Firestore, preflight CORS da callable `createPerson` sem executar uma operação de negócio e conclusão bem-sucedida do seed. O marcador de prontidão é removido em cada início e no encerramento. O healthcheck continua consultando os serviços depois do seed; o frontend só inicia após o backend saudável e possui seu próprio healthcheck HTTP. Isso não valida todas as Functions ou integrações. O Compose não reinicia automaticamente serviços que ficam unhealthy nem interrompe um frontend já iniciado quando o backend falha.
+
+O primeiro início precisa de internet para imagens, dependências e download dos emuladores; o volume `emulator-cache` preserva apenas os binários baixados. O launcher aguarda até dez minutos pelos serviços e limita o seed a dois minutos. Se houver falha ou conflito de portas, consulte `docker compose logs emulators frontend`, corrija a causa e repita o comando; `--wait` retornar erro não remove automaticamente os containers.
+
+O seed existente é executado dentro do container dos emuladores, preservando sua restrição a endereços loopback. Dados são efêmeros, não há importação/exportação automática nem cópia de snapshots; reiniciar os emuladores recria a demonstração. As contas e escopos são os da tabela de preparação local acima. `docker compose down` remove os containers; `docker compose down --volumes` também remove o cache de downloads.
+
+O contexto de build usa a allowlist de `.dockerignore`, excluindo `.env*`, `.secret*`, credenciais, snapshots, dependências e configuração de deploy do host. O launcher também remove variáveis herdadas de configuração Firebase/Google/Vite, não monta autenticação e grava valores vazios locais para os `defineSecret` declarados no backend, evitando buscas no Secret Manager. Não adicione credenciais reais à imagem ou aos containers.
+
+Esta separação direciona Auth/Firestore/Functions ao projeto fictício; não é um sandbox de rede: o backend ainda pode consultar APIs públicas externas. BB, Meta, IA e demais serviços com credenciais não são simulados nem ficam operacionais com placeholders vazios. Storage, Hosting, Pub/Sub, tarefas e agendamentos de produção não são reproduzidos por este Compose. Nenhuma configuração ou regra de produção é alterada.
+
+### Configurar Mandato na demonstração
+
+Após o seed e com os emuladores ativos, selecione um parlamentar pelo nome oficial completo e pela Casa (`camara` ou `senado`). Dentro do container dos emuladores, já com a imagem reconstruída:
+
+```bash
+docker compose exec emulators npm run seed:mandate -- --source=camara --name="Fernando Máximo"
+```
+
+No desenvolvimento sem containers, após instalar dependências e compilar as Functions, use `npm run seed:mandate -- --source=camara --name="Fernando Máximo"` no host. O script fixa o projeto `demo-campanha-local`, o tenant `demo-campanha-2026` e os emuladores em loopback; não aceita destino de produção. Exige o cliente fictício ativo marcado pelo seed e consulta o catálogo oficial. Falha de rede, nome ausente ou ambíguo não altera o cadastro anterior.
+
+A operação ativa o modo Mandato e grava a identidade parlamentar, preservando os outros campos do cliente. Os dados operacionais continuam fictícios; não há envio de mensagens ou pagamentos. Entre com `admin@demo.local` e recarregue `/comunicacao`. Como os dados dos emuladores são efêmeros, repita a configuração quando forem recriados. Esse comando não torna o cadastro automático no seed.
+
+Teste sem rede ou emuladores: `node --test tests/demo-mandate.test.mjs`.
+
 ### Snapshot sanitizado de produção
 
 Para reproduzir estrutura e relacionamentos reais sem copiar credenciais, use `scripts/firebase-prod-snapshot.mjs`. O export preserva caminhos, IDs, UID e e-mail de login, mas sanitiza CPF/CNPJ, outros e-mails, telefones, endereços, conteúdo livre, dados bancários e segredos. Senhas e hashes de senha nunca são exportados.

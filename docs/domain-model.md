@@ -63,6 +63,17 @@ Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries`
 
 A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém subcoleções `amendments` (uma emenda por documento, com versões por hash) e `sources` (cobertura e linhas normalizadas). O hash usa versão do esquema, ano e código oficial do autor; o tenant está no caminho. O navegador acessa a visão somente pela callable autorizada, conforme o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
+### Cache de notícias na web
+
+`mandateWebNewsCache/{tenantId}/queries/{queryHash}` é privado do backend, acessível somente pela callable autorizada. O SHA-256 usa versão do esquema, tenant, nome normalizado (NFC, espaços consolidados e minúsculas), identificador oficial `id`, `source`, datas inclusivas e consulta normalizada. Datas e identidade são validadas antes de calcular a chave ou acessar documentos. Campos:
+
+- `version`, `tenantId`, `identity`, `period`, `query`: escopo persistido;
+- `owner` e `leaseUntil` (`Timestamp`): propriedade temporária do processamento; token não integra a resposta pública;
+- `result`: até 100 metadados normalizados, contagem, fonte, URL do feed, consulta, período, limites de cobertura e instante ISO; nunca RSS bruto, descrições ou artigos;
+- `checkedAt` e `nextRefreshAt` (`Timestamp`): instantes do último sucesso e fim de sua janela. São serializados como ISO na callable, com `fromCache` e `stale=false` na resposta.
+
+Não existe TTL de exclusão nem limpeza agendada nesta etapa. Expiração de frescor não apaga o último sucesso: ele pode permanecer para nova tentativa, mas não é servido como atual. Novas pesquisas/identidades geram documentos distintos, sem migração ou reaproveitamento cruzado. O resultado tem orçamento máximo de 800.000 bytes UTF-8 serializados, reservando margem para estrutura Firestore; exceder gera erro sem truncar nem renovar sucesso anterior. Política de reutilização, leases e falhas: [Módulo Mandato](modules/mandate.md#notícias-na-web--cache-e-cooldown-passos-1-a-4).
+
 ## Comunicação e mobilização especializada
 
 Coleções como `assistant_notifications`, `communication_campaigns`, `whatsappAssistantJobs`, `music_event_candidates`, `music_venues`, `music_monitor_runs`, `sunday_mass_schedules` e `weekday_mass_schedules` armazenam filas, resultados e configurações. Configurações privadas do assistente e de integrações não devem ter leitura direta pelo navegador.
