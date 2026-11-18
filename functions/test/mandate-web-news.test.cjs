@@ -133,12 +133,13 @@ test('handler exige tenant ativo, mandato e cadastro; platform admin explícito 
   assert.equal(fixture.queries[0].identity, tenant.parliamentarian);
 });
 
-function renderModule(relativePath, states = {}, runtime) {
+function renderModule(relativePath, states = {}, runtime, globals = {}) {
   const ts = require('typescript');
   const code = ts.transpileModule(fs.readFileSync(require.resolve(relativePath), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};
   const jsx = (type, props) => ({ type, props });
-  vm.runInNewContext(code, { exports, URL, require: id => {
+  vm.runInNewContext(code, { exports, URL, ...globals, require: id => {
+    if (id === 'lucide-react') return require('lucide-react');
     if (runtime && id === 'react') return runtime;
     if (runtime && id === 'react/jsx-runtime') return require('react/jsx-runtime');
     if (id === 'react') return { useState: value => [states[value] ?? value, () => {}], useRef: value => ({ current: value }), useEffect: () => {} };
@@ -147,14 +148,14 @@ function renderModule(relativePath, states = {}, runtime) {
   } });
   return exports;
 }
-function webUi(publicQuery) {
+function webUi(publicQuery, globals = {}) {
   const slots = [];
-  let cursor = 0, pending = [], cleanup;
+  let cursor = 0, pending = [], cleanup, stateWrites = 0;
   const runtime = {
     useState(initial) {
       const index = cursor++;
       if (!(index in slots)) slots[index] = initial;
-      return [slots[index], value => { slots[index] = value; }];
+      return [slots[index], value => { stateWrites++; slots[index] = typeof value === 'function' ? value(slots[index]) : value; }];
     },
     useRef(initial) {
       const index = cursor++;
@@ -168,7 +169,7 @@ function webUi(publicQuery) {
       }
     },
   };
-  const { MandateWebNews } = renderModule('../../app/mandate-web-news.tsx', {}, runtime);
+  const { MandateWebNews } = renderModule('../../app/mandate-web-news.tsx', {}, runtime, globals);
   const props = { name: 'Parlamentar Exemplo', tenantId: 'tenant-a', publicQuery };
   function render(changes = {}) {
     Object.assign(props, changes);
@@ -186,6 +187,7 @@ function webUi(publicQuery) {
     html: () => require('react-dom/server').renderToStaticMarkup(render()),
     submit: () => find(render(), n => n.type === 'form').props.onSubmit({ preventDefault() {} }),
     unmount: () => cleanup?.(),
+    get stateWrites() { return stateWrites; },
   };
 }
 const newsRow = { title: 'Título de exemplo', publishedAt: '2024-02-29T00:00:00.000Z', url: 'https://news.google.com/rss/articles/ABC_123?oc=5', publisher: 'Veículo oculto', summary: 'Resumo oculto', body: 'Corpo oculto' };
@@ -197,6 +199,90 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   for (const child of [node.props?.children].flat(Infinity)) { const found = find(child, predicate); if (found) return found; }
 }
+
+test('UI web segue cabeçalho e painel oficiais, sem filtros extras e com datas brancas', async () => {
+  const ui = webUi(async () => newsResult([newsRow]));
+  const tree = ui.render();
+  const [header, panel] = tree.props.children;
+  assert.equal(header.type, 'header');
+  assert.equal(find(header, n => n.type === 'h1').props.children, 'Notícias na web');
+  assert.equal(find(header, n => n.type === 'h1').props.className, 'mt-2');
+  assert.equal(find(header, n => n.props?.className === 'eyebrow').props.children, 'Voz do mandato');
+  assert.equal(find(header, n => n.type === 'strong').props.children, 'Parlamentar Exemplo');
+  assert.equal(find(header, n => n.props?.className === 'mt-3').type, 'p');
+  assert.equal(panel.type, 'article');
+  assert.equal(panel.props.className, 'rounded-2xl border bg-card p-6 space-y-4');
+  assert.equal(find(panel, n => n.type === 'h1' || n.type === 'h2'), undefined);
+  assert.equal(find(tree, n => n.type === 'select'), undefined);
+  const form = find(panel, n => n.type === 'form');
+  assert.equal(form.props.className, 'flex flex-wrap items-end gap-3');
+  for (const label of ['inicial', 'final']) {
+    const date = find(form, n => n.type === 'input' && n.props['aria-label'].endsWith(label));
+    for (const token of ['bg-white', 'text-black', 'rounded-xl', 'px-4', 'py-3', 'focus-visible:outline-2'])
+      assert.ok(date.props.className.split(' ').includes(token));
+  }
+  const button = find(form, n => n.type === 'button');
+  for (const token of ['rounded-full', 'bg-primary', 'text-primary-foreground', 'focus-visible:outline-2'])
+    assert.ok(button.props.className.split(' ').includes(token));
+  assert.match(ui.html(), /32 dias/);
+  assert.match(ui.html(), /30 minutos/);
+  ui.submit(); await settle();
+  const loaded = ui.render();
+  const loadedPanel = loaded.props.children[1];
+  assert.equal(find(loadedPanel, n => n.props?.role === 'status' || n.type === 'ul'), undefined);
+  assert.ok(find(loaded, n => n.props?.role === 'status'));
+  assert.ok(find(loaded, n => n.type === 'ul'));
+});
+
+test('UI mantém picker no topo e branco somente no modo selecionado em ambas as abas', () => {
+  for (const mode of ['official', 'web']) {
+    const { MandateCommunication } = renderModule('../../app/mandate-content.tsx', { official: mode });
+    const tree = MandateCommunication({ name: 'Parlamentar Exemplo' });
+    const nav = tree.props.children[0];
+    assert.equal(nav.type, 'nav');
+    assert.equal(nav.props['aria-label'], 'Modo de comunicação');
+    for (const [index, button] of nav.props.children.entries()) {
+      const selected = index === (mode === 'official' ? 0 : 1);
+      const classes = button.props.className.split(' ');
+      assert.equal(button.props['aria-pressed'], selected);
+      assert.equal(classes.includes('bg-white'), selected);
+      assert.equal(classes.includes('text-black'), selected);
+      assert.equal(classes.includes('bg-transparent'), !selected);
+      assert.equal(classes.includes('text-foreground'), !selected);
+      for (const token of ['border', 'rounded-full', 'focus-visible:outline-2', 'focus-visible:outline-offset-2'])
+        assert.ok(classes.includes(token));
+    }
+    if (mode === 'official') {
+      const [, header, panel] = tree.props.children;
+      assert.equal(header.type, 'header');
+      assert.equal(find(header, n => n.type === 'h1').props.children, 'Comunicação');
+      assert.equal(panel.props.className, 'rounded-2xl border bg-card p-6 space-y-4');
+      for (const label of ['inicial', 'final']) {
+        const date = find(panel, n => n.type === 'input' && n.props['aria-label'].endsWith(label));
+        assert.ok(date.props.className.split(' ').includes('bg-white'));
+        assert.ok(date.props.className.split(' ').includes('text-black'));
+      }
+    } else {
+      assert.equal(find(tree, n => n.type === 'h1' || n.type === 'h2'), undefined, 'o cabeçalho web pertence somente ao componente filho');
+      assert.equal(find(tree, n => n.type === 'select'), undefined);
+    }
+  }
+});
+
+test('UI clicar no modo oficial já ativo não altera estado nem dispara busca', () => {
+  const runtime = {
+    useState: initial => [initial, () => assert.fail('não deve alterar estado')],
+    useRef: initial => ({ current: initial }),
+    useEffect() {},
+  };
+  const { MandateCommunication } = renderModule('../../app/mandate-content.tsx', {}, runtime);
+  const props = { name: 'Parlamentar Exemplo', publicQuery: () => assert.fail('não deve buscar') };
+  const tree = MandateCommunication(props);
+  const render = require('react-dom/server').renderToStaticMarkup;
+  const before = render(tree);
+  find(tree, n => n.type === 'button' && n.props['aria-pressed'] === true).props.onClick();
+  assert.equal(render(MandateCommunication(props)), before);
+});
 
 test('UI lista somente título escapado, data UTC pt-BR e link obrigatório seguro', async () => {
   const title = '<img src=x onerror="alert(1)"> & notícia';
@@ -211,6 +297,121 @@ test('UI lista somente título escapado, data UTC pt-BR e link obrigatório segu
   assert.equal((html.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 2);
   assert.match(html, /href="https:\/\/news.google.com\/rss\/articles\/ABC_123\?oc=5"/);
   for (const hidden of ['Veículo oculto', 'Resumo oculto', 'Corpo oculto', 'próxima etapa']) assert.ok(!html.includes(hidden));
+});
+
+test('UI título é link seguro com ícone após texto; cópia separada aguarda clipboard sem navegar', async () => {
+  const { ExternalLink, Copy, Check } = require('lucide-react');
+  const calls = [];
+  let resolve, queries = 0;
+  const clipboard = { writeText(url) {
+    assert.equal(this, clipboard);
+    calls.push(url);
+    return new Promise(done => { resolve = done; });
+  } };
+  const ui = webUi(async () => { queries++; return newsResult([newsRow, { ...newsRow, title: 'Outra notícia', url: newsRow.url + '&other=1' }]); }, {
+    navigator: { clipboard },
+    fetch: () => assert.fail('copiar não deve buscar nem resolver URL'),
+    window: { open: () => assert.fail('copiar não deve navegar') },
+  });
+  ui.submit(); await settle();
+  const row = find(ui.render(), n => n.type === 'li');
+  const heading = find(row, n => n.type === 'h3');
+  const link = find(heading, n => n.type === 'a');
+  assert.equal(link.props.href, newsRow.url);
+  assert.equal(link.props.target, '_blank');
+  assert.equal(link.props.rel, 'noopener noreferrer');
+  assert.equal(link.props.children[0], newsRow.title);
+  assert.equal(link.props.children[1].type, ExternalLink);
+  assert.equal(link.props.children[1].props['aria-hidden'], 'true');
+  const button = find(row, n => n.type === 'button');
+  assert.equal(find(link, n => n.type === 'button'), undefined);
+  assert.equal(find(button, n => n.type === 'a'), undefined);
+  assert.equal(button.props.type, 'button');
+  assert.equal(button.props.href, undefined);
+  assert.equal(button.props['aria-label'], `Copiar link para compartilhar: ${newsRow.title}`);
+  assert.equal(button.props.title, button.props['aria-label']);
+  for (const control of [link, button]) assert.match(control.props.className, /focus-visible:outline-2/);
+  assert.equal(button.props.children.type, Copy);
+  assert.equal(button.props.children.props['aria-hidden'], 'true');
+  assert.ok(!ui.html().includes('Abrir matéria'));
+  button.props.onClick();
+  assert.deepEqual(calls, [newsRow.url]);
+  assert.equal(queries, 1);
+  assert.match(ui.html(), /Copiando link/);
+  assert.ok(!ui.html().includes('Link copiado'));
+  assert.equal(find(find(ui.render(), n => n.type === 'li'), n => n.type === 'button').props.disabled, true);
+  resolve(); await settle();
+  const copiedRow = find(ui.render(), n => n.type === 'li');
+  assert.equal(find(copiedRow, n => n.props?.role === 'status').props.children, 'Link copiado para compartilhar.');
+  const copiedButton = find(copiedRow, n => n.type === 'button');
+  assert.equal(copiedButton.props.children.type, Check);
+  assert.equal(copiedButton.props.disabled, false);
+  assert.equal((ui.html().match(/Link copiado/g) || []).length, 1);
+  assert.match(ui.html(), /<svg/);
+});
+
+test('UI explica rejeição e clipboard ausente sem confirmar sucesso', async () => {
+  for (const globals of [
+    {}, { navigator: {} }, { navigator: { clipboard: {} } },
+    { navigator: { clipboard: { writeText: async () => { throw Error('denied'); } } } },
+  ]) {
+    const ui = webUi(async () => newsResult([newsRow]), globals);
+    ui.submit(); await settle();
+    find(find(ui.render(), n => n.type === 'li'), n => n.type === 'button').props.onClick();
+    await settle();
+    const status = find(find(ui.render(), n => n.type === 'li'), n => n.props?.role === 'status');
+    assert.match(status.props.children, globals.navigator?.clipboard?.writeText ? /Não foi possível copiar.*permissão/ : /Cópia indisponível neste navegador/);
+    assert.match(status.props.children, /link do título/);
+    assert.ok(!ui.html().includes('Link copiado'));
+  }
+});
+
+test('UI limpa feedback e ignora clipboard tardio após pesquisa, datas, tenant, parlamentar e desmontagem', async () => {
+  for (const transition of ['search', 'start', 'end', 'tenant', 'name', 'unmount']) {
+    for (const outcome of ['success', 'error', 'already-copied']) {
+      let resolve, reject;
+      const ui = webUi(async () => newsResult([newsRow]), { navigator: { clipboard: {
+        writeText: () => new Promise((done, fail) => { resolve = done; reject = fail; }),
+      } } });
+      ui.submit(); await settle();
+      find(find(ui.render(), n => n.type === 'li'), n => n.type === 'button').props.onClick();
+      if (outcome === 'already-copied') { resolve(); await settle(); assert.match(ui.html(), /Link copiado/); }
+      if (transition === 'search') ui.submit();
+      else if (transition === 'tenant') ui.render({ tenantId: 'tenant-b' });
+      else if (transition === 'name') ui.render({ name: 'Outro parlamentar' });
+      else if (transition === 'unmount') ui.unmount();
+      else find(ui.render(), n => n.type === 'input' && n.props['aria-label'].endsWith(transition === 'start' ? 'inicial' : 'final')).props.onChange({ target: { value: '2024-02-28' } });
+      await settle();
+      const writes = ui.stateWrites;
+      if (outcome === 'error') reject(Error('denied')); else resolve();
+      await settle();
+      assert.equal(ui.stateWrites, writes, `${transition}/${outcome}: resposta antiga não altera estado`);
+      if (transition !== 'unmount') {
+        assert.ok(!ui.html().includes('Link copiado'));
+        ui.submit(); await settle();
+        assert.equal(find(find(ui.render(), n => n.type === 'li'), n => n.props?.role === 'status').props.children, '');
+      }
+    }
+  }
+});
+
+test('UI nova tentativa de cópia substitui sucesso e ignora tentativa anterior concorrente', async () => {
+  const pending = [];
+  const ui = webUi(async () => newsResult([newsRow]), { navigator: { clipboard: {
+    writeText: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
+  } } });
+  ui.submit(); await settle();
+  const button = () => find(find(ui.render(), n => n.type === 'li'), n => n.type === 'button');
+  button().props.onClick(); pending[0].resolve(); await settle();
+  assert.match(ui.html(), /Link copiado/);
+  const click = button().props.onClick;
+  click();
+  assert.ok(!ui.html().includes('Link copiado'));
+  click();
+  pending[2].reject(Error('denied')); await settle();
+  pending[1].resolve(); await settle();
+  assert.match(ui.html(), /Não foi possível copiar/);
+  assert.ok(!ui.html().includes('Link copiado'));
 });
 
 test('UI descarta campos ausentes, datas inválidas e URLs inesperadas sem esconder linhas válidas', async () => {

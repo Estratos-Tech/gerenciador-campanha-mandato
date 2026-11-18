@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, ExternalLink } from 'lucide-react';
 import type { MandatePublicQuery } from '@/lib/mandate-public-client';
 
 type WebNewsRow = { title: string; publishedAt: string; url: string };
@@ -40,13 +41,17 @@ export function MandateWebNews({ name, tenantId, publicQuery }: {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const generation = useRef(0);
+  const copyAttempt = useRef(0);
+  const [copyFeedback, setCopyFeedback] = useState<{ index: number; status: 'pending' | 'success' | 'error'; message: string } | null>(null);
   useEffect(() => {
     generation.current++;
+    setCopyFeedback(null);
     setResult(null); setError(''); setLoading(false);
     return () => { generation.current++; };
   }, [name, tenantId]);
   async function search() {
     const current = ++generation.current;
+    setCopyFeedback(null);
     setError(''); setLoading(true);
     try {
       const { data } = await publicQuery({ action: 'webNews', tenantId, start, end });
@@ -61,18 +66,38 @@ export function MandateWebNews({ name, tenantId, publicQuery }: {
       if (generation.current === current) setLoading(false);
     }
   }
-  function reset() { generation.current++; setResult(null); setError(''); setLoading(false); }
-  return <article className="rounded-2xl border bg-card p-6 space-y-4" aria-busy={loading}>
-    <h2 className="text-2xl font-bold">Notícias na web</h2>
-    <p>Buscar pelo parlamentar cadastrado: <strong>{name || 'parlamentar não cadastrado'}</strong>. A identidade é confirmada pelo cadastro do cliente no servidor.</p>
-    <p>Consulta separada das fontes oficiais. Somente metadados do Google News RSS; não acessamos o conteúdo dos artigos.</p>
-    <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void search(); }}>
-      <label>De<input required disabled={loading} aria-label="Notícias na web: data inicial" className="block rounded-xl border px-4 py-3" type="date" value={start} onChange={e => { setStart(e.target.value); reset(); }} /></label>
-      <label>Até<input required disabled={loading} aria-label="Notícias na web: data final" className="block rounded-xl border px-4 py-3" type="date" min={start} value={end} onChange={e => { setEnd(e.target.value); reset(); }} /></label>
-      <button disabled={loading || !name || !start || !end} className="rounded-full border bg-primary px-5 py-3 font-bold text-primary-foreground disabled:opacity-50" type="submit">Buscar notícias / carregar cache</button>
-    </form>
-    <p className="text-sm text-muted-foreground">Até 32 dias por consulta, incluindo a data final. Sem filtro de localidade. Cobertura limitada pelo Google News, sujeita a homônimos; não representa todas as notícias nem confirma menções no conteúdo.</p>
-    <p className="text-sm text-muted-foreground">Exibimos somente título, data de publicação e link para a matéria. O link pode ser intermediário do Google News RSS. A mesma pesquisa usa cache por 30 minutos após uma consulta bem-sucedida. Outro período permite uma nova pesquisa; recarregar esta página não reinicia o prazo.</p>
+  function reset() { generation.current++; setCopyFeedback(null); setResult(null); setError(''); setLoading(false); }
+  async function copyLink(row: WebNewsRow, index: number) {
+    const current = generation.current;
+    const attempt = ++copyAttempt.current;
+    const isCurrent = () => generation.current === current && copyAttempt.current === attempt;
+    setCopyFeedback({ index, status: 'pending', message: 'Copiando link…' });
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+        setCopyFeedback({ index, status: 'error', message: 'Cópia indisponível neste navegador. Copie o endereço pelo link do título.' });
+        return;
+      }
+      await navigator.clipboard.writeText(row.url);
+      if (isCurrent()) setCopyFeedback({ index, status: 'success', message: 'Link copiado para compartilhar.' });
+    } catch {
+      if (isCurrent()) setCopyFeedback({ index, status: 'error', message: 'Não foi possível copiar o link. Verifique a permissão da área de transferência ou copie o endereço pelo link do título.' });
+    }
+  }
+  return <div className="space-y-6" aria-busy={loading}>
+    <header>
+      <p className="eyebrow">Voz do mandato</p>
+      <h1 className="mt-2">Notícias na web</h1>
+      <p className="mt-3">Notícias sobre <strong>{name || 'parlamentar não cadastrado'}</strong> no Google News RSS, separadas das fontes oficiais.</p>
+    </header>
+    <article className="rounded-2xl border bg-card p-6 space-y-4">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void search(); }}>
+        <label>De<input required disabled={loading} aria-label="Notícias na web: data inicial" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" value={start} onChange={e => { setStart(e.target.value); reset(); }} /></label>
+        <label>Até<input required disabled={loading} aria-label="Notícias na web: data final" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" min={start} value={end} onChange={e => { setEnd(e.target.value); reset(); }} /></label>
+        <button disabled={loading || !name || !start || !end} className="rounded-full border bg-primary px-5 py-3 font-bold text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="submit">Buscar notícias / carregar cache</button>
+      </form>
+      <p className="text-sm text-muted-foreground">Até 32 dias por consulta, incluindo a data final. Somente título, data e link do Google News RSS, sem acesso ao conteúdo dos artigos. Cobertura limitada e sujeita a homônimos; não confirma menções no conteúdo.</p>
+      <p className="text-sm text-muted-foreground">A mesma pesquisa usa cache por 30 minutos após o sucesso; recarregar a página não reinicia o prazo. Outro período permite nova pesquisa. A identidade é confirmada pelo cadastro do cliente no servidor; o link pode ser intermediário do RSS.</p>
+    </article>
     {loading && <p role="status">Consultando Google News RSS…</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {result && <div role="status">
@@ -84,10 +109,22 @@ export function MandateWebNews({ name, tenantId, publicQuery }: {
     </div>}
     {!!result?.rows.length && <ul aria-label="Notícias encontradas" className="space-y-3">
       {result.rows.map((row, index) => <li key={`${row.url}-${index}`} className="rounded-xl border p-4 space-y-2">
-        <h3 className="font-bold">{row.title}</h3>
+        <div className="flex items-start gap-3">
+          <h3 className="min-w-0 flex-1 font-bold">
+            <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-primary underline break-words focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              {row.title}<ExternalLink aria-hidden="true" className="ml-1 inline-block size-4 align-baseline" />
+            </a>
+          </h3>
+          <button type="button" title={`Copiar link para compartilhar: ${row.title}`} aria-label={`Copiar link para compartilhar: ${row.title}`}
+            disabled={loading || (copyFeedback?.index === index && copyFeedback.status === 'pending')}
+            className="shrink-0 rounded-full border p-2 text-primary disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            onClick={() => { void copyLink(row, index); }}>
+            {copyFeedback?.index === index && copyFeedback.status === 'success' ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}
+          </button>
+        </div>
         <p><time dateTime={row.publishedAt}>{publicationDate.format(new Date(row.publishedAt))}</time></p>
-        <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Abrir matéria</a>
+        <p role="status" className="text-sm">{copyFeedback?.index === index ? copyFeedback.message : ''}</p>
       </li>)}
     </ul>}
-  </article>;
+  </div>;
 }

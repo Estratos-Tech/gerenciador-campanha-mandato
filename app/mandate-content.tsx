@@ -98,7 +98,7 @@ export function MandateCommunication({
   const [mode, setMode] = useState('official');
   const modePicker = <nav aria-label="Modo de comunicação" className="flex flex-wrap gap-3">
     {[['official', 'Comunicação oficial'], ['web', 'Notícias na web']].map(([value, label]) =>
-      <button key={value} type="button" className={button} aria-pressed={mode === value} onClick={() => {
+      <button key={value} type="button" className={button + " focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary " + (mode === value ? "bg-white text-black" : "bg-transparent text-foreground")} aria-pressed={mode === value} onClick={() => {
         if (mode === value) return;
         run.current++; setLoading(false); setResult(null); setError(''); setMode(value);
       }}>{label}</button>)}
@@ -149,7 +149,6 @@ export function MandateCommunication({
   const failedDocuments = issues.filter(item => item.kind !== 'source' && item.url).length;
   const readCount = Math.max(0, (result?.scanned || 0) - failedDocuments);
   if (mode === 'web') return <section className="space-y-6">
-    <h1>Comunicação</h1>
     {modePicker}
     <MandateWebNews name={name} tenantId={tenantId} publicQuery={publicQuery} />
   </section>;
