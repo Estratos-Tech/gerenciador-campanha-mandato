@@ -84,7 +84,7 @@ A abertura do PR executa o CI. Depois do merge, o push em `developer`/`main` val
 
 `developer` corresponde à homologação; `main`, à produção (`campanha-ulissis-lima`). O workflow valida cada SHA, usa environments separados, confere suas proteções e autentica por OIDC/WIF. O CD só é ativado com a variável de repositório `FIREBASE_CD_ENABLED=true` depois da configuração externa revisada. Produção exige revisores e bloqueio de autoaprovação. Nenhum deploy é feito por PR.
 
-O caminho manual também exige ambiente e variáveis explícitos:
+O caminho manual exige ambiente e CI explícitos; a configuração vem do environment GitHub:
 
 ```bash
 npm run deploy -- --environment=homologacao --ci-run=ID_DO_CI_PUSH_APROVADO

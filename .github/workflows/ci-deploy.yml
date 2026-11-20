@@ -35,6 +35,9 @@ permissions:
 # - Provision sites, APIs, service account IAM and WIF externally. Restrict WIF
 #   trust to this repository, branch and GitHub environment; no PR trust.
 # - Production project is fixed to campanha-ulissis-lima; homologacao must differ.
+# - Provision FIREBASE_RELEASE_READ_TOKEN as an environment secret: a dedicated
+#   fine-grained credential, this repository only, Actions/Contents/Variables/
+#   Environments read; github.token cannot grant this full API access.
 # - Set repository variable FIREBASE_CD_ENABLED=true only after reviewed setup.
 # - Storage rules are deployed; buckets, users, data and secrets are not provisioned.
 # - Require both validation jobs in branch protection.
@@ -115,7 +118,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      actions: read
     env:
       FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
       FIREBASE_HOSTING_SITES: ${{ vars.FIREBASE_HOSTING_SITES }}
@@ -123,7 +125,6 @@ jobs:
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       VITE_DEPLOY_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
-      GITHUB_TOKEN: ${{ github.token }}
       RELEASE_EXPECTED_SHA: ${{ inputs.expected_sha }}
       RELEASE_ENVIRONMENT: ${{ inputs.environment }}
       RELEASE_CI_RUN: ${{ inputs.ci_run }}
@@ -140,6 +141,8 @@ jobs:
             package-lock.json
             functions/package-lock.json
       - name: Verify exact CI commit, workflow and environment approval
+        env:
+          RELEASE_GITHUB_READ_TOKEN: ${{ secrets.FIREBASE_RELEASE_READ_TOKEN }}
         run: node scripts/release-artifact.mjs verify
       - name: Validate target and prepare explicit Firebase configuration
         run: node scripts/prepare-deploy.mjs
@@ -148,6 +151,8 @@ jobs:
       - name: Build environment-specific frontend and Functions
         run: npm run check:deploy
       - name: Capture exact release input identity
+        env:
+          RELEASE_GITHUB_READ_TOKEN: ${{ secrets.FIREBASE_RELEASE_READ_TOKEN }}
         run: node scripts/release-artifact.mjs capture
       # Authenticate only after config validation and build; ADC is sufficient
       # for firebase-tools, so setup-gcloud and long-lived keys are unnecessary.
@@ -159,6 +164,8 @@ jobs:
           create_credentials_file: true
           export_environment_variables: true
       - name: Deploy Hosting, Functions, Firestore and Storage rules
+        env:
+          RELEASE_GITHUB_READ_TOKEN: ${{ secrets.FIREBASE_RELEASE_READ_TOKEN }}
         run: node scripts/release-artifact.mjs publish
       - name: Summarize successful deployment
         run: |

@@ -100,7 +100,7 @@ A integração com Firestore efêmero é uma suíte de testes do CI; não inicia
 
 ## Publicação
 
-O fluxo oficial, ativação do CD, variáveis obrigatórias e proteções são definidos em [CI/CD](ci-cd.md). O comando manual exige `npm run deploy -- --environment=homologacao` ou `--environment=producao`, além das variáveis explícitas do destino; ele não usa o alias default.
+O fluxo oficial, a ativação do CD e os requisitos externos são definidos em [CI/CD](ci-cd.md). Para solicitar uma publicação manual, siga a seção canônica [Solicitação manual protegida](ci-cd.md#solicitacao-manual-protegida): ela exige checkout limpo, CI de push aprovado do commit exato, `--ci-run` e configuração remota do environment. O comando solicita o workflow protegido; não publica pelo Firebase CLI local.
 
 A publicação manual de homologação de 19/11 foi restrita a `hosting,firestore:rules,firestore:indexes`, com projeto `campanha-ulissis-lima-hml` e `firebase.ci.json` gerado pelo preparador de destinos. O build usou o JSON público real e passou em `check:deploy`. Os endereços publicados são [painel principal](https://campanha-ulissis-lima-hml.web.app/painel) e [painel secundário](https://gerenciador-campanha-hml.web.app/painel). Ambos exibiram o login sem erro fatal no navegador. A conferência pós-deploy encontrou os 13 índices em `CREATING`; não houve espera em loop para promover esse estado a pronto.
 

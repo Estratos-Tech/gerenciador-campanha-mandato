@@ -36,7 +36,27 @@ Antes de autenticar no Google, `release-gate.mjs` consulta a API GitHub e reutil
 
 O gate também exige a aprovação externa do digest do workflow, os jobs/etapas completos do SHA exato e, em produção, ausência de bypass e histórico real de aprovação independente. A configuração abaixo é necessária para publicação automática **e** manual.
 
-Apenas declarar `environment: producao` no YAML não cria aprovação obrigatória. O job usa `actions: read` para conferir as proteções e `id-token: write` apenas para o deploy. Configure restrições de bypass e proteção de branches conforme a política da equipe. Não desative os checks ou o verificador de environments para contornar limitações do plano GitHub.
+Apenas declarar `environment: producao` no YAML não cria aprovação obrigatória. O job mantém `contents: read` para checkout e `id-token: write` para WIF. A leitura das APIs do gate usa uma credencial dedicada, conforme a seção seguinte; o `github.token` integrado não concede todas as permissões necessárias. Configure restrições de bypass e proteção de branches conforme a política da equipe. Não desative os checks ou o verificador de environments para contornar limitações do plano GitHub.
+
+## Credencial de leitura GitHub para o gate
+
+Cada environment precisa do secret **`FIREBASE_RELEASE_READ_TOKEN`**, fornecido externamente por uma identidade dedicada com personal access token **fine-grained**, resource owner `Estratos-Tech` e acesso selecionado somente a `gerenciador-campanha-mandato`. As permissões exigidas são de repositório, sem escrita:
+
+| Permissão de leitura | Uso |
+| --- | --- |
+| `Contents` | ponta da branch e bytes do workflow no SHA exato |
+| `Actions` | workflow, runs, jobs/steps, environment, políticas de branch e histórico de aprovação |
+| `Variables` | aprovação externa `FIREBASE_CI_WORKFLOW_SHA256` |
+| `Environments` | variáveis do environment |
+| `Metadata` | leitura implícita dos metadados do repositório |
+
+Provisionamento externo revisado: selecionar somente esse repositório e essas permissões, definir expiração e responsável pela rotação, obter a aprovação organizacional necessária e cadastrar o secret em cada environment. Usar identidades/credenciais separadas por ambiente quando a política exigir. Não conceder `write`, administração, leitura de secrets, acesso a todos os repositórios ou token clássico `repo` como atalho. A identidade leitora não deve ser a custodiante que altera o pin ou aprova produção. Guardar evidência da seleção/permissões e testar as leituras reais antes de ativar o CD; o script limita as requisições ao repositório fixo, mas não consegue provar por uma credencial opaca todos os acessos que ela possui externamente.
+
+As permissões `Variables` e `Environments` são do token fine-grained; não são chaves adicionais válidas em `jobs.permissions`. A API de [variáveis de repositório](https://docs.github.com/en/rest/actions/variables#get-a-repository-variable) exige `Variables: read`; [variáveis de environment](https://docs.github.com/en/rest/actions/variables#list-environment-variables) exigem `Environments: read`. O [environment](https://docs.github.com/en/rest/deployments/environments#get-an-environment) e o [histórico de aprovação](https://docs.github.com/en/rest/actions/workflow-runs#get-the-review-history-for-a-workflow-run) exigem `Actions: read`. Não adicionar permissões YAML ou inputs de emissão não suportados. A action oficial de emissão de GitHub App consultada não declara um input `permission-variables`; por isso esta implementação recebe o token fine-grained provisionado, sem simular uma emissão que não foi validada.
+
+O workflow injeta o secret somente como `RELEASE_GITHUB_READ_TOKEN` nas três etapas `verify`, `capture` e `publish`; não o entrega aos comandos npm, à autenticação Google nem ao Firebase CLI. Não o persistir em arquivo, outputs ou logs. Ausência, valor inválido, expiração, API indisponível ou HTTP 401/403/404 interrompem antes de Firebase. `github.token`, `GITHUB_TOKEN`, credenciais do `gh` e variáveis locais não são fallback no Actions. O código continua exigindo CI, workflow/pin, destino, árvore/artefato e aprovação: fornecer um token não autoriza publicar.
+
+O secret e sua identidade **não foram criados nem exercitados remotamente** nesta correção. Os testes usam apenas credenciais fictícias e respostas HTTP simuladas. Falta do recurso/permissão na instalação ou limitação do plano mantém o bloqueio; não substituir por uma credencial ampla para fazer o gate passar.
 
 ## Variáveis por environment
 
@@ -82,7 +102,7 @@ O caminho suportado atual publica o layout completo conhecido; uma futura public
 
 ### Solicitação manual protegida
 
-Requisitos: Node.js 22, GitHub CLI autenticado, checkout sem alterações rastreadas ou arquivos não rastreados, branch `developer` para homologação ou `main` para produção, e CI **de push pós-merge** completo do SHA atual na ponta remota. Detached HEAD, branches de trabalho e SHA antigo são recusados no comando local.
+Requisitos: Node.js 22, GitHub CLI autenticado por um operador com leitura das APIs da tabela e permissão de solicitar workflow dispatch, checkout sem alterações rastreadas ou arquivos não rastreados, branch `developer` para homologação ou `main` para produção, e CI **de push pós-merge** completo do SHA atual na ponta remota. Detached HEAD, branches de trabalho e SHA antigo são recusados no comando local.
 
 ```bash
 npm run deploy -- --environment=homologacao --ci-run=ID_DO_CI_PUSH_APROVADO
@@ -130,7 +150,7 @@ Em ambos os casos, a barreira efetiva contra Firebase CLI direto depende de IAM:
 
 Na inspeção de 19/11/2026, a API GitHub retornou lista vazia de environments e de variáveis de repositório. A leitura de proteção de branch retornou HTTP 403 com exigência de plano compatível. Nenhuma configuração remota foi modificada.
 
-O acesso, a configuração pública real e o Auth de homologação já foram preparados; faturamento foi ativado por solicitação explícita em 20/11/2026. Hosting, regras/índices Firestore, Storage e `mandatePublicData` já tiveram publicação manual autorizada. As demais Functions continuam pendentes; a publicação seletiva não comprova funcionamento de todo o backend. Para liberar o novo caminho suportado, ainda é necessário revisar e registrar `FIREBASE_CI_WORKFLOW_SHA256`, disponibilizar o workflow/contrato revisados em cada branch de destino por PR autorizado, resolver serviços/segredos próprios, corrigir WIF/IAM e configurar environments/variáveis/proteções com leitura suficiente pela API. Produção requer identidade e aprovação próprias. Nada disso foi criado automaticamente. Só após configurar e validar essas condições se considera ativar `FIREBASE_CD_ENABLED` para pushes; pedidos manuais também permanecem bloqueados enquanto faltar proteção. O [Registro de validações](validation-log.md) lista verificações efetivamente executadas.
+O acesso, a configuração pública real e o Auth de homologação já foram preparados; faturamento foi ativado por solicitação explícita em 20/11/2026. Hosting, regras/índices Firestore, Storage e `mandatePublicData` já tiveram publicação manual autorizada. As demais Functions continuam pendentes; a publicação seletiva não comprova funcionamento de todo o backend. Para liberar o novo caminho suportado, ainda é necessário provisionar e validar a credencial fina de leitura `FIREBASE_RELEASE_READ_TOKEN`, revisar e registrar `FIREBASE_CI_WORKFLOW_SHA256`, disponibilizar o workflow/contrato revisados em cada branch de destino por PR autorizado, resolver serviços/segredos próprios, corrigir WIF/IAM e configurar environments/variáveis/proteções com leitura suficiente pela API. Produção requer identidade e aprovação próprias. Nada disso foi criado automaticamente. Só após configurar e validar essas condições se considera ativar `FIREBASE_CD_ENABLED` para pushes; pedidos manuais também permanecem bloqueados enquanto faltar proteção. O [Registro de validações](validation-log.md) lista verificações efetivamente executadas.
 
 ## Recuperação
 

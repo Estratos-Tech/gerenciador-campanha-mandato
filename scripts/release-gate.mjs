@@ -27,16 +27,21 @@ export function assertCleanCommit({sha,environment,git=gitRead,ci=false,context=
 }
 // Fixed host, bounded requests, no redirects or token/response logging.
 export function githubReader(env=process.env) {
-  if(env.GITHUB_ACTIONS==='true')return async path=>{
-    check(env.GITHUB_TOKEN,'GitHub token required for release verification.');
-    const r=await fetch(`https://api.github.com${path}`,{headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${env.GITHUB_TOKEN}`,'X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:AbortSignal.timeout(30000)});
-    check(r.ok,`GitHub release verification unavailable (HTTP ${r.status}).`);
-    return r.json();
-  };
   return async path=>{
+    // Both readers can only GET this repository. Credential scope itself must
+    // also be restricted at provisioning; it cannot be inferred from a token.
+    check(typeof path==='string' && path.startsWith(`${base}/`) && !/[\\#%]/.test(path) && !path.includes('..'),'GitHub release read outside the approved repository refused.');
+    if(env.GITHUB_ACTIONS==='true') {
+      const token=env.RELEASE_GITHUB_READ_TOKEN;
+      check(typeof token==='string' && /^\S+$/.test(token),'Dedicated GitHub release read credential required; github.token is not a fallback.');
+      let r;
+      try{r=await fetch(`https://api.github.com${path}`,{method:'GET',headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${token}`,'X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:AbortSignal.timeout(30000)});}catch{throw Error('GitHub release verification unavailable (network error).');}
+      check(r.ok,`GitHub release verification unavailable (HTTP ${r.status}).`);
+      try{return await r.json();}catch{throw Error('GitHub release verification returned invalid JSON.');}
+    }
     const r=spawnSync('gh',['api','--method','GET',path],{encoding:'utf8',timeout:30000});
     check(r.status===0,'GitHub release verification unavailable.');
-    return JSON.parse(r.stdout);
+    try{return JSON.parse(r.stdout);}catch{throw Error('GitHub release verification returned invalid JSON.');}
   };
 }
 export async function verifyCi({read,runId,sha,branch,workflowId,current=false,event}) {
