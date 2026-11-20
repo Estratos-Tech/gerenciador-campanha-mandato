@@ -40,6 +40,7 @@ yarn-error.log*
 
 # deployment and generated files
 /firebase.ci.json
+/.firebase-release-manifest.json
 gha-creds-*.json
 .vercel
 next-env.d.ts
