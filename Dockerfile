@@ -1,13 +1,21 @@
-FROM docker.io/library/node:22-bookworm-slim
-COPY --from=docker.io/library/eclipse-temurin:21-jre /opt/java/openjdk /opt/java/openjdk
-ENV JAVA_HOME=/opt/java/openjdk
-ENV PATH="/opt/java/openjdk/bin:${PATH}"
-ENV CI=true FIREBASE_CLI_DISABLE_UPDATE_CHECK=true
+FROM docker.io/library/node:22-bookworm-slim AS dependencies
 WORKDIR /workspace
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
-COPY functions/package.json functions/package-lock.json ./functions/
-RUN npm ci --no-audit --no-fund && npm --prefix functions ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
+
+FROM dependencies AS development
 COPY . .
-RUN npm --prefix functions run build
-CMD ["node", "scripts/docker-dev.mjs", "emulators"]
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
+
+FROM dependencies AS build
+COPY . .
+ARG VITE_DEPLOY_ENVIRONMENT
+ARG VITE_FIREBASE_CONFIG
+ENV VITE_DEPLOY_ENVIRONMENT=$VITE_DEPLOY_ENVIRONMENT
+ENV VITE_FIREBASE_CONFIG=$VITE_FIREBASE_CONFIG
+RUN npm run build:firebase
+
+FROM docker.io/library/nginx:alpine AS production
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/firebase-dist /usr/share/nginx/html
+EXPOSE 8080

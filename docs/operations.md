@@ -2,156 +2,111 @@
 
 ## Ambientes
 
-| Ambiente | Identificação | Observações |
+| Uso | Projeto Firebase remoto | Configuração |
 | --- | --- | --- |
-| Desenvolvimento local | projeto fictício `demo-campanha-local` | Auth, Firestore e Functions em emuladores |
-| Homologação | projeto Firebase separado, a provisionar | branch `developer`, GitHub environment `homologacao`, dados fictícios e integrações isoladas |
-| Produção | `campanha-ulissis-lima` | branch `main`, GitHub environment `producao`, dados reais e integrações protegidas |
+| Desenvolvimento local e homologação | `campanha-ulissis-lima-hml` | `VITE_DEPLOY_ENVIRONMENT=homologacao`, branch `developer` |
+| Produção | `campanha-ulissis-lima` | `VITE_DEPLOY_ENVIRONMENT=producao`, branch `main` |
 
-O fluxo de branches, variáveis, autenticação de deploy e aprovação está em [CI/CD](ci-cd.md). A configuração externa ainda precisa ser ativada; consultar os resultados locais e bloqueios em [Registro de validações](validation-log.md).
+`functions/src/firebase-environments.json` registra os IDs, números dos projetos e sites conhecidos; `lib/firebase-environments.mjs` compartilha esse registro público com o frontend. A leitura autenticada de 19/11 confirmou ambos os projetos e seus sites registrados. O JSON público real da homologação foi obtido pela API Firebase e gravado no arquivo local ignorado `.env.homologacao`, com permissão 0600. Firestore existe em `southamerica-east1`; Auth foi inicializado com e-mail/senha e uma conta vinculada ao tenant solicitado. Frontend, regras e índices foram publicados na homologação. Após ativar faturamento em 20/11 por solicitação explícita, foram publicados Storage e a Function `mandatePublicData`. As demais Functions e o CI/CD automático continuam pendentes. Veja evidências e limites no [Registro de validações](validation-log.md).
 
-O frontend usa emuladores quando servido em `localhost`, `127.0.0.1` ou `::1`, inclusive no preview local da build, salvo opção explícita `VITE_USE_EMULATORS=false`. Essa opção pode apontar o navegador local para o backend real e não deve ser usada sem autorização e conta adequada.
+A política arquitetural está no [ADR 011](adr/ADR-011-ambientes-firebase-remotos.md). O runtime local sempre usa homologação remota. Não inicia emuladores nem executa seed, importação de snapshot ou criação de contas demo. A suíte de integração do CI pode usar Firestore efêmero para proteger regras/handlers, separada do produto e sem dados reais.
 
-## Preparação local
+## Configuração pública obrigatória
 
-Requisitos: Node.js 22.13 ou superior da linha 22, npm, Git e Java 21 para emuladores. No NixOS, entrar com `devenv shell`; o ambiente também fornece OpenSSL para os testes de certificados e actionlint para revisar o workflow.
+`VITE_FIREBASE_CONFIG` deve conter `apiKey`, `projectId`, `authDomain`, `appId`, `storageBucket` e `messagingSenderId` do app web real. O resolvedor recusa campos ausentes, projeto/app/número incompatíveis, Auth ou Storage de outro projeto, flags de emulador e produção em desenvolvimento/loopback. Ausência de configuração interrompe Vite antes de servir a aplicação. Não existe fallback. Antes de inicializar os SDKs, o navegador confere o número do projeto na configuração pública de Auth; chave pública de outro projeto, indisponibilidade ou erro interrompem a inicialização. Nenhum dado de usuário é consultado nessa conferência.
+
+O Auth usa o domínio Firebase do projeto; Firestore e Functions usam o mesmo `firebaseApp`, Functions em `southamerica-east1`, e Storage usa o bucket explícito desse projeto. Usuário, tenant e permissões precisam existir no ambiente. O modo Campanha/Mandato é o cadastro real do tenant, sem alteração automática.
+
+## Desenvolvimento com Docker
+
+```bash
+cp .env.homologacao.example .env.homologacao
+# Preencha HOMOLOG_FIREBASE_WEB_CONFIG com a configuração pública real.
+npm run dev:docker
+```
+
+O único serviço de `compose.yaml` é `frontend`, Vite com HMR em http://127.0.0.1:5173/painel. A porta pode ser alterada com `DEV_PORT`. Os diretórios de interface são montados somente para leitura; dependências vêm da imagem e não são copiadas do host. Arquivos de credenciais, configuração local e dados são excluídos do build. Não há Java, serviços Firebase locais ou volume de banco.
+
+```bash
+docker compose --env-file .env.homologacao ps
+docker compose --env-file .env.homologacao logs -f
+docker compose --env-file .env.homologacao stop
+docker compose --env-file .env.homologacao up --build --wait
+```
+
+Os containers persistem com `restart: unless-stopped`. Reiniciar o frontend não altera o banco remoto. Mudanças nas Functions exigem publicação separada autorizada; o frontend consome as Functions já disponíveis na homologação.
+
+### Provisionamento remoto e pendências
+
+O frontend usa somente login por e-mail/senha, implementado em `app/production-page.tsx`. Esse provedor e os domínios `campanha-ulissis-lima-hml.firebaseapp.com`, `campanha-ulissis-lima-hml.web.app`, `gerenciador-campanha-hml.web.app`, `localhost` e `127.0.0.1` já foram configurados na homologação. Não é necessário habilitar Google, login anônimo, telefone ou outro provedor para o fluxo atual. A tela de login carrega com a configuração real. Após solicitação explícita de configuração da credencial, a validação de 20/11 confirmou login no Auth e leitura do próprio perfil/tenant pelas regras Firestore; esse teste restrito não valida as Functions ainda ausentes.
+
+Em outro ambiente sem Auth, a configuração de provedores tem caminho suportado pelo [Firebase CLI](https://firebase.google.com/docs/auth/configure-providers-cli). O CLI instalado usa `POST https://firebase.googleapis.com/v1alpha/firebase:provisionFirebaseApp` com projeto/app existentes e somente `firebaseAuthInput.emailAuthProviderMode=PROVIDER_ENABLED`. Essa operação específica requer autorização de configuração Auth; não autoriza uma publicação geral nem deve incluir AI Logic ou faturamento. A inicialização da homologação usou esse caminho e conferiu cobrança desativada antes/depois. A resposta reportou subtipo `IDENTITY_PLATFORM` mesmo com `billingEnabled=false`; não confundir esse campo com habilitação de faturamento. O endpoint distinto `identityPlatform:initializeAuth` não foi necessário. Guarde o recibo e confira o resultado sem reenviar uma mutação de desfecho incerto.
+
+O bucket do JSON público real é `campanha-ulissis-lima-hml.firebasestorage.app`. Sua criação foi confirmada em 20/11 pela API Firebase Storage e pelos metadados Cloud Storage: projeto `110983028593`, classe `STANDARD`, região `southamerica-east1` e acesso uniforme habilitado. As regras publicadas correspondem a `storage.rules`: clientes não podem ler, listar ou gravar diretamente, inclusive autenticados. Não houve cópia de objetos nem gravação de arquivo de teste. Faturamento foi autorizado separadamente; não foi ativado para contornar o bloqueio inicial de Auth.
+
+As Functions usam Node.js 22 em `southamerica-east1`. `mandatePublicData` está ativa, com 512 MiB, 1 CPU, timeout de 120 segundos e nenhuma instância mínima. O preflight retorna 204; chamadas sem login são negadas, e a action `communication` foi validada no próprio tenant e negada para outro tenant. O procedimento seletivo e o controle do transporte Cloud Run estão no [CI/CD](ci-cd.md#publicacao-seletiva-inicial-de-mandato-na-homologacao). A conta Compute usada pelo Cloud Build recebeu `roles/cloudbuild.builds.builder` somente na homologação, após falha de permissão comprovada; não foram concedidos Owner/Editor. O repositório `gcf-artifacts` da região tem limpeza de imagens de build após sete dias, sem afetar documentos ou objetos da aplicação.
+
+As contas `firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com` e `github-deploy@campanha-ulissis-lima-hml.iam.gserviceaccount.com` existem e estão habilitadas; existência não comprova todas as permissões das demais operações. As demais Functions não foram publicadas. Secret Manager respondeu `403 SERVICE_DISABLED` na preparação; nenhum valor de segredo foi consultado ou criado para contornar esse bloqueio. O inventário dos nomes declarados está no [CI/CD](ci-cd.md#identidade-e-urls-das-functions). Integrações precisam de credenciais próprias de homologação; a sincronização de contratos fica desabilitada sem endpoint aprovado. Nenhum agendamento ou integração de efeitos reais foi ativado nesta publicação seletiva.
+
+### Snapshot lean remoto, somente por solicitação explícita
+
+`scripts/firestore-lean-snapshot.mjs` implementa uma operação manual de cópia sanitizada de **um tenant** de `campanha-ulissis-lima` para `campanha-ulissis-lima-hml`. Essa operação não faz parte de `dev`, Compose ou CI, não recria o seed e não inicializa serviços, faturamento ou emuladores. Produção recebe somente leituras. O destino aceita somente criação de documentos ausentes; conflito interrompe a operação sem sobrescrever. Uma retomada explícita compara os documentos já criados, sem regravá-los. Não há retentativa automática após resultado incerto de escrita.
+
+```bash
+# N é o índice da conta autorizada no Firebase CLI; não informar tokens.
+node scripts/firestore-lean-snapshot.mjs plan --out=.local/recorte-revisado --account-index=N --tenant=ID --year=2026
+# Conferir manifest.json, contagens e a política antes da aplicação autorizada:
+node scripts/firestore-lean-snapshot.mjs apply --out=.local/recorte-revisado --account-index=N
+```
+
+O plano preserva o tenant, seus perfis, IDs e relacionamentos selecionados, tipos Firestore e identidade parlamentar pública. Mantém até 100 documentos por coleção operacional, fontes/escopos do ano escolhido, todos os programas com status `open`/`closing`, até 40 notificações, 12 datas de pagamento, 20 notificações de programas e duas pesquisas legislativas. Cada escopo inclui até 100 emendas e 25 fontes materializadas. As amostras seguem ordem de ID, sem prometer os registros mais recentes. O manifesto informa limites atingidos. A leitura sequencial forma um recorte lógico, não um backup transacional consistente de toda a base.
+
+Não são copiados configurações bancárias, integrações, filas, auditoria, sessões públicas, anexos, bytes, evidências brutas ou segredos. Contatos e textos privados são removidos ou pseudonimizados; concessões de administrador de plataforma são removidas e o monitor importado fica desabilitado. Referências Firestore são reescritas somente quando apontam para documentos incluídos. Dados de homologação não comprovam execução financeira real.
+
+Quando **Auth também for solicitado**, a cópia preserva somente UID, e-mail de login, verificação do e-mail e estado habilitado/desabilitado das contas vinculadas aos perfis do tenant. Essa exceção explícita permite a identidade mínima de acesso no Auth remoto; os e-mails dos perfis Firestore continuam pseudonimizados. A lista Auth é lida em memória e não é salva no snapshot ou nos logs. Senhas, hashes, salts, sessões, tokens, telefone, MFA, provedores federados e claims de produção não são importados. Não há senha comum, envio de e-mail ou login de teste automático. A senha de homologação deverá ser definida por recuperação de acesso no próprio projeto após inicializar Auth.
+
+Para a conta recém-importada, foi gerado um link de definição de senha com `returnOobLink=true`: a API retorna o link sem enviar e-mail. Um link dessa natureza pertence somente à homologação e deve ficar em HTML local ignorado com permissão 0600, sem aparecer em logs, conversa, documentação ou commits. Não abrir/consumir o link como smoke test nem redefinir uma conta existente sem solicitação específica. Posteriormente, o usuário forneceu a credencial desejada e autorizou sua configuração direta no Auth de homologação; a senha foi transmitida somente em memória, sem persistência no projeto. O HTML local antigo passou a conter apenas uma mensagem de configuração concluída, sem o link temporário. O resultado da retomada Auth fica separado da evidência histórica do primeiro import Firestore; o resumo de conclusão reúne ambos sem regravar os documentos.
+
+As duas APIs não oferecem transação conjunta. Se Auth estiver ausente, o Firestore autorizado pode ser copiado e verificado, com `authPending` e `complete: false` no resultado. Depois da ativação do Auth, a mesma aplicação explícita retoma somente o que faltar. Outros erros de Auth interrompem antes de gravar Firestore. A importação recusa Functions existentes no destino até revisar seus efeitos, para não disparar integrações inadvertidamente. Também exige ausência de release de regras (negação padrão) ou uma release exatamente igual à política local revisada de isolamento; qualquer outra política exige revisão separada. Não publica regras automaticamente. Artefatos ficam em `.local/`, ignorados e com acesso restrito; não devem ser anexados a PRs.
+
+## Desenvolvimento sem Docker
 
 ```bash
 npm run setup
-npm run dev:backend
+cp firebase-app/.env.example firebase-app/.env.local
+# Preencha VITE_FIREBASE_CONFIG com o JSON real da homologação.
 npm run dev
 ```
 
-Em outro terminal, depois que os emuladores estiverem disponíveis:
+Node.js 22.13+ da linha 22 e npm são obrigatórios. Não é necessário iniciar outro backend local. Valores `VITE_*` são públicos; credenciais administrativas e de integrações ficam fora desses arquivos.
 
-```bash
-npm run seed:dev
-```
+## Compose de produção
 
-O seed usa identificadores determinísticos, portanto pode ser repetido sem duplicar registros. Ele se recusa a executar se Auth e Firestore não estiverem disponíveis nos endereços locais configurados. Os dados são marcados com `seedVersion: dev-mock-v1`, usam o tenant `demo-campanha-2026` e são inteiramente fictícios.
+`compose.producao.yaml` é independente do Compose de desenvolvimento. Use `.env.producao.example` como modelo de `.env.producao`, preencha `PROD_FIREBASE_WEB_CONFIG` e execute `npm run compose:producao`. O build compila exclusivamente para o projeto de produção; configuração ausente ou cruzada falha antes do bundle.
 
-Contas criadas no Auth Emulator, todas com a senha `Demo@123456`:
+O serviço Nginx serve o artefato na porta 8082 (`PROD_PORT`), tem `/healthz` e fallback de rotas para `painel.html`; não monta código nem executa Node/Firebase CLI. A configuração fica compilada no artefato; mudar de ambiente exige outro build. O navegador em hostname loopback recusa Firebase de produção. Para operação funcional, use hostname remoto e proxy/TLS adequado. O Compose não substitui a publicação Firebase, não publica backend/regras e não configura domínio ou certificado automaticamente.
 
-| Perfil | E-mail | Escopo |
-| --- | --- | --- |
-| Administrador | `admin@demo.local` | operação completa do cliente de demonstração |
-| Liderança | `lider@demo.local` | árvore da liderança Ana |
-| Território | `territorio@demo.local` | mapa e agenda |
-
-Os emuladores começam vazios quando o seed não é executado. Dados de demonstração devem ser fictícios e possuir os vínculos de tenant e permissão necessários às regras.
-
-### Demonstração com Docker Compose
-
-Na raiz do repositório, com Docker Engine e Compose v2 com suporte a `--wait`:
-
-```bash
-docker compose up --build --wait --wait-timeout 900
-```
-
-O `Dockerfile` instala as dependências pelos locks, inclui Node.js 22 e Java 21 e compila as Functions. Os serviços `emulators` e `frontend` usam a mesma definição de imagem, sem bind mounts do código ou das credenciais do host. Alterações no código exigem repetir o comando com `--build`.
-
-`scripts/docker-dev.mjs` gera uma configuração independente de `firebase.json` e `.firebaserc`, fixa `demo-campanha-local` e inicia somente Auth, Firestore e Functions. Os listeners escutam em `0.0.0.0` dentro do container; as portas publicadas pelo Compose ficam restritas a `127.0.0.1` do host:
-
-| Porta | Serviço |
-| --- | --- |
-| 5173 | Vite; painel em `/painel` |
-| 4000 | Interface dos emuladores |
-| 9099 | Auth Emulator |
-| 8080 | Firestore Emulator |
-| 5001 | Functions Emulator, região `southamerica-east1` |
-| 4400 | Emulator Hub, usado pela interface dos emuladores |
-| 4500 | Logging dos emuladores |
-
-O navegador deve rodar no mesmo host Docker e acessar `http://127.0.0.1:5173/painel`; acesso por LAN, host Docker remoto e HTTPS não são suportados por esta configuração. O frontend mantém os endpoints de emuladores em loopback e o launcher força `VITE_USE_EMULATORS=true`.
-
-A prontidão exige resposta de Auth e Firestore, preflight CORS da callable `createPerson` sem executar uma operação de negócio e conclusão bem-sucedida do seed. O marcador de prontidão é removido em cada início e no encerramento. O healthcheck continua consultando os serviços depois do seed; o frontend só inicia após o backend saudável e possui seu próprio healthcheck HTTP. Isso não valida todas as Functions ou integrações. O Compose não reinicia automaticamente serviços que ficam unhealthy nem interrompe um frontend já iniciado quando o backend falha.
-
-O primeiro início precisa de internet para imagens, dependências e download dos emuladores; o volume `emulator-cache` preserva apenas os binários baixados. O launcher aguarda até dez minutos pelos serviços e limita o seed a dois minutos. Se houver falha ou conflito de portas, consulte `docker compose logs emulators frontend`, corrija a causa e repita o comando; `--wait` retornar erro não remove automaticamente os containers.
-
-O seed existente é executado dentro do container dos emuladores, preservando sua restrição a endereços loopback. Dados são efêmeros, não há importação/exportação automática nem cópia de snapshots; reiniciar os emuladores recria a demonstração. As contas e escopos são os da tabela de preparação local acima. `docker compose down` remove os containers; `docker compose down --volumes` também remove o cache de downloads.
-
-O contexto de build usa a allowlist de `.dockerignore`, excluindo `.env*`, `.secret*`, credenciais, snapshots, dependências e configuração de deploy do host. O launcher também remove variáveis herdadas de configuração Firebase/Google/Vite, não monta autenticação e grava valores vazios locais para os `defineSecret` declarados no backend, evitando buscas no Secret Manager. Não adicione credenciais reais à imagem ou aos containers.
-
-Esta separação direciona Auth/Firestore/Functions ao projeto fictício; não é um sandbox de rede: o backend ainda pode consultar APIs públicas externas. BB, Meta, IA e demais serviços com credenciais não são simulados nem ficam operacionais com placeholders vazios. Storage, Hosting, Pub/Sub, tarefas e agendamentos de produção não são reproduzidos por este Compose. Nenhuma configuração ou regra de produção é alterada.
-
-### Configurar Mandato na demonstração
-
-Após o seed e com os emuladores ativos, selecione um parlamentar pelo nome oficial completo e pela Casa (`camara` ou `senado`). Dentro do container dos emuladores, já com a imagem reconstruída:
-
-```bash
-docker compose exec emulators npm run seed:mandate -- --source=camara --name="Fernando Máximo"
-```
-
-No desenvolvimento sem containers, após instalar dependências e compilar as Functions, use `npm run seed:mandate -- --source=camara --name="Fernando Máximo"` no host. O script fixa o projeto `demo-campanha-local`, o tenant `demo-campanha-2026` e os emuladores em loopback; não aceita destino de produção. Exige o cliente fictício ativo marcado pelo seed e consulta o catálogo oficial. Falha de rede, nome ausente ou ambíguo não altera o cadastro anterior.
-
-A operação ativa o modo Mandato e grava a identidade parlamentar, preservando os outros campos do cliente. Os dados operacionais continuam fictícios; não há envio de mensagens ou pagamentos. Entre com `admin@demo.local` e recarregue `/comunicacao`. Como os dados dos emuladores são efêmeros, repita a configuração quando forem recriados. Esse comando não torna o cadastro automático no seed.
-
-Teste sem rede ou emuladores: `node --test tests/demo-mandate.test.mjs`.
-
-### Snapshot sanitizado de produção
-
-Para reproduzir estrutura e relacionamentos reais sem copiar credenciais, use `scripts/firebase-prod-snapshot.mjs`. O export preserva caminhos, IDs, UID e e-mail de login, mas sanitiza CPF/CNPJ, outros e-mails, telefones, endereços, conteúdo livre, dados bancários e segredos. Senhas e hashes de senha nunca são exportados.
-
-```bash
-npm run firebase:login
-npm run snapshot:prod:export
-npm run snapshot:dev:import
-```
-
-Para o recorte funcional sanitizado do tenant do Dr. Fernando Máximo, sem payloads brutos, anexos ou credenciais de integrações:
-
-```bash
-npm run snapshot:fernando:export
-npm run snapshot:fernando:import
-```
-
-O recorte preserva IDs, vínculos e e-mails de login, substitui senhas no Auth Emulator e deixa monitores e contatos de integração desativados até receberem configuração local.
-
-Para gerar e usar um seed lean desse recorte, inicie os emuladores, importe o snapshot sanitizado e crie a baseline de programas com **Consultar agora**. Em seguida:
-
-```bash
-npm run snapshot:fernando:lean
-npm run seed:fernando
-```
-
-O seed lean mantém as raízes do tenant, o usuário de login, as fontes oficiais de emendas de 2026 e amostras determinísticas de alertas, datas de pagamento e pesquisas. A baseline local de programas preserva automaticamente todos os registros com prazo aberto ou próximo do encerramento, sem limite configurável; futuros e encerrados são excluídos. O e-mail de login permanece igual; a senha existe somente no Auth Emulator e continua sendo `DEV_SNAPSHOT_PASSWORD` ou, na ausência da variável, `Demo@123456`.
-
-No uso normal, abrir o painel de programas cria a baseline quando ela não existe e a renova quando a última consulta bem-sucedida tem mais de uma hora. Essa leitura usa a API pública do Transferegov e independe das credenciais das demais fontes. Depois de uma falha, novas tentativas aguardam cinco minutos para evitar sobrecarga da fonte externa.
-
-O comando de geração recusa baselines remotas, exige um snapshot já sanitizado e grava `.local/firebase-dr-fernando-lean`, também ignorado pelo Git. Execute-o novamente depois de atualizar a baseline de programas quando quiser renovar os exemplos do seed.
-
-O export fica exclusivamente em `.local/firebase-prod-sanitized`, ignorado pelo Git. A importação se recusa a usar hosts remotos e recria os usuários no Auth Emulator com `DEV_SNAPSHOT_PASSWORD` ou, quando ausente, `Demo@123456`. O snapshot cobre Firestore e Firebase Auth; objetos do Cloud Storage não são copiados.
+Logs/parada: `docker compose --env-file .env.producao -f compose.producao.yaml logs -f` e `docker compose --env-file .env.producao -f compose.producao.yaml stop`.
 
 ## Validação antes de publicar
 
 ```bash
 npm run check:deploy
 npm run test:unit
-node scripts/validate-local.mjs
+npm run test:ci-config
 ```
 
-`validate-local.mjs` inclui cenários que dependem dos emuladores. Testes externos devem ser executados separadamente, com autorização, e registrados como evidência datada.
+A integração com Firestore efêmero é uma suíte de testes do CI; não inicia o backend da aplicação. Testes externos exigem autorização e registro de ambiente.
 
 ## Publicação
 
-**O deploy automático está explicitamente desativado no [workflow de CI/CD](ci-cd.md), inclusive quando o CI passa.** O caminho futuro, após ativação revisada, é: `developer` publica homologação após CI aprovado; `main` publica produção após CI aprovado e aprovação no environment do GitHub. Essa aprovação depende de configuração administrativa, não apenas do YAML.
+O fluxo oficial, ativação do CD, variáveis obrigatórias e proteções são definidos em [CI/CD](ci-cd.md). O comando manual exige `npm run deploy -- --environment=homologacao` ou `--environment=producao`, além das variáveis explícitas do destino; ele não usa o alias default.
 
-Os comandos abaixo são o caminho manual legado e não selecionam homologação automaticamente. O script `deploy` usa o projeto default de `.firebaserc` (produção) e os sites de `firebase.json`; não utilizá-lo para testar homologação. Uma publicação manual continua exigindo autorização e conferência explícita do projeto, sites e configuração do frontend.
+A publicação manual de homologação de 19/11 foi restrita a `hosting,firestore:rules,firestore:indexes`, com projeto `campanha-ulissis-lima-hml` e `firebase.ci.json` gerado pelo preparador de destinos. O build usou o JSON público real e passou em `check:deploy`. Os endereços publicados são [painel principal](https://campanha-ulissis-lima-hml.web.app/painel) e [painel secundário](https://gerenciador-campanha-hml.web.app/painel). Ambos exibiram o login sem erro fatal no navegador. A conferência pós-deploy encontrou os 13 índices em `CREATING`; não houve espera em loop para promover esse estado a pronto.
 
-```bash
-npm run firebase:login
-npm run deploy
-```
+As regras compiladas e liberadas correspondem ao arquivo local revisado; leitura anônima do tenant continuou negada. Nenhuma sessão autenticada foi usada no smoke. As Functions ainda não existem e o bucket não foi provisionado. O rewrite `/integrations/contracts-finance` foi preservado no Hosting, mas seu destino `syncCompletedContractToFinance` não está disponível: o CLI registrou o aviso ao publicar. Acesso às funcionalidades de backend não deve ser declarado validado somente pela tela de login. A publicação manual não ativou o CD/GitHub e não alterou produção ou faturamento.
 
-O deploy publica Hosting, Functions, regras e índices depois das compilações. Como a publicação não é atômica entre serviços, em caso de erro:
-
-1. não presuma rollback automático;
-2. identifique quais recursos foram atualizados;
-3. confira logs e versão implantada;
-4. corrija a causa antes de repetir;
-5. registre impacto ou validação relevante em `validation-log.md`.
-
-Não execute deploy sem autorização do responsável pelo ambiente. Não altere políticas da organização, configuração pública de invocação ou chaves de criptografia como tentativa de corrigir um deploy.
+Hosting, Functions, regras/índices do Firestore e regras de Storage não têm publicação atômica. Em falha parcial, confira quais recursos mudaram, preserve evidências e registre a recuperação antes de repetir. Não altere IAM, políticas organizacionais ou chaves de criptografia para contornar falhas.
 
 ## Publicação da documentação no GitBook
 
@@ -170,9 +125,9 @@ O GitBook é uma apresentação sincronizada, não uma segunda fonte de verdade.
 
 ## Segredos e configuração
 
-- Desenvolvimento usa valores fictícios em `functions/.secret.local`, que não devem ser versionados.
+- Homologação usa Secret Manager e configurações próprias; o frontend local só recebe a configuração pública do app web.
 - Produção usa Secret Manager e configurações cifradas por tenant.
-- Nunca copie segredos de produção para demonstração.
+- Nunca copie segredos ou dados pessoais de produção para homologação. A única exceção desta operação manual é a identidade mínima do Auth quando o usuário solicitar explicitamente sua inclusão, conforme a política do snapshot lean; os demais dados pessoais são sanitizados.
 - A configuração pública do Firebase no navegador identifica o projeto; não concede acesso administrativo.
 - Não substitua `BB_BANK_CONFIG_KEY` em uma instalação existente.
 
@@ -205,7 +160,3 @@ Em incidente de segurança ou financeiro:
 6. registre decisão estrutural em ADR quando aplicável.
 
 O `README.md` da raiz continua sendo o guia rápido. Este documento é a referência operacional detalhada.
-# Migração local da visão de emendas
-
-Com o Firestore Emulator ativo e um seed local carregado, execute `node scripts/migrate-amendment-cache.mjs --dry-run` e depois `node scripts/migrate-amendment-cache.mjs`, definindo `FIRESTORE_EMULATOR_HOST` e `GCLOUD_PROJECT` para o projeto fictício. O script é idempotente, lê os arrays legados, grava documentos por emenda e preserva a origem. Sem emulador, recusa a execução salvo quando `--allow-production` e `--project=<id>` forem informados explicitamente; a execução em produção requer autorização separada.
-

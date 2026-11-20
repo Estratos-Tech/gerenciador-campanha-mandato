@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "campanha-ulissis-lima"
+    "homologacao": "campanha-ulissis-lima-hml",
+    "producao": "campanha-ulissis-lima"
   }
 }

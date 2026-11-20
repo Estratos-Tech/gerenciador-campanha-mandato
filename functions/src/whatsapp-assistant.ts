@@ -1,3 +1,4 @@
+import { runtimeServiceAccount } from './runtime-environment';
 import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport,enrichExecutionDocument,enrichBudgetExecution} from './whatsapp-amendment-execution';
 import {amendmentOverview,amendmentQuestion} from './whatsapp-amendments';
 import {applyConsultationAnswerPlan,planConsultationAnswer} from './whatsapp-answer';
@@ -24,7 +25,7 @@ import {defineSecret} from 'firebase-functions/params';
 import {authorized,Contact,hash,phoneAliases,modules,Module,parseContact,paymentAlert,projectRecord,selectedModule,verifySignature,linkedModules,agendaWriteAllowed} from './whatsapp-assistant-core';
 if(!getApps().length)initializeApp();
 const db=getFirestore(),master=defineSecret('BB_BANK_CONFIG_KEY');
-const opts={region:'southamerica-east1',serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',secrets:[master],timeoutSeconds:240,memory:'512MiB' as const};
+const opts={region:'southamerica-east1',serviceAccount:runtimeServiceAccount(),secrets:[master],timeoutSeconds:240,memory:'512MiB' as const};
 const integration=db.collection('whatsappAssistantPrivate').doc('integration');
 const contacts=db.collection('whatsappAssistantContacts'),jobs=db.collection('whatsappAssistantJobs');
 const credentialKeys=['accountId','aiToken','phoneNumberId','metaToken','appSecret','verifyToken','alertTemplate','businessPhone'] as const;

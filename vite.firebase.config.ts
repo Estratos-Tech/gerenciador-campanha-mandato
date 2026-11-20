@@ -2,7 +2,8 @@ import { fileURLToPath, URL } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/postcss';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import { resolveFirebaseConfig } from './lib/firebase-config.mjs';
 
 // Mirror Firebase Hosting's public homepage and SPA fallback in local previews.
 function servePanelRoutes(req: IncomingMessage, _res: ServerResponse, next: () => void) {
@@ -17,7 +18,10 @@ function servePanelRoutes(req: IncomingMessage, _res: ServerResponse, next: () =
   next();
 }
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, fileURLToPath(new URL('./firebase-app', import.meta.url)), 'VITE_');
+  resolveFirebaseConfig({ ...env, DEV: command === 'serve' });
+  return {
   root: 'firebase-app',
   publicDir: '../public',
   css: { postcss: { plugins: [tailwindcss()] } },
@@ -51,4 +55,5 @@ export default defineConfig({
       },
     },
   },
+  };
 });

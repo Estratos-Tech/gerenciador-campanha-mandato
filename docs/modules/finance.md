@@ -51,3 +51,7 @@ Notas e reembolsos possuem estados próprios de revisão, anexos e comprovação
 ## Testes obrigatórios
 
 Idempotência, autorização entre tenants, elegibilidade de despesa, lote parcial, webhook repetido, cancelamento, conferência, recuperação de configuração histórica e ausência de promoção indevida para pago. Os testes relacionados estão em `functions/test/bb-*.test.cjs`, `reimbursements.test.cjs` e arquivos de unidade da raiz.
+
+## Sincronização com contratos
+
+A sincronização da equipe com a plataforma de contratos usa endpoint explícito e origem autorizada por ambiente, conforme [Integrações](../integrations.md#plataforma-de-contratos-por-ambiente). Homologação sem endpoint permanece bloqueada, sem acessar a plataforma de produção. O controle administrativo e a semântica financeira permanecem vigentes.

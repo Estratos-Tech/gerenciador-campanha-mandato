@@ -3,9 +3,19 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createServer} from 'vite';
+import {fixtureWebConfig,mockAuthMetadata} from './fixtures/firebase-web-config.mjs';
 
+const originalEnvironment={VITE_DEPLOY_ENVIRONMENT:process.env.VITE_DEPLOY_ENVIRONMENT,VITE_FIREBASE_CONFIG:process.env.VITE_FIREBASE_CONFIG};
+const originalFetch=globalThis.fetch;
+globalThis.fetch=mockAuthMetadata(fixtureWebConfig());
+process.env.VITE_DEPLOY_ENVIRONMENT='homologacao';
+process.env.VITE_FIREBASE_CONFIG=JSON.stringify(fixtureWebConfig());
 const server=await createServer({configFile:'vite.firebase.config.ts',server:{middlewareMode:true}});
-after(()=>server.close());
+after(async()=>{
+  await server.close();
+  globalThis.fetch=originalFetch;
+  for(const [key,value] of Object.entries(originalEnvironment)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
+});
 const {AmendmentResultCard,AmendmentLoadingStatus,commitmentNumberLabel}=await server.ssrLoadModule('/../app/amendments-view.tsx');
 const {AmendmentDossierView}=await server.ssrLoadModule('/../app/amendment-dossier-view.tsx');
 const {AmendmentDetailNavigation}=await server.ssrLoadModule('/../app/amendment-detail-navigation.tsx');
@@ -17,6 +27,8 @@ const {formatOriginalPayload,siopRecordFromOriginalPayload}=await server.ssrLoad
 const {formatCnpj,formatCnpjInText}=await server.ssrLoadModule('/../lib/format-cnpj.ts');
 const {formatAmendmentMoney,formatAmendmentMoneyString,formatAmendmentMoneyText}=await server.ssrLoadModule('/../lib/format-amendment-money.ts');
 const {CollectiveCard,collectiveBeneficiaryProfile}=await server.ssrLoadModule('/../app/amendments-collective-view.tsx');
+
+const {AssistantWebhookAddress}=await server.ssrLoadModule('/../app/whatsapp-assistant-settings.tsx');
 
 const row={id:'202643600007',amendment:'202643600007',rows:[],paymentStatus:'Pagamento registrado',paid:100,committed:150,settled:120,lastPaymentDate:'2026-11-10',essential:{rp:'RP6',year:2026,amendment:'202643600007',budgetUnits:[],beneficiaries:['Cidade A','Cidade B'],commitments:[],liquidations:[],payments:[],totalPaid:100,clientAttributedPaid:100,clientAttributionStatus:'Autoria confirmada'},conflicts:[]};
 
@@ -171,4 +183,16 @@ test('navegação lateral reúne emendas, documentos e beneficiários com item a
   assert.match(html,/12\.345\.678\/0001-90/);
   assert.match(html,/aria-label="Item anterior"/);
   assert.match(html,/aria-label="Próximo item"/);
+});
+
+for(const projectId of ['campanha-ulissis-lima','campanha-ulissis-lima-hml']){
+ test(`WhatsApp settings display the webhook of ${projectId}`,()=>{
+  const html=renderToStaticMarkup(React.createElement(AssistantWebhookAddress,{projectId}));
+  assert.ok(html.includes(`https://southamerica-east1-${projectId}.cloudfunctions.net/assistantWhatsAppWebhook`));
+  const other=projectId==='campanha-ulissis-lima'?'campanha-ulissis-lima-hml':'campanha-ulissis-lima';
+  assert.ok(!html.includes(`southamerica-east1-${other}.cloudfunctions.net`));
+ });
+}
+test('WhatsApp settings cannot manufacture a webhook for an unknown Firebase project',()=>{
+ assert.throws(()=>renderToStaticMarkup(React.createElement(AssistantWebhookAddress,{projectId:'unknown-project'})),/registered Firebase project/);
 });

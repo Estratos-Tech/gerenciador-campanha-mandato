@@ -43,6 +43,20 @@ Os conectores genéricos anteriores aceitavam URLs institucionais configuradas s
 - Não registrar tokens, senhas, certificados, payloads pessoais completos ou respostas de login.
 - Testes externos devem usar credenciais e destinatários de teste autorizados.
 
+## Plataforma de contratos por ambiente
+
+A ação `syncContractRosterFromPlatform` preserva a autorização administrativa e exige `CONTRACT_ROSTER_SYNC_URL` no runtime das Functions do projeto selecionado. Sem endpoint explícito, projeto registrado ou URL válida, a operação retorna `failed-precondition` antes de ler `FINANCE_SYNC_TOKEN` ou emitir HTTP. Não existe fallback para a plataforma de produção.
+
+O endpoint deve usar HTTPS, caminho exato `/api/integrations/campaign/roster-sync`, sem credenciais na URL, porta alternativa, query ou fragmento. Sua origem deve ser um site de Hosting registrado para o próprio projeto ou uma origem externa explicitamente aprovada em `functions/src/firebase-environments.json`. Apenas produção possui a origem externa histórica `https://landing-page-ulissis.web.app`; homologação não pode usá-la nem por override. Configurar a variável de ambiente não amplia a lista de origens aprovadas.
+
+O POST usa somente o segredo do ambiente e não segue redirecionamentos. Um endpoint de contratos em homologação ainda precisa ser disponibilizado e comprovado; não foi inventado um serviço externo equivalente. Os sites de Hosting registrados delimitam propriedade do destino, mas não comprovam que a rota de contratos está implantada. Inclusão de outra origem exige evidência de associação ao ambiente e revisão do registro versionado, nunca uma variável livre de bypass.
+
+Configure valores públicos em `functions/.env.<projectId>` conforme `functions/.env.example` antes de uma publicação autorizada, sem copiar credenciais entre projetos. `FINANCE_SYNC_TOKEN` continua no Secret Manager daquele ambiente. Implementação: `functions/src/contract-roster-sync.ts` e delegação em `functions/src/index.ts`; regressões: `functions/test/contract-roster-sync.test.cjs`.
+
+## Endereço do webhook WhatsApp
+
+A interface deriva `assistantWhatsAppWebhook` de `firebaseApp.options.projectId`, validado na configuração do frontend, e da região `southamerica-east1`. Não oferece URL fixa de produção na homologação nem fabrica endereço para projeto desconhecido. A URL exibida não comprova que a Function foi publicada ou que a integração Meta está configurada; esses pré-requisitos continuam externos. Implementação: `lib/firebase-endpoints.mjs` e `app/whatsapp-assistant-settings.tsx`.
+
 ## Google News RSS — Notícias na web
 
 Integração opcional do [Módulo Mandato](modules/mandate.md#notícias-na-web--cache-e-cooldown-passos-1-a-4), separada da comunicação oficial Câmara/Senado/STF. Consulta exclusivamente `https://news.google.com/rss/search`, com `hl=pt-BR`, `gl=BR`, `ceid=BR:pt-419` e `q` formado pela frase entre aspas do nome persistido do parlamentar, `after:YYYY-MM-DD` e `before:YYYY-MM-DD`. Não há filtro de localidade. `before` recebe o dia seguinte ao fim solicitado, pois é exclusivo; os metadados retornados são também filtrados pelo dia UTC da publicação dentro do período inclusivo validado (até 32 dias reais).

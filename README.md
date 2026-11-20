@@ -1,177 +1,140 @@
-# Documentação do Gerenciador de Campanha e Mandato
+# Gerenciador de Campanha e Mandato
 
-A pasta `docs/` é o índice oficial da documentação do sistema. A fonte única de verdade é o conjunto versionado formado por código, testes, regras de segurança e estes documentos — não um documento isolado ou uma cópia externa.
+Aplicação React/TypeScript com frontend Vite, autenticação e banco no Firebase e backend em Cloud Functions (Node.js 22). O mesmo sistema atende vários clientes, com perfis de campanha e mandato.
 
-A documentação pode ser visualizada e editada no GitBook por meio do Git Sync. `.gitbook.yaml` define esta pasta como raiz e [SUMMARY.md](docs/SUMMARY.md) controla a navegação publicada. O repositório continua sendo a fonte oficial; alterações visuais devem voltar por branch e revisão.
+## Instalar e executar localmente
 
-## Rodar o projeto localmente
+Requisitos: Node.js 22.13+ da linha 22, npm e Git; ou Docker Engine com Compose v2.
 
-### Requisitos
+O desenvolvimento usa exclusivamente o **Firebase remoto de homologação** (`campanha-ulissis-lima-hml`). Não há emuladores, contas demo, seed ou cópia automática de dados de produção; um recorte sanitizado exige solicitação explícita e operação separada. A configuração pública real do app web é obrigatória; a aplicação recusa iniciar sem ela e recusa produção em desenvolvimento ou em hostname loopback.
 
-- Node.js 22.13 ou superior da linha 22;
-- npm;
-- Git;
-- Java 21 para executar os emuladores do Firebase.
+Homologação remota: [abrir painel](https://campanha-ulissis-lima-hml.web.app/painel). Hosting, regras/índices Firestore, Storage e a Function `mandatePublicData` foram publicados. As demais Functions e o CI/CD automático continuam pendentes. Verificações e limites estão no [registro de validações](docs/validation-log.md).
 
-Clone o repositório e instale as dependências da aplicação e das Cloud Functions:
+Com Docker:
 
 ```bash
-git clone https://github.com/EstratosTech/gerenciador-campanha-mandato.git
-cd gerenciador-campanha-mandato
+cp .env.homologacao.example .env.homologacao
+# Preencha HOMOLOG_FIREBASE_WEB_CONFIG com o JSON público real da homologação.
+npm run dev:docker
+```
+
+Abra http://127.0.0.1:5173/painel e use uma conta autorizada da homologação. O frontend mantém HMR; Auth, Firestore, Functions e Storage pertencem ao projeto remoto selecionado. `docker compose --env-file .env.homologacao logs -f` mostra os logs; `docker compose --env-file .env.homologacao stop` interrompe o frontend.
+
+Sem Docker:
+
+```bash
 npm run setup
-```
-
-`setup` executa `npm ci` na raiz e em `functions`, usando os dois arquivos de lock. Não é necessário copiar `node_modules`.
-
-## Rodar localmente
-
-### Demonstração com Docker Compose
-
-Com Docker Engine e Docker Compose v2 instalados, execute na raiz do repositório:
-
-```bash
-docker compose up --build --wait --wait-timeout 900
-```
-
-Não é necessário instalar Node.js, Java ou dependências no host. O comando prepara a imagem, inicia Auth/Firestore/Functions, aguarda a disponibilidade do backend, aplica automaticamente o seed fictício e inicia o frontend. Abra http://127.0.0.1:5173/painel e use `admin@demo.local`, `lider@demo.local` ou `territorio@demo.local`, com a senha `Demo@123456`. A interface dos emuladores fica em http://127.0.0.1:4000.
-
-A demonstração usa exclusivamente o projeto fictício `demo-campanha-local` para os serviços Firebase emulados, sem montar credenciais ou configurações do host. Não é uma instalação de produção nem simula integrações externas. Para parar, use `docker compose down`. Dados não são exportados entre reinicializações dos emuladores; o seed é reaplicado em cada início. Detalhes, portas e limitações estão em [Operação — Docker Compose](docs/operations.md#demonstração-com-docker-compose).
-
-### Desenvolvimento sem Docker
-
-Em um terminal:
-
-```bash
-npm run dev:backend
-```
-
-Em outro terminal, inicie o frontend:
-
-```bash
+cp firebase-app/.env.example firebase-app/.env.local
+# Preencha VITE_FIREBASE_CONFIG com o mesmo JSON público de homologação.
 npm run dev
 ```
 
-O Vite exibirá a URL local da aplicação. Quando o frontend é servido em `localhost`, `127.0.0.1` ou `::1`, Auth, Firestore e Functions usam os emuladores do projeto fictício `demo-campanha-local`, inclusive no preview local da build. A interface dos emuladores fica em <http://127.0.0.1:4000>.
+Detalhes, requisitos externos e limitações atuais: [Operação](docs/operations.md).
 
-Com os emuladores em execução, carregue os dados fictícios em um terceiro terminal:
+## Artefato de produção com Docker
 
 ```bash
-npm run seed:dev
+cp .env.producao.example .env.producao
+# Preencha PROD_FIREBASE_WEB_CONFIG com o JSON público real de produção.
+npm run compose:producao
 ```
 
-O seed é idempotente e cria três acessos com a senha `Demo@123456`:
+O Compose de produção constrói um bundle próprio e o serve com Nginx na porta 8082, sem HMR ou volumes de código. O healthcheck local valida o artefato HTTP; o navegador em loopback continua bloqueado para Firebase de produção. Seu uso funcional requer o hostname remoto de produção e infraestrutura HTTP/TLS apropriada. A publicação oficial continua no Firebase Hosting pelo CI/CD; executar Compose não publica Functions, regras ou dados.
 
-| Perfil | E-mail |
-| --- | --- |
-| Administrador | `admin@demo.local` |
-| Liderança | `lider@demo.local` |
-| Território | `territorio@demo.local` |
-
-Sem o seed, os emuladores começam vazios. Integrações externas não são simuladas automaticamente. Functions que dependem de segredos devem usar apenas valores fictícios em `functions/.secret.local`; nunca copie segredos de produção. O uso de `VITE_USE_EMULATORS=false` conecta o frontend ao backend real e exige autorização e uma conta de teste adequada.
-
-Antes de publicar uma alteração, execute:
+## Validar
 
 ```bash
+npm run lint
 npm run check:docs
-npm run check:deploy
+npm run check:build
 npm run test:unit
+npm run test:ci-config
 ```
 
-Os detalhes de desenvolvimento, testes, deploy, segredos e resposta a incidentes estão em [Operação](docs/operations.md) e [Testes](docs/testing.md).
+`check:build` compila frontend e Functions com uma fixture pública exclusiva de compilação, sem acessar dados ou publicar o bundle. `check:deploy` exige a configuração explícita real do ambiente e é usado antes de publicar. A integração de regras/handlers usa Firestore efêmero exclusivamente como ferramenta de testes no CI, nunca como backend da aplicação.
 
-## Ordem de precedência
+## Fluxo de pull requests
 
-Quando houver divergência, use esta ordem:
+O fluxo de trabalho é `feature/...` → `developer` → `main`:
 
-1. Código executado e configuração de infraestrutura definem o comportamento implantado.
-2. Testes automatizados definem os comportamentos que o projeto protege contra regressão.
-3. `firestore.rules` e `storage.rules` definem o acesso direto permitido aos clientes.
-4. Documentação normativa deste índice explica o comportamento esperado e seus limites.
-5. ADRs explicam por que decisões estruturais foram tomadas.
-6. Registros datados comprovam uma validação em determinado momento, mas não definem o estado atual.
+1. Crie uma branch de trabalho, como `feature/nova-funcionalidade`, a partir da `developer` atualizada.
+2. Implemente a mudança, execute as verificações da seção [Validar](#validar), faça os commits e envie a branch para o GitHub.
+3. Abra um PR com **origem `feature/nova-funcionalidade` e destino `developer`**. Aguarde o CI e a revisão antes de fazer merge.
+4. Depois do merge, publique e valide a mudança na homologação.
+5. Com a homologação aprovada, abra outro PR com **origem `developer` e destino `main`**, para revisão e liberação de produção.
 
-Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a documentação no mesmo conjunto de mudanças.
+O pull request é um recurso do GitHub. Você pode abri-lo pelo site em **Pull requests → New pull request**, escolhendo a branch de destino em **base** e a de origem em **compare**, ou pelo terminal com a GitHub CLI (`gh`). Git versiona e envia os commits; a GitHub CLI cria o PR no GitHub.
 
-## Mapa da documentação
-
-| Assunto | Documento canônico |
-| --- | --- |
-| Visão dos componentes e fluxos | [Arquitetura](docs/architecture.md) |
-| Entidades, coleções e vocabulário | [Modelo de domínio](docs/domain-model.md) |
-| Fontes, persistência, transformações e consumidores | [Mapa de fontes e linhagem de dados](docs/data-lineage.md) |
-| Tenants, papéis, autorização e segredos | [Modelo de segurança](docs/security-model.md) |
-| Serviços e fontes externas | [Integrações](docs/integrations.md) |
-| Desenvolvimento, deploy e resposta operacional | [Operação](docs/operations.md) |
-| Estratégia e comandos de teste | [Testes](docs/testing.md) |
-| Campanha, apoiadores, rede, agenda e grupos | [Módulo Campanha](docs/modules/campaign.md) |
-| Mandato, território, propostas e atividade pública | [Módulo Mandato](docs/modules/mandate.md) |
-| Despesas, pagamentos BB e reembolsos | [Módulo Financeiro](docs/modules/finance.md) |
-| Emendas e pesquisa legislativa | [Módulo Emendas](docs/modules/amendments.md) |
-| WhatsApp e comunicação | [Módulo Comunicação](docs/modules/communications.md) |
-| Monitoramento musical e missas | [Módulo Mobilização musical](docs/modules/music.md) |
-| Estratégias, Instagram e IA | [Módulo Estratégia e Analytics](docs/modules/strategy.md) |
-| Clientes, usuários e administração global | [Módulo Plataforma](docs/modules/platform.md) |
-| Decisões arquiteturais | [ADRs](docs/adr/README.md) |
-| Especificações reversas por funcionalidade | [Specs reconstruídas](docs/specs/plataforma-e-tenants.md) |
-| Regras para mudanças humanas e por IA | [Constituição e guardrails](docs/constitution.md) |
-| Lacunas, inconsistências e prioridades | [Plano de ação da auditoria](docs/plano-de-acao.md) |
-| Evidências históricas de validação | [Registro de validações](docs/validation-log.md) |
-
-## Artefatos que também são canônicos
-
-- `README.md`: entrada rápida, instalação e publicação.
-- `lib/campaign-types.ts`: tipos compartilhados do frontend.
-- `lib/tenant.ts`: coleções e auxiliares de escopo por cliente.
-- `functions/src/`: autorização no backend, integrações e regras executáveis.
-- `firestore.rules`: autorização para acesso direto ao Firestore.
-- `storage.rules`: autorização para acesso direto ao Storage.
-- `firebase.json`: recursos publicados, rewrites e configuração de Hosting.
-- `tests/` e `functions/test/`: contratos de comportamento automatizados.
-
-## Como manter a fonte de verdade
-
-Toda alteração deve atualizar os artefatos afetados:
-
-| Tipo de alteração | Atualização mínima |
-| --- | --- |
-| Regra de negócio | módulo correspondente e teste automatizado |
-| Entidade, campo ou coleção | modelo de domínio, segurança quando aplicável e teste |
-| Papel ou permissão | modelo de segurança, regras/backend e teste de autorização |
-| Integração externa | integrações, módulo consumidor e teste de falha parcial |
-| Mudança de arquitetura | arquitetura e novo ADR |
-| Deploy ou teste externo | registro de validações, com data e ambiente |
-| Novo módulo ou rota | índice, arquitetura, módulo e matriz de acesso |
-
-Não copie textos normativos para vários documentos. O documento secundário deve apontar para o canônico. Informações de operação que contenham segredos, dados pessoais ou credenciais não pertencem ao repositório.
-
-Todo novo arquivo Markdown em `docs/` deve ser incluído em [SUMMARY.md](docs/SUMMARY.md), para não ficar invisível na navegação do GitBook.
-
-Valide a estrutura e os links locais com:
+Exemplo pelo terminal, depois de fazer os commits na branch de trabalho, com `gh` instalado e autenticado (`gh auth login`):
 
 ```bash
-npm run check:docs
+git push -u origin feature/nova-funcionalidade
+gh pr create --base developer --head feature/nova-funcionalidade --fill
 ```
 
-## Conectar ao GitBook
+Após aprovar a homologação, o PR de promoção pode ser aberto com:
 
-1. No GitBook, crie um site ou espaço e escolha **Set up Git Sync**.
-2. Instale o aplicativo GitBook somente para `EstratosTech/gerenciador-campanha-mandato`.
-3. Selecione a branch `main`.
-4. Na primeira sincronização, escolha **GitHub → GitBook** para preservar os documentos existentes.
-5. Confira a prévia, a hierarquia de `SUMMARY.md` e os diagramas Mermaid antes de publicar.
-6. Ative revisões e mantenha alterações do editor visual em branches/change requests antes do merge.
+```bash
+gh pr create --base main --head developer --fill
+```
 
-Não escolha **GitBook → GitHub** na importação inicial: isso pode substituir a estrutura documental já versionada.
+A abertura do PR executa o CI. O deploy automático após o merge ainda está desativado no GitHub; as alterações locais do workflow e os pré-requisitos externos precisam ser publicados/configurados antes da ativação. Até lá, a publicação é manual. `npm run dev` inicia somente o ambiente local. Os detalhes de ambientes, aprovação e ativação estão em [CI/CD](docs/ci-cd.md).
 
-## Critério de pronto
+## CI/CD e publicação
 
-Uma mudança não está documentalmente concluída enquanto:
+`developer` corresponde à homologação; `main`, à produção (`campanha-ulissis-lima`). O workflow valida cada SHA, usa environments separados, confere suas proteções e autentica por OIDC/WIF. O CD só é ativado com a variável de repositório `FIREBASE_CD_ENABLED=true` depois da configuração externa revisada. Produção exige revisores e bloqueio de autoaprovação. Nenhum deploy é feito por PR.
 
-- o comportamento e os limites estiverem descritos no documento canônico;
-- os arquivos de implementação e testes relacionados estiverem referenciados;
-- permissões e isolamento por cliente tiverem sido considerados;
-- falhas de fontes externas não forem confundidas com ausência de dados;
-- decisões estruturais novas estiverem registradas em ADR;
-- resultados datados estiverem separados da especificação permanente.
+O caminho manual também exige ambiente e variáveis explícitos:
 
-Use os modelos em [templates/module.md](docs/templates/module.md) e [templates/adr.md](docs/templates/adr.md) para novos documentos.
+```bash
+npm run deploy -- --environment=homologacao
+# ou, somente quando autorizado:
+npm run deploy -- --environment=producao
+```
+
+Informe `FIREBASE_PROJECT_ID`, `FIREBASE_HOSTING_SITES` e `FIREBASE_WEB_CONFIG` do ambiente. Não há projeto `default` em `.firebaserc`. O comando compila e publica Hosting, Functions, regras/índices do Firestore e regras de Storage; não cria banco, usuários, segredos, integrações ou faturamento. A publicação não é atômica.
+
+Configuração administrativa, variáveis, bloqueios e recuperação: [CI/CD](docs/ci-cd.md). Não substituir `BB_BANK_CONFIG_KEY` nem copiar credenciais de produção para homologação.
+
+## Organização
+
+- `firebase-app/`: entrada do frontend publicado.
+- `app/`, `components/`, `hooks/`, `lib/`: telas, componentes e serviços.
+- `functions/src/`: backend, pagamentos, reconciliação, emendas, WhatsApp e demais integrações.
+- `functions/test/`, `tests/`: testes.
+- `firestore.rules`, `firestore.indexes.json`: controle de acesso e índices.
+- `public/`: imagens e dados públicos de apresentação.
+- `app/` preserva a estrutura original de componentes; o build e o deploy Firebase usam `vite.firebase.config.ts`.
+
+## Documentação e fonte única de verdade
+
+O índice oficial da documentação está em [docs/README.md](docs/README.md). Ele define onde registrar arquitetura, regras de negócio, segurança, integrações, operação, decisões e evidências de validação.
+
+Ao alterar comportamento, dados, permissões ou operação, atualize no mesmo pull request o documento correspondente e os testes afetados. Relatos datados de deploy ou validação são evidências históricas e não substituem a especificação vigente.
+
+## Regras de negócio que precisam ser preservadas
+
+- Isolamento por cliente/tenant em consultas, cadastros, relatórios e WhatsApp.
+- A identidade do candidato deve corresponder ao cliente cadastrado.
+- A plataforma envia lotes BB para aprovação; **não deve liberar pagamentos de produção pela API**.
+- “Consistente”, “enviado” e débito de provisão não equivalem a pagamento concluído. Preserve estados individuais, rejeições, cancelamentos e comprovantes.
+- Não reenviar despesas pagas ou já vinculadas a remessa ativa. Limite operacional da interface: 250 itens por lote.
+- O nome retornado em uma consulta não é, por si só, prova de titularidade de uma chave Pix.
+
+## Dados e acesso
+
+Esta distribuição não contém certificados, senhas, tokens, extratos, planilhas de pagamento ou bases pessoais de importação. Os módulos de importação histórica permanecem com listas vazias. Os dados reais continuam no Firebase; compartilhar o código não concede acesso ao banco nem ao Secret Manager.
+
+A configuração Firebase do navegador contém identificadores públicos, não uma credencial administrativa. A segurança depende das regras do Firestore e da autorização das Functions. Cadastre credenciais bancárias e certificados na configuração protegida de cada cliente; não no código-fonte.
+
+Código privado. Acesso e uso sujeitos à autorização do proprietário.
+
+## Dependências
+
+Os locks preservam as versões usadas pelo projeto. A instalação pode apontar avisos de segurança em dependências existentes; revise com `npm audit` e valide as atualizações antes de publicar. Não use `npm audit fix --force` diretamente em produção.
+
+## Modo Mandato — atualização de 24/10/2026
+
+Interface branca e azul GC, Meu Resultado como entrada, agenda com fontes do gabinete/Câmara/Senado e mapa navegável Brasil/UF/município ou RA. Histórico por ano da eleição desde 1990, conforme disponibilidade do TSE; não representa ocupação efetiva do cargo em qualquer data.
+
+Detalhes de fontes, fotos, lacunas do acervo e publicação: [docs/mandato-layout.md](docs/mandato-layout.md). Os dados históricos públicos são carregados por ano e UF sob demanda. Instalação e deploy continuam pelos comandos npm descritos acima.

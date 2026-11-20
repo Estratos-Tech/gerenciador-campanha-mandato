@@ -75,3 +75,8 @@ devenv.local.yaml
 
 # pre-commit
 .pre-commit-config.yaml
+
+# Public environment templates are versioned; local values are not.
+!.env.homologacao.example
+!.env.producao.example
+.codeagentswarm/

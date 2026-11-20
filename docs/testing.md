@@ -16,26 +16,31 @@ Os testes são parte da fonte de verdade porque protegem regras que não podem d
 
 ## Comandos canônicos
 
-Requisitos: Node.js 22.13+ da linha 22, npm, Java 21 para integração e OpenSSL no `PATH` para os testes de certificados. No NixOS, usar `devenv shell`: essas ferramentas estão declaradas no `devenv.nix`. Também é possível executar cada comando com `devenv shell -- npm run NOME_DO_SCRIPT`.
+Requisitos locais: Node.js 22.13+ da linha 22, npm e OpenSSL no `PATH` para os testes de certificados. No NixOS, usar `devenv shell`: essas ferramentas estão declaradas no `devenv.nix`. Java 21 pertence ao job de integração do CI, que usa Firestore efêmero separado da aplicação. Também é possível executar comandos com `devenv shell -- npm run NOME_DO_SCRIPT`.
 
 ```bash
 npm run lint
-npm run check:deploy
+npm run check:build
 npm run check:docs
 npm run test:unit
-npm run test:integration
 npm run test:ci-config
 ```
 
 `test:unit` inclui os testes de configuração Firebase do frontend. `test:integration` compila o backend e executa os cinco arquivos de integração existentes no emulador Firestore, com `firebase.test.json` e projeto fictício `demo-campanha-bb`. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
 
-`node scripts/validate-local.mjs` continua disponível como validação agregada legada, mas repete parte dos testes/builds acima. Não é necessário executá-lo adicionalmente no workflow.
+A integração carrega `functions/test/helpers/integration-network.cjs` antes dos arquivos de teste. Fetch, conexões TCP/TLS e resolução DNS não simulados são limitados a loopback/fixtures locais. Uma tentativa externa faz o arquivo falhar ao finalizar, mesmo quando o código captura a exceção; os logs incluem somente tipo de acesso e host, sem caminhos, query ou credenciais. Fetch nativo não segue redirecionamentos automáticos de fixtures; respostas com redirect devem ser simuladas explicitamente quando necessárias.
+
+Os adaptadores de coletivas, Câmara e Transferegov nos testes de emendas usam mocks restaurados ao finalizar cada cenário. Leitura de cache e cache miss também recusam invocação de adaptadores e contam tentativas capturadas. Os testes do próprio bloqueio de rede usam apenas servidores locais efêmeros, sem Firebase, seed ou porta 5173. Essa verificação não substitui a execução da suíte de handlers com Firestore no CI.
+
+`check:build` usa configuração pública fictícia apenas para compilar frontend e Functions, sem consultar Firebase; o artefato não deve ser publicado. O build de publicação usa `check:deploy` com configuração explícita real do ambiente. Testes de configuração cobrem projeto, Auth, Storage, app/número, bloqueio de produção local, políticas de aprovação e isolamento de conta/provider/sites de deploy.
 
 Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`. O build Vite não substitui uma checagem TypeScript independente do frontend.
 
 Consulte [CI/CD](ci-cd.md) para o fluxo de branches e ambientes e [Registro de validações](validation-log.md) para o resultado efetivamente obtido. A validação local de 2026-11-09 encontrou bloqueios nos testes de certificado legado e sincronização de emendas; eles não foram ignorados pelo workflow.
 
-O seed fictício `npm run seed:dev` continua sendo a base isolada para testes comuns. Para smoke tests locais com estrutura próxima da produção, use o seed lean sanitizado descrito em [operations.md](operations.md); ele não substitui fixtures determinísticas nem autoriza conexão do frontend ao projeto real.
+O frontend local usa somente homologação remota, sem seed ou emuladores. Fixtures unitárias permanecem em memória. A suíte de integração usa Firestore efêmero e projeto fictício exclusivamente como ferramenta de testes no CI, sem credenciais ou dados reais. Não apontar testes destrutivos para homologação ou produção. Smoke autenticado exige conta apropriada e não deve executar pagamentos ou mensagens.
+
+O snapshot remoto manual tem regressões em `tests/firestore-lean-snapshot.test.mjs`, incluídas automaticamente nos unitários. Usam transporte simulado e diretórios temporários: verificam isolamento de tenant/projeto, remoção de segredos e dados privados, reescrita de referências, seleção lean, mínimo de identidade Auth, conflito sem sobrescrita, resultado parcial por Auth ausente, retomada idempotente e ausência de retentativa após commit incerto. Não leem nem escrevem Firebase real. A operação autorizada e suas verificações de leitura posterior devem ser registradas separadamente no [Registro de validações](validation-log.md).
 
 ## Cenários mínimos por risco
 

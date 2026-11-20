@@ -1,13 +1,7 @@
-# Allowlist: no host env, secrets, credentials, snapshots, Git or dependencies.
+# Frontend source allowlist. No host configuration, credentials, data or seeds.
 **
 !package.json
 !package-lock.json
-!functions/
-!functions/package.json
-!functions/package-lock.json
-!functions/tsconfig.json
-!functions/src/
-!functions/src/**
 !app/
 !app/**
 !components/
@@ -16,18 +10,19 @@
 !hooks/**
 !lib/
 !lib/**
+!functions/
+functions/**
+!functions/src/
+functions/src/**
+!functions/src/firebase-environments.json
 !firebase-app/
 !firebase-app/**
 !public/
 !public/**
-!scripts/
-!scripts/docker-dev.mjs
-!scripts/seed-dev.mjs
-!scripts/configure-demo-mandate.mjs
 !vite.firebase.config.ts
 !tsconfig.json
-!firestore.rules
-!firestore.indexes.json
+!docker/
+!docker/nginx.conf
 **/.env*
 **/.secret*
 **/node_modules

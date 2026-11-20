@@ -22,4 +22,6 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 - [ADR 009 — Observabilidade estruturada e rastreável](ADR-009-observabilidade-rastreavel.md)
 - [ADR 010 — Visão materializada de emendas por tenant](ADR-010-visao-materializada-emendas.md)
 
+- [ADR 011 — Ambientes Firebase remotos explícitos](ADR-011-ambientes-firebase-remotos.md)
+
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.

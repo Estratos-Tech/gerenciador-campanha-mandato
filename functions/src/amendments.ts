@@ -1,3 +1,4 @@
+import { runtimeServiceAccount } from './runtime-environment';
 import {PaymentDateCache} from './amendment-payments';
 import {executionDocument} from './amendment-documents';
 import { collectiveSearch, collectiveMonitor, collectiveDocuments, collectiveDocumentDetail } from './amendments-collective';
@@ -21,7 +22,7 @@ import {SectorSource} from './amendments-core';
 import {recordCacheObservation,recordLineageStep, runObservedOperation} from './observability';
 if (!getApps().length) initializeApp();
 const db=getFirestore(), master=defineSecret('BB_BANK_CONFIG_KEY');
-const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com', secrets:[master], timeoutSeconds:540, memory:'512MiB' as const};
+const options={region:'southamerica-east1', serviceAccount:runtimeServiceAccount(), secrets:[master], timeoutSeconds:540, memory:'512MiB' as const};
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function seal(value: MonitorConfig, tenant:string) {
   const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',Buffer.from(master.value(),'base64'),iv);cipher.setAAD(Buffer.from(`amendments:${tenant}`));

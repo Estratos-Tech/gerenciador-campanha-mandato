@@ -1,3 +1,4 @@
+import { applicationOrigin } from './runtime-environment';
 import { randomBytes } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -8,8 +9,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const region = 'southamerica-east1';
-const appOrigin = 'https://campanha-ulissis-lima.web.app';
-const callbackUrl = `${appOrigin}/configuracoes`;
+const callbackUrl = () => `${applicationOrigin()}/configuracoes`;
 const instagramAppId = defineSecret('CAMPAIGN_INSTAGRAM_APP_ID');
 const instagramAppSecret = defineSecret('CAMPAIGN_INSTAGRAM_APP_SECRET');
 const openAiKey = defineSecret('CAMPAIGN_ANALYTICS_OPENAI_API_KEY');
@@ -81,7 +81,7 @@ async function completeOauthConnection(state: string, code: string, auth: { uid:
     client_id: instagramAppId.value().trim(),
     client_secret: instagramAppSecret.value().trim(),
     grant_type: 'authorization_code',
-    redirect_uri: callbackUrl,
+    redirect_uri: callbackUrl(),
     code,
   });
   const shortResponse = await fetch('https://api.instagram.com/oauth/access_token', { method: 'POST', body: form });
@@ -909,7 +909,7 @@ export async function handleInstagramAnalytics(request: any) {
     });
     const url = new URL('https://www.instagram.com/oauth/authorize');
     url.searchParams.set('client_id', instagramAppId.value().trim());
-    url.searchParams.set('redirect_uri', callbackUrl);
+    url.searchParams.set('redirect_uri', callbackUrl());
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('scope', 'instagram_business_basic,instagram_business_manage_insights');
     url.searchParams.set('state', state);

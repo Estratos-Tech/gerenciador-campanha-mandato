@@ -10,7 +10,6 @@
   packages = with pkgs; [
     git
     openssl
-    jdk21_headless
     actionlint
     podman
     docker-compose

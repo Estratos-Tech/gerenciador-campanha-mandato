@@ -86,7 +86,7 @@ Este documento transforma padrões observados em regras explícitas para mudanç
 2. Mudança de tenant/autorização inclui teste positivo e negativos entre tenants, papéis e estados.
 3. Integração externa cobre sucesso, vazio, timeout, autenticação, paginação e parcial.
 4. Webhook/fila cobre assinatura inválida, duplicata, concorrência, retry e evento de outro tenant.
-5. Antes do merge: `npm run check:docs`, `npm run check:deploy` e `npm run test:unit`; quando regras/Firestore mudarem, executar `node scripts/validate-local.mjs`.
+5. Antes do merge: `npm run check:docs`, `npm run check:deploy` e `npm run test:unit`; quando regras/Firestore mudarem, executar a suíte `npm run test:integration` isolada no CI.
 6. Deploy requer autorização, verificação pós-deploy e tratamento explícito de falha parcial.
 
 ## 10. Critério de pronto para IA e humanos
