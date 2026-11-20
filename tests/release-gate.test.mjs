@@ -78,7 +78,7 @@ for(const status of [401,403,404,500])test(`GitHub HTTP ${status}: Firebase neve
   globalThis.fetch=async()=>new Response('',{status});
   try {
     const read=githubReader({GITHUB_ACTIONS:'true',GITHUB_TOKEN:'fixture-token'});
-    await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read}),identity:()=>manifest,readManifest:()=>manifest,execute:async()=>starts++}),new RegExp(`HTTP ${status}`));
+    await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read}),identity:()=>manifest,readManifest:()=>manifest,validateIdentity:()=>{},execute:async()=>starts++}),new RegExp(`HTTP ${status}`));
     assert.equal(starts,0);
   }finally{globalThis.fetch=original;}
 });
@@ -88,7 +88,7 @@ for(const name of ['SHA changed','environment changed','previous PR CI','previou
   if(name==='environment changed')f.env.RELEASE_ENVIRONMENT='producao';
   if(name==='previous PR CI')f.map.get(`${base}/actions/runs/13`).event='pull_request';
   if(name==='previous run pending')f.map.get(`${base}/actions/runs/13`).status='in_progress';
-  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o}),identity:()=>manifest,readManifest:()=>manifest,execute:async()=>starts++}));assert.equal(starts,0);
+  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o}),identity:()=>manifest,readManifest:()=>manifest,validateIdentity:()=>{},execute:async()=>starts++}));assert.equal(starts,0);
 });
 
 const badCases=[
@@ -133,7 +133,7 @@ const badCases=[
 ];
 for(const [name,mutate] of badCases)test(`${name}: Firebase never starts`,async()=>{
   const f=fixture({ci:true});mutate(f);let starts=0;
-  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read:f.options.read,source,workflow:f.options.workflow}),identity:()=>manifest,readManifest:()=>manifest,execute:async()=>starts++}));
+  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read:f.options.read,source,workflow:f.options.workflow}),identity:()=>manifest,readManifest:()=>manifest,validateIdentity:()=>{},execute:async()=>starts++}));
   assert.equal(starts,0);
 });
 for(const name of ['pending','failure','missing CI','wrong local branch','dirty after verification'])test(`manual ${name}: dispatch never starts`,async()=>{
@@ -145,7 +145,7 @@ for(const name of ['pending','failure','missing CI','wrong local branch','dirty 
   await assert.rejects(requestDeployment(['--environment=homologacao','--ci-run=12'],{git:f.options.git,verify:async o=>{const r=await verifyRelease({...f.options,...o});if(name==='dirty after verification')f.state.status=' M changed';return r;},dispatch:async()=>starts++}));assert.equal(starts,0);
 });
 for(const name of ['absent','self','rejected','other environment','ambiguous','bypass','rerun','missing actor'])test(`production approval ${name}: Firebase never starts`,async()=>{
-  const f=fixture({ci:true,production:true}),path=`${base}/actions/runs/12/approvals`,history=f.map.get(path);let starts=0;
+  const f=fixture({ci:true,production:true}),targetManifest={...manifest,environment:'producao',project:firebaseEnvironments.producao.projectId,sites:firebaseEnvironments.producao.hostingSites},path=`${base}/actions/runs/12/approvals`,history=f.map.get(path);let starts=0;
   if(name==='absent')f.map.set(path,[]);
   if(name==='self')history[0].user.login='requester';
   if(name==='rejected')history[0].state='rejected';
@@ -154,11 +154,11 @@ for(const name of ['absent','self','rejected','other environment','ambiguous','b
   if(name==='bypass')f.metadata.can_admins_bypass=true;
   if(name==='missing actor')delete f.run.actor;
   if(name==='rerun'){f.run.run_attempt=2;f.map.set(`${base}/actions/runs/12/attempts/2/jobs?per_page=100`,f.jobs);}
-  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o}),identity:()=>manifest,readManifest:()=>manifest,execute:async()=>starts++}));assert.equal(starts,0);
+  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o}),identity:()=>targetManifest,readManifest:()=>targetManifest,validateIdentity:()=>{},execute:async()=>starts++}));assert.equal(starts,0);
 });
 for(const field of ['sha','project','environment','inputsSha256','fileCount','sites'])test(`artifact ${field} differs: Firebase never starts`,async()=>{
   const f=fixture({ci:true});let starts=0;const changed={...manifest,[field]:'changed'};
-  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o}),identity:()=>changed,readManifest:()=>manifest,execute:async()=>starts++}));assert.equal(starts,0);
+  await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o}),identity:()=>changed,readManifest:()=>manifest,validateIdentity:()=>{},execute:async()=>starts++}));assert.equal(starts,0);
 });
 test('fingerprint covers compiled frontend/backend, Firebase config, rules and environment inputs; symlinks fail closed',async()=>{
   const root=mkdtempSync(join(tmpdir(),'release-artifact-'));
@@ -171,7 +171,7 @@ test('fingerprint covers compiled frontend/backend, Firebase config, rules and e
     for(const path of paths.filter(p=>p!=='firebase.ci.json')){
       writeFileSync(join(root,path),'changed');assert.notEqual(artifactIdentity({root,release,webConfig}).inputsSha256,before.inputsSha256,path);
       let starts=0;
-      await assert.rejects(protectedFirebaseDeploy({env:{...f.env,VITE_FIREBASE_CONFIG:webConfig},git:f.options.git,verify:()=>verifyRelease(f.options),identity:({release})=>artifactIdentity({root,release,webConfig}),readManifest:()=>before,execute:async()=>starts++}));
+      await assert.rejects(protectedFirebaseDeploy({env:{...f.env,VITE_FIREBASE_CONFIG:webConfig},git:f.options.git,verify:()=>verifyRelease(f.options),identity:({release})=>artifactIdentity({root,release,webConfig}),readManifest:()=>before,validateIdentity:()=>{},execute:async()=>starts++}));
       assert.equal(starts,0);writeFileSync(join(root,path),'fixture');
     }
     writeFileSync(join(root,'firebase.ci.json'),'{}');assert.throws(()=>artifactIdentity({root,release,webConfig}),/Firebase config/);
