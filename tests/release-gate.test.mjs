@@ -77,7 +77,7 @@ for(const status of [401,403,404,500])test(`GitHub HTTP ${status}: Firebase neve
   const f=fixture({ci:true}),original=globalThis.fetch;let starts=0;
   globalThis.fetch=async()=>new Response('',{status});
   try {
-    const read=githubReader({GITHUB_ACTIONS:'true',GITHUB_TOKEN:'fixture-token'});
+    const read=githubReader({GITHUB_ACTIONS:'true',RELEASE_GITHUB_READ_TOKEN:'fixture-read-only-token'});
     await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read}),identity:()=>manifest,readManifest:()=>manifest,validateIdentity:()=>{},execute:async()=>starts++}),new RegExp(`HTTP ${status}`));
     assert.equal(starts,0);
   }finally{globalThis.fetch=original;}
@@ -210,4 +210,87 @@ test('invalid publisher identity prevents the Firebase executor after otherwise 
   const f=fixture({ci:true});let starts=0;
   await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o}),identity:()=>manifest,readManifest:()=>manifest,execute:async()=>starts++}),/OIDC/);
   assert.equal(starts,0);
+});
+
+// Exercise the real HTTP reader through the publisher, with only the network and
+// final Firebase process simulated. A different credential failure must not make
+// the otherwise complete CI/approval/artifact fixture pass these assertions.
+for(const production of [false,true])test(`dedicated repository read credential authorizes the simulated ${production?'production':'homologacao'} path`,async()=>{
+  const f=fixture({ci:true,production}),prior=globalThis.fetch,requests=[];
+  const expected={...manifest,environment:f.environment,project:firebaseEnvironments[f.environment].projectId,sites:firebaseEnvironments[f.environment].hostingSites};
+  const readerEnv={GITHUB_ACTIONS:'true',RELEASE_GITHUB_READ_TOKEN:'fixture-scoped-read-token',GITHUB_TOKEN:'fixture-incompatible-builtin-token'};
+  globalThis.fetch=async(url,options)=>{
+    assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.ok(options.signal);
+    assert.equal(options.headers.Authorization,'Bearer fixture-scoped-read-token');
+    assert.ok(url.startsWith(`https://api.github.com${base}/`));
+    const path=url.slice('https://api.github.com'.length);requests.push(path);
+    return new Response(JSON.stringify(await f.options.read(path)),{status:200});
+  };
+  try {
+    let starts=0;
+    const read=githubReader(readerEnv);
+    f.env.RELEASE_GITHUB_READ_TOKEN=readerEnv.RELEASE_GITHUB_READ_TOKEN;
+    await protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read}),identity:()=>expected,readManifest:()=>expected,validateIdentity:()=>{},execute:async(args,options)=>{
+      starts++;assert.equal(options.env.RELEASE_GITHUB_READ_TOKEN,undefined);
+      assert.equal(options.env.VITE_DEPLOY_ENVIRONMENT,f.environment);
+    }});
+    assert.equal(starts,1);
+    assert.ok(requests.includes(`${base}/actions/variables/FIREBASE_CI_WORKFLOW_SHA256`));
+    assert.ok(requests.includes(`${base}/environments/${f.environment}/variables?per_page=100`));
+  }finally{globalThis.fetch=prior;}
+});
+for(const credential of ['absent','builtin only','empty','invalid header'])test(`read credential ${credential}: no fallback, HTTP or Firebase`,async()=>{
+  const f=fixture({ci:true}),prior=globalThis.fetch;let http=0,starts=0;
+  const env={GITHUB_ACTIONS:'true'};
+  if(credential==='builtin only')env.GITHUB_TOKEN='fixture-builtin-token';
+  if(credential==='empty')env.RELEASE_GITHUB_READ_TOKEN='';
+  if(credential==='invalid header')env.RELEASE_GITHUB_READ_TOKEN='fixture\ninvalid';
+  globalThis.fetch=async()=>{http++;throw Error('HTTP must not start');};
+  try{
+    const read=githubReader(env);
+    await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read}),identity:()=>manifest,readManifest:()=>manifest,validateIdentity:()=>{},execute:async()=>starts++}),/Dedicated GitHub release read credential required/);
+    assert.equal(http,0);assert.equal(starts,0);
+  }finally{globalThis.fetch=prior;}
+});
+for(const denied of ['pin','environment variables'])test(`read credential lacks ${denied} permission: HTTP403 prevents Firebase despite complete release evidence`,async()=>{
+  const f=fixture({ci:true}),prior=globalThis.fetch,requests=[];let starts=0;
+  const target=denied==='pin'?`${base}/actions/variables/FIREBASE_CI_WORKFLOW_SHA256`:`${base}/environments/homologacao/variables?per_page=100`;
+  globalThis.fetch=async(url,options)=>{
+    assert.equal(options.headers.Authorization,'Bearer fixture-underprivileged-token');
+    const path=url.slice('https://api.github.com'.length);requests.push(path);
+    if(path===target)return new Response('',{status:403});
+    return new Response(JSON.stringify(await f.options.read(path)),{status:200});
+  };
+  try{
+    const read=githubReader({GITHUB_ACTIONS:'true',RELEASE_GITHUB_READ_TOKEN:'fixture-underprivileged-token',GITHUB_TOKEN:'fixture-otherwise-privileged-token'});
+    await assert.rejects(protectedFirebaseDeploy({env:f.env,git:f.options.git,verify:o=>verifyRelease({...f.options,...o,read}),identity:()=>manifest,readManifest:()=>manifest,validateIdentity:()=>{},execute:async()=>starts++}),/HTTP 403/);
+    assert.equal(requests.at(-1),target);assert.equal(starts,0);
+  }finally{globalThis.fetch=prior;}
+});
+test('release reader refuses other repositories, origins and path traversal before sending credentials',async()=>{
+  const prior=globalThis.fetch;let http=0;
+  globalThis.fetch=async()=>{http++;throw Error('HTTP must not start');};
+  try{
+    for(const env of [{GITHUB_ACTIONS:'true',RELEASE_GITHUB_READ_TOKEN:'fixture-token'},{}]){
+      const read=githubReader(env);
+      for(const path of ['/repos/other/repo/actions/runs/1',`${base}/../other`,`${base}/%2e%2e/other`,`${base}/contents/x#fragment`,`https://external.invalid${base}/contents/x`])await assert.rejects(read(path),/outside the approved repository/);
+    }
+    assert.equal(http,0);
+  }finally{globalThis.fetch=prior;}
+});
+test('release reader sanitizes invalid responses and network errors without exposing credentials',async()=>{
+  const prior=globalThis.fetch,read=githubReader({GITHUB_ACTIONS:'true',RELEASE_GITHUB_READ_TOKEN:'fixture-private-token'});
+  try{
+    globalThis.fetch=async()=>new Response('fixture-private-token',{status:200});
+    await assert.rejects(read(`${base}/actions/variables/x`),{message:'GitHub release verification returned invalid JSON.'});
+    globalThis.fetch=async()=>{throw Error('fixture-private-token');};
+    await assert.rejects(read(`${base}/actions/variables/x`),{message:'GitHub release verification unavailable (network error).'});
+  }finally{globalThis.fetch=prior;}
+});
+test('only the three gate steps receive the dedicated environment secret; builtin token permissions stay valid',()=>{
+  const text=workflow.toString(),deploy=text.slice(text.indexOf('  deploy:'));
+  assert.equal((deploy.match(/RELEASE_GITHUB_READ_TOKEN: \$\{\{ secrets.FIREBASE_RELEASE_READ_TOKEN \}\}/g)||[]).length,3);
+  assert.doesNotMatch(deploy,/GITHUB_TOKEN:/);
+  assert.doesNotMatch(deploy,/^      (variables|environments|actions):/m);
+  for(const name of ['Verify exact CI commit, workflow and environment approval','Capture exact release input identity','Deploy Hosting, Functions, Firestore and Storage rules'])assert.ok(deploy.includes(`- name: ${name}\n        env:\n          RELEASE_GITHUB_READ_TOKEN: \${{ secrets.FIREBASE_RELEASE_READ_TOKEN }}`));
 });

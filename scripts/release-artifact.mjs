@@ -34,9 +34,13 @@ export async function protectedFirebaseDeploy({env=process.env,git=gitRead,verif
   assertCleanCommit({environment:release.environment,sha:release.sha,git,ci:true,context:env});
   validateIdentity(env);
   const args=['node_modules/firebase-tools/lib/bin/firebase.js','deploy','--project',release.project,'--config','firebase.ci.json','--only','hosting,functions,firestore:rules,firestore:indexes,storage','--non-interactive'];
-  if(execute)await execute(args);
+  // The GitHub read credential authorizes the gate, not the Firebase process.
+  const publisherEnv={...env,FIREBASE_DEBUG_PATH:'/dev/null'};
+  delete publisherEnv.RELEASE_GITHUB_READ_TOKEN;
+  const processOptions={env:publisherEnv,stdio:'inherit'};
+  if(execute)await execute(args,processOptions);
   else {
-    const result=spawnSync(process.execPath,args,{env:{...env,FIREBASE_DEBUG_PATH:'/dev/null'},stdio:'inherit'});
+    const result=spawnSync(process.execPath,args,processOptions);
     if(result.status!==0)throw Error('Firebase publication failed; inspect partial resource state before retrying.');
   }
   return {sha:release.sha,project:release.project,published:true};
