@@ -1,5 +1,8 @@
 // Preload only in integration tests. Real network is limited to loopback/Unix
 // fixtures. An unexpected external attempt fails the file even if code catches it.
+// Google SDKs probe GCE metadata even when Firestore uses an emulator. Disable
+// discovery before any SDK import; explicit metadata access is still denied.
+process.env.METADATA_SERVER_DETECTION = 'none';
 const net = require('node:net');
 const dns = require('node:dns');
 const violations = new Set();
