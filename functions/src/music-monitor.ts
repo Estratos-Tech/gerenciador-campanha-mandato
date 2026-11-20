@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { runtimeServiceAccount } from './runtime-environment';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { getFunctions as getAdminFunctions } from 'firebase-admin/functions';
@@ -18,8 +19,7 @@ const metaUserId = defineSecret('META_IG_USER_ID');
 export const musicMonitorSecrets = [openAiKey, metaToken, metaInstagramToken, metaUserId];
 const region = 'southamerica-east1';
 const timeZone = 'America/Sao_Paulo';
-const runtimeServiceAccount =
-  'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com';
+const serviceAccount = runtimeServiceAccount();
 
 const clean = (value = '') => String(value)
   .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -1771,7 +1771,7 @@ export async function handleMusicEvents(request: any) {
 export const manageMusicEvents = onCall({
   region,
   cors: true,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount,
   secrets: [openAiKey, metaInstagramToken, metaUserId],
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1779,7 +1779,7 @@ export const manageMusicEvents = onCall({
 
 export const processSundayMassAuditBatch = onTaskDispatched({
   region,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount,
   secrets: [openAiKey, metaInstagramToken, metaUserId],
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1791,8 +1791,8 @@ export const processSundayMassAuditBatch = onTaskDispatched({
 
 export const processWeekdayMassAuditBatch = onTaskDispatched({
   region,
-  serviceAccount: runtimeServiceAccount,
-  invoker: [runtimeServiceAccount],
+  serviceAccount,
+  invoker: serviceAccount ? [serviceAccount] : 'private',
   secrets: [openAiKey, metaInstagramToken, metaUserId],
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1804,7 +1804,7 @@ export const processWeekdayMassAuditBatch = onTaskDispatched({
 
 const musicAuditBatchOptions = {
   region,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount,
   secrets: [openAiKey, metaInstagramToken, metaUserId],
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1867,7 +1867,7 @@ export const auditMusicEvents = onSchedule({
   schedule: '0 7,16 * * *',
   timeZone,
   region,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount,
   secrets: [openAiKey, metaInstagramToken, metaUserId],
   timeoutSeconds: 540,
   memory: '1GiB',

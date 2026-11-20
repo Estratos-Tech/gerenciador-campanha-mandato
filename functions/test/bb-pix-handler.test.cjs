@@ -1,3 +1,4 @@
+require('./helpers/integration-network.cjs');
 // Executar SOMENTE com o Firestore Emulator em 127.0.0.1:8180:
 // FIRESTORE_EMULATOR_HOST=127.0.0.1:8180 node --test functions/test/bb-pix-handler.test.cjs
 const { test, before, after } = require('node:test');

@@ -1,3 +1,4 @@
+require('./helpers/integration-network.cjs');
 const {test,before,after}=require('node:test');const assert=require('node:assert/strict');
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8180')throw Error('Somente emulador.');
 process.env.GCLOUD_PROJECT='demo-campanha-bb';

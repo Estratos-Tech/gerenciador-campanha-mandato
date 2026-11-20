@@ -1,3 +1,4 @@
+import { runtimeServiceAccount } from './runtime-environment';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
@@ -43,7 +44,7 @@ async function authorize(request: CallableRequest) {
   return { uid: request.auth.uid, tenantId };
 }
 
-export const manageBbBankSettings = onCall({region:'southamerica-east1',cors:true,timeoutSeconds:60,serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',secrets:[master,legacySecret]}, async request => {
+export const manageBbBankSettings = onCall({region:'southamerica-east1',cors:true,timeoutSeconds:60,serviceAccount:runtimeServiceAccount(),secrets:[master,legacySecret]}, async request => {
   const {uid,tenantId} = await authorize(request);
   const data = object(request.data), env = environment(data.environment);
   const legacy = object(object(object(JSON.parse(legacySecret.value() || '{}')).tenants)[tenantId]);

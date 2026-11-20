@@ -32,7 +32,7 @@ flowchart LR
 
 ### Navegação e carregamento do frontend
 
-O frontend usa `BrowserRouter`; a URL é a fonte de verdade da seção ativa. `lib/app-routes.ts` concentra os caminhos, a resolução das seções, as rotas públicas e os escopos de dados necessários por área. O Firebase Hosting direciona as rotas da SPA para `index.html`, preservando links diretos, atualização da página e histórico do navegador.
+O frontend usa `BrowserRouter`; a URL é a fonte de verdade da seção ativa. `lib/app-routes.ts` concentra os caminhos, a resolução das seções, as rotas públicas e os escopos de dados necessários por área. O Firebase Hosting direciona as rotas da SPA para `painel.html`, preservando links diretos, atualização da página e histórico do navegador.
 
 Áreas funcionais externas ao shell são carregadas com `React.lazy` e `Suspense`. Os listeners de coleções operacionais do Firestore são abertos apenas quando a seção ativa declara que consome aquele conjunto de dados; tenant, perfil e autorização continuam sendo carregados no shell. Essa otimização não altera as regras de segurança nem transforma a presença de um link em autorização.
 
@@ -74,9 +74,15 @@ Operações instrumentadas recebem um `operationId` no backend e podem receber u
 - Catálogos públicos estáticos não devem conter CPF, contato ou outros campos pessoais desnecessários.
 - O backend usa `southamerica-east1` como região principal das Functions.
 
+## Ambientes e desenvolvimento
+
+O [ADR 011](adr/ADR-011-ambientes-firebase-remotos.md) determina desenvolvimento com frontend local e Firebase de homologação remoto, sem emuladores/seed de aplicação e sem fallback para produção. O registro público compartilhado `functions/src/firebase-environments.json`, exposto ao frontend por `lib/firebase-environments.mjs`, e `lib/firebase-config.mjs` concentram identidade e validação de Auth, Firestore, Functions e Storage. O Vite rejeita configuração ausente antes de iniciar; o navegador também recusa produção em loopback.
+
+`compose.yaml` executa somente Vite com HMR; `compose.producao.yaml` constrói e serve um bundle de produção com Nginx. As Functions continuam gerenciadas pelo Firebase e resolvem conta/URLs no próprio projeto por `functions/src/runtime-environment.ts`. Integração com Firestore efêmero é somente ferramenta de testes do CI. Operação e publicação são definidas em [Operação](operations.md) e [CI/CD](ci-cd.md).
+
 ## Implantação
 
-`npm run deploy` compila frontend e backend e publica Hosting, Functions, regras e índices. O Firebase não garante atomicidade entre todos esses serviços. Em falha parcial, o operador deve conferir quais recursos foram publicados antes de repetir a operação.
+`npm run deploy -- --environment=homologacao|producao` exige destino explícito, compila frontend/backend e publica Hosting, Functions, regras/índices do Firestore e regras de Storage. O Firebase não garante atomicidade entre todos esses serviços. Em falha parcial, o operador deve conferir quais recursos foram publicados antes de repetir a operação.
 
 O documento HTML da SPA usa cache público curto no navegador e cache compartilhado de cinco minutos, com `stale-while-revalidate`; assets versionados por hash permanecem imutáveis por um ano. O deploy deve sempre publicar HTML e assets no mesmo conjunto.
 

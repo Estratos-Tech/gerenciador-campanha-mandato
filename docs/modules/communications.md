@@ -7,7 +7,7 @@ Enviar comunicações autorizadas, receber mensagens e áudio do assistente, con
 ## Canais e fluxos
 
 - Templates Meta para comunicações iniciadas pelo sistema.
-- Webhook para mensagens e status do WhatsApp.
+- Webhook para mensagens e status do WhatsApp, cujo endereço exibido é derivado do projeto Firebase selecionado e da região da Function; configuração e disponibilidade seguem [Integrações](../integrations.md#endereço-do-webhook-whatsapp).
 - Assistente textual e transcrição de áudio.
 - Fila de alertas de emendas/pagamentos.
 - Notificações internas exibidas no sistema.

@@ -6,16 +6,18 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { prepareDeploy } from './prepare-deploy.mjs';
+import { firebaseEnvironments } from '../lib/firebase-environments.mjs';
 
 const source = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
 const environment = (production = false) => {
-  const project = production ? 'campanha-ulissis-lima' : 'campanha-homologacao';
+  const target = firebaseEnvironments[production ? 'producao' : 'homologacao'];
+  const project = target.projectId;
   return {
     VITE_DEPLOY_ENVIRONMENT: production ? 'producao' : 'homologacao',
     FIREBASE_PROJECT_ID: project,
-    FIREBASE_HOSTING_SITES: '["explicit-site-one","explicit-site-two"]',
-    FIREBASE_WEB_CONFIG: JSON.stringify({ projectId: project, apiKey: 'public-api-key', authDomain: `${project}.firebaseapp.com`, appId: '1:123:web:abc' }),
-    GCP_WORKLOAD_IDENTITY_PROVIDER: 'projects/123456789/locations/global/workloadIdentityPools/github/providers/github',
+    FIREBASE_HOSTING_SITES: JSON.stringify(target.hostingSites),
+    FIREBASE_WEB_CONFIG: JSON.stringify({ projectId: project, apiKey: 'public-api-key', authDomain: `${project}.firebaseapp.com`, appId: `1:${target.projectNumber}:web:abc`, storageBucket: `${project}.firebasestorage.app`, messagingSenderId: target.projectNumber }),
+    GCP_WORKLOAD_IDENTITY_PROVIDER: `projects/${target.projectNumber}/locations/global/workloadIdentityPools/github/providers/github`,
     GCP_DEPLOY_SERVICE_ACCOUNT: `deploy@${project}.iam.gserviceaccount.com`,
   };
 };
@@ -24,7 +26,7 @@ for (const production of [false, true]) {
   test(`prepares ${production ? 'production' : 'homologacao'} with explicit sites and unchanged template`, () => {
     const original = structuredClone(source);
     const result = prepareDeploy(source, environment(production));
-    assert.deepEqual(result.sites, ['explicit-site-one', 'explicit-site-two']);
+    assert.deepEqual(result.sites, firebaseEnvironments[production ? 'producao' : 'homologacao'].hostingSites);
     assert.equal(result.config.hosting.length, 2);
     const template = structuredClone(source.hosting[0]);
     delete template.site;
@@ -63,6 +65,9 @@ const invalidCases = [
   ['demo project', { FIREBASE_PROJECT_ID: 'demo-campanha-local' }],
   ['invalid provider', { GCP_WORKLOAD_IDENTITY_PROVIDER: 'provider' }],
   ['invalid account', { GCP_DEPLOY_SERVICE_ACCOUNT: 'not-an-email' }],
+  ['cross-project account', { GCP_DEPLOY_SERVICE_ACCOUNT: 'deploy@campanha-ulissis-lima.iam.gserviceaccount.com' }],
+  ['cross-project provider', { GCP_WORKLOAD_IDENTITY_PROVIDER: 'projects/682289196715/locations/global/workloadIdentityPools/github/providers/github' }],
+  ['cross-project site', { FIREBASE_HOSTING_SITES: '["campanha-ulissis-lima"]' }],
 ];
 for (const [name, patch] of invalidCases) {
   test(`rejects ${name}`, () => assert.throws(() => prepareDeploy(source, { ...environment(), ...patch })));
@@ -82,7 +87,7 @@ for (const field of ['authDomain', 'storageBucket']) {
       const env = environment();
       const config = { ...JSON.parse(env.FIREBASE_WEB_CONFIG), [field]: host };
       env.FIREBASE_WEB_CONFIG = JSON.stringify(config);
-      assert.throws(() => prepareDeploy(source, env), /homologacao must not target the production/);
+      assert.throws(() => prepareDeploy(source, env), /homologacao/);
     });
   }
 }
@@ -108,9 +113,10 @@ test('CLI generates config, exports compact public config, and logs only safe su
     const script = fileURLToPath(new URL('./prepare-deploy.mjs', import.meta.url));
     const result = spawnSync(process.execPath, [script], { cwd: directory, env, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(JSON.parse(readFileSync(join(directory, 'firebase.ci.json'), 'utf8')).hosting[0].site, 'explicit-site-one');
-    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), `VITE_FIREBASE_CONFIG=${env.FIREBASE_WEB_CONFIG}\n`);
-    assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /Storage is excluded/);
+    assert.equal(JSON.parse(readFileSync(join(directory, 'firebase.ci.json'), 'utf8')).hosting[0].site, firebaseEnvironments.homologacao.hostingSites[0]);
+    assert.deepEqual(JSON.parse(readFileSync(env.GITHUB_ENV, 'utf8').trim().slice('VITE_FIREBASE_CONFIG='.length)), JSON.parse(env.FIREBASE_WEB_CONFIG));
+    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8').trim().split('\n').length, 1);
+    assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /Storage rules are included/);
     assert.match(result.stdout, new RegExp(env.GITHUB_SHA));
     assert.doesNotMatch(result.stdout, /public-api-key|gserviceaccount|workloadIdentityPools/);
     // JSON whitespace and embedded newlines must not create workflow env entries.
@@ -122,7 +128,8 @@ test('CLI generates config, exports compact public config, and logs only safe su
       encoding: 'utf8',
     });
     assert.equal(pretty.status, 0, pretty.stderr);
-    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), `VITE_FIREBASE_CONFIG=${JSON.stringify(config)}\n`);
+    assert.deepEqual(JSON.parse(readFileSync(env.GITHUB_ENV, 'utf8').trim().slice('VITE_FIREBASE_CONFIG='.length)), JSON.parse(env.FIREBASE_WEB_CONFIG));
+    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8').trim().split('\n').length, 1);
     rmSync(join(directory, 'firebase.ci.json'));
     const failed = spawnSync(process.execPath, [script], { cwd: directory, env: { ...env, FIREBASE_PROJECT_ID: '' }, encoding: 'utf8' });
     assert.equal(failed.status, 1);

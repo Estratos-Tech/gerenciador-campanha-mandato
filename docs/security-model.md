@@ -52,6 +52,12 @@ A integração não aceita URLs de consulta do navegador e não segue redirecion
 
 O acesso direto é bloqueado pelas regras atuais. O backend arquiva e entrega documentos públicos autorizados. Adicionar um novo caminho exige revisar `storage.rules` e o fluxo de download.
 
+## Isolamento entre ambientes
+
+A política de ambientes está no [ADR 011](adr/ADR-011-ambientes-firebase-remotos.md), e os controles operacionais em [CI/CD](ci-cd.md). O frontend exige configuração pública explícita do próprio projeto para Auth e Storage, associa app/número/projeto e compartilha a mesma inicialização com Firestore e Functions. Desenvolvimento e loopback recusam produção. Ausência de homologação não libera fallback. A chave pública opaca de Auth é vinculada ao projeto pela consulta de metadados públicos antes de inicializar os SDKs; erro ou divergência interrompe o acesso.
+
+As contas de execução e URLs públicas das Functions são resolvidas pelo contexto do projeto, com recusa de contas ou origens de outro projeto. Os sites secundários de Hosting vêm do mesmo registro público compartilhado. A sincronização de contratos também exige endpoint explícito autorizado para o projeto e recusa redirecionamentos; sua política está em [Integrações](integrations.md#plataforma-de-contratos-por-ambiente). CI/CD valida também sites, conta de deploy, provider e proteção real do environment antes de autenticar no Google. Nenhuma credencial ou dado de produção é copiado para homologação.
+
 ## Dados sensíveis
 
 São sensíveis, entre outros: CPF, telefone, endereço, credenciais BB/SIOP/Meta, certificados A1, tokens, conteúdo de mensagens e arquivos financeiros.

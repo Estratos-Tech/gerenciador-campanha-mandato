@@ -32,3 +32,7 @@ Publicar uma single-page application React 19 compilada pelo Vite, com component
 ## Implementação vigente
 
 `firebase-app/main.tsx` monta o `BrowserRouter`. O catálogo de rotas e os escopos de listeners ficam em `lib/app-routes.ts`; módulos externos ao shell usam carregamento tardio. Essa evolução permanece dentro da decisão React/Vite e não adota runtime Next.js, SSR ou outra plataforma de publicação.
+
+## Complemento posterior
+
+O [ADR 011](ADR-011-ambientes-firebase-remotos.md) restringe o desenvolvimento a Firebase remoto de homologação e substitui o uso de emuladores como backend da aplicação. A decisão de plataforma/frontend deste ADR permanece vigente; emuladores são ferramenta de testes isolados no CI.

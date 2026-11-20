@@ -1,3 +1,4 @@
+import { runtimeServiceAccount } from './runtime-environment';
 import {refreshOutcomeReport} from './bb-outcome-report';
 import {productionPayer,productionExpense,productionPayload} from './bb-production-core';
 import {buildConference} from './bb-conference';
@@ -130,7 +131,7 @@ export const manageBbPixSandbox = onCall(
     cors: true,
     timeoutSeconds: 180,
     serviceAccount:
-      'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',
+      runtimeServiceAccount(),
     secrets: [configSecret, bankMasterKey],
   },
   async (request) => {

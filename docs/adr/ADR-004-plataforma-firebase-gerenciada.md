@@ -28,3 +28,7 @@ Usar Firebase como plataforma principal: Hosting para o frontend estático, Auth
 - deploy de Hosting, Functions, regras e índices não é atômico;
 - consultas e limites do Firestore influenciam o desenho do domínio;
 - falta infraestrutura declarativa para provisionar outra instalação.
+
+## Complemento posterior
+
+O [ADR 011](ADR-011-ambientes-firebase-remotos.md) restringe o desenvolvimento a Firebase remoto de homologação e substitui o uso de emuladores como backend da aplicação. A decisão de plataforma/frontend deste ADR permanece vigente; emuladores são ferramenta de testes isolados no CI.

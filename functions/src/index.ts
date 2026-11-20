@@ -1,3 +1,5 @@
+import { postContractRosterSync } from './contract-roster-sync';
+import { runtimeServiceAccount, applicationOrigin } from './runtime-environment';
 import { handleLegislativeResearch } from './legislative-research';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
@@ -55,13 +57,11 @@ export { snapshotInstagramAnalytics } from './instagram-analytics';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const region = 'southamerica-east1';
-const appOrigin = 'https://campanha-ulissis-lima.web.app';
-const runtimeServiceAccount =
-  'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com';
+const serviceAccount = runtimeServiceAccount();
 const callableOptions = {
   region,
   cors: true,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount,
 };
 const aiCallableOptions = {
   ...callableOptions,
@@ -541,7 +541,7 @@ async function sendMissingChurchCompletionCampaign(profile: {
           phone: person.phone,
           templateName: whatsappTemplateName,
           messagePreview: profileCompletionMessagePreview,
-          completionUrl: `${appOrigin}/completar`,
+          completionUrl: `${applicationOrigin()}/completar`,
           initialMissingChurch: true,
         };
         await notificationRef.set({
@@ -1115,9 +1115,9 @@ async function createPersonRecord(input: {
     personId: ref.id,
     displayId: personDisplayId,
     referralSlug,
-    personalUrl: referralSlug ? `${appOrigin}/a/${referralSlug}` : null,
+    personalUrl: referralSlug ? `${applicationOrigin()}/a/${referralSlug}` : null,
     groupClickUrl: referralSlug
-      ? `${appOrigin}/grupo/${ref.id}/${clickToken}`
+      ? `${applicationOrigin()}/grupo/${ref.id}/${clickToken}`
       : null,
   };
 }
@@ -1438,7 +1438,7 @@ async function buildSupporterCompletionLink(
     updatedAt: FieldValue.serverTimestamp(),
   });
   return {
-    url: `${appOrigin}/completar/${personId}/${token}`,
+    url: `${applicationOrigin()}/completar/${personId}/${token}`,
     missing,
   };
 }
@@ -1486,7 +1486,7 @@ async function buildSupporterInviteLink(
     await batch.commit();
   }
   return {
-    url: `${appOrigin}/a/${referralSlug}`,
+    url: `${applicationOrigin()}/a/${referralSlug}`,
     referralSlug,
   };
 }
@@ -6054,18 +6054,7 @@ async function requestContractRosterSync(profile: {
       'permission-denied',
       'Somente administradores podem sincronizar os dados dos contratos.',
     );
-  const response = await fetch(
-    'https://landing-page-ulissis.web.app/api/integrations/campaign/roster-sync',
-    {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${financeSyncToken.value()}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ requestedBy: profile.id }),
-      signal: AbortSignal.timeout(280_000),
-    },
-  );
+  const response = await postContractRosterSync(profile.id, () => financeSyncToken.value());
   const result = (await response.json().catch(() => ({}))) as Record<
     string,
     any

@@ -20,7 +20,8 @@ permissions:
 # - Provision sites, APIs, service account IAM and WIF externally. Restrict WIF
 #   trust to this repository, branch and GitHub environment; no PR trust.
 # - Production project is fixed to campanha-ulissis-lima; homologacao must differ.
-# - Storage is intentionally NOT deployed, matching the existing npm run deploy.
+# - Set repository variable FIREBASE_CD_ENABLED=true only after reviewed setup.
+# - Storage rules are deployed; buckets, users, data and secrets are not provisioned.
 # - Require both validation jobs in branch protection.
 
 jobs:
@@ -45,7 +46,7 @@ jobs:
       - run: node --test scripts/prepare-deploy.test.mjs
       - run: npm run lint
       - run: npm run check:docs
-      - run: npm run check:deploy
+      - run: npm run check:build
       - run: npm run test:unit
 
   integration:
@@ -77,10 +78,8 @@ jobs:
   deploy:
     name: Deploy validated SHA
     needs: [validate, integration]
-    # CD is intentionally disabled during CI rollout, even if both checks pass.
-    # Restore the push/branch guard only in a reviewed CD activation change:
-    # github.event_name == 'push' && (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main')
-    if: ${{ false }}
+    # Explicit repository activation is required after external setup and review.
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main') && vars.FIREBASE_CD_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
@@ -91,6 +90,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
     env:
       FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
       FIREBASE_HOSTING_SITES: ${{ vars.FIREBASE_HOSTING_SITES }}
@@ -110,6 +110,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             functions/package-lock.json
+      - name: Verify GitHub environment branch policies and production approval
+        run: node scripts/check-github-environment.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Validate target and prepare explicit Firebase configuration
         run: node scripts/prepare-deploy.mjs
       - run: npm ci
@@ -125,8 +129,8 @@ jobs:
           service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
           create_credentials_file: true
           export_environment_variables: true
-      - name: Deploy Hosting, Functions, Firestore rules and indexes
-        run: npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.ci.json --only hosting,functions,firestore:rules,firestore:indexes --non-interactive
+      - name: Deploy Hosting, Functions, Firestore and Storage rules
+        run: npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.ci.json --only hosting,functions,firestore:rules,firestore:indexes,storage --non-interactive
       - name: Summarize successful deployment
         run: |
           printf 'Deployment succeeded: %s; SHA: %s; project: %s.\n' \
