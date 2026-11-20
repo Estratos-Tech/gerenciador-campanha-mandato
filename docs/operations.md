@@ -133,6 +133,8 @@ O GitBook é uma apresentação sincronizada, não uma segunda fonte de verdade.
 
 ## Verificação pós-deploy
 
+A solicitação manual suportada usa a mesma barreira do Actions e exige SHA pós-merge com CI completo aprovado. `check:deploy` sozinho só compila. Contrato, comandos atuais e limitações do plano GitHub/IAM: [CI/CD](ci-cd.md#solicitacao-manual-protegida). Receitas administrativas históricas não autorizam contornar essa barreira.
+
 - autenticação e carregamento do perfil;
 - isolamento entre tenants e papéis;
 - rota/módulo alterado;

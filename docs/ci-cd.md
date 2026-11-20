@@ -13,7 +13,7 @@ A leitura autenticada de 19/11/2026 confirmou a homologação, seu número, app 
 
 ## Workflow
 
-`.github/workflows/ci-deploy.yml` reage a PRs e pushes para `developer`/`main`. O CI valida o SHA exato com:
+`.github/workflows/ci-deploy.yml` reage a PRs, pushes para `developer`/`main` e pedidos explícitos por `workflow_dispatch`. O CI valida o SHA exato com:
 
 - Node.js 22, instalação pelos dois lockfiles, lint e documentação;
 - testes do preparo de deploy, resolução dos ambientes e proteções de publicação;
@@ -24,15 +24,17 @@ A fixture de compilação nunca é usada por `dev`, Compose ou publicação. O j
 
 ## Ativação e proteções do CD
 
-O job `deploy` exige push na branch correspondente, sucesso de `validate` e `integration`, e a variável **de repositório** `FIREBASE_CD_ENABLED=true`. Sem essa ativação explícita, o CI não publica. Configure os pré-requisitos externos antes de ativar a variável; esta alteração local não cadastra ambientes, permissões, faturamento ou variáveis remotas.
+O job `deploy` exige sucesso de `validate` e `integration` para o mesmo SHA e branch correspondente. Publicação automática por push exige a variável **de repositório** `FIREBASE_CD_ENABLED=true`; publicação solicitada por `workflow_dispatch` exige SHA, environment e run anterior de push explicitamente informados. Ambos os caminhos usam a mesma barreira, sem fallback local. Configure os pré-requisitos externos antes de ativar a variável; esta alteração local não cadastra ambientes, permissões, faturamento ou variáveis remotas.
 
-O environment é selecionado pela branch e cada ambiente tem fila independente, sem cancelamento de publicação em curso. PRs nunca fazem deploy, e não há `pull_request_target` nem `workflow_run`.
+O environment é selecionado pela branch e cada ambiente tem fila independente, sem cancelamento de publicação em curso. PRs nunca fazem deploy, e não há `pull_request_target` nem `workflow_run` que reaproveite artefatos de PR para publicar.
 
-Antes de autenticar no Google, `check-github-environment.mjs` consulta a API GitHub e exige:
+Antes de autenticar no Google, `release-gate.mjs` consulta a API GitHub e reutiliza a validação de `check-github-environment.mjs`, exigindo:
 
 - política personalizada que permita exclusivamente a branch `developer` em `homologacao` e exclusivamente `main` em `producao`, sem padrões de tags ou curingas;
 - revisores obrigatórios e `prevent_self_review=true` em produção;
 - acesso de leitura à configuração dessas proteções; HTTP 401/403/404 interrompe a publicação.
+
+O gate também exige a aprovação externa do digest do workflow, os jobs/etapas completos do SHA exato e, em produção, ausência de bypass e histórico real de aprovação independente. A configuração abaixo é necessária para publicação automática **e** manual.
 
 Apenas declarar `environment: producao` no YAML não cria aprovação obrigatória. O job usa `actions: read` para conferir as proteções e `id-token: write` apenas para o deploy. Configure restrições de bypass e proteção de branches conforme a política da equipe. Não desative os checks ou o verificador de environments para contornar limitações do plano GitHub.
 
@@ -48,7 +50,7 @@ Apenas declarar `environment: producao` no YAML não cria aprovação obrigatór
 
 Números confirmados: homologação `110983028593`; produção `682289196715`. A conta de deploy deve ser distinta da conta de execução das Functions. O provider de homologação `projects/110983028593/locations/global/workloadIdentityPools/github-actions/providers/github-homologacao` está ativo, e a conta `github-deploy@campanha-ulissis-lima-hml.iam.gserviceaccount.com` existe e está habilitada. Porém, tanto sua condição OIDC quanto o vínculo `roles/iam.workloadIdentityUser` ainda confiam em `EstratosTech/gerenciador-campanha-mandato`, enquanto a API GitHub confirma `Estratos-Tech/gerenciador-campanha-mandato`. Essa divergência bloqueia a autenticação esperada. Não foi alterada automaticamente.
 
-Uma correção externa revisada precisa alinhar a condição `assertion.repository` e o membro `principalSet` ao nome real do repositório, preservando as restrições de branch, evento e environment. A condição esperada para homologação é `assertion.repository == 'Estratos-Tech/gerenciador-campanha-mandato' && assertion.ref == 'refs/heads/developer' && assertion.environment == 'homologacao' && assertion.event_name == 'push'`; o vínculo deve terminar em `/attribute.repository/Estratos-Tech/gerenciador-campanha-mandato`. A listagem de pools de produção retornou vazia; não inventar um provider de produção nem reutilizar o de homologação.
+Uma correção externa revisada precisa alinhar a condição `assertion.repository` e o membro `principalSet` ao nome real do repositório, preservando as restrições de branch, evento e environment. A condição esperada para homologação é `assertion.repository == 'Estratos-Tech/gerenciador-campanha-mandato' && assertion.ref == 'refs/heads/developer' && assertion.environment == 'homologacao' && assertion.event_name in ['push', 'workflow_dispatch']`; o vínculo deve terminar em `/attribute.repository/Estratos-Tech/gerenciador-campanha-mandato`. A listagem de pools de produção retornou vazia; não inventar um provider de produção nem reutilizar o de homologação. A inclusão de `workflow_dispatch` na confiança WIF é uma mudança externa pendente, necessária para o pedido manual protegido; não foi aplicada automaticamente.
 
 `FIREBASE_WEB_CONFIG` é público e entra no bundle; não colocar chaves administrativas, tokens ou segredos em `VITE_*`. O preparador exporta somente os seis campos públicos reconhecidos. Antes de inicializar os SDKs, o navegador verifica se a chave de Auth resolve ao número esperado do projeto; a consulta é de metadados públicos e falha sem fallback. Credenciais bancárias, certificados e tokens de integrações permanecem no Secret Manager e nas configurações cifradas de cada ambiente. Nunca trocar `BB_BANK_CONFIG_KEY` de uma instalação existente ou copiá-la para homologação.
 
@@ -74,44 +76,61 @@ WIF deve restringir organização/repositório, evento push, branch e environmen
 
 ### Publicação seletiva inicial de mandato na homologação
 
-O Firebase CLI 15.30 resolve parâmetros secretos de todo o entrypoint antes de aplicar o filtro `--only`. Por isso, mesmo `functions:mandatePublicData` com `lib/index.js` exige segredos de integrações ainda não configuradas. Não criar valores fictícios para contornar essa dependência.
+A publicação inicial foi uma operação administrativa manual, registrada historicamente em [Validações](validation-log.md), anterior à barreira atual. O CLI 15.30 resolve segredos de todo o entrypoint antes de aplicar o filtro; por isso foi necessário preparar uma entrada que exporta somente o mesmo handler `mandatePublicData`. `scripts/prepare-mandate-deploy.mjs` continua sendo um preparador sem efeito remoto, testado e restrito à homologação. Ele não é uma autorização de publicação nem uma alternativa à barreira.
 
-`functions/src/mandate-entry.ts` inicializa o Admin SDK e reexporta somente o mesmo handler `mandatePublicData`, sem carregar as demais Functions. Após compilar, `scripts/prepare-mandate-deploy.mjs` prepara um artefato local ignorado, preserva os locks e o código compilado, define esse entrypoint e copia somente a origem pública de Hosting. O preparador recusa produção/projeto ausente e não executa publicação. O entrypoint completo e o workflow geral permanecem os mesmos.
+O caminho suportado atual publica o layout completo conhecido; uma futura publicação seletiva precisa integrar seu escopo/configuração à identidade verificada e ao workflow aprovado. Não reaplicar a receita administrativa antiga para contornar CI, segredos ausentes ou aprovação. O transporte Cloud Run da Function já publicada e suas limitações constam no registro histórico; nenhum ajuste remoto é executado por esta correção.
 
-```bash
-npm --prefix functions run build
-FIREBASE_PROJECT_ID=campanha-ulissis-lima-hml node scripts/prepare-mandate-deploy.mjs
-# Use o configPath retornado, com uma conta CLI autorizada explicitamente:
-npx firebase deploy --project campanha-ulissis-lima-hml --account CONTA_AUTORIZADA \
-  --config CONFIG_PATH_RETORNADO --only functions:mandatePublicData --non-interactive
-```
+### Solicitação manual protegida
 
-Conferir o inventário remoto antes de repetir uma publicação parcial. Não executar um deploy completo desse artefato para substituir outras Functions. O transporte callable de `mandatePublicData` usa a configuração de Cloud Run `invokerIamDisabled` prevista no código, necessária sob Domain Restricted Sharing; o handler continua exigindo Firebase Auth e perfil persistido, além das verificações de tenant por action. Depois da publicação, conferir essa configuração, `OPTIONS` e rejeição anônima. Com `gcloud` instalado e conta autorizada, o ajuste equivalente documentado pelo Google é:
+Requisitos: Node.js 22, GitHub CLI autenticado, checkout sem alterações rastreadas ou arquivos não rastreados, branch `developer` para homologação ou `main` para produção, e CI **de push pós-merge** completo do SHA atual na ponta remota. Detached HEAD, branches de trabalho e SHA antigo são recusados no comando local.
 
 ```bash
-gcloud run services update mandatepublicdata --project campanha-ulissis-lima-hml \
-  --region southamerica-east1 --account CONTA_AUTORIZADA --no-invoker-iam-check
-```
-
-Não ampliar IAM para `allUsers` para contornar política organizacional. Um redeploy exige conferir novamente o transporte; a preparação local não aplica configurações Cloud Run. A publicação inicial precisou de uma nova revisão com o mesmo código para aplicar o ajuste, devido a conflito com o nome da revisão gerenciada; os recibos preservam as tentativas e a confirmação final.
-
-### Publicação completa
-
-Após autenticação de uma conta autorizada e configuração de `FIREBASE_PROJECT_ID`, `FIREBASE_HOSTING_SITES` e `FIREBASE_WEB_CONFIG`:
-
-```bash
-npm run deploy -- --environment=homologacao
+npm run deploy -- --environment=homologacao --ci-run=ID_DO_CI_PUSH_APROVADO
 # Produção exige solicitação própria:
-npm run deploy -- --environment=producao
+npm run deploy -- --environment=producao --ci-run=ID_DO_CI_PUSH_APROVADO
 ```
 
-O script manual valida o destino, compila e publica com projeto/config explícitos. `npm run deploy` sem ambiente falha antes de executar Firebase. Este script não implementa a aprovação do GitHub; sua execução depende de autorização operacional própria.
+O comando não compila nem executa Firebase CLI localmente: verifica as evidências pela API GitHub e solicita o workflow protegido com SHA e destino explícitos. O retorno confirma somente a solicitação; acompanhar o resultado do Actions. Em timeout/erro de resultado incerto, consultar Actions antes de repetir, sem retentativa automática. Configuração do ambiente vem das variables remotas, incluindo projeto, sites, app, provider WIF e conta de deploy; não é substituída por arquivos locais.
+
+`release-gate.mjs` recusa API indisponível/401/403/404, run ausente/pendente/falho, SHA/repositório/branch/workflow divergentes, resultados de PR, lista parcial, job ou etapa obrigatória ausente/duplicada/pulada. Os jobs exigidos são `Static, build and unit validation` e `Firestore emulator integration validation`, com todas as etapas obrigatórias bem-sucedidas no mesmo run/attempt. Um check verde genérico ou outro workflow não é prova suficiente.
+
+O arquivo integral do workflow é fixado por SHA-256 em `scripts/release-policy.mjs` e precisa corresponder também à variável externa **de repositório** `FIREBASE_CI_WORKFLOW_SHA256`. Uma edição que suprima testes não passa somente por manter os nomes dos jobs. Mudanças legítimas de workflow exigem revisão do contrato e atualização explícita dessa aprovação externa; o próprio código não atualiza a variável. O valor revisado pode ser conferido com `sha256sum .github/workflows/ci-deploy.yml`. É uma dependência ainda não configurada, não uma autorização implícita para alterar o GitHub.
+
+No Actions, `needs` aguarda os dois jobs desta execução. O pedido manual também precisa apresentar o run de push anterior completo para o mesmo SHA; um avanço da branch entre solicitação e execução causa rejeição. No push automático, o run como um todo ainda está em andamento por incluir o próprio deploy, mas **ambos os jobs de validação e suas etapas já precisam estar concluídos com sucesso**. Não há aceitação de validação pendente.
+
+Produção exige política de branch, revisores, impedimento de autoaprovação e `can_admins_bypass=false`. Antes de Firebase, a API de histórico de aprovações precisa comprovar aprovação independente deste run/environment. Histórico ambíguo, rejeição, identidade ausente ou reaproveitamento em outro attempt bloqueiam; solicitar um novo run em vez de reutilizar aprovação. A configuração e o histórico precisam ser legíveis pelo token do verificador, inclusive acesso às variables; indisponibilidade/permissão ausente não libera um caminho alternativo.
+
+### Identidade do build e do commit
+
+`check:deploy` significa apenas compilação de frontend/Functions com a configuração informada. Não executa os testes completos e não autoriza publicação. O workflow recompila o commit validado com as variáveis reais do environment, em checkout do Actions; o build com fixture de PR não é um artefato publicável.
+
+Depois do build e antes da autenticação Google, `release-artifact.mjs capture` confere CI/proteções e produz um manifesto ignorado, com SHA, ambiente, projeto, sites, identidade da configuração pública e digest dos arquivos de entrada: frontend, código/compilados/pacotes Functions, configurações e regras. O layout é restrito aos caminhos conhecidos; symlinks e configuração gerada divergente são recusados. Dependências locais de Functions não são enviadas; sua instalação no runner usa o lockfile. O manifesto descreve os arquivos de entrada, não o ZIP opaco produzido internamente pelo Firebase CLI.
+
+Imediatamente antes de invocar Firebase, `release-artifact.mjs publish` repete a verificação GitHub/Git e recalcula essa identidade. Mudança de compilados, configuração, regras, arquivos de ambiente ou SHA impede que o processo Firebase seja iniciado. Um manifesto copiado de outro ambiente/commit também é recusado. O runner e os passos de build aprovados são parte da confiança; o manifesto não torna seguro código de build malicioso autorizado por um administrador.
+
+O publisher também exige ADC `external_account` da action de autenticação, fonte OIDC viva do Actions e provider/conta iguais aos aprovados. Token `FIREBASE_TOKEN`, chave de service account e contas de usuário Firebase em cache são recusados como fallback. Essa conferência não substitui a restrição IAM/WIF no Google, que valida a assinatura e a confiança do token e permanece uma configuração externa necessária.
+
+### SHA de PR e SHA pós-merge
+
+Aprovação do PR não autoriza diretamente publicação. Merge commit, squash e rebase podem produzir SHA diferente, e o evento de PR pode testar uma referência sintética de merge. O caminho implementado exige a nova execução de **push em developer/main**, ainda que os arquivos pareçam iguais. Com CD automático desativado, esse push apenas valida; depois de concluído, seu ID pode autorizar a solicitação manual. Não se reutiliza CI de outro SHA por igualdade de árvore e não se aceita validação parcial. Outra estratégia possível é validar um artefato pós-merge em workflow separado com proveniência verificável; isso não está implementado como fallback.
+
+### Limites e solução externa para o plano atual
+
+A API de proteção da main retornou 403 com exigência de plano compatível. Portanto, este projeto não afirma que o GitHub bloqueia tecnicamente todos os merges. Não houve upgrade, mudança de visibilidade, bypass de proteção ou alteração automática de permissões.
+
+Sem mudar o plano, uma solução concreta é restringir a escrita/merge a uma identidade de integração dedicada e protegida, que só aceite o SHA com CI completo e revisão independente; demais colaboradores trabalham por PR com acesso de leitura ao repositório de destino. Isso exige configuração externa revisada e proteção das credenciais dessa identidade. Proprietários/administradores continuam com autoridade administrativa; o código do repositório não pode garantir bloqueio absoluto contra eles.
+
+Para produção, enquanto a aprovação de environment não estiver disponível/verificável, o caminho suportado permanece bloqueado. Uma alternativa externa sem upgrade GitHub é um build de publicação no Cloud Build com aprovação obrigatória, papel de aprovador separado e conta de publicação exclusiva; o executor deve verificar o SHA/CI/artefato com o mesmo rigor. Essa alternativa precisa de implementação/revisão própria e autorização dos recursos/custos; não foi criada nem usada como fallback nesta entrega.
+
+No plano atual, uma condição WIF de repositório/branch sozinha não protege contra remoção do gate no próprio workflow. A configuração externa precisa também restringir a origem executável revisada: por exemplo, `assertion.workflow_ref` exato e `assertion.workflow_sha` limitado ao commit de publicação aprovado, atualizado por responsável independente a cada liberação; ou um workflow reutilizável de publicação fixado em revisão imutável e sob custódia separada. Essa confiança não foi provisionada. Não aceitar uma referência de branch mutável como equivalente a um workflow de publicação imutável.
+
+Em ambos os casos, a barreira efetiva contra Firebase CLI direto depende de IAM: restringir os papéis de publicação às identidades controladas e rever privilégios humanos, chaves e confiança WIF. Um administrador com credenciais Firebase suficientes ainda pode invocar o CLI fora dos scripts. O que esta alteração garante é o bloqueio do **caminho suportado pelo projeto**, com evidências testadas de que ele não inicia Firebase em estados proibidos. A configuração IAM/GitHub externa e a revisão de quem pode alterar a aprovação do workflow permanecem pendentes.
 
 ## Pré-requisitos externos ainda pendentes
 
 Na inspeção de 19/11/2026, a API GitHub retornou lista vazia de environments e de variáveis de repositório. A leitura de proteção de branch retornou HTTP 403 com exigência de plano compatível. Nenhuma configuração remota foi modificada.
 
-O acesso, a configuração pública real e o Auth de homologação já foram preparados; faturamento foi ativado por solicitação explícita em 20/11/2026. Hosting, regras/índices Firestore, Storage e `mandatePublicData` já tiveram publicação manual autorizada. As demais Functions continuam pendentes; a publicação seletiva não comprova funcionamento de todo o backend. Para ativar o fluxo automático, ainda é necessário resolver os serviços e segredos próprios, corrigir WIF/IAM, configurar os environments/variáveis/proteções no GitHub e criar uma identidade separada de produção. Depois, mediante solicitação de commit/push/publicação, validar o CI remoto e só então ativar `FIREBASE_CD_ENABLED`. Não declarar CD operacional antes disso. O [Registro de validações](validation-log.md) lista somente verificações efetivamente executadas.
+O acesso, a configuração pública real e o Auth de homologação já foram preparados; faturamento foi ativado por solicitação explícita em 20/11/2026. Hosting, regras/índices Firestore, Storage e `mandatePublicData` já tiveram publicação manual autorizada. As demais Functions continuam pendentes; a publicação seletiva não comprova funcionamento de todo o backend. Para liberar o novo caminho suportado, ainda é necessário revisar e registrar `FIREBASE_CI_WORKFLOW_SHA256`, disponibilizar o workflow/contrato revisados em cada branch de destino por PR autorizado, resolver serviços/segredos próprios, corrigir WIF/IAM e configurar environments/variáveis/proteções com leitura suficiente pela API. Produção requer identidade e aprovação próprias. Nada disso foi criado automaticamente. Só após configurar e validar essas condições se considera ativar `FIREBASE_CD_ENABLED` para pushes; pedidos manuais também permanecem bloqueados enquanto faltar proteção. O [Registro de validações](validation-log.md) lista verificações efetivamente executadas.
 
 ## Recuperação
 

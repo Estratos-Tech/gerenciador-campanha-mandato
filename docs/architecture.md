@@ -82,7 +82,7 @@ O [ADR 011](adr/ADR-011-ambientes-firebase-remotos.md) determina desenvolvimento
 
 ## Implantação
 
-`npm run deploy -- --environment=homologacao|producao` exige destino explícito, compila frontend/backend e publica Hosting, Functions, regras/índices do Firestore e regras de Storage. O Firebase não garante atomicidade entre todos esses serviços. Em falha parcial, o operador deve conferir quais recursos foram publicados antes de repetir a operação.
+`npm run deploy -- --environment=homologacao|producao --ci-run=ID` exige checkout limpo na branch correta e CI de push completo aprovado para o mesmo SHA, e solicita publicação pelo workflow protegido. Não invoca Firebase localmente. O Actions repete as validações, exige aprovação de produção, compila com configuração real e confere a identidade dos arquivos antes de publicar. Contrato, aprovação externa do workflow e limites IAM estão em [CI/CD](ci-cd.md). O Firebase não garante atomicidade entre serviços; em falha parcial, conferir recursos e preservar evidências antes de repetir.
 
 O documento HTML da SPA usa cache público curto no navegador e cache compartilhado de cinco minutos, com `stale-while-revalidate`; assets versionados por hash permanecem imutáveis por um ano. O deploy deve sempre publicar HTML e assets no mesmo conjunto.
 

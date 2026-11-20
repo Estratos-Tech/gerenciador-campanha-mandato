@@ -36,6 +36,8 @@ Os adaptadores de coletivas, Câmara e Transferegov nos testes de emendas usam m
 
 `check:build` usa configuração pública fictícia apenas para compilar frontend e Functions, sem consultar Firebase; o artefato não deve ser publicado. O build de publicação usa `check:deploy` com configuração explícita real do ambiente. Testes de configuração cobrem projeto, Auth, Storage, app/número, bloqueio de produção local, políticas de aprovação e isolamento de conta/provider/sites de deploy.
 
+`check:deploy` verifica somente compilação; não é um gate de liberação. `tests/release-gate.test.mjs` testa o comando manual e a entrada de publicação do Actions com GitHub/Git/Firebase simulados. Casos positivos exigem evidência completa do SHA/branch/workflow e aprovação independente de produção. Casos negativos comprovam zero chamadas ao executor Firebase ou ao dispatcher: árvore suja, API indisponível, CI ausente/pendente/falho/parcial, checks de outro workflow/commit, etapas puladas, alteração do workflow, revisão inválida e divergência dos arquivos gerados. Fixtures de arquivos verificam hashes de compilados, regras, configuração e ambiente; não iniciam Firebase, emuladores ou seed.
+
 Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`. O build Vite não substitui uma checagem TypeScript independente do frontend.
 
 Consulte [CI/CD](ci-cd.md) para o fluxo de branches e ambientes e [Registro de validações](validation-log.md) para o resultado efetivamente obtido. A validação local de 2026-11-09 encontrou bloqueios nos testes de certificado legado e sincronização de emendas; eles não foram ignorados pelo workflow.

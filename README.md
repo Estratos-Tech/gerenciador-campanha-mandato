@@ -51,7 +51,7 @@ npm run test:unit
 npm run test:ci-config
 ```
 
-`check:build` compila frontend e Functions com uma fixture pública exclusiva de compilação, sem acessar dados ou publicar o bundle. `check:deploy` exige a configuração explícita real do ambiente e é usado antes de publicar. A integração de regras/handlers usa Firestore efêmero exclusivamente como ferramenta de testes no CI, nunca como backend da aplicação.
+`check:build` compila frontend e Functions com uma fixture pública exclusiva de compilação, sem acessar dados ou publicar o bundle. `check:deploy` também verifica **somente compilação**, com configuração explícita real; não executa a suíte completa nem autoriza publicar. A integração de regras/handlers usa Firestore efêmero exclusivamente como ferramenta de testes no CI, nunca como backend da aplicação.
 
 ## Fluxo de pull requests
 
@@ -78,7 +78,7 @@ Após aprovar a homologação, o PR de promoção pode ser aberto com:
 gh pr create --base main --head developer --fill
 ```
 
-A abertura do PR executa o CI. O deploy automático após o merge ainda está desativado no GitHub; as alterações locais do workflow e os pré-requisitos externos precisam ser publicados/configurados antes da ativação. Até lá, a publicação é manual. `npm run dev` inicia somente o ambiente local. Os detalhes de ambientes, aprovação e ativação estão em [CI/CD](docs/ci-cd.md).
+A abertura do PR executa o CI. Depois do merge, o push em `developer`/`main` valida novamente o SHA efetivo: aprovação do SHA de PR não substitui aprovação do merge commit. O deploy automático continua desativado até configurar os pré-requisitos externos. O comando manual também depende do workflow protegido; não executa Firebase localmente. `npm run dev` inicia somente o ambiente local. Detalhes e limites: [CI/CD](docs/ci-cd.md).
 
 ## CI/CD e publicação
 
@@ -87,12 +87,12 @@ A abertura do PR executa o CI. O deploy automático após o merge ainda está de
 O caminho manual também exige ambiente e variáveis explícitos:
 
 ```bash
-npm run deploy -- --environment=homologacao
+npm run deploy -- --environment=homologacao --ci-run=ID_DO_CI_PUSH_APROVADO
 # ou, somente quando autorizado:
-npm run deploy -- --environment=producao
+npm run deploy -- --environment=producao --ci-run=ID_DO_CI_PUSH_APROVADO
 ```
 
-Informe `FIREBASE_PROJECT_ID`, `FIREBASE_HOSTING_SITES` e `FIREBASE_WEB_CONFIG` do ambiente. Não há projeto `default` em `.firebaserc`. O comando compila e publica Hosting, Functions, regras/índices do Firestore e regras de Storage; não cria banco, usuários, segredos, integrações ou faturamento. A publicação não é atômica.
+Use GitHub CLI autenticado e checkout limpo na branch do ambiente. O comando exige CI completo do mesmo commit na ponta remota, workflow aprovado e configuração/proteções do environment; solicita um novo workflow com SHA explícito. A publicação só ocorre no Actions, após repetir os testes, conferir os arquivos gerados e obter aprovação de produção. Configurações vêm do environment GitHub; arquivos/credenciais locais não são publicados. A falta dessas proteções bloqueia também o caminho manual. Não há projeto `default` nem publicação atômica entre serviços Firebase.
 
 Configuração administrativa, variáveis, bloqueios e recuperação: [CI/CD](docs/ci-cd.md). Não substituir `BB_BANK_CONFIG_KEY` nem copiar credenciais de produção para homologação.
 
