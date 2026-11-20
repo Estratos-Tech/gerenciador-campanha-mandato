@@ -1,5 +1,12 @@
 # Registro de validações
 
+## 2026-11-20 — Correção da descoberta de metadados nos testes de integração
+
+- A primeira execução do CI do PR #4, run `44675131903`, aprovou build/validações/unitários, mas o job de integração terminou com cinco falhas de arquivo. As 46 verificações funcionais haviam passado; o preload registrou tentativas externas a `169.254.169.254` e `metadata.google.internal.` feitas pela descoberta automática do SDK Google. O erro final de encerramento do emulador era consequência dessa reprovação, não sua causa.
+- `functions/test/helpers/integration-network.cjs` passou a definir `METADATA_SERVER_DETECTION=none` antes dos imports do SDK. A configuração está restrita ao processo de testes; não foi alterado o workflow, o runtime das Functions ou o Firebase remoto. O bloqueio de rede e a reprovação de tentativas capturadas permanecem ativos.
+- Regressão com a dependência real `gcp-metadata`, ambiente herdado `ping-only` e servidor local que responderia como metadados GCP: sem a correção, o teste falhou; com ela, `isAvailable()` retorna falso sem uma única chamada à fixture. Outra regressão comprova que HTTP para o IP de metadados e DNS para seu hostname continuam sendo bloqueados mesmo quando o código captura as exceções.
+- Os sete testes de `tests/integration-network-guard.test.mjs` passaram, assim como lint, documentação e diff. Não foi iniciado emulador local nem acessado dado remoto para reproduzir essa regressão. A nova execução dos cinco arquivos com Firestore efêmero fica a cargo do CI do PR no SHA corrigido; seu resultado não é presumido a partir dos testes locais.
+
 ## 2026-11-20 — Mandato e Storage publicados na homologação
 
 - Retomada da publicação remota já autorizada, após confirmar cobrança ativa e inventário inicialmente vazio de Functions em `campanha-ulissis-lima-hml` (`110983028593`). Base Git local mantida em `5735db4fe9e489a545fceb2fb685bb9007657654`, com alterações não commitadas. Nenhum commit, push, deploy de produção ou nova alteração de contas de faturamento foi executado.

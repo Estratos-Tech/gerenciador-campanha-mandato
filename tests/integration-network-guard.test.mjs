@@ -6,7 +6,36 @@ import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const preload=fileURLToPath(new URL('../functions/test/helpers/integration-network.cjs',import.meta.url));
-const run=source=>spawnSync(process.execPath,['--require',preload,'--input-type=module','-e',source],{encoding:'utf8',timeout:10000});
+const functionsPackage=fileURLToPath(new URL('../functions/package.json',import.meta.url));
+const run=(source,env={})=>spawnSync(process.execPath,['--require',preload,'--input-type=module','-e',source],{encoding:'utf8',timeout:10000,env:{...process.env,...env}});
+
+test('Google SDK metadata discovery is disabled before imports, including inherited ping-only settings',()=>{
+ const result=run(`
+  import assert from 'node:assert/strict';import {createRequire} from 'node:module';import http from 'node:http';
+  let requests=0;
+  const server=http.createServer((req,res)=>{requests++;res.setHeader('Metadata-Flavor','Google');res.end('{}');});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  process.env.GCE_METADATA_HOST='127.0.0.1:'+server.address().port;
+  try {
+   const metadata=createRequire(${JSON.stringify(functionsPackage)})('gcp-metadata');
+   assert.equal(await metadata.isAvailable(),false);
+   assert.equal(requests,0,'SDK must not probe even an available local metadata fixture');
+  } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+ `,{METADATA_SERVER_DETECTION:'ping-only'});
+ assert.equal(result.status,0,result.stdout+result.stderr);
+ assert.doesNotMatch(result.stderr,/MetadataLookupWarning|Integration network violations/);
+});
+
+test('explicit metadata HTTP and DNS requests remain blocked even when their errors are caught',()=>{
+ const result=run(`
+  import http from 'node:http';import dns from 'node:dns';
+  try {http.get('http://169.254.169.254/computeMetadata/v1/');}catch{}
+  try {dns.lookup('metadata.google.internal.',()=>{});}catch{}
+ `);
+ assert.equal(result.status,1);
+ assert.match(result.stderr,/socket:169\.254\.169\.254/);
+ assert.match(result.stderr,/dns:metadata\.google\.internal\./);
+});
 
 test('integration guard permits loopback HTTP fixtures and explicitly mocked adapters',()=>{
  const result=run(`
