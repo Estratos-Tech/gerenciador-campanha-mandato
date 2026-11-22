@@ -1,3 +1,4 @@
+import { integrationSecretValue, integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject } from './integration-credentials';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
@@ -11,6 +12,7 @@ const legacySecret = defineSecret('BB_PIX_SANDBOX_CONFIG');
 async function authorize(request: CallableRequest) {
   if (!request.auth)
     throw new HttpsError('unauthenticated', 'Entre no sistema para continuar.');
+  assertCredentialFirestoreProject(db);
   const snapshot = await db.collection('users').doc(request.auth.uid).get();
   const profile = snapshot.data();
   if (
@@ -27,9 +29,8 @@ async function authorize(request: CallableRequest) {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(tenantId))
     throw new HttpsError('invalid-argument', 'Informe a campanha.');
   const platformAdmin =
-    profile.platformRole === 'platform_admin' ||
-    request.auth.token.email === 'gabrielols381@gmail.com';
-  if (!platformAdmin && (profile.tenantId || 'ulissis-lima-2026') !== tenantId)
+    profile.platformRole === 'platform_admin';
+  if (!platformAdmin && profile.tenantId !== tenantId)
     throw new HttpsError(
       'permission-denied',
       'Esta campanha não pertence ao seu acesso.',
@@ -43,14 +44,18 @@ async function authorize(request: CallableRequest) {
   return { uid: request.auth.uid, tenantId };
 }
 
-export const manageBbBankSettings = onCall({region:'southamerica-east1',cors:true,timeoutSeconds:60,serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',secrets:[master,legacySecret]}, async request => {
+export const manageBbBankSettings = onCall({region:'southamerica-east1',cors:true,timeoutSeconds:60,serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',secrets: integrationSecretBindings([master,legacySecret])}, async request => {
   const {uid,tenantId} = await authorize(request);
   const data = object(request.data), env = environment(data.environment);
-  const legacy = object(object(object(JSON.parse(legacySecret.value() || '{}')).tenants)[tenantId]);
+  const legacy = async () => {
+    const value = await integrationSecretValue(legacySecret);
+    try { return object(object(object(JSON.parse(value)).tenants)[tenantId]); }
+    catch { throw new HttpsError('failed-precondition', 'Configuração BB protegida inválida.'); }
+  };
   if (data.action === 'settingsGet') {
-    const saved = await bankConfig(tenantId,env,master.value(),legacy);
+    const saved = await bankConfig(tenantId,env,()=>configurationEncryptionKey(master),legacy,undefined,true);
     return settingsSummary(saved.config,saved.version,env);
   }
-  if (data.action === 'settingsSave') return saveBankConfig(tenantId,env,master.value(),legacy,data,uid);
+  if (data.action === 'settingsSave') return saveBankConfig(tenantId,env,()=>configurationEncryptionKey(master),legacy,data,uid);
   throw new HttpsError('invalid-argument','Operação de configuração inválida.');
 });

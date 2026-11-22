@@ -1,10 +1,14 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { compatiblePfx } from './bb-certificate';
+import { productionPayer } from './bb-production-core';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { object, type BbSandboxConfig } from './bb-pix-core';
+import { object, missingConfiguration, type BbSandboxConfig } from './bb-pix-core';
+import { integrationCredentialMode, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
 
 export type BankEnvironment = 'sandbox' | 'production';
+type ProtectionKey = string | (() => string);
+function protectionKey(master: ProtectionKey) { return typeof master === 'function' ? master() : master; }
 const secretFields = ['clientId', 'clientSecret', 'appKey', 'pfxBase64', 'passphrase'] as const;
 const accountFields = ['cnpj', 'agency', 'account', 'accountDigit', 'contract', 'paymentType'] as const;
 type Config = Partial<BbSandboxConfig> & { account?: Record<string, string>; certificateFileName?: string };
@@ -25,23 +29,40 @@ export function seal(config: Config, master: string, aad: string) {
   return { ciphertext: ciphertext.toString('base64'), iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
 }
 export function unseal(value: Record<string, unknown>, master: string, aad: string): Config {
-  const decipher = createDecipheriv('aes-256-gcm', key(master), Buffer.from(String(value.iv), 'base64'));
-  decipher.setAAD(Buffer.from(aad));
-  decipher.setAuthTag(Buffer.from(String(value.tag), 'base64'));
-  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(String(value.ciphertext), 'base64')), decipher.final()]).toString('utf8'));
+  return openProtectedConfiguration<Config>(value,master,aad);
 }
-function ref(tenant: string, env: BankEnvironment) { return getFirestore().collection('bbBankConfigurations').doc(`${tenant}--${env}`); }
-export async function bankConfig(tenant: string, env: BankEnvironment, master: string, legacy: Config, version?: string) {
+
+function ref(tenant: string, env: BankEnvironment) {
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(tenant)) throw new HttpsError('invalid-argument', 'Cliente inválido.');
+  environment(env);
+  const db = getFirestore();
+  assertCredentialFirestoreProject(db);
+  return db.collection('bbBankConfigurations').doc(`${tenant}--${env}`);
+}
+export async function bankConfig(tenant: string, env: BankEnvironment, master: ProtectionKey, legacy: Config | (() => Promise<Config>), version?: string, allowUnconfigured = false) {
   const root = ref(tenant, env);
-  const revision = version || String((await root.get()).data()?.version || 'legacy');
-  if (revision === 'legacy') return { version: revision, config: env === 'sandbox' ? legacy : {} as Config };
-  if (!/^[a-f0-9-]{36}$/.test(revision)) throw new Error('Invalid configuration version');
-  const doc = await root.collection('versions').doc(revision).get();
-  if (!doc.exists) throw new Error('Missing configuration version');
-  return { version: revision, config: unseal(doc.data()!, master, `${root.id}/${revision}`) };
+  let current: FirebaseFirestore.DocumentData | undefined;
+  try { current = (await root.get()).data(); }
+  catch { throw new HttpsError('unavailable', 'Não foi possível ler a configuração bancária protegida.'); }
+  if (current && (current.tenantId !== tenant || current.environment !== env)) throw new HttpsError('failed-precondition', 'Escopo da configuração bancária inválido.');
+  const revision = version || String(current?.version || 'legacy');
+  if (revision === 'legacy' && integrationCredentialMode() === 'firestore') {
+    if (allowUnconfigured && !current && !version) return { version: null, config: {} as Config };
+    throw new HttpsError('failed-precondition', 'Configuração bancária não cadastrada no Firestore remoto.');
+  }
+  if (revision === 'legacy') return { version: revision, config: env === 'sandbox' ? (typeof legacy === 'function' ? await legacy() : legacy) : {} as Config };
+  if (!/^[a-f0-9-]{36}$/.test(revision)) throw new HttpsError('failed-precondition', 'Versão da configuração bancária inválida.');
+  let doc: FirebaseFirestore.DocumentSnapshot;
+  try { doc = await root.collection('versions').doc(revision).get(); }
+  catch { throw new HttpsError('unavailable', 'Não foi possível ler a versão bancária protegida.'); }
+  if (!doc.exists) throw new HttpsError('failed-precondition', 'Versão da configuração bancária não cadastrada.');
+  const config = unseal(doc.data()!, protectionKey(master), `${root.id}/${revision}`);
+  return { version: revision, config, provenance: { source: 'firestore' as const, documentPath: doc.ref.path, version: revision } };
 }
-export function settingsSummary(config: Config, version: string, env: BankEnvironment) {
-  return { version, environment: env, certificateFileName: config.pfxBase64 ? config.certificateFileName || 'Certificado A1' : '', stored: Object.fromEntries(secretFields.map(field => [field, Boolean(config[field])])), account: config.account || {}, paymentsEnabled: env === 'sandbox' };
+export function settingsSummary(config: Config, version: string | null, env: BankEnvironment) {
+  let ready = version !== null && missingConfiguration(config).length === 0;
+  if (ready && env === 'production') { try { productionPayer(config.account); } catch { ready = false; } }
+  return { configurationState: version === null ? 'not_configured' as const : 'configured' as const, ready, version, environment: env, certificateFileName: config.pfxBase64 ? config.certificateFileName || 'Certificado A1' : '', stored: Object.fromEntries(secretFields.map(field => [field, Boolean(config[field])])), account: config.account || {}, paymentsEnabled: env === 'sandbox' && ready };
 }
 export function updateCertificateConfig(previous: Config, data: Record<string, unknown>): Config {
   const config: Config = { ...previous };
@@ -67,9 +88,9 @@ export function updateCertificateConfig(previous: Config, data: Record<string, u
   if(config.pfxBase64) config.pfxBase64 = compatiblePfx(config.pfxBase64, config.passphrase);
   return config;
 }
-export async function saveBankConfig(tenant: string, env: BankEnvironment, master: string, legacy: Config, data: Record<string, unknown>, uid: string) {
-  const previous = await bankConfig(tenant, env, master, legacy);
-  if (data.version !== previous.version) throw new HttpsError('aborted', 'A configuração mudou. Recarregue antes de salvar.');
+export async function saveBankConfig(tenant: string, env: BankEnvironment, master: ProtectionKey, legacy: Config | (() => Promise<Config>), data: Record<string, unknown>, uid: string) {
+  const previous = await bankConfig(tenant, env, master, legacy, undefined, true);
+  if ((previous.version === null ? data.version ?? null : data.version) !== previous.version) throw new HttpsError('aborted', 'A configuração mudou. Recarregue antes de salvar.');
   const config = updateCertificateConfig(previous.config, data);
   config.account = { ...previous.config.account };
   for (const field of accountFields) {
@@ -79,13 +100,18 @@ export async function saveBankConfig(tenant: string, env: BankEnvironment, maste
     config.account[field] = value.trim();
   }
   const root = ref(tenant, env), version = randomUUID();
-  const encrypted = seal(config, master, `${root.id}/${version}`);
-  await getFirestore().runTransaction(async tx => {
+  const encrypted = seal(config, protectionKey(master), `${root.id}/${version}`);
+  try { await getFirestore().runTransaction(async tx => {
     const current = await tx.get(root);
-    if ((current.data()?.version || 'legacy') !== previous.version) throw new HttpsError('aborted', 'Outro administrador alterou os dados. Recarregue.');
+    if (current.exists && (current.data()?.tenantId !== tenant || current.data()?.environment !== env)) throw new HttpsError('failed-precondition', 'Escopo da configuração bancária inválido.');
+    const currentVersion = current.exists ? current.data()?.version || 'legacy' : previous.version === null ? null : 'legacy';
+    if (currentVersion !== previous.version) throw new HttpsError('aborted', 'Outro administrador alterou os dados. Recarregue.');
     tx.create(root.collection('versions').doc(version), { ...encrypted, createdAt: FieldValue.serverTimestamp() });
     tx.set(root, { tenantId: tenant, environment: env, version, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid });
     tx.create(getFirestore().collection('auditLogs').doc(), { tenantId: tenant, actorId: uid, action: 'bb.settings.updated', environment: env, version, createdAt: FieldValue.serverTimestamp() });
-  });
+  }); } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    throw new HttpsError('unavailable', 'Não foi possível salvar a configuração bancária protegida.');
+  }
   return settingsSummary(config, version, env);
 }

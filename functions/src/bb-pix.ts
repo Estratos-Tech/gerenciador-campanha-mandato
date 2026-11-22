@@ -1,3 +1,4 @@
+import { integrationSecretValue, integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject } from './integration-credentials';
 import {refreshOutcomeReport} from './bb-outcome-report';
 import {productionPayer,productionExpense,productionPayload} from './bb-production-core';
 import {buildConference} from './bb-conference';
@@ -39,10 +40,11 @@ const db = getFirestore();
 const bankMasterKey = defineSecret('BB_BANK_CONFIG_KEY');
 const configSecret = defineSecret('BB_PIX_SANDBOX_CONFIG');
 
-function campaignConfig(tenantId: string): Partial<BbSandboxConfig> {
+async function campaignConfig(tenantId: string): Promise<Partial<BbSandboxConfig>> {
   let config: JsonObject;
+  const value = await integrationSecretValue(configSecret);
   try {
-    config = object(JSON.parse(configSecret.value() || '{}'));
+    config = object(JSON.parse(value));
   } catch {
     throw new HttpsError(
       'failed-precondition',
@@ -65,6 +67,7 @@ function campaignConfig(tenantId: string): Partial<BbSandboxConfig> {
 async function authorize(request: CallableRequest) {
   if (!request.auth)
     throw new HttpsError('unauthenticated', 'Entre no sistema para continuar.');
+  assertCredentialFirestoreProject(db);
   const snapshot = await db.collection('users').doc(request.auth.uid).get();
   const profile = snapshot.data();
   if (
@@ -81,9 +84,8 @@ async function authorize(request: CallableRequest) {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(tenantId))
     throw new HttpsError('invalid-argument', 'Informe a campanha.');
   const platformAdmin =
-    profile.platformRole === 'platform_admin' ||
-    request.auth.token.email === 'gabrielols381@gmail.com';
-  if (!platformAdmin && (profile.tenantId || 'ulissis-lima-2026') !== tenantId)
+    profile.platformRole === 'platform_admin';
+  if (!platformAdmin && profile.tenantId !== tenantId)
     throw new HttpsError(
       'permission-denied',
       'Esta campanha não pertence ao seu acesso.',
@@ -130,18 +132,18 @@ export const manageBbPixSandbox = onCall(
     cors: true,
     timeoutSeconds: 180,
     serviceAccount:
-      'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',
-    secrets: [configSecret, bankMasterKey],
+      'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',
+    secrets: integrationSecretBindings([configSecret, bankMasterKey]),
   },
   async (request) => {
     try {
       const { tenantId, uid } = await authorize(request);
       const action = String(request.data?.action || 'status');
-      const legacy = campaignConfig(tenantId);
+      const legacy = () => campaignConfig(tenantId);
       if (action === 'settingsGet' || action === 'settingsSave') {
         const env = environment(request.data?.environment);
-        if (action === 'settingsSave') return await saveBankConfig(tenantId, env, bankMasterKey.value(), legacy, request.data, uid);
-        const saved = await bankConfig(tenantId, env, bankMasterKey.value(), legacy);
+        if (action === 'settingsSave') return await saveBankConfig(tenantId, env, () => configurationEncryptionKey(bankMasterKey), legacy, request.data, uid);
+        const saved = await bankConfig(tenantId, env, () => configurationEncryptionKey(bankMasterKey), legacy, undefined, true);
         return settingsSummary(saved.config, saved.version, env);
       }
       const modeRef=db.collection('bbPaymentModes').doc(tenantId);
@@ -151,7 +153,7 @@ export const manageBbPixSandbox = onCall(
       const batchCollection=real?'bbPixProductionBatches':'bbPixSandboxBatches';
       const claimsCollection=real?'bbPixProductionExpenseClaims':'bbPixSandboxExpenseClaims';
       if(real&&action==='release')throw new HttpsError('permission-denied','Aprovação exclusivamente no app ou Gerenciador Financeiro BB PJ.');
-      const savedConfig = await bankConfig(tenantId, env, bankMasterKey.value(), legacy);
+      const savedConfig = await bankConfig(tenantId, env, configurationEncryptionKey(bankMasterKey), legacy);
       if(action==='activateEnvironment'){
         if(missingConfiguration(savedConfig.config).length)throw new HttpsError('failed-precondition','Complete as credenciais e o certificado deste ambiente.');
         if(real)productionPayer(savedConfig.config.account);
@@ -357,7 +359,7 @@ export const manageBbPixSandbox = onCall(
         if (action === 'conferenceGet') throw new HttpsError('not-found','Este lote ainda não tem conferência salva.');
         if (!real || !['submitted','released','release_unknown','releasing'].includes(String(batch.status)))
           throw new HttpsError('failed-precondition','A conferência exige um lote de produção com envio confirmado.');
-        const historical = await bankConfig(tenantId, env, bankMasterKey.value(), legacy, String(batch.configVersion || 'legacy'));
+        const historical = await bankConfig(tenantId, env, configurationEncryptionKey(bankMasterKey), legacy, String(batch.configVersion || 'legacy'));
         const reader = new BbSandboxClient(historical.config as BbSandboxConfig,undefined,env,productionPayer(historical.config.account));
         const response = await reader.call(`/requisicoes/${Number(batch.requestNumber)}`);
         const sources = Array.isArray(batch.expenseSources) ? batch.expenseSources.map(object) : [];
@@ -378,7 +380,7 @@ export const manageBbPixSandbox = onCall(
         });
         return {conference:saved};
       }
-      const historical = await bankConfig(tenantId, env, bankMasterKey.value(), legacy, String(batch.configVersion || 'legacy'));
+      const historical = await bankConfig(tenantId, env, configurationEncryptionKey(bankMasterKey), legacy, String(batch.configVersion || 'legacy'));
       client = new BbSandboxClient(historical.config as BbSandboxConfig,undefined,env,real?productionPayer(historical.config.account):BB_TEST_PAYER);
       if (action === 'outcomeReport') return {outcomeReport:await refreshOutcomeReport(ref,client)};
       const number = Number(batch.requestNumber);

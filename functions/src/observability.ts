@@ -1,7 +1,8 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID} from 'node:crypto';
 import {getFirestore, Timestamp} from 'firebase-admin/firestore';
-import {debug, error as logError, info, warn} from 'firebase-functions/logger';
+import {debug as loggerDebug,error as loggerError,info as loggerInfo,warn as loggerWarn} from 'firebase-functions/logger';
+import {callableAuditId} from './callable-audit';
 
 type TriggerKind='callable'|'scheduler'|'http'|'task'|'event';
 type OperationStatus='running'|'succeeded'|'partial'|'failed';
@@ -45,6 +46,10 @@ type OperationContext=OperationMetadata&{
 
 const operationStorage=new AsyncLocalStorage<OperationContext>();
 const sensitiveKey=/authorization|cookie|token|secret|password|senha|cpf|cnpj|phone|email|payload|body/i;
+const guarded=(logger:(...args:unknown[])=>void)=>(...args:unknown[])=>{try{logger(...args);}catch{/* Diagnostics cannot change the business result or error. */}};
+const debug=guarded(loggerDebug),logError=guarded(loggerError),info=guarded(loggerInfo),warn=guarded(loggerWarn);
+const knownCodes=new Set(['cancelled','unknown','invalid-argument','deadline-exceeded','not-found','already-exists','permission-denied','resource-exhausted','failed-precondition','aborted','out-of-range','unimplemented','internal','unavailable','data-loss','unauthenticated']);
+const knownNames=new Set(['Error','TypeError','RangeError','SyntaxError','AbortError','TimeoutError']);
 
 function compact(value:unknown):any {
   if(Array.isArray(value))return value.map(compact).filter(item=>item!==undefined);
@@ -57,17 +62,17 @@ function compact(value:unknown):any {
 }
 
 export function sanitizeErrorMessage(value:unknown){
-  const text=value instanceof Error?value.message:String(value||'Erro não identificado.');
-  return text
-    .replace(/([?&][^=\s]+)=([^&\s]+)/g,'$1=[REDACTED]')
-    .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi,'[REDACTED]')
-    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g,'[REDACTED]')
-    .slice(0,500);
+  // Preserve the legacy string field without copying any free-form error text.
+  return `[REDACTED] Classificação: ${errorCode(value)}.`;
 }
 
 function errorCode(value:unknown){
-  if(value&&typeof value==='object'&&'code' in value)return String((value as {code?:unknown}).code||'unknown').slice(0,80);
-  if(value instanceof Error)return value.name.slice(0,80);
+  try{
+  const code=value&&typeof value==='object'&&'code' in value?(value as {code?:unknown}).code:undefined;
+  if(typeof code==='number'&&Number.isInteger(code)&&code>=0&&code<=16)return `grpc-${code}`;
+  if(typeof code==='string'&&knownCodes.has(code))return code;
+  if(value instanceof Error&&knownNames.has(value.name))return value.name;
+  }catch{/* Even malformed error properties must not replace the original failure. */}
   return 'unknown';
 }
 
@@ -143,7 +148,7 @@ export function currentOperation(){return operationStorage.getStore();}
 export async function runObservedOperation<T>(metadata:OperationMetadata,task:()=>Promise<T>):Promise<T>{
   if(operationStorage.getStore())return task();
   const now=Date.now(),operationId=randomUUID();
-  const context:OperationContext={...metadata,operationId,startedAtMs:now,partial:false,action:String(metadata.action||'unknown').slice(0,120)};
+  const context:OperationContext={...metadata,parentOperationId:metadata.parentOperationId??callableAuditId(),operationId,startedAtMs:now,partial:false,action:String(metadata.action||'unknown').slice(0,120)};
   return operationStorage.run(context,async()=>{
     const fields=baseFields(context);
     await writeRun(context,{...fields,status:'running' satisfies OperationStatus,startedAt:Timestamp.fromMillis(now),expiresAt:Timestamp.fromMillis(now+90*24*60*60*1000)},false);

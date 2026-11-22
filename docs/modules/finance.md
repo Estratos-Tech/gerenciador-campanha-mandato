@@ -51,3 +51,7 @@ Notas e reembolsos possuem estados próprios de revisão, anexos e comprovação
 ## Testes obrigatórios
 
 Idempotência, autorização entre tenants, elegibilidade de despesa, lote parcial, webhook repetido, cancelamento, conferência, recuperação de configuração histórica e ausência de promoção indevida para pago. Os testes relacionados estão em `functions/test/bb-*.test.cjs`, `reimbursements.test.cjs` e arquivos de unidade da raiz.
+
+A origem das credenciais de integração em HML segue o [contrato do Firestore remoto](../integrations.md#credenciais-no-firestore-remoto-de-homologação). Configurações por cliente mantêm criptografia e autorização existentes; valores não são devolvidos ao navegador.
+
+O primeiro acesso às configurações bancárias mostra um estado explícito ainda não cadastrado e permite salvar com a revisão inicial nula. Teste/ativação ficam bloqueados até completar os requisitos; erros de acesso continuam sendo erros, sem cadastro vazio fabricado. Revisões de configurações existentes e de lotes históricos permanecem obrigatórias. Contrato: [Integrações](../integrations.md#cadastro-inicial-bancário-e-correções-da-revisão).

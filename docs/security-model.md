@@ -48,6 +48,12 @@ Esta autorização é específica da action; não muda as actions legadas. Ela �
 
 A integração não aceita URLs de consulta do navegador e não segue redirecionamentos ou links dos itens. `mandateWebNewsCache/{tenantId}/queries/{queryHash}` é backend-only, com negação explícita recursiva em `firestore.rules`, inclusive para administradores de plataforma. Não há leitura direta pelo frontend nem mudança em Storage. Cache e locks são manipulados pelo Admin SDK; `force` e filtros livres não são repassados ao serviço. Testes: `functions/test/mandate-web-news.test.cjs`, `functions/test/mandate-web-news-cache.test.cjs` e `functions/test/tenant-rules.test.cjs`.
 
+### Coleta pública do FNS
+
+A fonte remota é pública; as ações de emendas, snapshots e brutos continuam privados e sujeitos à autorização e autoria do tenant. O conector não aceita URL/endpoints ou tokens FNS enviados pelo navegador, não segue redirects e não contorna login/CAPTCHA. CNPJ e código de autoria são derivados do SIOP autorizado e conferidos no detalhe oficial. A reutilização de respostas limita-se à coleta atual; não há cache compartilhado de dados entre tenants. Logs recebem endpoint sem filtros nem payload pessoal; a evidência bruta fica no caminho privado do tenant, incluindo snapshots legados. Contrato e limites: [Integrações — FNS](integrations.md#fns-coleta-do-portal-público).
+
+A validação FNS local usa exclusivamente o ID token de homologação da sessão existente, verifica assinatura/projeto e relê perfil/tenant pelas regras Firestore remotas antes de consultar ou servir cache. Exige administrador do próprio tenant, sem exceção por email ou papel global; não possui credenciais administrativas nem acesso a coleções backend-only. Não há mutação remota. A origem e o bind são restritos a loopback; o contrato está em [Integrações — validação FNS local](integrations.md#validação-fns-local-somente-leitura).
+
 ### Storage
 
 O acesso direto é bloqueado pelas regras atuais. O backend arquiva e entrega documentos públicos autorizados. Adicionar um novo caminho exige revisar `storage.rules` e o fluxo de download.
@@ -56,7 +62,7 @@ O acesso direto é bloqueado pelas regras atuais. O backend arquiva e entrega do
 
 São sensíveis, entre outros: CPF, telefone, endereço, credenciais BB/SIOP/Meta, certificados A1, tokens, conteúdo de mensagens e arquivos financeiros.
 
-- Credenciais globais ficam no Secret Manager.
+- Em HML, tokens globais vêm de envelopes cifrados backend-only no Firestore remoto; demais ambientes preservam Secret Manager. Contrato e separação da raiz de proteção/identidade inicial: [Integrações](integrations.md#credenciais-no-firestore-remoto-de-homologação).
 - Configurações por tenant são cifradas antes de persistir.
 - `BB_BANK_CONFIG_KEY` protege configurações já armazenadas e não pode ser substituída sem plano explícito de migração.
 - Credenciais não devem aparecer em documentação, fixtures, mensagens de erro ou logs.
@@ -90,3 +96,9 @@ Mudanças em papéis, regras, coleções privadas, webhooks, criptografia ou int
 5. atualização deste documento e, se estrutural, um ADR.
 
 Referências executáveis: `firestore.rules`, `storage.rules`, `lib/tenant.ts`, handlers em `functions/src/` e `functions/test/tenant-rules.test.cjs`.
+
+A coleção `integrationCredentials` nega leitura e escrita pelo cliente, inclusive para `platform_admin`; somente o backend autorizado usa o Admin SDK. Documentos globais não aceitam `tenantId`; os cadastros por tenant continuam em seus caminhos existentes, sem fallback global. AAD vincula cada segredo global ao projeto, nome e revisão. O BB valida tenant e ambiente também nos metadados persistidos e exige papel explícito de plataforma para administração cruzada, sem exceção por email ou tenant histórico.
+
+As configurações protegidas em HML validam também o projeto efetivo do cliente Firestore antes de acesso; um app/cliente de produção não pode ser legitimado por variáveis HML. A configuração bancária ausente é um estado administrativo explícito, distinto de negação/indisponibilidade, com primeira gravação sob controle de concorrência. OAuth/Graph/IA dos consumidores afetados não propagam mensagens brutas nem as persistem em resumos de erro; o escopo e a evidência das regras publicadas estão em [Integrações](integrations.md#cadastro-inicial-bancário-e-correções-da-revisão).
+
+Um input secreto vazio não indica ausência: os painéis usam apenas flags de armazenamento. Falta da raiz de proteção e falha AES/AAD são erros tipados distintos, sem fallback ou plaintext, conforme o [contrato de diagnóstico](integrations.md#cadastro-do-painel-máscara-e-falha-de-descriptografia). Uma configuração importada sem envelope não pode ser tratada como credencial recuperável.

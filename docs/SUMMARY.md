@@ -55,6 +55,7 @@
   - [ADR 008 — Frontend SPA em React e Vite](adr/ADR-008-frontend-spa-react-vite.md)
   - [ADR 009 — Observabilidade estruturada e rastreável](adr/ADR-009-observabilidade-rastreavel.md)
   - [ADR 010 — Visão materializada de emendas por tenant](adr/ADR-010-visao-materializada-emendas.md)
+  - [ADR 014 — Credenciais de integrações no Firestore HML](adr/ADR-014-credenciais-firestore-hml.md)
 - [Constituição e guardrails](constitution.md)
 - [Plano de ação da auditoria](plano-de-acao.md)
 - [Registro de validações](validation-log.md)
@@ -66,3 +67,5 @@
 - [Emendas e pesquisa legislativa — outubro de 2026](emendas-e-pesquisa-legislativa.md)
 - [Fontes públicas do mandato](mandato-fontes-publicas.md)
 - [Interface e histórico do mandato](mandato-layout.md)
+
+  - [ADR 015 — Emendas com fontes públicas e complemento autenticado](adr/ADR-015-emendas-fontes-publicas.md)

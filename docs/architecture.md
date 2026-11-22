@@ -81,3 +81,12 @@ Operações instrumentadas recebem um `operationId` no backend e podem receber u
 O documento HTML da SPA usa cache público curto no navegador e cache compartilhado de cinco minutos, com `stale-while-revalidate`; assets versionados por hash permanecem imutáveis por um ano. O deploy deve sempre publicar HTML e assets no mesmo conjunto.
 
 Consulte [Operação](operations.md), [Modelo de segurança](security-model.md) e os [ADRs](adr/README.md).
+
+## Origem das credenciais em homologação
+
+As integrações HML leem suas configurações protegidas no Firestore remoto pelo backend. A identidade inicial do Admin SDK e a raiz de criptografia continuam entregues pela infraestrutura antes do acesso ao banco. A leitura não possui fallback de projeto, ambiente ou tenant e não mantém cache de valores. Produção preserva a origem anterior. A decisão está no [ADR 014](adr/ADR-014-credenciais-firestore-hml.md), com contrato em [Integrações](integrations.md#credenciais-no-firestore-remoto-de-homologação).
+
+
+## Emendas: coleta pública e materialização
+
+O [ADR 015](adr/ADR-015-emendas-fontes-publicas.md) mantém a arquitetura existente: adapters de fontes oficiais → validação de escopo/integridade → snapshots por tenant/autor/exercício → reconciliação → visão materializada e notificações. O frontend consulta a visão via Callable. Complemento autenticado e cobertura setorial permanecem separados da base pública. Datas de posição e consulta são distintas; o preenchimento histórico é progressivo.

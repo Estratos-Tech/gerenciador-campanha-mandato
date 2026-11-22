@@ -214,7 +214,7 @@ export const mandatePublicData = onCall(
     // Firebase Auth and the registered-user check below remain mandatory.
     invoker: 'private',
     serviceAccount:
-      'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',
+      'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',
     timeoutSeconds: 120,
     memory: '512MiB',
   },

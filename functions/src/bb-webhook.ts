@@ -1,3 +1,4 @@
+import { integrationSecretValue, integrationSecretBindings, configurationEncryptionKey } from './integration-credentials';
 import {refreshOutcomeReport} from './bb-outcome-report';
 import {getApps, initializeApp} from 'firebase-admin/app';
 import {getFirestore, FieldValue} from 'firebase-admin/firestore';
@@ -15,10 +16,10 @@ const db = getFirestore();
 const edgeKey = defineSecret('BB_WEBHOOK_EDGE_KEY');
 const masterKey = defineSecret('BB_BANK_CONFIG_KEY');
 const region = 'southamerica-east1';
-const serviceAccount = 'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com';
+const serviceAccount = 'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com';
 
 export const receiveBbPaymentsWebhook = onRequest({region, serviceAccount,
-  ingressSettings:'ALLOW_INTERNAL_AND_GCLB', secrets:[edgeKey], timeoutSeconds:60,
+  ingressSettings:'ALLOW_INTERNAL_AND_GCLB', secrets: integrationSecretBindings([edgeKey]), timeoutSeconds:60,
   maxInstances:5, cors:false,
 }, async (req,res) => {
   res.set('Cache-Control','no-store');
@@ -26,7 +27,7 @@ export const receiveBbPaymentsWebhook = onRequest({region, serviceAccount,
   try {
     const trust = (await db.doc('bbWebhookInfrastructure/production').get()).data();
     const pins = Array.isArray(trust?.fingerprints) ? trust.fingerprints : [];
-    const edgeChecks = webhookEdgeChecks(name => req.get(name) || '', edgeKey.value(), pins);
+    const edgeChecks = webhookEdgeChecks(name => req.get(name) || '', (await integrationSecretValue(edgeKey)), pins);
     if (!edgeChecks.accepted) {
       warn('BB webhook authentication rejected', edgeChecks);
       res.sendStatus(403); return;
@@ -59,7 +60,7 @@ export const receiveBbPaymentsWebhook = onRequest({region, serviceAccount,
 });
 
 export const reconcileBbPaymentWebhook = onDocumentCreated({region, serviceAccount,
-  document:'bbWebhookEvents/{eventId}', secrets:[masterKey], retry:true,
+  document:'bbWebhookEvents/{eventId}', secrets: integrationSecretBindings([masterKey]), retry:true,
   timeoutSeconds:180, maxInstances:3,
 }, async trigger => {
   const snap = trigger.data;
@@ -76,7 +77,7 @@ export const reconcileBbPaymentWebhook = onDocumentCreated({region, serviceAccou
     return;
   }
   const batch = batches.docs[0];
-  const saved = await bankConfig(tenantId,'production',masterKey.value(),{},String(batch.data().configVersion));
+  const saved = await bankConfig(tenantId,'production',configurationEncryptionKey(masterKey),{},String(batch.data().configVersion));
   if (Number(saved.config.account?.contract) !== Number(current.contract)) {
     await snap.ref.set({status:'awaiting_reconciliation',reason:'contract_mismatch'},{merge:true});return;
   }

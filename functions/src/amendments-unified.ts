@@ -1,3 +1,7 @@
+import {publicImpediments} from './amendments-public-impediments';
+import {hasSiopAccess} from './amendment-public-policy';
+import {collectPublicPortal,withPublicPortalCollection} from './amendments-public-portal';
+import {publicBeneficiaries} from './amendments-public-transfers';
 import {isPaymentDocument, loadPaymentDates, paidAmendments, PaymentDates, PaymentDateCache} from './amendment-payments';
 import {portalDocuments} from './amendment-documents';
 import { reallocationHistory, Reallocation, BudgetSituation } from './amendment-reallocation';
@@ -73,7 +77,7 @@ export async function resolveBudgetCode(name:string,year:number){
  const codes=[...new Set(matches.map(a=>a.code))];return codes.length===1?codes[0]:'';
 }
 async function portalRows(c:MonitorConfig,all:boolean):Promise<Evidence[]>{
- if(!c.portalKey)throw new Error('Chave do Portal da Transparência ainda não configurada.');
+ if(!c.portalKey){if(all)throw new Error('Consulta pública limitada ao autor autorizado.');return (await collectPublicPortal(c)).rows.filter(r=>!r.documentCode);}
  const out:Evidence[]=[];
  for(let page=1;page<=100;page++){
   const params=new URLSearchParams({ano:String(c.year),pagina:String(page)});if(!all)params.set('nomeAutor',portalAuthorName(c));
@@ -120,19 +124,24 @@ export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,only
  return {rows:ordered.slice((page-1)*20,page*20),page,total:ordered.length,hasMore:page*20<ordered.length,sources:sources.map(({rows,...s})=>s),partial:sources.some(s=>s.status!=='ok'),conflictCount:conflicts.length,conflicts};
 }
 export async function unifiedDetails(c:MonitorConfig,code:string){
+ return withPublicPortalCollection(async()=>{
  const captured=await captureSourcePayloads(async()=>{
- const baseSources=await Promise.all((['transferegov','transparencia','siop','parcerias'] as const).map(async source=>{
+ const baseSources=await Promise.all((['transferegov','transparencia','siop','parcerias','impedimentos-publicos'] as const).map(async source=>{
+  if(source==='siop'&&!hasSiopAccess(c))return {source,status:'not_configured',message:'Complemento SIOP não ativado; consulta pública disponível.',rows:[] as Evidence[]};
   try{
    let rows:Evidence[]=[];
    if(source==='transferegov'){
     const plans=(await transferPages('planos-acao-especiais',{numero_emenda_parlamentar_plano_acao:code})).filter(p=>String(p.numero_emenda_parlamentar_plano_acao)===code);
     for(const p of plans)rows.push(...await transferegov(c,String(p.id_plano_acao)));
+   }else if(source==='transparencia'&&!c.portalKey){
+    rows=(await collectPublicPortal(c)).rows.filter(r=>r.amendment===code);
    }else if(source==='transparencia'){
     rows.push(...(await portalRows(c,false)).filter(r=>r.amendment===code));
     for(const d of await portalDocuments(c,code))rows.push({id:`doc-${d.id}-${d.codigoDocumento}`,source,amendment:code,year:c.year,documentCode:d.codigoDocumento,beneficiary:'',status:String(d.fase||''),date:String(d.data||''),amount:null,payment:isPaymentDocument(d),detail:`Documento ${d.codigoDocumento}; espécie ${d.especieTipo||''}. Não confirma crédito em conta.`});
    }else if(source==='siop')rows=(await siop({...c,authorCode:code.slice(4,8)})).filter(r=>r.amendment===code);
-   else rows=await parceriasForAmendment(code);
-   return {source,status:'ok',message:'Consulta concluída',rows};
+   else if(source==='impedimentos-publicos')rows=(await publicImpediments(c)).rows.filter(r=>r.amendment===code);
+   else {rows=(await publicBeneficiaries(c)).filter(r=>r.amendment===code);try{rows.push(...await parceriasForAmendment(code));}catch{if(!rows.length)throw new Error('Detalhamento de Parcerias indisponível.');rows=rows.map(r=>({...r,coverageStatus:'partial' as const,coverageMessage:'Vínculos públicos consultados; propostas ou instrumentos indisponíveis nesta consulta.'}));}}
+   return {source,status:rows.some(r=>r.coverageStatus==='partial')?'partial':'ok',message:rows.some(r=>r.coverageStatus==='partial')?'Cobertura parcial; vínculos confirmados preservados.':'Consulta concluída',rows};
   }catch(e){const message=e instanceof Error?e.message:'Indisponível.';return {source,status:/credencial|chave|token|cpf|senha|HTTP 40[13]|permissões/i.test(message)?'unauthorized':'unavailable',message,rows:[] as Evidence[]};}
  }));
  const baseRows=baseSources.flatMap(s=>s.rows);
@@ -146,8 +155,8 @@ export async function unifiedDetails(c:MonitorConfig,code:string){
  const sectorSource:SectorSource|undefined=sector==='health'?'investsus-fns':sector==='social'?'fnas':sector==='education'?'fnde':undefined;
  let sectorResult:{source:SectorSource;status:string;message:string;rows:Evidence[]}|undefined;
  if(sectorSource==='fnas'||sectorSource==='fnde')sectorResult={source:sectorSource,status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado; nenhum registro setorial foi consultado.',rows:[]};
- else if(sectorSource)try{sectorResult={source:sectorSource,status:'ok',message:'Consulta setorial concluída para a emenda.',rows:await sectorForAmendment(sectorSource,code,c,baseRows.filter(r=>r.source==='siop'))};}
- catch(e){const message=e instanceof Error?e.message:'Fonte setorial indisponível.';sectorResult={source:sectorSource,status:/Token institucional não configurado|HTTP 40[13]/.test(message)?'unauthorized':/CNPJ de beneficiário|endpoint oficial/.test(message)?'not_linked':'unavailable',message,rows:[]};}
+ else if(sectorSource)try{sectorResult={source:sectorSource,status:'partial',message:'Consulta pública de propostas FAF do exercício e município; cobertura parcial, sem confirmação de pagamento.',rows:await sectorForAmendment(sectorSource,code,c,baseRows)};}
+ catch(e){const message=e instanceof Error?e.message:'Fonte setorial indisponível.';sectorResult={source:sectorSource,status:/CNPJ de beneficiário|vínculo seguro|endpoint oficial/.test(message)?'not_linked':'unavailable',message,rows:[]};}
  const sources=[...baseSources,obras,...(sectorResult?[sectorResult]:[])];
  const rows=sources.flatMap(s=>s.rows);
  const financialFacts=canonicalizeFinancialFacts(rows);
@@ -158,4 +167,5 @@ export async function unifiedDetails(c:MonitorConfig,code:string){
  });
  if(captured.error)throw captured.error;
  return {...captured.result!,rawPayloads:captured.payloads};
+ });
 }

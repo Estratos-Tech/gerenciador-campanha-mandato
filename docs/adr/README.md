@@ -21,5 +21,8 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 - [ADR 008 — Frontend SPA em React e Vite](ADR-008-frontend-spa-react-vite.md)
 - [ADR 009 — Observabilidade estruturada e rastreável](ADR-009-observabilidade-rastreavel.md)
 - [ADR 010 — Visão materializada de emendas por tenant](ADR-010-visao-materializada-emendas.md)
+- [ADR 014 — Credenciais de integrações no Firestore HML](ADR-014-credenciais-firestore-hml.md)
+
+- [ADR 015 — Emendas com fontes públicas e complemento autenticado](ADR-015-emendas-fontes-publicas.md)
 
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.

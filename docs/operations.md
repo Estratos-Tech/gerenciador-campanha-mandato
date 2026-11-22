@@ -170,7 +170,7 @@ O GitBook é uma apresentação sincronizada, não uma segunda fonte de verdade.
 
 ## Segredos e configuração
 
-- Desenvolvimento usa valores fictícios em `functions/.secret.local`, que não devem ser versionados.
+- A demonstração isolada usa valores fictícios em `functions/.secret.local`, que não devem ser versionados. O backend HML usa a [origem de credenciais remota](integrations.md#credenciais-no-firestore-remoto-de-homologação), com identidade inicial e chave de proteção separadas.
 - Produção usa Secret Manager e configurações cifradas por tenant.
 - Nunca copie segredos de produção para demonstração.
 - A configuração pública do Firebase no navegador identifica o projeto; não concede acesso administrativo.
@@ -209,3 +209,8 @@ O `README.md` da raiz continua sendo o guia rápido. Este documento é a referê
 
 Com o Firestore Emulator ativo e um seed local carregado, execute `node scripts/migrate-amendment-cache.mjs --dry-run` e depois `node scripts/migrate-amendment-cache.mjs`, definindo `FIRESTORE_EMULATOR_HOST` e `GCLOUD_PROJECT` para o projeto fictício. O script é idempotente, lê os arrays legados, grava documentos por emenda e preserva a origem. Sem emulador, recusa a execução salvo quando `--allow-production` e `--project=<id>` forem informados explicitamente; a execução em produção requer autorização separada.
 
+
+
+## Mensagem de sessão recuperada em Emendas
+
+Depois de renovar a mesma conta CLI e recarregar Functions, uma leitura nova de estado bem-sucedida substitui somente a mensagem antiga de reautenticação por um aviso de conexão restabelecida. Os campos preenchidos são preservados e nenhuma operação anterior é repetida automaticamente. O usuário revisa os campos e aciona novamente o salvamento. Falhas de validação, chave de proteção e outros erros continuam visíveis; leitura de estado não comprova salvamento ou integração externa.

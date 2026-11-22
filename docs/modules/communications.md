@@ -41,3 +41,5 @@ Tokens Meta, app secret, verify token, IDs de número e credenciais de IA ficam 
 - Backend: `functions/src/whatsapp-*.ts` e partes de `functions/src/index.ts`.
 - Interface: `app/whatsapp-assistant-settings.tsx`, `app/amendment-notification-button.tsx`.
 - Testes: `functions/test/whatsapp-*.test.cjs`.
+
+A origem das credenciais de integração em HML segue o [contrato do Firestore remoto](../integrations.md#credenciais-no-firestore-remoto-de-homologação). Configurações por cliente mantêm criptografia e autorização existentes; valores não são devolvidos ao navegador.

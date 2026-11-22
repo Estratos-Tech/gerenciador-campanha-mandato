@@ -1,0 +1,22 @@
+{
+  "homologacao": {
+    "projectId": "campanha-ulissis-lima-hml",
+    "projectNumber": "110983028593",
+    "hostingSites": [
+      "campanha-ulissis-lima-hml",
+      "gerenciador-campanha-hml"
+    ],
+    "contractRosterExternalOrigins": []
+  },
+  "producao": {
+    "projectId": "campanha-ulissis-lima",
+    "projectNumber": "682289196715",
+    "hostingSites": [
+      "campanha-ulissis-lima",
+      "gerenciador-campanha-mandato"
+    ],
+    "contractRosterExternalOrigins": [
+      "https://landing-page-ulissis.web.app"
+    ]
+  }
+}

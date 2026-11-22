@@ -1,0 +1,128 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {fnsForAmendment,normalizeFnsProposal,withFnsCollection,mergeFnsSnapshot}=require('../lib/amendments-fns');
+const {captureSourcePayloads,sourcePayloadHashMatches}=require('../lib/amendments-core');
+const fixture=require('./fixtures/fns-public-proposal.json');
+const code='202643600007',cnpj='12345678000190';
+const siop=[{source:'siop',amendment:code,beneficiary:cnpj}];
+const page=(items,entities=false,total=items.length,index=0,pages=total?1:0)=>({resultado:entities?{dados:items,total,pagina:index,totalPaginas:pages}:{itensPagina:items,totalItens:total,numeroPagina:index,totalPaginas:pages}});
+const entity={cpfCnpj:cnpj,uf:'XX',codigoMunicipioIBGE:'110001',esferaAdministrativa:'MUNICIPAL'};
+const group={coTipoProposta:'INCREMENTO MAC',dsTipoRecurso:'EMENDA INDIVIDUAL'};
+function portal(handler){const seen=[];global.fetch=async(url,init)=>{const parsed=new URL(url);seen.push({url:parsed,init});return Response.json(await handler(parsed,seen.length));};return seen;}
+function normal(url){
+ if(url.pathname.endsWith('/entidades'))return page([entity],true);
+ if(url.pathname.endsWith('/obter-proposta'))return {resultado:fixture};
+ if(url.searchParams.has('tpProposta'))return page([{nuProposta:fixture.nuProposta}]);
+ return page([group]);
+}
+
+test('portal FNS é público, mantém evidência bruta e não transforma pago agregado em pagamento da emenda',async()=>{
+ const original=global.fetch;
+ try{
+  const seen=portal(normal);
+  const captured=await captureSourcePayloads(()=>withFnsCollection(async()=>{
+   const rows=await fnsForAmendment(code,2026,siop);
+   await fnsForAmendment(code,2026,siop); // Cache belongs only to this collection.
+   return rows;
+  }));
+  assert.ifError(captured.error);assert.equal(seen.length,4);assert.equal(captured.payloads.length,4);
+  assert.equal(captured.result.length,1);const row=captured.result[0];
+  assert.equal(row.amendment,code);assert.equal(row.beneficiary,cnpj);assert.equal(row.amount,100);
+  assert.equal(row.objectStage,'proposal');assert.equal(row.payment,false);assert.equal(row.coverageStatus,'partial');assert.equal(row.paid,undefined);assert.equal(row.committed,undefined);
+  assert.equal(seen[0].url.searchParams.get('cpfCnpjUg'),cnpj);
+  assert.equal(seen[1].url.searchParams.get('coMunicipioIbge'),'110001');
+  assert.equal(seen[2].url.searchParams.get('tpProposta'),'INCREMENTO MAC');
+  for(const request of seen){assert.equal(request.url.hostname,'consultafns.saude.gov.br');assert.equal(request.init.redirect,'error');assert.equal(new Headers(request.init.headers).get('Authorization'),null);}
+  assert.ok(captured.payloads.some(p=>p.payload.includes('coEmendaPolitica')));
+  await withFnsCollection(()=>fnsForAmendment(code,2026,siop));assert.equal(seen.length,8); // No cross-tenant/process cache.
+ }finally{global.fetch=original;}
+});
+
+test('vínculo FNS usa exercício, emenda completa e CNPJ; ID não muda com situação/valor',()=>{
+ const rows=normalizeFnsProposal(fixture,code,2026,cnpj);
+ assert.equal(normalizeFnsProposal(fixture,'202643600008',2026,cnpj).length,0);
+ assert.equal(normalizeFnsProposal(fixture,'202543600007',2025,cnpj).length,0);
+ assert.throws(()=>normalizeFnsProposal(fixture,code,2026,'99999999000199'),/CNPJ/);
+ const altered=structuredClone(fixture);altered.parlamentares[0].vlIndObjeto=200;altered.situacao.descricaoSituacaoproposta='Em análise';
+ assert.equal(normalizeFnsProposal(altered,code,2026,cnpj)[0].id,rows[0].id);
+ const absent=structuredClone(fixture);delete absent.parlamentares[0].vlIndObjeto;
+ assert.equal(normalizeFnsProposal(absent,code,2026,cnpj)[0].amount,null);
+ assert.throws(()=>normalizeFnsProposal({...fixture,parlamentares:[{coEmendaPolitica:'0007',nuAnoExercicio:'2026'}]},code,2026,cnpj),/autoria/);
+});
+
+test('FNS bloqueia vínculo de outro código/fonte antes de consultar e informa beneficiário fora da cobertura',async()=>{
+ const original=global.fetch;
+ try{
+  const seen=portal(()=>page([],true));
+  for(const target of [[{...siop[0],amendment:'202643600008'}],[{...siop[0],source:'transparencia'}]])await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,target)),/CNPJ de beneficiário/);
+  assert.equal(seen.length,0);
+  await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop)),/não confirma ausência/);
+ }finally{global.fetch=original;}
+});
+
+test('FNS valida paginação, inclui segunda página e deduplica propostas',async()=>{
+ const original=global.fetch;
+ try{
+  const seen=portal(url=>{
+   if(url.pathname.endsWith('/consultar')&&!url.searchParams.has('tpProposta')){
+    const second=url.searchParams.get('page')==='2';
+    return page([second?{...group,coTipoProposta:'EQUIPAMENTO'}:group],false,2,second?1:0,2);
+   }
+   return normal(url);
+  });
+  assert.equal((await withFnsCollection(()=>fnsForAmendment(code,2026,siop))).length,1);
+  assert.equal(seen.filter(r=>r.url.pathname.endsWith('/obter-proposta')).length,1);
+  portal(url=>url.pathname.endsWith('/entidades')?page([entity],true,2,0,2):normal(url));
+  await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop)),/Paginação|repetiu/);
+  portal(()=>page([entity],true,201,0,3));
+  await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop)),/volume/);
+ }finally{global.fetch=original;}
+});
+
+test('FNS rejeita HTML/login, HTTP 403, corpo excessivo e detalhe inconsistente sem retry',async()=>{
+ const original=global.fetch;
+ try{
+  for(const status of [403]){let requests=0;global.fetch=async()=>{requests++;return new Response('',{status});};await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop)),new RegExp(`HTTP ${status}`));assert.equal(requests,1);}
+  global.fetch=async()=>new Response('<html>login</html>',{headers:{'content-type':'text/html'}});
+  await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop)),/CAPTCHA/);
+  global.fetch=async()=>new Response('{}',{headers:{'content-type':'application/json','content-length':'2000001'}});
+  await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop)),/2 MB/);
+  portal(url=>url.pathname.endsWith('/obter-proposta')?{resultado:{...fixture,nuProposta:'00000000000000000'}}:normal(url));
+  await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop)),/identidade/);
+ }finally{global.fetch=original;}
+});
+
+
+test('snapshot FNS parcial preserva propostas não reencontradas e deixa legado para o arquivo histórico',()=>{
+ const row=normalizeFnsProposal(fixture,code,2026,cnpj)[0];
+ const preserved=mergeFnsSnapshot([row],[]);
+ assert.equal(preserved[0].id,row.id);assert.match(preserved[0].coverageMessage,/Snapshot anterior/);
+ const changed={...row,amount:200};assert.deepEqual(mergeFnsSnapshot([row],[changed]),[changed]);
+ assert.deepEqual(mergeFnsSnapshot([{...row,id:'recurso-legacy'}],[row]),[row]);
+ assert.throws(()=>mergeFnsSnapshot(Array.from({length:401},(_,i)=>({...row,id:`fns-${i}`})),[]),/quatrocentos/);
+});
+
+test('hash confere bytes públicos e JSON legado sem quebrar leitura da evidência',()=>{
+ const {createHash}=require('node:crypto');const hash=s=>createHash('sha256').update(s).digest('hex');
+ const body=' { "resultado": {"valor": 100} }\n';
+ assert.equal(sourcePayloadHashMatches(body,hash(body)),true);
+ assert.equal(sourcePayloadHashMatches(body,hash(JSON.stringify(JSON.parse(body)))) ,true);
+ assert.equal(sourcePayloadHashMatches(body,hash('alterado')),false);
+});
+
+test('monitor FNS coleta sem sectorAccess e classifica recusa pública como indisponibilidade',async()=>{
+ const {collectSectorMonitor}=require('../lib/amendments-sector');const original=global.fetch;
+ try{
+  portal(normal);
+  const result=await collectSectorMonitor('investsus-fns',[{code,siopRows:siop}],{year:2026});
+  assert.deepEqual(result.succeededCodes,[code]);assert.equal(result.rows.length,1);assert.equal(result.coveragePartial,true);
+  global.fetch=async()=>new Response('',{status:403});
+  const failed=await collectSectorMonitor('investsus-fns',[{code,siopRows:siop}],{year:2026});
+  assert.equal(failed.failures[0].reason,'unavailable');assert.deepEqual(failed.succeededCodes,[]);
+ }finally{global.fetch=original;}
+});
+
+test('referência pública local usa o mesmo coletor sem fabricar proveniência SIOP',async()=>{
+ const {fnsForPublicReference}=require('../lib/amendments-fns');const original=global.fetch;
+ try{const seen=portal(normal);const rows=await withFnsCollection(()=>fnsForPublicReference(code,2026,cnpj));assert.equal(rows.length,1);assert.equal(seen.length,4);assert.equal(rows[0].payment,false);await assert.rejects(()=>withFnsCollection(()=>fnsForPublicReference('43600007',2026,cnpj)),/inválida/);}finally{global.fetch=original;}
+});

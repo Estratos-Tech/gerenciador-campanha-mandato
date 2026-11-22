@@ -59,6 +59,8 @@ Os estados financeiros têm significados distintos. Situação da despesa, situa
 
 O tenant contém a identidade parlamentar ou eleitoral que limita consultas. Resultados históricos públicos ficam em arquivos estáticos sob `public/data/mandate-history/` e são carregados por ano e território. Emendas e pesquisa legislativa usam coleções privadas, entre elas `amendmentMonitors` e `legislativeResearchClients` com subcoleções próprias. O monitor de emendas mantém também snapshots de programas do Transferegov e alertas deduplicados em `programNotifications`, sempre limitados à UF resolvida no cadastro do tenant. A baseline de programas é criada e renovada automaticamente ao acessar o painel, sem exigir configuração de credenciais, e contém todos os registros com prazo aberto ou próximo do encerramento; registros futuros e encerrados não fazem parte da baseline corrente. Snapshots de fontes setoriais registram os códigos que já estabeleceram baseline, cobertura parcial e motivos normalizados de falha por emenda; o último resultado conhecido é preservado quando apenas parte da fonte pode ser atualizada.
 
+O snapshot de fonte `investsus-fns` conserva o identificador legado e inclui `connectorVersion=fns-public-proposals-v1`. O campo opcional `retryAfterAt` (`Timestamp` ou `null`) guarda a pausa de HTTP 429 para as próximas atualizações do mesmo escopo. A substituição inicial arquiva o snapshot autenticado anterior em `amendmentMonitors/{tenantId}/sources/{sourceId}/legacySnapshots/investsus-token-v1`, sem alterar os IDs das linhas históricas; durante falha parcial, as linhas legadas dos códigos não atualizados continuam ativas e marcadas como evidência anterior. Novas linhas têm ID estável por CNPJ/proposta/emenda, etapa de proposta, valor indicado e cobertura parcial; campos e semântica estão em [Integrações — FNS](integrations.md#fns-coleta-do-portal-público). Evidências públicas brutas usam a estrutura privada já existente de `rawPayloads` e `parts`, com URL, hash e `capturedAt`; não são credenciais.
+
 Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries` como histórico imutável e em `complianceCnpjLatest` como último retrato por tenant/CNPJ. Ambos preservam resultado normalizado, payload da fonte, autor e proveniência; credenciais nunca são persistidas.
 
 A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém subcoleções `amendments` (uma emenda por documento, com versões por hash) e `sources` (cobertura e linhas normalizadas). O hash usa versão do esquema, ano e código oficial do autor; o tenant está no caminho. O navegador acessa a visão somente pela callable autorizada, conforme o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
@@ -92,3 +94,12 @@ Coleções como `assistant_notifications`, `communication_campaigns`, `whatsappA
 - Snapshots públicos devem conter somente os campos necessários à funcionalidade.
 
 Consulte [Modelo de segurança](security-model.md) para a matriz de acesso e [Módulo Financeiro](modules/finance.md) para estados de pagamento.
+
+## Credenciais de integrações
+
+`integrationCredentials/{NAME}` armazena somente envelopes cifrados de tokens globais HML, com escopo, projeto, revisão e ativação explícitos. É uma coleção privada, sem acesso direto pelo navegador. Cadastros cifrados por tenant permanecem nos caminhos existentes. Esquema, AAD, lista de nomes e proveniência têm fonte normativa em [Integrações](integrations.md#credenciais-no-firestore-remoto-de-homologação).
+
+
+## Proveniência da coleta pública de emendas
+
+Sob a fronteira `amendmentMonitors/{tenantId}`, fontes mantêm versão do conector, versões oficiais dos arquivos, posição publicada, tentativa, sucesso e revisão de conteúdo. Linhas mantêm primeira observação e distinguem CNPJ de indicação de favorecido de execução. Essas propriedades não autorizam consulta de outro tenant ou parlamentar. A semântica e a atualização estão no [ADR 015](adr/ADR-015-emendas-fontes-publicas.md).

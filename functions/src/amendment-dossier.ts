@@ -1,3 +1,4 @@
+import {verifiedBudgetRows} from './amendment-public-policy';
 import {AmendmentRow} from './amendments-core';
 import {CanonicalFinancialFact} from './amendment-financial-facts';
 
@@ -13,7 +14,7 @@ const agencySector=(unit:string):Route['sector']=>unit.startsWith('36')?'health'
 const statusFor=(source:string,sources:readonly SourceCoverage[]):SourceCoverage|undefined=>sources.find(s=>s.source===source);
 
 export function buildRoute(rows:readonly Evidence[],sources:readonly SourceCoverage[]):Route {
-  const siop=rows.filter(r=>r.source==='siop');
+  const siop=verifiedBudgetRows(rows);
   const units=[...new Set(siop.map(r=>r.budgetUnit||'').filter(Boolean))];
   const sectors=[...new Set(units.map(agencySector))];
   const sector:Route['sector']=sectors.length===1?sectors[0]:'undetermined';
@@ -22,7 +23,8 @@ export function buildRoute(rows:readonly Evidence[],sources:readonly SourceCover
   const directOnly=applicationModes.length>0&&applicationModes.every(mode=>mode==='90'||mode==='91');
   const specialOnly=actions.length>0&&actions.every(action=>action==='0EC2');
   const object=rows.find(r=>r.source==='transferegov'&&r.object)?.object||null;
-  const expected=new Map<string,string>([['siop','Classificação e indicação orçamentária'],['transparencia','Execução financeira federal']]);
+  const expected=new Map<string,string>([['transparencia','Execução financeira federal']]);
+  if(rows.some(r=>r.source==='siop'))expected.set('siop','Complemento de classificação e indicação orçamentária');
   if(directOnly)expected.set('execucao-direta','Modalidade 90/91: execução por órgão federal, documentada no Portal');
   if((!directOnly&&!specialOnly&&(applicationModes.length>0||actions.length>0))||rows.some(r=>r.source==='parcerias'))expected.set('parcerias','Distribuição, proposta e instrumento em gestão de parcerias');
   if(actions.includes('0EC2')||rows.some(r=>r.source==='transferegov'))expected.set('transferegov',actions.includes('0EC2')?'Ação 0EC2 de transferência especial no SIOP':'Plano de transferência especial identificado');
@@ -32,7 +34,7 @@ export function buildRoute(rows:readonly Evidence[],sources:readonly SourceCover
     const result=statusFor(source==='execucao-direta'?'transparencia':source,sources);
     return {source,expected:true,reason,status:result?.status||'not_connected',message:result?.message||'Conector ou vínculo oficial ainda não configurado; ausência de registro não foi concluída.'};
   });
-  return {sector,agency:units.length===1?units[0]:null,actions,applicationModes,expenseGroups:[...new Set(siop.map(r=>r.expenseGroup||'').filter(Boolean))],object,basis:units.length?'Classificação por unidade orçamentária SIOP; modalidade, GND e objeto refinam a rota quando publicados.':'Unidade orçamentária SIOP ausente ou indisponível; rota setorial não confirmada.',coverage};
+  return {sector,agency:units.length===1?units[0]:null,actions,applicationModes,expenseGroups:[...new Set(siop.map(r=>r.expenseGroup||'').filter(Boolean))],object,basis:units.length?'Classificação por unidade orçamentária oficial; modalidade, GND e objeto refinam a rota quando publicados.':'Unidade orçamentária oficial ausente ou indisponível; rota setorial não confirmada.',coverage};
 }
 
 export function buildCalculations(summary:{committed:number|null;settled:number|null;paid:number|null},rows:readonly Evidence[]):Calculation[] {

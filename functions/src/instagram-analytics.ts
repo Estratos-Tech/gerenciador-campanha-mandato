@@ -1,3 +1,4 @@
+import { integrationSecretValue, integrationSecretBindings, assertCredentialFirestoreProject } from './integration-credentials';
 import { randomBytes } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -8,7 +9,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const region = 'southamerica-east1';
-const appOrigin = 'https://campanha-ulissis-lima.web.app';
+const appOrigin = 'https://campanha-ulissis-lima-hml.web.app';
 const callbackUrl = `${appOrigin}/configuracoes`;
 const instagramAppId = defineSecret('CAMPAIGN_INSTAGRAM_APP_ID');
 const instagramAppSecret = defineSecret('CAMPAIGN_INSTAGRAM_APP_SECRET');
@@ -29,6 +30,7 @@ type Connection = {
 
 async function tenantAdmin(uid?: string) {
   if (!uid) throw new HttpsError('unauthenticated', 'Entre novamente para continuar.');
+  assertCredentialFirestoreProject(db);
   const snapshot = await db.collection('users').doc(uid).get();
   const profile = snapshot.data();
   if (!profile?.active || profile.role !== 'admin')
@@ -36,30 +38,39 @@ async function tenantAdmin(uid?: string) {
   return { uid, tenantId: String(profile.tenantId || 'ulissis-lima-2026') };
 }
 
+// Provider errors can echo authorization values; expose only stable application text.
+async function providerResponse(url: string | URL, init: RequestInit | undefined, message: string) {
+  try {
+    const response = await fetch(url, init);
+    const payload: any = await response.json();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid provider response');
+    return { response, payload };
+  } catch { throw new HttpsError('unavailable', message); }
+}
+
 async function graphGet(path: string, token: string, params: Record<string, string> = {}) {
   const url = new URL(`https://graph.instagram.com/${graphVersion}/${path.replace(/^\//, '')}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   url.searchParams.set('access_token', token);
-  let response = await fetch(url);
-  let payload: any = await response.json().catch(() => ({}));
+  let { response, payload } = await providerResponse(url, undefined, 'Não foi possível consultar o Instagram agora.');
   if (
     path.replace(/^\//, '') === 'me' &&
     !response.ok &&
     /unsupported request - method type: get/i.test(String(payload?.error?.message || ''))
   ) {
     const form = new URLSearchParams({ ...params, access_token: token });
-    response = await fetch(`https://graph.instagram.com/${graphVersion}/me`, {
+    ({ response, payload } = await providerResponse(`https://graph.instagram.com/${graphVersion}/me`, {
       method: 'POST',
       body: form,
-    });
-    payload = await response.json().catch(() => ({}));
+    }, 'Não foi possível consultar o Instagram agora.'));
   }
   if (!response.ok || payload?.error)
-    throw new Error(payload?.error?.message || `Instagram respondeu ${response.status}.`);
+    throw new HttpsError('unavailable', 'Não foi possível consultar o Instagram agora.');
   return payload;
 }
 
 async function connectionFor(tenantId: string) {
+  assertCredentialFirestoreProject(db);
   const snapshot = await db.collection('instagramConnections').doc(tenantId).get();
   if (!snapshot.exists)
     throw new HttpsError('failed-precondition', 'Conecte uma conta profissional do Instagram primeiro.');
@@ -67,6 +78,7 @@ async function connectionFor(tenantId: string) {
 }
 
 async function completeOauthConnection(state: string, code: string, auth: { uid: string; tenantId: string }) {
+  assertCredentialFirestoreProject(db);
   const stateRef = db.collection('instagramOauthStates').doc(state);
   const stateSnapshot = await stateRef.get();
   const stateData = stateSnapshot.data();
@@ -78,39 +90,36 @@ async function completeOauthConnection(state: string, code: string, auth: { uid:
     stateData?.userId !== auth.uid
   ) throw new HttpsError('failed-precondition', 'Esta autorização expirou ou não pertence a este acesso.');
   const form = new URLSearchParams({
-    client_id: instagramAppId.value().trim(),
-    client_secret: instagramAppSecret.value().trim(),
+    client_id: (await integrationSecretValue(instagramAppId)).trim(),
+    client_secret: (await integrationSecretValue(instagramAppSecret)).trim(),
     grant_type: 'authorization_code',
     redirect_uri: callbackUrl,
     code,
   });
-  const shortResponse = await fetch('https://api.instagram.com/oauth/access_token', { method: 'POST', body: form });
-  const short: any = await shortResponse.json();
-  if (!shortResponse.ok || !short.access_token)
-    throw new HttpsError('unavailable', `Token inicial: ${short?.error_message || 'A Meta não concluiu a autorização.'}`);
+  const { response: shortResponse, payload: short } = await providerResponse('https://api.instagram.com/oauth/access_token', { method: 'POST', body: form }, 'A Meta não concluiu a autorização do Instagram.');
+  if (!shortResponse.ok || short.error || !short.access_token)
+    throw new HttpsError('unavailable', 'A Meta não concluiu a autorização do Instagram.');
   const exchangeForm = new URLSearchParams({
     grant_type: 'ig_exchange_token',
-    client_secret: instagramAppSecret.value().trim(),
+    client_secret: (await integrationSecretValue(instagramAppSecret)).trim(),
     access_token: short.access_token,
   });
   const exchangeUrl = new URL('https://graph.instagram.com/access_token');
   for (const [key, value] of exchangeForm.entries()) exchangeUrl.searchParams.set(key, value);
-  let longResponse = await fetch(exchangeUrl);
-  let long: any = await longResponse.json().catch(() => ({}));
+  let { response: longResponse, payload: long } = await providerResponse(exchangeUrl, undefined, 'Não foi possível concluir a autorização do Instagram.');
   if (!longResponse.ok || !long.access_token) {
-    longResponse = await fetch('https://graph.instagram.com/access_token', {
+    ({ response: longResponse, payload: long } = await providerResponse('https://graph.instagram.com/access_token', {
       method: 'POST',
       body: exchangeForm,
-    });
-    long = await longResponse.json().catch(() => ({}));
+    }, 'Não foi possível concluir a autorização do Instagram.'));
   }
   const accessToken = longResponse.ok && long.access_token ? long.access_token : short.access_token;
   const tokenKind: Connection['tokenKind'] = longResponse.ok && long.access_token ? 'long' : 'short';
   let profile: any;
   try {
     profile = await graphGet('me', accessToken, { fields: 'id,username,account_type' });
-  } catch (error) {
-    throw new HttpsError('unavailable', `Perfil do Instagram: ${error instanceof Error ? error.message : String(error)}`);
+  } catch {
+    throw new HttpsError('unavailable', 'Não foi possível confirmar o perfil do Instagram.');
   }
   const connection: Connection = {
     tenantId: auth.tenantId,
@@ -128,9 +137,9 @@ async function completeOauthConnection(state: string, code: string, auth: { uid:
     updatedAt: FieldValue.serverTimestamp(),
   });
   await stateRef.delete();
-  await snapshotAccount(connection).catch(async (error) => {
+  await snapshotAccount(connection).catch(async () => {
     await db.collection('instagramConnections').doc(connection.tenantId).set({
-      lastError: error instanceof Error ? error.message : String(error),
+      lastError: 'Não foi possível atualizar os dados do Instagram.',
       lastErrorAt: FieldValue.serverTimestamp(),
     }, { merge: true });
   });
@@ -187,9 +196,9 @@ async function listMedia(connection: Connection, since: Date, until: Date) {
       });
       first = false;
     } else {
-      const response = await fetch(url!);
-      payload = await response.json();
-      if (!response.ok || payload?.error) throw new Error(payload?.error?.message || 'Falha ao paginar publicações.');
+      const page = await providerResponse(url!, undefined, 'Não foi possível carregar as publicações do Instagram.');
+      payload = page.payload;
+      if (!page.response.ok || payload?.error) throw new HttpsError('unavailable', 'Não foi possível carregar as publicações do Instagram.');
     }
     for (const item of payload.data || []) {
       const timestamp = new Date(item.timestamp);
@@ -295,42 +304,6 @@ async function buildMetrics(connection: Connection, startValue: unknown, endValu
   };
 }
 
-function localStrategicAnalysis(metrics: any) {
-  const formats = [...(metrics.byType || [])]
-    .filter((item: any) => Number(item.count || 0) > 0)
-    .sort((a: any, b: any) => Number(b.averageInteractions || 0) - Number(a.averageInteractions || 0));
-  const best = formats[0];
-  const runnerUp = formats[1];
-  const top = metrics.topContent?.[0];
-  const interactions = Number(metrics.totals?.likes || 0) + Number(metrics.totals?.comments || 0);
-  const published = Number(metrics.totals?.posts || 0) + Number(metrics.totals?.reels || 0);
-  const followerText = metrics.account?.followersGained === null
-    ? 'Ainda não há dois registros de seguidores no período para medir a evolução com segurança.'
-    : `A variação líquida foi de ${Number(metrics.account?.followersGained || 0).toLocaleString('pt-BR')} seguidores.`;
-  const formatText = best
-    ? `${best.type} liderou o desempenho, com média de ${Number(best.averageInteractions || 0).toLocaleString('pt-BR')} interações considerando todos os conteúdos do formato no período${runnerUp ? `; ${runnerUp.type} veio em seguida, com média de ${Number(runnerUp.averageInteractions || 0).toLocaleString('pt-BR')}` : ''}.`
-    : 'Ainda não há conteúdo suficiente no período para comparar formatos.';
-  const topText = top
-    ? `O conteúdo de maior resultado foi um ${String(top.type).toLowerCase()}, com ${Number(top.likes || 0).toLocaleString('pt-BR')} curtidas e ${Number(top.comments || 0).toLocaleString('pt-BR')} comentários.`
-    : 'Não houve conteúdo publicado no período selecionado.';
-
-  return [
-    'Resumo do período',
-    `${published.toLocaleString('pt-BR')} publicações geraram ${interactions.toLocaleString('pt-BR')} interações (${Number(metrics.totals?.likes || 0).toLocaleString('pt-BR')} curtidas e ${Number(metrics.totals?.comments || 0).toLocaleString('pt-BR')} comentários). ${followerText}`,
-    '',
-    'Formatos e conteúdos com melhor resultado',
-    `${formatText} ${topText}`,
-    '',
-    'Ações recomendadas',
-    `1. Priorize ${best?.type ? String(best.type).toLowerCase() + 's' : 'os formatos que já demonstraram melhor resposta'} e reutilize a estrutura dos conteúdos líderes sem repetir a mensagem integralmente.`,
-    '2. Transforme os temas que mais geraram comentários em uma sequência de conteúdos curtos, com chamada clara para compartilhar e responder.',
-    '3. Compare semanalmente alcance, interações e ganho de seguidores; mantenha o formato vencedor e teste uma variável por vez.',
-    '',
-    'Cuidados de interpretação',
-    'As médias consideram apenas os dados disponíveis neste período. Curtidas e comentários não medem, sozinhos, intenção de voto, e stories só entram no histórico a partir da conexão da conta.',
-  ].join('\n');
-}
-
 function compactText(value: unknown, max = 12_000) {
   return String(value ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
 }
@@ -349,9 +322,9 @@ function responseText(payload: any) {
 }
 
 async function runStrategist(instructions: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>) {
-  const response = await fetch('https://api.openai.com/v1/responses', {
+  const { response, payload } = await providerResponse('https://api.openai.com/v1/responses', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${openAiKey.value().trim()}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${(await integrationSecretValue(openAiKey)).trim()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: process.env.OPENAI_MODEL || 'gpt-5.6-sol',
       store: false,
@@ -361,11 +334,10 @@ async function runStrategist(instructions: string, messages: Array<{ role: 'user
         content: compactText(message.content, 10_000),
       })),
     }),
-  });
-  const payload: any = await response.json();
+  }, 'A IA não conseguiu concluir esta análise agora.');
   const text = responseText(payload);
-  if (!response.ok || !text)
-    throw new HttpsError('unavailable', payload?.error?.message || 'A IA não conseguiu concluir esta análise agora.');
+  if (!response.ok || payload?.error || !text)
+    throw new HttpsError('unavailable', 'A IA não conseguiu concluir esta análise agora.');
   return text;
 }
 
@@ -613,9 +585,9 @@ async function sharedConversationMemory(tenantId: string, strategies: any[]) {
 }
 
 async function researchStrategyOnWeb(instructions: string, query: string) {
-  const response = await fetch('https://api.openai.com/v1/responses', {
+  const { response, payload } = await providerResponse('https://api.openai.com/v1/responses', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${openAiKey.value().trim()}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${(await integrationSecretValue(openAiKey)).trim()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: process.env.OPENAI_SEARCH_MODEL || 'gpt-5.5',
       store: false,
@@ -625,11 +597,10 @@ async function researchStrategyOnWeb(instructions: string, query: string) {
       instructions,
       input: [{ role: 'user', content: [{ type: 'input_text', text: query }] }],
     }),
-  });
-  const payload: any = await response.json();
+  }, 'A pesquisa de conteúdos recentes não pôde ser concluída agora.');
   const text = responseText(payload);
-  if (!response.ok || !text)
-    throw new HttpsError('unavailable', payload?.error?.message || 'A pesquisa de conteúdos recentes não pôde ser concluída agora.');
+  if (!response.ok || payload?.error || !text)
+    throw new HttpsError('unavailable', 'A pesquisa de conteúdos recentes não pôde ser concluída agora.');
   return text;
 }
 
@@ -894,7 +865,8 @@ export async function handleInstagramAnalytics(request: any) {
   const auth = await tenantAdmin(request.auth?.uid);
   const action = String(request.data?.action || 'status');
   if (action === 'status') {
-    const snapshot = await db.collection('instagramConnections').doc(auth.tenantId).get();
+    assertCredentialFirestoreProject(db);
+  const snapshot = await db.collection('instagramConnections').doc(auth.tenantId).get();
     if (!snapshot.exists) return { connected: false };
     const data = snapshot.data() as Connection;
     return { connected: true, username: data.username, accountType: data.accountType || '', profilePictureUrl: data.profilePictureUrl || '' };
@@ -908,7 +880,7 @@ export async function handleInstagramAnalytics(request: any) {
       expiresAt: Timestamp.fromMillis(Date.now() + 10 * 60_000),
     });
     const url = new URL('https://www.instagram.com/oauth/authorize');
-    url.searchParams.set('client_id', instagramAppId.value().trim());
+    url.searchParams.set('client_id', (await integrationSecretValue(instagramAppId)).trim());
     url.searchParams.set('redirect_uri', callbackUrl);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('scope', 'instagram_business_basic,instagram_business_manage_insights');
@@ -931,27 +903,24 @@ export async function handleInstagramAnalytics(request: any) {
   const connection = await connectionFor(auth.tenantId);
   if (action === 'metrics') return buildMetrics(connection, request.data?.start, request.data?.end);
   if (action === 'analyze') {
+    // Resolve outside provider handling: missing/denied credentials remain typed failures.
+    const key = (await integrationSecretValue(openAiKey)).trim();
     const metrics = await buildMetrics(connection, request.data?.start, request.data?.end);
-    try {
-      const response = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${openAiKey.value().trim()}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: process.env.OPENAI_MODEL || 'gpt-5.6-sol',
-          store: false,
-          input: [{
-            role: 'user',
-            content: [{ type: 'input_text', text: `Você é um estrategista de comunicação política responsável e analítico. Analise somente os dados agregados do Instagram abaixo. Explique objetivamente: (1) formatos e temas com melhor resultado; (2) padrões de engajamento; (3) três ações práticas para o próximo período; (4) cuidados para não tirar conclusões sem dados suficientes. Não invente métricas nem atributos das pessoas. Dados:\n${JSON.stringify(metrics)}` }],
-          }],
-        }),
-      });
-      const payload: any = await response.json();
-      if (response.ok) {
-        const text = (payload.output || []).flatMap((item: any) => item.content || []).find((item: any) => item.type === 'output_text')?.text || '';
-        if (text) return { analysis: text, metrics };
-      }
-    } catch {}
-    return { analysis: localStrategicAnalysis(metrics), metrics };
+    const { response, payload } = await providerResponse('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.OPENAI_MODEL || 'gpt-5.6-sol',
+        store: false,
+        input: [{
+          role: 'user',
+          content: [{ type: 'input_text', text: `Você é um estrategista de comunicação política responsável e analítico. Analise somente os dados agregados do Instagram abaixo. Explique objetivamente: (1) formatos e temas com melhor resultado; (2) padrões de engajamento; (3) três ações práticas para o próximo período; (4) cuidados para não tirar conclusões sem dados suficientes. Não invente métricas nem atributos das pessoas. Dados:\n${JSON.stringify(metrics)}` }],
+        }],
+      }),
+    }, 'A análise do Instagram está indisponível agora. Tente novamente.');
+    const text = responseText(payload);
+    if (!response.ok || payload?.error || !text) throw new HttpsError('unavailable', 'A análise do Instagram está indisponível agora. Tente novamente.');
+    return { analysis: text, metrics };
   }
   throw new HttpsError('invalid-argument', 'Ação inválida.');
 }
@@ -960,14 +929,15 @@ export const snapshotInstagramAnalytics = onSchedule({
   region,
   schedule: 'every 60 minutes',
   timeZone: 'America/Sao_Paulo',
-  secrets: [instagramAppId, instagramAppSecret],
+  secrets: integrationSecretBindings([instagramAppId, instagramAppSecret]),
 }, async () => {
+  assertCredentialFirestoreProject(db);
   const connections = await db.collection('instagramConnections').get();
   for (const snapshot of connections.docs) {
     const connection = snapshot.data() as Connection;
     try { await snapshotAccount(connection); }
-    catch (error) {
-      await snapshot.ref.set({ lastError: error instanceof Error ? error.message : String(error), lastErrorAt: FieldValue.serverTimestamp() }, { merge: true });
+    catch {
+      await snapshot.ref.set({ lastError: 'Não foi possível atualizar os dados do Instagram.', lastErrorAt: FieldValue.serverTimestamp() }, { merge: true });
     }
   }
 });

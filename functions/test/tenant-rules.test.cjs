@@ -69,3 +69,21 @@ test('cliente pausado e usuário desativado não alteram dados financeiros',asyn
   await db.collection('tenants').doc(tenantA).update({status:'paused'});
   await assert.rejects(setDoc(target,{tenantId:tenantA}),{code:'permission-denied'});
 });
+
+test('credenciais de integrações são backend-only inclusive para administradores de plataforma', async()=>{
+  await db.collection('tenants').doc(tenantA).update({status:'active'});
+  const path='integrationCredentials/OPENAI_API_KEY';
+  await db.doc(path).set({scope:'platform',enabled:false,version:'test-metadata-only'});
+  try {
+    for(const platformRole of ['client','platform_admin']) {
+      await db.collection('users').doc(uid).update({platformRole,active:true,accessScope:'full'});
+      const target=doc(client,path);
+      await assert.rejects(getDoc(target),{code:'permission-denied'});
+      await assert.rejects(setDoc(target,{scope:'platform'}),{code:'permission-denied'});
+      await assert.rejects(deleteDoc(target),{code:'permission-denied'});
+    }
+  } finally {
+    await db.doc(path).delete();
+    await db.collection('users').doc(uid).update({platformRole:'client'});
+  }
+});

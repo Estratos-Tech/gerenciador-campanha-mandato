@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { integrationSecretValue, integrationSecretBindings } from './integration-credentials';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { getFunctions as getAdminFunctions } from 'firebase-admin/functions';
@@ -19,7 +20,7 @@ export const musicMonitorSecrets = [openAiKey, metaToken, metaInstagramToken, me
 const region = 'southamerica-east1';
 const timeZone = 'America/Sao_Paulo';
 const runtimeServiceAccount =
-  'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com';
+  'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com';
 
 const clean = (value = '') => String(value)
   .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -244,9 +245,9 @@ function locationMatchScore(community: any, row: any) {
 
 async function inspectInstagramProfile(username: string) {
   const fields = `business_discovery.username(${username}){id,username,name,biography,website}`;
-  const url = new URL(`https://graph.facebook.com/v25.0/${metaUserId.value()}`);
+  const url = new URL(`https://graph.facebook.com/v25.0/${(await integrationSecretValue(metaUserId))}`);
   url.searchParams.set('fields', fields);
-  url.searchParams.set('access_token', metaInstagramToken.value());
+  url.searchParams.set('access_token', (await integrationSecretValue(metaInstagramToken)));
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   const payload = await response.json() as any;
   if (!response.ok || !payload?.business_discovery) return null;
@@ -720,9 +721,9 @@ async function resetImportedMusicEvents() {
 async function listInstagramMedia(username: string, limit = 5) {
   const safeLimit = Math.max(1, Math.min(25, Number(limit) || 5));
   const fields = `business_discovery.username(${username}){id,username,media.limit(${safeLimit}){id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url,thumbnail_url}}}`;
-  const url = new URL(`https://graph.facebook.com/v25.0/${metaUserId.value()}`);
+  const url = new URL(`https://graph.facebook.com/v25.0/${(await integrationSecretValue(metaUserId))}`);
   url.searchParams.set('fields', fields);
-  url.searchParams.set('access_token', metaInstagramToken.value());
+  url.searchParams.set('access_token', (await integrationSecretValue(metaInstagramToken)));
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   const payload = await response.json() as any;
   if (!response.ok)
@@ -731,9 +732,9 @@ async function listInstagramMedia(username: string, limit = 5) {
 }
 
 async function validateMetaConnection() {
-  const url = new URL(`https://graph.facebook.com/v25.0/${metaUserId.value()}`);
+  const url = new URL(`https://graph.facebook.com/v25.0/${(await integrationSecretValue(metaUserId))}`);
   url.searchParams.set('fields', 'id,username');
-  url.searchParams.set('access_token', metaInstagramToken.value());
+  url.searchParams.set('access_token', (await integrationSecretValue(metaInstagramToken)));
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   const payload = await response.json() as any;
   if (!response.ok)
@@ -743,9 +744,9 @@ async function validateMetaConnection() {
 
 async function validateBusinessDiscoveryConnection(username: string) {
   const fields = `business_discovery.username(${username}){id,username}`;
-  const url = new URL(`https://graph.facebook.com/v25.0/${metaUserId.value()}`);
+  const url = new URL(`https://graph.facebook.com/v25.0/${(await integrationSecretValue(metaUserId))}`);
   url.searchParams.set('fields', fields);
-  url.searchParams.set('access_token', metaInstagramToken.value());
+  url.searchParams.set('access_token', (await integrationSecretValue(metaInstagramToken)));
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   const payload = await response.json() as any;
   if (!response.ok || !payload?.business_discovery)
@@ -770,7 +771,7 @@ async function interpretPost({ venue, venueOptions, media, now }: any) {
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
-      authorization: `Bearer ${openAiKey.value()}`,
+      authorization: `Bearer ${(await integrationSecretValue(openAiKey))}`,
       'content-type': 'application/json',
     },
     body: JSON.stringify({
@@ -1399,7 +1400,7 @@ async function interpretSundayScheduleGroup(venues: any[]) {
   }
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
-    headers: { authorization: `Bearer ${openAiKey.value()}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${(await integrationSecretValue(openAiKey))}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       model: process.env.OPENAI_MODEL || 'gpt-5-mini',
       input: [{ role: 'user', content }],
@@ -1459,7 +1460,7 @@ async function interpretWeekdayScheduleGroup(venues: any[]) {
   }
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
-    headers: { authorization: `Bearer ${openAiKey.value()}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${(await integrationSecretValue(openAiKey))}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       model: process.env.OPENAI_MODEL || 'gpt-5-mini',
       input: [{ role: 'user', content }],
@@ -1772,7 +1773,7 @@ export const manageMusicEvents = onCall({
   region,
   cors: true,
   serviceAccount: runtimeServiceAccount,
-  secrets: [openAiKey, metaInstagramToken, metaUserId],
+  secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
 }, handleMusicEvents);
@@ -1780,7 +1781,7 @@ export const manageMusicEvents = onCall({
 export const processSundayMassAuditBatch = onTaskDispatched({
   region,
   serviceAccount: runtimeServiceAccount,
-  secrets: [openAiKey, metaInstagramToken, metaUserId],
+  secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
   maxInstances: 3,
@@ -1793,7 +1794,7 @@ export const processWeekdayMassAuditBatch = onTaskDispatched({
   region,
   serviceAccount: runtimeServiceAccount,
   invoker: [runtimeServiceAccount],
-  secrets: [openAiKey, metaInstagramToken, metaUserId],
+  secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
   maxInstances: 3,
@@ -1805,7 +1806,7 @@ export const processWeekdayMassAuditBatch = onTaskDispatched({
 const musicAuditBatchOptions = {
   region,
   serviceAccount: runtimeServiceAccount,
-  secrets: [openAiKey, metaInstagramToken, metaUserId],
+  secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
   maxInstances: 1,
@@ -1868,7 +1869,7 @@ export const auditMusicEvents = onSchedule({
   timeZone,
   region,
   serviceAccount: runtimeServiceAccount,
-  secrets: [openAiKey, metaInstagramToken, metaUserId],
+  secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
   retryCount: 1,

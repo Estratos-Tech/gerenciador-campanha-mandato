@@ -27,3 +27,5 @@ Na interface, os detalhes já carregados de cada emenda, seus documentos consult
 ## Consequências
 
 A busca pode responder sem chamadas externas e preservar o último resultado válido. O monitor passa a materializar por emenda, com versões criadas apenas quando o conteúdo muda. Dados legados continuam legíveis até migração idempotente. Regras do Firestore bloqueiam leitura direta da visão; a callable valida tenant e autoria antes de retornar dados.
+
+A cadência de fontes para exercícios históricos foi substituída parcialmente pelo [ADR 015](ADR-015-emendas-fontes-publicas.md). Os demais contratos desta decisão permanecem vigentes.

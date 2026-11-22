@@ -14,7 +14,7 @@ export type Dossier={
   accountability:{status:string;message:string};
 };
 
-const names:Record<string,string>={siop:'SIOP',transparencia:'Portal da Transparência',transferegov:'Transferegov — especiais',parcerias:'Transferegov — parcerias','execucao-direta':'Execução direta / Portal','investsus-fns':'InvestSUS / FNS',fnas:'FNAS (não conectado)',fnde:'FNDE (não conectado)',estruturasuas:'EstruturaSUAS (legado)','simec-fnde':'SIMEC / FNDE (legado)',obrasgov:'Obrasgov'};
+const names:Record<string,string>={siop:'SIOP',transparencia:'Portal da Transparência',transferegov:'Transferegov — especiais',parcerias:'Transferegov — parcerias','execucao-direta':'Execução direta / Portal','investsus-fns':'FNS — portal público',fnas:'FNAS (não conectado)',fnde:'FNDE (não conectado)',estruturasuas:'EstruturaSUAS (legado)','simec-fnde':'SIMEC / FNDE (legado)',obrasgov:'Obrasgov'};
 const sectorNames:Record<string,string>={health:'Saúde',social:'Assistência social',education:'Educação',general:'Execução geral',undetermined:'Rota não determinada'};
 const money=(value:number|null)=>value===null?'Não informado':value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 

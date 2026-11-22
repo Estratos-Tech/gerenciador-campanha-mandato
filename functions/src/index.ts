@@ -1,3 +1,5 @@
+import {auditCallable,callableAuditStage,callableAuditScope} from './callable-audit';
+import { integrationSecretValue, integrationSecretBindings, assertLegacyContractSyncAllowed } from './integration-credentials';
 import { handleLegislativeResearch } from './legislative-research';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
@@ -55,9 +57,9 @@ export { snapshotInstagramAnalytics } from './instagram-analytics';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const region = 'southamerica-east1';
-const appOrigin = 'https://campanha-ulissis-lima.web.app';
+const appOrigin = 'https://campanha-ulissis-lima-hml.web.app';
 const runtimeServiceAccount =
-  'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com';
+  'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com';
 const callableOptions = {
   region,
   cors: true,
@@ -73,14 +75,12 @@ const whatsappTemplateName = 'confirmacao_dados_equipe_musical';
 const whatsappTemplateLanguage = 'pt_BR';
 const profileCompletionMessagePreview =
   'Atualização cadastral da equipe musical\n\nOlá, Integrante da equipe.\n\nPrecisamos confirmar a paróquia ou capela vinculada ao seu cadastro na equipe musical.\n\nEssa informação será usada para organizar a equipe necessária em cada evento.\n\nToque no botão abaixo para revisar e completar seu cadastro.';
-const financeSyncTokenDigest =
-  '52383dfcc0926c4364db5c9c7d766406f632f6dd9006162ef4e69496a2319519';
-
-function validFinanceSyncToken(value: unknown) {
+async function validFinanceSyncToken(value: unknown) {
   const token = String(value || '').trim();
   return (
     Boolean(token) &&
-    createHash('sha256').update(token).digest('hex') === financeSyncTokenDigest
+    createHash('sha256').update(token).digest('hex') ===
+      createHash('sha256').update(await integrationSecretValue(financeSyncToken)).digest('hex')
   );
 }
 type Participation = 'supporter' | 'voter';
@@ -258,8 +258,8 @@ async function markProfileCompletionNotification(
 }
 
 async function sendWhatsappTemplate(phone: string) {
-  const token = metaToken.value().trim();
-  const phoneNumberId = whatsappPhoneNumberId.value().trim();
+  const token = (await integrationSecretValue(metaToken)).trim();
+  const phoneNumberId = (await integrationSecretValue(whatsappPhoneNumberId)).trim();
   if (!token || !phoneNumberId)
     throw new HttpsError(
       'failed-precondition',
@@ -300,8 +300,8 @@ async function sendWhatsappTemplate(phone: string) {
 }
 
 async function sendWhatsappText(phone: string, body: string) {
-  const token = metaToken.value().trim();
-  const phoneNumberId = whatsappPhoneNumberId.value().trim();
+  const token = (await integrationSecretValue(metaToken)).trim();
+  const phoneNumberId = (await integrationSecretValue(whatsappPhoneNumberId)).trim();
   if (!token || !phoneNumberId)
     throw new HttpsError(
       'failed-precondition',
@@ -1123,14 +1123,14 @@ async function createPersonRecord(input: {
 }
 
 export const registerPublic = onCall(
-  { ...callableOptions, secrets: [financeSyncToken] },
+  { ...callableOptions, secrets: integrationSecretBindings([financeSyncToken]) },
   async (request) => {
     if (
       ['syncCompletedContractToFinance', 'syncContractToFinance'].includes(
         request.data?.action,
       )
     ) {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       return syncCompletedContractRecord(
         request.data?.contract,
@@ -1139,7 +1139,7 @@ export const registerPublic = onCall(
       );
     }
     if (request.data?.action === 'syncContractRosterOnly') {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       const contract = request.data?.contract;
       const payload = financeContractPayload(
@@ -1150,32 +1150,32 @@ export const registerPublic = onCall(
       return syncContractToCampaignRoster(contract, payload);
     }
     if (request.data?.action === 'reconcileContractCoordinatorRoles') {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       return reconcileContractCoordinatorRoles();
     }
     if (request.data?.action === 'reconcileContractRegistry') {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       return reconcileContractRegistry(request.data?.activeContractIds);
     }
     if (request.data?.action === 'auditContractLinkedPerson') {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       return auditContractLinkedPerson(request.data?.name);
     }
     if (request.data?.action === 'mergeDuplicateFinancePerson') {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       return mergeDuplicateFinancePerson(request.data);
     }
     if (request.data?.action === 'repairMistakenFinanceDuplicateDecisions') {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       return repairMistakenFinanceDuplicateDecisions(request.data?.names);
     }
     if (request.data?.action === 'cancelRemovedContractByCpf') {
-      if (!validFinanceSyncToken(request.data?.syncToken))
+      if (!(await validFinanceSyncToken(request.data?.syncToken)))
         throw new HttpsError('unauthenticated', 'Integração não autorizada.');
       return cancelRemovedContractByCpf(request.data?.cpf, request.data?.name);
     }
@@ -1632,12 +1632,15 @@ export const getInvitation = onCall(callableOptions, async (request) => {
 export const createPerson = onCall(
   {
     ...callableOptions,
-    secrets: [...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY')],
+    secrets: integrationSecretBindings([...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY')]),
     timeoutSeconds: 540,
     memory: '1GiB',
   },
-  async (request) => {
+  auditCallable('createPerson', async (request) => {
+    callableAuditStage('profile');
     const profile = await currentProfile(request.auth?.uid);
+    callableAuditScope(profile.tenantId);
+    callableAuditStage('dispatch');
     if (request.data?.action === 'compliance') return runComplianceCheck(profile, request.data);
     if (request.data?.action === 'parliamentarianCatalog') {
       if(profile.role !== 'admin') throw new HttpsError('permission-denied','Acesso restrito ao administrador.');
@@ -1857,7 +1860,7 @@ export const createPerson = onCall(
           : undefined,
       neighborhood: participation === 'supporter' ? neighborhood : undefined,
     });
-  },
+  }),
 );
 
 async function saveCommunityNote(
@@ -4010,7 +4013,7 @@ async function buildEventVolunteerSuggestions(
 }
 
 export const bootstrapAdmin = onCall(
-  { ...aiCallableOptions, secrets: instagramAnalyticsSecrets },
+  { ...aiCallableOptions, secrets: integrationSecretBindings(instagramAnalyticsSecrets) },
   async (request) => {
   if (request.data?.namespace === 'instagram')
     return handleInstagramAnalytics(request);
@@ -6033,9 +6036,9 @@ async function syncCompletedContractRecord(
 }
 
 export const syncCompletedContractToFinance = onCall(
-  { ...callableOptions, secrets: [financeSyncToken] },
+  { ...callableOptions, secrets: integrationSecretBindings([financeSyncToken]) },
   async (request) => {
-    if (!validFinanceSyncToken(request.data?.syncToken))
+    if (!(await validFinanceSyncToken(request.data?.syncToken)))
       throw new HttpsError('unauthenticated', 'Integração não autorizada.');
     return syncCompletedContractRecord(
       request.data?.contract,
@@ -6054,12 +6057,13 @@ async function requestContractRosterSync(profile: {
       'permission-denied',
       'Somente administradores podem sincronizar os dados dos contratos.',
     );
+  assertLegacyContractSyncAllowed();
   const response = await fetch(
     'https://landing-page-ulissis.web.app/api/integrations/campaign/roster-sync',
     {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${financeSyncToken.value()}`,
+        authorization: `Bearer ${(await integrationSecretValue(financeSyncToken))}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({ requestedBy: profile.id }),
@@ -6278,7 +6282,7 @@ async function cancelRemovedContractByCpf(rawCpf: unknown, rawName: unknown) {
 }
 
 export const reviewFinanceDuplicate = onCall(
-  { ...aiCallableOptions, secrets: instagramAnalyticsSecrets },
+  { ...aiCallableOptions, secrets: integrationSecretBindings(instagramAnalyticsSecrets) },
   async (request) => {
     if (request.data?.namespace === 'instagram')
       return handleInstagramAnalytics(request);

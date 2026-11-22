@@ -1,3 +1,4 @@
+import {sourceRetryAfter} from './amendment-public-policy';
 import {isPaymentDocument} from './amendment-payments';
 // Read-only government adapters. Never treat an issued bank order as a credited deposit.
 import {AsyncLocalStorage} from 'node:async_hooks';
@@ -5,11 +6,11 @@ import {createHash} from 'node:crypto';
 import {observedFetch} from './observability';
 export type SectorSource='investsus-fns'|'estruturasuas'|'simec-fnde'|'fnas'|'fnde';
 export type SectorAccess={token:string;endpoint:string;authMode:'bearer'|'api-key';headerName:string};
-export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas' | 'parcerias' | 'obrasgov' | SectorSource;
+export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas' | 'parcerias' | 'impedimentos-publicos' | 'obrasgov' | SectorSource;
 export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; sectorAccess?:Partial<Record<SectorSource,SectorAccess>>; enabled: boolean; monitorAllYears?: boolean };
-export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; rp?:string; budgetUnit?:string; actionCode?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number; budgetAmount?:number|null; beneficiaryAmount?:number|null; committed?:number|null; settled?:number|null; paid?:number|null; remainsPaid?:number|null; coverageStatus?:'partial'; coverageMessage?:string; attributionType?:string };
+export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; sourcePublishedAt?:string; firstObservedAt?:string; beneficiaryDocument?:string; beneficiaryRole?:'indication'|'execution'; officialClassification?:boolean; budgetProgramCode?:string; budgetProgramName?:string; transferProgramId?:string; rp?:string; budgetUnit?:string; actionCode?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number; budgetAmount?:number|null; beneficiaryAmount?:number|null; committed?:number|null; settled?:number|null; paid?:number|null; remainsPaid?:number|null; coverageStatus?:'partial'; coverageMessage?:string; attributionType?:string };
 type Obj = Record<string, any>;
-export type CapturedPayload={url:string;payload:string;payloadHash:string};
+export type CapturedPayload={url:string;payload:string;payloadHash:string;capturedAt?:string};
 export function siopPayloadIncludesAmendment(payload:string,code:string):boolean{
   if(!/^\d{12}$/.test(code))return false;
   try{
@@ -21,6 +22,16 @@ export function siopPayloadIncludesAmendment(payload:string,code:string):boolean
   }catch{return false;}
 }
 const rawCapture=new AsyncLocalStorage<CapturedPayload[]>();
+// Public portal collectors preserve the response body before normalization too.
+export function capturePublicSourcePayload(url:string,payload:string){
+  rawCapture.getStore()?.push({url,payload,payloadHash:createHash('sha256').update(payload).digest('hex'),capturedAt:new Date().toISOString()});
+}
+// Legacy JSON captures were hashed after JSON.stringify; public captures keep bytes.
+export function sourcePayloadHashMatches(payload:string,expected:string){
+  const hash=(text:string)=>createHash('sha256').update(text).digest('hex');
+  if(hash(payload)===expected)return true;
+  try{return hash(JSON.stringify(JSON.parse(payload)))===expected;}catch{return false;}
+}
 export function isCapturingSourcePayloads(){return rawCapture.getStore()!==undefined;}
 export async function captureSourcePayloads<T>(task:()=>Promise<T>):Promise<{result?:T;error?:unknown;payloads:CapturedPayload[]}>{
   const payloads:CapturedPayload[]=[];
@@ -57,8 +68,10 @@ export async function json(url: string, init: RequestInit = {}): Promise<any> {
     catch(error){if(attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}throw error;}
     if (!response.ok) {
       const transient=response.status===429||response.status>=500;
-      if(transient&&attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}
-      throw new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
+      if(transient&&response.status!==429&&attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}
+      const failure=new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
+      if(response.status===429)Object.assign(failure,{retryAfterAt:sourceRetryAfter(response.headers?.get?.('retry-after'))});
+      throw failure;
     }
     try {
       let payload:any;
@@ -92,10 +105,10 @@ export async function transferegov(config: MonitorConfig, planId?: string): Prom
   const plans = await transferPages('planos-acao-especiais', planId ? {id_plano_acao: planId} : { ano_emenda_parlamentar_plano_acao: String(config.year), ...(config.authorCode ? { codigo_parlamentar_emenda_plano_acao: config.authorCode } : { nome_parlamentar_emenda_plano_acao: config.name }) });
   const rows: AmendmentRow[] = [];
   for (const p of plans) {
-    if (!planId && !config.authorCode && normalize(p.nome_parlamentar_emenda_plano_acao) !== normalize(config.name)) continue;
+    if(Number(p.ano_emenda_parlamentar_plano_acao)!==config.year||String(p.codigo_parlamentar_emenda_plano_acao)!==config.authorCode||!new RegExp(`^${config.year}${config.authorCode}\\d{4}$`).test(String(p.numero_emenda_parlamentar_plano_acao)))throw new Error('Plano fora do autor/exercício autorizado.');
     const ben = p.id_beneficiario ? await transferPages('beneficiarios-especiais', { id_beneficiario: String(p.id_beneficiario) }) : [];
     const beneficiary = String(ben[0]?.nome_beneficiario || ben[0]?.nome_beneficiario_especial || p.id_beneficiario || '');
-    rows.push({ id: `pa-${p.id_plano_acao}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, status: String(p.situacao_plano_acao), date: '', amount: Number(p.valor_custeio_plano_acao || 0) + Number(p.valor_investimento_plano_acao || 0), payment: false, object:String(p.nome_objeto||p.detalhamento_objeto||'')||undefined, detail: `Plano ${p.codigo_plano_acao}; autor ${p.nome_parlamentar_emenda_plano_acao} (${p.codigo_parlamentar_emenda_plano_acao}). Valor do plano, não pagamento.` });
+    rows.push({ id: `pa-${p.id_plano_acao}`, source: 'transferegov', amendment: String(p.numero_emenda_parlamentar_plano_acao), beneficiary, beneficiaryDocument:String(ben[0]?.cnpj_beneficiario||''), beneficiaryRole:'indication', year:config.year, objectStage:'proposal', status: String(p.situacao_plano_acao), date: '', amount: Number(p.valor_custeio_plano_acao || 0) + Number(p.valor_investimento_plano_acao || 0), payment: false, object:String(p.nome_objeto||p.detalhamento_objeto||'')||undefined, detail: `Plano ${p.codigo_plano_acao}; autor ${p.nome_parlamentar_emenda_plano_acao} (${p.codigo_parlamentar_emenda_plano_acao}). ${p.motivo_impedimento_plano_acao?`Impedimento publicado: ${p.motivo_impedimento_plano_acao}. `:''}Valor do plano, não pagamento.` });
     for (const e of await transferPages('empenhos-especiais', { id_plano_acao: String(p.id_plano_acao) })) {
       for (const d of await transferPages('documentos-habeis-especiais', { id_empenho: String(e.id_empenho) })) {
         for (const o of await transferPages('ordens-pagamentos-ordens-bancarias-especiais', { id_dh: String(d.id_dh) })) {
