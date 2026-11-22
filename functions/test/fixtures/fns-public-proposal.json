@@ -1,0 +1,23 @@
+{
+  "nuProposta": "36000000001202600",
+  "sgUf": "XX",
+  "noMunicipio": "MUNICIPIO FICTICIO",
+  "cnpj": "12345678000190",
+  "noEntidade": "FUNDO MUNICIPAL FICTICIO",
+  "coTipoProposta": "INCREMENTO MAC",
+  "vlProposta": 900,
+  "nuAnoProposta": "2026",
+  "dsTipoRecurso": "EMENDA",
+  "coEsfera": "MUNICIPAL",
+  "situacao": {"descricaoSituacaoproposta": "Proposta Paga", "dataSituacaoProjeto": 1767225600000},
+  "vlEmpenhado": 900,
+  "vlPago": 900,
+  "parlamentares": [
+    {"vlIndObjeto": 100, "coEmendaPolitica": "43600007", "nuAnoExercicio": "2026"},
+    {"vlIndObjeto": 800, "coEmendaPolitica": "43600009", "nuAnoExercicio": "2026"}
+  ],
+  "pagamentos": [{"dtCriacaoSiafi": 1767225600000, "nuParcela": "Única", "nuOb": "2026OB000001", "vlLiquido": 900, "vlAcumulado": 900}],
+  "linhaPropostas": [],
+  "vlPagar": 0,
+  "constituidoProcesso": true
+}

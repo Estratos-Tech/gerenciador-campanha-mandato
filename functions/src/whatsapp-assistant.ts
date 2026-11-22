@@ -1,3 +1,4 @@
+import { integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
 import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport,enrichExecutionDocument,enrichBudgetExecution} from './whatsapp-amendment-execution';
 import {amendmentOverview,amendmentQuestion} from './whatsapp-amendments';
 import {applyConsultationAnswerPlan,planConsultationAnswer} from './whatsapp-answer';
@@ -13,7 +14,7 @@ import {assistantMandateData} from './whatsapp-mandate-data';
 import {parseAssistantIntent,missingAgendaFields,agendaRequested,agendaEvent,amendmentInventory,toolHelp,AssistantIntent} from './whatsapp-workflow';
 import {renderConsultationPage,renderReport} from './whatsapp-response';
 import {incomingContent,transcribeWhatsApp} from './whatsapp-audio';
-import {randomUUID,createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
+import {randomUUID,createCipheriv,randomBytes} from 'node:crypto';
 import {getApps,initializeApp} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore,Timestamp} from 'firebase-admin/firestore';
@@ -24,15 +25,15 @@ import {defineSecret} from 'firebase-functions/params';
 import {authorized,Contact,hash,phoneAliases,modules,Module,parseContact,paymentAlert,projectRecord,selectedModule,verifySignature,linkedModules,agendaWriteAllowed} from './whatsapp-assistant-core';
 if(!getApps().length)initializeApp();
 const db=getFirestore(),master=defineSecret('BB_BANK_CONFIG_KEY');
-const opts={region:'southamerica-east1',serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima.iam.gserviceaccount.com',secrets:[master],timeoutSeconds:240,memory:'512MiB' as const};
+const opts={region:'southamerica-east1',serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',secrets: integrationSecretBindings([master]),timeoutSeconds:240,memory:'512MiB' as const};
 const integration=db.collection('whatsappAssistantPrivate').doc('integration');
 const contacts=db.collection('whatsappAssistantContacts'),jobs=db.collection('whatsappAssistantJobs');
 const credentialKeys=['accountId','aiToken','phoneNumberId','metaToken','appSecret','verifyToken','alertTemplate','businessPhone'] as const;
 type Config=Partial<Record<typeof credentialKeys[number],string>>&{enabled?:boolean;version?:string};
-function encrypt(){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',Buffer.from(master.value(),'base64'),iv);c.setAAD(Buffer.from('whatsapp-assistant-v1'));return {iv:iv.toString('base64'),cipher:c};}
+function encrypt(){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',Buffer.from(configurationEncryptionKey(master),'base64'),iv);c.setAAD(Buffer.from('whatsapp-assistant-v1'));return {iv:iv.toString('base64'),cipher:c};}
 function seal(v:Config){const e=encrypt();const ciphertext=Buffer.concat([e.cipher.update(JSON.stringify(v)),e.cipher.final()]).toString('base64');return {iv:e.iv,ciphertext,tag:e.cipher.getAuthTag().toString('base64')};}
-function unseal(e:any):Config{if(!e)return {};const d=createDecipheriv('aes-256-gcm',Buffer.from(master.value(),'base64'),Buffer.from(e.iv,'base64'));d.setAAD(Buffer.from('whatsapp-assistant-v1'));d.setAuthTag(Buffer.from(e.tag,'base64'));return JSON.parse(Buffer.concat([d.update(Buffer.from(e.ciphertext,'base64')),d.final()]).toString());}
-async function config(){const d=(await integration.get()).data();const c=unseal(d?.encrypted);return {...c,version:d?.version||'',enabled:d?.enabled===true&&/^\d{10,15}$/.test(c.businessPhone||'')&&!/^1555/.test(c.businessPhone||'')};}
+function unseal(e:any):Config{if(!e)return {};return openProtectedConfiguration<Config>(e,configurationEncryptionKey(master),'whatsapp-assistant-v1');}
+async function config(){assertCredentialFirestoreProject(db);const d=(await integration.get()).data();const c=unseal(d?.encrypted);return {...c,version:d?.version||'',enabled:d?.enabled===true&&/^\d{10,15}$/.test(c.businessPhone||'')&&!/^1555/.test(c.businessPhone||'')};}
 async function linkedContact(c:Contact|undefined){
  if(!c?.userId)return null;
  const [snap,authUser,tenant]=await Promise.all([db.collection('users').doc(c.userId).get(),getAuth().getUser(c.userId).catch(()=>null),db.collection('tenants').doc(c.tenantId).get()]);
@@ -42,6 +43,7 @@ async function linkedContact(c:Contact|undefined){
 }
 export async function assistantAdmin(req:CallableRequest){
  if(!req.auth)throw new HttpsError('unauthenticated','Entre no sistema.');
+ assertCredentialFirestoreProject(db);
  const p=(await db.collection('users').doc(req.auth.uid).get()).data(),tenantId=String(req.data.tenantId||'');
  const platform=p?.platformRole==='platform_admin'||req.auth.token.email==='gabrielols381@gmail.com';
  if(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||!/^[-\w]{1,100}$/.test(tenantId)||(!platform&&p.tenantId!==tenantId))throw new HttpsError('permission-denied','Cliente não autorizado.');
@@ -96,6 +98,7 @@ const definitions:Record<string,{collection:string;fields:string[]}>= {
  instagram:{collection:'instagramFollowerSnapshots',fields:['date','followersCount','followers','username']}
 };
 export async function assistantData(c:Contact,module:Module,query?:Query){
+ assertCredentialFirestoreProject(db);
  const linked=await linkedContact(c);if(!linked)throw Error('Login vinculado inativo ou não autorizado.');c=linked;
  if(!authorized(c,c.tenantId,module))throw Error('Módulo não autorizado.');
  const tenant=(await db.collection('tenants').doc(c.tenantId).get()).data();if(tenant?.status!=='active')throw Error('Cliente inativo.');
@@ -113,8 +116,7 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
   // Scope hashes encode the author, year and code. Current snapshots are checked against current identity.
   const root=(await db.collection('amendmentMonitors').doc(c.tenantId).get()).data();
   if(!root?.encrypted)return {records:[],notice:'Monitoramento ainda não configurado.'};
-  const d=createDecipheriv('aes-256-gcm',Buffer.from(master.value(),'base64'),Buffer.from(root.encrypted.iv,'base64'));d.setAAD(Buffer.from(`amendments:${c.tenantId}`));d.setAuthTag(Buffer.from(root.encrypted.tag,'base64'));
-  const cfg=JSON.parse(Buffer.concat([d.update(Buffer.from(root.encrypted.ciphertext,'base64')),d.final()]).toString());
+  const cfg=openProtectedConfiguration<Record<string,any>>(root.encrypted,configurationEncryptionKey(master),`amendments:${c.tenantId}`);
   if(owner.budgetAuthorCode?cfg.authorCode!==owner.budgetAuthorCode:cfg.name!==owner.name)return {records:[],notice:'Atualize o monitoramento do parlamentar.'};
   const scope=hash(JSON.stringify([cfg.name,cfg.year,cfg.authorCode]));
   const scopes:string[]=root.activeScopes?.filter((x:any)=>x.authorCode===cfg.authorCode&&(!query?.year||Number(x.year)===query.year)).map((x:any)=>x.scope)||[scope];

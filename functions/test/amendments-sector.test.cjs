@@ -14,18 +14,10 @@ test('aceita somente endpoint HTTPS do órgão com marcador da emenda',()=>{
   assert.equal(validateSectorAccess('simec-fnde',{clear:true},{token:'old',endpoint:saved.endpoint}).token,'');
 });
 
-test('InvestSUS consulta CNPJ do SIOP e aceita só emenda de código exato',async()=>{
-  const original=global.fetch,seen=[];
-  global.fetch=async(url,init)=>{seen.push({url:new URL(url),init});return {ok:true,json:async()=>[{idProgramaObjetoEsfera:1,objeto:{descricao:'Equipamentos'},emendas:[{coEmenda:'202643600007',valor:100},{coEmenda:'202643600008',valor:200}]}]};};
-  try{
-    const rows=await sectorForAmendment('investsus-fns','202643600007',{year:2026,sectorAccess:{'investsus-fns':{token:'secret',endpoint:'',authMode:'bearer',headerName:'Authorization'}}},[{beneficiary:'12.345.678/0001-90'}]);
-    assert.equal(rows.length,1);
-    assert.equal(rows[0].amount,100);
-    assert.equal(rows[0].objectStage,'indication');
-    assert.equal(seen[0].url.searchParams.get('cnpj'),'12345678000190');
-    assert.equal(seen[0].init.headers.Authorization,'Bearer secret');
-    assert.ok(!seen[0].url.href.includes('secret'));
-  }finally{global.fetch=original;}
+test('FNS público descarta credencial antiga e não exige token',async()=>{
+  const access=validateSectorAccess('investsus-fns',{token:'token-antigo',endpoint:'https://ignorado.example'},{token:'outro-token'});
+  assert.equal(access.token,'');assert.equal(access.endpoint,'');
+  await assert.rejects(()=>sectorForAmendment('investsus-fns','202643600007',{year:2026},[]),/CNPJ de beneficiário/);
 });
 
 test('API institucional rejeita resposta sem código e não atribui outra emenda',async()=>{

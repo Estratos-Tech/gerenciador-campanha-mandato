@@ -1,3 +1,5 @@
+import {verifiedBudgetRows} from './amendment-public-policy';
+import {fnsForAmendment,withFnsCollection,fnsRetryAfterAt} from './amendments-fns';
 import {createHash} from 'node:crypto';
 import {AmendmentRow,MonitorConfig,SectorAccess,SectorSource,changes,json,money} from './amendments-core';
 
@@ -5,7 +7,7 @@ const sources:SectorSource[]=['investsus-fns','fnas','fnde'];
 const configurableSources:SectorSource[]=['investsus-fns','estruturasuas','simec-fnde'];
 const sectorByBudgetUnit:Record<string,SectorSource>={'36':'investsus-fns','55':'fnas','26':'fnde'};
 const allowedHosts:Record<SectorSource,string[]>={
-  'investsus-fns':['investsus-geral-api.saude.gov.br'],
+  'investsus-fns':[],
   estruturasuas:['estruturasuas.mds.gov.br','api.estruturasuas.mds.gov.br','fnas.mds.gov.br','aplicacoes.mds.gov.br'],
   'simec-fnde':['simec.mec.gov.br','api.simec.mec.gov.br','www.fnde.gov.br','api.fnde.gov.br'],
   fnas:[],
@@ -20,7 +22,7 @@ function codeField(record:Record<string,any>){const value=field(record,'numeroEm
 
 export type SectorMonitorTarget={code:string;siopRows:AmendmentRow[]};
 export type SectorMonitorFailure={code:string;reason:'not_linked'|'unauthorized'|'unavailable'|'contract'};
-export type SectorMonitorResult={rows:AmendmentRow[];succeededCodes:string[];failures:SectorMonitorFailure[]};
+export type SectorMonitorResult={rows:AmendmentRow[];succeededCodes:string[];failures:SectorMonitorFailure[];coveragePartial?:boolean;retryAfterAt?:number};
 
 export function sectorMonitorDelta(previousRows:readonly AmendmentRow[],previousBaselineCodes:readonly string[],currentRows:readonly AmendmentRow[],succeededCodes:readonly string[]){
   const baseline=new Set(previousBaselineCodes),comparable=new Set(succeededCodes.filter(code=>baseline.has(code)));
@@ -38,8 +40,8 @@ export function sectorMonitorTargets(rows:readonly AmendmentRow[],year:number):R
     const list=byCode.get(row.amendment)||[];list.push(row);byCode.set(row.amendment,list);
   }
   for(const [code,records] of byCode){
-    const siopRows=records.filter(row=>row.source==='siop');
-    const routed=[...new Set(siopRows.map(row=>sectorByBudgetUnit[String(row.budgetUnit||'').slice(0,2)]).filter((source):source is SectorSource=>Boolean(source)))];
+    const budgetRows=verifiedBudgetRows(records);const siopRows=records.filter(row=>row.source==='siop'||row.source==='parcerias'&&row.beneficiaryRole==='indication'||row.source==='transparencia'&&row.officialClassification===true);
+    const routed=[...new Set(budgetRows.map(row=>sectorByBudgetUnit[String(row.budgetUnit||'').slice(0,2)]).filter((source):source is SectorSource=>Boolean(source)))];
     if(routed.length===1)result[routed[0]].push({code,siopRows});
   }
   for(const source of sources)result[source].sort((a,b)=>a.code.localeCompare(b.code));
@@ -49,16 +51,18 @@ export function sectorMonitorTargets(rows:readonly AmendmentRow[],year:number):R
 function monitorFailure(error:unknown):SectorMonitorFailure['reason']{
   const message=error instanceof Error?error.message:'';
   if(/CNPJ de beneficiário|vínculo seguro|não publicou/i.test(message))return 'not_linked';
+  if(/Portal público FNS/.test(message)&&/HTTP \d{3}|indisponível|timeout/.test(message))return 'unavailable';
   if(/token|credencial|HTTP 40[13]|permiss/i.test(message))return 'unauthorized';
   if(/HTTP 5\d\d|timeout|indispon|network|fetch failed/i.test(message))return 'unavailable';
   return 'contract';
 }
 
 export async function collectSectorMonitor(source:SectorSource,targets:readonly SectorMonitorTarget[],config:MonitorConfig,loader:typeof sectorForAmendment=sectorForAmendment):Promise<SectorMonitorResult>{
+  return withFnsCollection(async()=>{
   if(targets.length>200)throw new Error('Mais de 200 emendas com rota setorial; restrinja o período antes da consulta automática.');
   const rows:AmendmentRow[]=[],succeededCodes:string[]=[],failures:SectorMonitorFailure[]=[];
-  for(let start=0;start<targets.length;start+=4){
-    const batch=await Promise.all(targets.slice(start,start+4).map(async target=>{
+  for(let start=0;start<targets.length;start+=(source==='investsus-fns'?1:4)){
+    const batch=await Promise.all(targets.slice(start,start+(source==='investsus-fns'?1:4)).map(async target=>{
       try{
         const found=await loader(source,target.code,config,target.siopRows);
         if(found.some(row=>row.source!==source||row.amendment!==target.code))throw new Error('A fonte setorial retornou registro fora da emenda consultada.');
@@ -71,19 +75,22 @@ export async function collectSectorMonitor(source:SectorSource,targets:readonly 
     }
   }
   const unique=new Map(rows.map(row=>[`${row.source}:${row.id}`,row]));
-  return {rows:[...unique.values()],succeededCodes,failures};
+  const retryAfterAt=source==='investsus-fns'?fnsRetryAfterAt():null;
+  return {rows:[...unique.values()],succeededCodes,failures,...(source==='investsus-fns'?{coveragePartial:true}:{}),...(retryAfterAt?{retryAfterAt}:{})};
+  });
 }
 
 export function validateSectorAccess(source:SectorSource,input:unknown,old?:Partial<SectorAccess>):SectorAccess {
   if(source==='fnas'||source==='fnde')throw new Error('Fonte sem contrato oficial de API de emendas; integração indisponível.');
   if(!configurableSources.includes(source)||!input||typeof input!=='object'||Array.isArray(input))throw new Error('Configuração setorial inválida.');
+  if(source==='investsus-fns')return {token:'',endpoint:'',authMode:'bearer',headerName:'Authorization'};
   const value=input as Record<string,unknown>;
   const token=value.clear===true?'':typeof value.token==='string'?value.token.trim()||old?.token||'':old?.token||'';
-  const endpoint=source==='investsus-fns'||value.clear===true?'':typeof value.endpoint==='string'?value.endpoint.trim()||old?.endpoint||'':old?.endpoint||'';
-  const authMode=source==='investsus-fns'?'bearer':value.authMode===undefined?old?.authMode||'bearer':value.authMode;
+  const endpoint=value.clear===true?'':typeof value.endpoint==='string'?value.endpoint.trim()||old?.endpoint||'':old?.endpoint||'';
+  const authMode=value.authMode===undefined?old?.authMode||'bearer':value.authMode;
   const headerName=authMode==='api-key'?(typeof value.headerName==='string'?value.headerName.trim():old?.headerName||'x-api-key'):'Authorization';
   if(token.length>12000||endpoint.length>1000||!['bearer','api-key'].includes(String(authMode))||!/^(?:Authorization|x-[a-z0-9-]{1,40})$/.test(headerName))throw new Error('Credencial setorial inválida.');
-  if(source!=='investsus-fns'&&endpoint){
+  if(endpoint){
     if(!endpoint.includes('{amendment}')||/\{(?!amendment\}|year\})/.test(endpoint))throw new Error('O endereço deve conter {amendment} e só pode usar {year} como outro marcador.');
     let url:URL;try{url=new URL(endpoint.replaceAll('{amendment}','202600000001').replaceAll('{year}','2026'));}catch{throw new Error('Endereço da API institucional inválido.');}
     if(url.protocol!=='https:'||url.username||url.password||url.port||url.hash||!allowedHosts[source].includes(url.hostname))throw new Error('Use um endereço HTTPS do domínio oficial desta fonte, sem redirecionamento ou porta personalizada.');
@@ -93,29 +100,6 @@ export function validateSectorAccess(source:SectorSource,input:unknown,old?:Part
 }
 
 function authorizedHeaders(access:SectorAccess){return access.authMode==='api-key'?{[access.headerName]:access.token}:{Authorization:`Bearer ${access.token}`};}
-function objectText(value:any){if(typeof value==='string')return value;if(value&&typeof value==='object')return String(value.descricao||value.nome||value.dsObjeto||'');return '';}
-
-async function investsus(code:string,c:MonitorConfig,access:SectorAccess,siopRows:readonly AmendmentRow[]):Promise<AmendmentRow[]>{
-  const beneficiaries=[...new Set(siopRows.map(r=>digits(r.beneficiary)).filter(v=>v.length===14))];
-  if(!beneficiaries.length)throw new Error('O SIOP não publicou CNPJ de beneficiário para consultar o InvestSUS com vínculo seguro.');
-  if(beneficiaries.length>30)throw new Error('Mais de 30 CNPJs de beneficiários; revisão necessária antes da consulta InvestSUS.');
-  const rows:AmendmentRow[]=[];
-  for(const cnpj of beneficiaries){
-    const url=`https://investsus-geral-api.saude.gov.br/recursos?${new URLSearchParams({ano:String(c.year),cnpj})}`;
-    const result=await json(url,{headers:authorizedHeaders(access),redirect:'error'});
-    if(!Array.isArray(result)||result.length>2000)throw new Error('Formato ou volume inesperado da API InvestSUS.');
-    for(const resource of result){
-      if(!resource||typeof resource!=='object'||!Array.isArray(resource.emendas))throw new Error('Contrato InvestSUS sem lista de emendas.');
-      for(const amendment of resource.emendas){
-        if(exactCode(amendment?.coEmenda??amendment?.nuEmenda,c.year)!==code)continue;
-        const object=objectText(resource.objeto);
-        rows.push({id:`recurso-${hash([cnpj,resource.idProgramaObjetoEsfera,amendment.coEmenda,amendment.nuEmenda,object])}`,source:'investsus-fns',amendment:code,beneficiary:cnpj,status:'Recurso de emenda identificado no InvestSUS',date:'',amount:money(amendment.valor),payment:false,object:object||undefined,objectStage:'indication',detail:`CNPJ ${cnpj}; ação ${objectText(resource.acao)||'não informada'}; valor da emenda no recurso, não pagamento.`});
-      }
-    }
-  }
-  return rows;
-}
-
 function genericRecords(result:any):Record<string,any>[]{
   const list=Array.isArray(result)?result:Array.isArray(result?.data)?result.data:Array.isArray(result?.items)?result.items:Array.isArray(result?.registros)?result.registros:Array.isArray(result?.records)?result.records:Array.isArray(result?.content)?result.content:null;
   if(!list||list.length>2000||list.some((r:any)=>!r||typeof r!=='object'||Array.isArray(r)))throw new Error('Contrato institucional não retornou uma lista de registros válida.');
@@ -139,8 +123,9 @@ async function institutional(source:Exclude<SectorSource,'investsus-fns'>,code:s
 
 export async function sectorForAmendment(source:SectorSource,code:string,c:MonitorConfig,siopRows:readonly AmendmentRow[]):Promise<AmendmentRow[]>{
   if(source==='fnas'||source==='fnde')throw new Error('Fonte sem contrato oficial de API de emendas; integração indisponível.');
+  if(source==='investsus-fns')return withFnsCollection(()=>fnsForAmendment(code,c.year,siopRows));
   const access=c.sectorAccess?.[source];
   if(!access?.token)throw new Error('Token institucional não configurado para esta fonte.');
   const valid=validateSectorAccess(source,access,access);
-  return source==='investsus-fns'?investsus(code,c,valid,siopRows):institutional(source,code,c,valid);
+  return institutional(source,code,c,valid);
 }

@@ -1,3 +1,4 @@
+import {collectPublicPortal,withPublicPortalCollection} from './amendments-public-portal';
 import {createHash} from 'node:crypto';
 import {json,money,MonitorConfig,isCapturingSourcePayloads} from './amendments-core';
 
@@ -14,7 +15,7 @@ export async function collectivePortalDocumentPage(c:MonitorConfig,code:string,a
   return {documents,page,hasMore:list.length>0};
 }
 async function portalDocumentsByCode(c:MonitorConfig,code:string):Promise<PortalDocument[]> {
-  if(!c.portalKey)throw new Error('Chave do Portal ainda não configurada.');
+  if(!c.portalKey)return (await collectPublicPortal(c)).rows.filter(r=>r.amendment===code&&r.documentCode).map(r=>({codigoDocumento:r.documentCode!,fase:r.status,data:r.date,especieTipo:''}));
   if(!new RegExp(`^${c.year}\\d{8}$`).test(code))throw new Error('Código de emenda inválido para o exercício autorizado.');
   const key=createHash('sha256').update(c.portalKey+'\0'+code).digest('hex'),old=cache.get(key);
   if(old&&old.until>Date.now()&&!isCapturingSourcePayloads())return old.rows;
@@ -78,6 +79,13 @@ async function executionDetails(c:MonitorConfig,amendment:string,code:string){
   catch(e){return {...fields,finalBeneficiaries,finalBeneficiariesStatus:'partial',finalBeneficiariesMessage:e instanceof Error?e.message:'Fonte indisponível.'};}
 }
 export async function executionDocument(c:MonitorConfig,amendment:string,code:string){
+  if(!c.portalKey)return withPublicPortalCollection(async()=>{
+    if(!new RegExp(`^${c.year}${c.authorCode}\\d{4}$`).test(amendment)||!/^\d{15}[A-Z]{2}\d{6}$/.test(code))throw new Error('Documento fora do escopo autorizado.');
+    const found=(await collectPublicPortal(c)).rows.filter(r=>r.amendment===amendment&&r.documentCode===code);
+    if(!found.length)throw new Error('Documento não vinculado a esta emenda na fonte pública.');
+    const unique=(values:string[])=>{const list=[...new Set(values.filter(Boolean))];return list.length===1?list[0]:'';};
+    return {amendment,year:c.year,document:code,commitment:code.includes('NE')?code:'',paymentDocument:code.includes('OB')?code:'',beneficiary:unique(found.map(r=>r.beneficiary)),beneficiaryDocument:unique(found.map(r=>r.beneficiaryDocument||'')),budgetUnit:unique(found.map(r=>r.budgetUnit||'')),phase:unique(found.map(r=>r.status)),date:unique(found.map(r=>r.date)),amount:null,species:'CSV público por documento',intermediary:false,checkedAt:new Date().toISOString(),finalBeneficiaries:[],finalBeneficiariesStatus:'not-queried',finalBeneficiariesMessage:'O arquivo público confirma o vínculo do documento; não confirma favorecidos finais nem crédito bancário.'};
+  });
   if(!/^\d{15}[A-Z]{2}\d{6}$/.test(code))throw new Error('Código completo do documento inválido.');
   // Membership is established by the official amendment endpoint, never by a
   // document supplied by the browser or a matching beneficiary/name alone.

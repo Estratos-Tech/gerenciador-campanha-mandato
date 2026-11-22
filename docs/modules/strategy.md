@@ -39,3 +39,7 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 - Interface: `app/strategy-view.tsx`, `app/instagram-analytics-settings.tsx`.
 - Backend: `functions/src/instagram-analytics.ts` e roteamento administrativo em `functions/src/index.ts`.
 - Agendamento: `snapshotInstagramAnalytics`.
+
+A origem das credenciais de integração em HML segue o [contrato do Firestore remoto](../integrations.md#credenciais-no-firestore-remoto-de-homologação). Configurações por cliente mantêm criptografia e autorização existentes; valores não são devolvidos ao navegador.
+
+Análise do Instagram não troca falha de credencial ou de IA por heurística local. OAuth, Graph e estratégia/pesquisa devolvem erros estáveis sanitizados nos consumidores afetados; a ação de métricas mantém seu contrato independente. [Contrato e limites](../integrations.md#cadastro-inicial-bancário-e-correções-da-revisão).

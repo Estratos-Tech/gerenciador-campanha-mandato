@@ -132,3 +132,7 @@ Os locks preservam as versões usadas pelo projeto. A instalação pode apontar 
 Interface branca e azul GC, Meu Resultado como entrada, agenda com fontes do gabinete/Câmara/Senado e mapa navegável Brasil/UF/município ou RA. Histórico por ano da eleição desde 1990, conforme disponibilidade do TSE; não representa ocupação efetiva do cargo em qualquer data.
 
 Detalhes de fontes, fotos, lacunas do acervo e publicação: [docs/mandato-layout.md](docs/mandato-layout.md). Os dados históricos públicos são carregados por ano e UF sob demanda. Instalação e deploy continuam pelos comandos npm descritos acima.
+
+Use os modelos em [templates/module.md](docs/templates/module.md) e [templates/adr.md](docs/templates/adr.md) para novos documentos.
+
+As integrações HML usam o [contrato protegido de credenciais no Firestore remoto](docs/integrations.md#credenciais-no-firestore-remoto-de-homologação), com identidade inicial e chave de proteção separadas; o cadastro bancário inicial tem estado explícito e controle de revisão.

@@ -1,3 +1,4 @@
+import {sourceIsPartial} from './amendment-public-policy';
 import {createHash} from 'node:crypto';
 
 export const AMENDMENT_CACHE_SCHEMA_VERSION=1;
@@ -17,7 +18,7 @@ export function amendmentScopeHash(year:number,authorCode:string,schemaVersion=A
 export function cacheFreshness(metadata:CacheMetadata|null,now=Date.now()){
   const age=metadata?.generatedAt==null?null:Math.max(0,now-metadata.generatedAt);
   const versionOk=metadata?.schemaVersion===AMENDMENT_CACHE_SCHEMA_VERSION;
-  const partial=Object.values(metadata?.sourceStatuses||{}).some(status=>status!=='ok'&&status!=='empty');
+  const partial=Object.values(metadata?.sourceStatuses||{}).some(status=>sourceIsPartial(status));
   const cacheStatus:CacheStatus=metadata?.refreshLockUntil&&metadata.refreshLockUntil>now?'refreshing':!metadata?.generatedAt||!versionOk?'miss':partial?'partial':age!==null&&age<AMENDMENT_LIST_TTL_MS?'fresh':'stale';
-  return {cacheStatus,stale:cacheStatus==='stale'||(cacheStatus==='partial'&&age!==null&&age>=AMENDMENT_LIST_TTL_MS),partial:cacheStatus==='partial',cacheAgeMs:age,generatedAt:metadata?.generatedAt||null,lastAttemptAt:metadata?.lastAttemptAt||null,lastSuccessAt:metadata?.lastSuccessAt||null,nextScheduledRefreshAt:metadata?.lastAttemptAt?metadata.lastAttemptAt+(partial?AMENDMENT_ERROR_RETRY_MS:AMENDMENT_SOURCE_TTL_MS):null,contentHash:metadata?.contentHash||null,schemaVersion:metadata?.schemaVersion??AMENDMENT_CACHE_SCHEMA_VERSION};
+  return {cacheStatus,stale:cacheStatus==='stale'||(cacheStatus==='partial'&&age!==null&&age>=AMENDMENT_LIST_TTL_MS),partial:cacheStatus==='partial',cacheAgeMs:age,generatedAt:metadata?.generatedAt||null,lastAttemptAt:metadata?.lastAttemptAt||null,lastSuccessAt:metadata?.lastSuccessAt||null,nextScheduledRefreshAt:metadata?.lastAttemptAt?metadata.lastAttemptAt+AMENDMENT_SOURCE_TTL_MS:null,contentHash:metadata?.contentHash||null,schemaVersion:metadata?.schemaVersion??AMENDMENT_CACHE_SCHEMA_VERSION};
 }

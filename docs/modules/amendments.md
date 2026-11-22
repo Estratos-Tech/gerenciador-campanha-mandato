@@ -10,10 +10,10 @@ O módulo é destinado a administradores autorizados do tenant. O backend resolv
 
 ## Fontes
 
-- Portal da Transparência: execução e documentos de pagamento.
-- SIOP: orçamento, autoria, beneficiários, impedimentos, bloqueios e histórico de pedidos.
+- Portal da Transparência: execução e documentos pelos arquivos CSV públicos, sem chave de API na coleta principal.
+- SIOP: complemento autenticado opcional para orçamento, beneficiários, bloqueios e histórico de pedidos.
 - Transferegov: planos e instrumentos relacionados.
-- InvestSUS/FNS: recursos de saúde vinculados pelo código completo da emenda. FNAS e FNDE estão `not_connected` até confirmação de contratos oficiais adequados; consulte [Integrações](../integrations.md#viabilidade-das-fontes-setoriais-de-emendas--12112026). EstruturaSUAS e SIMEC/FNDE são IDs de snapshots legados, não fontes consultadas pelo fluxo novo.
+- FNS público: propostas FAF com vínculo pelo exercício, código completo e CNPJ, sem token institucional. Cobertura e limites estão em [Integrações — FNS](../integrations.md#fns-coleta-do-portal-público). FNAS e FNDE estão `not_connected` até confirmação de contratos oficiais adequados; consulte [Integrações](../integrations.md#viabilidade-das-fontes-setoriais-de-emendas--12112026). EstruturaSUAS e SIMEC/FNDE são IDs de snapshots legados, não fontes consultadas pelo fluxo novo.
 - Câmara, Senado e referências legais: pesquisa legislativa.
 
 Valores de fontes distintas não devem ser somados sem equivalência semântica comprovada.
@@ -21,6 +21,10 @@ Valores de fontes distintas não devem ser somados sem equivalência semântica 
 Valores monetários apresentados em cards, detalhes, evidências textuais, conflitos, documentos e memória de cálculo usam reais no padrão brasileiro (`R$ 1.234,56`); valores ausentes permanecem identificados como não informados. O payload original da fonte preserva sua representação publicada para auditoria. Códigos de emenda, documentos, CNPJ, exercícios e percentuais não recebem formatação monetária.
 
 ## Consolidação
+
+O card apresenta o programa antes do código da emenda: usa nome e código do programa de transferência somente com vínculo explícito e mesmo exercício. Na ausência desse vínculo, mostra o código do programa orçamentário publicado na programação do item SIOP da mesma emenda, sem inventar seu nome. Tipos ou objetos de proposta FNS não são rotulados como programa. Campos ausentes e carregamento de programas permanecem explícitos; a apresentação usa os dados já carregados e não dispara consultas adicionais.
+
+O filtro Programa usa as mesmas identidades estáveis exibidas no card e oferece Todos os programas e Sem programa identificado. A Callable aplica programa e pagamentos ao conjunto completo de emendas individuais do tenant, exercício e autor autorizados antes de paginar; uma emenda ligada a vários programas aparece uma vez em cada recorte, sem duplicar seu valor. O total e os conflitos acompanham o recorte; as opções de programa vêm de todo o exercício/autoria e não desaparecem ao filtrar pagamentos. Coletivas e alertas de programas mantêm seus filtros próprios. Trocar exercício, tenant ou tipo de emenda reinicia programa e página; pagamentos preservam o programa e reiniciam a página. Nomes de transferência vêm somente do snapshot de programas do mesmo escopo autorizado; sua indisponibilidade é explícita, preserva classificações SIOP e impede confirmar um recorte de transferência sem vínculo disponível. Nenhum segredo é transportado pelo filtro, nenhuma coleta externa ou gravação é disparada por ele.
 
 A busca individual lê a visão materializada descrita no [ADR 010](../adr/ADR-010-visao-materializada-emendas.md). Quando o cadastro do tenant contém o código oficial do autor, a leitura usa esse código e confere ano e autor nos metadados do escopo, sem consultar novamente os catálogos externos; cadastros sem código mantêm a validação oficial como fallback. O cache vencido permanece legível com estado explícito; falhas de fonte não convertem o snapshot anterior em lista vazia.
 
@@ -50,11 +54,26 @@ Uma segunda solicitação de atualização durante a coleta ativa usa o mesmo sn
 - Remanejamento só pode ser rotulado quando a evidência do histórico satisfizer todas as condições implementadas; casos ambíguos permanecem sem inferência.
 - Impedimento ou bloqueio parcial não comprova ausência total de execução.
 
+## Validação local do FNS
+
+A consulta pública local é somente leitura e serve para validar o coletor FNS antes de PR/publicação. Auth e Firestore continuam remotos na homologação. Ela não oferece as demais funcionalidades da callable ausente nem simula a consolidação de fontes. Contrato, autorização e limites: [Integrações — validação FNS local](../integrations.md#validação-fns-local-somente-leitura).
+
+Com Node.js 22 e dependências já instaladas, na raiz:
+
+```bash
+npm --prefix functions run build
+node functions/lib/fns-local-validation.js
+```
+
+Mantenha o frontend dev existente e abra `http://127.0.0.1:5173/emendas`. Entre com sua conta de homologação, informe o código completo da emenda e o CNPJ do beneficiário, e use “Consultar FNS público”. A emenda deve corresponder ao código orçamentário cadastrado no tenant. Campos não publicados permanecem ausentes; uma consulta vazia de cobertura parcial não comprova ausência de repasses. “Proposta Paga” e totais/OBs da proposta não confirmam pagamento atribuído à emenda.
+
+O serviço escuta somente `127.0.0.1:5174` e não requer mudanças em Compose, configurações Firebase ou deploy. Encerrá-lo não altera dados remotos. O cache local de validação é efêmero; o cache/persistência do fluxo remoto mantém o contrato anterior. A UI local não é ativada em build de produção nem fora de loopback.
+
 ## Monitor e alertas
 
-O monitor consulta automaticamente, a cada hora, todos os exercícios disponíveis nos mandatos do parlamentar vinculado ao tenant. O usuário não escolhe um ano monitorado nem pode desativar esse agendamento na configuração de acessos. O exercício mais recente disponível é mantido apenas como referência interna da configuração. A primeira coleta completa de cada fonte e exercício forma linha de base e não deve disparar alertas históricos. Notificações usam chave de deduplicação e respeitam ativação do tenant, identidade e contato.
+O monitor consulta o exercício mais recente a cada hora e preenche/revalida progressivamente os anteriores, conforme o [ADR 015](../adr/ADR-015-emendas-fontes-publicas.md). O usuário não escolhe um ano monitorado nem pode desativar esse agendamento na configuração de acessos. O exercício mais recente disponível é mantido apenas como referência interna da configuração. A primeira coleta completa de cada fonte e exercício forma linha de base e não deve disparar alertas históricos. Notificações usam chave de deduplicação e respeitam ativação do tenant, identidade e contato.
 
-Depois das fontes orçamentárias e de transferências, o monitor deriva a rota setorial exclusivamente de códigos oficiais completos e das unidades orçamentárias publicadas pelo SIOP. Somente fontes com credencial institucional configurada são consultadas. Uma rota ambígua não é promovida para setor. Falhas parciais preservam o último snapshot dos códigos afetados, registram cobertura parcial e não transformam indisponibilidade em ausência de proposta ou execução. Atualizações setoriais geram alertas operacionais, mas não são classificadas como pagamento nem crédito em conta.
+Depois das fontes orçamentárias e de transferências, o monitor deriva a rota setorial exclusivamente de códigos oficiais completos e das unidades orçamentárias publicadas por fonte oficial. O FNS é consultado no portal público sem credencial institucional; as demais fontes conservam sua política própria. Uma rota ambígua não é promovida para setor. Falhas parciais preservam o último snapshot dos códigos afetados, registram cobertura parcial e não transformam indisponibilidade em ausência de proposta ou execução. A coleta FNS tem cobertura parcial e não gera alertas de comparação completa. Situação, valores e documentos agregados da proposta permanecem distintos do pagamento da emenda e do crédito em conta; limites e compatibilidade de snapshots estão em [Integrações — FNS](../integrations.md#fns-coleta-do-portal-público).
 
 ## Observabilidade e linhagem
 
@@ -97,3 +116,20 @@ Na configuração de acesso, uma credencial já armazenada é indicada por uma m
 - Interface: `app/amendments-view.tsx`, `app/transfer-programs-view.tsx`, `app/legislative-research-view.tsx` e painéis relacionados.
 - Testes: `functions/test/amendment*.test.cjs`, `amendments*.test.cjs`, `transfer-programs.test.cjs`, `siop-auth.test.cjs`, `legislative-research*.test.cjs`.
 - Registro detalhado existente: [emendas-e-pesquisa-legislativa.md](../emendas-e-pesquisa-legislativa.md).
+
+A origem das credenciais de integração em HML segue o [contrato do Firestore remoto](../integrations.md#credenciais-no-firestore-remoto-de-homologação). Configurações por cliente mantêm criptografia e autorização existentes; valores não são devolvidos ao navegador.
+
+
+## Modo público, cobertura e mudanças
+
+O modo público é padrão e pode ser usado pela ação Atualizar emendas sem salvar credenciais. A configuração cifrada existente é preservada; somente a seleção explícita de complemento autenticado permite sua leitura. Essa seleção não transforma falha de credencial em consulta pública bem-sucedida.
+
+Os vínculos do módulo Parcerias são coletados por autor e exercício completos, antes da paginação da tela. Os históricos públicos pertencem a planos de ação e não são rotulados como pedidos de remanejamento. Relatórios públicos de impedimentos são exibidos com sua posição histórica, sem afirmar situação operacional atual. Uma nova posição pode gerar uma novidade documental; não comprova que o impedimento começou naquele instante.
+
+Os snapshots guardam `connectorVersion`, `sourceVersions`, `sourcePublishedAt`, `checkedAt`, `successAt` e `revision`; linhas observadas guardam `firstObservedAt`. As notificações comparam conteúdo, ignorando mudanças apenas na data de publicação/consulta, e preservam a primeira observação de uma identidade. Mudança de conector reinicia baseline, não o histórico. Fonte com falha preserva o último resultado válido e sua data de sucesso. SIOP não configurado é informado como complemento não ativado e não impede a completude das fontes públicas principais.
+
+O nome do programa orçamentário pode ser resolvido pela classificação do CSV oficial no mesmo código/exercício. A chave interna existente de programa orçamentário é preservada para compatibilidade do filtro. Nomes de programas de transferência continuam exigindo vínculo explícito próprio. Favorecidos de execução não são usados como CNPJ de indicação para FNS.
+
+A Callable grava apenas os dados de acompanhamento quando solicitada por usuário autorizado ou por monitor já habilitado. A implementação não cadastra pessoas nem efetua pagamentos, mensagens, migração de segredos ou publicação de infraestrutura. No preview local, Atualizar emendas testa a coleta; acompanhamento com a tela fechada depende do Scheduler efetivamente implantado, que esta alteração não publica.
+
+A atualização manual envia o exercício visível, validado contra os mandatos pelo servidor, para priorizar sua revalidação. Não altera o escopo permanente do monitor. A nova consulta respeita pausa de fornecedor e um minuto mínimo entre verificações do mesmo recorte.

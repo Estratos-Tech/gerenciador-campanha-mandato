@@ -5,7 +5,7 @@ import { functions } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type Summary = { certificateFileName?: string; version: string; stored: Record<string, boolean>; account: Record<string, string> };
+type Summary = { certificateFileName?: string; version: string | null; configurationState: 'not_configured' | 'configured'; ready: boolean; stored: Record<string, boolean>; account: Record<string, string> };
 const fields = [['appKey', 'App Key'], ['clientId', 'Client ID'], ['clientSecret', 'Client Secret'], ['passphrase', 'Senha do certificado A1']] as const;
 const accounts = [['cnpj', 'CNPJ da conta'], ['agency', 'Agência'], ['account', 'Conta'], ['accountDigit', 'Dígito da conta'], ['contract', 'Número do convênio / contrato'], ['paymentType','Produto contratado (126 fornecedores / 128 diversos)']] as const;
 const invoke = httpsCallable<Record<string, unknown>, Summary & { message?: string }>(functions, 'manageBbPixSandbox');
@@ -52,6 +52,7 @@ function EnvironmentSettings({ tenantId, environment }: { tenantId: string; envi
   return <div className="mt-5 space-y-4">
     <p className="text-sm text-muted-foreground">{environment === 'sandbox' ? 'Ambiente de teste: utiliza os dados fictícios de pagamento do BB.' : 'Produção: cadastre a aplicação e a conta deste cliente. O envio exige ativar este ambiente. A aprovação dos lotes é feita exclusivamente no BB PJ.'}</p>
     <p className="text-sm text-muted-foreground">Os segredos são criptografados no servidor. Campos vazios mantêm o valor salvo. Trocar a configuração não altera a conta vinculada aos lotes anteriores.</p>
+    {summary?.configurationState === 'not_configured' && <p role="status" className="text-sm">Configuração ainda não cadastrada. Preencha os dados e salve para iniciar. As operações bancárias permanecem indisponíveis até completar e validar a configuração.</p>}
     <fieldset disabled={busy || !summary} className="grid gap-4 md:grid-cols-2">
       {fields.map(([name, label]) => <label key={name} className="text-sm font-medium">{label}<Input type="password" autoComplete="new-password" value={values[name] || ''} onChange={e => setValues(v => ({ ...v, [name]: e.target.value }))} placeholder={summary?.stored[name] && !(name === 'passphrase' && values.pfxBase64) ? 'Já cadastrado · preencha para substituir' : 'Ainda não cadastrado'} className="mt-1" /></label>)}
       <div className="md:col-span-2 text-sm" role="status">{summary?.stored.pfxBase64 ? <><p>Certificado anexado e salvo no servidor: {summary.certificateFileName || 'Certificado A1'}. Não é necessário anexar novamente.</p><Button type="button" variant="outline" onClick={removeCertificate}>Excluir certificado e senha</Button></> : <p>Nenhum certificado anexado. Envie o A1 deste cliente e informe a senha correspondente.</p>}</div>
@@ -69,7 +70,7 @@ function EnvironmentSettings({ tenantId, environment }: { tenantId: string; envi
       }} /></label>
       {environment === 'production' && accounts.map(([name, label]) => <label key={name} className="text-sm font-medium">{label}<Input className="mt-1" maxLength={50} value={account[name] || ''} onChange={e => setAccount(a => ({ ...a, [name]: e.target.value }))} /></label>)}
     </fieldset>
-    <div className="flex flex-wrap gap-3"><Button disabled={busy || !summary} onClick={save}>{busy ? 'Aguarde…' : 'Salvar configuração'}</Button>{<Button variant="outline" disabled={busy || !summary || Object.values(values).some(Boolean)} onClick={test}>Testar conexão salva</Button>}<Button variant="outline" disabled={busy || !summary || Object.values(values).some(Boolean)} onClick={async()=>{setBusy(true);try{const {data}=await invoke({action:'activateEnvironment',tenantId,environment});setMessage(data.message||'Ambiente ativado. Reabra Pagamentos.');}catch(e){setMessage(e instanceof Error?e.message:'Falha ao ativar.');}finally{setBusy(false);}}}>Usar este ambiente em Pagamentos</Button></div>
+    <div className="flex flex-wrap gap-3"><Button disabled={busy || !summary} onClick={save}>{busy ? 'Aguarde…' : 'Salvar configuração'}</Button>{<Button variant="outline" disabled={busy || !summary?.ready || Object.values(values).some(Boolean)} onClick={test}>Testar conexão salva</Button>}<Button variant="outline" disabled={busy || !summary?.ready || Object.values(values).some(Boolean)} onClick={async()=>{setBusy(true);try{const {data}=await invoke({action:'activateEnvironment',tenantId,environment});setMessage(data.message||'Ambiente ativado. Reabra Pagamentos.');}catch(e){setMessage(e instanceof Error?e.message:'Falha ao ativar.');}finally{setBusy(false);}}}>Usar este ambiente em Pagamentos</Button></div>
     <output className="block text-sm">{message || (!summary ? 'Carregando…' : '')}</output>
   </div>;
 }
