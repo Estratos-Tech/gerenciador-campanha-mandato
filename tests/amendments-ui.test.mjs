@@ -26,7 +26,7 @@ const financialMetric=(amount,formula='Regra auditável.')=>({amount,coverage:'c
 
 test('card responsivo replica hierarquia do relatório e usa resumo provisório',()=>{
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:false,onOpen:()=>{}}));
-  assert.equal((html.match(/Ver detalhes/g)||[]).length,1);
+  assert.equal((html.match(/ver detalhes/g)||[]).length,1);
   assert.equal((html.match(/<button\b/g)||[]).length,1);
   assert.equal((html.match(/R\$\s*100,00/g)||[]).length,1);
   assert.match(html,/Resumo da emenda — conteúdo em preparação/);
@@ -37,6 +37,11 @@ test('card responsivo replica hierarquia do relatório e usa resumo provisório'
   assert.match(html,/data-tone="ok"/);
   assert.match(html,/Empenhado/);
   assert.match(html,/Liquidado/);
+  assert.match(html,/class="amendment-report-card cartao k-ok"/);
+  assert.match(html,/<div class="topo">/);
+  assert.match(html,/<div class="vals"/);
+  assert.match(html,/<p class="txt">/);
+  assert.match(html,/<span class="ver">/);
 });
 
 test('card exibe a consolidação financeira e alerta o excesso sem chamá-lo de disponibilidade',()=>{
@@ -88,7 +93,7 @@ test('card sem empenho usa sinalização crítica sem depender do tema',()=>{
 
 test('detalhes usam botão nativo acessível, sem botão envolvendo controles aninhados',()=>{
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:false,onOpen:()=>{}}));
-  assert.match(html,/<button[^>]*type="button"[^>]*aria-label="Ver detalhes da emenda 202643600007"/);
+  assert.match(html,/<button[^>]*type="button"[^>]*aria-label="Abrir ficha completa da emenda 202643600007"/);
   assert.doesNotMatch(html,/<article[^>]*role="button"/);
   const disabled=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:true,onOpen:()=>{}}));
   assert.match(disabled,/<fieldset disabled/);

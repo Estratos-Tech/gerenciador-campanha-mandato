@@ -67,6 +67,9 @@ function Memory({metric}:{metric:FinancialMetric}){
 
 export function AmendmentFinancialSummary({financial,compact=false}:{financial:AmendmentFinancialProjection;compact?:boolean}){
   const visible=fields.filter(field=>!field.conditional||financial.metrics[field.key].amount!==null&&financial.metrics[field.key].amount!>0);
+  if(compact)return <div className="vals" aria-label="Indicadores financeiros consolidados da emenda">{visible.map(field=>{const metric=financial.metrics[field.key];return <div key={field.key} className={`val${field.key==='withoutCommitment'?' val-saldo':''}${field.key==='excessIndication'?' val-indicar':''}`} title={`${field.label}: ${metric.formula}`}>
+    <div className="rot">{field.label}</div><div className="num">{money(metric.amount)}</div>
+  </div>;})}{financial.reconciliationAlert&&<p role="alert" className="financial-alert">{financial.reconciliationAlert}</p>}</div>;
   return <section className={`amendment-financial-summary${compact?' amendment-financial-summary--compact':''}`} aria-label="Indicadores financeiros consolidados da emenda">
     <div className="amendment-financial-grid">{visible.map(field=>{const metric=financial.metrics[field.key];return <div key={field.key} className={field.key==='excessIndication'?'amendment-financial-indicator amendment-financial-indicator--alert':'amendment-financial-indicator'}>
       <span>{field.label}</span><strong>{money(metric.amount)}</strong><small>{coverageLabel[metric.coverage]}{field.note?` · ${field.note}`:''}</small>

@@ -124,19 +124,16 @@ function FinancialFactsSection({facts,onDocument,onRecord}:{facts:FinancialFact[
 export function AmendmentResultCard({row,disabled,onOpen,programs=[],programsLoading=false,onRecord}:{row:Unified;disabled:boolean;onOpen:()=>void;onBeneficiary?:(value:string)=>void;programs?:readonly TransferProgram[];programsLoading?:boolean;onRecord?:(source:string,id:string)=>void}){
   const essential=essentialOf(row);
   const tone=row.paymentStatus==='Pagamento registrado'?'ok':row.committed===null?'unknown':row.committed>0?'attention':'critical';
-  const actionCodes=[...new Set(row.rows.map(item=>item.actionCode).filter(Boolean))] as string[];
-  const budgetUnits=essential.budgetUnits;
-  return <article data-tone={tone} aria-label={`Emenda ${row.amendment}`} className="amendment-report-card">
-    <div className="amendment-report-card__top">
-      <div className="amendment-report-card__identity">
+  return <article data-tone={tone} aria-label={`Emenda ${row.amendment}`} className={`amendment-report-card cartao ${tone==='ok'?'k-ok':tone==='critical'?'k-alerta':'k-acao'}`}>
+    <div className="topo">
+      <div className="id-wrap">
         <AmendmentCardProgram row={{amendment:row.amendment,rows:row.rows||[],essential,programIdentities:row.programIdentities}} programs={programs} loading={programsLoading}/>
-        {(actionCodes.length>0||budgetUnits.length>0)&&<p className="amendment-report-card__meta">{actionCodes.length>0&&<span>Ação <strong className="font-mono text-foreground">{actionCodes.join(', ')}</strong></span>}{actionCodes.length>0&&budgetUnits.length>0&&<span aria-hidden="true"> · </span>}{budgetUnits.length>0&&<span>Unidade: <span className="text-foreground">{budgetUnits.join(', ')}</span></span>}</p>}
-        {essential.rp&&<span className="amendment-report-card__rp">{essential.rp}</span>}
+        {essential.rp&&<span className="rp">{essential.rp}</span>}
       </div>
       {row.financial&&<AmendmentFinancialSummary financial={row.financial} compact/>}
-      {!row.financial&&<div className="amendment-report-card__values" aria-label="Execução financeira da emenda"><div><span>Empenhado</span><strong>{currency(row.committed)}</strong></div><div><span>Liquidado</span><strong>{currency(row.settled)}</strong></div><div className="amendment-report-card__paid"><span>Pago</span><strong>{currency(row.paid)}</strong></div></div>}
+      {!row.financial&&<div className="vals" aria-label="Execução financeira da emenda"><div className="val"><div className="rot">Empenhado</div><div className="num">{currency(row.committed)}</div></div><div className="val"><div className="rot">Liquidado</div><div className="num">{currency(row.settled)}</div></div><div className="val"><div className="rot">Pago</div><div className="num">{currency(row.paid)}</div></div></div>}
     </div>
-    <p className="amendment-report-card__narrative">Resumo da emenda — conteúdo em preparação.</p>
+    <p className="txt">Resumo da emenda — conteúdo em preparação.</p>
     <fieldset disabled={disabled} className="min-w-0"><AmendmentReportHierarchy amendment={row.amendment} year={essential.year} rows={row.rows} onOpen={onOpen} onRecord={(source,id)=>{if(!disabled){if(onRecord)onRecord(source,id);else onOpen();}}}/></fieldset>
   </article>;
 }
