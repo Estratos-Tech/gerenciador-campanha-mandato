@@ -1,5 +1,6 @@
 import {amendmentProgramPage} from '../../functions/src/amendment-program';
 export const control={showCollectiveRows:false,calls:[] as any[],holdDetails:false,detailQueue:[] as {request:any;resolve:()=>void;reject:(error:Error)=>void}[],hold:false,queue:[] as {request:any;resolve:()=>void}[]};
+const financialMetric=(amount:number|null)=>({amount,coverage:'confirmed',formula:'Fixture visual.',included:[],excluded:[]});
 export function fixtureRows(year=2026){return Array.from({length:30},(_,i)=>{
  const code=`${year}9999${String(i+1).padStart(4,'0')}`,cnpj='00000000000001',block=Math.floor(i/10),locality=['Cidade Á','Cidade B','Cidade C'][block],program=['5018','5020','5030'][block],action=['2E89','2E90','2E91'][block],unit=['36901','30101','52901'][block];
  const common={amendment:code,year,date:'2026-06',payment:false,beneficiary:cnpj,amount:null};
@@ -9,7 +10,8 @@ export function fixtureRows(year=2026){return Array.from({length:30},(_,i)=>{
  {...common,id:`proposta-${i}`,source:'parcerias',beneficiaryDocument:cnpj,beneficiary:'Entidade fictícia',amount:702,objectStage:'proposal',status:'Observação B',detail:'Descrição fictícia B.'},
  {...common,id:`doc-${i}`,source:'transparencia',documentCode:'000001000012026OB000001',status:'Pagamento',detail:'Documento publicado.'}];
  if(i===0)rows.push({...common,id:'fns-proposta-1',source:'investsus-fns',beneficiaryDocument:cnpj,beneficiary:'Entidade fictícia',amount:300,objectStage:'proposal',status:'Proposta Paga',detail:'Proposta publicada no portal FNS.'});
- return {id:code,amendment:code,rows,essential:{rp:'RP6',year,amendment:code,budgetUnits:[unit],beneficiaries:[cnpj],commitments:[],liquidations:[],payments:['000001000012026OB000001'],totalPaid:100,clientAttributedPaid:100,clientAttributionStatus:'Fixture'},paymentStatus:i===19?'Sem pagamento registrado na fonte':'Pagamento registrado',paid:100,committed:200,settled:150,lastPaymentDate:i===19?null:i<10?'2026-11-01':'2026-10-15',conflicts:[]};
+ const financial=i===0?{amendment:code,paidIncludesRemains:true,reconciliationAlert:null,sourceCoverage:[],metrics:{budget:financialMetric(1000),indications:financialMetric(800),proposals:financialMetric(702),committed:financialMetric(200),paidInYear:financialMetric(100),remainsPaid:financialMetric(0),paid:financialMetric(100),withoutCommitment:financialMetric(800),withoutIndication:financialMetric(200),excessIndication:financialMetric(0)}}:undefined;
+ return {id:code,amendment:code,rows,essential:{rp:'RP6',year,amendment:code,budgetUnits:[unit],beneficiaries:[cnpj],commitments:[],liquidations:[],payments:['000001000012026OB000001'],totalPaid:100,clientAttributedPaid:100,clientAttributionStatus:'Fixture'},paymentStatus:i===19?'Sem pagamento registrado na fonte':'Pagamento registrado',paid:100,committed:200,settled:150,lastPaymentDate:i===19?null:i<10?'2026-11-01':'2026-10-15',conflicts:[],...(financial?{financial}:{})};
 });}
 function fixtureCollectiveRows(year:number){
  const record={type:'RP7',author:'Bancada fictícia',supporter:'Parlamentar fictício',beneficiary:'Entidade fictícia',municipality:'Cidade Á',uf:'RO',reference:'Fixture',budgetUnit:'36901',relationship:'Vínculo institucional',indicated:null,committed:200,paid:100,cancelled:null,source:'Fixture',sourceUrl:'https://example.org',date:''};

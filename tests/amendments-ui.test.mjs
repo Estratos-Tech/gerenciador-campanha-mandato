@@ -9,6 +9,7 @@ import {resolve} from 'node:path';
 const server=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},resolve:{alias:[{find:'@/lib/firebase',replacement:resolve('tests/fixtures/firebase-ui-test.ts')},{find:'@',replacement:process.cwd()}]},cacheDir:'.local/amendments-ui-test-cache',plugins:[react()],server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 after(()=>server.close());
 const {AmendmentResultCard,AmendmentLoadingStatus,SourceCoverageNotice,commitmentNumberLabel}=await server.ssrLoadModule('/app/amendments-view.tsx');
+const {AmendmentFinancialSummary}=await server.ssrLoadModule('/app/amendment-financial-summary.tsx');
 const {AmendmentDossierView}=await server.ssrLoadModule('/app/amendment-dossier-view.tsx');
 const {AmendmentDetailNavigation}=await server.ssrLoadModule('/app/amendment-detail-navigation.tsx');
 const {AmendmentBreadcrumb,nextAmendmentTrail}=await server.ssrLoadModule('/app/amendment-breadcrumb.tsx');
@@ -23,14 +24,15 @@ const {CollectiveCard,collectiveBeneficiaryProfile}=await server.ssrLoadModule('
 const row={id:'202643600007',amendment:'202643600007',rows:[],paymentStatus:'Pagamento registrado',paid:100,committed:150,settled:120,lastPaymentDate:'2026-11-10',essential:{rp:'RP6',year:2026,amendment:'202643600007',budgetUnits:[],beneficiaries:['Cidade A','Cidade B'],commitments:[],liquidations:[],payments:[],totalPaid:100,clientAttributedPaid:100,clientAttributionStatus:'Autoria confirmada'},conflicts:[]};
 const financialMetric=(amount,formula='Regra auditável.')=>({amount,coverage:'confirmed',formula,included:[],excluded:[]});
 
-test('card responsivo tem ação nativa, execução e referências sem afirmar identidades distintas',()=>{
+test('card responsivo replica hierarquia do relatório e usa resumo provisório',()=>{
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:false,onOpen:()=>{}}));
-  assert.equal((html.match(/Ver detalhes/g)||[]).length,2); // rótulo acessível do card e botão visível
+  assert.equal((html.match(/Ver detalhes/g)||[]).length,1);
   assert.equal((html.match(/<button\b/g)||[]).length,1);
   assert.equal((html.match(/R\$\s*100,00/g)||[]).length,1);
-  assert.match(html,/2 referências publicadas/);
+  assert.match(html,/Resumo da emenda — conteúdo em preparação/);
+  assert.match(html,/0 operações e 0 destinações/);
   assert.doesNotMatch(html,/UO:|Abrir detalhes|min-w-\[1100px\]/);
-  assert.match(html,/10\/11\/2026/);
+  assert.doesNotMatch(html,/Último pagamento|Referências nas fontes/);
   assert.match(html,/amendment-report-card/);
   assert.match(html,/data-tone="ok"/);
   assert.match(html,/Empenhado/);
@@ -45,17 +47,19 @@ test('card exibe a consolidação financeira e alerta o excesso sem chamá-lo de
   assert.match(html,/não representa recurso disponível/);
 });
 
-test('indicadores explicam método e razão sem fabricar saldo quando o SIOP não está ativado',()=>{
+test('card mantém indicadores limpos e ficha detalhada explica ausência sem fabricar saldo',()=>{
   const unavailable=financialMetric(null,'Soma das classificações únicas da dotação vigente.');unavailable.coverage='unavailable';
   const committed=financialMetric(5633738,'Total empenhado consolidado pelo Portal da Transparência.');
   const derived=financialMetric(null,'Sem empenho = máximo(dotação − empenhado, 0).');derived.coverage='partial';
   const financial={amendment:'202643600006',paidIncludesRemains:true,reconciliationAlert:null,sourceCoverage:[{source:'siop',status:'not_configured',message:'Complemento SIOP não ativado; consulta pública disponível.'},{source:'transparencia',status:'ok',message:'Última coleta concluída.'}],metrics:{budget:unavailable,indications:financialMetric(5862622),proposals:unavailable,committed,paidInYear:financialMetric(38671),remainsPaid:financialMetric(0),paid:financialMetric(38671),withoutCommitment:derived,withoutIndication:derived,excessIndication:derived}};
-  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,financial},disabled:false,onOpen:()=>{}}));
-  assert.match(html,/Como foi calculado: Dotação atual/);
-  assert.match(html,/Razão neste retrato:/);
-  assert.match(html,/Complemento SIOP não ativado/);
-  assert.match(html,/Cálculo bloqueado porque dotação não possui confirmação completa/);
-  assert.match(html,/bloqueio evita fabricar saldos/);
+  const card=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,financial},disabled:false,onOpen:()=>{}}));
+  assert.doesNotMatch(card,/Como foi calculado|Razão neste retrato|Complemento SIOP não ativado/);
+  const detail=renderToStaticMarkup(React.createElement(AmendmentFinancialSummary,{financial}));
+  assert.match(detail,/Como foi calculado: Dotação atual/);
+  assert.match(detail,/Razão neste retrato:/);
+  assert.match(detail,/Complemento SIOP não ativado/);
+  assert.match(detail,/Cálculo bloqueado porque dotação não possui confirmação completa/);
+  assert.match(detail,/bloqueio evita fabricar saldos/);
 });
 
 test('painel exibe causa segura e identificadores para rastrear falha de fonte',()=>{
@@ -79,7 +83,7 @@ test('card sem empenho usa sinalização crítica sem depender do tema',()=>{
   const pending={...row,paymentStatus:'Pagamento não informado',paid:0,committed:0,settled:0,lastPaymentDate:null};
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:pending,disabled:false,onOpen:()=>{}}));
   assert.match(html,/data-tone="critical"/);
-  assert.match(html,/Motivo não informado pela fonte/);
+  assert.match(html,/Resumo da emenda — conteúdo em preparação/);
 });
 
 test('detalhes usam botão nativo acessível, sem botão envolvendo controles aninhados',()=>{
@@ -87,14 +91,14 @@ test('detalhes usam botão nativo acessível, sem botão envolvendo controles an
   assert.match(html,/<button[^>]*type="button"[^>]*aria-label="Ver detalhes da emenda 202643600007"/);
   assert.doesNotMatch(html,/<article[^>]*role="button"/);
   const disabled=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:true,onOpen:()=>{}}));
-  assert.match(disabled,/<button[^>]*disabled/);
+  assert.match(disabled,/<fieldset disabled/);
 });
 
-test('beneficiário único no card abre seu detalhe diretamente',()=>{
+test('beneficiário não ocupa o resumo visual do card',()=>{
   const single={...row,essential:{...row.essential,beneficiaries:['12345678000190']}};
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:single,disabled:false,onOpen:()=>{},onBeneficiary:()=>{}}));
-  assert.match(html,/12\.345\.678\/0001-90/);
-  assert.match(html,/<button[^>]*>12\.345\.678\/0001-90<\/button>/);
+  assert.doesNotMatch(html,/12\.345\.678\/0001-90/);
+  assert.match(html,/Resumo da emenda — conteúdo em preparação/);
 });
 
 test('busca e atualização têm progresso visível e anunciado fora dos resultados',()=>{

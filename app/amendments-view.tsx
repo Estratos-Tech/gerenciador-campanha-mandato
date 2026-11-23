@@ -121,30 +121,23 @@ function DetailSources({details,tenantId,onSelectBeneficiary,onSelectRecord,cach
 function FinancialFactsSection({facts,onDocument,onRecord}:{facts:FinancialFact[];onDocument:(fact:FinancialFact)=>void;onRecord:(source:string,id:string)=>void}){
   return <section className="rounded-xl border p-4 space-y-3"><div><h3 className="font-bold">Documentos financeiros reconciliados</h3><p className="text-sm text-muted-foreground">Cada documento financeiro aparece uma única vez pela combinação de exercício, unidade gestora (UG), gestão, tipo e número do próprio documento (por exemplo, o número de uma NE, NL ou OB). Esse número não é o código da emenda. As fontes de evidência permanecem identificadas.</p></div><AmendmentDetailList items={facts} label="documentos financeiros" render={fact=><div key={fact.factId} className="border-t pt-3 text-sm"><p className="font-semibold">{fact.phase==='COMMITMENT'?'Empenho':fact.phase==='LIQUIDATION'?'Liquidação':fact.phase==='PAYMENT'?'Pagamento':'Documento'} · <button type="button" className="break-all text-left text-primary underline" onClick={()=>onDocument(fact)}>{fact.documentCode}</button></p><p>UG {fact.managementUnit} · Gestão {fact.management} · Exercício {fact.year}</p><p className="text-muted-foreground">Fontes: {fact.sources.map(source=>labels[source]||source).join(' · ')}</p>{fact.amountConflict?<p className="text-[var(--amendment-warning)]">As fontes publicaram valores diferentes; nenhum total foi escolhido automaticamente.</p>:fact.amount!==null&&<p>Valor do documento: {currency(fact.amount)}</p>}<details className="mt-2"><summary className="cursor-pointer underline">Ver registros de origem</summary><AmendmentDetailList items={fact.sourceRecords} label="registros de origem" render={record=><p key={JSON.stringify(record)} className="break-all text-xs">{labels[record.source]||record.source} · <button type="button" className="text-primary underline" onClick={()=>onRecord(record.source,record.sourceRecordId)}>{record.sourceRecordId}</button> · {currency(record.amount)}</p>}/><p className="mt-2 text-xs text-muted-foreground">Abra um registro para consultar o payload original preservado da fonte.</p></details></div>}/></section>;
 }
-export function AmendmentResultCard({row,disabled,onOpen,onBeneficiary,programs=[],programsLoading=false,onRecord}:{row:Unified;disabled:boolean;onOpen:()=>void;onBeneficiary?:(value:string)=>void;programs?:readonly TransferProgram[];programsLoading?:boolean;onRecord?:(source:string,id:string)=>void}){
-  const essential=essentialOf(row),summary=paymentSummary(row),beneficiaries=essential.beneficiaries;
+export function AmendmentResultCard({row,disabled,onOpen,programs=[],programsLoading=false,onRecord}:{row:Unified;disabled:boolean;onOpen:()=>void;onBeneficiary?:(value:string)=>void;programs?:readonly TransferProgram[];programsLoading?:boolean;onRecord?:(source:string,id:string)=>void}){
+  const essential=essentialOf(row);
   const tone=row.paymentStatus==='Pagamento registrado'?'ok':row.committed===null?'unknown':row.committed>0?'attention':'critical';
   const actionCodes=[...new Set(row.rows.map(item=>item.actionCode).filter(Boolean))] as string[];
   const budgetUnits=essential.budgetUnits;
   return <article data-tone={tone} aria-label={`Emenda ${row.amendment}`} className="amendment-report-card">
     <div className="amendment-report-card__top">
-      <div className="min-w-0 flex-1 space-y-2">
+      <div className="amendment-report-card__identity">
         <AmendmentCardProgram row={{amendment:row.amendment,rows:row.rows||[],essential,programIdentities:row.programIdentities}} programs={programs} loading={programsLoading}/>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">{actionCodes.length>0&&<span>Ação <strong className="font-mono text-foreground">{actionCodes.join(', ')}</strong></span>}{actionCodes.length>0&&budgetUnits.length>0&&<span aria-hidden="true">·</span>}{budgetUnits.length>0&&<span>Unidade {budgetUnits.join(', ')}</span>}</p>
-        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-mono">Emenda {row.amendment}</span>{essential.rp&&<span className="amendment-report-card__rp">{essential.rp}</span>}</p>
+        {(actionCodes.length>0||budgetUnits.length>0)&&<p className="amendment-report-card__meta">{actionCodes.length>0&&<span>Ação <strong className="font-mono text-foreground">{actionCodes.join(', ')}</strong></span>}{actionCodes.length>0&&budgetUnits.length>0&&<span aria-hidden="true"> · </span>}{budgetUnits.length>0&&<span>Unidade: <span className="text-foreground">{budgetUnits.join(', ')}</span></span>}</p>}
+        {essential.rp&&<span className="amendment-report-card__rp">{essential.rp}</span>}
       </div>
       {row.financial&&<AmendmentFinancialSummary financial={row.financial} compact/>}
       {!row.financial&&<div className="amendment-report-card__values" aria-label="Execução financeira da emenda"><div><span>Empenhado</span><strong>{currency(row.committed)}</strong></div><div><span>Liquidado</span><strong>{currency(row.settled)}</strong></div><div className="amendment-report-card__paid"><span>Pago</span><strong>{currency(row.paid)}</strong></div></div>}
     </div>
-    <div className="amendment-report-card__summary">
-      <div className="min-w-0 flex-1"><p className="amendment-report-status font-semibold">{summary.title}</p><p className="mt-1 text-sm text-muted-foreground">{summary.note}</p></div>
-      <p className="text-sm"><span className="amendment-card-label block">Último pagamento</span><strong>{formatPaymentDate(row.lastPaymentDate||null)}</strong></p>
-    </div>
-    <div className="amendment-report-card__footer">
-      <p className="min-w-0 text-sm"><span className="text-muted-foreground">Referências nas fontes: </span>{beneficiaries.length>1?`${beneficiaries.length} referências publicadas`:beneficiaries[0]&&onBeneficiary?<button type="button" className="text-left font-semibold text-primary underline" disabled={disabled} onClick={event=>{event.stopPropagation();onBeneficiary(beneficiaries[0]);}}>{formatCnpjInText(beneficiaries[0])}</button>:formatCnpjInText(beneficiaries[0]||'Não informado')}</p>
-      <Button type="button" aria-label={`Ver detalhes da emenda ${row.amendment}`} variant="outline" size="sm" disabled={disabled} onClick={onOpen}>Ver detalhes</Button>
-    </div>
-    <fieldset disabled={disabled} className="min-w-0"><AmendmentReportHierarchy amendment={row.amendment} year={essential.year} rows={row.rows} onRecord={(source,id)=>{if(!disabled){if(onRecord)onRecord(source,id);else onOpen();}}}/></fieldset>
+    <p className="amendment-report-card__narrative">Resumo da emenda — conteúdo em preparação.</p>
+    <fieldset disabled={disabled} className="min-w-0"><AmendmentReportHierarchy amendment={row.amendment} year={essential.year} rows={row.rows} onOpen={onOpen} onRecord={(source,id)=>{if(!disabled){if(onRecord)onRecord(source,id);else onOpen();}}}/></fieldset>
   </article>;
 }
 function AmendmentTableSkeleton(){return <div className="space-y-3" role="status" aria-label="Carregando emendas">{Array.from({length:3},(_,index)=><Skeleton key={index} className="h-56 w-full rounded-xl"/>)}<span className="sr-only">Consultando emendas individuais…</span></div>}

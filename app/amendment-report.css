@@ -1,20 +1,30 @@
-.amendments-workspace,.amendment-report-dialog{font-family:var(--font-manrope,Arial),Helvetica,sans-serif;--amendment-warning:color-mix(in srgb,var(--chart-5) 35%,var(--foreground));--amendment-success:color-mix(in srgb,var(--chart-2) 38%,var(--foreground))}
-.amendment-report-card{--amendment-tone:var(--primary);container-type:inline-size;min-width:0;border:1px solid var(--border);border-left:4px solid var(--amendment-tone);border-radius:var(--radius);background:var(--card);color:var(--card-foreground);overflow:clip}
+.amendments-workspace,.amendment-report-dialog{font-family:var(--font-manrope,Arial),Helvetica,sans-serif;--amendment-warning:color-mix(in srgb,var(--chart-5) 58%,var(--foreground));--amendment-success:color-mix(in srgb,var(--chart-2) 58%,var(--foreground))}
+.amendment-report-card{--amendment-tone:var(--primary);container-type:inline-size;min-width:0;border:1px solid var(--border);border-left:4px solid var(--amendment-tone);border-radius:12px;background:var(--card);color:var(--card-foreground);overflow:clip;transition:border-color .15s ease}
+.amendment-report-card:hover{border-color:color-mix(in srgb,var(--primary) 40%,var(--border));border-left-color:var(--amendment-tone)}
 .amendment-report-card[data-tone=unknown]{--amendment-tone:var(--muted-foreground)}
 .amendment-report-card[data-tone=critical]{--amendment-tone:var(--destructive)}
-.amendment-report-card[data-tone=ok]{--amendment-tone:color-mix(in srgb,var(--chart-2) 38%,var(--foreground))}
-.amendment-report-card__top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:20px}
-.amendment-report-card__values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;min-width:0}
-.amendment-report-card__values span,.amendment-report-operation-fields dt{display:block;font-size:.7rem;font-weight:650;color:var(--muted-foreground)}
-.amendment-report-card__values strong{display:block;margin-top:5px;font-size:1.05rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.amendment-report-card[data-tone=attention]{--amendment-tone:var(--amendment-warning)}
+.amendment-report-card[data-tone=ok]{--amendment-tone:var(--amendment-success)}
+.amendment-report-card__top{display:flex;align-items:flex-start;justify-content:space-between;gap:18px 28px;padding:20px}
+.amendment-report-card__identity{min-width:280px;flex:1}
+.amendment-report-card__agency{font-size:1.125rem;font-weight:700;line-height:1.35;letter-spacing:-.03em;overflow-wrap:anywhere}
+.amendment-report-card__action,.amendment-report-card__meta{margin-top:4px;color:var(--muted-foreground);font-size:.84rem;line-height:1.5;overflow-wrap:anywhere}
+.amendment-report-card__program-code{color:var(--primary);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;user-select:all}
+.amendment-report-card__deadline{display:inline-flex;margin-left:10px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--amendment-tone) 14%,transparent);color:var(--amendment-tone);font-size:.75rem;font-weight:650;white-space:nowrap}
+.amendment-report-card__values{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:14px 26px;min-width:0}
+.amendment-report-card__values span,.amendment-report-operation-fields dt{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.66rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground)}
+.amendment-report-card__values strong{display:block;margin-top:3px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.94rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .amendment-report-card__paid strong{color:var(--amendment-tone)}
-.amendment-report-card__rp,.amendment-report-count{border:1px solid var(--border);border-radius:999px;background:var(--muted);color:var(--foreground);padding:3px 9px;font-size:.75rem}
-.amendment-report-status{color:var(--amendment-tone)}
-.amendment-report-card__summary,.amendment-report-card__footer{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:14px 20px}
-.amendment-report-card__summary{background:color-mix(in srgb,var(--muted) 45%,var(--card))}
-.amendment-report-hierarchy{padding:16px 20px;border-top:1px solid var(--border)}
-.amendment-report-hierarchy>summary{font-weight:650;color:var(--primary);cursor:pointer}
-.amendment-report-count{display:inline-block;margin:4px 8px}
+.amendment-report-card__rp{display:inline-flex;margin-top:7px;border:1px solid color-mix(in srgb,var(--primary) 35%,var(--border));border-radius:6px;background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary);padding:3px 9px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem}
+.amendment-report-card__narrative{max-width:110ch;margin:0;padding:0 20px 16px;color:var(--muted-foreground);font-size:.92rem;line-height:1.6}
+.amendment-report-card>fieldset{min-width:0;margin:0;border:0;padding:0}
+.amendment-report-hierarchy{padding:0 20px 18px}
+.amendment-report-hierarchy>summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.amendment-report-hierarchy>summary::-webkit-details-marker{display:none}
+.amendment-report-card__details-label{border:0;background:transparent;color:var(--primary);font-size:.90625rem;font-weight:600;padding:0;text-decoration:none;cursor:pointer}
+.amendment-report-hierarchy>summary:hover .amendment-report-card__details-label{text-decoration:underline}
+.amendment-report-card__details-label::after{content:" ↓"}.amendment-report-hierarchy[open] .amendment-report-card__details-label::after{content:" ↑"}
+.amendment-report-count{display:inline-flex;border-radius:999px;background:color-mix(in srgb,var(--amendment-warning) 14%,transparent);color:var(--amendment-warning);padding:2px 9px;font-size:.75rem;font-weight:650}
 .amendment-report-beneficiary{min-width:0;border:1px solid var(--border);border-radius:var(--radius);overflow:clip}
 .amendment-report-beneficiary>header{padding:14px;background:var(--muted);border-bottom:1px solid var(--border)}
 .amendment-report-beneficiary>p{padding:12px 14px}
@@ -31,13 +41,13 @@
 .amendment-financial-alert{border-left:4px solid var(--amendment-warning);border-radius:8px;padding:10px 12px;background:color-mix(in srgb,var(--amendment-warning) 8%,var(--card));font-size:.875rem;font-weight:600}
 .amendment-financial-memory{display:grid;gap:8px;margin-top:8px}.amendment-financial-memory ul{display:grid;gap:6px;padding-left:18px;list-style:disc}
 .amendment-financial-paid-detail{border:1px solid var(--border);border-radius:12px;padding:12px}.amendment-financial-paid-detail>div{margin-top:10px}.amendment-financial-paid-detail div>div{display:grid;gap:3px}.amendment-financial-paid-detail small{color:var(--muted-foreground)}
-.amendment-financial-summary--compact{flex:1.4;min-width:min(100%,560px)}
+.amendment-financial-summary--compact{flex:1.4;min-width:min(100%,600px)}
 .amendment-financial-summary--compact .amendment-financial-grid{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:14px 26px}
-.amendment-financial-summary--compact .amendment-financial-indicator{min-width:118px;max-width:170px;border:0;border-radius:0;padding:0;background:transparent}
+.amendment-financial-summary--compact .amendment-financial-indicator{min-width:118px;max-width:180px;border:0;border-radius:0;padding:0;background:transparent}
 .amendment-financial-summary--compact .amendment-financial-indicator>span{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.66rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
-.amendment-financial-summary--compact .amendment-financial-indicator>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
-.amendment-financial-summary--compact .amendment-financial-indicator>small{font-size:.68rem}
-.amendment-financial-summary--compact .amendment-financial-method>summary{font-size:.72rem}
+.amendment-financial-summary--compact .amendment-financial-indicator>strong{margin-top:3px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.94rem;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.amendment-financial-summary--compact .amendment-financial-indicator>small{display:none}
+.amendment-financial-summary--compact .amendment-financial-indicator--alert>strong{color:var(--amendment-warning)}
 .amendment-financial-summary--compact .amendment-financial-alert{flex-basis:100%;margin:0}
 .amendment-report-operation{padding:14px;border-top:1px solid var(--border);display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
 .amendment-report-operation-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;font-size:.8rem}
@@ -45,4 +55,5 @@
 .amendment-report-operation button{justify-self:start;max-width:100%;white-space:normal;height:auto;min-height:36px}
 .amendment-report-limits{padding:14px;border:1px dashed var(--border);border-radius:var(--radius)}
 @container(max-width:920px){.amendment-report-card__top{flex-direction:column}.amendment-report-card__values,.amendment-financial-summary--compact{width:100%}.amendment-financial-summary--compact .amendment-financial-grid{justify-content:flex-start}.amendment-report-operation-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container(max-width:480px){.amendment-report-card__summary,.amendment-report-card__footer{align-items:flex-start;flex-direction:column}.amendment-report-card__footer>button{width:100%}.amendment-report-card__values{grid-template-columns:repeat(2,minmax(0,1fr))}.amendment-report-operation-fields{grid-template-columns:1fr}.amendment-report-hierarchy,.amendment-report-card__top{padding:14px}}
+@container(max-width:480px){.amendment-report-card__identity{min-width:0}.amendment-report-card__values{justify-content:flex-start}.amendment-report-card__values>div,.amendment-financial-summary--compact .amendment-financial-indicator{min-width:42%;max-width:100%}.amendment-report-operation-fields{grid-template-columns:1fr}.amendment-report-card__top{padding:16px 14px}.amendment-report-card__narrative{padding:0 14px 14px}.amendment-report-hierarchy{padding:0 14px 16px}}
+@media(prefers-reduced-motion:reduce){.amendment-report-card{transition:none}}
