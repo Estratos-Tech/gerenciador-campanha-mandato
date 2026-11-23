@@ -39,7 +39,7 @@ await page.route('**/*',async route=>{
   for(const folder of [bundle,path.join(root,'public')])try{return route.fulfill({body:await readFile(path.join(folder,name)),contentType:name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':name.endsWith('.ttf')?'font/ttf':'text/html'});}catch{/* Try local public assets. */}
   return route.fulfill({status:204,body:''});
 });
-const trigger=(index=1,year=2026)=>page.getByRole('button',{name:`Ver detalhes da emenda ${year}9999${String(index).padStart(4,'0')}`,exact:true,includeHidden:true});
+const trigger=(index=1,year=2026)=>page.getByRole('button',{name:`Abrir ficha completa da emenda ${year}9999${String(index).padStart(4,'0')}`,exact:true,includeHidden:true});
 const yearSelect=()=>page.getByRole('combobox',{name:/^Ano do mandato/,includeHidden:true});
 const clear=()=>page.getByRole('button',{name:'Limpar filtros',exact:true});
 const loading=()=>page.getByLabel('Carregando detalhes da emenda',{exact:true});
@@ -47,14 +47,15 @@ const filters=()=>page.locator('details').filter({has:page.getByText('Filtros da
 async function openFilters(){if(await filters().getAttribute('open')===null)await filters().locator('summary').click();}
 async function reload(width=1440){
   await page.setViewportSize({width,height:1000});await page.goto('https://dialog-review.test/');
-  await trigger().waitFor();await page.waitForFunction(()=>window.__dialogReview&&!document.querySelector('[aria-label="Carregando emendas"]'));
+  await trigger().waitFor({state:'attached'});await page.waitForFunction(()=>window.__dialogReview&&!document.querySelector('[aria-label="Carregando emendas"]'));
   assert.equal(await filters().getAttribute('open'),null,'filtros devem iniciar recolhidos');
   await openFilters();
   await page.evaluate(()=>window.__dialogReview.holdDetails=true);
 }
 async function pending(button=trigger()){
+  await button.evaluate(element=>{const details=element.closest('details');if(details)details.open=true;});
   const previous=await page.evaluate(()=>window.__dialogReview.detailQueue.length);
-  const skeleton=(await button.getAttribute('aria-label'))?.startsWith('Ver detalhes da emenda');
+  const skeleton=(await button.getAttribute('aria-label'))?.startsWith('Abrir ficha completa da emenda');
   await button.focus();await button.press('Enter');await page.getByRole('dialog').waitFor();
   await page.waitForFunction(count=>window.__dialogReview.detailQueue.length===count+1,previous);if(skeleton)await loading().waitFor();
 }
@@ -64,6 +65,7 @@ async function close(method='escape'){
   await page.getByRole('dialog').waitFor({state:'hidden'});await page.waitForTimeout(150);
 }
 async function available(button=trigger()){
+  await button.evaluate(element=>{const details=element.closest('details');if(details)details.open=true;});
   assert.equal(await button.isDisabled(),false,'detalhes deve voltar a habilitar');
   assert.equal(await yearSelect().isDisabled(),false,'ano deve voltar a habilitar');
   assert.equal(await clear().isDisabled(),false,'limpar filtros deve voltar a habilitar');
@@ -134,7 +136,7 @@ try{
   });
   await run('tenant-discarded-trigger-cannot-regain-focus-or-data',async()=>{
     await reload();await pending();await trigger().evaluate(element=>window.__discardedTrigger=element);
-    await page.evaluate(()=>window.__dialogTenant('tenant-fixture-b'));await trigger().waitFor();await page.getByRole('dialog').waitFor({state:'hidden'});
+    await page.evaluate(()=>window.__dialogTenant('tenant-fixture-b'));await trigger().waitFor({state:'attached'});await page.getByRole('dialog').waitFor({state:'hidden'});
     await openFilters();
     await yearSelect().focus();await release();
     assert.equal(await page.evaluate(()=>window.__discardedTrigger.isConnected),false);
@@ -143,8 +145,8 @@ try{
   });
   for(const change of ['year','page'])await run(`cancelled-detail-after-${change}-cannot-restore-discarded-trigger`,async()=>{
     await reload();await pending();await trigger().evaluate(element=>window.__discardedTrigger=element);await close();
-    if(change==='year'){await yearSelect().selectOption('2025');await trigger(1,2025).waitFor();}
-    else {await page.getByRole('button',{name:'Próxima',exact:true}).click();await trigger(21).waitFor();}
+    if(change==='year'){await yearSelect().selectOption('2025');await trigger(1,2025).waitFor({state:'attached'});}
+    else {await page.getByRole('button',{name:'Próxima',exact:true}).click();await trigger(21).waitFor({state:'attached'});}
     assert.equal(await page.evaluate(()=>window.__discardedTrigger.isConnected),false);
     await yearSelect().focus();await release(true);assert.equal(await yearSelect().evaluate(element=>document.activeElement===element),true);
     assert.equal(await page.getByRole('dialog').count(),0);assert.equal(await page.getByText('Falha fictícia tardia',{exact:true}).count(),0);assert.equal(await clear().isDisabled(),false);
@@ -179,7 +181,7 @@ try{
     assert.equal(await program.inputValue(),'Todos os programas');
     await choose('Programa','programa ficticio beta','Programa fictício Beta · 5020');
     await page.getByText('10 de 20 emendas individuais exibidas nesta página.',{exact:true}).waitFor();
-    await trigger(11).waitFor();
+    await trigger(11).waitFor({state:'attached'});
     assert.equal(await trigger(1).count(),0);
     assert.equal(await page.getByRole('button',{name:'Conflitos entre fontes · 0',exact:true}).count(),1);
 
@@ -187,7 +189,7 @@ try{
     await page.getByText('Nenhuma emenda desta página corresponde aos filtros selecionados.',{exact:true}).waitFor();
     assert.deepEqual(await calls(),before);
     await clear().click();
-    await trigger().waitFor();
+    await trigger().waitFor({state:'attached'});
     await page.getByRole('button',{name:'Conflitos entre fontes · 1',exact:true}).waitFor();
     await choose('Ação','2e89','2E89');
     await choose('Ministério / órgão','orgao 36000','Órgão 36000 · UO 36901');
@@ -195,15 +197,15 @@ try{
     assert.deepEqual(await calls(),before);
 
     await page.getByRole('button',{name:'Próxima',exact:true}).click();
-    await trigger(21).waitFor();
+    await trigger(21).waitFor({state:'attached'});
     assert.equal(await program.inputValue(),'Todos os programas');
     const paged=await calls();
     assert.equal(paged.length,before.length+1);
     assert.deepEqual(paged.at(-1).filter,{...queries[0].filter,page:2});
     await choose('Programa','gama','Programa fictício Gama · 5030');
-    await trigger(21).waitFor();
+    await trigger(21).waitFor({state:'attached'});
     await clear().click();
-    await trigger(21).waitFor();
+    await trigger(21).waitFor({state:'attached'});
     assert.deepEqual(await calls(),paged);
   });
   await run('clearing-local-filters-keeps-paid-selection-and-request-count',async()=>{
@@ -222,26 +224,26 @@ try{
     await page.getByText('Nenhuma emenda desta página corresponde aos filtros selecionados.',{exact:true}).waitFor();
     assert.deepEqual((await searches()).map(call=>call.filter),[initial]);
     await clear().click();
-    await trigger(20).waitFor();
+    await trigger(20).waitFor({state:'attached'});
     assert.equal(await to.inputValue(),'');
     assert.equal((await searches()).length,1);
 
     await paid.selectOption('paid');
     await page.waitForFunction(()=>window.__dialogReview.calls.filter(call=>call.amendmentsAction==='unifiedSearch').length===2);
-    await trigger().waitFor();
+    await trigger().waitFor({state:'attached'});
     const expected=[initial,{...initial,onlyPaid:true}];
     assert.deepEqual((await searches()).map(call=>call.filter),expected);
 
     const program=page.getByRole('combobox',{name:'Programa',exact:true});
     await program.fill('beta');
     await page.getByRole('option',{name:'Programa fictício Beta · 5020',exact:true}).click();
-    await trigger(11).waitFor();
+    await trigger(11).waitFor({state:'attached'});
     assert.equal(await trigger().count(),0);
     await from.fill('2026-11-01');
     await page.getByText('Nenhuma emenda desta página corresponde aos filtros selecionados.',{exact:true}).waitFor();
     const calls=await page.evaluate(()=>window.__dialogReview.calls);
     await clear().click();
-    await trigger().waitFor();
+    await trigger().waitFor({state:'attached'});
     assert.equal(await paid.inputValue(),'paid');
     assert.equal(await from.inputValue(),'');
     assert.equal(await program.inputValue(),'Todos os programas');
