@@ -127,6 +127,8 @@ html.dark[data-system-mode="mandate"],.dark .mandate-shell{--background:#07152f;
   .mandate-sidebar:hover .mandate-sidebar-copy,.mandate-sidebar:focus-within .mandate-sidebar-copy,.mandate-sidebar:hover .mandate-sidebar-label,.mandate-sidebar:focus-within .mandate-sidebar-label,.mandate-sidebar:hover .mandate-sidebar-account-copy,.mandate-sidebar:focus-within .mandate-sidebar-account-copy,.mandate-sidebar:hover .mandate-sidebar-exit,.mandate-sidebar:focus-within .mandate-sidebar-exit{visibility:visible;opacity:1;transition-delay:.08s}
   .mandate-sidebar nav button{min-height:42px;overflow:hidden}
   .mandate-sidebar nav button svg{min-width:18px}
+  .mandate-sidebar .amendments-menu>summary{min-height:42px;overflow:hidden}
+  .mandate-sidebar:not(:hover):not(:focus-within) .amendments-submenu{display:none}
   .mandate-sidebar>div:first-child{padding:4px}
   .mandate-sidebar>div:last-child{padding:5px}
   .mandate-sidebar:hover>div:last-child,.mandate-sidebar:focus-within>div:last-child{padding:12px}

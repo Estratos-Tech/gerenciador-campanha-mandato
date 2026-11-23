@@ -10,6 +10,8 @@ O módulo é destinado a administradores autorizados do tenant. O backend resolv
 
 ## Fontes
 
+A migração de navegação segue o [plano da área Emendas](../plano-emendas-neural.md). As rotas `/emendas/alertas-programas` e `/emendas/alertas-emendas` carregam os alertas separadamente. `/emendas/consulta` e `/emendas` preservam a composição anterior durante a transição. Todas permanecem sob a autorização administrativa deste módulo. Badges contam não lidos apenas no retrato disponível (até 100 registros recentes por categoria antes do filtro de escopo), não todo o histórico. Abrir a página não marca leitura; a ação individual atualiza o badge imediatamente nas novas páginas.
+
 - Portal da Transparência: execução e documentos pelos arquivos CSV públicos, sem chave de API na coleta principal.
 - SIOP: complemento autenticado opcional para orçamento, beneficiários, bloqueios e histórico de pedidos.
 - Transferegov: planos e instrumentos relacionados.

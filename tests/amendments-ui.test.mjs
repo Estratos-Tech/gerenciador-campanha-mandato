@@ -20,6 +20,16 @@ const {formatOriginalPayload,siopRecordFromOriginalPayload}=await server.ssrLoad
 const {formatCnpj,formatCnpjInText}=await server.ssrLoadModule('/lib/format-cnpj.ts');
 const {formatAmendmentMoney,formatAmendmentMoneyString,formatAmendmentMoneyText}=await server.ssrLoadModule('/lib/format-amendment-money.ts');
 const {CollectiveCard,collectiveBeneficiaryProfile}=await server.ssrLoadModule('/app/amendments-collective-view.tsx');
+const {AmendmentsAlertsPage}=await server.ssrLoadModule('/app/amendments-alerts-page.tsx');
+
+test('páginas de alertas distinguem programas e movimentações sem afirmar lista vazia antes da leitura',()=>{
+  for(const [kind,title] of [['programs','Alertas de programas'],['amendments','Alertas de emendas']]){
+    const html=renderToStaticMarkup(React.createElement(AmendmentsAlertsPage,{tenantId:'tenant-test',kind}));
+    assert.ok(html.includes(title));
+    assert.ok(html.includes('Carregando alertas'));
+    assert.ok(!html.includes('Nenhuma novidade no retrato disponível'));
+  }
+});
 
 const row={id:'202643600007',amendment:'202643600007',rows:[],paymentStatus:'Pagamento registrado',paid:100,committed:150,settled:120,lastPaymentDate:'2026-11-10',essential:{rp:'RP6',year:2026,amendment:'202643600007',budgetUnits:[],beneficiaries:['Cidade A','Cidade B'],commitments:[],liquidations:[],payments:[],totalPaid:100,clientAttributedPaid:100,clientAttributionStatus:'Autoria confirmada'},conflicts:[]};
 const financialMetric=(amount,formula='Regra auditável.')=>({amount,coverage:'confirmed',formula,included:[],excluded:[]});
