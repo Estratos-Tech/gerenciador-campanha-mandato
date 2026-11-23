@@ -23,10 +23,10 @@ import { defineSecret } from 'firebase-functions/params';
 import { siopCredentials, siop, transferegov, transparencia, MonitorConfig, AmendmentRow, Source, normalize, captureSourcePayloads, CapturedPayload, sourcePayloadHashMatches, siopPayloadIncludesAmendment } from './amendments-core';
 import { addExplicitProgramMatches, containsTransferProgram, matchTransferPrograms, openProgramBaselineChanges, programsInPeriod, repairTransferProgramText, searchTransferPrograms, transferProgramDetails, transferPrograms } from './transfer-programs';
 import { canonicalizeFinancialFacts, CanonicalFinancialFact } from './amendment-financial-facts';
-import {collectSectorMonitor,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
+import {classifySectorMonitorFailure,collectSectorMonitor,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
 import {FNS_CONNECTOR_VERSION,mergeFnsSnapshot} from './amendments-fns';
 import {SectorSource} from './amendments-core';
-import {recordCacheObservation,recordLineageStep, runObservedOperation} from './observability';
+import {currentOperation,recordCacheObservation,recordIntegrationFailure,recordLineageStep, runObservedOperation} from './observability';
 if (!getApps().length) initializeApp();
 const db=getFirestore(), master=defineSecret('BB_BANK_CONFIG_KEY');
 const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com', secrets: integrationSecretBindings([master]), timeoutSeconds:540, memory:'512MiB' as const};
@@ -62,19 +62,19 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   const current=snapshots.docs.map(doc=>doc.data()).filter(data=>data.scope===sourceScope&&data.year===config.year&&materializedSources.has(data.source));
   const sourceStatuses:Record<string,string>={};
   const freshnessBySource:Record<string,string>={};
-  const coverageBySource=new Map<string,{message:string;checkedAt:string|null;successAt:string|null;sourcePublishedAt:string|null}>();
+  const coverageBySource=new Map<string,{message:string;checkedAt:string|null;successAt:string|null;sourcePublishedAt:string|null;connectorRunId:string|null;operationId:string|null;retryAfterAt:string|null;failedTargets:unknown[]}>();
   const allRows:AmendmentRow[]=[];
   for(const data of current){
     const source=String(data.source);sourceStatuses[source]=String(data.status||'unavailable');
     freshnessBySource[source]=data.successAt?.toDate?.().toISOString()||'';
-    coverageBySource.set(source,{message:String(data.message||''),checkedAt:data.checkedAt?.toDate?.().toISOString()||null,successAt:data.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:data.sourcePublishedAt?.toDate?.().toISOString?.()||data.sourcePublishedAt||null});
+    coverageBySource.set(source,{message:String(data.message||''),checkedAt:data.checkedAt?.toDate?.().toISOString()||null,successAt:data.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:data.sourcePublishedAt?.toDate?.().toISOString?.()||data.sourcePublishedAt||null,connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt?.toDate?.().toISOString()||null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[]});
     const rows=Array.isArray(data.rows)?data.rows as AmendmentRow[]:[];
     allRows.push(...rows.map(row=>({...row,beneficiary:row.beneficiary||'',detail:row.detail||'',date:row.date||'',status:row.status||''})));
-    await scope.collection('sources').doc(source).set({normalizedRows:rows,checkedAt:data.checkedAt||null,successAt:data.successAt||null,status:sourceStatuses[source],contentHash:digest(rows),sourcePublishedAt:data.sourcePublishedAt||null,coverage:{message:data.message||'',targetCount:data.targetCount??null,succeededCount:data.succeededCount??null,failedCount:data.failedCount??null}});
+    await scope.collection('sources').doc(source).set({normalizedRows:rows,checkedAt:data.checkedAt||null,successAt:data.successAt||null,status:sourceStatuses[source],contentHash:digest(rows),sourcePublishedAt:data.sourcePublishedAt||null,coverage:{message:data.message||'',targetCount:data.targetCount??null,succeededCount:data.succeededCount??null,failedCount:data.failedCount??null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[],connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt||null}});
   }
   for(const source of ['transferegov','transparencia','parcerias'])if(!sourceStatuses[source])sourceStatuses[source]='never_checked';
   const pattern=new RegExp(`^${config.year}${config.authorCode}\\d{4}$`);
-  const projectionCoverage=Object.entries(sourceStatuses).map(([source,status])=>({source,status,...(coverageBySource.get(source)||{message:'Fonte ainda não consultada para este exercício.',checkedAt:null,successAt:null,sourcePublishedAt:null})}));
+  const projectionCoverage=Object.entries(sourceStatuses).map(([source,status])=>({source,status,...(coverageBySource.get(source)||{message:'Fonte ainda não consultada para este exercício.',checkedAt:null,successAt:null,sourcePublishedAt:null,connectorRunId:null,operationId:null,retryAfterAt:null,failedTargets:[]})}));
   const merged=mergeAmendments(allRows.filter(row=>pattern.test(row.amendment)),config.year,config.authorCode,projectionCoverage);
   const now=Timestamp.now(),existing=await scope.collection('amendments').get();
   const previous=new Map(existing.docs.map(doc=>[doc.id,doc.data()]));
@@ -118,7 +118,10 @@ async function readMaterializedAmendments(tenant:string,config:MonitorConfig,pag
   const {matchedRows,...selected}=amendmentProgramPage(ordered,programs,{programKey,page,onlyPaid});
   const conflicts=matchedRows.flatMap(row=>row.conflicts||[]);
   recordCacheObservation({cacheHit:true,cacheAgeMs:freshness.cacheAgeMs,staleServed:freshness.stale,refreshReason:freshness.cacheStatus,refreshKey:scope.id,sourceStatus:freshness.cacheStatus,recordsRead:documents.size,recordsWritten:0,durationMs:Date.now()-startedAt});
-  return {...selected,programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>({source,status,checkedAt:sourceInfo.get(source)?.checkedAt?.toDate?.().toISOString()||null,successAt:sourceInfo.get(source)?.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:sourceInfo.get(source)?.sourcePublishedAt||null,message:status==='not_configured'?'Complemento não ativado; a consulta pública permanece disponível.':status==='not_connected'?'Fonte sem contrato de API de emendas confirmado.':status==='ok'?'Última coleta concluída.':source==='investsus-fns'&&status==='partial'?'Coleta pública com cobertura parcial; propostas anteriores podem estar preservadas.':'Último snapshot preservado; fonte não atualizada.'})),conflictCount:conflicts.length,conflicts,...freshness,partial:freshness.partial||freshness.cacheStatus==='miss'};
+  return {...selected,programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>{
+    const snapshot=sourceInfo.get(source),coverage=snapshot?.coverage||{};
+    return {source,status,checkedAt:snapshot?.checkedAt?.toDate?.().toISOString()||null,successAt:snapshot?.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:snapshot?.sourcePublishedAt||null,message:coverage.message||snapshot?.message||(status==='not_configured'?'Complemento não ativado; a consulta pública permanece disponível.':status==='not_connected'?'Fonte sem contrato de API de emendas confirmado.':status==='ok'?'Última coleta concluída.':source==='investsus-fns'&&status==='partial'?'Coleta pública com cobertura parcial; propostas anteriores podem estar preservadas.':'Último snapshot preservado; fonte não atualizada.'),failedTargets:Array.isArray(coverage.failedTargets)?coverage.failedTargets:[],connectorRunId:coverage.connectorRunId||null,operationId:coverage.operationId||null,retryAfterAt:coverage.retryAfterAt?.toDate?.().toISOString?.()||coverage.retryAfterAt||null};
+  }),conflictCount:conflicts.length,conflicts,...freshness,partial:freshness.partial||freshness.cacheStatus==='miss'};
 }
 function payloadSource(url:string){const parsed=new URL(url),host=parsed.hostname;return host==='dadosabertos-download.cgu.gov.br'?'transparencia':host==='www.gov.br'&&parsed.pathname.startsWith('/planejamento/')&&parsed.pathname.includes('impediment')?'impedimentos-publicos':(host.includes('investsus')||host==='consultafns.saude.gov.br')?'investsus-fns':host.includes('estruturasuas')||host.includes('mds.gov.br')?'estruturasuas':host.includes('simec')||host.includes('fnde.gov.br')?'simec-fnde':parsed.pathname.startsWith('/parcerias/')?'parcerias':host.includes('obrasgov')?'obrasgov':host.includes('transferegov')?'transferegov':host.includes('transparencia')?'transparencia':host.includes('siop')?'siop':host;}
 async function persistRawPayloads(tenant:string,runId:string,payloads:readonly CapturedPayload[]){
@@ -437,6 +440,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number) {
         continue;
       }
       const connectorRunId=`${run}-${config.year}-${source}`;
+      const operationId=currentOperation()?.operationId||null;
       let rateLimitRetryAfter:number|undefined;
       let sourceLock:FirebaseFirestore.DocumentReference|null=null;
       try{
@@ -452,12 +456,15 @@ export async function syncAmendments(tenant:string,requestedYear?:number) {
         capturedPayloads.push(...captured.payloads);
         await persistRawPayloads(tenant,connectorRunId,captured.payloads);
         if(captured.error){
-          await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status:'error',createdAt:Timestamp.now()});
+          try{await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status:'error',createdAt:Timestamp.now()});}
+          catch{await recordIntegrationFailure({source,targetId:String(config.year),failureId:digest([connectorRunId,'connector-run-persistence']),failureCode:'CONNECTOR_RUN_PERSISTENCE_FAILED',reason:'contract',connectorRunId});}
           throw captured.error;
         }
         const result=captured.result!,failureReasons=new Set(result.failures.map(item=>item.reason));
         const status=result.failures.length===0?(result.coveragePartial?'partial':'ok'):result.succeededCodes.length?'partial':failureReasons.size===1&&failureReasons.has('not_linked')?'not_linked':'error';
-        await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status,targets:targets.length,succeeded:result.succeededCodes.length,failed:result.failures.length,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,createdAt:Timestamp.now()});
+        try{await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status,targets:targets.length,succeeded:result.succeededCodes.length,failed:result.failures.length,failures:result.failures,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,createdAt:Timestamp.now()});}
+        catch{await recordIntegrationFailure({source,targetId:String(config.year),failureId:digest([connectorRunId,'connector-run-persistence']),failureCode:'CONNECTOR_RUN_PERSISTENCE_FAILED',reason:'contract',connectorRunId,retryAfterAt:result.retryAfterAt});}
+        for(const failure of result.failures)await recordIntegrationFailure({source,targetId:failure.code,failureId:failure.failureId,failureCode:failure.failureCode,reason:failure.reason,connectorRunId,retryAfterAt:result.retryAfterAt});
         await db.runTransaction(async tx=>{
           const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();
           if(current?.version!==raw.version||current?.run!==run)throw new Error('Configuração alterada durante a consulta. Execute novamente.');
@@ -471,7 +478,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number) {
           const effectiveRows=result.coveragePartial&&result.succeededCodes.length?mergeFnsSnapshot(beforeRows,result.rows,result.succeededCodes):status==='ok'?result.rows:status==='partial'?[...result.rows,...beforeRows.filter(row=>failed.has(row.amendment))]:beforeRows;
           const message=result.coveragePartial&&result.failures.length===0?`${result.succeededCodes.length} emendas consultadas no portal público FNS; ${result.rows.length} propostas vinculadas. Cobertura limitada às propostas FAF do exercício e município; não confirma ausência de repasses nem pagamento.`:status==='ok'?`${result.succeededCodes.length} emendas setoriais consultadas; ${result.rows.length} registros publicados.`:status==='partial'?`${result.succeededCodes.length} emendas atualizadas; ${result.failures.length} não puderam ser atualizadas e mantêm o snapshot anterior.`:status==='not_linked'?'A fonte não pôde ser consultada porque o vínculo oficial necessário ainda não foi publicado.':`Nenhuma das ${targets.length} emendas pôde ser atualizada no FNS (${[...failureReasons].map(reason=>reason==='unavailable'?'portal indisponível ou limite de tempo':reason==='unauthorized'?'acesso público recusado':reason==='not_linked'?'vínculo oficial insuficiente':'contrato ou limite da coleta').join('; ')}); snapshot anterior preservado.`;
           if(beforeRows.some(row=>row.id.startsWith('recurso-'))&&before?.connectorVersion!==FNS_CONNECTOR_VERSION)tx.set(ref.collection('legacySnapshots').doc('investsus-token-v1'),{...before,preservedAt:now,replacedBy:FNS_CONNECTOR_VERSION});
-          tx.set(ref,{scope,source,year:config.year,rows:effectiveRows,status,message:result.retryAfterAt?`${message} Limite HTTP 429: novas consultas após ${new Date(result.retryAfterAt).toISOString()}.`:message,baselineCodes,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,connectorVersion:FNS_CONNECTOR_VERSION,targetCount:targets.length,succeededCount:result.succeededCodes.length,failedCount:result.failures.length,failedTargets:result.failures,checkedAt:now,...((status==='ok'||result.failures.length===0)?{successAt:now}:{...(before?.successAt?{successAt:before.successAt}:{})})});
+          tx.set(ref,{scope,source,year:config.year,rows:effectiveRows,status,message:result.retryAfterAt?`${message} Limite HTTP 429: novas consultas após ${new Date(result.retryAfterAt).toISOString()}.`:message,baselineCodes,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,connectorVersion:FNS_CONNECTOR_VERSION,connectorRunId,operationId,targetCount:targets.length,succeededCount:result.succeededCodes.length,failedCount:result.failures.length,failedTargets:result.failures,checkedAt:now,...((status==='ok'||result.failures.length===0)?{successAt:now}:{...(before?.successAt?{successAt:before.successAt}:{})})});
           for(const row of changed){
             const eventId=digest([scope,source,row.id,row.status,row.date,row.amount]);
             tx.set(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:'Atualização setorial da emenda',note:'Registro operacional da fonte setorial. Não confirma pagamento nem crédito em conta.'});
@@ -480,11 +487,13 @@ export async function syncAmendments(tenant:string,requestedYear?:number) {
         collected.push(...result.rows);
         await recordLineageStep({name:'amendments.sector.persisted',sourceSystems:[source,'siop'],transformation:'resolve-route-and-normalize-sector-source',transformationVersion:'v1',outputRefs:[ref.path],recordsRead:targets.length,recordsWritten:result.rows.length,status:status==='error'?'error':'ok',warnings:result.failures.length});
       }catch(e){
-        const message=e instanceof Error?e.message:'Falha na fonte setorial.';
+        const failure=classifySectorMonitorFailure(source,`${config.year}:all`,e);
         await db.runTransaction(async tx=>{
           const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();if(current?.version!==raw.version)return;
-          tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,status:'error',message,retryAfterAt:rateLimitRetryAfter?Timestamp.fromMillis(rateLimitRetryAfter):before?.retryAfterAt||null,checkedAt:Timestamp.now()});
+          tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,status:'error',message:failure.message,connectorRunId,operationId,failedCount:1,failedTargets:[failure],retryAfterAt:rateLimitRetryAfter?Timestamp.fromMillis(rateLimitRetryAfter):before?.retryAfterAt||null,checkedAt:Timestamp.now()});
         });
+        await r.collection('connectorRuns').doc(connectorRunId).set({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,status:'error',failed:1,failures:[failure],retryAfterAt:rateLimitRetryAfter?Timestamp.fromMillis(rateLimitRetryAfter):null,createdAt:Timestamp.now()},{merge:true}).catch(()=>{});
+        await recordIntegrationFailure({source,targetId:failure.code,failureId:failure.failureId,failureCode:failure.failureCode,reason:failure.reason,connectorRunId,retryAfterAt:rateLimitRetryAfter});
         await recordLineageStep({name:'amendments.sector.failed',sourceSystems:[source,'siop'],transformation:'resolve-route-and-normalize-sector-source',transformationVersion:'v1',outputRefs:[ref.path],status:'error',warnings:1});
       }finally{if(sourceLock)await releaseSourceRefreshLock(sourceLock,run);}
     }

@@ -110,7 +110,7 @@ test('hash confere bytes públicos e JSON legado sem quebrar leitura da evidênc
  assert.equal(sourcePayloadHashMatches(body,hash('alterado')),false);
 });
 
-test('monitor FNS coleta sem sectorAccess e classifica recusa pública como indisponibilidade',async()=>{
+test('monitor FNS coleta sem sectorAccess e classifica HTTP 403 como acesso recusado',async()=>{
  const {collectSectorMonitor}=require('../lib/amendments-sector');const original=global.fetch;
  try{
   portal(normal);
@@ -118,7 +118,7 @@ test('monitor FNS coleta sem sectorAccess e classifica recusa pública como indi
   assert.deepEqual(result.succeededCodes,[code]);assert.equal(result.rows.length,1);assert.equal(result.coveragePartial,true);
   global.fetch=async()=>new Response('',{status:403});
   const failed=await collectSectorMonitor('investsus-fns',[{code,siopRows:siop}],{year:2026});
-  assert.equal(failed.failures[0].reason,'unavailable');assert.deepEqual(failed.succeededCodes,[]);
+  assert.equal(failed.failures[0].reason,'unauthorized');assert.equal(failed.failures[0].failureCode,'HTTP_403_ACCESS_REFUSED');assert.deepEqual(failed.succeededCodes,[]);
  }finally{global.fetch=original;}
 });
 
