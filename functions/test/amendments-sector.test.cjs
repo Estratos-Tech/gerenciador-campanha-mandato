@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {collectSectorMonitor,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess,sectorForAmendment}=require('../lib/amendments-sector');
+const {classifySectorMonitorFailure,collectSectorMonitor,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess,sectorForAmendment}=require('../lib/amendments-sector');
 
 const monitored=(amendment,budgetUnit)=>({id:`siop-${amendment}-${budgetUnit}`,source:'siop',amendment,budgetUnit,beneficiary:'12.345.678/0001-90',status:'Orçamento / indicação',date:'',amount:null,payment:false});
 
@@ -82,10 +82,21 @@ test('coleta setorial preserva sucessos e classifica falhas por emenda',async()=
   });
   assert.deepEqual(result.succeededCodes,['202643600001']);
   assert.equal(result.rows.length,1);
-  assert.deepEqual(result.failures,[
-    {code:'202643600002',reason:'not_linked'},
-    {code:'202643600003',reason:'unavailable'},
+  assert.deepEqual(result.failures.map(({code,reason,failureCode})=>({code,reason,failureCode})),[
+    {code:'202643600002',reason:'not_linked',failureCode:'OFFICIAL_LINK_NOT_PUBLISHED'},
+    {code:'202643600003',reason:'unavailable',failureCode:'HTTP_503'},
   ]);
+  assert.ok(result.failures.every(failure=>/^[a-f0-9]{20}$/.test(failure.failureId)&&failure.message));
+});
+
+test('diagnóstico setorial é específico e nunca persiste texto livre sensível',()=>{
+  const limited=classifySectorMonitorFailure('investsus-fns','202643600007',new Error('Portal público FNS respondeu HTTP 429; token=segredo para CPF 123.456.789-01'));
+  assert.equal(limited.failureCode,'HTTP_429_RATE_LIMITED');
+  assert.match(limited.message,/HTTP 429/);
+  assert.doesNotMatch(JSON.stringify(limited),/segredo|123\.456\.789-01/);
+  const unknown=classifySectorMonitorFailure('investsus-fns','202643600007',new Error('token=segredo inesperado'));
+  assert.equal(unknown.failureCode,'UNCLASSIFIED_FAILURE');
+  assert.doesNotMatch(JSON.stringify(unknown),/segredo/);
 });
 
 test('baseline setorial é independente por emenda mesmo quando outra consulta falha',()=>{

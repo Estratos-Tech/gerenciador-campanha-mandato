@@ -40,7 +40,7 @@ function instance(store,tenant='review-a'){
   'firebase-admin/app':{getApps:()=>[{}]},'firebase-admin/firestore':{getFirestore:()=>store.db,Timestamp},
   'firebase-functions/params':{defineSecret:()=>({value:()=>key.toString('base64')})},
   'firebase-functions/v2/https':{HttpsError,onCall:(_o,h)=>h},'firebase-functions/v2/scheduler':{onSchedule:(_o,h)=>h},
-  './observability':{runObservedOperation:async(_meta,task)=>task(),recordLineageStep:async()=>{},recordCacheObservation:()=>{}},
+  './observability':{runObservedOperation:async(_meta,task)=>task(),currentOperation:()=>({operationId:'operation-fixture'}),recordIntegrationFailure:async failure=>{control.observedFailures=(control.observedFailures||[]).concat(failure);},recordLineageStep:async()=>{},recordCacheObservation:()=>{}},
   './amendment-scope':{clientMandates:async()=>({years:[2026]}),clientAuthor:async()=>({name:'TEST AUTHOR',authorCode:'4360',year:2026})},
   './amendments-core':{...core,json:async()=>({data_ultima_atualizacao:'2026-01-01T00:00:00'}),siop:async()=>control.siopRows,transparencia:async()=>[],transferegov:async()=>[],transferPages:async()=>[]},
   './amendments-public-portal':{PUBLIC_PORTAL_VERSION:'portal-public-csv-v1',collectPublicPortal:async()=>{if(control.publicFailure)throw Error('Synthetic public source failure');return {rows:control.publicRows||[],sourceVersions:{summary:'fixture',documents:'fixture'},sourcePublishedAt:'2026-01-01T00:00:00Z'};}},

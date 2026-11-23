@@ -21,7 +21,7 @@ function exactCode(value:unknown,year:number){const raw=digits(value);return raw
 function codeField(record:Record<string,any>){const value=field(record,'numeroEmenda','codigoEmenda','nrEmenda','nr_emenda','numero_emenda','emenda');return value&&typeof value==='object'?field(value,'codigo','numero','numeroEmenda','coEmenda','nuEmenda'):value;}
 
 export type SectorMonitorTarget={code:string;siopRows:AmendmentRow[]};
-export type SectorMonitorFailure={code:string;reason:'not_linked'|'unauthorized'|'unavailable'|'contract'};
+export type SectorMonitorFailure={code:string;reason:'not_linked'|'unauthorized'|'unavailable'|'contract';failureCode:string;message:string;failureId:string};
 export type SectorMonitorResult={rows:AmendmentRow[];succeededCodes:string[];failures:SectorMonitorFailure[];coveragePartial?:boolean;retryAfterAt?:number};
 
 export function sectorMonitorDelta(previousRows:readonly AmendmentRow[],previousBaselineCodes:readonly string[],currentRows:readonly AmendmentRow[],succeededCodes:readonly string[]){
@@ -48,13 +48,22 @@ export function sectorMonitorTargets(rows:readonly AmendmentRow[],year:number):R
   return result;
 }
 
-function monitorFailure(error:unknown):SectorMonitorFailure['reason']{
-  const message=error instanceof Error?error.message:'';
-  if(/CNPJ de beneficiário|vínculo seguro|não publicou/i.test(message))return 'not_linked';
-  if(/Portal público FNS/.test(message)&&/HTTP \d{3}|indisponível|timeout/.test(message))return 'unavailable';
-  if(/token|credencial|HTTP 40[13]|permiss/i.test(message))return 'unauthorized';
-  if(/HTTP 5\d\d|timeout|indispon|network|fetch failed/i.test(message))return 'unavailable';
-  return 'contract';
+export function classifySectorMonitorFailure(source:SectorSource,code:string,error:unknown):SectorMonitorFailure{
+  let message='';try{const candidate=error&&typeof error==='object'&&'message' in error?(error as {message?:unknown}).message:undefined;if(typeof candidate==='string')message=candidate;}catch{/* O diagnóstico seguro permanece não classificado. */}
+  const http=/HTTP (\d{3})/i.exec(message)?.[1];
+  let reason:SectorMonitorFailure['reason']='contract',failureCode='UNCLASSIFIED_FAILURE',safeMessage='A coleta falhou sem uma causa técnica classificada.';
+  if(/CNPJ de beneficiário|vínculo seguro|não publicou/i.test(message)){reason='not_linked';failureCode='OFFICIAL_LINK_NOT_PUBLISHED';safeMessage='O vínculo oficial necessário para consultar a proposta não foi publicado.';}
+  else if(http==='429'){reason='unavailable';failureCode='HTTP_429_RATE_LIMITED';safeMessage='O portal limitou temporariamente as consultas com HTTP 429.';}
+  else if(http==='401'||http==='403'){reason='unauthorized';failureCode=`HTTP_${http}_ACCESS_REFUSED`;safeMessage=`O portal recusou a consulta com HTTP ${http}.`;}
+  else if(http){reason=http.startsWith('5')?'unavailable':'contract';failureCode=`HTTP_${http}`;safeMessage=`O portal respondeu HTTP ${http}.`;}
+  else if(/timeout|indispon|network|fetch failed/i.test(message)){reason='unavailable';failureCode=/timeout/i.test(message)?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE';safeMessage=/timeout/i.test(message)?'A consulta excedeu o tempo limite.':'O portal ou a rede estavam indisponíveis durante a consulta.';}
+  else if(/excedeu 2 MB|excedeu 8 MB|acima do limite|Mais de 200|mais de 200/i.test(message)){failureCode='RESPONSE_LIMIT_EXCEEDED';safeMessage='A resposta excedeu o limite seguro configurado para a coleta.';}
+  else if(/não retornou JSON válido/i.test(message)){failureCode='INVALID_JSON';safeMessage='O portal não retornou JSON válido.';}
+  else if(/Formato inesperado|HTML|content-type/i.test(message)){failureCode='UNEXPECTED_CONTENT_TYPE';safeMessage='O portal retornou um formato diferente do JSON esperado.';}
+  else if(/Paginação|página incompleta|repetiu uma página|Total inconsistente|cinco páginas/i.test(message)){failureCode='INVALID_PAGINATION';safeMessage='A paginação publicada pelo portal estava incompleta ou inconsistente.';}
+  else if(/Contrato|contrato|fora da emenda consultada/i.test(message)){failureCode='INVALID_CONTRACT';safeMessage='A resposta não respeitou o contrato ou o vínculo esperado para a emenda.';}
+  const failureId=hash([source,code,failureCode]);
+  return {code,reason,failureCode,message:safeMessage,failureId};
 }
 
 export async function collectSectorMonitor(source:SectorSource,targets:readonly SectorMonitorTarget[],config:MonitorConfig,loader:typeof sectorForAmendment=sectorForAmendment):Promise<SectorMonitorResult>{
@@ -70,7 +79,7 @@ export async function collectSectorMonitor(source:SectorSource,targets:readonly 
       }catch(error){return {target,error};}
     }));
     for(const item of batch){
-      if('error' in item){failures.push({code:item.target.code,reason:monitorFailure(item.error)});continue;}
+      if('error' in item){failures.push(classifySectorMonitorFailure(source,item.target.code,item.error));continue;}
       succeededCodes.push(item.target.code);rows.push(...item.found);
     }
   }

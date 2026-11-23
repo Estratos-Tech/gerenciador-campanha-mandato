@@ -38,6 +38,12 @@ export type LineageStep={
   warnings?:number;
 };
 
+export type IntegrationFailureObservation={
+  source:string;targetId:string;failureId:string;failureCode:string;
+  reason:'not_linked'|'unauthorized'|'unavailable'|'contract';
+  connectorRunId:string;retryAfterAt?:number|null;
+};
+
 type OperationContext=OperationMetadata&{
   operationId:string;
   startedAtMs:number;
@@ -131,6 +137,27 @@ export function cacheObservationFields(input:{cacheHit:boolean;cacheAgeMs:number
 export function recordCacheObservation(input:Parameters<typeof cacheObservationFields>[0]){
   const context=operationStorage.getStore();if(!context)return;
   info('amendments.cache',{...baseFields(context),eventName:'amendments.cache',...cacheObservationFields(input)});
+}
+
+export function integrationFailureFields(input:IntegrationFailureObservation){
+  const identifier=(value:string,max:number,pattern:RegExp)=>pattern.test(value)?value.slice(0,max):'invalid';
+  return {
+    source:identifier(input.source,80,/^[a-z0-9-]{1,80}$/),
+    targetId:identifier(input.targetId,80,/^[a-zA-Z0-9:._-]{1,80}$/),
+    failureId:identifier(input.failureId,64,/^[a-f0-9]{16,64}$/),
+    failureCode:identifier(input.failureCode,80,/^[A-Z0-9_]{2,80}$/),
+    reason:['not_linked','unauthorized','unavailable','contract'].includes(input.reason)?input.reason:'contract',
+    connectorRunId:identifier(input.connectorRunId,180,/^[a-zA-Z0-9:._-]{1,180}$/),
+    retryAfterAt:input.retryAfterAt&&Number.isFinite(input.retryAfterAt)?Math.floor(input.retryAfterAt):null,
+  };
+}
+
+export async function recordIntegrationFailure(input:IntegrationFailureObservation){
+  const context=operationStorage.getStore();if(!context)return;
+  context.partial=true;
+  const fields={...baseFields(context),eventName:'integration.failure',kind:'integration',...integrationFailureFields(input),status:'error',createdAt:Timestamp.now()};
+  await writeStep(context,fields);
+  warn('integration.failure',{...fields,createdAt:undefined});
 }
 
 async function writeRun(context:OperationContext,data:Record<string,unknown>,merge=true){

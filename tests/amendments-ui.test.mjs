@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 
 const server=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},resolve:{alias:[{find:'@/lib/firebase',replacement:resolve('tests/fixtures/firebase-ui-test.ts')},{find:'@',replacement:process.cwd()}]},cacheDir:'.local/amendments-ui-test-cache',plugins:[react()],server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 after(()=>server.close());
-const {AmendmentResultCard,AmendmentLoadingStatus,commitmentNumberLabel}=await server.ssrLoadModule('/app/amendments-view.tsx');
+const {AmendmentResultCard,AmendmentLoadingStatus,SourceCoverageNotice,commitmentNumberLabel}=await server.ssrLoadModule('/app/amendments-view.tsx');
 const {AmendmentDossierView}=await server.ssrLoadModule('/app/amendment-dossier-view.tsx');
 const {AmendmentDetailNavigation}=await server.ssrLoadModule('/app/amendment-detail-navigation.tsx');
 const {AmendmentBreadcrumb,nextAmendmentTrail}=await server.ssrLoadModule('/app/amendment-breadcrumb.tsx');
@@ -56,6 +56,16 @@ test('indicadores explicam método e razão sem fabricar saldo quando o SIOP nã
   assert.match(html,/Complemento SIOP não ativado/);
   assert.match(html,/Cálculo bloqueado porque dotação não possui confirmação completa/);
   assert.match(html,/bloqueio evita fabricar saldos/);
+});
+
+test('painel exibe causa segura e identificadores para rastrear falha de fonte',()=>{
+  const coverage={source:'investsus-fns',status:'error',message:'Nenhuma emenda pôde ser atualizada.',connectorRunId:'run-2026-investsus-fns',operationId:'operation-1',retryAfterAt:'2026-11-24T12:00:00Z',failedTargets:[{code:'202643600007',reason:'unavailable',failureCode:'HTTP_429_RATE_LIMITED',message:'O portal limitou temporariamente as consultas com HTTP 429.',failureId:'a'.repeat(20)}]};
+  const html=renderToStaticMarkup(React.createElement(SourceCoverageNotice,{coverage}));
+  assert.match(html,/Emenda 202643600007/);
+  assert.match(html,/HTTP_429_RATE_LIMITED/);
+  assert.match(html,/aaaaaaaaaaaaaaaaaaaa/);
+  assert.match(html,/run-2026-investsus-fns/);
+  assert.match(html,/operation-1/);
 });
 
 test('card sem empenho usa sinalização crítica sem depender do tema',()=>{

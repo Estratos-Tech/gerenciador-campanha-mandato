@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {endpointKeyFromUrl,sanitizeErrorMessage,cacheObservationFields}=require('../lib/observability');
+const {endpointKeyFromUrl,sanitizeErrorMessage,cacheObservationFields,integrationFailureFields}=require('../lib/observability');
 
 test('endpoint observável remove query e normaliza identificadores',()=>{
   const endpoint=endpointKeyFromUrl('https://api.portaldatransparencia.gov.br/api-de-dados/emendas/documentos/202612345678?chave=segredo&nome=Pessoa');
@@ -12,6 +12,13 @@ test('mensagem observável remove query, autenticação e CPF',()=>{
   const message=sanitizeErrorMessage(new Error('Falha https://fonte.test/x?token=abc Bearer secret.token para 123.456.789-01'));
   assert.doesNotMatch(message,/abc|secret\.token|123\.456\.789-01/);
   assert.match(message,/\[REDACTED\]/);
+});
+
+test('falha de integração mantém somente identificadores estruturados e seguros',()=>{
+  const fields=integrationFailureFields({source:'investsus-fns',targetId:'202643600007',failureId:'a'.repeat(20),failureCode:'HTTP_429_RATE_LIMITED',reason:'unavailable',connectorRunId:'run-2026-investsus-fns',retryAfterAt:123456});
+  assert.deepEqual(fields,{source:'investsus-fns',targetId:'202643600007',failureId:'a'.repeat(20),failureCode:'HTTP_429_RATE_LIMITED',reason:'unavailable',connectorRunId:'run-2026-investsus-fns',retryAfterAt:123456});
+  const rejected=integrationFailureFields({source:'FNS com token=segredo',targetId:'123.456.789-01',failureId:'segredo',failureCode:'texto livre',reason:'unavailable',connectorRunId:'https://x?token=segredo'});
+  assert.ok(Object.values(rejected).every(value=>!String(value).includes('segredo')));
 });
 
 test('telemetria do cache rejeita chave e estado que não sejam públicos',()=>{
