@@ -70,7 +70,7 @@ export function AmendmentFinancialSummary({financial,compact=false}:{financial:A
   return <section className={`amendment-financial-summary${compact?' amendment-financial-summary--compact':''}`} aria-label="Indicadores financeiros consolidados da emenda">
     <div className="amendment-financial-grid">{visible.map(field=>{const metric=financial.metrics[field.key];return <div key={field.key} className={field.key==='excessIndication'?'amendment-financial-indicator amendment-financial-indicator--alert':'amendment-financial-indicator'}>
       <span>{field.label}</span><strong>{money(metric.amount)}</strong><small>{coverageLabel[metric.coverage]}{field.note?` · ${field.note}`:''}</small>
-      <MethodHelp financial={financial} field={field}/>
+      {!compact&&<MethodHelp financial={financial} field={field}/>}
       {!compact&&<details><summary>Ver composição</summary><Memory metric={metric}/></details>}
     </div>;})}</div>
     {financial.reconciliationAlert&&<p role="alert" className="amendment-financial-alert">{financial.reconciliationAlert}</p>}

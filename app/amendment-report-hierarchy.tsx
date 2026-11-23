@@ -37,10 +37,10 @@ function Operation({operation,onRecord}:{operation:ReportOperation;onRecord:(sou
     <Button type="button" variant="outline" size="sm" aria-label={`Ver detalhes do registro ${record.id} na fonte ${reportSources[record.source]||record.source}`} onClick={()=>onRecord(record.source,record.id)}>Ver detalhes</Button>
   </div>;
 }
-export function AmendmentReportHierarchy({amendment,year,rows,onRecord}:{amendment:string;year:number;rows:readonly ReportObservation[];onRecord:(source:string,id:string)=>void}){
+export function AmendmentReportHierarchy({amendment,year,rows,onRecord,onOpen}:{amendment:string;year:number;rows:readonly ReportObservation[];onRecord:(source:string,id:string)=>void;onOpen?:()=>void}){
   const model=projectReportHierarchy(amendment,year,rows);
   return <details className="amendment-report-hierarchy">
-    <summary>Beneficiários, operações e documentos <span className="amendment-report-count">{model.groups.length} {model.groups.length===1?'destinação':'destinações'} · {model.operationCount} {model.operationCount===1?'operação':'operações'} · {model.documents.length} {model.documents.length===1?'registro de documento':'registros de documentos'}</span></summary>
+    <summary><span>{model.operationCount} {model.operationCount===1?'operação':'operações'} e {model.groups.length} {model.groups.length===1?'destinação':'destinações'} ·</span>{onOpen?<button type="button" className="amendment-report-card__details-label" aria-label={`Ver detalhes da emenda ${amendment}`} onClick={event=>{event.preventDefault();event.stopPropagation();onOpen();}}>ver detalhes</button>:<span className="amendment-report-card__details-label">ver detalhes</span>}<span className="amendment-report-count">{model.documents.length} {model.documents.length===1?'documento':'documentos'}</span></summary>
     <div className="space-y-4 pt-4">
       <p className="text-xs text-muted-foreground">Dados deste snapshot. Indicação, valor de proposta/plano e execução da emenda são etapas distintas; não são somados. As datas são as publicadas, sem presumir atraso.</p>
       <AmendmentDetailList items={model.groups} label="beneficiários e destinações" render={group=><section key={group.key} className="amendment-report-beneficiary">
