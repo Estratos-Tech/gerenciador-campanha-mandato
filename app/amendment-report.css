@@ -1,0 +1,40 @@
+.amendments-workspace,.amendment-report-dialog{font-family:var(--font-manrope,Arial),Helvetica,sans-serif;--amendment-warning:color-mix(in srgb,var(--chart-5) 35%,var(--foreground));--amendment-success:color-mix(in srgb,var(--chart-2) 38%,var(--foreground))}
+.amendment-report-card{--amendment-tone:var(--primary);container-type:inline-size;min-width:0;border:1px solid var(--border);border-left:4px solid var(--amendment-tone);border-radius:var(--radius);background:var(--card);color:var(--card-foreground);overflow:clip}
+.amendment-report-card[data-tone=unknown]{--amendment-tone:var(--muted-foreground)}
+.amendment-report-card[data-tone=critical]{--amendment-tone:var(--destructive)}
+.amendment-report-card[data-tone=ok]{--amendment-tone:color-mix(in srgb,var(--chart-2) 38%,var(--foreground))}
+.amendment-report-card__top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:20px}
+.amendment-report-card__values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;min-width:0}
+.amendment-report-card__values span,.amendment-report-operation-fields dt{display:block;font-size:.7rem;font-weight:650;color:var(--muted-foreground)}
+.amendment-report-card__values strong{display:block;margin-top:5px;font-size:1.05rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.amendment-report-card__paid strong{color:var(--amendment-tone)}
+.amendment-report-card__rp,.amendment-report-count{border:1px solid var(--border);border-radius:999px;background:var(--muted);color:var(--foreground);padding:3px 9px;font-size:.75rem}
+.amendment-report-status{color:var(--amendment-tone)}
+.amendment-report-card__summary,.amendment-report-card__footer{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:14px 20px}
+.amendment-report-card__summary{background:color-mix(in srgb,var(--muted) 45%,var(--card))}
+.amendment-report-hierarchy{padding:16px 20px;border-top:1px solid var(--border)}
+.amendment-report-hierarchy>summary{font-weight:650;color:var(--primary);cursor:pointer}
+.amendment-report-count{display:inline-block;margin:4px 8px}
+.amendment-report-beneficiary{min-width:0;border:1px solid var(--border);border-radius:var(--radius);overflow:clip}
+.amendment-report-beneficiary>header{padding:14px;background:var(--muted);border-bottom:1px solid var(--border)}
+.amendment-report-beneficiary>p{padding:12px 14px}
+.amendment-report-indications{padding:12px;background:color-mix(in srgb,var(--primary) 4%,var(--card))}
+.amendment-financial-summary{display:grid;gap:12px}
+.amendment-financial-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+.amendment-financial-indicator{display:grid;align-content:start;gap:3px;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--card)}
+.amendment-financial-indicator>span,.amendment-financial-indicator>small{color:var(--muted-foreground);font-size:.75rem}
+.amendment-financial-indicator>strong{font-size:1.05rem;line-height:1.35}
+.amendment-financial-indicator details{margin-top:6px;font-size:.8rem}
+.amendment-financial-indicator summary,.amendment-financial-paid-detail summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.amendment-financial-indicator--alert{border-color:var(--amendment-warning);background:color-mix(in srgb,var(--amendment-warning) 8%,var(--card))}
+.amendment-financial-alert{border-left:4px solid var(--amendment-warning);border-radius:8px;padding:10px 12px;background:color-mix(in srgb,var(--amendment-warning) 8%,var(--card));font-size:.875rem;font-weight:600}
+.amendment-financial-memory{display:grid;gap:8px;margin-top:8px}.amendment-financial-memory ul{display:grid;gap:6px;padding-left:18px;list-style:disc}
+.amendment-financial-paid-detail{border:1px solid var(--border);border-radius:12px;padding:12px}.amendment-financial-paid-detail>div{margin-top:10px}.amendment-financial-paid-detail div>div{display:grid;gap:3px}.amendment-financial-paid-detail small{color:var(--muted-foreground)}
+.amendment-financial-summary--compact{padding:12px 0}.amendment-financial-summary--compact .amendment-financial-grid{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.amendment-financial-summary--compact .amendment-financial-indicator{padding:10px}
+.amendment-report-operation{padding:14px;border-top:1px solid var(--border);display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.amendment-report-operation-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;font-size:.8rem}
+.amendment-report-operation summary,.amendment-report-limits summary{cursor:pointer;color:var(--primary);font-size:.85rem}
+.amendment-report-operation button{justify-self:start;max-width:100%;white-space:normal;height:auto;min-height:36px}
+.amendment-report-limits{padding:14px;border:1px dashed var(--border);border-radius:var(--radius)}
+@container(max-width:920px){.amendment-report-card__top{flex-direction:column}.amendment-report-card__values{width:100%}.amendment-report-operation-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:480px){.amendment-report-card__summary,.amendment-report-card__footer{align-items:flex-start;flex-direction:column}.amendment-report-card__footer>button{width:100%}.amendment-report-card__values{grid-template-columns:repeat(2,minmax(0,1fr))}.amendment-report-operation-fields{grid-template-columns:1fr}.amendment-report-hierarchy,.amendment-report-card__top{padding:14px}}

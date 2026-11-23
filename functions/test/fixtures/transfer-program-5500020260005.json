@@ -1,0 +1,45 @@
+{
+  "today": "2026-11-23",
+  "requester": "Fernando Máximo",
+  "program": {
+    "id_programa": 56218,
+    "cod_programa": "5500020260005",
+    "ano_programa": "2026",
+    "nome_programa": "5134 - Cuidado e acolhimento de usuários e dependentes de álcool e outras drogas.",
+    "cod_orgao_sup_programa": "55000",
+    "desc_orgao_sup_programa": "Ministério do Desenvolvimento e Assistência Social, Família e Combate à Fome",
+    "orgao_executor": "Ministério do Desenvolvimento e Assistência Social, Família e Combate à Fome",
+    "acao_orcamentaria": "503421FR",
+    "sit_programa": "DISPONIBILIZADO",
+    "dt_prog_ini_emenda_par": "2026-10-02",
+    "dt_prog_fim_emenda_par": "2026-10-09",
+    "emenda": "1",
+    "modalidade_programa": "TERMO DE FOMENTO",
+    "modalidade_programa_agrupada": "TERMO DE FOMENTO",
+    "natureza_juridica_programa": "Organização da Sociedade Civil",
+    "uf_programa": "RO"
+  },
+  "supported": [
+    {
+      "id_apoiadores_emendas_programas": 110654,
+      "id_programa": 56218,
+      "numero_emenda_apoiadores_emendas": "43600006",
+      "nome_parlamentar_apoiadores_emendas": "Dr. Fernando Máximo",
+      "parlamentar_solicitante_apoiadores_emendas": null,
+      "nome_proponente_apoiadores_emendas": "INSTITUTO AMAZONICO DE PROJETOS, INOVACAO E CIDADANIA - INAPAC",
+      "cnpj_proponente_apoiadores_emendas": "11455394000199",
+      "valor_repasse_proposta_apoiadores_emendas": 200000
+    }
+  ],
+  "classification": {
+    "source": "transparencia",
+    "id": "public-class-5500020260005",
+    "amendment": "202643600006",
+    "year": 2026,
+    "officialClassification": true,
+    "actionCode": "21FR",
+    "actionName": "Apoio e Acolhimento Objetivando a Reinserção de Usuários e Dependentes de Álcool e Drogas",
+    "budgetUnit": "55101",
+    "budgetUnitName": "MIN.DESENV.E ASSIT.SOCIAL,FAM.E COMBATE FOME"
+  }
+}
