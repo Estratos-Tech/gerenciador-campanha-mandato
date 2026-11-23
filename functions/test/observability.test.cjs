@@ -19,6 +19,7 @@ test('falha de integração mantém somente identificadores estruturados e segur
   assert.deepEqual(fields,{source:'investsus-fns',targetId:'202643600007',failureId:'a'.repeat(20),failureCode:'HTTP_429_RATE_LIMITED',reason:'unavailable',connectorRunId:'run-2026-investsus-fns',retryAfterAt:123456});
   const rejected=integrationFailureFields({source:'FNS com token=segredo',targetId:'123.456.789-01',failureId:'segredo',failureCode:'texto livre',reason:'unavailable',connectorRunId:'https://x?token=segredo'});
   assert.ok(Object.values(rejected).every(value=>!String(value).includes('segredo')));
+  assert.equal(integrationFailureFields({source:'investsus-fns',targetId:'202643600008',failureId:'b'.repeat(20),failureCode:'COLLECTION_BUDGET_DEFERRED',reason:'deferred',connectorRunId:'run-2'}).reason,'deferred');
 });
 
 test('telemetria do cache rejeita chave e estado que não sejam públicos',()=>{

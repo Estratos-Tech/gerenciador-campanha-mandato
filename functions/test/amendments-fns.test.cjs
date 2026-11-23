@@ -38,6 +38,17 @@ test('portal FNS é público, mantém evidência bruta e não transforma pago ag
  }finally{global.fetch=original;}
 });
 
+test('FNS adia no orçamento da fatia e retoma pelas respostas persistidas sem repetir pedidos',async()=>{
+ const original=global.fetch,stored=new Map();
+ try{
+  const seen=portal(normal),checkpoint={read:async url=>stored.get(url)||null,write:async(url,body)=>{stored.set(url,body);}};
+  await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,siop),{maxRequests:2,checkpoint}),/adiada.*orçamento interno/i);
+  assert.equal(seen.length,2);assert.equal(stored.size,2);
+  const rows=await withFnsCollection(()=>fnsForAmendment(code,2026,siop),{maxRequests:2,checkpoint});
+  assert.equal(rows.length,1);assert.equal(seen.length,4);assert.equal(stored.size,4);
+ }finally{global.fetch=original;}
+});
+
 test('vínculo FNS usa exercício, emenda completa e CNPJ; ID não muda com situação/valor',()=>{
  const rows=normalizeFnsProposal(fixture,code,2026,cnpj);
  assert.equal(normalizeFnsProposal(fixture,'202643600008',2026,cnpj).length,0);
@@ -119,6 +130,17 @@ test('monitor FNS coleta sem sectorAccess e classifica HTTP 403 como acesso recu
   global.fetch=async()=>new Response('',{status:403});
   const failed=await collectSectorMonitor('investsus-fns',[{code,siopRows:siop}],{year:2026});
   assert.equal(failed.failures[0].reason,'unauthorized');assert.equal(failed.failures[0].failureCode,'HTTP_403_ACCESS_REFUSED');assert.deepEqual(failed.succeededCodes,[]);
+ }finally{global.fetch=original;}
+});
+
+test('monitor FNS concede uma fatia independente a cada emenda',async()=>{
+ const {collectSectorMonitor,sectorForAmendment}=require('../lib/amendments-sector');const original=global.fetch;
+ try{
+  const seen=portal(normal),second='202643600008',targets=[{code,siopRows:siop},{code:second,siopRows:[{...siop[0],amendment:second}]}];
+  const loader=(source,target,config,rows)=>withFnsCollection(()=>sectorForAmendment(source,target,config,rows),{maxRequests:1});
+  const result=await collectSectorMonitor('investsus-fns',targets,{year:2026},loader);
+  assert.equal(seen.length,2,'a primeira emenda não pode consumir a fatia da segunda');
+  assert.equal(result.failures.length,2);assert.ok(result.failures.every(item=>item.reason==='deferred'));
  }finally{global.fetch=original;}
 });
 

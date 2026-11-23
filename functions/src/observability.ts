@@ -40,7 +40,7 @@ export type LineageStep={
 
 export type IntegrationFailureObservation={
   source:string;targetId:string;failureId:string;failureCode:string;
-  reason:'not_linked'|'unauthorized'|'unavailable'|'contract';
+  reason:'not_linked'|'unauthorized'|'unavailable'|'contract'|'deferred';
   connectorRunId:string;retryAfterAt?:number|null;
 };
 
@@ -146,7 +146,7 @@ export function integrationFailureFields(input:IntegrationFailureObservation){
     targetId:identifier(input.targetId,80,/^[a-zA-Z0-9:._-]{1,80}$/),
     failureId:identifier(input.failureId,64,/^[a-f0-9]{16,64}$/),
     failureCode:identifier(input.failureCode,80,/^[A-Z0-9_]{2,80}$/),
-    reason:['not_linked','unauthorized','unavailable','contract'].includes(input.reason)?input.reason:'contract',
+    reason:['not_linked','unauthorized','unavailable','contract','deferred'].includes(input.reason)?input.reason:'contract',
     connectorRunId:identifier(input.connectorRunId,180,/^[a-zA-Z0-9:._-]{1,180}$/),
     retryAfterAt:input.retryAfterAt&&Number.isFinite(input.retryAfterAt)?Math.floor(input.retryAfterAt):null,
   };
@@ -158,6 +158,14 @@ export async function recordIntegrationFailure(input:IntegrationFailureObservati
   const fields={...baseFields(context),eventName:'integration.failure',kind:'integration',...integrationFailureFields(input),status:'error',createdAt:Timestamp.now()};
   await writeStep(context,fields);
   warn('integration.failure',{...fields,createdAt:undefined});
+}
+
+export async function recordIntegrationDeferral(input:IntegrationFailureObservation){
+  const context=operationStorage.getStore();if(!context)return;
+  context.partial=true;
+  const fields={...baseFields(context),eventName:'integration.deferred',kind:'integration',...integrationFailureFields(input),status:'partial',createdAt:Timestamp.now()};
+  await writeStep(context,fields);
+  info('integration.deferred',{...fields,createdAt:undefined});
 }
 
 async function writeRun(context:OperationContext,data:Record<string,unknown>,merge=true){

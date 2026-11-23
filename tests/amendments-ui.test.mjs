@@ -68,6 +68,13 @@ test('painel exibe causa segura e identificadores para rastrear falha de fonte',
   assert.match(html,/operation-1/);
 });
 
+test('painel distingue continuação pendente de falha do FNS',()=>{
+  const coverage={source:'investsus-fns',status:'partial',message:'A coleta continuará.',deferredTargets:[{code:'202643600008',reason:'deferred',failureCode:'COLLECTION_BUDGET_DEFERRED',message:'A consulta foi adiada pelo orçamento interno e continuará em uma próxima execução.',failureId:'b'.repeat(20)}]};
+  const html=renderToStaticMarkup(React.createElement(SourceCoverageNotice,{coverage}));
+  assert.match(html,/consulta pendente e retomável/);assert.match(html,/Emenda 202643600008/);assert.match(html,/COLLECTION_BUDGET_DEFERRED/);
+  assert.doesNotMatch(html,/falha rastreável/);
+});
+
 test('card sem empenho usa sinalização crítica sem depender do tema',()=>{
   const pending={...row,paymentStatus:'Pagamento não informado',paid:0,committed:0,settled:0,lastPaymentDate:null};
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:pending,disabled:false,onOpen:()=>{}}));
