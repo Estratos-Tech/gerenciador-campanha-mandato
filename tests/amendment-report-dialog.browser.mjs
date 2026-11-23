@@ -43,9 +43,13 @@ const trigger=(index=1,year=2026)=>page.getByRole('button',{name:`Ver detalhes d
 const yearSelect=()=>page.getByRole('combobox',{name:/^Ano do mandato/,includeHidden:true});
 const clear=()=>page.getByRole('button',{name:'Limpar filtros',exact:true});
 const loading=()=>page.getByLabel('Carregando detalhes da emenda',{exact:true});
+const filters=()=>page.locator('details').filter({has:page.getByText('Filtros da consulta',{exact:true})});
+async function openFilters(){if(await filters().getAttribute('open')===null)await filters().locator('summary').click();}
 async function reload(width=1440){
   await page.setViewportSize({width,height:1000});await page.goto('https://dialog-review.test/');
   await trigger().waitFor();await page.waitForFunction(()=>window.__dialogReview&&!document.querySelector('[aria-label="Carregando emendas"]'));
+  assert.equal(await filters().getAttribute('open'),null,'filtros devem iniciar recolhidos');
+  await openFilters();
   await page.evaluate(()=>window.__dialogReview.holdDetails=true);
 }
 async function pending(button=trigger()){
@@ -97,6 +101,18 @@ try{
     await reload();await pending();await release(true);await loading().waitFor({state:'hidden'});
     assert.match(await page.getByRole('dialog').innerText(),/Falha fictícia tardia/);await close();await available();await focused(trigger());
   });
+  await run('detail-keeps-arrows-without-sidebar-and-starts-collapsed',async()=>{
+    await reload();await pending();await release();await loading().waitFor({state:'hidden'});
+    const dialog=page.getByRole('dialog');
+    await dialog.getByRole('navigation',{name:'Navegação sequencial do detalhe'}).waitFor();
+    assert.equal(await dialog.getByRole('navigation',{name:'Navegação do detalhe da emenda'}).count(),0);
+    assert.equal(await dialog.getByRole('button',{name:'Item anterior'}).count(),1);
+    assert.equal(await dialog.getByRole('button',{name:'Próximo item'}).count(),1);
+    const essential=dialog.locator('details').filter({has:page.getByText('Dados essenciais da emenda',{exact:true})});
+    assert.equal(await essential.getAttribute('open'),null);
+    assert.equal(await dialog.locator('details[open]').count(),0);
+    await close();
+  });
   await run('native-input-and-trigger-disabled-with-ARIA',async()=>{
     await reload();await pending();
     for(const label of ['Programa','Ação','Município / localidade','Ministério / órgão']){
@@ -119,6 +135,7 @@ try{
   await run('tenant-discarded-trigger-cannot-regain-focus-or-data',async()=>{
     await reload();await pending();await trigger().evaluate(element=>window.__discardedTrigger=element);
     await page.evaluate(()=>window.__dialogTenant('tenant-fixture-b'));await trigger().waitFor();await page.getByRole('dialog').waitFor({state:'hidden'});
+    await openFilters();
     await yearSelect().focus();await release();
     assert.equal(await page.evaluate(()=>window.__discardedTrigger.isConnected),false);
     assert.equal(await yearSelect().evaluate(element=>document.activeElement===element),true);
