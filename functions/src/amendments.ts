@@ -72,7 +72,8 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   }
   for(const source of ['transferegov','transparencia','parcerias'])if(!sourceStatuses[source])sourceStatuses[source]='never_checked';
   const pattern=new RegExp(`^${config.year}${config.authorCode}\\d{4}$`);
-  const merged=mergeAmendments(allRows.filter(row=>pattern.test(row.amendment)),config.year,config.authorCode);
+  const projectionCoverage=Object.entries(sourceStatuses).map(([source,status])=>({source,status,successAt:freshnessBySource[source]||null}));
+  const merged=mergeAmendments(allRows.filter(row=>pattern.test(row.amendment)),config.year,config.authorCode,projectionCoverage);
   const now=Timestamp.now(),existing=await scope.collection('amendments').get();
   const previous=new Map(existing.docs.map(doc=>[doc.id,doc.data()]));
   const changed=new Set<string>();

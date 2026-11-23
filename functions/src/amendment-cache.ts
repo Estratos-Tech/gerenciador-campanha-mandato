@@ -1,7 +1,8 @@
 import {sourceIsPartial} from './amendment-public-policy';
 import {createHash} from 'node:crypto';
 
-export const AMENDMENT_CACHE_SCHEMA_VERSION=1;
+// v2 adds the auditable per-amendment financial projection to materialized rows.
+export const AMENDMENT_CACHE_SCHEMA_VERSION=2;
 export const AMENDMENT_LIST_TTL_MS=15*60_000;
 export const AMENDMENT_SOURCE_TTL_MS=60*60_000;
 export const AMENDMENT_DOCUMENT_TTL_MS=5*60_000;

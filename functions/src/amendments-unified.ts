@@ -10,14 +10,15 @@ import { AmendmentRow, MonitorConfig, SectorSource, json, money, formatMoney, po
 import { loaAuthors, budgetYears } from './budget-catalog';
 import {reconcileAmendment, ReconciliationConflict} from './amendment-reconciliation';
 import {canonicalizeFinancialFacts} from './amendment-financial-facts';
+import {projectAmendmentFinancials,AmendmentFinancialProjection,FinancialSourceCoverage} from './amendment-financial-projection';
 import {buildDossier,buildRoute} from './amendment-dossier';
 import {parceriasForAmendment} from './amendments-parcerias';
 import {obrasgovForFacts} from './amendments-obrasgov';
 import {sectorForAmendment} from './amendments-sector';
 export type Evidence = AmendmentRow & { paid?:number|null; remainsPaid?:number|null; committed?:number|null; settled?:number|null };
 export type EssentialFields={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];liquidations:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
-export type Unified = Partial<PaymentDates> & {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;essential:EssentialFields;conflicts:ReconciliationConflict[]};
-export function mergeAmendments(rows:Evidence[],year:number,clientAuthorCode=''):Unified[]{
+export type Unified = Partial<PaymentDates> & {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;financial:AmendmentFinancialProjection;essential:EssentialFields;conflicts:ReconciliationConflict[]};
+export function mergeAmendments(rows:Evidence[],year:number,clientAuthorCode='',sourceCoverage:readonly FinancialSourceCoverage[]=[]):Unified[]{
  const map=new Map<string,Evidence[]>();
  for(const row of rows){
   // Only a complete official code in the requested year can establish a cross-source link.
@@ -27,9 +28,10 @@ export function mergeAmendments(rows:Evidence[],year:number,clientAuthorCode='')
  return [...map].map(([id,records])=>{
   const totals=records.filter(r=>r.source==='transparencia'&&r.paid!==undefined);
   const unique=(field:'paid'|'committed'|'settled')=>totals.length===1&&typeof totals[0][field]==='number'?totals[0][field]!:null;
-  const paid=unique('paid'),restos=totals.some(r=>(r.remainsPaid||0)>0);
+  const financial=projectAmendmentFinancials(records[0].amendment,records,sourceCoverage);
+  const paid=financial.metrics.paid.amount,committed=financial.metrics.committed.amount,restos=(financial.metrics.remainsPaid.amount||0)>0;
   const reconciliation=reconcileAmendment(records,year,records[0].amendment,clientAuthorCode);
-  return {id,amendment:records[0].amendment,rows:records,paid,committed:unique('committed'),settled:unique('settled'),paymentStatus:totals.some(r=>(r.paid||0)>0)||restos?'Pagamento registrado':paid===0&&totals.every(r=>r.remainsPaid===0)?'Sem pagamento registrado na fonte':'Pagamento não informado',...reconciliation};
+  return {id,amendment:records[0].amendment,rows:records,paid,committed,settled:unique('settled'),financial,paymentStatus:paid!==null&&paid>0||restos?'Pagamento registrado':paid===0?'Sem pagamento registrado na fonte':'Pagamento não informado',...reconciliation};
  }).sort((a,b)=>a.id.localeCompare(b.id));
 }
 const publicCache=new Map<number,{until:number;plans:any[]}>();
@@ -100,7 +102,7 @@ export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,only
   siop:async()=>{if(all)throw new Error('O SIOP exige um autor autorizado; não oferece consulta geral neste acesso.');return siop(c);}
  };
  const sources=await Promise.all(Object.entries(adapters).map(async([source,load])=>{try{return {source,status:'ok',message:'Consulta concluída',rows:await load()};}catch(e){return {source,status:'pending',message:e instanceof Error?e.message:'Fonte indisponível.',rows:[] as Evidence[]};}}));
- const merged=mergeAmendments(sources.flatMap(s=>s.rows),c.year,c.authorCode);
+ const merged=mergeAmendments(sources.flatMap(s=>s.rows),c.year,c.authorCode,sources.map(({source,status,message})=>({source,status,message})));
  if(!all&&merged.some(r=>r.paymentStatus!=='Pagamento registrado'&&r.rows.some(x=>x.source==='siop'))){
   try{
    const history=await reallocationHistory(c);
@@ -162,8 +164,9 @@ export async function unifiedDetails(c:MonitorConfig,code:string){
  const financialFacts=canonicalizeFinancialFacts(rows);
  const coverage=sources.map(({rows:_,...s})=>s);
  const portal=rows.filter(r=>r.source==='transparencia'&&r.paid!==undefined);
- const summary={committed:portal.length===1?portal[0].committed??null:null,settled:portal.length===1?portal[0].settled??null:null,paid:portal.length===1?portal[0].paid??null:null};
- return {rows,financialFacts,sources:coverage,dossier:buildDossier(rows,coverage,summary,financialFacts)};
+ const financial=projectAmendmentFinancials(code,rows,coverage);
+ const summary={committed:financial.metrics.committed.amount,settled:portal.length===1?portal[0].settled??null:null,paid:financial.metrics.paid.amount};
+ return {rows,financial,financialFacts,sources:coverage,dossier:buildDossier(rows,coverage,summary,financialFacts)};
  });
  if(captured.error)throw captured.error;
  return {...captured.result!,rawPayloads:captured.payloads};
