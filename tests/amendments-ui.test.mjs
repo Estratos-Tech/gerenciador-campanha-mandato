@@ -211,17 +211,15 @@ test('ficha coletiva reúne nome e localidade somente por CNPJ idêntico na mesm
   assert.equal(collectiveBeneficiaryProfile([transferegov],'FUNDO MUNICIPAL DE SAÚDE').records.length,0);
 });
 
-test('navegação lateral reúne emendas, documentos e beneficiários com item ativo',()=>{
+test('detalhes mantêm navegação sequencial sem menu lateral',()=>{
   const groups=[
     {title:'Emendas',items:[{target:{kind:'amendment',key:row.amendment},label:row.amendment}]},
     {title:'Documentos',items:[{target:{kind:'document',key:'doc-1'},label:'2026NE000001',description:'Empenho'}]},
     {title:'Beneficiários',items:[{target:{kind:'beneficiary',key:'12345678000190'},label:'12.345.678/0001-90'}]},
   ];
   const html=renderToStaticMarkup(React.createElement(AmendmentDetailNavigation,{groups,active:{kind:'document',key:'doc-1'},onSelect:()=>{}}));
-  assert.match(html,/Navegar por emendas, documentos e beneficiários/);
-  assert.match(html,/aria-label="Navegação do detalhe da emenda"/);
-  assert.match(html,/aria-current="page"[^>]*>.*2026NE000001/);
-  assert.match(html,/12\.345\.678\/0001-90/);
+  assert.match(html,/aria-label="Navegação sequencial do detalhe"/);
   assert.match(html,/aria-label="Item anterior"/);
   assert.match(html,/aria-label="Próximo item"/);
+  assert.doesNotMatch(html,/Navegar por emendas, documentos e beneficiários|Filtrar itens do detalhe|2026NE000001|12\.345\.678\/0001-90/);
 });
