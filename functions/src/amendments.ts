@@ -15,6 +15,7 @@ import { clientMandates, clientAuthor, assertClientAmendment, Identity } from '.
 import { legislativeEvidence } from './amendment-legislative';
 import { amendmentVotes } from './amendment-votes';
 import { createCipheriv, randomBytes, createHash, randomUUID } from 'node:crypto';
+import {gzipSync,gunzipSync} from 'node:zlib';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { onCall, HttpsError, CallableRequest } from 'firebase-functions/v2/https';
@@ -23,10 +24,10 @@ import { defineSecret } from 'firebase-functions/params';
 import { siopCredentials, siop, transferegov, transparencia, MonitorConfig, AmendmentRow, Source, normalize, captureSourcePayloads, CapturedPayload, sourcePayloadHashMatches, siopPayloadIncludesAmendment } from './amendments-core';
 import { addExplicitProgramMatches, containsTransferProgram, matchTransferPrograms, openProgramBaselineChanges, programsInPeriod, repairTransferProgramText, searchTransferPrograms, transferProgramDetails, transferPrograms } from './transfer-programs';
 import { canonicalizeFinancialFacts, CanonicalFinancialFact } from './amendment-financial-facts';
-import {classifySectorMonitorFailure,collectSectorMonitor,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
-import {FNS_CONNECTOR_VERSION,mergeFnsSnapshot} from './amendments-fns';
+import {classifySectorMonitorFailure,collectSectorMonitor,sectorForAmendment,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
+import {FNS_CONNECTOR_VERSION,mergeFnsSnapshot,withFnsCollection,type FnsResponseCheckpoint} from './amendments-fns';
 import {SectorSource} from './amendments-core';
-import {currentOperation,recordCacheObservation,recordIntegrationFailure,recordLineageStep, runObservedOperation} from './observability';
+import {currentOperation,recordCacheObservation,recordIntegrationDeferral,recordIntegrationFailure,recordLineageStep, runObservedOperation} from './observability';
 if (!getApps().length) initializeApp();
 const db=getFirestore(), master=defineSecret('BB_BANK_CONFIG_KEY');
 const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com', secrets: integrationSecretBindings([master]), timeoutSeconds:540, memory:'512MiB' as const};
@@ -62,19 +63,19 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   const current=snapshots.docs.map(doc=>doc.data()).filter(data=>data.scope===sourceScope&&data.year===config.year&&materializedSources.has(data.source));
   const sourceStatuses:Record<string,string>={};
   const freshnessBySource:Record<string,string>={};
-  const coverageBySource=new Map<string,{message:string;checkedAt:string|null;successAt:string|null;sourcePublishedAt:string|null;connectorRunId:string|null;operationId:string|null;retryAfterAt:string|null;failedTargets:unknown[]}>();
+  const coverageBySource=new Map<string,{message:string;checkedAt:string|null;successAt:string|null;sourcePublishedAt:string|null;connectorRunId:string|null;operationId:string|null;retryAfterAt:string|null;failedTargets:unknown[];deferredTargets:unknown[]}>();
   const allRows:AmendmentRow[]=[];
   for(const data of current){
     const source=String(data.source);sourceStatuses[source]=String(data.status||'unavailable');
     freshnessBySource[source]=data.successAt?.toDate?.().toISOString()||'';
-    coverageBySource.set(source,{message:String(data.message||''),checkedAt:data.checkedAt?.toDate?.().toISOString()||null,successAt:data.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:data.sourcePublishedAt?.toDate?.().toISOString?.()||data.sourcePublishedAt||null,connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt?.toDate?.().toISOString()||null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[]});
+    coverageBySource.set(source,{message:String(data.message||''),checkedAt:data.checkedAt?.toDate?.().toISOString()||null,successAt:data.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:data.sourcePublishedAt?.toDate?.().toISOString?.()||data.sourcePublishedAt||null,connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt?.toDate?.().toISOString()||null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[],deferredTargets:Array.isArray(data.deferredTargets)?data.deferredTargets:[]});
     const rows=Array.isArray(data.rows)?data.rows as AmendmentRow[]:[];
     allRows.push(...rows.map(row=>({...row,beneficiary:row.beneficiary||'',detail:row.detail||'',date:row.date||'',status:row.status||''})));
-    await scope.collection('sources').doc(source).set({normalizedRows:rows,checkedAt:data.checkedAt||null,successAt:data.successAt||null,status:sourceStatuses[source],contentHash:digest(rows),sourcePublishedAt:data.sourcePublishedAt||null,coverage:{message:data.message||'',targetCount:data.targetCount??null,succeededCount:data.succeededCount??null,failedCount:data.failedCount??null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[],connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt||null}});
+    await scope.collection('sources').doc(source).set({normalizedRows:rows,checkedAt:data.checkedAt||null,successAt:data.successAt||null,status:sourceStatuses[source],contentHash:digest(rows),sourcePublishedAt:data.sourcePublishedAt||null,coverage:{message:data.message||'',targetCount:data.targetCount??null,succeededCount:data.succeededCount??null,failedCount:data.failedCount??null,deferredCount:data.deferredCount??null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[],deferredTargets:Array.isArray(data.deferredTargets)?data.deferredTargets:[],connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt||null}});
   }
   for(const source of ['transferegov','transparencia','parcerias'])if(!sourceStatuses[source])sourceStatuses[source]='never_checked';
   const pattern=new RegExp(`^${config.year}${config.authorCode}\\d{4}$`);
-  const projectionCoverage=Object.entries(sourceStatuses).map(([source,status])=>({source,status,...(coverageBySource.get(source)||{message:'Fonte ainda não consultada para este exercício.',checkedAt:null,successAt:null,sourcePublishedAt:null,connectorRunId:null,operationId:null,retryAfterAt:null,failedTargets:[]})}));
+  const projectionCoverage=Object.entries(sourceStatuses).map(([source,status])=>({source,status,...(coverageBySource.get(source)||{message:'Fonte ainda não consultada para este exercício.',checkedAt:null,successAt:null,sourcePublishedAt:null,connectorRunId:null,operationId:null,retryAfterAt:null,failedTargets:[],deferredTargets:[]})}));
   const merged=mergeAmendments(allRows.filter(row=>pattern.test(row.amendment)),config.year,config.authorCode,projectionCoverage);
   const now=Timestamp.now(),existing=await scope.collection('amendments').get();
   const previous=new Map(existing.docs.map(doc=>[doc.id,doc.data()]));
@@ -120,7 +121,7 @@ async function readMaterializedAmendments(tenant:string,config:MonitorConfig,pag
   recordCacheObservation({cacheHit:true,cacheAgeMs:freshness.cacheAgeMs,staleServed:freshness.stale,refreshReason:freshness.cacheStatus,refreshKey:scope.id,sourceStatus:freshness.cacheStatus,recordsRead:documents.size,recordsWritten:0,durationMs:Date.now()-startedAt});
   return {...selected,programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>{
     const snapshot=sourceInfo.get(source),coverage=snapshot?.coverage||{};
-    return {source,status,checkedAt:snapshot?.checkedAt?.toDate?.().toISOString()||null,successAt:snapshot?.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:snapshot?.sourcePublishedAt||null,message:coverage.message||snapshot?.message||(status==='not_configured'?'Complemento não ativado; a consulta pública permanece disponível.':status==='not_connected'?'Fonte sem contrato de API de emendas confirmado.':status==='ok'?'Última coleta concluída.':source==='investsus-fns'&&status==='partial'?'Coleta pública com cobertura parcial; propostas anteriores podem estar preservadas.':'Último snapshot preservado; fonte não atualizada.'),failedTargets:Array.isArray(coverage.failedTargets)?coverage.failedTargets:[],connectorRunId:coverage.connectorRunId||null,operationId:coverage.operationId||null,retryAfterAt:coverage.retryAfterAt?.toDate?.().toISOString?.()||coverage.retryAfterAt||null};
+    return {source,status,checkedAt:snapshot?.checkedAt?.toDate?.().toISOString()||null,successAt:snapshot?.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:snapshot?.sourcePublishedAt||null,message:coverage.message||snapshot?.message||(status==='not_configured'?'Complemento não ativado; a consulta pública permanece disponível.':status==='not_connected'?'Fonte sem contrato de API de emendas confirmado.':status==='ok'?'Última coleta concluída.':source==='investsus-fns'&&status==='partial'?'Coleta pública com cobertura parcial; propostas anteriores podem estar preservadas.':'Último snapshot preservado; fonte não atualizada.'),failedTargets:Array.isArray(coverage.failedTargets)?coverage.failedTargets:[],deferredTargets:Array.isArray(coverage.deferredTargets)?coverage.deferredTargets:[],connectorRunId:coverage.connectorRunId||null,operationId:coverage.operationId||null,retryAfterAt:coverage.retryAfterAt?.toDate?.().toISOString?.()||coverage.retryAfterAt||null};
   }),conflictCount:conflicts.length,conflicts,...freshness,partial:freshness.partial||freshness.cacheStatus==='miss'};
 }
 function payloadSource(url:string){const parsed=new URL(url),host=parsed.hostname;return host==='dadosabertos-download.cgu.gov.br'?'transparencia':host==='www.gov.br'&&parsed.pathname.startsWith('/planejamento/')&&parsed.pathname.includes('impediment')?'impedimentos-publicos':(host.includes('investsus')||host==='consultafns.saude.gov.br')?'investsus-fns':host.includes('estruturasuas')||host.includes('mds.gov.br')?'estruturasuas':host.includes('simec')||host.includes('fnde.gov.br')?'simec-fnde':parsed.pathname.startsWith('/parcerias/')?'parcerias':host.includes('obrasgov')?'obrasgov':host.includes('transferegov')?'transferegov':host.includes('transparencia')?'transparencia':host.includes('siop')?'siop':host;}
@@ -135,6 +136,38 @@ async function persistRawPayloads(tenant:string,runId:string,payloads:readonly C
   });
   for(let start=0;start<writes.length;start+=8){const batch=db.batch();for(const w of writes.slice(start,start+8))batch.create(w.ref,w.data);await batch.commit();}
   return payloads.map((p,index)=>({connectorRunId:runId,payloadHash:p.payloadHash,source:payloadSource(p.url),url:p.url,rawId:`${runId}-${index}`}));
+}
+const FNS_REQUESTS_PER_SLICE=20,FNS_REQUESTS_PER_RUN=240,FNS_RUN_BUDGET_MS=300000,FNS_CHECKPOINT_TTL_MS=7*24*60*60*1000,FNS_CHECKPOINT_MAX_BYTES=700000;
+type FnsWork={ref:FirebaseFirestore.DocumentReference;code:string;cycleId:string;checkpoint:FnsResponseCheckpoint};
+async function fnsWork(tenant:string,scope:string,year:number,code:string,connectorRunId:string):Promise<FnsWork>{
+  const parent=root(tenant),ref=parent.collection('fnsWork').doc(digest([scope,year,code]));
+  const before=(await ref.get()).data();
+  const resumable=before?.scope===scope&&before?.year===year&&before?.code===code&&before?.connectorVersion===FNS_CONNECTOR_VERSION&&before?.status==='deferred'&&typeof before?.cycleId==='string';
+  const cycleId=resumable?before.cycleId:digest([connectorRunId,code]);
+  await ref.set({scope,year,code,source:'investsus-fns',connectorVersion:FNS_CONNECTOR_VERSION,cycleId,status:'collecting',attemptedAt:Timestamp.now(),expiresAt:Timestamp.fromMillis(Date.now()+FNS_CHECKPOINT_TTL_MS)},{merge:true}).catch(()=>recordIntegrationFailure({source:'investsus-fns',targetId:code,failureId:digest([connectorRunId,code,'work-state-start']),failureCode:'WORK_STATE_PERSISTENCE_FAILED',reason:'contract',connectorRunId}));
+  const responseRef=(url:string)=>parent.collection('fnsWorkResponses').doc(digest([scope,year,code,digest(url)]));
+  const observation=async(kind:'read'|'write')=>recordIntegrationFailure({source:'investsus-fns',targetId:code,failureId:digest([connectorRunId,code,`checkpoint-${kind}`]),failureCode:`CHECKPOINT_${kind.toUpperCase()}_FAILED`,reason:'contract',connectorRunId});
+  const checkpoint:FnsResponseCheckpoint={
+    read:async url=>{
+      try{
+        const data=(await responseRef(url).get()).data();
+        if(!data||data.cycleId!==cycleId||data.urlHash!==digest(url)||data.expiresAt?.toMillis?.()<=Date.now()||typeof data.compressedBody!=='string')return null;
+        const body=gunzipSync(Buffer.from(data.compressedBody,'base64')).toString('utf8');
+        return digest(body)===data.payloadHash?body:null;
+      }catch{await observation('read');return null;}
+    },
+    write:async(url,body)=>{
+      try{
+        const compressedBody=gzipSync(body).toString('base64');
+        if(Buffer.byteLength(compressedBody)>FNS_CHECKPOINT_MAX_BYTES)return;
+        await responseRef(url).set({scope,year,code,cycleId,urlHash:digest(url),payloadHash:digest(body),encoding:'gzip-base64-json-utf8',compressedBody,capturedAt:Timestamp.now(),expiresAt:Timestamp.fromMillis(Date.now()+FNS_CHECKPOINT_TTL_MS)});
+      }catch{await observation('write');}
+    },
+  };
+  return {ref,code,cycleId,checkpoint};
+}
+async function finishFnsWork(work:FnsWork,status:'complete'|'deferred'|'failed',connectorRunId:string){
+  await work.ref.set({cycleId:work.cycleId,status,connectorRunId,updatedAt:Timestamp.now(),expiresAt:Timestamp.fromMillis(Date.now()+FNS_CHECKPOINT_TTL_MS)},{merge:true}).catch(()=>recordIntegrationFailure({source:'investsus-fns',targetId:work.code,failureId:digest([connectorRunId,work.code,'work-state-finish']),failureCode:'WORK_STATE_PERSISTENCE_FAILED',reason:'contract',connectorRunId}));
 }
 async function persistFinancialFacts(tenant:string, facts:readonly CanonicalFinancialFact[],rawPayloads:readonly CapturedPayload[]=[] ) {
   const entries=facts.flatMap(fact=>[...new Set(fact.amendments.filter(code=>/^\d{12}$/.test(code)))].map(amendment=>({fact,amendment})));
@@ -443,28 +476,36 @@ export async function syncAmendments(tenant:string,requestedYear?:number) {
       const operationId=currentOperation()?.operationId||null;
       let rateLimitRetryAfter:number|undefined;
       let sourceLock:FirebaseFirestore.DocumentReference|null=null;
+      let fnsWorks=new Map<string,FnsWork>();
       try{
         sourceLock=await acquireSourceRefreshLock(r,config.year,config.authorCode,source,run,String(raw.version||''));
         if(!sourceLock)throw new Error('Atualização da fonte em andamento; snapshot anterior preservado.');
         const cached=(await ref.get()).data();
-        const cooldown=cached?.failedCount||cached?.status==='error'||cached?.status==='not_linked'?300000:AMENDMENT_SOURCE_TTL_MS;
+        const cooldown=cached?.failedCount||cached?.deferredCount||cached?.status==='error'||cached?.status==='not_linked'?300000:AMENDMENT_SOURCE_TTL_MS;
         // A partial write can preserve Retry-After before migrating connectorVersion.
         if(cached?.scope===scope&&cached?.retryAfterAt?.toMillis?.()>Date.now())continue;
         if(cached?.scope===scope&&cached?.connectorVersion===FNS_CONNECTOR_VERSION&&cached?.checkedAt?.toMillis?.()>Date.now()-cooldown)continue;
-        const captured=await captureSourcePayloads(()=>collectSectorMonitor(source,targets,config));
+        fnsWorks=new Map(await Promise.all(targets.map(async target=>[target.code,await fnsWork(tenant,scope,config.year,target.code,connectorRunId)] as const)));
+        const globalDeadline=Date.now()+FNS_RUN_BUDGET_MS,requestBudget={remaining:FNS_REQUESTS_PER_RUN,take(){if(this.remaining<=0)return false;this.remaining--;return true;}};
+        const loader:typeof sectorForAmendment=(requestedSource,code,monitorConfig,rows)=>withFnsCollection(()=>sectorForAmendment(requestedSource,code,monitorConfig,rows),{maxRequests:FNS_REQUESTS_PER_SLICE,deadlineAt:Math.min(globalDeadline,Date.now()+90000),checkpoint:fnsWorks.get(code)?.checkpoint,requestBudget});
+        const captured=await captureSourcePayloads(()=>collectSectorMonitor(source,targets,config,loader));
         rateLimitRetryAfter=captured.result?.retryAfterAt;
         capturedPayloads.push(...captured.payloads);
         await persistRawPayloads(tenant,connectorRunId,captured.payloads);
         if(captured.error){
+          await Promise.all([...fnsWorks.values()].map(work=>finishFnsWork(work,'failed',connectorRunId)));
           try{await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status:'error',createdAt:Timestamp.now()});}
           catch{await recordIntegrationFailure({source,targetId:String(config.year),failureId:digest([connectorRunId,'connector-run-persistence']),failureCode:'CONNECTOR_RUN_PERSISTENCE_FAILED',reason:'contract',connectorRunId});}
           throw captured.error;
         }
         const result=captured.result!,failureReasons=new Set(result.failures.map(item=>item.reason));
-        const status=result.failures.length===0?(result.coveragePartial?'partial':'ok'):result.succeededCodes.length?'partial':failureReasons.size===1&&failureReasons.has('not_linked')?'not_linked':'error';
-        try{await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status,targets:targets.length,succeeded:result.succeededCodes.length,failed:result.failures.length,failures:result.failures,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,createdAt:Timestamp.now()});}
+        const deferredTargets=result.failures.filter(item=>item.reason==='deferred'),failedTargets=result.failures.filter(item=>item.reason!=='deferred'),onlyDeferred=deferredTargets.length===result.failures.length&&deferredTargets.length>0;
+        const status=result.failures.length===0?(result.coveragePartial?'partial':'ok'):result.succeededCodes.length||onlyDeferred?'partial':failureReasons.size===1&&failureReasons.has('not_linked')?'not_linked':'error';
+        await Promise.all(targets.map(target=>finishFnsWork(fnsWorks.get(target.code)!,result.succeededCodes.includes(target.code)?'complete':deferredTargets.some(item=>item.code===target.code)?'deferred':'failed',connectorRunId)));
+        try{await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status,targets:targets.length,succeeded:result.succeededCodes.length,failed:failedTargets.length,deferred:deferredTargets.length,failures:failedTargets,deferrals:deferredTargets,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,createdAt:Timestamp.now()});}
         catch{await recordIntegrationFailure({source,targetId:String(config.year),failureId:digest([connectorRunId,'connector-run-persistence']),failureCode:'CONNECTOR_RUN_PERSISTENCE_FAILED',reason:'contract',connectorRunId,retryAfterAt:result.retryAfterAt});}
-        for(const failure of result.failures)await recordIntegrationFailure({source,targetId:failure.code,failureId:failure.failureId,failureCode:failure.failureCode,reason:failure.reason,connectorRunId,retryAfterAt:result.retryAfterAt});
+        for(const failure of failedTargets)await recordIntegrationFailure({source,targetId:failure.code,failureId:failure.failureId,failureCode:failure.failureCode,reason:failure.reason,connectorRunId,retryAfterAt:result.retryAfterAt});
+        for(const deferral of deferredTargets)await recordIntegrationDeferral({source,targetId:deferral.code,failureId:deferral.failureId,failureCode:deferral.failureCode,reason:deferral.reason,connectorRunId,retryAfterAt:result.retryAfterAt});
         await db.runTransaction(async tx=>{
           const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();
           if(current?.version!==raw.version||current?.run!==run)throw new Error('Configuração alterada durante a consulta. Execute novamente.');
@@ -476,9 +517,9 @@ export async function syncAmendments(tenant:string,requestedYear?:number) {
           if(result.coveragePartial)changed.splice(0);
           if(changed.length>400)throw new Error('Mais de 400 alterações setoriais nesta consulta. Revisão necessária.');
           const effectiveRows=result.coveragePartial&&result.succeededCodes.length?mergeFnsSnapshot(beforeRows,result.rows,result.succeededCodes):status==='ok'?result.rows:status==='partial'?[...result.rows,...beforeRows.filter(row=>failed.has(row.amendment))]:beforeRows;
-          const message=result.coveragePartial&&result.failures.length===0?`${result.succeededCodes.length} emendas consultadas no portal público FNS; ${result.rows.length} propostas vinculadas. Cobertura limitada às propostas FAF do exercício e município; não confirma ausência de repasses nem pagamento.`:status==='ok'?`${result.succeededCodes.length} emendas setoriais consultadas; ${result.rows.length} registros publicados.`:status==='partial'?`${result.succeededCodes.length} emendas atualizadas; ${result.failures.length} não puderam ser atualizadas e mantêm o snapshot anterior.`:status==='not_linked'?'A fonte não pôde ser consultada porque o vínculo oficial necessário ainda não foi publicado.':`Nenhuma das ${targets.length} emendas pôde ser atualizada no FNS (${[...failureReasons].map(reason=>reason==='unavailable'?'portal indisponível ou limite de tempo':reason==='unauthorized'?'acesso público recusado':reason==='not_linked'?'vínculo oficial insuficiente':'contrato ou limite da coleta').join('; ')}); snapshot anterior preservado.`;
+          const message=result.coveragePartial&&result.failures.length===0?`${result.succeededCodes.length} emendas consultadas no portal público FNS; ${result.rows.length} propostas vinculadas. Cobertura limitada às propostas FAF do exercício e município; não confirma ausência de repasses nem pagamento.`:onlyDeferred?`${deferredTargets.length} emendas tiveram a coleta adiada pelo orçamento interno e continuarão na próxima execução; snapshot anterior preservado.`:status==='ok'?`${result.succeededCodes.length} emendas setoriais consultadas; ${result.rows.length} registros publicados.`:status==='partial'?`${result.succeededCodes.length} emendas atualizadas; ${failedTargets.length} falharam e ${deferredTargets.length} ficaram pendentes; snapshot anterior preservado para as demais.`:status==='not_linked'?'A fonte não pôde ser consultada porque o vínculo oficial necessário ainda não foi publicado.':`Nenhuma das ${targets.length} emendas pôde ser atualizada no FNS (${[...failureReasons].map(reason=>reason==='unavailable'?'portal indisponível ou limite de tempo':reason==='unauthorized'?'acesso público recusado':reason==='not_linked'?'vínculo oficial insuficiente':reason==='deferred'?'continuação pendente por orçamento interno':'contrato da coleta').join('; ')}); snapshot anterior preservado.`;
           if(beforeRows.some(row=>row.id.startsWith('recurso-'))&&before?.connectorVersion!==FNS_CONNECTOR_VERSION)tx.set(ref.collection('legacySnapshots').doc('investsus-token-v1'),{...before,preservedAt:now,replacedBy:FNS_CONNECTOR_VERSION});
-          tx.set(ref,{scope,source,year:config.year,rows:effectiveRows,status,message:result.retryAfterAt?`${message} Limite HTTP 429: novas consultas após ${new Date(result.retryAfterAt).toISOString()}.`:message,baselineCodes,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,connectorVersion:FNS_CONNECTOR_VERSION,connectorRunId,operationId,targetCount:targets.length,succeededCount:result.succeededCodes.length,failedCount:result.failures.length,failedTargets:result.failures,checkedAt:now,...((status==='ok'||result.failures.length===0)?{successAt:now}:{...(before?.successAt?{successAt:before.successAt}:{})})});
+          tx.set(ref,{scope,source,year:config.year,rows:effectiveRows,status,message:result.retryAfterAt?`${message} Limite HTTP 429: novas consultas após ${new Date(result.retryAfterAt).toISOString()}.`:message,baselineCodes,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,connectorVersion:FNS_CONNECTOR_VERSION,connectorRunId,operationId,targetCount:targets.length,succeededCount:result.succeededCodes.length,failedCount:failedTargets.length,deferredCount:deferredTargets.length,failedTargets,deferredTargets,checkedAt:now,...((status==='ok'||result.failures.length===0)?{successAt:now}:{...(before?.successAt?{successAt:before.successAt}:{})})});
           for(const row of changed){
             const eventId=digest([scope,source,row.id,row.status,row.date,row.amount]);
             tx.set(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:'Atualização setorial da emenda',note:'Registro operacional da fonte setorial. Não confirma pagamento nem crédito em conta.'});
@@ -488,12 +529,15 @@ export async function syncAmendments(tenant:string,requestedYear?:number) {
         await recordLineageStep({name:'amendments.sector.persisted',sourceSystems:[source,'siop'],transformation:'resolve-route-and-normalize-sector-source',transformationVersion:'v1',outputRefs:[ref.path],recordsRead:targets.length,recordsWritten:result.rows.length,status:status==='error'?'error':'ok',warnings:result.failures.length});
       }catch(e){
         const failure=classifySectorMonitorFailure(source,`${config.year}:all`,e);
+        await Promise.all([...fnsWorks.values()].map(work=>finishFnsWork(work,failure.reason==='deferred'?'deferred':'failed',connectorRunId)));
         await db.runTransaction(async tx=>{
           const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();if(current?.version!==raw.version)return;
-          tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,status:'error',message:failure.message,connectorRunId,operationId,failedCount:1,failedTargets:[failure],retryAfterAt:rateLimitRetryAfter?Timestamp.fromMillis(rateLimitRetryAfter):before?.retryAfterAt||null,checkedAt:Timestamp.now()});
+          const deferred=failure.reason==='deferred';
+          tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,status:deferred?'partial':'error',message:failure.message,connectorRunId,operationId,failedCount:deferred?0:1,deferredCount:deferred?1:0,failedTargets:deferred?[]:[failure],deferredTargets:deferred?[failure]:[],retryAfterAt:rateLimitRetryAfter?Timestamp.fromMillis(rateLimitRetryAfter):before?.retryAfterAt||null,checkedAt:Timestamp.now()});
         });
-        await r.collection('connectorRuns').doc(connectorRunId).set({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,status:'error',failed:1,failures:[failure],retryAfterAt:rateLimitRetryAfter?Timestamp.fromMillis(rateLimitRetryAfter):null,createdAt:Timestamp.now()},{merge:true}).catch(()=>{});
-        await recordIntegrationFailure({source,targetId:failure.code,failureId:failure.failureId,failureCode:failure.failureCode,reason:failure.reason,connectorRunId,retryAfterAt:rateLimitRetryAfter});
+        await r.collection('connectorRuns').doc(connectorRunId).set({connectorRunId,connector_run_id:connectorRunId,operationId,source,year:config.year,amendment:null,status:failure.reason==='deferred'?'partial':'error',failed:failure.reason==='deferred'?0:1,deferred:failure.reason==='deferred'?1:0,failures:failure.reason==='deferred'?[]:[failure],deferrals:failure.reason==='deferred'?[failure]:[],retryAfterAt:rateLimitRetryAfter?Timestamp.fromMillis(rateLimitRetryAfter):null,createdAt:Timestamp.now()},{merge:true}).catch(()=>{});
+        if(failure.reason==='deferred')await recordIntegrationDeferral({source,targetId:failure.code,failureId:failure.failureId,failureCode:failure.failureCode,reason:failure.reason,connectorRunId,retryAfterAt:rateLimitRetryAfter});
+        else await recordIntegrationFailure({source,targetId:failure.code,failureId:failure.failureId,failureCode:failure.failureCode,reason:failure.reason,connectorRunId,retryAfterAt:rateLimitRetryAfter});
         await recordLineageStep({name:'amendments.sector.failed',sourceSystems:[source,'siop'],transformation:'resolve-route-and-normalize-sector-source',transformationVersion:'v1',outputRefs:[ref.path],status:'error',warnings:1});
       }finally{if(sourceLock)await releaseSourceRefreshLock(sourceLock,run);}
     }

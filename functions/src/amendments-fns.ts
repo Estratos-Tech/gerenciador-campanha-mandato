@@ -9,10 +9,21 @@ import {observedFetch} from './observability';
 export const FNS_PORTAL='https://consultafns.saude.gov.br';
 export const FNS_CONNECTOR_VERSION='fns-public-proposals-v1';
 type RecordValue=Record<string,any>;
-type Collection={responses:Map<string,RecordValue>;requests:number;bytes:number;deadline:number;rateLimitedUntil?:number};
+export type FnsResponseCheckpoint={
+  read:(url:string)=>Promise<string|null>;
+  write:(url:string,body:string)=>Promise<void>;
+};
+export type FnsRequestBudget={take:()=>boolean};
+export type FnsCollectionOptions={
+  maxRequests?:number;
+  deadlineAt?:number;
+  checkpoint?:FnsResponseCheckpoint;
+  requestBudget?:FnsRequestBudget;
+};
+type Collection={responses:Map<string,RecordValue>;requests:number;maxRequests:number;bytes:number;deadline:number;checkpoint?:FnsResponseCheckpoint;requestBudget?:FnsRequestBudget;rateLimitedUntil?:number};
 const collection=new AsyncLocalStorage<Collection>();
-export function withFnsCollection<T>(task:()=>Promise<T>):Promise<T>{
-  return collection.getStore()?task():collection.run({responses:new Map(),requests:0,bytes:0,deadline:Date.now()+90000},task);
+export function withFnsCollection<T>(task:()=>Promise<T>,options:FnsCollectionOptions={}):Promise<T>{
+  return collection.getStore()?task():collection.run({responses:new Map(),requests:0,maxRequests:Math.max(1,Math.floor(options.maxRequests??80)),bytes:0,deadline:options.deadlineAt??Date.now()+90000,checkpoint:options.checkpoint,requestBudget:options.requestBudget},task);
 }
 const digits=(value:unknown)=>String(value??'').replace(/\D/g,'');
 const object=(value:any):value is RecordValue=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
@@ -30,6 +41,7 @@ function assertNotRateLimited(state:Collection){
   // A 429 stops this collection even if a short Retry-After expires while it runs.
   if(state.rateLimitedUntil||rateLimitedUntil>Date.now())throw rateLimitError(Math.max(state.rateLimitedUntil||0,rateLimitedUntil));
 }
+function deferredError(){return new Error('Coleta FNS adiada ao atingir o orçamento interno de requisições; continuará em uma próxima execução.');}
 function retryAfterUntil(value:string|null,now:number){
   const text=value?.trim()||'';
   const parsed=/^\d+$/.test(text)?now+Number(text)*1000:Date.parse(text);
@@ -41,7 +53,14 @@ async function read(path:string,params:Record<string,string>):Promise<RecordValu
   const url=`${FNS_PORTAL}/recursos/${path}?${new URLSearchParams(params)}`;
   const cached=state.responses.get(url);if(cached)return cached;
   assertNotRateLimited(state);
-  if(++state.requests>80||Date.now()>=state.deadline)throw new Error('Limite da coleta pública FNS atingido; consulta incompleta, snapshot anterior preservado.');
+  const checkpoint=await state.checkpoint?.read(url);
+  if(checkpoint!==undefined&&checkpoint!==null){
+    const parsed=parseBody(checkpoint),length=Buffer.byteLength(checkpoint);
+    state.bytes+=length;if(state.bytes>8000000)throw new Error('Evidência pública FNS excedeu 8 MB nesta coleta.');
+    state.responses.set(url,parsed);return parsed;
+  }
+  if(state.requests>=state.maxRequests||Date.now()>=state.deadline||state.requestBudget&&!state.requestBudget.take())throw deferredError();
+  state.requests++;
   const now=Date.now(),slot=Math.max(now,nextRequestAt);nextRequestAt=slot+250;
   if(slot>now)await new Promise(resolve=>setTimeout(resolve,slot-now));
   assertNotRateLimited(state);
@@ -66,11 +85,16 @@ async function read(path:string,params:Record<string,string>):Promise<RecordValu
   state.bytes+=length;
   if(state.bytes>8000000)throw new Error('Evidência pública FNS excedeu 8 MB nesta coleta.');
   const body=Buffer.concat(chunks).toString('utf8');
-  let data:any;try{data=JSON.parse(body);}catch{throw new Error('Portal público FNS não retornou JSON válido.');}
+  const result=parseBody(body);
   // Also retain valid JSON error envelopes, without logging the body.
   capturePublicSourcePayload(url,body);
+  await state.checkpoint?.write(url,body);
+  state.responses.set(url,result);return result;
+}
+function parseBody(body:string):RecordValue{
+  let data:any;try{data=JSON.parse(body);}catch{throw new Error('Portal público FNS não retornou JSON válido.');}
   if(!object(data)||!object(data.resultado)||data.erros?.length||data.mensagens?.some((m:any)=>m?.tipo==='ERRO'))throw new Error('Contrato do portal público FNS inválido ou consulta recusada.');
-  state.responses.set(url,data.resultado);return data.resultado;
+  return data.resultado;
 }
 async function pages(path:string,params:Record<string,string>,entities=false):Promise<RecordValue[]>{
   const rows:RecordValue[]=[];let expectedTotal:number|undefined;const signatures=new Set<string>();

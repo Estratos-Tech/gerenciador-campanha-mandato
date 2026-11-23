@@ -1,5 +1,5 @@
 import {verifiedBudgetRows} from './amendment-public-policy';
-import {fnsForAmendment,withFnsCollection,fnsRetryAfterAt} from './amendments-fns';
+import {fnsForAmendment,fnsRetryAfterAt,withFnsCollection} from './amendments-fns';
 import {createHash} from 'node:crypto';
 import {AmendmentRow,MonitorConfig,SectorAccess,SectorSource,changes,json,money} from './amendments-core';
 
@@ -21,7 +21,7 @@ function exactCode(value:unknown,year:number){const raw=digits(value);return raw
 function codeField(record:Record<string,any>){const value=field(record,'numeroEmenda','codigoEmenda','nrEmenda','nr_emenda','numero_emenda','emenda');return value&&typeof value==='object'?field(value,'codigo','numero','numeroEmenda','coEmenda','nuEmenda'):value;}
 
 export type SectorMonitorTarget={code:string;siopRows:AmendmentRow[]};
-export type SectorMonitorFailure={code:string;reason:'not_linked'|'unauthorized'|'unavailable'|'contract';failureCode:string;message:string;failureId:string};
+export type SectorMonitorFailure={code:string;reason:'not_linked'|'unauthorized'|'unavailable'|'contract'|'deferred';failureCode:string;message:string;failureId:string};
 export type SectorMonitorResult={rows:AmendmentRow[];succeededCodes:string[];failures:SectorMonitorFailure[];coveragePartial?:boolean;retryAfterAt?:number};
 
 export function sectorMonitorDelta(previousRows:readonly AmendmentRow[],previousBaselineCodes:readonly string[],currentRows:readonly AmendmentRow[],succeededCodes:readonly string[]){
@@ -52,7 +52,8 @@ export function classifySectorMonitorFailure(source:SectorSource,code:string,err
   let message='';try{const candidate=error&&typeof error==='object'&&'message' in error?(error as {message?:unknown}).message:undefined;if(typeof candidate==='string')message=candidate;}catch{/* O diagnóstico seguro permanece não classificado. */}
   const http=/HTTP (\d{3})/i.exec(message)?.[1];
   let reason:SectorMonitorFailure['reason']='contract',failureCode='UNCLASSIFIED_FAILURE',safeMessage='A coleta falhou sem uma causa técnica classificada.';
-  if(/CNPJ de beneficiário|vínculo seguro|não publicou/i.test(message)){reason='not_linked';failureCode='OFFICIAL_LINK_NOT_PUBLISHED';safeMessage='O vínculo oficial necessário para consultar a proposta não foi publicado.';}
+  if(/adiada.*orçamento interno|orçamento interno de requisições|Limite da coleta pública FNS atingido/i.test(message)){reason='deferred';failureCode='COLLECTION_BUDGET_DEFERRED';safeMessage='A consulta foi adiada pelo orçamento interno e continuará em uma próxima execução.';}
+  else if(/CNPJ de beneficiário|vínculo seguro|não publicou/i.test(message)){reason='not_linked';failureCode='OFFICIAL_LINK_NOT_PUBLISHED';safeMessage='O vínculo oficial necessário para consultar a proposta não foi publicado.';}
   else if(http==='429'){reason='unavailable';failureCode='HTTP_429_RATE_LIMITED';safeMessage='O portal limitou temporariamente as consultas com HTTP 429.';}
   else if(http==='401'||http==='403'){reason='unauthorized';failureCode=`HTTP_${http}_ACCESS_REFUSED`;safeMessage=`O portal recusou a consulta com HTTP ${http}.`;}
   else if(http){reason=http.startsWith('5')?'unavailable':'contract';failureCode=`HTTP_${http}`;safeMessage=`O portal respondeu HTTP ${http}.`;}
@@ -67,7 +68,6 @@ export function classifySectorMonitorFailure(source:SectorSource,code:string,err
 }
 
 export async function collectSectorMonitor(source:SectorSource,targets:readonly SectorMonitorTarget[],config:MonitorConfig,loader:typeof sectorForAmendment=sectorForAmendment):Promise<SectorMonitorResult>{
-  return withFnsCollection(async()=>{
   if(targets.length>200)throw new Error('Mais de 200 emendas com rota setorial; restrinja o período antes da consulta automática.');
   const rows:AmendmentRow[]=[],succeededCodes:string[]=[],failures:SectorMonitorFailure[]=[];
   for(let start=0;start<targets.length;start+=(source==='investsus-fns'?1:4)){
@@ -86,7 +86,6 @@ export async function collectSectorMonitor(source:SectorSource,targets:readonly 
   const unique=new Map(rows.map(row=>[`${row.source}:${row.id}`,row]));
   const retryAfterAt=source==='investsus-fns'?fnsRetryAfterAt():null;
   return {rows:[...unique.values()],succeededCodes,failures,...(source==='investsus-fns'?{coveragePartial:true}:{}),...(retryAfterAt?{retryAfterAt}:{})};
-  });
 }
 
 export function validateSectorAccess(source:SectorSource,input:unknown,old?:Partial<SectorAccess>):SectorAccess {

@@ -97,6 +97,8 @@ test('diagnóstico setorial é específico e nunca persiste texto livre sensíve
   const unknown=classifySectorMonitorFailure('investsus-fns','202643600007',new Error('token=segredo inesperado'));
   assert.equal(unknown.failureCode,'UNCLASSIFIED_FAILURE');
   assert.doesNotMatch(JSON.stringify(unknown),/segredo/);
+  const deferred=classifySectorMonitorFailure('investsus-fns','202643600008',new Error('Coleta FNS adiada ao atingir o orçamento interno de requisições; continuará em uma próxima execução.'));
+  assert.equal(deferred.reason,'deferred');assert.equal(deferred.failureCode,'COLLECTION_BUDGET_DEFERRED');assert.match(deferred.message,/continuará/);
 });
 
 test('baseline setorial é independente por emenda mesmo quando outra consulta falha',()=>{
