@@ -26,6 +26,7 @@
 .amendment-financial-indicator>strong{font-size:1.05rem;line-height:1.35}
 .amendment-financial-indicator details{margin-top:6px;font-size:.8rem}
 .amendment-financial-indicator summary,.amendment-financial-paid-detail summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.amendment-financial-method>summary{color:var(--primary);list-style:none}.amendment-financial-method>summary::-webkit-details-marker{display:none}.amendment-financial-method>div{display:grid;gap:6px;margin-top:8px;border-top:1px dashed var(--border);padding-top:8px;line-height:1.4}.amendment-financial-method p{margin:0}
 .amendment-financial-indicator--alert{border-color:var(--amendment-warning);background:color-mix(in srgb,var(--amendment-warning) 8%,var(--card))}
 .amendment-financial-alert{border-left:4px solid var(--amendment-warning);border-radius:8px;padding:10px 12px;background:color-mix(in srgb,var(--amendment-warning) 8%,var(--card));font-size:.875rem;font-weight:600}
 .amendment-financial-memory{display:grid;gap:8px;margin-top:8px}.amendment-financial-memory ul{display:grid;gap:6px;padding-left:18px;list-style:disc}

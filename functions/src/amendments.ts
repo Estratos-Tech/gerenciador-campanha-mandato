@@ -62,17 +62,19 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   const current=snapshots.docs.map(doc=>doc.data()).filter(data=>data.scope===sourceScope&&data.year===config.year&&materializedSources.has(data.source));
   const sourceStatuses:Record<string,string>={};
   const freshnessBySource:Record<string,string>={};
+  const coverageBySource=new Map<string,{message:string;checkedAt:string|null;successAt:string|null;sourcePublishedAt:string|null}>();
   const allRows:AmendmentRow[]=[];
   for(const data of current){
     const source=String(data.source);sourceStatuses[source]=String(data.status||'unavailable');
     freshnessBySource[source]=data.successAt?.toDate?.().toISOString()||'';
+    coverageBySource.set(source,{message:String(data.message||''),checkedAt:data.checkedAt?.toDate?.().toISOString()||null,successAt:data.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:data.sourcePublishedAt?.toDate?.().toISOString?.()||data.sourcePublishedAt||null});
     const rows=Array.isArray(data.rows)?data.rows as AmendmentRow[]:[];
     allRows.push(...rows.map(row=>({...row,beneficiary:row.beneficiary||'',detail:row.detail||'',date:row.date||'',status:row.status||''})));
     await scope.collection('sources').doc(source).set({normalizedRows:rows,checkedAt:data.checkedAt||null,successAt:data.successAt||null,status:sourceStatuses[source],contentHash:digest(rows),sourcePublishedAt:data.sourcePublishedAt||null,coverage:{message:data.message||'',targetCount:data.targetCount??null,succeededCount:data.succeededCount??null,failedCount:data.failedCount??null}});
   }
   for(const source of ['transferegov','transparencia','parcerias'])if(!sourceStatuses[source])sourceStatuses[source]='never_checked';
   const pattern=new RegExp(`^${config.year}${config.authorCode}\\d{4}$`);
-  const projectionCoverage=Object.entries(sourceStatuses).map(([source,status])=>({source,status,successAt:freshnessBySource[source]||null}));
+  const projectionCoverage=Object.entries(sourceStatuses).map(([source,status])=>({source,status,...(coverageBySource.get(source)||{message:'Fonte ainda não consultada para este exercício.',checkedAt:null,successAt:null,sourcePublishedAt:null})}));
   const merged=mergeAmendments(allRows.filter(row=>pattern.test(row.amendment)),config.year,config.authorCode,projectionCoverage);
   const now=Timestamp.now(),existing=await scope.collection('amendments').get();
   const previous=new Map(existing.docs.map(doc=>[doc.id,doc.data()]));
