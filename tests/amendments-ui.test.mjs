@@ -3,38 +3,61 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createServer} from 'vite';
+import react from '@vitejs/plugin-react';
+import {resolve} from 'node:path';
 
-const server=await createServer({configFile:'vite.firebase.config.ts',server:{middlewareMode:true}});
+const server=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},resolve:{alias:[{find:'@/lib/firebase',replacement:resolve('tests/fixtures/firebase-ui-test.ts')},{find:'@',replacement:process.cwd()}]},cacheDir:'.local/amendments-ui-test-cache',plugins:[react()],server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 after(()=>server.close());
-const {AmendmentResultCard,AmendmentLoadingStatus,commitmentNumberLabel}=await server.ssrLoadModule('/../app/amendments-view.tsx');
-const {AmendmentDossierView}=await server.ssrLoadModule('/../app/amendment-dossier-view.tsx');
-const {AmendmentDetailNavigation}=await server.ssrLoadModule('/../app/amendment-detail-navigation.tsx');
-const {AmendmentBreadcrumb,nextAmendmentTrail}=await server.ssrLoadModule('/../app/amendment-breadcrumb.tsx');
-const {parseSiopRecordId}=await server.ssrLoadModule('/../app/amendment-siop-record-tooltip.tsx');
-const {AmendmentDetailList}=await server.ssrLoadModule('/../app/amendment-detail-pagination.tsx');
-const {AmendmentClientCache}=await server.ssrLoadModule('/../app/amendment-client-cache.ts');
-const {formatOriginalPayload,siopRecordFromOriginalPayload}=await server.ssrLoadModule('/../app/amendment-raw-payloads.tsx');
-const {formatCnpj,formatCnpjInText}=await server.ssrLoadModule('/../lib/format-cnpj.ts');
-const {formatAmendmentMoney,formatAmendmentMoneyString,formatAmendmentMoneyText}=await server.ssrLoadModule('/../lib/format-amendment-money.ts');
-const {CollectiveCard,collectiveBeneficiaryProfile}=await server.ssrLoadModule('/../app/amendments-collective-view.tsx');
+const {AmendmentResultCard,AmendmentLoadingStatus,commitmentNumberLabel}=await server.ssrLoadModule('/app/amendments-view.tsx');
+const {AmendmentDossierView}=await server.ssrLoadModule('/app/amendment-dossier-view.tsx');
+const {AmendmentDetailNavigation}=await server.ssrLoadModule('/app/amendment-detail-navigation.tsx');
+const {AmendmentBreadcrumb,nextAmendmentTrail}=await server.ssrLoadModule('/app/amendment-breadcrumb.tsx');
+const {parseSiopRecordId}=await server.ssrLoadModule('/app/amendment-siop-record-tooltip.tsx');
+const {AmendmentDetailList}=await server.ssrLoadModule('/app/amendment-detail-pagination.tsx');
+const {AmendmentClientCache}=await server.ssrLoadModule('/app/amendment-client-cache.ts');
+const {formatOriginalPayload,siopRecordFromOriginalPayload}=await server.ssrLoadModule('/app/amendment-raw-payloads.tsx');
+const {formatCnpj,formatCnpjInText}=await server.ssrLoadModule('/lib/format-cnpj.ts');
+const {formatAmendmentMoney,formatAmendmentMoneyString,formatAmendmentMoneyText}=await server.ssrLoadModule('/lib/format-amendment-money.ts');
+const {CollectiveCard,collectiveBeneficiaryProfile}=await server.ssrLoadModule('/app/amendments-collective-view.tsx');
 
 const row={id:'202643600007',amendment:'202643600007',rows:[],paymentStatus:'Pagamento registrado',paid:100,committed:150,settled:120,lastPaymentDate:'2026-11-10',essential:{rp:'RP6',year:2026,amendment:'202643600007',budgetUnits:[],beneficiaries:['Cidade A','Cidade B'],commitments:[],liquidations:[],payments:[],totalPaid:100,clientAttributedPaid:100,clientAttributionStatus:'Autoria confirmada'},conflicts:[]};
+const financialMetric=(amount,formula='Regra auditável.')=>({amount,coverage:'confirmed',formula,included:[],excluded:[]});
 
-test('card responsivo tem uma ação, um valor e quantidade de beneficiários',()=>{
+test('card responsivo tem ação nativa, execução e referências sem afirmar identidades distintas',()=>{
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:false,onOpen:()=>{}}));
   assert.equal((html.match(/Ver detalhes/g)||[]).length,2); // rótulo acessível do card e botão visível
   assert.equal((html.match(/<button\b/g)||[]).length,1);
   assert.equal((html.match(/R\$\s*100,00/g)||[]).length,1);
-  assert.match(html,/2 beneficiários/);
+  assert.match(html,/2 referências publicadas/);
   assert.doesNotMatch(html,/UO:|Abrir detalhes|min-w-\[1100px\]/);
   assert.match(html,/10\/11\/2026/);
+  assert.match(html,/amendment-report-card/);
+  assert.match(html,/data-tone="ok"/);
+  assert.match(html,/Empenhado/);
+  assert.match(html,/Liquidado/);
 });
 
-test('card abre por Enter e Espaço sem depender de hover',()=>{
-  let opened=0,prevented=0;
-  const element=AmendmentResultCard({row,disabled:false,onOpen:()=>{opened++;}});
-  for(const key of ['Enter',' '])element.props.onKeyDown({key,preventDefault:()=>{prevented++;}});
-  assert.equal(opened,2);assert.equal(prevented,2);assert.equal(element.props.tabIndex,0);
+test('card exibe a consolidação financeira e alerta o excesso sem chamá-lo de disponibilidade',()=>{
+  const financial={amendment:'202643600006',paidIncludesRemains:true,reconciliationAlert:'As indicações publicadas excedem a dotação confirmada. O excesso é não reconciliado e não representa recurso disponível.',sourceCoverage:[],metrics:{budget:financialMetric(430000),indications:financialMetric(630000),proposals:financialMetric(430000),committed:financialMetric(430000),paidInYear:financialMetric(0),remainsPaid:financialMetric(0),paid:financialMetric(0),withoutCommitment:financialMetric(0),withoutIndication:financialMetric(0),excessIndication:financialMetric(200000)}};
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,amendment:'202643600006',financial},disabled:false,onOpen:()=>{}}));
+  for(const label of ['Dotação atual','Indicações publicadas','Propostas vigentes','Empenhado','Pago','Sem empenho','Sem indicação','Indicações acima da dotação'])assert.match(html,new RegExp(label));
+  assert.match(html,/R\$\s*630\.000,00/);assert.match(html,/R\$\s*200\.000,00/);
+  assert.match(html,/não representa recurso disponível/);
+});
+
+test('card sem empenho usa sinalização crítica sem depender do tema',()=>{
+  const pending={...row,paymentStatus:'Pagamento não informado',paid:0,committed:0,settled:0,lastPaymentDate:null};
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:pending,disabled:false,onOpen:()=>{}}));
+  assert.match(html,/data-tone="critical"/);
+  assert.match(html,/Motivo não informado pela fonte/);
+});
+
+test('detalhes usam botão nativo acessível, sem botão envolvendo controles aninhados',()=>{
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:false,onOpen:()=>{}}));
+  assert.match(html,/<button[^>]*type="button"[^>]*aria-label="Ver detalhes da emenda 202643600007"/);
+  assert.doesNotMatch(html,/<article[^>]*role="button"/);
+  const disabled=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,disabled:true,onOpen:()=>{}}));
+  assert.match(disabled,/<button[^>]*disabled/);
 });
 
 test('beneficiário único no card abre seu detalhe diretamente',()=>{

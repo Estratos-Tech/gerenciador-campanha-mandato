@@ -18,6 +18,7 @@ export type TransferProgram = {
   name: string;
   year: number;
   publicationDate: string;
+  ministryCode: string;
   ministry: string;
   executor: string;
   budgetAction: string;
@@ -81,6 +82,24 @@ export type TransferProgramDetails = {
   sourceUrl: string;
   apiDocumentationUrl: string;
 };
+
+type ProgramSnapshotAttempt={scope:string;source:string;year:number;uf:string;message:string;checkedAt:unknown};
+
+/** A failed v2 attempt never publishes its scope or discards the last readable baseline. */
+export function failedProgramSnapshot(before:Record<string,any>|undefined,attempt:ProgramSnapshotAttempt){
+  const valid=before&&typeof before.scope==='string'&&Array.isArray(before.rows);
+  const attempted={attemptedStatus:'error',attemptedMessage:attempt.message,attemptedAt:attempt.checkedAt,attemptedYear:attempt.year,attemptedUf:attempt.uf,attemptedScope:attempt.scope};
+  return valid
+    ? {...before,...attempted}
+    : {source:attempt.source,status:'error',message:attempt.message,checkedAt:attempt.checkedAt,...attempted};
+}
+
+/** Only a snapshot produced by the same connector scope can be compared for alerts. */
+export function previousProgramBaseline(before:Record<string,any>|undefined,target:{scope:string;year:number;uf:string}){
+  return before?.scope===target.scope&&before?.year===target.year&&before?.uf===target.uf&&Array.isArray(before.rows)
+    ? before.rows as TransferProgram[]
+    : null;
+}
 
 const base = 'https://api-publica.transferegov.gestao.gov.br/discricionarias';
 const sourceDocsUrl = `${base}/docs`;
@@ -219,6 +238,7 @@ export function normalizeTransferPrograms(rawRows: RawProgram[], today = saoPaul
           name: repairSourceText(raw.nome_programa, 500) || 'Programa sem nome informado',
           year: Number(raw.ano_programa) || Number(code.match(/\d{4}/)?.[0]) || 0,
           publicationDate: isoDate(raw.data_publicacao),
+          ministryCode: text(raw.cod_orgao_sup_programa, 20),
           ministry: repairSourceText(raw.desc_orgao_sup_programa, 200),
           executor: repairSourceText(raw.orgao_executor, 200),
           budgetAction: repairSourceText(raw.acao_orcamentaria, 120),
@@ -341,14 +361,14 @@ export function programChanges(previous: TransferProgram[] | null, current: Tran
 }
 
 export function openProgramBaseline(rows: TransferProgram[]) {
-  return rows.filter(row => row.status === 'open' || row.status === 'closing');
+  return rows.filter(row => row.status === 'open' || row.status === 'closing' || row.matches.some(match => match.kind === 'explicit'));
 }
 
 export function openProgramBaselineChanges(previous: TransferProgram[] | null, catalog: TransferProgram[]) {
   const baseline=openProgramBaseline(catalog);
   if(previous===null)return {baseline,changes:[] as TransferProgram[]};
   const previousIds=new Set(previous.map(row=>row.id));
-  const comparable=catalog.filter(row=>row.status==='open'||row.status==='closing'||previousIds.has(row.id));
+  const comparable=catalog.filter(row=>row.status==='open'||row.status==='closing'||row.matches.some(match=>match.kind==='explicit')||previousIds.has(row.id));
   return {baseline,changes:programChanges(previous,comparable)};
 }
 
@@ -415,30 +435,48 @@ function officialAmendmentNumber(value: unknown, year: number) {
   return /^\d{8}$/.test(digits)?`${year}${digits}`:digits;
 }
 
-async function supportedProgramRows(year:number, requester:string) {
+type SupportedProgramPage={data:RawProgram[];total_pages:number;total_items:number;page_number?:number};
+
+export async function collectSupportedProgramRows(read:(page:number)=>Promise<SupportedProgramPage>) {
+  const first=await read(1);
+  if(!Array.isArray(first.data)||!Number.isInteger(first.total_pages)||first.total_pages<0||first.total_pages>100||!Number.isInteger(first.total_items)||first.total_items<0)throw new Error('Vínculos de programas do Transferegov retornaram paginação inesperada.');
+  if(first.page_number!==undefined&&first.page_number!==1)throw new Error('Vínculos de programas do Transferegov retornaram página divergente.');
+  const rows:RawProgram[]=[];
+  const ids=new Set<string>();
+  const append=(payload:SupportedProgramPage,page:number)=>{
+    if(!Array.isArray(payload.data)||payload.total_pages!==first.total_pages||payload.total_items!==first.total_items||payload.page_number!==undefined&&payload.page_number!==page)throw new Error('Paginação de vínculos de programas mudou durante a leitura.');
+    for(const item of payload.data){
+      const id=text(item.id_apoiadores_emendas_programas,80);
+      if(!id)throw new Error('Vínculo de programa sem identificador oficial.');
+      if(ids.has(id))throw new Error('Vínculo de programa repetido entre páginas.');
+      ids.add(id);rows.push(item);
+    }
+  };
+  append(first,1);
+  for(let page=2;page<=first.total_pages;page++)append(await read(page),page);
+  if(rows.length!==first.total_items)throw new Error('Catálogo de vínculos de programas truncado.');
+  return rows;
+}
+
+async function supportedProgramRows(_year:number, requester:string) {
   const clean=text(requester,200);
   if(!clean)return [] as RawProgram[];
-  const all:RawProgram[]=[];
-  for(let page=1;page<=100;page++){
-    const payload=await json(`${base}/apoiadores-emendas-programas?${new URLSearchParams({parlamentar_solicitante_apoiadores_emendas:clean,pagina:String(page),tamanho_da_pagina:'200'})}`);
-    if(!Array.isArray(payload.data)||!Number.isInteger(payload.total_pages))throw new Error('Vínculos de programas do Transferegov retornaram paginação inesperada.');
-    all.push(...payload.data);
-    if(page>=payload.total_pages)return all;
-  }
-  throw new Error('Vínculos de programas excederam o limite de páginas.');
+  return collectSupportedProgramRows(page=>json(`${base}/apoiadores-emendas-programas?${new URLSearchParams({nome_parlamentar_apoiadores_emendas:clean,pagina:String(page),tamanho_da_pagina:'200'})}`));
 }
 
 /** Adds only records where Transferegov explicitly published program + amendment + requester. */
-export async function addExplicitProgramMatches(rows:TransferProgram[],year:number,requester:string) {
-  const supported=await supportedProgramRows(year,requester);
+export function mergeExplicitProgramMatches(rows:TransferProgram[],supported:RawProgram[],year:number,requester:string) {
   const requesterKey=normalize(requester).replace(/^(?:dr|dra|doutor|doutora)/,'');
   const byProgram=new Map<string,ProgramMatch[]>();
   for(const item of supported){
-    const publishedRequester=normalize(item.parlamentar_solicitante_apoiadores_emendas).replace(/^(?:dr|dra|doutor|doutora)/,'');
+    const publishedName=item.nome_parlamentar_apoiadores_emendas||item.parlamentar_solicitante_apoiadores_emendas;
+    const publishedRequester=normalize(publishedName).replace(/^(?:dr|dra|doutor|doutora)/,'');
     if(!requesterKey||publishedRequester!==requesterKey)continue;
     const sourceId=text(item.id_programa,40),amendment=officialAmendmentNumber(item.numero_emenda_apoiadores_emendas,year);
     if(!sourceId||!/^\d{12}$/.test(amendment))continue;
-    const match:ProgramMatch={kind:'explicit',amendment,requester:text(item.parlamentar_solicitante_apoiadores_emendas,200)||undefined,proponentName:text(item.nome_proponente_apoiadores_emendas,300)||undefined,proponentCnpj:text(item.cnpj_proponente_apoiadores_emendas,20)||undefined,amount:Number.isFinite(Number(item.valor_repasse_proposta_apoiadores_emendas))?Number(item.valor_repasse_proposta_apoiadores_emendas):null};
+    const rawAmount=item.valor_repasse_proposta_apoiadores_emendas;
+    const parsedAmount=rawAmount===undefined?undefined:rawAmount===null||String(rawAmount).trim()===''?null:Number.isFinite(Number(rawAmount))?Number(rawAmount):null;
+    const match:ProgramMatch={kind:'explicit',amendment,requester:text(publishedName,200)||undefined,proponentName:text(item.nome_proponente_apoiadores_emendas,300)||undefined,proponentCnpj:text(item.cnpj_proponente_apoiadores_emendas,20)||undefined,...(parsedAmount===undefined?{}:{amount:parsedAmount})};
     const list=byProgram.get(sourceId)||[];
     if(!list.some(existing=>existing.amendment===match.amendment&&existing.proponentCnpj===match.proponentCnpj))list.push(match);
     byProgram.set(sourceId,list);
@@ -449,6 +487,10 @@ export async function addExplicitProgramMatches(rows:TransferProgram[],year:numb
     const candidates=row.matches.filter(match=>match.kind==='candidate');
     return {...row,matches:[...explicit,...candidates],matchedAmendments:[...new Set(explicit.map(match=>match.amendment))].sort(),rpEvidence:`${row.rpEvidence} Vínculo explícito programa-emenda publicado pelo Transferegov.`};
   });
+}
+
+export async function addExplicitProgramMatches(rows:TransferProgram[],year:number,requester:string) {
+  return mergeExplicitProgramMatches(rows,await supportedProgramRows(year,requester),year,requester);
 }
 
 function mergePrograms(rows:TransferProgram[]){

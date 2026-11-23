@@ -14,11 +14,12 @@ global.fetch=async()=>{throw new Error('Unexpected external request in unit test
 const c={name:'FICTITIOUS AUTHOR',year:2026,authorCode:'9999',enabled:false},code='202699990001';
 const serializer=new Serializer({_settings:{ignoreUndefinedProperties:false}});
 const summary=(extra={})=>({codigodaemenda:code,anodaemenda:'2026',codigodoautordaemenda:'9999',tipodeemenda:'Individual',codigoprograma:'1111',nomeprograma:'Programa fictício',codigoacao:'2E90',nomeacao:'Ação fictícia',localidadedeaplicacaodorecurso:'Localidade fictícia',valorempenhado:'100,01',valorliquidado:'80,00',valorpago:'60,00',valorrestosapagarpagos:'0,00',...extra});
-const doc=(extra={})=>({codigodaemenda:code,anodaemenda:'2026',codigodoautordaemenda:'9999',tipodeemenda:'Individual',codigodocumento:'360001000012026OB000001',fasedadespesa:'Pagamento',datadocumento:'20/11/2026',favorecido:'FAVORECIDO FICTÍCIO',codigofavorecido:'99999999000199',codigounidadeorcamentaria:'36901',codigoprograma:'1111',programa:'Programa fictício',...extra});
+const doc=(extra={})=>({codigodaemenda:code,anodaemenda:'2026',codigodoautordaemenda:'9999',tipodeemenda:'Individual',codigodocumento:'360001000012026OB000001',fasedadespesa:'Pagamento',datadocumento:'20/11/2026',favorecido:'FAVORECIDO FICTÍCIO',codigofavorecido:'99999999000199',codigounidadeorcamentaria:'36901',unidadeorcamentaria:'Fundo público fictício',codigoacao:'2E90',acao:'Ação fictícia',codigoprograma:'1111',programa:'Programa fictício',...extra});
 test('CSV agrega apenas o recorte oficial, preserva centavos e separa classificações dos totais',()=>{
  const rows=normalizePublicSummary([summary(),summary({codigoprograma:'2222',nomeprograma:'Outro programa',valorempenhado:'20,02',valorpago:'10,00'})],c,'2026-11-19T00:00:00Z');
  assert.equal(rows.length,3);assert.equal(rows[0].committed,120.03);assert.equal(rows[0].paid,70);assert.equal(rows.filter(r=>r.paid!==undefined).length,1);
  assert.equal(rows[1].amount,null);assert.equal(rows[1].paid,undefined);assert.doesNotThrow(()=>serializer.encodeFields({rows}));
+ assert.equal(rows[1].actionName,'Ação fictícia');
  const merged=mergeAmendments(rows,c.year,c.authorCode);assert.equal(merged[0].paid,70);
  const filtered=amendmentProgramPage(merged,[],{programKey:'siop:2026:2222'});assert.equal(filtered.total,1);assert.equal(filtered.programOptions.length,2);assert.equal(filtered.programOptions[0].name,'Outro programa');
 });
@@ -27,8 +28,8 @@ test('ausência monetária não vira zero; duplicação ou outro escopo invalida
  assert.throws(()=>normalizePublicSummary([summary(),summary()],c,null),/repetida/);
  for(const extra of [{anodaemenda:'2025'},{codigodoautordaemenda:'8888'},{codigodaemenda:'202688880001'}])assert.throws(()=>normalizePublicSummary([summary(extra)],c,null),/autor|exercício/);
 });
-test('documento financeiro preserva fase e vínculo e não é promovido a indicação para o FNS',()=>{
- const rows=normalizePublicDocuments([doc()],c,null);assert.equal(rows[0].payment,true);assert.equal(rows[0].amount,null);assert.doesNotThrow(()=>serializer.encodeFields({rows}));
+test('documento financeiro preserva fase, ação, unidade e vínculo sem virar indicação para o FNS',()=>{
+ const rows=normalizePublicDocuments([doc()],c,null);assert.equal(rows[0].payment,true);assert.equal(rows[0].amount,null);assert.equal(rows[0].actionName,'Ação fictícia');assert.equal(rows[0].budgetUnitName,'Fundo público fictício');assert.doesNotThrow(()=>serializer.encodeFields({rows}));
  assert.deepEqual(verifiedIndicationDocuments(rows,code),[]);
  assert.throws(()=>normalizePublicDocuments([doc({codigodocumento:'OB000001'})],c,null),/identificação/);
 });
@@ -94,7 +95,7 @@ test('arquivo ZIP/CSV valida versão, CRC, colunas, escopo e codificação antes
 });
 test('mesma versão publicada reutiliza o snapshot autorizado sem baixar novamente o CSV',async()=>{
  let calls=0;global.fetch=async(url,init)=>{calls++;assert.equal(init.method,'HEAD');return new Response(null,{headers:{etag:'"same"'}});};
- const previous={connectorVersion:'portal-public-csv-v1',sourceVersions:{documents:'"same"',summary:'"same"'},rows:normalizePublicSummary([summary()],c,null)};
+ const previous={connectorVersion:'portal-public-csv-v2-action-unit-names',sourceVersions:{documents:'"same"',summary:'"same"'},rows:normalizePublicSummary([summary()],c,null)};
  const result=await collectPublicPortal(c,previous);assert.equal(result.unchanged,true);assert.equal(calls,2);assert.deepEqual(result.rows,previous.rows);
  global.fetch=async()=>{throw Error('Unexpected network');};
 });

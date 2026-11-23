@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export type ProgramMatch = { kind: 'explicit' | 'candidate'; amendment: string; rp?: string; requester?: string; proponentName?: string; proponentCnpj?: string; amount?: number | null };
 export type TransferProgram = {
-  id: string; sourceId: string; code: string; name: string; year: number; publicationDate?: string; ministry: string; executor: string; budgetAction: string; actionCode: string; instrument: string; eligibilities: string[]; states: string[]; qualification: string; callForProjects: boolean; rps: string[]; rpEvidence: string; matchedAmendments: string[]; matches: ProgramMatch[]; windowKind: string; windowLabel: string; startDate: string; endDate: string; status: 'open' | 'closing' | 'upcoming' | 'expired' | 'unknown'; daysToDeadline: number | null; sourceUrl: string;
+  id: string; sourceId: string; code: string; name: string; year: number; publicationDate?: string; ministryCode: string; ministry: string; executor: string; budgetAction: string; actionCode: string; instrument: string; eligibilities: string[]; states: string[]; qualification: string; callForProjects: boolean; rps: string[]; rpEvidence: string; matchedAmendments: string[]; matches: ProgramMatch[]; windowKind: string; windowLabel: string; startDate: string; endDate: string; status: 'open' | 'closing' | 'upcoming' | 'expired' | 'unknown'; daysToDeadline: number | null; sourceUrl: string;
 };
 export type ProgramNotification = { id: string; title: string; note: string; read: boolean; createdAt: string; program: TransferProgram };
 type ProgramDetails = {
