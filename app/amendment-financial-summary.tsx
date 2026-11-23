@@ -9,9 +9,10 @@ export type AmendmentFinancialProjection={
 
 const money=(value:number|null)=>value===null?'Não informado':value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const snapshotText=(value:string)=>{const parsed=new Date(value);return Number.isNaN(parsed.getTime())?value:parsed.toLocaleString('pt-BR');};
-const coverageLabel:Record<FinancialCoverage,string>={confirmed:'Confirmado',partial:'Cobertura parcial',unavailable:'Não informado',conflict:'Conferência necessária'};
+const coverageLabel:Record<FinancialCoverage,string>={confirmed:'Confirmado',partial:'Cobertura parcial',unavailable:'Sem confirmação',conflict:'Conferência necessária'};
 const sourceLabel:Record<string,string>={siop:'SIOP',parcerias:'Transferegov — Parcerias',transferegov:'Transferegov — transferências especiais','investsus-fns':'FNS — portal público',transparencia:'Portal da Transparência',projection:'Cálculo da emenda'};
-const fields:{key:keyof AmendmentFinancialProjection['metrics'];label:string;note?:string;conditional?:boolean}[]=[
+type FinancialMetricKey=keyof AmendmentFinancialProjection['metrics'];
+const fields:{key:FinancialMetricKey;label:string;note?:string;conditional?:boolean}[]=[
   {key:'budget',label:'Dotação atual'},
   {key:'indications',label:'Indicações publicadas'},
   {key:'proposals',label:'Propostas vigentes'},
@@ -21,6 +22,39 @@ const fields:{key:keyof AmendmentFinancialProjection['metrics'];label:string;not
   {key:'withoutIndication',label:'Sem indicação'},
   {key:'excessIndication',label:'Indicações acima da dotação',conditional:true},
 ];
+const metricSources:Partial<Record<FinancialMetricKey,string[]>>={budget:['siop'],indications:['siop','parcerias'],proposals:['transferegov','parcerias','investsus-fns'],committed:['transparencia'],paidInYear:['transparencia'],remainsPaid:['transparencia'],paid:['transparencia']};
+const sourceStatusReason=(financial:AmendmentFinancialProjection,key:FinancialMetricKey)=>{
+  const expected=metricSources[key]||[];
+  const relevant=financial.sourceCoverage.filter(item=>expected.includes(item.source));
+  const problems=relevant.filter(item=>item.status!=='ok');
+  if(problems.length)return problems.map(item=>`${sourceLabel[item.source]||item.source}: ${item.message||({not_configured:'complemento não ativado',partial:'cobertura parcial',unavailable:'fonte indisponível',error:'falha na coleta',never_checked:'fonte ainda não consultada'}[item.status]||`situação ${item.status}`)}.`).join(' ');
+  if(expected.length&&!relevant.length)return `Não há informação de cobertura para ${expected.map(source=>sourceLabel[source]||source).join(', ')}.`;
+  return '';
+};
+const metricReason=(financial:AmendmentFinancialProjection,key:FinancialMetricKey)=>{
+  const metric=financial.metrics[key];
+  if(metric.coverage==='conflict')return 'Há valores divergentes para a mesma identidade financeira; o total foi bloqueado para conferência.';
+  if(key==='withoutCommitment'||key==='withoutIndication'||key==='excessIndication'){
+    const operands=key==='withoutCommitment'?[['dotação',financial.metrics.budget],['empenhado',financial.metrics.committed]]:[['dotação',financial.metrics.budget],['indicações',financial.metrics.indications]];
+    const missing=operands.filter(([,operand])=>(operand as FinancialMetric).amount===null||(operand as FinancialMetric).coverage!=='confirmed').map(([label])=>label);
+    return missing.length?`Cálculo bloqueado porque ${missing.join(' e ')} ${missing.length>1?'não possuem confirmação completa':'não possui confirmação completa'}. O bloqueio evita fabricar saldos.`:'Todos os operandos estão confirmados; o resultado nunca é menor que zero.';
+  }
+  const sourceProblem=sourceStatusReason(financial,key);
+  if(metric.amount===null&&key==='proposals'){
+    const excluded=metric.excluded.map(item=>item.reason).join(' ');
+    if(/global|não atribuído/i.test(excluded))return `As fontes publicaram proposta, mas somente com valor global ou sem parcela atribuída à emenda; esse valor foi excluído. ${sourceProblem}`.trim();
+    if(/situação não (?:classificada como )?vigente/i.test(excluded))return `As propostas encontradas não possuem situação classificada como vigente. ${sourceProblem}`.trim();
+    return `Nenhuma proposta vigente com valor especificamente atribuído à emenda foi confirmada. ${sourceProblem}`.trim();
+  }
+  if(metric.amount===null)return `Nenhuma parcela monetária foi confirmada. ${sourceProblem}`.trim();
+  if(metric.coverage==='partial')return `O valor conhecido foi preservado, mas não confirma a totalidade porque uma fonte está parcial ou indisponível. ${sourceProblem}`.trim();
+  return 'O valor foi calculado somente com parcelas confirmadas e após a deduplicação prevista para este indicador.';
+};
+
+function MethodHelp({financial,field}:{financial:AmendmentFinancialProjection;field:typeof fields[number]}){
+  const metric=financial.metrics[field.key];
+  return <details className="amendment-financial-method"><summary aria-label={`Como foi calculado: ${field.label}`} title={`Como foi calculado: ${field.label}`}><span aria-hidden="true">ⓘ</span> Como foi calculado</summary><div><p><strong>Método:</strong> {metric.formula}</p><p><strong>Razão neste retrato:</strong> {metricReason(financial,field.key)}</p></div></details>;
+}
 
 function Memory({metric}:{metric:FinancialMetric}){
   return <div className="amendment-financial-memory">
@@ -36,6 +70,7 @@ export function AmendmentFinancialSummary({financial,compact=false}:{financial:A
   return <section className={`amendment-financial-summary${compact?' amendment-financial-summary--compact':''}`} aria-label="Indicadores financeiros consolidados da emenda">
     <div className="amendment-financial-grid">{visible.map(field=>{const metric=financial.metrics[field.key];return <div key={field.key} className={field.key==='excessIndication'?'amendment-financial-indicator amendment-financial-indicator--alert':'amendment-financial-indicator'}>
       <span>{field.label}</span><strong>{money(metric.amount)}</strong><small>{coverageLabel[metric.coverage]}{field.note?` · ${field.note}`:''}</small>
+      <MethodHelp financial={financial} field={field}/>
       {!compact&&<details><summary>Ver composição</summary><Memory metric={metric}/></details>}
     </div>;})}</div>
     {financial.reconciliationAlert&&<p role="alert" className="amendment-financial-alert">{financial.reconciliationAlert}</p>}

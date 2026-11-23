@@ -45,6 +45,19 @@ test('card exibe a consolidação financeira e alerta o excesso sem chamá-lo de
   assert.match(html,/não representa recurso disponível/);
 });
 
+test('indicadores explicam método e razão sem fabricar saldo quando o SIOP não está ativado',()=>{
+  const unavailable=financialMetric(null,'Soma das classificações únicas da dotação vigente.');unavailable.coverage='unavailable';
+  const committed=financialMetric(5633738,'Total empenhado consolidado pelo Portal da Transparência.');
+  const derived=financialMetric(null,'Sem empenho = máximo(dotação − empenhado, 0).');derived.coverage='partial';
+  const financial={amendment:'202643600006',paidIncludesRemains:true,reconciliationAlert:null,sourceCoverage:[{source:'siop',status:'not_configured',message:'Complemento SIOP não ativado; consulta pública disponível.'},{source:'transparencia',status:'ok',message:'Última coleta concluída.'}],metrics:{budget:unavailable,indications:financialMetric(5862622),proposals:unavailable,committed,paidInYear:financialMetric(38671),remainsPaid:financialMetric(0),paid:financialMetric(38671),withoutCommitment:derived,withoutIndication:derived,excessIndication:derived}};
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,financial},disabled:false,onOpen:()=>{}}));
+  assert.match(html,/Como foi calculado: Dotação atual/);
+  assert.match(html,/Razão neste retrato:/);
+  assert.match(html,/Complemento SIOP não ativado/);
+  assert.match(html,/Cálculo bloqueado porque dotação não possui confirmação completa/);
+  assert.match(html,/bloqueio evita fabricar saldos/);
+});
+
 test('card sem empenho usa sinalização crítica sem depender do tema',()=>{
   const pending={...row,paymentStatus:'Pagamento não informado',paid:0,committed:0,settled:0,lastPaymentDate:null};
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:pending,disabled:false,onOpen:()=>{}}));
