@@ -24,8 +24,16 @@ export const sectionRoutes: Record<string, string> = {
 export function sectionFromPath(pathname: string) {
   const normalized = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
   if (normalized.startsWith('/estrategias/')) return 'Estratégias';
+  if (amendmentNavigation.some(item => item.path === normalized)) return 'Emendas';
   return Object.entries(sectionRoutes).find(([, path]) => path === normalized)?.[0] || null;
 }
+
+// Publish only working destinations during the incremental migration.
+export const amendmentNavigation = [
+  {path: '/emendas/consulta', label: 'Consulta de emendas'},
+  {path: '/emendas/alertas-programas', label: 'Alertas de programas'},
+  {path: '/emendas/alertas-emendas', label: 'Alertas de emendas'},
+] as const;
 
 export function isPublicAppPath(pathname: string) {
   return pathname === '/politica-de-privacidade' ||

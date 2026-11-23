@@ -1,5 +1,6 @@
 'use client';
 import {AmendmentNotificationButton} from './amendment-notification-button';
+import {AmendmentsNavigation} from './amendments-navigation';
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
 import { dataScopesForSection, isPublicAppPath, sectionFromPath, sectionRoutes } from '@/lib/app-routes';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ const MandateAgenda = lazy(() => import('./mandate-agenda').then(m => ({default:
 const ReimbursementsView = lazy(() => import('./reimbursements-view').then(m => ({default:m.ReimbursementsView})));
 const LegislativeResearchView = lazy(() => import('./legislative-research-view').then(m => ({default:m.LegislativeResearchView})));
 const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
+const AmendmentsAlertsPage = lazy(() => import('./amendments-alerts-page').then(m => ({default:m.AmendmentsAlertsPage})));
 const BbBankSettings = lazy(() => import('./bb-bank-settings').then(m => ({default:m.BbBankSettings})));
 const AgendaView = lazy(() => import('./agenda-view').then(m => ({default:m.AgendaView})));
 const FinanceView = lazy(() => import('./finance-view').then(m => ({default:m.FinanceView})));
@@ -4325,6 +4327,8 @@ export default function ProductionPage() {
     content = <LegislativeResearchView key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Propostas' && admin && mandate) content = <MandateProposals />;
   else if (active === 'Comunicação' && admin && mandate) content = <MandateCommunication key={currentTenantId} tenantId={currentTenantId} name={tenant?.parliamentarian?.name || ''} />;
+  else if (active === 'Emendas' && admin && ['/emendas/alertas-programas','/emendas/alertas-emendas'].includes(route.replace(/\/$/,'')))
+    content = <AmendmentsAlertsPage key={`${currentTenantId}:${route}`} tenantId={currentTenantId} kind={route.replace(/\/$/,'').endsWith('alertas-programas')?'programs':'amendments'} />;
   else if (active === 'Emendas' && admin)
     content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} /> : <p>Carregando cliente…</p>;
   else if (active === 'Resultado Eleições 2026')
@@ -4448,7 +4452,7 @@ export default function ProductionPage() {
           </Button>
         </div>
         <nav className="mt-6 space-y-1">
-          {nav.map(([label, Icon]) => (
+          {nav.map(([label, Icon]) => label === 'Emendas' ? <AmendmentsNavigation key={currentTenantId} tenantId={currentTenantId} active={active==='Emendas'} onNavigate={()=>setMobile(false)}/> : (
             <button
               key={label}
               onClick={() => {

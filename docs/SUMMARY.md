@@ -58,6 +58,7 @@
   - [ADR 014 — Credenciais de integrações no Firestore HML](adr/ADR-014-credenciais-firestore-hml.md)
 - [Constituição e guardrails](constitution.md)
 - [Plano de ação da auditoria](plano-de-acao.md)
+- [Plano da área Emendas](plano-emendas-neural.md)
 - [Registro de validações](validation-log.md)
 - [Modelo de módulo](templates/module.md)
 - [Modelo de ADR](templates/adr.md)

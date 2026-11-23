@@ -89,4 +89,6 @@ As integrações HML leem suas configurações protegidas no Firestore remoto pe
 
 ## Emendas: coleta pública e materialização
 
+A navegação de Emendas reconhece subrotas explícitas de consulta e alertas no shell autenticado. As páginas de alertas são carregadas sob demanda e reutilizam as Callables vigentes, com a mesma fronteira administrativa/tenant descrita no [modelo de segurança](security-model.md). A migração de frontend e suas dependências constam no [plano da área](plano-emendas-neural.md).
+
 O [ADR 015](adr/ADR-015-emendas-fontes-publicas.md) mantém a arquitetura existente: adapters de fontes oficiais → validação de escopo/integridade → snapshots por tenant/autor/exercício → reconciliação → visão materializada e notificações. O frontend consulta a visão via Callable. Complemento autenticado e cobertura setorial permanecem separados da base pública. Datas de posição e consulta são distintas; o preenchimento histórico é progressivo.

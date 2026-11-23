@@ -5,6 +5,10 @@ import {dataScopesForSection,isPublicAppPath,sectionFromPath,sectionRoutes} from
 test('resolve rotas declaradas, barra final e subrotas de estratégia',()=>{
   assert.equal(sectionFromPath(sectionRoutes.Emendas),'Emendas');
   assert.equal(sectionFromPath('/emendas/'),'Emendas');
+  assert.equal(sectionFromPath('/emendas/consulta'),'Emendas');
+  assert.equal(sectionFromPath('/emendas/alertas-programas/'),'Emendas');
+  assert.equal(sectionFromPath('/emendas/alertas-emendas'),'Emendas');
+  assert.equal(sectionFromPath('/emendas/rota-inexistente'),null);
   assert.equal(sectionFromPath('/estrategias/plano-2026'),'Estratégias');
   assert.equal(sectionFromPath('/rota-inexistente'),null);
 });
