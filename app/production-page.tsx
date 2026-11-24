@@ -4327,10 +4327,10 @@ export default function ProductionPage() {
     content = <LegislativeResearchView key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Propostas' && admin && mandate) content = <MandateProposals />;
   else if (active === 'Comunicação' && admin && mandate) content = <MandateCommunication key={currentTenantId} tenantId={currentTenantId} name={tenant?.parliamentarian?.name || ''} />;
-  else if (active === 'Emendas' && admin && ['/emendas/alertas-programas','/emendas/alertas-emendas'].includes(route.replace(/\/$/,'')))
+  else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/alertas-programas')
     content = <AmendmentsAlertsPage key={`${currentTenantId}:${route}`} tenantId={currentTenantId} kind={route.replace(/\/$/,'').endsWith('alertas-programas')?'programs':'amendments'} />;
   else if (active === 'Emendas' && admin)
-    content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} /> : <p>Carregando cliente…</p>;
+    content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} cacheUserId={user?.uid} /> : <p>Carregando cliente…</p>;
   else if (active === 'Resultado Eleições 2026')
     content = <ElectionResultsView key="general-election-results" mandate={mandate} />;
   else if (active === 'Meu Resultado') {
@@ -4515,7 +4515,7 @@ export default function ProductionPage() {
             {dark ? <Sun /> : <Moon />}
           </Button>
         </header>
-        <div className="mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9">
+        <div className={active==='Emendas'&&!route.includes('alertas-programas')?'mx-auto max-w-[1640px]':'mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9'}>
           <Suspense fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
             {content}
           </Suspense>

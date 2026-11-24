@@ -4,6 +4,44 @@ process.env.GCLOUD_PROJECT='demo-campanha-bb';process.env.BB_BANK_CONFIG_KEY=ran
 const amendmentScope=require('../lib/amendment-scope');let authorCalls=0;amendmentScope.clientMandates=async()=>({years:[2026,2025]});amendmentScope.clientAuthor=async(_identity,year)=>{authorCalls++;return {name:'TEST AUTHOR',authorCode:'9999',year};};
 const {handleAmendments}=require('../lib/amendments');const {getFirestore}=require('firebase-admin/firestore');const db=getFirestore();const prefix='am-auth-'+Date.now(),a=prefix+'a',b=prefix+'b',uid=prefix+'u';
 const req=data=>({auth:{uid,token:{email:'test@example.test'}},data:{tenantId:a,...data}});
+test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores',async()=>{
+ const pageTenant=prefix+'pages',pageUser=prefix+'pages-user';
+ const req=data=>({auth:{uid:pageUser,token:{email:'pages@example.test'}},data:{tenantId:pageTenant,...data}});
+ await db.collection('tenants').doc(pageTenant).set({status:'active',tseUf:'RO',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999',uf:'RO'}});
+ await db.collection('users').doc(pageUser).set({active:true,role:'admin',tenantId:pageTenant});
+ const {Timestamp}=require('firebase-admin/firestore');
+ const parent=db.collection('amendmentMonitors').doc(pageTenant);
+ await parent.set({sourceMode:'public',activeScopes:[{scope:'current',authorCode:'9999',year:2026},{scope:'history',authorCode:'9999',year:2025},{scope:'retired',authorCode:'8888',year:2026}],programScope:'program-current'});
+ const id=i=>i.toString(16).padStart(64,'0'),batch=db.batch();
+ for(let i=0;i<125;i++)batch.set(parent.collection('notifications').doc(id(i)),{scope:i%2?'current':'history',read:i%3===0,createdAt:Timestamp.fromMillis(1000),title:'Alerta',row:{amendment:'202699990001',source:'fixture',detail:'Teste'}});
+ for(let i=200;i<320;i++)batch.set(parent.collection('notifications').doc(id(i)),{scope:'retired',read:false,createdAt:Timestamp.fromMillis(2000)});
+ for(let i=0;i<32;i++)batch.set(parent.collection('programNotifications').doc(id(i)),{scope:'program-current',read:false,createdAt:Timestamp.fromMillis(1000),title:'Programa',program:{code:'12345678',sourceId:'1',eligibilities:[],name:'Teste',ministry:'',executor:'',budgetAction:'',instrument:'',qualification:'',rpEvidence:''}});
+ batch.set(db.collection('amendmentMonitors').doc(b).collection('notifications').doc(id(999)),{scope:'current',read:false,createdAt:Timestamp.fromMillis(3000)});
+ await batch.commit();
+ const state=await handleAmendments(req({action:'state'}));
+ assert.deepEqual(state.unreadCounts,{amendments:83,programs:32,total:115});
+ assert.ok(state.notifications.length<125,'o contador global independe do retrato legado');
+ const seen=new Set();let after;
+ do{
+  const result=await handleAmendments(req({action:'notificationPage',kind:'amendments',...(after?{after}:{})}));
+  assert.ok(result.items.length<=20);
+  for(const row of result.items){assert.ok(!seen.has(row.id));seen.add(row.id);assert.ok(['current','history'].includes(row.scope));}
+  after=result.nextCursor;
+ }while(after);
+ assert.equal(seen.size,125);
+ const programPage=await handleAmendments(req({action:'notificationPage',kind:'programs'}));
+ assert.equal(programPage.items.length,20);assert.equal(programPage.hasMore,true);
+ const programTail=await handleAmendments(req({action:'notificationPage',kind:'programs',after:programPage.nextCursor}));
+ assert.equal(programTail.items.length,12);assert.equal(programTail.hasMore,false);
+ assert.equal(new Set([...programPage.items,...programTail.items].map(n=>n.id)).size,32);
+ const read=await handleAmendments(req({action:'read',id:id(1)}));assert.equal(read.unreadCounts.amendments,82);
+ await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',after:id(200)})),{code:'invalid-argument'});
+ await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',after:id(999)})),{code:'invalid-argument'});
+ await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'bad'})),{code:'invalid-argument'});
+ await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',tenantId:b})),{code:'permission-denied'});
+ await db.collection('users').doc(pageUser).update({accessScope:'territory_agenda'});
+ await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments'})),{code:'permission-denied'});
+});
 before(async()=>{await db.collection('users').doc(uid).set({active:true,role:'admin',tenantId:a});for(const id of [a,b])await db.collection('tenants').doc(id).set({status:'active',tseUf:'RO',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999',uf:'RO'}});});after(()=>db.terminate());
 test('encrypted per-client save, secret-free responses, preservation and removal',async()=>{
  const values={year:2025,portalKey:'test-portal-secret',siopCpf:'12345678901',siopPassword:'test-siop-secret'};

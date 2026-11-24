@@ -1,4 +1,5 @@
 import {publicImpediments,PUBLIC_IMPEDIMENT_VERSION} from './amendments-public-impediments';
+import {notificationPage,unreadNotificationCounts,type NotificationScope} from './amendment-notifications';
 import {collectPublicPortal,PUBLIC_PORTAL_VERSION} from './amendments-public-portal';
 import {publicBeneficiaries,publicPlanHistory,PUBLIC_TRANSFER_VERSION} from './amendments-public-transfers';
 import {PUBLIC_SOURCE_POLICY_VERSION,sourceFailureRetry,publicRow,hasSiopAccess,publicSourcesComplete,sourceIsPartial,publicMonitorDelta,publicEventId} from './amendment-public-policy';
@@ -22,7 +23,7 @@ import { onCall, HttpsError, CallableRequest } from 'firebase-functions/v2/https
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { siopCredentials, siop, transferegov, transparencia, MonitorConfig, AmendmentRow, Source, normalize, captureSourcePayloads, CapturedPayload, sourcePayloadHashMatches, siopPayloadIncludesAmendment } from './amendments-core';
-import { addExplicitProgramMatches, containsTransferProgram, matchTransferPrograms, openProgramBaselineChanges, programsInPeriod, repairTransferProgramText, searchTransferPrograms, transferProgramDetails, transferPrograms } from './transfer-programs';
+import { addExplicitProgramMatches, containsTransferProgram, failedProgramSnapshot, matchTransferPrograms, openProgramBaselineChanges, previousProgramBaseline, programsInPeriod, repairTransferProgramText, searchTransferPrograms, transferProgramDetails, transferPrograms } from './transfer-programs';
 import { canonicalizeFinancialFacts, CanonicalFinancialFact } from './amendment-financial-facts';
 import {classifySectorMonitorFailure,collectSectorMonitor,sectorForAmendment,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
 import {FNS_CONNECTOR_VERSION,mergeFnsSnapshot,withFnsCollection,type FnsResponseCheckpoint} from './amendments-fns';
@@ -239,32 +240,38 @@ async function monitorConfig(tenant:string,raw:any):Promise<MonitorConfig>{
   const owner=await identity(tenant);
   return {name:owner.name,year:new Date().getFullYear(),authorCode:owner.budgetAuthorCode||'',enabled:true,monitorAllYears:true};
 }
+function notificationScopes(raw:any,owner:Identity,config:MonitorConfig|null|undefined):NotificationScope {
+  const identityFingerprint=digest([owner.source,owner.id,owner.name,owner.budgetAuthorCode||'']);
+  const belongs=config&&(owner.budgetAuthorCode?config.authorCode===owner.budgetAuthorCode:normalize(config.name)===normalize(owner.name));
+  const amendments:string[]=belongs?(raw?.activeScopes?.filter((x:any)=>(raw?.identityFingerprint===identityFingerprint||x.authorCode===config!.authorCode)&&(config!.monitorAllYears||x.year===config!.year)).map((x:any)=>x.scope)||[digest([config!.name,config!.year,config!.authorCode])]):[];
+  return {amendments:[...new Set(amendments)],programs:typeof raw?.programScope==='string'?[raw.programScope]:[]};
+}
 async function state(tenant:string) {
   const [doc,owner,programsUf,snapshots,notices,programNotices]=await Promise.all([
     root(tenant).get(),identity(tenant),programUf(tenant).catch(()=>''),
-    root(tenant).collection('sources').select('scope','source','year','status','message','checkedAt','successAt','baselineCount','sourcePublishedAt','connectorVersion').get(),
+    root(tenant).collection('sources').select('scope','source','year','status','message','checkedAt','successAt','baselineCount','sourcePublishedAt','connectorVersion','attemptedStatus','attemptedMessage','attemptedAt','attemptedYear','attemptedUf','attemptedScope').get(),
     root(tenant).collection('notifications').orderBy('createdAt','desc').limit(100).get(),
     root(tenant).collection('programNotifications').orderBy('createdAt','desc').limit(100).get(),
   ]);
   const raw=doc.data();
   const config=await monitorConfig(tenant,raw);
-  const identityFingerprint=digest([owner.source,owner.id,owner.name,owner.budgetAuthorCode||'']);
-  const belongs=config&&(owner.budgetAuthorCode?config.authorCode===owner.budgetAuthorCode:normalize(config.name)===normalize(owner.name));
-  const scopes=new Set<string>(belongs?(raw?.activeScopes?.filter((x:any)=>(raw?.identityFingerprint===identityFingerprint||x.authorCode===config!.authorCode)&&(config!.monitorAllYears||x.year===config!.year)).map((x:any)=>x.scope)||[digest([config!.name,config!.year,config!.authorCode])]):[]);
+  const access=notificationScopes(raw,owner,config),scopes=new Set(access.amendments);
+  const unreadCounts=await unreadNotificationCounts(root(tenant),access);
   const programSnapshot=snapshots.docs.find(doc=>doc.id==='programas-transferegov'),programData=programSnapshot?.data();
-  return { refreshing:raw?.lockUntil?.toMillis?.()>Date.now(),programsUf,programMonitor:programData?{status:programData.status||'unknown',count:programData.baselineCount??Number(/^(\d+) programas/.exec(programData.message||'')?.[1]||0),message:programData.message||'',checkedAt:programData.checkedAt?.toDate?.().toISOString(),successAt:programData.successAt?.toDate().toISOString()}:null,settings:config?{sourceMode:raw?.sourceMode==='enriched'?'enriched':'public',name:owner.name,year:config.year,authorCode:owner.budgetAuthorCode||'',enabled:config.enabled,monitorAllYears:config.monitorAllYears===true,portalKeyStored:!!config.portalKey,siopTokenStored:!!config.siopToken,siopLoginStored:!!(config.siopCpf&&config.siopPassword),sectorAccess:Object.fromEntries((['estruturasuas','simec-fnde'] as SectorSource[]).map(source=>[source,{tokenStored:!!config.sectorAccess?.[source]?.token,endpoint:config.sectorAccess?.[source]?.endpoint||'',authMode:config.sectorAccess?.[source]?.authMode||'bearer',headerName:config.sectorAccess?.[source]?.headerName||''}])),version:raw?.version}:null,
+  return { refreshing:raw?.lockUntil?.toMillis?.()>Date.now(),programsUf,programMonitor:programData?{status:programData.attemptedStatus||programData.status||'unknown',count:programData.baselineCount??Number(/^(\d+) programas/.exec(programData.message||'')?.[1]||0),message:programData.attemptedMessage||programData.message||'',checkedAt:(programData.attemptedAt||programData.checkedAt)?.toDate?.().toISOString(),successAt:programData.successAt?.toDate().toISOString()}:null,settings:config?{sourceMode:raw?.sourceMode==='enriched'?'enriched':'public',name:owner.name,year:config.year,authorCode:owner.budgetAuthorCode||'',enabled:config.enabled,monitorAllYears:config.monitorAllYears===true,portalKeyStored:!!config.portalKey,siopTokenStored:!!config.siopToken,siopLoginStored:!!(config.siopCpf&&config.siopPassword),sectorAccess:Object.fromEntries((['estruturasuas','simec-fnde'] as SectorSource[]).map(source=>[source,{tokenStored:!!config.sectorAccess?.[source]?.token,endpoint:config.sectorAccess?.[source]?.endpoint||'',authMode:config.sectorAccess?.[source]?.authMode||'bearer',headerName:config.sectorAccess?.[source]?.headerName||''}])),version:raw?.version}:null,
     sources:snapshots.docs.filter(d=>scopes.has(d.data().scope)).map(d=>({source:d.id,...d.data(),checkedAt:d.data().checkedAt?.toDate().toISOString(),successAt:d.data().successAt?.toDate().toISOString()})),
+    unreadCounts,
     notifications:notices.docs.filter(d=>scopes.has(d.data().scope)).map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toDate().toISOString()})),
     programNotifications:programNotices.docs.filter(d=>d.data().scope===raw?.programScope).map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toDate().toISOString()})) };
 }
 
 async function syncPrograms(tenant:string, raw:any, saved:MonitorConfig, run:string,runField:'run'|'programRun'='run') {
-  const r=root(tenant),year=new Date().getFullYear(),uf=await programUf(tenant),scope=digest(['programs','open-baseline-v1',year,uf]);
+  const r=root(tenant),year=new Date().getFullYear(),uf=await programUf(tenant),scope=digest(['programs','open-and-linked-baseline-v2',year,uf]);
   const ref=r.collection('sources').doc('programas-transferegov');
   try{
     let rows=await transferPrograms(year,uf);
     const owner=await identity(tenant);
-    try{rows=await addExplicitProgramMatches(rows,year,owner.name||saved.name);}catch{/* Sem vínculo nominal publicado, os alertas de oportunidade continuam disponíveis. */}
+    rows=await addExplicitProgramMatches(rows,year,owner.name||saved.name);
     try{
       const own=await scopedAuthor(tenant,year);
       const indicated=await siop({...saved,...own});
@@ -274,13 +281,13 @@ async function syncPrograms(tenant:string, raw:any, saved:MonitorConfig, run:str
     await db.runTransaction(async tx=>{
       const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();
       if(current?.version!==raw.version||current?.[runField]!==run)throw new Error('Configuração alterada durante a consulta de programas.');
-      const previous=before?.scope===scope&&Array.isArray(before.rows)?before.rows:null;
+      const previous=previousProgramBaseline(before,{scope,year,uf});
       const {baseline,changes:changed}=openProgramBaselineChanges(previous,rows);
       if(Buffer.byteLength(JSON.stringify(baseline))>650000)throw new Error('Baseline de programas abertos acima do limite de armazenamento.');
       if(changed.length>400)throw new Error('Mais de 400 alterações de programas nesta consulta. Revisão necessária.');
       const now=Timestamp.now();
+      tx.set(ref,{scope,source:'programas-transferegov',year,uf,rows:baseline,baselineCount:baseline.length,catalogCount,status:'ok',message:`${baseline.length} programas com prazo aberto ou vínculo explícito monitorados para ${uf}, entre ${catalogCount} registros consultados.`,checkedAt:now,successAt:now});
       tx.update(r,{programScope:scope});
-      tx.set(ref,{scope,source:'programas-transferegov',year,uf,rows:baseline,baselineCount:baseline.length,catalogCount,status:'ok',message:`${baseline.length} programas com prazo aberto monitorados para ${uf}, entre ${catalogCount} registros consultados.`,checkedAt:now,successAt:now});
       for(const program of changed){
         const explicit=program.matches?.filter(match=>match.kind==='explicit')||[];
         const candidates=program.matches?.filter(match=>match.kind==='candidate')||[];
@@ -299,8 +306,7 @@ async function syncPrograms(tenant:string, raw:any, saved:MonitorConfig, run:str
     await db.runTransaction(async tx=>{
       const current=(await tx.get(r)).data(),before=(await tx.get(ref)).data();
       if(current?.version!==raw.version||current?.[runField]!==run)return;
-      tx.update(r,{programScope:scope});
-      tx.set(ref,{...(before?.scope===scope?before:{}),scope,source:'programas-transferegov',year,uf,status:'error',message,checkedAt:Timestamp.now()});
+      tx.set(ref,failedProgramSnapshot(before,{scope,source:'programas-transferegov',year,uf,message,checkedAt:Timestamp.now()}));
     });
     await recordLineageStep({name:'amendments.programs.failed',sourceSystems:['transferegov'],transformation:'normalize-and-match-transfer-programs',transformationVersion:'v1',outputRefs:[ref.path],status:'error',warnings:1});
   }
@@ -319,11 +325,11 @@ async function refreshProgramsWithoutConfiguration(tenant:string){
   finally{await db.runTransaction(async tx=>{const current=(await tx.get(r)).data();if(current?.programRun===run)tx.update(r,{programLockUntil:Timestamp.fromMillis(0)});});}
 }
 async function ensureProgramBaseline(tenant:string){
-  const year=new Date().getFullYear(),uf=await programUf(tenant),scope=digest(['programs','open-baseline-v1',year,uf]);
+  const year=new Date().getFullYear(),uf=await programUf(tenant),scope=digest(['programs','open-and-linked-baseline-v2',year,uf]);
   const source=(await root(tenant).collection('sources').doc('programas-transferegov').get()).data();
-  const successAt=source?.successAt?.toMillis?.()||0,checkedAt=source?.checkedAt?.toMillis?.()||0;
+  const successAt=source?.successAt?.toMillis?.()||0,attemptedAt=source?.attemptedAt?.toMillis?.()||0;
   if(source?.scope===scope&&successAt>Date.now()-60*60*1000)return;
-  if(source?.status==='error'&&checkedAt>Date.now()-5*60*1000)return;
+  if(source?.attemptedStatus==='error'&&attemptedAt>Date.now()-5*60*1000)return;
   await refreshProgramsWithoutConfiguration(tenant);
 }
 async function programAlertsState(tenant:string,start:string,end:string){
@@ -554,6 +560,11 @@ export async function handleAmendments(req:CallableRequest) {
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
   return runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId},async()=>{
   if(action==='context'){try{return await clientMandates(await identity(tenant));}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
+  if(action==='notificationPage'){
+    const [snapshot,owner]=await Promise.all([root(tenant).get(),identity(tenant)]);
+    const raw=snapshot.data(),config=await monitorConfig(tenant,raw);
+    return notificationPage(root(tenant),notificationScopes(raw,owner,config),req.data.kind,req.data.after);
+  }
   if(action==='programAlerts')return programAlertsState(tenant,String(req.data.periodStart||''),String(req.data.periodEnd||''));
   if(action==='programDetails'){
     const sourceId=String(req.data.sourceId||''),code=String(req.data.code||''),notificationId=String(req.data.programNotificationId||'');
@@ -587,7 +598,7 @@ export async function handleAmendments(req:CallableRequest) {
       const result=await searchTransferPrograms(year,queryUf,effectiveFilter);
       const stored=(await root(tenant).get()).data(),saved=await monitorConfig(tenant,stored);
       let rows=result.rows;
-      try{const owner=await identity(tenant);rows=await addExplicitProgramMatches(rows,year,owner.name||String(saved.name||''));}catch{}
+      const owner=await identity(tenant);rows=await addExplicitProgramMatches(rows,year,owner.name||String(saved.name||''));
       try{const own=await scopedAuthor(tenant,year);rows=matchTransferPrograms(rows,await siop({...saved,...own,enabled:false} as MonitorConfig));}catch{}
       const response={...result,rows,uf:ownUf,geographicScope,scopeLabel:geographicScope==='own'?ownUf:geographicScope==='all'?'Brasil':requestedStates.join(', ')};
       await recordLineageStep({name:'amendments.programs.returned',sourceSystems:['transferegov','siop'],transformation:'filter-and-match-transfer-programs',transformationVersion:'v1',outputRefs:['callable-response'],recordsRead:rows.length,status:'ok'});

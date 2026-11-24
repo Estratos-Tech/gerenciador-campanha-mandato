@@ -27,7 +27,7 @@ test('portal FNS é público, mantém evidência bruta e não transforma pago ag
   }));
   assert.ifError(captured.error);assert.equal(seen.length,4);assert.equal(captured.payloads.length,4);
   assert.equal(captured.result.length,1);const row=captured.result[0];
-  assert.equal(row.amendment,code);assert.equal(row.beneficiary,cnpj);assert.equal(row.amount,100);
+  assert.equal(row.amendment,code);assert.equal(row.beneficiary,'');assert.equal(row.beneficiaryDocument,cnpj);assert.equal(row.beneficiaryRole,'indication');assert.equal(row.amount,100);
   assert.equal(row.objectStage,'proposal');assert.equal(row.payment,false);assert.equal(row.coverageStatus,'partial');assert.equal(row.paid,undefined);assert.equal(row.committed,undefined);
   assert.equal(seen[0].url.searchParams.get('cpfCnpjUg'),cnpj);
   assert.equal(seen[1].url.searchParams.get('coMunicipioIbge'),'110001');
@@ -51,6 +51,7 @@ test('FNS adia no orçamento da fatia e retoma pelas respostas persistidas sem r
 
 test('vínculo FNS usa exercício, emenda completa e CNPJ; ID não muda com situação/valor',()=>{
  const rows=normalizeFnsProposal(fixture,code,2026,cnpj);
+ assert.equal(rows[0].beneficiary,'');assert.equal(rows[0].beneficiaryDocument,cnpj);assert.equal(rows[0].beneficiaryRole,'indication');
  assert.equal(normalizeFnsProposal(fixture,'202643600008',2026,cnpj).length,0);
  assert.equal(normalizeFnsProposal(fixture,'202543600007',2025,cnpj).length,0);
  assert.throws(()=>normalizeFnsProposal(fixture,code,2026,'99999999000199'),/CNPJ/);
@@ -147,4 +148,21 @@ test('monitor FNS concede uma fatia independente a cada emenda',async()=>{
 test('referência pública local usa o mesmo coletor sem fabricar proveniência SIOP',async()=>{
  const {fnsForPublicReference}=require('../lib/amendments-fns');const original=global.fetch;
  try{const seen=portal(normal);const rows=await withFnsCollection(()=>fnsForPublicReference(code,2026,cnpj));assert.equal(rows.length,1);assert.equal(seen.length,4);assert.equal(rows[0].payment,false);await assert.rejects(()=>withFnsCollection(()=>fnsForPublicReference('43600007',2026,cnpj)),/inválida/);}finally{global.fetch=original;}
+});
+
+
+test('FNS aceita a quantidade oficial de beneficiários e adia somente por orçamento operacional',async()=>{
+ const {classifySectorMonitorFailure}=require('../lib/amendments-sector');
+ const original=global.fetch;
+ try{
+  const seen=portal(()=>{throw Error('Não deve haver HTTP sem orçamento.');});
+  for(const count of [1,19,101,251]){
+   const rows=Array.from({length:count},(_,index)=>({...siop[0],beneficiary:String(12345678000100+index)}));
+   let captured;
+   await assert.rejects(()=>withFnsCollection(()=>fnsForAmendment(code,2026,rows),{requestBudget:{take:()=>false}}),error=>{captured=error;return /orçamento interno/.test(error.message);});
+   assert.equal(classifySectorMonitorFailure('investsus-fns',code,captured).failureCode,'COLLECTION_BUDGET_DEFERRED');
+  }
+  assert.equal(seen.length,0);
+ }finally{global.fetch=original;}
+ for(const message of ['Mais de vinte grupos de propostas FNS','Mais de sessenta propostas FNS'])assert.equal(classifySectorMonitorFailure('investsus-fns',code,Error(message)).failureCode,'RESPONSE_LIMIT_EXCEEDED');
 });

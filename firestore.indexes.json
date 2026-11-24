@@ -1,6 +1,26 @@
 {
   "indexes": [
     {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "programNotifications",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"read","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "programNotifications",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"read","order":"ASCENDING"}]
+    },
+    {
       "collectionGroup": "bbPixSandboxBatches",
       "queryScope": "COLLECTION",
       "fields": [

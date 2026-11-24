@@ -9,6 +9,7 @@ import react from '@vitejs/plugin-react';
 const server=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},resolve:{alias:{'@':process.cwd()}},cacheDir:'.local/program-card-test-cache',plugins:[react()],server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 after(()=>server.close());
 const {AmendmentCardProgram}=await server.ssrLoadModule('/app/amendment-card-program.tsx');
+const {identifyAmendmentPrograms}=await server.ssrLoadModule('/lib/amendment-program.ts');
 const amendment='202643600007';
 const realFixture=JSON.parse(readFileSync(new URL('../functions/test/fixtures/transfer-program-5500020260005.json',import.meta.url),'utf8'));
 const record={source:'siop',id:'43600007-10.36901.10.302.5018.2E90.0001-0000.0.1000.3390.6-00000000000000',amendment,year:2026};
@@ -28,7 +29,7 @@ test('vínculo enriquecido apresenta órgão, ação, prazo e unidade na hierarq
  const enriched={...program,code:raw.cod_programa,name:raw.nome_programa,ministryCode:raw.cod_orgao_sup_programa,ministry:raw.desc_orgao_sup_programa,executor:raw.orgao_executor,actionCode:'21FR',status:'expired',endDate:raw.dt_prog_fim_emenda_par,matches:[{kind:'explicit',amendment:linkedAmendment}]};
  const html=render({row:{amendment:linkedAmendment,essential:{year:2026},rows:[realFixture.classification]},programs:[enriched]});
  assert.match(html,/55000 Ministério do Desenvolvimento e Assistência Social/);
- assert.match(html,/Ação 21FR · Apoio e Acolhimento Objetivando/);
+ assert.match(html.replace(/<[^>]+>/g,''),/Ação 21FR · Apoio e Acolhimento Objetivando/);
  assert.match(html,/Expirou 09\/10/);
  assert.match(html,/Código do programa:.*5500020260005/);
  assert.match(html,/Unidade: 55101 · MIN\.DESENV/);
@@ -63,7 +64,8 @@ test('candidatura, outro exercício ou outra emenda não atribuem nome ao progra
 
 test('classificação SIOP deduplica beneficiários e aceita registro total sem inventar nome',()=>{
   const html=render({row:{...row,rows:[record,{...record,id:record.id.replace(/00000000000000$/,'total')}]}});
-  assert.equal((html.match(/5018/g)||[]).length,1);
+  const identities=identifyAmendmentPrograms({...row,rows:[record,{...record,id:record.id.replace(/00000000000000$/,'total')}]},[]);
+  assert.equal(identities.filter(identity=>identity.code==='5018').length,1);
   assert.match(html,/nome não informado/);
 });
 

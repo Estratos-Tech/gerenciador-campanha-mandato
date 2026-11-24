@@ -1,5 +1,7 @@
 # Modelo de domínio
 
+O estado de Emendas inclui `unreadCounts` (`amendments`, `programs`, `total`) para os registros com leitura explícita `read=false` nos escopos ativos autorizados. Esses totais não dependem do tamanho dos arrays recentes retornados. A leitura paginada mantém o grão de uma notificação por ID; contrato e limites no [Módulo Emendas](modules/amendments.md).
+
 ## Vocabulário central
 
 | Termo | Definição |
