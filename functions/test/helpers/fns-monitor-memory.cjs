@@ -6,6 +6,7 @@ const base=path.join(__dirname,'../../lib'),nativeRequire=require('node:module')
 const {Timestamp}=nativeRequire('firebase-admin/firestore');
 const {validateUserInput,Serializer}=nativeRequire('@google-cloud/firestore/build/src/serializer');
 const core=nativeRequire('./amendments-core');
+const transferProgramsModule=nativeRequire('./transfer-programs');
 const fixture=require('../fixtures/fns-public-proposal.json');
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const code='202643600007',other='202643600009',cnpj=fixture.cnpj;
@@ -34,7 +35,7 @@ function instance(store,tenant='review-a'){
  const fns=load('amendments-fns'),sector=load('amendments-sector',{'./amendments-fns':fns});
  const row=fns.normalizeFnsProposal(fixture,code,2026,cnpj)[0];
  const siopRow={id:'siop-a',source:'siop',amendment:code,beneficiary:cnpj,budgetUnit:'36901',date:'',status:'Indicação',amount:100,payment:false,detail:''};
- const control={siopRows:[siopRow],loader:sector.collectSectorMonitor,sectorCalls:0};
+ const control={siopRows:[siopRow],loader:sector.collectSectorMonitor,sectorCalls:0,programRows:[],programLinkFailure:false};
  class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
  const overrides={
   'firebase-admin/app':{getApps:()=>[{}]},'firebase-admin/firestore':{getFirestore:()=>store.db,Timestamp},
@@ -43,13 +44,13 @@ function instance(store,tenant='review-a'){
   './observability':{runObservedOperation:async(_meta,task)=>task(),currentOperation:()=>({operationId:'operation-fixture'}),recordIntegrationFailure:async failure=>{control.observedFailures=(control.observedFailures||[]).concat(failure);},recordIntegrationDeferral:async deferral=>{control.observedDeferrals=(control.observedDeferrals||[]).concat(deferral);},recordLineageStep:async()=>{},recordCacheObservation:()=>{}},
   './amendment-scope':{clientMandates:async()=>({years:[2026]}),clientAuthor:async()=>({name:'TEST AUTHOR',authorCode:'4360',year:2026})},
   './amendments-core':{...core,json:async()=>({data_ultima_atualizacao:'2026-01-01T00:00:00'}),siop:async()=>control.siopRows,transparencia:async()=>[],transferegov:async()=>[],transferPages:async()=>[]},
-  './amendments-public-portal':{PUBLIC_PORTAL_VERSION:'portal-public-csv-v1',collectPublicPortal:async()=>{if(control.publicFailure)throw Error('Synthetic public source failure');return {rows:control.publicRows||[],sourceVersions:{summary:'fixture',documents:'fixture'},sourcePublishedAt:'2026-01-01T00:00:00Z'};}},
+  './amendments-public-portal':{PUBLIC_PORTAL_VERSION:'portal-public-csv-v2-action-unit-names',collectPublicPortal:async()=>{if(control.publicFailure)throw Error('Synthetic public source failure');return {rows:control.publicRows||[],sourceVersions:{summary:'fixture',documents:'fixture'},sourcePublishedAt:'2026-01-01T00:00:00Z'};}},
   './amendments-public-transfers':{PUBLIC_TRANSFER_VERSION:'public-transfers-v1',publicBeneficiaries:async()=>control.publicBeneficiaries||[],publicPlanHistory:async()=>[]},
   './amendments-public-impediments':{PUBLIC_IMPEDIMENT_VERSION:'public-impediments-dated-v1',publicImpediments:async()=>({rows:[],sourcePublishedAt:'2026-05-20T00:00:00Z',reportUrl:'https://www.gov.br/planejamento/fixture'})},
   './amendments-collective':{collectiveMonitor:async()=>[]},
   './amendments-fns':fns,
   './amendments-sector':{...sector,collectSectorMonitor:async(...args)=>{control.sectorCalls++;return control.loader(...args);}},
-  './transfer-programs':{transferPrograms:async()=>[],addExplicitProgramMatches:async rows=>rows,matchTransferPrograms:rows=>rows,openProgramBaselineChanges:()=>({baseline:[],changes:[]})}
+  './transfer-programs':{transferPrograms:async()=>control.programRows,addExplicitProgramMatches:async rows=>{if(control.programLinkFailure)throw Error('Synthetic program-link failure');return rows;},failedProgramSnapshot:transferProgramsModule.failedProgramSnapshot,matchTransferPrograms:rows=>rows,openProgramBaselineChanges:transferProgramsModule.openProgramBaselineChanges,previousProgramBaseline:transferProgramsModule.previousProgramBaseline}
  };
  const module=load('amendments',overrides);
  if(!store.records.has(root)){

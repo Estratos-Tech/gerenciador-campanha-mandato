@@ -58,7 +58,7 @@ export function classifySectorMonitorFailure(source:SectorSource,code:string,err
   else if(http==='401'||http==='403'){reason='unauthorized';failureCode=`HTTP_${http}_ACCESS_REFUSED`;safeMessage=`O portal recusou a consulta com HTTP ${http}.`;}
   else if(http){reason=http.startsWith('5')?'unavailable':'contract';failureCode=`HTTP_${http}`;safeMessage=`O portal respondeu HTTP ${http}.`;}
   else if(/timeout|indispon|network|fetch failed/i.test(message)){reason='unavailable';failureCode=/timeout/i.test(message)?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE';safeMessage=/timeout/i.test(message)?'A consulta excedeu o tempo limite.':'O portal ou a rede estavam indisponíveis durante a consulta.';}
-  else if(/excedeu 2 MB|excedeu 8 MB|acima do limite|Mais de 200|mais de 200/i.test(message)){failureCode='RESPONSE_LIMIT_EXCEEDED';safeMessage='A resposta excedeu o limite seguro configurado para a coleta.';}
+  else if(/excedeu 2 MB|excedeu 8 MB|acima do limite|Mais de 200|mais de 200|Mais de \d+ CNPJs|Mais de vinte grupos|Mais de sessenta propostas/i.test(message)){failureCode='RESPONSE_LIMIT_EXCEEDED';safeMessage='A resposta excedeu o limite seguro configurado para a coleta.';}
   else if(/não retornou JSON válido/i.test(message)){failureCode='INVALID_JSON';safeMessage='O portal não retornou JSON válido.';}
   else if(/Formato inesperado|HTML|content-type/i.test(message)){failureCode='UNEXPECTED_CONTENT_TYPE';safeMessage='O portal retornou um formato diferente do JSON esperado.';}
   else if(/Paginação|página incompleta|repetiu uma página|Total inconsistente|cinco páginas/i.test(message)){failureCode='INVALID_PAGINATION';safeMessage='A paginação publicada pelo portal estava incompleta ou inconsistente.';}

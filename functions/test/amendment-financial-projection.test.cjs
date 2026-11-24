@@ -18,7 +18,7 @@ test('caso principal: reconcilia dotação, indicação excedente, proposta, emp
  ];
  const result=projectAmendmentFinancials(amendment,rows,coverage({siop:'ok',parcerias:'ok',transparencia:'ok'}));
  assert.deepEqual(Object.fromEntries(Object.entries(result.metrics).map(([key,value])=>[key,value.amount])),{
-  budget:430000,indications:630000,proposals:430000,committed:430000,paidInYear:0,remainsPaid:0,paid:0,withoutCommitment:0,withoutIndication:0,excessIndication:200000,
+  budget:430000,indications:630000,proposals:430000,committed:430000,paidInYear:0,remainsPaid:0,paid:0,withoutCommitment:0,withoutIndication:0,excessIndication:200000,indicatedNotCommitted:200000,
  });
  assert.equal(result.paidIncludesRemains,true);
  assert.match(result.reconciliationAlert,/não representa recurso disponível/);
@@ -30,7 +30,7 @@ test('caso principal: reconcilia dotação, indicação excedente, proposta, emp
 
 test('ausência monetária permanece nula e não libera cálculos derivados',()=>{
  const result=projectAmendmentFinancials(amendment,[row('siop','missing',{budgetAmount:null,beneficiaryAmount:null})],coverage({siop:'ok'}));
- for(const key of ['budget','indications','withoutCommitment','withoutIndication','excessIndication'])assert.equal(result.metrics[key].amount,null,key);
+ for(const key of ['budget','indications','withoutCommitment','withoutIndication','excessIndication','indicatedNotCommitted'])assert.equal(result.metrics[key].amount,null,key);
  assert.notEqual(result.metrics.budget.coverage,'confirmed');
 });
 

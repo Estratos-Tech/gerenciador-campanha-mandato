@@ -1,0 +1,76 @@
+/* Card markup, proportions and palette from amendments-neural-dashboard.html. */
+.amendment-card {
+  --prototype-primary: #a6c5ff;
+  --prototype-line: #253451;
+  --prototype-text: #f3f6ff;
+  --prototype-muted: #aebbd3;
+  --prototype-warning: #ffd817;
+  container-type: inline-size;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgb(166 197 255 / .18);
+  border-radius: 19px;
+  background: #0a1324;
+  color: var(--prototype-text);
+  font-family: Manrope, var(--font-manrope, Arial), sans-serif;
+}
+.amendment-card::before {content: '';display: block;height: 2px;background: linear-gradient(90deg, var(--prototype-warning), var(--prototype-primary), transparent 76%);}
+.amendment-card .amendment-main {padding: 26px;}
+.amendment-card .amendment-top {display: grid;grid-template-columns: minmax(0, 1.1fr) minmax(480px, 1fr);gap: 26px;}
+.amendment-card .amendment-kicker {color: var(--prototype-primary);font-size: .875rem;font-weight: 800;letter-spacing: .12em;text-transform: uppercase;}
+.amendment-card .amendment-title {margin: 10px 0;font-size: 1.5rem;font-weight: 800;line-height: 1.35;letter-spacing: -.02em;overflow-wrap: anywhere;}
+.amendment-card .amendment-meta {margin: 6px 0;color: var(--prototype-muted);font-size: .9375rem;line-height: 1.65;overflow-wrap: anywhere;}
+.amendment-card .amendment-meta code {color: #cad9f5;font-family: ui-monospace, SFMono-Regular, Menlo, monospace;}
+.amendment-card .deadline {display: inline-block;margin-left: 6px;border: 1px solid rgb(166 197 255 / .26);border-radius: 999px;padding: 2px 7px;color: var(--prototype-primary);background: rgb(166 197 255 / .08);font-size: .59rem;}
+.amendment-card .deadline.expired {border-color: rgb(255 113 137 / .26);color: #ff7189;background: rgb(255 113 137 / .08);}
+.amendment-card .amendment-values {display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 9px;align-content: start;}
+.amendment-card .amendment-value {min-width: 0;border-left: 1px solid var(--prototype-line);padding-left: 11px;}
+.amendment-card .amendment-value span {display: block;color: var(--prototype-muted);font-size: .58rem;letter-spacing: .06em;text-transform: uppercase;}
+.amendment-card .amendment-value strong {display: block;margin-top: 4px;font-size: .73rem;font-weight: 800;font-variant-numeric: tabular-nums;overflow-wrap: anywhere;}
+.amendment-card .amendment-value small {color: var(--prototype-warning);font-size: .59rem;}
+.amendment-card .amendment-value.highlight strong {color: var(--prototype-warning);}
+.amendment-card .amendment-narrative {margin: 17px 0 0;border-left: 2px solid rgb(166 197 255 / .34);padding-left: 13px;color: #bdc9df;font-size: .72rem;line-height: 1.7;}
+.amendment-card .amendment-reconciliation {margin: 14px 0 0;padding: 10px 12px;border: 1px solid #ffd81745;border-radius: 10px;color: #ffe36d;background: #ffd81709;font-size: .72rem;line-height: 1.6;}
+.amendment-card>fieldset {min-width: 0;margin: 0;border: 0;padding: 0;}
+.amendment-card .amendment-details {border-top: 1px solid var(--prototype-line);}
+.amendment-card .amendment-details>summary {display: flex;align-items: center;justify-content: space-between;gap: 12px;cursor: pointer;padding: 14px 20px;color: var(--prototype-primary);font-size: .73rem;font-weight: 800;list-style: none;}
+.amendment-card .amendment-details>summary::-webkit-details-marker {display: none;}
+.amendment-card .detail-badges {display: flex;flex-wrap: wrap;justify-content: flex-end;gap: 6px;}
+.amendment-card .detail-badge {border: 1px solid rgb(166 197 255 / .22);border-radius: 999px;padding: 4px 8px;color: var(--prototype-primary);background: rgb(166 197 255 / .07);font-size: .6rem;font-weight: 400;}
+.amendment-card .detail-table-wrap {max-width: 100%;overflow-x: auto;border-top: 1px solid var(--prototype-line);}
+.amendment-card .detail-table {width: 100%;min-width: 910px;border-collapse: collapse;font-size: .65rem;}
+.amendment-card .detail-table th {padding: 10px 12px;color: #a5b5d1;background: rgb(18 30 54 / .78);font-size: .55rem;font-weight: 700;letter-spacing: .08em;text-align: left;text-transform: uppercase;}
+.amendment-card .detail-table td {padding: 12px;border-top: 1px solid rgb(37 52 81 / .72);color: #c9d4e8;vertical-align: top;}
+.amendment-card .detail-table td:nth-last-child(-n+3),.amendment-card .detail-table th:nth-last-child(-n+3) {text-align: right;white-space: nowrap;}
+.amendment-card .detail-table td:nth-child(1) {max-width: 220px;overflow-wrap: anywhere;}
+.amendment-card .detail-table td:nth-child(2) {min-width: 175px;max-width: 280px;}
+.amendment-card .detail-table small {display: block;margin-top: 4px;color: var(--prototype-muted);}
+.amendment-card .prototype-record-link {color: var(--prototype-text);font-family: ui-monospace, SFMono-Regular, Menlo, monospace;text-align: left;text-decoration: underline;text-underline-offset: 3px;cursor: pointer;overflow-wrap: anywhere;}
+.amendment-card .prototype-conflict {color: #ff98aa;}
+.amendment-card .amendment-table-note {margin: 0;padding: 10px 20px;color: var(--prototype-muted);font-size: .65rem;line-height: 1.65;}
+.amendment-card .prototype-card-footer {display: flex;flex-wrap: wrap;align-items: center;justify-content: space-between;gap: 12px;border-top: 1px solid var(--prototype-line);padding: 14px 20px;color: var(--prototype-muted);font-size: .67rem;}
+.amendment-card .prototype-details-button,.amendment-card .prototype-table-pages button {display: inline-flex;gap: 10px;align-items: center;justify-content: center;border: 1px solid rgb(166 197 255 / .32);border-radius: 12px;padding: 9px 13px;color: var(--prototype-primary);background: rgb(166 197 255 / .07);font: inherit;cursor: pointer;}
+.amendment-card .prototype-details-button:hover {background: #a6c5ff20;}
+.amendment-card .prototype-table-pages {display: flex;align-items: center;justify-content: flex-end;gap: 12px;padding: 12px 20px;font-size: .65rem;color: var(--prototype-muted);}
+.amendment-card button:disabled,.amendment-card fieldset:disabled button {cursor: default;opacity: .5;}
+.amendment-card :is(button,summary,[tabindex]):focus-visible {outline: 2px solid var(--prototype-primary);outline-offset: -3px;}
+/* Larger type is intentional: this is an operational dashboard. */
+.amendment-card .amendment-values {gap:20px 14px;}
+.amendment-card .amendment-value span {font-size:.875rem;letter-spacing:.02em;line-height:1.5;}
+.amendment-card .amendment-value strong {font-size:1.2rem;line-height:1.5;margin-top:6px;}
+.amendment-card .amendment-value small,.amendment-card .deadline {font-size:.8125rem;}
+.amendment-card .amendment-value:nth-child(3) strong {color:#bb9dff;}
+.amendment-card .amendment-value:nth-child(4) strong {color:#68e5bb;}
+.amendment-card .amendment-narrative,.amendment-card .amendment-reconciliation {font-size:1rem;line-height:1.75;}
+.amendment-card .amendment-details>summary {font-size:1rem;padding:18px 26px;}
+.amendment-card .detail-badge {font-size:.8125rem;}
+.amendment-card .detail-table {font-size:.9375rem;min-width:1100px;}
+.amendment-card .detail-table th {font-size:.8125rem;letter-spacing:.03em;padding:14px;}
+.amendment-card .detail-table td {padding:16px 14px;}
+.amendment-card .detail-table small {font-size:.8125rem;line-height:1.6;}
+.amendment-card .amendment-table-note,.amendment-card .prototype-card-footer,.amendment-card .prototype-table-pages {font-size:.875rem;}
+.amendment-card .prototype-details-button {font-size:1rem;padding:12px 18px;}
+@container (max-width: 1000px) {.amendment-card .amendment-top {grid-template-columns: minmax(0, 1fr);}}
+@container (max-width: 500px) {.amendment-card .amendment-values {grid-template-columns: repeat(2, minmax(0, 1fr));}.amendment-card .amendment-details>summary {align-items: flex-start;flex-direction: column;}.amendment-card .detail-badges {justify-content: flex-start;}}
+@container (max-width: 360px) {.amendment-card .amendment-main {padding:18px;}.amendment-card .amendment-values {grid-template-columns:minmax(0,1fr);}.amendment-card .amendment-value strong {font-size:1.125rem;overflow-wrap:normal;}.amendment-card .amendment-details>summary {padding:18px;}}
+@media (max-width: 1100px) {.amendment-card .amendment-top {grid-template-columns: minmax(0, 1fr);}}

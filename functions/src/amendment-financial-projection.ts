@@ -1,7 +1,7 @@
 import {AmendmentRow, normalize} from './amendments-core';
 
 export type FinancialCoverage='confirmed'|'partial'|'unavailable'|'conflict';
-export type FinancialMetricKey='budget'|'indications'|'proposals'|'committed'|'paidInYear'|'remainsPaid'|'paid'|'withoutCommitment'|'withoutIndication'|'excessIndication';
+export type FinancialMetricKey='budget'|'indications'|'proposals'|'committed'|'paidInYear'|'remainsPaid'|'paid'|'withoutCommitment'|'withoutIndication'|'excessIndication'|'indicatedNotCommitted';
 export type FinancialSourceCoverage={source:string;status:string;message?:string;checkedAt?:string|null;successAt?:string|null;sourcePublishedAt?:string|null};
 export type FinancialMemoryItem={
   source:string;sourceRecordId:string;value:number|null;deduplicationKey:string;
@@ -133,7 +133,9 @@ export function projectAmendmentFinancials(amendment:string,rows:readonly Amendm
   const withoutIndication=derived(indications,'withoutIndication','Sem indicação = máximo(dotação − indicação vigente, 0).');
   const excessConfirmed=budget.coverage==='confirmed'&&indications.coverage==='confirmed'&&budget.amount!==null&&indications.amount!==null;
   const excessIndication=metric(excessConfirmed?Math.max(indications.amount!-budget.amount!,0):null,excessConfirmed?'confirmed':budget.coverage==='conflict'||indications.coverage==='conflict'?'conflict':budget.amount!==null||indications.amount!==null?'partial':'unavailable','Excesso indicado = máximo(indicação vigente − dotação, 0).',excessConfirmed?[...indications.included,...budget.included]:[],[]);
+  const commitmentGapConfirmed=indications.coverage==='confirmed'&&committed.coverage==='confirmed'&&indications.amount!==null&&committed.amount!==null;
+  const indicatedNotCommitted=metric(commitmentGapConfirmed?Math.max(indications.amount!-committed.amount!,0):null,commitmentGapConfirmed?'confirmed':indications.coverage==='conflict'||committed.coverage==='conflict'?'conflict':indications.amount!==null||committed.amount!==null?'partial':'unavailable','Indicado ainda não empenhado = máximo(indicação vigente − empenhado, 0).',commitmentGapConfirmed?[...indications.included,...committed.included]:[],commitmentGapConfirmed?[]:[...indications.excluded,...committed.excluded,{source:'projection',sourceRecordId:amendment,value:null,deduplicationKey:'indicatedNotCommitted',snapshotAt:null,status:'not_calculated',reason:'Cálculo não executado porque indicação e empenhado não estão ambos confirmados.'}]);
   const reconciliationAlert=excessIndication.amount!==null&&excessIndication.amount>0?'As indicações publicadas excedem a dotação confirmada. O excesso é não reconciliado e não representa recurso disponível.':null;
 
-  return {amendment,paidIncludesRemains:true,reconciliationAlert,sourceCoverage:[...sourceCoverage],metrics:{budget,indications,proposals,committed,paidInYear,remainsPaid,paid,withoutCommitment,withoutIndication,excessIndication}};
+  return {amendment,paidIncludesRemains:true,reconciliationAlert,sourceCoverage:[...sourceCoverage],metrics:{budget,indications,proposals,committed,paidInYear,remainsPaid,paid,withoutCommitment,withoutIndication,excessIndication,indicatedNotCommitted}};
 }

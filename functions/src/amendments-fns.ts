@@ -124,14 +124,14 @@ export function normalizeFnsProposal(proposal:RecordValue,code:string,year:numbe
   const values=[...new Set(linked.map((p:RecordValue)=>money(p.vlIndObjeto)))];
   if(values.length>1)throw new Error('Proposta pública FNS com valores de indicação divergentes para a mesma emenda.');
   // Proposal totals/OBs may combine several amendments. Never allocate them to one.
-  return [{id:`fns-proposta-${hash([cnpj,proposal.nuProposta,code])}`,source:'investsus-fns',amendment:code,year,proposalId:String(proposal.nuProposta),beneficiary:cnpj,status:String(proposal.situacao?.descricaoSituacaoproposta||'Situação da proposta não informada'),date:date(proposal.situacao?.dataSituacaoProjeto),amount:values[0]??null,amendmentAttributedAmount:values[0]??null,payment:false,...(proposal.coTipoProposta?{object:proposal.coTipoProposta}:{}),objectStage:'proposal',coverageStatus:'partial',coverageMessage:'Propostas FAF do exercício consultado e município do beneficiário; não cobre todo o histórico nem todos os repasses FNS.',detail:`Proposta FAF ${proposal.nuProposta}; valor atribuído por esta emenda. Empenho, pago agregado e ordens bancárias da proposta constam da evidência bruta e não são atribuídos como pagamento desta emenda. Fonte: ${FNS_PORTAL}/#/proposta; coleta pública sem token institucional.`}];
+  return [{id:`fns-proposta-${hash([cnpj,proposal.nuProposta,code])}`,source:'investsus-fns',amendment:code,year,proposalId:String(proposal.nuProposta),beneficiary:'',beneficiaryDocument:cnpj,beneficiaryRole:'indication',status:String(proposal.situacao?.descricaoSituacaoproposta||'Situação da proposta não informada'),date:date(proposal.situacao?.dataSituacaoProjeto),amount:values[0]??null,amendmentAttributedAmount:values[0]??null,payment:false,...(proposal.coTipoProposta?{object:proposal.coTipoProposta}:{}),objectStage:'proposal',coverageStatus:'partial',coverageMessage:'Propostas FAF do exercício consultado e município do beneficiário; não cobre todo o histórico nem todos os repasses FNS.',detail:`Proposta FAF ${proposal.nuProposta}; beneficiário identificado pelo CNPJ consultado, sem nome publicado neste contrato. Valor atribuído por esta emenda. Empenho, pago agregado e ordens bancárias da proposta constam da evidência bruta e não são atribuídos como pagamento desta emenda. Fonte: ${FNS_PORTAL}/#/proposta; coleta pública sem token institucional.`}];
 }
 
 export async function fnsForAmendment(code:string,year:number,siopRows:readonly AmendmentRow[]):Promise<AmendmentRow[]>{
   if(!new RegExp(`^${year}\\d{8}$`).test(code))throw new Error('FNS exige código oficial completo da emenda e exercício correspondente.');
   const beneficiaries=verifiedIndicationDocuments(siopRows,code);
   if(!beneficiaries.length)throw new Error('Nenhuma fonte oficial consultada publicou CNPJ de beneficiário indicado para vínculo seguro no portal público FNS.');
-  if(beneficiaries.length>10)throw new Error('Mais de dez CNPJs de beneficiários; coleta pública FNS excederia o limite.');
+  // Officially linked beneficiaries define scope; request/time/byte budgets bound each slice.
   return collectFnsBeneficiaries(code,year,beneficiaries);
 }
 

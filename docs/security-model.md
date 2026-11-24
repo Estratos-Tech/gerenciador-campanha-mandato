@@ -48,6 +48,10 @@ Esta autorização é específica da action; não muda as actions legadas. Ela �
 
 A integração não aceita URLs de consulta do navegador e não segue redirecionamentos ou links dos itens. `mandateWebNewsCache/{tenantId}/queries/{queryHash}` é backend-only, com negação explícita recursiva em `firestore.rules`, inclusive para administradores de plataforma. Não há leitura direta pelo frontend nem mudança em Storage. Cache e locks são manipulados pelo Admin SDK; `force` e filtros livres não são repassados ao serviço. Testes: `functions/test/mandate-web-news.test.cjs`, `functions/test/mandate-web-news-cache.test.cjs` e `functions/test/tenant-rules.test.cjs`.
 
+### Notificações de emendas
+
+As contagens e páginas de notificações de Emendas passam pela autorização administrativa vigente de `handleAmendments`. `notificationPage` aceita somente categoria e cursor; caminhos, tenant efetivo e escopos não são derivados do cursor. O documento do cursor é relido sob `amendmentMonitors/{tenantId}` e deve pertencer ao escopo autorizado antes de continuar a consulta. As coleções continuam bloqueadas para acesso direto pelo navegador.
+
 ### Coleta pública do FNS
 
 A fonte remota é pública; as ações de emendas, snapshots e brutos continuam privados e sujeitos à autorização e autoria do tenant. O conector não aceita URL/endpoints ou tokens FNS enviados pelo navegador, não segue redirects e não contorna login/CAPTCHA. CNPJ e código de autoria são derivados do SIOP autorizado e conferidos no detalhe oficial. A reutilização de respostas limita-se à coleta atual; não há cache compartilhado de dados entre tenants. Logs recebem endpoint sem filtros nem payload pessoal; a evidência bruta fica no caminho privado do tenant, incluindo snapshots legados. Contrato e limites: [Integrações — FNS](integrations.md#fns-coleta-do-portal-público).

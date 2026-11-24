@@ -4,7 +4,7 @@ export type FinancialMetric={amount:number|null;coverage:FinancialCoverage;formu
 export type AmendmentFinancialProjection={
   amendment:string;paidIncludesRemains:true;reconciliationAlert:string|null;
   sourceCoverage:{source:string;status:string;message?:string;checkedAt?:string|null;successAt?:string|null;sourcePublishedAt?:string|null}[];
-  metrics:Record<'budget'|'indications'|'proposals'|'committed'|'paidInYear'|'remainsPaid'|'paid'|'withoutCommitment'|'withoutIndication'|'excessIndication',FinancialMetric>;
+  metrics:Record<'budget'|'indications'|'proposals'|'committed'|'paidInYear'|'remainsPaid'|'paid'|'withoutCommitment'|'withoutIndication'|'excessIndication'|'indicatedNotCommitted',FinancialMetric>;
 };
 
 const money=(value:number|null)=>value===null?'Não informado':value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -21,6 +21,7 @@ const fields:{key:FinancialMetricKey;label:string;note?:string;conditional?:bool
   {key:'withoutCommitment',label:'Sem empenho'},
   {key:'withoutIndication',label:'Sem indicação'},
   {key:'excessIndication',label:'Indicações acima da dotação',conditional:true},
+  {key:'indicatedNotCommitted',label:'Indicado ainda não empenhado',conditional:true},
 ];
 const metricSources:Partial<Record<FinancialMetricKey,string[]>>={budget:['siop'],indications:['siop','parcerias'],proposals:['transferegov','parcerias','investsus-fns'],committed:['transparencia'],paidInYear:['transparencia'],remainsPaid:['transparencia'],paid:['transparencia']};
 const sourceStatusReason=(financial:AmendmentFinancialProjection,key:FinancialMetricKey)=>{
@@ -34,8 +35,8 @@ const sourceStatusReason=(financial:AmendmentFinancialProjection,key:FinancialMe
 const metricReason=(financial:AmendmentFinancialProjection,key:FinancialMetricKey)=>{
   const metric=financial.metrics[key];
   if(metric.coverage==='conflict')return 'Há valores divergentes para a mesma identidade financeira; o total foi bloqueado para conferência.';
-  if(key==='withoutCommitment'||key==='withoutIndication'||key==='excessIndication'){
-    const operands=key==='withoutCommitment'?[['dotação',financial.metrics.budget],['empenhado',financial.metrics.committed]]:[['dotação',financial.metrics.budget],['indicações',financial.metrics.indications]];
+  if(key==='withoutCommitment'||key==='withoutIndication'||key==='excessIndication'||key==='indicatedNotCommitted'){
+    const operands=key==='withoutCommitment'?[['dotação',financial.metrics.budget],['empenhado',financial.metrics.committed]]:key==='indicatedNotCommitted'?[['indicações',financial.metrics.indications],['empenhado',financial.metrics.committed]]:[['dotação',financial.metrics.budget],['indicações',financial.metrics.indications]];
     const missing=operands.filter(([,operand])=>(operand as FinancialMetric).amount===null||(operand as FinancialMetric).coverage!=='confirmed').map(([label])=>label);
     return missing.length?`Cálculo bloqueado porque ${missing.join(' e ')} ${missing.length>1?'não possuem confirmação completa':'não possui confirmação completa'}. O bloqueio evita fabricar saldos.`:'Todos os operandos estão confirmados; o resultado nunca é menor que zero.';
   }
@@ -66,9 +67,9 @@ function Memory({metric}:{metric:FinancialMetric}){
 }
 
 export function AmendmentFinancialSummary({financial,compact=false}:{financial:AmendmentFinancialProjection;compact?:boolean}){
-  const visible=fields.filter(field=>!field.conditional||financial.metrics[field.key].amount!==null&&financial.metrics[field.key].amount!>0);
+  const visible=fields.filter(field=>{const metric=financial.metrics[field.key];return !field.conditional||metric!==undefined&&metric.amount!==null&&metric.amount>0;});
   if(compact)return <div className="vals" aria-label="Indicadores financeiros consolidados da emenda">{visible.map(field=>{const metric=financial.metrics[field.key];return <div key={field.key} className={`val${field.key==='withoutCommitment'?' val-saldo':''}${field.key==='excessIndication'?' val-indicar':''}`} title={`${field.label}: ${metric.formula}`}>
-    <div className="rot">{field.label}</div><div className="num">{money(metric.amount)}</div>
+    <div className="rot">{field.label}</div><div className="num">{money(metric.amount)}</div><small className="amendment-metric-coverage" data-coverage={metric.coverage}>{coverageLabel[metric.coverage]}</small>
   </div>;})}{financial.reconciliationAlert&&<p role="alert" className="financial-alert">{financial.reconciliationAlert}</p>}</div>;
   return <section className={`amendment-financial-summary${compact?' amendment-financial-summary--compact':''}`} aria-label="Indicadores financeiros consolidados da emenda">
     <div className="amendment-financial-grid">{visible.map(field=>{const metric=financial.metrics[field.key];return <div key={field.key} className={field.key==='excessIndication'?'amendment-financial-indicator amendment-financial-indicator--alert':'amendment-financial-indicator'}>
