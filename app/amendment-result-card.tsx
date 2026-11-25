@@ -98,15 +98,17 @@ export function AmendmentResultCard({
       aria-label={`Emenda ${row.amendment}`}
     >
       <div className="amendment-main">
-        <div className="amendment-deadline-row">
-          {deadlineDate ? <span className={`deadline${view.deadlineLabel === "Expirado" ? " expired" : view.deadlineLabel === "Vence em breve" ? " soon" : ""}`}>
-            <strong>{view.deadlineLabel}</strong>
-            <time dateTime={view.linked!.endDate}>{deadlineDate}</time>
-          </span> : <span className="deadline unavailable"><strong>Indisponível</strong><span>—</span></span>}
-        </div>
         <div className="amendment-top">
           <div className="amendment-identity">
-            <h3 className="amendment-title">{view.kicker}</h3>
+            <div className="amendment-title-row">
+              <h3 className="amendment-title">{view.kicker}</h3>
+              <div className="amendment-deadline-row">
+                {deadlineDate ? <span className={`deadline${view.deadlineLabel === "Expirado" ? " expired" : view.deadlineLabel === "Vence em breve" ? " soon" : ""}`}>
+                  <strong>{view.deadlineLabel}</strong>
+                  <time dateTime={view.linked!.endDate}>{deadlineDate}</time>
+                </span> : <span className="deadline unavailable"><strong>Indisponível</strong><span>—</span></span>}
+              </div>
+            </div>
             <p className="amendment-meta">
               <code>
                 {view.actions.length ? `Ação ${view.actions.join(", ")}` : "Ação não informada"}

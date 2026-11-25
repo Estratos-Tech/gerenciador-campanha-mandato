@@ -3583,8 +3583,10 @@ html:not(.dark) .amendments-prototype :is(.amendments-standard-card,.query-limit
 .amendments-prototype .report-fidelity .amendment-program-description { display: flex; align-items: center; gap: 10px; width: min(100%,720px); min-width: 0; margin: 10px 0 12px; padding: 7px 11px; flex: none; }
 .amendments-prototype .report-fidelity .amendment-program-description strong { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
 .amendments-prototype .report-fidelity .amendment-program-description .program-description-trigger { flex: none; margin: 0; padding: 2px 0; white-space: nowrap; }
-.amendments-prototype .report-fidelity .amendment-deadline-row { display: flex; justify-content: flex-start; margin: 0 0 9px; }
-.amendments-prototype .report-fidelity .amendment-deadline-row .deadline { display: inline-grid; gap: 2px; min-width: 96px; margin: 0; padding: 5px 10px; border: 1px solid color-mix(in srgb,var(--report-success) 30%,transparent); border-radius: 9px; line-height: 1.2; text-align: left; }
+.amendments-prototype .report-fidelity .amendment-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.amendments-prototype .report-fidelity .amendment-title-row .amendment-title { flex: 1 1 auto; min-width: 0; }
+.amendments-prototype .report-fidelity .amendment-deadline-row { flex: none; margin-left: auto; }
+.amendments-prototype .report-fidelity .amendment-deadline-row .deadline { display: inline-grid; gap: 2px; width: max-content; max-width: 100%; margin: 0; padding: 5px 10px; border: 1px solid color-mix(in srgb,var(--report-success) 30%,transparent); border-radius: 999px; line-height: 1.2; text-align: center; }
 .amendments-prototype .report-fidelity .amendment-deadline-row .deadline strong { font-size: .7rem; font-weight: 800; }
 .amendments-prototype .report-fidelity .amendment-deadline-row .deadline :is(time,span) { font: 700 .84rem/1.2 "Geist Mono",ui-monospace,monospace; }
 .amendments-prototype .report-fidelity .amendment-deadline-row .deadline.soon { color: #e8b23a; border-color: rgb(232 178 58 / .35); background: rgb(232 178 58 / .12); }
@@ -3596,17 +3598,19 @@ html:not(.dark) .amendments-prototype .report-fidelity .amendment-deadline-row .
 .amendments-prototype :is(select.filter,input.filter,.program-consultation-filters select,.program-consultation-filters input,.map-search input):focus-visible { outline: 2px solid var(--primary-strong); outline-offset: 2px; border-color: var(--primary-strong); }
 .amendments-prototype .consultation-filters .filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,225px),1fr)); align-items: center; }
 .amendments-prototype .consultation-filters .filter { width: 100%; }
-.amendments-prototype .program-consultation-card { padding: 10px 14px; min-height: 0; border-radius: 12px; }
-.amendments-prototype .program-consultation-card > div { align-items: center; flex-wrap: nowrap; gap: 8px 12px; }
+.amendments-prototype .program-consultation-card { margin-bottom: 14px; padding: 20px 20px 8px; min-height: 0; border-radius: 12px; }
+.amendments-prototype .program-consultation-card:last-child { margin-bottom: 0; }
+.amendments-prototype .program-consultation-card > div { align-items: flex-start; flex-wrap: nowrap; gap: 18px 28px; }
 .amendments-prototype .program-consultation-card > div > div:first-child { flex: 1 1 0; min-width: 0; }
 .amendments-prototype .program-consultation-card > div > .program-status-badge { flex: none; }
-.amendments-prototype .program-consultation-card strong { font-size: 1rem; line-height: 1.3; }
-.amendments-prototype .program-consultation-card p { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; line-height: 1.35; }
+.amendments-prototype .program-consultation-card strong { font-size: 1.125rem; line-height: 1.35; letter-spacing: -.025em; }
+.amendments-prototype .program-consultation-card p { margin-top: 4px; color: var(--report-muted,var(--muted)); font-size: .875rem; line-height: 1.55; }
 @media(max-width:600px) {
   .amendments-prototype .report-fidelity .amendment-program-description { flex-wrap: wrap; gap: 3px 8px; }
   .amendments-prototype .report-fidelity .amendment-program-description strong { order: 3; flex-basis: 100%; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .amendments-prototype .report-fidelity .amendment-program-description .program-description-trigger { margin-left: auto; }
 }
+@media(max-width:640px) { .amendments-prototype .program-consultation-card strong { font-size: 1rem; } }
 html:not(.dark) .amendments-prototype :is(select.filter,input.filter,.program-consultation-filters select,.program-consultation-filters input,.map-search input) { border-color: #cbd8e7; background-color: #f8fbff; color: #172439; }
 html:not(.dark) .amendments-prototype .flow-arrow { background: #fff; color: #327eb8; border-color: #cbd8e7; }
 @media(max-width:1100px) {
