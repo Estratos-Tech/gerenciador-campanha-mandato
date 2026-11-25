@@ -66,7 +66,7 @@ test('revisão FNS: HTTP 429 interrompe coleta, respeita Retry-After e preserva 
   global.fetch=async url=>{
    requests++;const parsed=new URL(url);
    if(parsed.searchParams.get('cpfCnpjUg')==='99999999000199')return new Response('',{status:429,headers:{'Retry-After':'60'}});
-   if(parsed.pathname.endsWith('/entidades'))return Response.json({resultado:{dados:[{cpfCnpj:cnpj,uf:'XX',codigoMunicipioIBGE:'110001',esferaAdministrativa:'MUNICIPAL'}],total:1,totalPaginas:1,pagina:0}});
+   if(parsed.pathname.endsWith('/entidades'))return Response.json({resultado:{dados:[{cpfCnpj:cnpj,razaoSocial:'FUNDO MUNICIPAL DE SAÚDE DE PORTO VELHO',uf:'RO',municipio:'Porto Velho',codigoMunicipioIBGE:'1100205',esferaAdministrativa:'MUNICIPAL'}],total:1,totalPaginas:1,pagina:0}});
    if(parsed.pathname.endsWith('/obter-proposta'))return Response.json({resultado:fixture});
    return Response.json(page(parsed.searchParams.has('tpProposta')?[{nuProposta:fixture.nuProposta}]:[{coTipoProposta:'INCREMENTO MAC',dsTipoRecurso:'EMENDA INDIVIDUAL'}]));
   };

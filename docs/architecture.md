@@ -61,6 +61,8 @@ Monitores de emendas, alertas, Instagram e mobilização executam por agenda ou 
 
 O monitor de emendas alimenta uma visão de leitura por tenant, exercício e código oficial do autor em `amendmentMonitors/{tenantId}/scopes/{scopeHash}`. A busca usa essa visão e expõe frescor e cobertura; coletas externas ocorrem no monitor ou em atualização solicitada. Veja o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
+A consulta de beneficiários em `/emendas/beneficiarios` usa a mesma Firebase Callable e visão materializada. Ela filtra o CNPJ exato após validar tenant, autor e exercício; o cadastro empresarial complementar é obtido por um adapter servidor com cache privado por tenant. O modal dos CNPJs da área Emendas reutiliza esse contrato.
+
 ### Observabilidade
 
 Operações instrumentadas recebem um `operationId` no backend e podem receber um `clientRequestId` do frontend. Eventos técnicos estruturados seguem para o Cloud Logging; `operationRuns` mantém somente o resumo da execução e suas etapas de API ou linhagem para inspeção administrativa no Firestore. Auditoria de negócio, evidência bruta e observabilidade possuem ciclos de vida separados. A adoção inicial cobre o módulo de emendas, conforme o [ADR 009](adr/ADR-009-observabilidade-rastreavel.md).
@@ -92,3 +94,7 @@ As integrações HML leem suas configurações protegidas no Firestore remoto pe
 A navegação de Emendas reconhece subrotas explícitas de consulta e alertas no shell autenticado. As páginas de alertas são carregadas sob demanda e reutilizam as Callables vigentes, com a mesma fronteira administrativa/tenant descrita no [modelo de segurança](security-model.md). A migração de frontend e suas dependências constam no [plano da área](plano-emendas-neural.md).
 
 O [ADR 015](adr/ADR-015-emendas-fontes-publicas.md) mantém a arquitetura existente: adapters de fontes oficiais → validação de escopo/integridade → snapshots por tenant/autor/exercício → reconciliação → visão materializada e notificações. O frontend consulta a visão via Callable. Complemento autenticado e cobertura setorial permanecem separados da base pública. Datas de posição e consulta são distintas; o preenchimento histórico é progressivo.
+
+## Execução local da branch FNS
+
+O frontend Vite e o mesmo backend Callable rodam em containers Compose iniciados por `npm run dev`, com UI do emulador e identidade temporária. Auth/Firestore/Storage continuam HML remotos; o frontend preserva validação DEV/loopback. O [ADR 016](adr/ADR-016-compose-functions-fns.md) registra esta composição. Procedimento em [Operação](operations.md#desenvolvimento-com-docker-compose).

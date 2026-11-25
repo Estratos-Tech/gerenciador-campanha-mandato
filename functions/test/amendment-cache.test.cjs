@@ -7,7 +7,7 @@ test('chave usa apenas versão, ano e código oficial',()=>{
   assert.match(key,/^[0-9a-f]{64}$/);
   assert.equal(key,amendmentScopeHash(2026,'4360'));
   assert.notEqual(key,amendmentScopeHash(2025,'4360'));
-  assert.notEqual(key,amendmentScopeHash(2026,'4360',2));
+  assert.notEqual(key,amendmentScopeHash(2026,'4360',AMENDMENT_CACHE_SCHEMA_VERSION+1));
   assert.throws(()=>amendmentScopeHash(2026,'nome'),/inválido/);
 });
 

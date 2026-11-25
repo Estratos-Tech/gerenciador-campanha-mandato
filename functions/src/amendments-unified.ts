@@ -1,3 +1,4 @@
+import {classifySectorMonitorFailure} from './amendments-sector';
 import {publicImpediments} from './amendments-public-impediments';
 import {hasSiopAccess} from './amendment-public-policy';
 import {collectPublicPortal,withPublicPortalCollection} from './amendments-public-portal';
@@ -15,6 +16,7 @@ import {buildDossier,buildRoute} from './amendment-dossier';
 import {parceriasForAmendment} from './amendments-parcerias';
 import {obrasgovForFacts} from './amendments-obrasgov';
 import {sectorForAmendment} from './amendments-sector';
+import type {FnasMaterializedSnapshot} from './amendments-fnas';
 export type Evidence = AmendmentRow & { paid?:number|null; remainsPaid?:number|null; committed?:number|null; settled?:number|null };
 export type EssentialFields={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];liquidations:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
 export type Unified = Partial<PaymentDates> & {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;financial:AmendmentFinancialProjection;essential:EssentialFields;conflicts:ReconciliationConflict[]};
@@ -125,10 +127,11 @@ export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,only
  const conflicts=merged.flatMap(row=>row.conflicts);
  return {rows:ordered.slice((page-1)*20,page*20),page,total:ordered.length,hasMore:page*20<ordered.length,sources:sources.map(({rows,...s})=>s),partial:sources.some(s=>s.status!=='ok'),conflictCount:conflicts.length,conflicts};
 }
-export async function unifiedDetails(c:MonitorConfig,code:string){
+export async function unifiedDetails(c:MonitorConfig,code:string,fnasSnapshot:FnasMaterializedSnapshot|null=null, discretionarySnapshot:Pick<FnasMaterializedSnapshot,'rows'|'message'|'status'>|null=null){
  return withPublicPortalCollection(async()=>{
  const captured=await captureSourcePayloads(async()=>{
- const baseSources=await Promise.all((['transferegov','transparencia','siop','parcerias','impedimentos-publicos'] as const).map(async source=>{
+ const baseSources=await Promise.all((['transferegov','transparencia','siop','parcerias','discricionarias','impedimentos-publicos'] as const).map(async source=>{
+  if(source==='discricionarias')return {source,status:discretionarySnapshot?.status || 'never_checked',message:discretionarySnapshot?.message || 'Fonte ainda sem coleta para o exercício.',rows:discretionarySnapshot?.rows || []};
   if(source==='siop'&&!hasSiopAccess(c))return {source,status:'not_configured',message:'Complemento SIOP não ativado; consulta pública disponível.',rows:[] as Evidence[]};
   try{
    let rows:Evidence[]=[];
@@ -154,11 +157,12 @@ export async function unifiedDetails(c:MonitorConfig,code:string){
  else try{obras={source:'obrasgov',status:'ok',message:'Consulta por UG e número integral do empenho concluída.',rows:await obrasgovForFacts(code,preliminaryFacts)};}
  catch(e){obras={source:'obrasgov',status:'unavailable',message:e instanceof Error?e.message:'Obrasgov indisponível.',rows:[]};}
  const sector=buildRoute(baseRows,baseSources.map(({rows:_,...s})=>s)).sector;
- const sectorSource:SectorSource|undefined=sector==='health'?'investsus-fns':sector==='social'?'fnas':sector==='education'?'fnde':undefined;
+ const sectorSource:SectorSource|undefined=fnasSnapshot?.rows.length?'fnas':sector==='health'?'investsus-fns':sector==='social'?'fnas':sector==='education'?'fnde':undefined;
  let sectorResult:{source:SectorSource;status:string;message:string;rows:Evidence[]}|undefined;
- if(sectorSource==='fnas'||sectorSource==='fnde')sectorResult={source:sectorSource,status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado; nenhum registro setorial foi consultado.',rows:[]};
+ if(sectorSource==='fnas')sectorResult=fnasSnapshot?{source:'fnas',status:fnasSnapshot.status,message:fnasSnapshot.message,rows:fnasSnapshot.rows}:{source:'fnas',status:c.year===2026?'never_checked':'not_connected',message:c.year===2026?'Nenhuma coleta pública FNAS materializada para esta emenda. Atualize todas as fontes; ausência de linha não confirma ausência de repasse.':'Integração pública FNAS ainda não validada para este exercício.',rows:[]};
+ else if(sectorSource==='fnde')sectorResult={source:'fnde',status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado; nenhum registro setorial foi consultado.',rows:[]};
  else if(sectorSource)try{sectorResult={source:sectorSource,status:'partial',message:'Consulta pública de propostas FAF do exercício e município; cobertura parcial, sem confirmação de pagamento.',rows:await sectorForAmendment(sectorSource,code,c,baseRows)};}
- catch(e){const message=e instanceof Error?e.message:'Fonte setorial indisponível.';sectorResult={source:sectorSource,status:/CNPJ de beneficiário|vínculo seguro|endpoint oficial/.test(message)?'not_linked':'unavailable',message,rows:[]};}
+ catch(e){const failure=classifySectorMonitorFailure(sectorSource,code,e);sectorResult={source:sectorSource,status:failure.reason==='unauthorized'?'unauthorized':failure.reason==='not_linked'?'not_linked':'unavailable',message:failure.message,rows:[]};}
  const sources=[...baseSources,obras,...(sectorResult?[sectorResult]:[])];
  const rows=sources.flatMap(s=>s.rows);
  const financialFacts=canonicalizeFinancialFacts(rows);

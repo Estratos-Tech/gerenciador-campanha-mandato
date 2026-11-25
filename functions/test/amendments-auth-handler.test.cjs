@@ -39,8 +39,14 @@ test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',after:id(999)})),{code:'invalid-argument'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'bad'})),{code:'invalid-argument'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',tenantId:b})),{code:'permission-denied'});
+ const allRead=await handleAmendments(req({action:'readAll'}));
+ assert.deepEqual(allRead.unreadCounts,{amendments:0,programs:0,total:0});
+ assert.equal((await parent.collection('notifications').doc(id(200)).get()).data().read,false,'escopo de outra autoria permanece não lido');
+ assert.equal((await db.collection('amendmentMonitors').doc(b).collection('notifications').doc(id(999)).get()).data().read,false,'outro tenant permanece não lido');
+ assert.deepEqual((await handleAmendments(req({action:'readAll'}))).unreadCounts,{amendments:0,programs:0,total:0},'ação é idempotente');
  await db.collection('users').doc(pageUser).update({accessScope:'territory_agenda'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments'})),{code:'permission-denied'});
+ await assert.rejects(handleAmendments(req({action:'readAll'})),{code:'permission-denied'});
 });
 before(async()=>{await db.collection('users').doc(uid).set({active:true,role:'admin',tenantId:a});for(const id of [a,b])await db.collection('tenants').doc(id).set({status:'active',tseUf:'RO',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999',uf:'RO'}});});after(()=>db.terminate());
 test('encrypted per-client save, secret-free responses, preservation and removal',async()=>{

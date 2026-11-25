@@ -299,3 +299,6 @@ Toda nova fonte deve registrar na spec e no código:
 - transformações/derivações e consumidor final;
 - testes de contrato e falha;
 - responsável por validar licença/termos quando a fonte for materializada.
+## Consulta empresarial complementar de Emendas
+
+Entrada: CNPJ de 14 dígitos enviado pela área Emendas à Callable `beneficiaryProfile`. O backend valida tenant, autor e exercício, filtra apenas linhas desse CNPJ na visão materializada e consulta `https://cnpj.biz/{cnpj}` quando o cache empresarial do tenant não está fresco. Se o site falhar, tenta `https://minhareceita.org/{cnpj}`. O adapter confirma o CNPJ exato em cada resposta e guarda perfil normalizado, nome da fonte, URL e data em `amendmentMonitors/{tenantId}/companyProfiles/{cnpj}`. Consumidores: submenu de beneficiários, modal de CNPJ e nome complementar rotulado nos registros sem nome publicado. O cadastro empresarial não modifica as evidências oficiais nem valores financeiros. Recusa HTTP, bloqueio ou falha nas duas fontes retornam indisponibilidade; um retrato anterior pode ser servido marcado como desatualizado.

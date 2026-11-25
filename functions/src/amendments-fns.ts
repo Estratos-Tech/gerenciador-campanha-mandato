@@ -7,7 +7,10 @@ import {observedFetch} from './observability';
 // Linked by https://portalfns.saude.gov.br/consultas/ (#/detalhada and #/proposta).
 // Paths/filters come from the portal's detalhadaService.js and propostaService.js.
 export const FNS_PORTAL='https://consultafns.saude.gov.br';
-export const FNS_CONNECTOR_VERSION='fns-public-proposals-v1';
+export const FNS_CONNECTOR_VERSION='fns-public-proposals-v3';
+export function shouldSkipFreshFnsSnapshot(checkedAt:number|null|undefined,cooldown:number,force=false,now=Date.now()){
+  return !force&&typeof checkedAt==='number'&&checkedAt>now-cooldown;
+}
 type RecordValue=Record<string,any>;
 export type FnsResponseCheckpoint={
   read:(url:string)=>Promise<string|null>;
@@ -114,8 +117,14 @@ async function pages(path:string,params:Record<string,string>,entities=false):Pr
   throw new Error('Consulta pública FNS excedeu cinco páginas.');
 }
 function date(value:unknown){return typeof value==='number'&&Number.isFinite(value)&&!Number.isNaN(new Date(value).getTime())?new Date(value).toISOString():'';}
+type FnsEntityReference={entityName?:string;municipality?:string;ibge:string;uf:string};
+function entityReference(entity:RecordValue):FnsEntityReference{
+  const entityName=String(entity.razaoSocial||'').trim(),municipality=String(entity.municipio||'').trim(),ibge=String(entity.codigoMunicipioIBGE||'').trim(),uf=String(entity.uf||'').trim();
+  if((entityName&&!/^.{2,200}$/.test(entityName))||(municipality&&!/^.{2,150}$/.test(municipality))||!/^\d{6,7}$/.test(ibge)||!/^[A-Z]{2}$/.test(uf))throw new Error('Beneficiário sem vínculo municipal oficial completo no portal público FNS; coleta não será associada por inferência.');
+  return {...(entityName?{entityName}:{}),...(municipality?{municipality}:{}),ibge,uf};
+}
 
-export function normalizeFnsProposal(proposal:RecordValue,code:string,year:number,cnpj:string):AmendmentRow[]{
+export function normalizeFnsProposal(proposal:RecordValue,code:string,year:number,cnpj:string,reference?:FnsEntityReference):AmendmentRow[]{
   if(!object(proposal)||!/^\d{17}$/.test(proposal.nuProposta)||digits(proposal.cnpj)!==cnpj)throw new Error('Proposta pública FNS sem vínculo seguro com o CNPJ de beneficiário.');
   if(!Array.isArray(proposal.parlamentares)||proposal.parlamentares.some((p:any)=>!object(p)||!/^\d{8}$/.test(String(p.coEmendaPolitica))||!/^\d{4}$/.test(String(p.nuAnoExercicio))))throw new Error('Proposta pública FNS sem contrato de autoria verificável.');
   if(proposal.coTipoProposta!=null&&(typeof proposal.coTipoProposta!=='string'||proposal.coTipoProposta.length>200)||proposal.situacao!==undefined&&(!object(proposal.situacao)||proposal.situacao.descricaoSituacaoproposta!==undefined&&(typeof proposal.situacao.descricaoSituacaoproposta!=='string'||proposal.situacao.descricaoSituacaoproposta.length>500)))throw new Error('Metadados da proposta pública FNS fora do contrato.');
@@ -124,7 +133,7 @@ export function normalizeFnsProposal(proposal:RecordValue,code:string,year:numbe
   const values=[...new Set(linked.map((p:RecordValue)=>money(p.vlIndObjeto)))];
   if(values.length>1)throw new Error('Proposta pública FNS com valores de indicação divergentes para a mesma emenda.');
   // Proposal totals/OBs may combine several amendments. Never allocate them to one.
-  return [{id:`fns-proposta-${hash([cnpj,proposal.nuProposta,code])}`,source:'investsus-fns',amendment:code,year,proposalId:String(proposal.nuProposta),beneficiary:'',beneficiaryDocument:cnpj,beneficiaryRole:'indication',status:String(proposal.situacao?.descricaoSituacaoproposta||'Situação da proposta não informada'),date:date(proposal.situacao?.dataSituacaoProjeto),amount:values[0]??null,amendmentAttributedAmount:values[0]??null,payment:false,...(proposal.coTipoProposta?{object:proposal.coTipoProposta}:{}),objectStage:'proposal',coverageStatus:'partial',coverageMessage:'Propostas FAF do exercício consultado e município do beneficiário; não cobre todo o histórico nem todos os repasses FNS.',detail:`Proposta FAF ${proposal.nuProposta}; beneficiário identificado pelo CNPJ consultado, sem nome publicado neste contrato. Valor atribuído por esta emenda. Empenho, pago agregado e ordens bancárias da proposta constam da evidência bruta e não são atribuídos como pagamento desta emenda. Fonte: ${FNS_PORTAL}/#/proposta; coleta pública sem token institucional.`}];
+  return [{id:`fns-proposta-${hash([cnpj,proposal.nuProposta,code])}`,source:'investsus-fns',amendment:code,year,proposalId:String(proposal.nuProposta),beneficiary:reference?.entityName||'',beneficiaryDocument:cnpj,beneficiaryRole:'proposal_recipient',...(reference?{...(reference.municipality?{municipality:reference.municipality}:{}),municipalityIbge:reference.ibge,uf:reference.uf}:{}),status:String(proposal.situacao?.descricaoSituacaoproposta||'Situação da proposta não informada'),date:date(proposal.situacao?.dataSituacaoProjeto),dateKind:'status_transition',operationKind:'proposal',proposalNumber:String(proposal.nuProposta),proposalPublishedPaid:money(proposal.vlPago),proposalPublishedCommitted:money(proposal.vlEmpenhado),amount:values[0]??null,amendmentAttributedAmount:values[0]??null,payment:false,...(proposal.coTipoProposta?{object:proposal.coTipoProposta}:{}),...(/^\d+$/.test(String(proposal.nuPortaria||''))?{ordinanceNumber:String(proposal.nuPortaria)}:{}),objectStage:'proposal',coverageStatus:'partial',coverageMessage:'Propostas FAF do exercício consultado e município do beneficiário; não cobre todo o histórico nem todos os repasses FNS.',detail:`Proposta FAF ${proposal.nuProposta}; beneficiário identificado pelo CNPJ consultado${reference?.entityName?' e razão social publicada no cadastro de entidades':', sem nome publicado neste contrato'}.${reference?` Município: ${reference.municipality||'nome não publicado'}; UF: ${reference.uf}; código IBGE: ${reference.ibge}.`:''} Valor atribuído por esta emenda. Empenho, pago agregado e ordens bancárias da proposta constam da evidência bruta e não são atribuídos como pagamento desta emenda. Fonte: ${FNS_PORTAL}/#/proposta; coleta pública sem token institucional.`}];
 }
 
 export async function fnsForAmendment(code:string,year:number,siopRows:readonly AmendmentRow[]):Promise<AmendmentRow[]>{
@@ -132,7 +141,32 @@ export async function fnsForAmendment(code:string,year:number,siopRows:readonly 
   const beneficiaries=verifiedIndicationDocuments(siopRows,code);
   if(!beneficiaries.length)throw new Error('Nenhuma fonte oficial consultada publicou CNPJ de beneficiário indicado para vínculo seguro no portal público FNS.');
   // Officially linked beneficiaries define scope; request/time/byte budgets bound each slice.
-  return collectFnsBeneficiaries(code,year,beneficiaries);
+  const found: AmendmentRow[] = [];
+  let missingMunicipalLink = false;
+  for (const cnpj of beneficiaries) {
+    try {
+      found.push(...await collectFnsBeneficiaries(code, year, [cnpj]));
+    } catch (error) {
+      if (!(error instanceof Error) || !/sem vínculo seguro (do beneficiário ao município|municipal único)/.test(error.message)) throw error;
+      missingMunicipalLink = true;
+    }
+  }
+  const seen = new Set(found.map(row => row.proposalNumber));
+  const references = siopRows.filter(row => row.source === 'parcerias' && row.amendment === code &&
+    row.objectStage === 'proposal' && row.proposalNumber && /^\d{17}$/.test(row.proposalNumber));
+  for (const row of references) {
+    const number = row.proposalNumber!;
+    const cnpj = digits(row.beneficiaryDocument);
+    if (seen.has(number) || !beneficiaries.includes(cnpj)) continue;
+    const detail = await read('proposta/obter-proposta', {nuProposta: number});
+    if (String(detail.nuProposta) !== number || digits(detail.cnpj) !== cnpj) continue;
+    const linked = normalizeFnsProposal(detail, code, year, cnpj);
+    found.push(...linked);
+    seen.add(number);
+  }
+  if (missingMunicipalLink && !found.length) throw new Error('Portal público FNS sem vínculo seguro municipal para os beneficiários consultados; não confirma ausência de repasses.');
+  return missingMunicipalLink ? found.map(row => ({...row, coverageMessage:
+    'Consulta FNS parcial. Há beneficiário sem vínculo municipal único; as propostas exibidas têm vínculo oficial confirmado.'})) : found;
 }
 
 // Local validation accepts an explicit public reference; it does not claim SIOP provenance.
@@ -147,8 +181,9 @@ async function collectFnsBeneficiaries(code:string,year:number,beneficiaries:rea
     const entities=await pages('consulta-detalhada/entidades',{ano:String(year),tipoConsulta:'1',cpfCnpjUg:cnpj},true);
     const exact=entities.filter(e=>digits(e.cpfCnpj)===cnpj);
     if(!exact.length)throw new Error('Portal público FNS sem vínculo seguro do beneficiário ao município; não confirma ausência de repasses.');
-    if(exact.length!==1||exact[0].esferaAdministrativa!=='MUNICIPAL'||!/^\d{6,7}$/.test(exact[0].codigoMunicipioIBGE)||!/^[A-Z]{2}$/.test(exact[0].uf))throw new Error('Beneficiário sem vínculo seguro municipal único no portal público FNS; coleta estadual/federal não mapeada.');
-    const params={ano:String(year),sgUf:String(exact[0].uf),coMunicipioIbge:String(exact[0].codigoMunicipioIBGE),coEsfera:'MUNICIPAL'};
+    if(exact.length!==1||exact[0].esferaAdministrativa!=='MUNICIPAL')throw new Error('Beneficiário sem vínculo seguro municipal único no portal público FNS; coleta estadual/federal não mapeada.');
+    const reference=entityReference(exact[0]);
+    const params={ano:String(year),sgUf:reference.uf,coMunicipioIbge:reference.ibge,coEsfera:'MUNICIPAL'};
     const groups=await pages('proposta/consultar',params);
     if(groups.length>20)throw new Error('Mais de vinte grupos de propostas FNS; restrinja a coleta.');
     const proposals=new Set<string>();
@@ -163,7 +198,7 @@ async function collectFnsBeneficiaries(code:string,year:number,beneficiaries:rea
       const proposal=await read('proposta/obter-proposta',{nuProposta:number});
       if(proposal.nuProposta!==number||!/^\d{14}$/.test(digits(proposal.cnpj)))throw new Error('Detalhe de proposta pública FNS com identidade inválida.');
       if(digits(proposal.cnpj)!==cnpj)continue;
-      rows.push(...normalizeFnsProposal(proposal,code,year,cnpj));
+      rows.push(...normalizeFnsProposal(proposal,code,year,cnpj,reference));
     }
   }
   return [...new Map(rows.map(row=>[row.id,row])).values()];

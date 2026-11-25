@@ -1,0 +1,25 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createStore,instance,Timestamp}=require('./helpers/fns-monitor-memory.cjs');
+const {amendmentScopeHash}=require('../lib/amendment-cache');
+const {mergeAmendments}=require('../lib/amendments-unified');
+test('leitura reprojeta snapshot v1 sem rede, sem escrita e sem cruzar tenant',async t=>{
+ t.mock.method(global,'fetch',async()=>{throw Error('Network forbidden');});
+ const store=createStore(),app=instance(store,'legacy-tenant');
+ const scope=app.root+'/scopes/'+amendmentScopeHash(2026,'4360',1);
+ const code='202643600006';
+ const rows=[{id:'43600006-P-D-X',amendment:code,source:'siop',year:2026,beneficiary:'11111111000111',date:'',status:'Indicação',amount:430000,budgetAmount:430000,beneficiaryAmount:430000,payment:false,detail:''}];
+ const row=mergeAmendments(rows,2026,'4360')[0];delete row.financial;
+ store.records.set(scope,{year:2026,authorCode:'4360',schemaVersion:1,generatedAt:Timestamp.now(),sourceStatuses:{siop:'ok'},contentHash:'old'});
+ store.records.set(scope+'/amendments/'+code,{row,active:true});
+ store.records.set(scope+'/sources/siop',{status:'ok',successAt:Timestamp.now()});
+ const size=store.records.size;
+ const result=await app.module.readMaterializedAmendments(app.tenant,{year:2026,authorCode:'4360'},1,false);
+ assert.equal(result.rows.length,1);assert.equal(result.cacheStatus,'partial');assert.equal(result.stale,true);
+ assert.equal(result.rows[0].financial.metrics.indications.amount,430000);assert.equal(result.rows[0].financial.metrics.excessIndication.amount,0);
+ assert.equal(store.records.size,size);
+ const other=await app.module.readMaterializedAmendments('other-tenant',{year:2026,authorCode:'4360'},1,false);
+ assert.equal(other.rows.length,0);
+ store.records.get(scope).authorCode='9999';
+ await assert.rejects(()=>app.module.readMaterializedAmendments(app.tenant,{year:2026,authorCode:'4360'},1,false),/Escopo/);
+});

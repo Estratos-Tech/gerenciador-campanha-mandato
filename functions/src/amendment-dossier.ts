@@ -27,6 +27,7 @@ export function buildRoute(rows:readonly Evidence[],sources:readonly SourceCover
   if(rows.some(r=>r.source==='siop'))expected.set('siop','Complemento de classificação e indicação orçamentária');
   if(directOnly)expected.set('execucao-direta','Modalidade 90/91: execução por órgão federal, documentada no Portal');
   if((!directOnly&&!specialOnly&&(applicationModes.length>0||actions.length>0))||rows.some(r=>r.source==='parcerias'))expected.set('parcerias','Distribuição, proposta e instrumento em gestão de parcerias');
+  if(rows.some(r=>r.source==='discricionarias'))expected.set('discricionarias','Proposta vinculada pelo arquivo de emendas de Discricionárias e Legais');
   if(actions.includes('0EC2')||rows.some(r=>r.source==='transferegov'))expected.set('transferegov',actions.includes('0EC2')?'Ação 0EC2 de transferência especial no SIOP':'Plano de transferência especial identificado');
   if(sector!=='general'&&sector!=='undetermined')expected.set(sectorSource[sector],`Unidade orçamentária ${units.join(', ')} indica rota setorial`);
   if(rows.some(r=>r.documentCode?.includes('NE')||r.source==='obrasgov'||/obra|construc|reforma/i.test(r.object||'')))expected.set('obrasgov','Busca de projeto por UG e NE quando publicada; sem NE, o vínculo com obra permanece pendente');
