@@ -4,6 +4,10 @@ Este diretório é o índice oficial da documentação do sistema. A fonte únic
 
 A documentação pode ser visualizada e editada no GitBook por meio do Git Sync. `.gitbook.yaml` define esta pasta como raiz e [SUMMARY.md](SUMMARY.md) controla a navegação publicada. O repositório continua sendo a fonte oficial; alterações visuais devem voltar por branch e revisão.
 
+## Desenvolvimento
+
+O fluxo local da branch usa frontend e Functions no Docker Compose, com Auth/Firestore/Storage remotos HML. Configuração e comandos ficam em [Operação](operations.md), conforme o [ADR 016](adr/ADR-016-compose-functions-fns.md).
+
 ## Ordem de precedência
 
 Quando houver divergência, use esta ordem:

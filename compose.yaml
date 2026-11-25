@@ -1,39 +1,64 @@
-name: campanha-demo
+name: campanha-fns-fontes-publicas
 services:
-  emulators:
-    build: .
-    init: true
-    ports:
-      - "127.0.0.1:4000:4000"
-      - "127.0.0.1:9099:9099"
-      - "127.0.0.1:8080:8080"
-      - "127.0.0.1:5001:5001"
-      - "127.0.0.1:4400:4400"
-      - "127.0.0.1:4500:4500"
-    volumes:
-      - emulator-cache:/root/.cache/firebase/emulators
-    healthcheck:
-      test: ["CMD", "node", "scripts/docker-dev.mjs", "health"]
-      interval: 5s
-      timeout: 15s
-      start_period: 600s
-      retries: 12
-    stop_grace_period: 30s
   frontend:
-    build: .
+    build:
+      context: .
+      target: development
     init: true
-    command: ["node", "scripts/docker-dev.mjs", "frontend"]
-    depends_on:
-      emulators:
-        condition: service_healthy
+    environment:
+      VITE_DEPLOY_ENVIRONMENT: homologacao
+      VITE_FIREBASE_CONFIG: ${HOMOLOG_FIREBASE_WEB_CONFIG:?Configure the homologacao web app JSON}
+      VITE_USE_FUNCTIONS_EMULATOR: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "750"
     ports:
-      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:${DEV_PORT:-5175}:5173"
+    volumes:
+      - ./app:/workspace/app:ro
+      - ./components:/workspace/components:ro
+      - ./hooks:/workspace/hooks:ro
+      - ./lib:/workspace/lib:ro
+      - ./firebase-app:/workspace/firebase-app:ro
+      - ./public:/workspace/public:ro
+      - ./functions/src/firebase-environments.json:/workspace/functions/src/firebase-environments.json:ro
+      - ./vite.firebase.config.ts:/workspace/vite.firebase.config.ts:ro
+    depends_on:
+      functions:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/painel.html', {signal: AbortSignal.timeout(4000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/painel.html',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       start_period: 30s
       retries: 12
-    stop_grace_period: 30s
-volumes:
-  emulator-cache:
+  functions:
+    build:
+      context: .
+      target: functions-emulator
+    init: true
+    network_mode: host
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/firebase-credential/credential.json
+      GCLOUD_PROJECT: campanha-ulissis-lima-hml
+      GOOGLE_CLOUD_PROJECT: campanha-ulissis-lima-hml
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "750"
+    volumes:
+      - type: bind
+        source: ${FUNCTIONS_LOCAL_CREDENTIAL_DIR:?Start with npm run dev}
+        target: /run/firebase-credential
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FUNCTIONS_LOCAL_ENV_FILE:?Configure an existing homologacao backend environment file}
+        target: /workspace/functions/.env.campanha-ulissis-lima-hml
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5011/campanha-ulissis-lima-hml/southamerica-east1/manageAmendments',{method:'OPTIONS',headers:{Origin:'http://127.0.0.1', 'Access-Control-Request-Method':'POST'},signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.status===204?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 24

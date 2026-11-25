@@ -28,7 +28,9 @@
       "port": 9511
     },
     "ui": {
-      "enabled": false
+      "enabled": true,
+      "host": "127.0.0.1",
+      "port": 4011
     },
     "singleProjectMode": true
   }

@@ -23,7 +23,7 @@ export default defineConfig(({ command, mode }) => {
   resolveFirebaseConfig({ ...env, DEV: command === 'serve' });
   return {
   root: 'firebase-app',
-  cacheDir: '.vite-cache',
+  cacheDir: '../node_modules/.vite-fns',
   publicDir: '../public',
   css: { postcss: { plugins: [tailwindcss()] } },
   plugins: [

@@ -75,3 +75,7 @@ devenv.local.yaml
 
 # pre-commit
 .pre-commit-config.yaml
+
+/firebase-app/.vite-cache/
+
+!.env.homologacao.example
