@@ -1,5 +1,11 @@
 # Registro de validações
 
+## 2026-11-25 — Amostras do ensaio do DOU
+
+- No terminal local com Node.js 24, `node scripts/dou-homologacao.mjs --once --date=2026-11-24` encontrou a regular 220 e as extras 220-A e 220-B e abriu um artigo de cada edição. O índice devolveu 400 publicações regulares e 25 extras. O comando saiu com código 0.
+- Um ciclo local com a data corrente encontrou a regular 221 e registrou ausência explícita de extra no momento da consulta. Os três testes de `node --test tests/dou-homologacao.test.mjs` cobriram repetição entre ciclos, aparecimento de extra após uma consulta vazia e leitura parcial.
+- Pendências de aceite: executar os dois ciclos reais no host de homologação e verificar a cobertura além da resposta observada no índice.
+
 ## 2026-11-22 — Limpeza local de filtros e datas nas coletivas
 
 - Na tela React real, “Limpar filtros” redefine facetas e datas e preserva “Somente com pagamentos registrados”. A regressão confere as duas buscas já feitas, seus parâmetros e a ausência de uma terceira. O intervalo das coletivas inclui o dia dos limites e exclui emendas com data nula ou ausente quando qualquer limite está preenchido.

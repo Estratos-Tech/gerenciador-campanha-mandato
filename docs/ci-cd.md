@@ -19,7 +19,7 @@ Não cadastrar credenciais/permissões de produção antes de confirmar as prote
 
 Fluxo de trabalho: branch de trabalho → PR para `developer` → homologação → PR de promoção para `main` → produção. O workflow verifica o SHA final de cada push, mesmo quando o merge altera o SHA antes testado no PR. Não há deploy em PR, `pull_request_target` ou `workflow_run`.
 
-O projeto conhecido de produção é `campanha-ulissis-lima`. O ID de homologação não foi inventado nem provisionado. Ele deve ser definido ao criar um projeto Firebase separado. A branch `developer` não substitui o isolamento dos recursos.
+Produção usa `campanha-ulissis-lima`. A [homologação de desenvolvimento](operations.md#ambientes) usa `campanha-ulissis-lima-hml`. A publicação depende da configuração do GitHub Environment, das permissões e dos destinos documentados abaixo.
 
 ## O que o workflow executa
 
