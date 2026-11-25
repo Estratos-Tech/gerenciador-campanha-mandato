@@ -49,7 +49,7 @@ try{
     await card.waitFor();
     assert.match(await card.locator('.amendment-program-description').innerText(),/usuários e dependentes de álcool/);
     assert.equal(await card.locator('.amendment-deadline-row').innerText(),'Expirado\n09/10');
-    assert.ok(await card.locator('.amendment-deadline-row').evaluate(node=>node.getBoundingClientRect().top<node.closest('.amendment-main').querySelector('.amendment-title').getBoundingClientRect().top));
+    assert.ok(await card.locator('.amendment-deadline-row').evaluate(node=>{const badge=node.getBoundingClientRect(),title=node.closest('.amendment-title-row').querySelector('.amendment-title').getBoundingClientRect();return badge.left>=title.right&&Math.abs(badge.top-title.top)<4&&getComputedStyle(node.firstElementChild).borderRadius==='999px'&&badge.width<120;}),'prazo à direita do título, com largura do conteúdo');
     assert.ok(await card.locator('.amendment-program-description').evaluate(node=>node.getBoundingClientRect().bottom<=node.closest('.amendment-main').querySelector('.amendment-values').getBoundingClientRect().top));
     await section('consultation').locator('.consultation-filters summary').click();
     assert.equal(await section('consultation').locator('.consultation-filters select').count(),3);
@@ -81,7 +81,9 @@ try{
     assert.equal(await section('alerts').locator('> button').getAttribute('aria-expanded'),'false');
     await section('programs').screenshot({path:join(out,`program-catalog-${width}.png`)});
     assert.ok(await section('programs').locator('.program-consultation-card').evaluate(card=>{const badge=card.querySelector('.program-status-badge');return !!badge&&badge.getBoundingClientRect().right<=card.getBoundingClientRect().right-4&&badge.getBoundingClientRect().left>=card.getBoundingClientRect().left;}),'badge de situação visível dentro do card');
-    assert.ok(await section('programs').locator('.program-consultation-card').evaluate(card=>card.getBoundingClientRect().height<90),'card de programa compacto');
+    const programStyles=await section('programs').locator('.program-consultation-card').evaluate(card=>{const amendment=document.querySelector('.amendment-card .amendment-main'),programTitle=card.querySelector('strong'),amendmentTitle=amendment.querySelector('.amendment-title');return {programPadding:getComputedStyle(card).padding,amendmentPadding:getComputedStyle(amendment).padding,programFont:getComputedStyle(programTitle).fontSize,amendmentFont:getComputedStyle(amendmentTitle).fontSize};});
+    assert.equal(programStyles.programPadding,programStyles.amendmentPadding,`padding dos cards em ${width}px: ${JSON.stringify(programStyles)}`);
+    assert.equal(programStyles.programFont,programStyles.amendmentFont,`tipografia dos cards em ${width}px: ${JSON.stringify(programStyles)}`);
     await section('programs').locator('.program-consultation-card').click();
     await page.locator('.program-details-content').waitFor();
     await page.getByRole('dialog').evaluate(node=>{node.scrollTop=0;});
@@ -89,6 +91,9 @@ try{
     await page.keyboard.press('Escape');
     await section('limits').locator('> button').click();
     assert.equal(await section('programs').locator('> button').getAttribute('aria-expanded'),'false');
+    const amendmentLimit=section('limits').locator('.query-limit-disclosure').filter({hasText:code}).first();
+    await amendmentLimit.locator('summary').hover();
+    assert.match(await page.getByRole('tooltip').innerText(),/Programa:.*5134/);
     const limit=section('limits').locator('.query-limit-disclosure').first();
     await limit.locator('summary').click();
     assert.equal(await limit.getAttribute('open'),'');

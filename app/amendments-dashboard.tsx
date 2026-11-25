@@ -3,7 +3,7 @@ import { requestAmendments } from "./amendments-client";
 import type { SearchResult, Unified, Settings, State } from "./amendments-types";
 import { readAmendmentsSnapshot, summarizeAmendments } from "./amendments-snapshot";
 import { amendmentCoverageMatrix, amendmentExecutionStages, amendmentTerritoryRanking, rankIndicationPressure } from "./amendments-dashboard-model";
-import { AmendmentNumberLink } from "./amendment-number-link";
+import { AmendmentLimitSummary, AmendmentNumberLink } from "./amendment-number-link";
 import type { AmendmentProposalCache } from "./use-amendment-proposals";
 import { AmendmentResultCard } from "./amendment-result-card";
 import { reportMoney, reportSources } from "./amendment-report-projection";
@@ -965,7 +965,7 @@ export function AmendmentsDashboard({
               const context = amendmentContexts.get(limit.title.replace(/^Emenda /, ""));
               return <li key={limit.key} id={limit.key} tabIndex={-1}>
                 <details className="query-limit-disclosure">
-                <summary><strong>{limit.title}</strong><span className="query-limit-chevron" aria-hidden="true">⌄</span></summary>
+                <AmendmentLimitSummary title={limit.title} context={context && amendmentLimitId(context.amendment) === limit.key ? context : undefined}/>
                 <div className="query-limit-details">
                   {(Array.isArray(limit.detail) ? limit.detail : [limit.detail]).map((detail, index) => {
                     const { label, text } = queryLimitParts(detail);

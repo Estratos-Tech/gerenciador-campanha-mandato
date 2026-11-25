@@ -152,7 +152,7 @@ test("programa arquivado corrige acentuação antes do card e apresenta situaç�
   assert.match(html,/Cuidado e acolhimento de usuários e dependentes de álcool/);
   assert.doesNotMatch(html,/�|Prazo expirado|09\/10\/2026/);
   assert.match(html,/<strong>Expirado<\/strong><time dateTime="2026-10-09">09\/10<\/time>/);
-  assert.ok(html.indexOf('class="amendment-deadline-row"')<html.indexOf('class="amendment-title"'));
+  assert.match(html, /class="amendment-title-row"><h3 class="amendment-title"[^>]*>[^<]+<\/h3><div class="amendment-deadline-row">/);
   assert.equal(prototypeAmendment({...row,programIdentities:[{...program,endDate:"2026-11-27"}]},[],new Date("2026-11-25T12:00:00")).deadlineLabel,"Vence em breve");
   assert.equal(prototypeAmendment({...row,programIdentities:[{...program,endDate:"2026-12-31"}]},[],new Date("2026-11-25T12:00:00")).deadlineLabel,"Vigente");
 });

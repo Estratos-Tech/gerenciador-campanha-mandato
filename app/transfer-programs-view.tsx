@@ -78,7 +78,7 @@ function ProgramDetailsContent({ program, details }: { program: TransferProgram;
 }
 
 function ProgramCard({ program, onOpen }: { program: TransferProgram; onOpen: () => void }) {
-  return <button type="button" className="program-consultation-card amendments-standard-card mb-2 w-full cursor-pointer rounded-xl border bg-card p-4 text-left transition-[background-color,box-shadow] duration-150 last:mb-0 hover:bg-muted/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={onOpen}>
+  return <button type="button" className="program-consultation-card amendments-standard-card w-full cursor-pointer rounded-xl border bg-card text-left transition-[background-color,box-shadow] duration-150 hover:bg-muted/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={onOpen}>
     <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 space-y-1"><div className="flex flex-wrap items-center gap-2"><strong>{program.name}</strong><RpTag program={program}/></div><p className="text-sm text-muted-foreground" title={`Transferegov · ${program.code} · ${program.windowLabel}: ${date(program.startDate)} a ${date(program.endDate)}`}>Transferegov · {program.code} · {program.windowLabel}: {date(program.startDate)} a {date(program.endDate)}</p></div><StatusTag status={program.status}/></div>
   </button>;
 }
