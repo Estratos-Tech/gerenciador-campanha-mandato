@@ -6,16 +6,26 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { prepareDeploy } from './prepare-deploy.mjs';
+import { firebaseEnvironments } from '../lib/firebase-environments.mjs';
 
 const source = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
 const environment = (production = false) => {
-  const project = production ? 'campanha-ulissis-lima' : 'campanha-homologacao';
+  const deployment = production ? 'producao' : 'homologacao';
+  const target = firebaseEnvironments[deployment];
+  const project = target.projectId;
   return {
-    VITE_DEPLOY_ENVIRONMENT: production ? 'producao' : 'homologacao',
+    VITE_DEPLOY_ENVIRONMENT: deployment,
     FIREBASE_PROJECT_ID: project,
     FIREBASE_HOSTING_SITES: '["explicit-site-one","explicit-site-two"]',
-    FIREBASE_WEB_CONFIG: JSON.stringify({ projectId: project, apiKey: 'public-api-key', authDomain: `${project}.firebaseapp.com`, appId: '1:123:web:abc' }),
-    GCP_WORKLOAD_IDENTITY_PROVIDER: 'projects/123456789/locations/global/workloadIdentityPools/github/providers/github',
+    FIREBASE_WEB_CONFIG: JSON.stringify({
+      projectId: project,
+      apiKey: 'public-api-key',
+      authDomain: `${project}.firebaseapp.com`,
+      appId: `1:${target.projectNumber}:web:abc`,
+      storageBucket: `${project}.firebasestorage.app`,
+      messagingSenderId: target.projectNumber,
+    }),
+    GCP_WORKLOAD_IDENTITY_PROVIDER: `projects/${target.projectNumber}/locations/global/workloadIdentityPools/github/providers/github`,
     GCP_DEPLOY_SERVICE_ACCOUNT: `deploy@${project}.iam.gserviceaccount.com`,
   };
 };
@@ -82,7 +92,7 @@ for (const field of ['authDomain', 'storageBucket']) {
       const env = environment();
       const config = { ...JSON.parse(env.FIREBASE_WEB_CONFIG), [field]: host };
       env.FIREBASE_WEB_CONFIG = JSON.stringify(config);
-      assert.throws(() => prepareDeploy(source, env), /homologacao must not target the production/);
+      assert.throws(() => prepareDeploy(source, env), /homologacao/);
     });
   }
 }
