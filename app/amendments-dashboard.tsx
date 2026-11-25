@@ -12,6 +12,9 @@ import { AmendmentsSiopSettings, siopActivationLabel } from "./amendments-siop-s
 import { AmendmentsMap } from "./amendments-map";
 import { AmendmentsInsightCharts } from "./amendments-insight-charts";
 import { AmendmentsAlertsPage } from "./amendments-alerts-page";
+import {buildAmendmentsPdfHtml,openAmendmentsPdfPrint,type AmendmentPdfOptions} from "./amendments-pdf-report";
+import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
+import {Button} from "@/components/ui/button";
 import { useAmendmentNotifications } from "./use-amendment-notifications";
 import { DashboardDisclosure, dashboardSections, type DashboardSection } from "./amendments-dashboard-disclosure";
 import { amendmentLimitId, amendmentLimits, amendmentsQueryLimitsHref, amendmentsQueryLimitsId } from "./amendments-query-limits";
@@ -123,8 +126,6 @@ export function AmendmentsDashboard({
   const deepLink = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const requestedYear = Number(deepLink.get("exercicio"));
   const requestedType = deepLink.get("tipo") || "RP6";
-  const collectiveTarget = /^(RP7|RP8|RP9)$/.test(requestedType) && /^\d{12}$/.test(deepLink.get("emenda") || "")
-    ? deepLink.get("emenda")! : "";
   const initialYear = cachedContext?.years.includes(requestedYear) ? requestedYear : cachedContext?.years[0] ?? null;
   const cachedSnapshot = initialYear
     ? peekAmendmentsCache<Omit<Snapshot, "scope">>("snapshot", [...tenantCacheScope, initialYear])
@@ -161,6 +162,12 @@ export function AmendmentsDashboard({
     [sourceRefreshMessage, setSourceRefreshMessage] = useState(""),
     [sourceRefreshError, setSourceRefreshError] = useState("");
   const [alertsTab, setAlertsTab] = useState<"amendments" | "programs">("amendments");
+  const [pdfOpen,setPdfOpen]=useState(false);
+  const [pdfError,setPdfError]=useState("");
+  const [pdfOptions,setPdfOptions]=useState<AmendmentPdfOptions>(()=>({
+    theme:typeof document!=="undefined"&&document.documentElement.classList.contains("dark")?"dark":"light",
+    indicators:true,charts:true,amendments:true,proposals:true,limits:true,
+  }));
   const [openSection,setOpenSection]=useState<DashboardSection|null>(()=>{
     if(typeof window==="undefined")return "panorama";
     if(window.location.hash.startsWith("#amendments-limit"))return "limits";
@@ -254,14 +261,14 @@ export function AmendmentsDashboard({
   useEffect(() => {
     if (!year || type === "RP6") return;
     let active = true;
-    const collectiveCacheScope = [cacheOwner, tenantId, year, collectiveTarget] as const;
+    const collectiveCacheScope = [cacheOwner, tenantId, year, "full"] as const;
     const immediate = peekAmendmentsCache<CollectiveSnapshot>("collective", collectiveCacheScope);
     setCollective(immediate || null);
     setCollectiveBusy(!immediate);
     setCollectiveError("");
     void cachedAmendmentsRead("collective", collectiveCacheScope, async () => {
       const { data } = await requestAmendments<CollectiveSnapshot>(tenantId, "collectiveSearch", {
-        filter: { year, ...(collectiveTarget.startsWith(String(year)) ? { amendment: collectiveTarget } : {}) },
+        filter: { year },
       });
       return data;
     })
@@ -280,7 +287,7 @@ export function AmendmentsDashboard({
     return () => {
       active = false;
     };
-  }, [cacheOwner, tenantId, year, type, revision, collectiveTarget]);
+  }, [cacheOwner, tenantId, year, type, revision]);
   async function refreshAllSources() {
     if (!year || sourcesRefreshing) return;
     setSourcesRefreshing(true);
@@ -291,7 +298,7 @@ export function AmendmentsDashboard({
       writeAmendmentsCache("state", [cacheOwner, tenantId], data);
       setSourceSettings(data.settings);
       clearAmendmentsCache("snapshot", [cacheOwner, tenantId, year]);
-      clearAmendmentsCache("collective", [cacheOwner, tenantId, year]);
+      clearAmendmentsCachePrefix("collective", [cacheOwner, tenantId, year]);
       clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,year]);
       setSourceRefreshMessage(
         "Atualização concluída. O FNS foi incluído sem cooldown de frescor; confira a cobertura publicada pela fonte.",
@@ -504,6 +511,7 @@ export function AmendmentsDashboard({
           >
             {sourcesRefreshing ? "Atualizando fontes…" : "Atualizar todas as fontes"}
           </button>
+          <button className="ghost-button" type="button" onClick={()=>{setPdfError("");setPdfOptions(current=>({...current,theme:document.documentElement.classList.contains("dark")?"dark":"light"}));setPdfOpen(true);}}>Exportar PDF</button>
           {sourceRefreshMessage && (
             <span className="source-refresh-status" role="status">
               {sourceRefreshMessage}
@@ -516,6 +524,22 @@ export function AmendmentsDashboard({
           )}
         </div>
       </header>
+      <Dialog open={pdfOpen} onOpenChange={setPdfOpen}>
+        <DialogContent className="amendments-pdf-dialog">
+          <DialogHeader><DialogTitle>Relatório em PDF</DialogTitle><DialogDescription>O recorte atual está preenchido. O relatório inclui todas as emendas correspondentes, além da página visível.</DialogDescription></DialogHeader>
+          <div className="amendments-pdf-scope"><strong>Recorte</strong><span>Exercício {year||"não informado"} · {type==="all"?"Todos os tipos":type} · busca: {query.trim()||"todas"} · {onlyPaid?"com valor pago confirmado":"todos os pagamentos"}</span><span>{listingReady?`${visible.length} emendas no recorte`:'Aguardando retrato completo'}</span></div>
+          <fieldset className="amendments-pdf-themes"><legend>Tema do relatório</legend><label><input type="radio" name="amendments-pdf-theme" checked={pdfOptions.theme==="light"} onChange={()=>setPdfOptions(current=>({...current,theme:"light"}))}/> Modo claro</label><label><input type="radio" name="amendments-pdf-theme" checked={pdfOptions.theme==="dark"} onChange={()=>setPdfOptions(current=>({...current,theme:"dark"}))}/> Modo escuro</label></fieldset>
+          <fieldset className="amendments-pdf-sections"><legend>Incluir no relatório</legend>{([['indicators','Indicadores'],['charts','Gráficos'],['amendments','Emendas'],['proposals','Propostas'],['limits','Limites da consulta']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={pdfOptions[key]} disabled={key==='proposals'&&!pdfOptions.amendments} onChange={event=>setPdfOptions(current=>({...current,[key]:event.target.checked}))}/>{label}</label>)}</fieldset>
+          <p className="amendments-pdf-help">A página de impressão usa o tema escolhido. No navegador, selecione “Salvar como PDF” e ative a impressão de planos de fundo para preservar as cores.</p>
+          {pdfError&&<p role="alert" className="amendments-pdf-error">{pdfError}</p>}
+          <div className="amendments-pdf-actions"><Button variant="outline" onClick={()=>setPdfOpen(false)}>Cancelar</Button><Button disabled={!year||!listingReady||loading||collectiveBusy||(type!=="RP6"&&!collective)||!(pdfOptions.indicators||pdfOptions.charts||pdfOptions.amendments||pdfOptions.limits)} onClick={()=>{
+            try{
+              const html=buildAmendmentsPdfHtml({name:context?.name||defaultName,year:year!,type,query,onlyPaid,rows:visible,sources:type==="RP6"?snapshot?.result.sources||[]:type==="all"?[...(snapshot?.result.sources||[]),...(collective?.sources||[])]:collective?.sources||[],generatedAt:type==="RP6"||type==="all"?snapshot?.result.generatedAt||null:collective?.checkedAt?Date.parse(collective.checkedAt):null,collectiveCheckedAt:collective?.checkedAt,partial:type==="RP6"?!!snapshot?.result.partial:type==="all"?!!snapshot?.result.partial||!!collective?.partial:!!collective?.partial,stale:type==="RP6"||type==="all"?!!snapshot?.result.stale:false,options:pdfOptions});
+              openAmendmentsPdfPrint(html);setPdfOpen(false);
+            }catch(reason){setPdfError(reason instanceof Error?reason.message:"Não foi possível abrir o relatório.");}
+          }}>Gerar PDF</Button></div>
+        </DialogContent>
+      </Dialog>
       <nav className="amendments-section-map" aria-label="Mapa de navegação da página">
         <details ref={sectionNav}><summary><span className="section-map-symbol" aria-hidden="true">⌖</span><span className="section-map-label"><strong>Mapa da página</strong><small>{dashboardSections.find(item=>item.key===openSection)?.title||"Seções"}</small></span><span className="section-map-chevron" aria-hidden="true">⌄</span></summary>
           <div>{dashboardSections.map(item=><button type="button" key={item.key} aria-current={openSection===item.key?"location":undefined} onClick={()=>openDashboardSection(item.key)}>{item.title}</button>)}</div>
@@ -874,7 +898,7 @@ export function AmendmentsDashboard({
               onClick={() => {
                 if (year) {
                   clearAmendmentsCache("snapshot", [cacheOwner, tenantId, year]);
-                  clearAmendmentsCache("collective", [cacheOwner, tenantId, year]);
+                  clearAmendmentsCachePrefix("collective", [cacheOwner, tenantId, year]);
                   clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,year]);
                 }
                 setRevision((value) => value + 1);
@@ -1034,7 +1058,7 @@ export function AmendmentsDashboard({
         onChanged={() => {
           if (year) {
             clearAmendmentsCache("snapshot", [cacheOwner, tenantId, year]);
-            clearAmendmentsCache("collective", [cacheOwner, tenantId, year]);
+            clearAmendmentsCachePrefix("collective", [cacheOwner, tenantId, year]);
             clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,year]);
           }
           setRevision((value) => value + 1);

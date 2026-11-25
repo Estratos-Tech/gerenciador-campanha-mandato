@@ -20,6 +20,7 @@ export type CollectiveObservation = {
 export type CollectiveSnapshot = {
   rows: CollectiveObservation[];
   partial: boolean;
+  checkedAt?: string;
   sources: { source: string; status: string; message: string }[];
 };
 /** Collective observations remain separate. No personal attribution or sum across sources. */
