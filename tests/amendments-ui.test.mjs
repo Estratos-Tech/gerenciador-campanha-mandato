@@ -146,6 +146,17 @@ const financialMetric = (amount, formula = "Regra auditável.") => ({
   excluded: [],
 });
 
+test("programa arquivado corrige acentuação antes do card e apresenta situação sobre dia e mês", () => {
+  const program = {key:"transferegov:5134",source:"transferegov",code:"5134",name:"5134 - Cuidado e acolhimento de usu�rios e dependentes de �lcool e outras drogas.",status:"expired",endDate:"2026-10-09"};
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,programIdentities:[program]}}));
+  assert.match(html,/Cuidado e acolhimento de usuários e dependentes de álcool/);
+  assert.doesNotMatch(html,/�|Prazo expirado|09\/10\/2026/);
+  assert.match(html,/<strong>Expirado<\/strong><time dateTime="2026-10-09">09\/10<\/time>/);
+  assert.ok(html.indexOf('class="amendment-deadline-row"')<html.indexOf('class="amendment-title"'));
+  assert.equal(prototypeAmendment({...row,programIdentities:[{...program,endDate:"2026-11-27"}]},[],new Date("2026-11-25T12:00:00")).deadlineLabel,"Vence em breve");
+  assert.equal(prototypeAmendment({...row,programIdentities:[{...program,endDate:"2026-12-31"}]},[],new Date("2026-11-25T12:00:00")).deadlineLabel,"Vigente");
+});
+
 test("novos gráficos preservam cobertura, deduplicação e vínculo territorial publicado", () => {
   const proposal={id:'proposta-1',source:'parcerias',amendment:row.amendment,year:2026,
     objectStage:'proposal',proposalId:'interno-1',proposalNumber:'123/2026',beneficiary:'FUNDO MUNICIPAL',

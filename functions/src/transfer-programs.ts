@@ -112,6 +112,7 @@ function text(value: unknown, max = 500) {
 }
 
 const sourceEncodingRepairs: Array<[RegExp,string]> = [
+  [/usu[�?]rios/gi,'usuários'],[/[�?]lcool/gi,'álcool'],
   [/A\?\?es/g,'Ações'],[/a\?\?es/g,'ações'],[/A\?\?o/g,'Ação'],[/a\?\?o/g,'ação'],
   [/Sustent\?vel/g,'Sustentável'],[/sustent\?vel/g,'sustentável'],[/sustent\?veis/g,'sustentáveis'],
   [/aquisi\?\?o/g,'aquisição'],[/m\?quinas/g,'máquinas'],[/produ\?\?o/g,'produção'],[/implanta\?\?o/g,'implantação'],
