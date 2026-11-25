@@ -30,7 +30,12 @@ import "./amendments-dashboard.css";
 
 type Context = { name: string; years: number[] };
 type Snapshot = { rows: Unified[]; result: SearchResult; scope: string };
-type QueryLimit = { key: string; title: string; detail: string };
+type QueryLimit = { key: string; title: string; detail: string | string[] };
+
+function queryLimitParts(detail: string): { label?: string; text: string } {
+  const match = /^([^:]{2,48}):\s+(.+)$/.exec(detail);
+  return match ? { label: match[1], text: match[2] } : { text: detail };
+}
 const tone = (color: string) => ({ "--tone": `var(--${color})` }) as CSSProperties;
 const compactMoney = (value: number | null) =>
   value === null
@@ -436,13 +441,13 @@ export function AmendmentsDashboard({
   ];
   const dashboardLimits: QueryLimit[] = ready ? [
     ...(executionStages.classified<executionStages.total?[{key:"amendments-limit-execution-stages",title:"Classificação das etapas financeiras",detail:`${executionStages.classified}/${executionStages.total} emendas têm dotação, empenhado e pago confirmados. As demais permanecem sem classificação; a leitura do anel não comprova ausência de execução.`}]:[]),
-    ...(pressureRanking.aboveBudgetCovered<pressureRanking.total||pressureRanking.notCommittedCovered<pressureRanking.total?[{key:"amendments-limit-indication-pressure",title:"Comparações das indicações",detail:`Indicado acima da dotação: ${pressureRanking.aboveBudgetCovered}/${pressureRanking.total} emendas com cálculo confirmado. Indicado ainda não empenhado: ${pressureRanking.notCommittedCovered}/${pressureRanking.total}. Valores sem confirmação não entram no gráfico nem são tratados como zero.`}]:[]),
+    ...(pressureRanking.aboveBudgetCovered<pressureRanking.total||pressureRanking.notCommittedCovered<pressureRanking.total?[{key:"amendments-limit-indication-pressure",title:"Comparações das indicações",detail:[`Indicado acima da dotação: ${pressureRanking.aboveBudgetCovered}/${pressureRanking.total} emendas com cálculo confirmado.`,`Indicado ainda não empenhado: ${pressureRanking.notCommittedCovered}/${pressureRanking.total} emendas com cálculo confirmado.`,`Valores sem confirmação não entram no gráfico nem são tratados como zero.`]}]:[]),
     ...(territoryRanking.items.some(item=>(["budget","committed","paid"] as const).some(key=>item.metrics[key].confirmed<item.metrics[key].total))?[{key:"amendments-limit-territory-ranking",title:"Ranking territorial",detail:"O ranking soma somente valores confirmados das emendas com vínculo municipal publicado. Cobertura parcial pode alterar a ordenação; as posições não representam dotação, empenho ou pagamento atribuídos ao município, e não devem ser somadas entre municípios."}]:[]),
   ]:[];
   const queryLimits: QueryLimit[] = [...dashboardLimits,...visible.slice((current-1)*20,current*20).flatMap(row => {
     const limits=amendmentLimits({...row,financial:row.financial ? {...row.financial,sourceCoverage:row.financial.sourceCoverage || snapshot?.result.sources || []} : undefined});
     if(snapshot?.result.stale)limits.push("Retrato anterior preservado enquanto a atualização não é concluída.");
-    return limits.length ? [{key:amendmentLimitId(row.amendment),title:`Emenda ${row.amendment}`,detail:limits.join(' ')}] : [];
+    return limits.length ? [{key:amendmentLimitId(row.amendment),title:`Emenda ${row.amendment}`,detail:limits}] : [];
   })];
   return (
     <div
@@ -1022,7 +1027,14 @@ export function AmendmentsDashboard({
                 <strong>{context && amendmentLimitId(context.amendment) === limit.key
                   ? <AmendmentNumberLink context={context} prefix="Emenda " onClick={()=>{setOpenSection("consultation");setType("RP6");setOnlyPaid(false);setQuery(context.amendment);setPage(1);}} />
                   : limit.title}</strong>
-                <span>{limit.detail}</span>
+                <div className="query-limit-details">
+                  {(Array.isArray(limit.detail) ? limit.detail : [limit.detail]).map((detail, index) => {
+                    const { label, text } = queryLimitParts(detail);
+                    return <p key={`${limit.key}-${index}`}>
+                      {label && <b>{label}:</b>} {text}
+                    </p>;
+                  })}
+                </div>
               </li>;
             })}
           </ul>

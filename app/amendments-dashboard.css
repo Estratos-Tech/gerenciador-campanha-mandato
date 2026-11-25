@@ -3563,6 +3563,10 @@ html:not(.dark) .amendments-prototype :is(.amendments-standard-card,.query-limit
 .amendments-prototype .amendments-standard-card:is(:hover,:focus-visible) { border-left-color: #327eb8; }
 .amendments-prototype .query-limit-list { gap: 10px; }
 .amendments-prototype .query-limit-list li,html:not(.dark) .amendments-prototype .query-limit-list li { gap: 6px; padding: 16px 20px; }
+.amendments-prototype .query-limit-details { display: grid; gap: 9px; margin-top: 3px; }
+.amendments-prototype .query-limit-details p { position: relative; margin: 0; padding-left: 17px; color: var(--muted); font-size: .98rem; line-height: 1.62; overflow-wrap: break-word; }
+.amendments-prototype .query-limit-details p::before { position: absolute; top: .15em; left: 0; color: var(--primary-strong); content: "•"; font-size: 1.1em; }
+.amendments-prototype .query-limit-details b { color: var(--text); font-weight: 750; }
 .amendments-prototype .query-limits-clear { padding: 16px 20px; font-size: .94rem; }
 .amendments-prototype .consultation-filters { padding: 0 16px 14px; }
 .amendments-prototype .consultation-filters summary { padding: 14px 0; color: var(--text); font-size: .86rem; font-weight: 800; }

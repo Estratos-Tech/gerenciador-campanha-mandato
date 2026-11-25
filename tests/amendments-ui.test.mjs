@@ -1062,6 +1062,8 @@ test("alertas de cobertura levam aos limites consolidados no final da página", 
   assert.match(html, /1 indicação com proposta ainda não localizada/);
   assert.match(html, /Uma proposta permaneceu pendente de consulta/);
   assert.match(html, /A fonte cobre somente propostas FAF do exercício/);
+  assert.match(html, /class="query-limit-details"/);
+  assert.match(html, /<b>Indicado acima da dotação:<\/b>/);
   assert.match(html, /Comparações das indicações/);
   assert.match(html, /Valores sem confirmação não entram no gráfico nem são tratados como zero/);
   assert.ok(html.lastIndexOf("Limites da consulta") > html.lastIndexOf("Radar de atenção"));
