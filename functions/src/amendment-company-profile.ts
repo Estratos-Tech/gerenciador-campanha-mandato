@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import {Timestamp} from 'firebase-admin/firestore';
 import type {Unified} from './amendments-unified';
+import {projectAmendmentFinancials} from './amendment-financial-projection';
 
 export type CompanyProfile = {
   cnpj:string; legalName:string; tradeName:string|null; openedAt:string|null;
@@ -30,6 +31,53 @@ export function matchingBeneficiaryAmendments(rows:Unified[],cnpj:string,year:nu
       amountLabel:record.objectStage==='indication'||(record.source==='siop'&&record.beneficiaryAmount!=null)?'Valor indicado':record.objectStage==='proposal'?'Parcela atribuída à emenda':record.operationKind==='fund_transfer'?'Valor do repasse':null,
     }))}]:[];
   });
+}
+
+type BeneficiaryMetric={amount:number|null;coverage:'confirmed'|'partial'|'unavailable';note:string};
+export type BeneficiaryFinancialSummary={
+  indicated:BeneficiaryMetric;proposals:BeneficiaryMetric;committed:BeneficiaryMetric;
+  transfers:BeneficiaryMetric;paid:BeneficiaryMetric;received:BeneficiaryMetric;
+};
+
+function beneficiaryRows(rows:Unified[],cnpj:string,year:number,authorCode:string){
+  const pattern=new RegExp(`^${year}${authorCode}\\d{4}$`);
+  return rows.flatMap(row=>pattern.test(row.amendment)
+    ?row.rows.filter(record=>normalizeCnpj(record.beneficiaryDocument||record.beneficiary)===cnpj)
+    :[]);
+}
+function sumUnique<T>(rows:T[],value:(row:T)=>number|null|undefined,key:(row:T)=>string){
+  const unique=new Map<string,number>();
+  for(const row of rows){const amount=value(row);if(typeof amount==='number'&&Number.isFinite(amount)&&!unique.has(key(row)))unique.set(key(row),amount);}
+  return unique.size?[...unique.values()].reduce((sum,amount)=>sum+amount,0):null;
+}
+function beneficiaryMetric(amount:number|null,partial:boolean,note:string):BeneficiaryMetric{
+  return {amount,coverage:amount===null?'unavailable':partial?'partial':'confirmed',note};
+}
+export function beneficiaryFinancialSummary(rows:Unified[],cnpj:string,year:number,authorCode:string,scopePartial:boolean):BeneficiaryFinancialSummary{
+  const matched=beneficiaryRows(rows,cnpj,year,authorCode);
+  const amendments=[...new Set(matched.map(row=>row.amendment))];
+  const projected=amendments.map(amendment=>projectAmendmentFinancials(amendment,matched.filter(row=>row.amendment===amendment)));
+  const projectedTotal=(key:'indications'|'proposals')=>{
+    const values=projected.map(item=>item.metrics[key]).filter(metric=>metric.amount!==null);
+    return {amount:values.length?values.reduce((sum,metric)=>sum+metric.amount!,0):null,partial:scopePartial||values.some(metric=>metric.coverage!=='confirmed')};
+  };
+  const indicated=projectedTotal('indications'),proposals=projectedTotal('proposals');
+  const siopCommitted=matched.filter(row=>row.source==='siop'&&typeof row.committed==='number');
+  const fallbackCommitted=matched.filter(row=>row.source==='fnas'&&row.operationKind==='fund_programming'&&typeof row.committed==='number');
+  const committedRows=siopCommitted.length?siopCommitted:fallbackCommitted;
+  const committed=sumUnique(committedRows,row=>row.committed,row=>`${row.amendment}:${row.source}:${row.id}`);
+  const transferRows=matched.filter(row=>row.operationKind==='fund_transfer'&&typeof row.amount==='number');
+  const transfers=sumUnique(transferRows,row=>row.amount,row=>`${row.amendment}:${row.source}:${row.instrumentId||row.id}`);
+  const paidRows=matched.filter(row=>typeof row.paid==='number');
+  const paid=sumUnique(paidRows,row=>row.paid,row=>`${row.amendment}:${row.source}:${row.id}`);
+  return {
+    indicated:beneficiaryMetric(indicated.amount,indicated.partial,'Indicações vigentes publicadas para este CNPJ; fontes alternativas não são somadas ao SIOP.'),
+    proposals:beneficiaryMetric(proposals.amount,proposals.partial,'Propostas vigentes com parcela atribuída à emenda e ao beneficiário; valores globais ficam fora.'),
+    committed:beneficiaryMetric(committed,scopePartial||!siopCommitted.length,'Empenho publicado especificamente para este CNPJ; não usa o total consolidado da emenda.'),
+    transfers:beneficiaryMetric(transfers,true,'Ordens bancárias ou repasses fundo a fundo publicados para este CNPJ, deduplicados por instrumento.'),
+    paid:beneficiaryMetric(paid,scopePartial,'Pagamento publicado e atribuído ao CNPJ. Totais agregados de proposta ou da emenda não entram.'),
+    received:beneficiaryMetric(null,true,'As fontes consultadas não comprovam crédito efetivo na conta do beneficiário.'),
+  };
 }
 
 export function parseCnpjBizHtml(html:string,cnpj:string,checkedAt=new Date().toISOString()):CompanyProfile{

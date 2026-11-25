@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import {Link} from "react-router-dom";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
 import {auth} from "@/lib/firebase";
@@ -8,13 +8,16 @@ import {requestAmendments} from "./amendments-client";
 import {cachedAmendmentsRead,peekAmendmentsCache} from "./amendments-dashboard-cache";
 import {reportMoney,reportSources} from "./amendment-report-projection";
 import {formatPublishedDate} from "./amendment-prototype-model";
+import "./amendments-dashboard.css";
 import "./amendments-neural.css";
 import "./amendments-beneficiary-profile.css";
 
 type Company={cnpj:string;legalName:string;tradeName:string|null;openedAt:string|null;size:string|null;legalNature:string|null;branchType:string|null;mei:string|null;simples:string|null;registrationStatus:string|null;registrationStatusAt:string|null;responsibleEntity:string|null;address:string|null;district:string|null;postalCode:string|null;municipality:string|null;state:string|null;primaryActivity:string|null;secondaryActivities:string[];capitalSocial:string|null;shareholders?:{name:string;qualification:string|null}[];sourceName:string;sourceUrl:string;checkedAt:string;stale:boolean};
-export type BeneficiaryProfile={cnpj:string;year:number;company:Company|null;companyStatus:string;companyMessage:string;scopeStatus:string;scopePartial:boolean;scopeGeneratedAt:string|null;amendments:{amendment:string;year:number;records:{id:string;source:string;role:string|null;name:string;proposalNumber:string|null;status:string|null;object:string|null;municipality:string|null;date:string|null;amount:number|null;amountLabel:string|null}[]}[]};
+type BeneficiaryMetric={amount:number|null;coverage:"confirmed"|"partial"|"unavailable";note:string};
+type BeneficiarySummary={indicated:BeneficiaryMetric;proposals:BeneficiaryMetric;committed:BeneficiaryMetric;transfers:BeneficiaryMetric;paid:BeneficiaryMetric;received:BeneficiaryMetric};
+export type BeneficiaryProfile={cnpj:string;year:number;company:Company|null;companyStatus:string;companyMessage:string;scopeStatus:string;scopePartial:boolean;scopeGeneratedAt:string|null;summary?:BeneficiarySummary;amendments:{amendment:string;year:number;records:{id:string;source:string;role:string|null;name:string;proposalNumber:string|null;status:string|null;object:string|null;municipality:string|null;date:string|null;amount:number|null;amountLabel:string|null}[]}[]};
 const digits=(value:string)=>value.replace(/\D/g,"");
-const profileScope=(tenantId:string,year:number,cnpj:string)=>[auth.currentUser?.uid||"anonymous",tenantId,year,cnpj] as const;
+const profileScope=(tenantId:string,year:number,cnpj:string)=>[auth.currentUser?.uid||"anonymous",tenantId,year,cnpj,"financial-summary-v1"] as const;
 type BeneficiaryRecord=BeneficiaryProfile["amendments"][number]["records"][number];
 function groupedRecords(records:BeneficiaryRecord[]){
   const groups=new Map<string,{record:BeneficiaryRecord;count:number}>();
@@ -33,6 +36,9 @@ function recordTitle(record:BeneficiaryRecord){
   if(record.object==="execution"||record.role==="execution")return "Documento de execução";
   return record.object||record.role||"Vínculo publicado";
 }
+const compactMoney=(value:number|null)=>value===null?"Não informado":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",notation:"compact",maximumFractionDigits:2}).format(value);
+const coverageLabel=(coverage:BeneficiaryMetric["coverage"])=>coverage==="confirmed"?"Confirmado para o CNPJ":coverage==="partial"?"Cobertura parcial":"Informação indisponível";
+function BeneficiaryNeuralMap(){return <svg className="neural-map" viewBox="0 0 650 300" aria-hidden="true"><defs><linearGradient id="neural-line" x1="0" x2="1"><stop stopColor="#729afa" stopOpacity=".05"/><stop offset=".55" stopColor="#a6c5ff" stopOpacity=".55"/><stop offset="1" stopColor="#a78bfa" stopOpacity=".12"/></linearGradient></defs><path d="M77 247C190 226 190 90 303 92S427 226 585 151"/><path d="M75 104C189 118 229 202 345 177S455 54 599 83"/>{[[148,60,212,220],[148,60,355,46],[212,220,430,240],[355,46,510,132],[345,177,510,132],[510,132,585,151]].map(([x1,y1,x2,y2],index)=><line key={index} {...{x1,y1,x2,y2}}/>)}{[[77,247,5],[75,104,4],[148,60,6],[212,220,5],[345,177,8],[303,92,5],[355,46,4],[430,240,5],[510,132,7],[585,151,4],[599,83,5]].map(([cx,cy,r],index)=><circle key={index} {...{cx,cy,r}} className={index===4?"core":index%2?"node-a":"node-b"}/>)}</svg>}
 export function readBeneficiaryProfile(tenantId:string,year:number,cnpj:string){
   return cachedAmendmentsRead("beneficiary-profile",profileScope(tenantId,year,cnpj),
     async()=>(await requestAmendments<BeneficiaryProfile>(tenantId,"beneficiaryProfile",{year,cnpj})).data,
@@ -81,7 +87,23 @@ function Profile({profile,onNavigate}:{profile:BeneficiaryProfile;onNavigate?:()
     ["Endereço",company?.address||null],["Bairro",company?.district||null],
     ["CEP",company?.postalCode?.replace(/^(\d{5})(\d{3})$/, "$1-$2")||null],["Município",company?.municipality||null],["Estado",company?.state||null],
   ];
+  const unavailable:BeneficiaryMetric={amount:null,coverage:"unavailable",note:"O retrato atual não publicou um total atribuível com segurança a este CNPJ."};
+  const summary=profile.summary;
+  const indicators:[string,BeneficiaryMetric][]=[
+    ["Indicado ao CNPJ",summary?.indicated||unavailable],["Em propostas vigentes",summary?.proposals||unavailable],
+    ["Empenhado ao CNPJ",summary?.committed||unavailable],["Repasses publicados",summary?.transfers||unavailable],
+    ["Pago atribuído",summary?.paid||unavailable],["Recebido em conta",summary?.received||unavailable],
+  ];
   return <div className="amendments-beneficiary-profile">
+    <section className="amendments-beneficiary-summary" aria-labelledby="beneficiary-summary-title">
+      <header className="amendments-beneficiary-summary-head"><div><p className="eyebrow">Leitura financeira</p><h2 id="beneficiary-summary-title">Valores vinculados ao beneficiário</h2><p>Somente fatos publicados para este CNPJ; etapas e fontes diferentes não são somadas entre si.</p></div></header>
+      <div className="beneficiary-summary-grid">{indicators.map(([label,metric],index)=><article className="card kpi beneficiary-summary-card" key={label} style={{"--tone":["var(--primary)","var(--violet)","var(--success)","var(--primary-strong)","var(--warning)","var(--muted)"][index]} as CSSProperties}>
+        <div className="kpi-label"><span>{label}</span><span>—</span></div>
+        <p className={`kpi-value${metric.amount===null?" unavailable":""}`} title={reportMoney(metric.amount)}>{compactMoney(metric.amount)}</p>
+        <span className="amendment-metric-coverage" data-coverage={metric.coverage}>{coverageLabel(metric.coverage)}</span>
+        <details className="kpi-explanation"><summary>Entenda o indicador</summary><p>{metric.note}</p></details>
+      </article>)}</div>
+    </section>
     <section className="amendments-beneficiary-company">
       <p className="eyebrow">Cadastro empresarial · {formatCnpj(profile.cnpj)}</p>
       <h3>{company?.legalName||published?.name||"Cadastro empresarial indisponível"}</h3>
@@ -144,14 +166,15 @@ export function AmendmentsBeneficiariesPage({tenantId}:{tenantId:string}){
     setLoading(!existing);setError("");setProfile(existing||null);
     void readBeneficiaryProfile(tenantId,year,cnpj).then(value=>{if(id===requestId.current)setProfile(value);}).catch(()=>{if(id===requestId.current)setError("Consulta indisponível. Tente novamente.");}).finally(()=>{if(id===requestId.current)setLoading(false);});
   };
-  return <div className="amendments-neural amendments-beneficiaries-page">
-    <header className="amendments-consultation-header"><p className="eyebrow">Inteligência de Emendas</p><h1>Consulta de beneficiários</h1><p className="amendments-consultation-description">Consulte um CNPJ e veja seu cadastro empresarial e somente os vínculos publicados para ele nas emendas do parlamentar deste cliente.</p></header>
-    <form className="amendments-beneficiary-search amendments-search-panel" onSubmit={submit}>
-      <label>CNPJ<input value={input} onChange={event=>setInput(event.target.value)} inputMode="numeric" placeholder="00.000.000/0000-00" maxLength={18}/></label>
-      <label>Exercício<input type="number" min={2009} max={new Date().getFullYear()+1} value={year} onChange={event=>setYear(Number(event.target.value))}/></label>
+  const years=Array.from({length:new Date().getFullYear()+1-2009+1},(_,index)=>new Date().getFullYear()+1-index);
+  return <div className="amendments-prototype amendments-neural amendments-beneficiaries-page">
+    <section className="hero amendments-beneficiary-hero" aria-labelledby="beneficiary-page-title"><div className="hero-copy"><p className="eyebrow">Dashboard estratégico</p><h1 id="beneficiary-page-title">Consulta de beneficiários</h1><p>Consulte um CNPJ e veja seu cadastro empresarial e somente os vínculos publicados para ele nas emendas do parlamentar deste cliente.</p><div className="hero-status"><span className="chip">CNPJ exato</span><span className="chip">Exercício selecionável</span><span className="chip warning">Sem somar fontes</span></div></div><BeneficiaryNeuralMap/></section>
+    <form className="topbar amendments-beneficiary-search amendments-search-panel" onSubmit={submit} aria-busy={loading}>
+      <label htmlFor="beneficiary-cnpj">CNPJ<input id="beneficiary-cnpj" value={input} onChange={event=>setInput(event.target.value)} inputMode="numeric" autoComplete="off" placeholder="00.000.000/0000-00" maxLength={18} aria-invalid={!!error} aria-describedby={error?"beneficiary-query-error":undefined}/></label>
+      <label htmlFor="beneficiary-year">Exercício<select id="beneficiary-year" value={year} onChange={event=>setYear(Number(event.target.value))} aria-invalid={!!error} aria-describedby={error?"beneficiary-query-error":undefined}>{years.map(item=><option value={item} key={item}>{item}</option>)}</select></label>
       <button type="submit" disabled={loading}>{loading?"Consultando…":"Consultar CNPJ"}</button>
     </form>
-    {error&&<p className="amendments-beneficiary-error" role="alert">{error}</p>}
+    {error&&<p id="beneficiary-query-error" className="amendments-beneficiary-error" role="alert">{error}</p>}
     {profile&&<Profile profile={profile}/>}
   </div>;
 }
