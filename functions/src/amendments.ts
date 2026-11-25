@@ -16,7 +16,7 @@ import { collectiveSearch, collectiveMonitor, collectiveDocuments, collectiveDoc
 import { authorCatalog, unifiedDetails, mergeAmendments, Unified } from './amendments-unified';
 import {paidAmendments,paymentDates} from './amendment-payments';
 import {amendmentScopeHash,cacheFreshness,AMENDMENT_CACHE_SCHEMA_VERSION,AMENDMENT_SOURCE_TTL_MS} from './amendment-cache';
-import {companyProfileForTenant,matchingBeneficiaryAmendments,normalizeCnpj} from './amendment-company-profile';
+import {beneficiaryFinancialSummary,companyProfileForTenant,matchingBeneficiaryAmendments,normalizeCnpj} from './amendment-company-profile';
 import { clientMandates, clientAuthor, assertClientAmendment, Identity } from './amendment-scope';
 import { legislativeEvidence } from './amendment-legislative';
 import { amendmentVotes } from './amendment-votes';
@@ -636,10 +636,12 @@ export async function handleAmendments(req:CallableRequest) {
     if(metadata&&(metadata.year!==year||metadata.authorCode!==author.authorCode))
       throw new HttpsError('failed-precondition','Escopo da consulta não corresponde ao parlamentar.');
     const docs=metadata?await scope.collection('amendments').get():null;
-    const amendments=matchingBeneficiaryAmendments((docs?.docs||[]).filter(doc=>doc.data().active!==false).map(doc=>doc.data().row as Unified).filter(Boolean),cnpj,year,author.authorCode);
+    const rows=(docs?.docs||[]).filter(doc=>doc.data().active!==false).map(doc=>doc.data().row as Unified).filter(Boolean);
+    const scopePartial=metadata?metadata.cacheStatus!=='fresh'||Object.values(metadata.sourceStatuses||{}).some(status=>status!=='ok'):true;
+    const amendments=matchingBeneficiaryAmendments(rows,cnpj,year,author.authorCode);
     const company=await companyProfileForTenant(parent,cnpj);
-    return {cnpj,year,amendments,company:company.profile,companyStatus:company.status,companyMessage:company.message,
-      scopeStatus:metadata?'materialized':'not_collected',scopePartial:metadata?metadata.cacheStatus!=='fresh'||Object.values(metadata.sourceStatuses||{}).some(status=>status!=='ok'):true,
+    return {cnpj,year,amendments,summary:beneficiaryFinancialSummary(rows,cnpj,year,author.authorCode,scopePartial),company:company.profile,companyStatus:company.status,companyMessage:company.message,
+      scopeStatus:metadata?'materialized':'not_collected',scopePartial,
       scopeGeneratedAt:metadata?.generatedAt?.toDate?.().toISOString()||null};
   }
   if(action==='notificationPage'){

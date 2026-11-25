@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {parseCnpjBizHtml,parseMinhaReceita,normalizeCnpj,companyProfileForTenant,matchingBeneficiaryAmendments}=require('../lib/amendment-company-profile');
+const {beneficiaryFinancialSummary,parseCnpjBizHtml,parseMinhaReceita,normalizeCnpj,companyProfileForTenant,matchingBeneficiaryAmendments}=require('../lib/amendment-company-profile');
 
 const cnpj='04092680000171';
 const html=`<script type="application/ld+json">[{"@type":"LocalBusiness","taxID":"${cnpj}","legalName":"Municipio de Pimenta Bueno","address":{"addressLocality":"Pimenta Bueno","addressRegion":"RO","postalCode":"76970-000"}}]</script>
@@ -83,4 +83,24 @@ test('vínculos retornam apenas CNPJ, autor e exercício exatos',()=>{
   const result=matchingBeneficiaryAmendments(rows,cnpj,2026,'4360');
   assert.equal(result.length,1);assert.deepEqual(result[0].records.map(item=>item.id),['own']);
   assert.equal(JSON.stringify(result).includes('another'),false);
+});
+
+test('resumo do beneficiário separa indicação, proposta, empenho, repasse e recebimento',()=>{
+  const amendment='202643600012';
+  const base={amendment,year:2026,beneficiary:'FUNDO MUNICIPAL',beneficiaryDocument:cnpj,status:'Publicado',date:'',payment:false,detail:''};
+  const rows=[{amendment,rows:[
+    {...base,id:'siop-a',source:'siop',objectStage:'indication',beneficiaryAmount:200,committed:120,budgetProgrammingCode:'a',budgetClassificationCode:'1',amount:200},
+    {...base,id:'siop-b',source:'siop',objectStage:'indication',beneficiaryAmount:300,committed:180,budgetProgrammingCode:'b',budgetClassificationCode:'2',amount:300},
+    {...base,id:'proposal-1',source:'parcerias',objectStage:'proposal',operationKind:'proposal',proposalId:'1',proposalNumber:'123/2026',status:'Em análise',amendmentAttributedAmount:450,amount:450},
+    {...base,id:'transfer-1',source:'fnas',operationKind:'fund_transfer',instrumentId:'OB1',amount:75},
+    {...base,id:'transfer-1-copy',source:'fnas',operationKind:'fund_transfer',instrumentId:'OB1',amount:75},
+  ]}];
+  const summary=beneficiaryFinancialSummary(rows,cnpj,2026,'4360',true);
+  assert.equal(summary.indicated.amount,500);
+  assert.equal(summary.proposals.amount,450);
+  assert.equal(summary.committed.amount,300);
+  assert.equal(summary.transfers.amount,75);
+  assert.equal(summary.paid.amount,null);
+  assert.equal(summary.received.amount,null);
+  assert.equal(summary.indicated.coverage,'partial');
 });
