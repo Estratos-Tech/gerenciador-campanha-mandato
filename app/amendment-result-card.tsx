@@ -55,6 +55,7 @@ export function AmendmentResultCard({
   const proposals = useAmendmentProposals(row, expanded, tenantId, proposalCache);
   const detailedRow = withDetailedProposals(row, proposals.details);
   const view = prototypeAmendment(detailedRow, programs);
+  const programName = view.identities.map(program => program.name).filter(Boolean).join(" / ") || "Nome do programa não publicado";
   const programDescriptionKeys = view.identities.map(program => `${program.key}:${program.sourceId || ""}`).join("|");
   useEffect(() => {
     setProgramDescriptions({});
@@ -124,7 +125,7 @@ export function AmendmentResultCard({
           </div>
           <aside className="amendment-program-description" aria-label="Descrição do programa">
             <span>Programa</span>
-            <strong>{view.identities.map(program => program.name).filter(Boolean).join(" / ") || "Nome do programa não publicado"}</strong>
+            <strong title={programName}>{programName}</strong>
             <button type="button" className="program-description-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Ler descrições</button>
           </aside>
           <div className="amendment-values" aria-label="Valores da emenda">

@@ -77,6 +77,8 @@ try{
     await section('programs').getByText('Programa fictício',{exact:true}).waitFor();
     assert.equal(await section('alerts').locator('> button').getAttribute('aria-expanded'),'false');
     await section('programs').screenshot({path:join(out,`program-catalog-${width}.png`)});
+    assert.ok(await section('programs').locator('.program-consultation-card').evaluate(card=>{const badge=card.querySelector('.program-status-badge');return !!badge&&badge.getBoundingClientRect().right<=card.getBoundingClientRect().right-4&&badge.getBoundingClientRect().left>=card.getBoundingClientRect().left;}),'badge de situação visível dentro do card');
+    assert.ok(await section('programs').locator('.program-consultation-card').evaluate(card=>card.getBoundingClientRect().height<90),'card de programa compacto');
     await section('programs').locator('.program-consultation-card').click();
     await page.locator('.program-details-content').waitFor();
     await page.getByRole('dialog').evaluate(node=>{node.scrollTop=0;});
