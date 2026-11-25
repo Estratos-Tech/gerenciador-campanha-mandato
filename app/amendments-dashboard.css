@@ -3607,3 +3607,51 @@ html:not(.dark) .amendments-prototype .amendment-alert-state.read,html:not(.dark
 html:not(.dark) .amendments-prototype .amendment-alert-state.unread,html:not(.dark) .amendments-prototype .program-status-badge.status-closing,html:not(.dark) .amendments-prototype .program-rp-badge.is-inferred { color: #906100; }
 html:not(.dark) .amendments-prototype .program-status-badge.status-upcoming,html:not(.dark) .amendments-prototype .program-rp-badge { color: #2f68b3; }
 html:not(.dark) .amendments-prototype .program-status-badge.status-expired { color: #c64237; }
+
+/* Light mode keeps the same card hierarchy with clearer surface separation. */
+html:not(.dark) .amendments-prototype {
+  --background: #edf3f8;
+  --surface: #ffffff;
+  --surface-strong: #f7faff;
+  --surface-soft: #e8f0f7;
+  --text: #142a40;
+  --muted: #50677c;
+  --line: #c8d7e5;
+  --primary: #245d9a;
+  --primary-strong: #327eb8;
+  background: radial-gradient(circle at 78% 7%, rgb(58 125 184 / .12), transparent 34rem), var(--background);
+}
+html:not(.dark) .amendments-prototype::before {
+  background-image: linear-gradient(rgb(36 93 154 / .028) 1px, transparent 1px), linear-gradient(90deg, rgb(36 93 154 / .028) 1px, transparent 1px);
+}
+html:not(.dark) .amendments-prototype .hero {
+  border-color: #bdd4e7;
+  background: radial-gradient(circle at 84% 20%, rgb(57 128 191 / .18), transparent 26rem), linear-gradient(130deg, #fff 8%, #eaf4fb 100%);
+  box-shadow: 0 20px 48px rgb(35 75 110 / .11);
+}
+html:not(.dark) .amendments-prototype .card {
+  border-color: var(--line);
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(35 75 110 / .075);
+}
+html:not(.dark) .amendments-prototype :is(.dashboard-disclosure-header,.amendments-section-map summary,.amendments-section-map details > div) {
+  background: #fff;
+  border-color: var(--line);
+  box-shadow: 0 8px 22px rgb(35 75 110 / .09);
+}
+html:not(.dark) .amendments-prototype :is(.ghost-button,.filter) {
+  border-color: #b8cee1;
+  background: #fff;
+  color: var(--text);
+}
+html:not(.dark) .amendments-prototype .ghost-button:hover { border-color: var(--primary-strong); background: #eaf3fa; }
+html:not(.dark) .amendments-prototype :is(.rp-title,.rp-metric,.brazil-map-wrap,.map-ranking,.municipality-budget) {
+  border-color: #d5e1eb;
+  background-color: #f5f9fc;
+}
+html:not(.dark) .amendments-prototype :is(.amendments-standard-card,.consultation-filters,.siop-settings,.query-limit-list li) {
+  border-color: var(--line);
+  border-left-color: #327eb8;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(35 75 110 / .07);
+}
