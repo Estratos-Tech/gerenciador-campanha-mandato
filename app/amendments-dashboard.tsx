@@ -167,7 +167,6 @@ export function AmendmentsDashboard({
     [onlyPaid, setOnlyPaid] = useState(false),
     [executionFilter, setExecutionFilter] = useState("all"),
     [coverageFilter, setCoverageFilter] = useState("all"),
-    [page, setPage] = useState(1),
     [filtersOpen, setFiltersOpen] = useState(false);
   const [sourcesRefreshing, setSourcesRefreshing] = useState(false),
     [sourceRefreshMessage, setSourceRefreshMessage] = useState(""),
@@ -240,7 +239,6 @@ export function AmendmentsDashboard({
     setSnapshot(immediate ? { ...immediate, scope } : null);
     setLoading(!immediate);
     setError("");
-    setPage(1);
     setQuery(current => /^\d{12}$/.test(current) ? current : "");
     setOnlyPaid(false);
     void cachedAmendmentsRead(
@@ -431,8 +429,6 @@ export function AmendmentsDashboard({
             .includes(search)),
     );
   }, [snapshot, query, onlyPaid, executionFilter, coverageFilter, type, collective, year]);
-  const totalPages = Math.max(1, Math.ceil(visible.length / 20)),
-    current = Math.min(page, totalPages);
   useEffect(() => {
     if (!listingReady || !/^\d{12}$/.test(query)) return;
     const frame = requestAnimationFrame(() => document.getElementById(`amendment-${query}`)?.scrollIntoView({ block: "start" }));
@@ -452,21 +448,23 @@ export function AmendmentsDashboard({
     ]),
   ];
   const dashboardLimits: QueryLimit[] = ready ? [
+    {key:"amendments-limit-list-scope",title:"Escopo da consulta de emendas",detail:`A listagem apresenta ${visible.length} ${visible.length===1?"emenda":"emendas"} do recorte filtrado em cartões recolhíveis, sem paginação local. Os indicadores do panorama continuam calculados sobre todo o exercício, conforme a cobertura publicada.`},
     ...(executionStages.classified<executionStages.total?[{key:"amendments-limit-execution-stages",title:"Classificação das etapas financeiras",detail:`${executionStages.classified}/${executionStages.total} emendas têm dotação, empenhado e pago confirmados. As demais permanecem sem classificação; a leitura do anel não comprova ausência de execução.`}]:[]),
     ...(pressureRanking.aboveBudgetCovered<pressureRanking.total||pressureRanking.notCommittedCovered<pressureRanking.total?[{key:"amendments-limit-indication-pressure",title:"Comparações das indicações",detail:[`Indicado acima da dotação: ${pressureRanking.aboveBudgetCovered}/${pressureRanking.total} emendas com cálculo confirmado.`,`Indicado ainda não empenhado: ${pressureRanking.notCommittedCovered}/${pressureRanking.total} emendas com cálculo confirmado.`,`Valores sem confirmação não entram no gráfico nem são tratados como zero.`]}]:[]),
     ...(territoryRanking.items.some(item=>(["budget","committed","paid"] as const).some(key=>item.metrics[key].confirmed<item.metrics[key].total))?[{key:"amendments-limit-territory-ranking",title:"Ranking territorial",detail:"O ranking soma somente valores confirmados das emendas com vínculo municipal publicado. Cobertura parcial pode alterar a ordenação; as posições não representam dotação, empenho ou pagamento atribuídos ao município, e não devem ser somadas entre municípios."}]:[]),
   ]:[];
-  const queryLimits: QueryLimit[] = [...dashboardLimits,...visible.slice((current-1)*20,current*20).flatMap(row => {
+  const queryLimits: QueryLimit[] = [...dashboardLimits,...visible.flatMap(row => {
     const limits=amendmentLimits({...row,financial:row.financial ? {...row.financial,sourceCoverage:row.financial.sourceCoverage || snapshot?.result.sources || []} : undefined});
     if(snapshot?.result.stale)limits.push("Retrato anterior preservado enquanto a atualização não é concluída.");
     return limits.length ? [{key:amendmentLimitId(row.amendment),title:`Emenda ${row.amendment}`,detail:limits}] : [];
   })];
+  const activeQueryLimitCount = Math.max(0, queryLimits.length - (ready ? 1 : 0));
   useEffect(()=>{
     const id=window.location.hash.slice(1);
     if(!id.startsWith("amendments-limit-"))return;
     const frame=requestAnimationFrame(()=>document.getElementById(id)?.querySelector("details")?.setAttribute("open",""));
     return()=>cancelAnimationFrame(frame);
-  },[ready,current,visible]);
+  },[ready,visible]);
   return (
     <div
       className="amendments-prototype"
@@ -480,11 +478,42 @@ export function AmendmentsDashboard({
         }
       }}
     >
-      <header className="topbar">
-        <div className="topbar-copy">
-          <p>Dashboard estratégico</p>
-          <strong>Emendas parlamentares</strong>
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <p className="eyebrow">Dashboard estratégico</p>
+          <h1 id="hero-title">Inteligência de Emendas</h1>
+          <p>
+            Uma leitura conectada do orçamento à execução, com rastreabilidade das fontes e atenção
+            às movimentações mais relevantes.
+          </p>
+          <div className="hero-status">
+            <span className={`chip${ready ? " success" : ""}`}>
+              {ready && <span className="pulse" />}
+              {ready
+                ? "Retrato armazenado"
+                : loading
+                  ? "Carregando retrato"
+                  : "Retrato indisponível"}
+            </span>
+            <span className="chip" title={stamp(snapshot?.result.generatedAt)}>
+              {ready
+                ? `Coleta: ${snapshot?.result.generatedAt ? new Date(snapshot.result.generatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Não informada"}`
+                : "Atualização não informada"}
+            </span>
+            {ready && (snapshot?.result.partial || snapshot?.result.stale) ? (
+              <a className="chip warning query-limit-link" href={amendmentsQueryLimitsHref}>
+                Cobertura parcial ou desatualizada
+              </a>
+            ) : (
+              <span className="chip warning">
+                {ready ? "Cobertura por indicador" : "Aguardando fontes"}
+              </span>
+            )}
+          </div>
         </div>
+        <NeuralMap />
+      </section>
+      <header className="topbar">
         <div className="filters">
           <select
             className="filter"
@@ -508,7 +537,6 @@ export function AmendmentsDashboard({
             value={type}
             onChange={(event) => {
               setType(event.target.value);
-              setPage(1);
             }}
           >
             <option value="RP6">Individuais · RP6</option>
@@ -572,41 +600,6 @@ export function AmendmentsDashboard({
           <div>{dashboardSections.map(item=><button type="button" key={item.key} aria-current={openSection===item.key?"location":undefined} onClick={()=>openDashboardSection(item.key)}>{item.title}</button>)}</div>
         </details>
       </nav>
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="eyebrow">Neural intelligence layer</p>
-          <h1 id="hero-title">Inteligência de Emendas</h1>
-          <p>
-            Uma leitura conectada do orçamento à execução, com rastreabilidade das fontes e atenção
-            às movimentações mais relevantes.
-          </p>
-          <div className="hero-status">
-            <span className={`chip${ready ? " success" : ""}`}>
-              {ready && <span className="pulse" />}
-              {ready
-                ? "Retrato armazenado"
-                : loading
-                  ? "Carregando retrato"
-                  : "Retrato indisponível"}
-            </span>
-            <span className="chip" title={stamp(snapshot?.result.generatedAt)}>
-              {ready
-                ? `Coleta: ${snapshot?.result.generatedAt ? new Date(snapshot.result.generatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Não informada"}`
-                : "Atualização não informada"}
-            </span>
-            {ready && (snapshot?.result.partial || snapshot?.result.stale) ? (
-              <a className="chip warning query-limit-link" href={amendmentsQueryLimitsHref}>
-                Cobertura parcial ou desatualizada
-              </a>
-            ) : (
-              <span className="chip warning">
-                {ready ? "Cobertura por indicador" : "Aguardando fontes"}
-              </span>
-            )}
-          </div>
-        </div>
-        <NeuralMap />
-      </section>
       <p className="demo-note">
         {context?.name || defaultName} · {year || "…"} · Todas as emendas individuais armazenadas do
         tenant. Valores coletivos não integram este escopo.
@@ -728,7 +721,7 @@ export function AmendmentsDashboard({
             <p className="chart-empty">Nenhum valor positivo entre as comparações confirmadas.</p>
           ):(
             <ol className="pressure-list">{pressureRanking.items.map(item=><li key={item.amendment}>
-                <AmendmentNumberLink context={amendmentContexts.get(item.amendment)!} prefix="Emenda " onClick={()=>{setOpenSection("consultation");setType("RP6");setOnlyPaid(false);setQuery(item.amendment);setPage(1);}} />
+                <AmendmentNumberLink context={amendmentContexts.get(item.amendment)!} prefix="Emenda " onClick={()=>{setOpenSection("consultation");setType("RP6");setOnlyPaid(false);setQuery(item.amendment);}} />
                 {[
                   {key:"aboveBudget",label:"Acima da dotação",value:item.aboveBudget,tone:"danger"},
                   {key:"notCommitted",label:"Ainda não empenhado",value:item.notCommitted,tone:"violet"},
@@ -749,7 +742,6 @@ export function AmendmentsDashboard({
           setType("RP6");
           setOnlyPaid(false);
           setOpenSection("consultation");setQuery(amendment);
-          setPage(1);
         }}
       />
       </DashboardDisclosure>
@@ -769,7 +761,7 @@ export function AmendmentsDashboard({
             const targetYear=Number(amendment.slice(0,4));
             if(context?.years.includes(targetYear))setYear(targetYear);
             setType(/^(RP7|RP8|RP9)$/.test(rp||"")?rp!:"RP6");
-            setOpenSection("consultation");setOnlyPaid(false);setQuery(amendment);setPage(1);
+            setOpenSection("consultation");setOnlyPaid(false);setQuery(amendment);
           }}/>
         </div>
       </section>
@@ -811,7 +803,6 @@ export function AmendmentsDashboard({
               placeholder="Emenda, programa ou destinação"
               onChange={(event) => {
                 setQuery(event.target.value);
-                setPage(1);
               }}
             />
             <select
@@ -820,18 +811,17 @@ export function AmendmentsDashboard({
               value={onlyPaid ? "paid" : "all"}
               onChange={(event) => {
                 setOnlyPaid(event.target.value === "paid");
-                setPage(1);
               }}
             >
               <option value="all">Todos os pagamentos</option>
               <option value="paid">Com valor pago confirmado</option>
             </select>
-            <select className="filter" aria-label="Etapa da execução" value={executionFilter} onChange={event=>{setExecutionFilter(event.target.value);setPage(1);}}>
+            <select className="filter" aria-label="Etapa da execução" value={executionFilter} onChange={event=>setExecutionFilter(event.target.value)}>
               <option value="all">Todas as etapas</option>
               <option value="committed-unpaid">Empenhado sem pagamento</option>
               <option value="budget-uncommitted">Dotado sem empenho</option>
             </select>
-            <select className="filter" aria-label="Cobertura dos indicadores" value={coverageFilter} onChange={event=>{setCoverageFilter(event.target.value);setPage(1);}}>
+            <select className="filter" aria-label="Cobertura dos indicadores" value={coverageFilter} onChange={event=>setCoverageFilter(event.target.value)}>
               <option value="all">Todas as coberturas</option>
               <option value="complete">Cobertura completa</option>
               <option value="limited">Cobertura limitada</option>
@@ -853,7 +843,7 @@ export function AmendmentsDashboard({
             </button>
           </div>
         </details>
-        <AmendmentsMap rows={visible} loading={loading || collectiveBusy} onSelectAmendment={(amendment)=>{setType("RP6");setOnlyPaid(false);setQuery(amendment);setPage(1);}} />
+        <AmendmentsMap rows={visible} loading={loading || collectiveBusy} onSelectAmendment={(amendment)=>{setType("RP6");setOnlyPaid(false);setQuery(amendment);}} />
         {(loading || collectiveBusy) && (
           <p className="sr-only" role="status">
             {collectiveBusy
@@ -888,12 +878,12 @@ export function AmendmentsDashboard({
         )}
         {listingReady &&
           visible
-            .slice((current - 1) * 20, current * 20)
             .map((row) => (
               <AmendmentResultCard
                 key={`${proposalScope}:${row.amendment}`}
                 row={row}
                 initiallyExpanded={false}
+                collapsible
                 tenantId={row.essential.rp === "RP6" ? tenantId : undefined}
                 proposalCache={proposalCache}
               />
@@ -907,27 +897,6 @@ export function AmendmentsDashboard({
               Nenhuma emenda encontrada neste retrato para os filtros selecionados.
             </p>
           )}
-        {listingReady && totalPages > 1 && (
-          <nav className="pagination" aria-label="Páginas de emendas">
-            <button
-              className="ghost-button"
-              disabled={current <= 1}
-              onClick={() => setPage(current - 1)}
-            >
-              Anterior
-            </button>
-            <span>
-              Página {current} de {totalPages}
-            </span>
-            <button
-              className="ghost-button"
-              disabled={current >= totalPages}
-              onClick={() => setPage(current + 1)}
-            >
-              Próxima
-            </button>
-          </nav>
-        )}
       </section>
       </DashboardDisclosure>
       <DashboardDisclosure section="programs" title="Consulta de programas" subtitle="Programas disponíveis e seus prazos" open={openSection==="programs"} onToggle={()=>setOpenSection(current=>current==="programs"?null:"programs")}>
@@ -951,7 +920,9 @@ export function AmendmentsDashboard({
           <span className="coverage">
             {loading
               ? "Verificando"
-              : `${queryLimits.length} ${queryLimits.length === 1 ? "limite ativo" : "limites ativos"}`}
+              : ready
+                ? `${activeQueryLimitCount} ${activeQueryLimitCount === 1 ? "limite ativo" : "limites ativos"} · 1 regra de escopo`
+                : "Cobertura indisponível"}
           </span>
         </header>
         {loading ? (
@@ -973,7 +944,7 @@ export function AmendmentsDashboard({
                       {label && <b>{label}:</b>} {text}
                     </p>;
                   })}
-                  {context && amendmentLimitId(context.amendment) === limit.key && <AmendmentNumberLink context={context} prefix="Abrir emenda " onClick={()=>{setOpenSection("consultation");setType("RP6");setOnlyPaid(false);setQuery(context.amendment);setPage(1);}} />}
+                  {context && amendmentLimitId(context.amendment) === limit.key && <AmendmentNumberLink context={context} prefix="Abrir emenda " onClick={()=>{setOpenSection("consultation");setType("RP6");setOnlyPaid(false);setQuery(context.amendment);}} />}
                 </div>
                 </details>
               </li>;
