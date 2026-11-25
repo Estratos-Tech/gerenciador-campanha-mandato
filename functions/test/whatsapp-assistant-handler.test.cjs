@@ -99,8 +99,10 @@ test('agenda pelo WhatsApp exige campos, grava no parlamentar correto e não dup
  const {processAssistantWhatsApp}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');const {Timestamp}=require('firebase-admin/firestore');
  await db.collection('tenants').doc(a).update({systemMode:'mandate'});
  await db.collection('users').doc(uid).update({active:true,role:'admin',tenantId:a});
+ const oldContact=(await db.collection('whatsappAssistantContacts').doc(hash(contact.phone)).get()).data();
+ const updated=await handleWhatsAppAssistant(req({assistantAction:'saveContact',version:oldContact.version,contact:{...oldContact,modules:['financeiro','agenda'],enabled:true}}));contact=updated.contacts.find(item=>item.phone===contact.phone);
  const current=(await db.collection('whatsappAssistantContacts').doc(hash(contact.phone)).get()).data();
- const event={title:'Visita parlamentar ao hospital',date:'2026-11-20',time:'14:30',location:'Hospital municipal'};
+ const event={title:'Visita parlamentar ao hospital',date:'2099-11-20',time:'14:30',location:'Hospital municipal'};
  const original=global.fetch;let sent=[];
  async function run(suffix,intent,text){
   const ref=db.collection('whatsappAssistantJobs').doc(prefix+suffix);
@@ -111,8 +113,8 @@ test('agenda pelo WhatsApp exige campos, grava no parlamentar correto e não dup
  try{
   await run('-agenda-draft',{action:'agenda.create',event:{title:event.title}},'Agende uma visita parlamentar ao hospital');
   assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,0);assert.match(sent.at(-1).text.body,/preciso também/);
-  const ref=await run('-agenda-complete',{action:'agenda.create',event},'20/11/2026 às 14:30 no Hospital municipal');
-  const saved=(await db.collection('events').where('tenantId','==',a).get()).docs;assert.equal(saved.length,1);assert.equal(saved[0].data().tenantId,a);assert.equal(saved[0].data().createdBy,uid);assert.equal(saved[0].data().calendarType,'ulissis');assert.equal(saved[0].data().startsAt.toDate().toISOString(),'2026-11-20T17:30:00.000Z');assert.equal((await db.collection('events').where('tenantId','==',b).get()).size,0);
+  const ref=await run('-agenda-complete',{action:'agenda.create',event},'20/11/2099 às 14:30 no Hospital municipal');
+  const saved=(await db.collection('events').where('tenantId','==',a).get()).docs;assert.equal(saved.length,1);assert.equal(saved[0].data().tenantId,a);assert.equal(saved[0].data().createdBy,uid);assert.equal(saved[0].data().calendarType,'ulissis');assert.equal(saved[0].data().startsAt.toDate().toISOString(),'2099-11-20T17:30:00.000Z');assert.equal((await db.collection('events').where('tenantId','==',b).get()).size,0);
   await processAssistantWhatsApp.run({data:await ref.get()});assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,1);
   await run('-agenda-same',{action:'agenda.create',event},'Registrar o mesmo compromisso');assert.match(sent.at(-1).text.body,/não dupliquei/);assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,1);
  }finally{global.fetch=original;}
@@ -121,9 +123,9 @@ test('login com consulta de agenda não ganha permissão de gravar pelo WhatsApp
  const {processAssistantWhatsApp}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');
  const current=(await db.collection('whatsappAssistantContacts').doc(hash(contact.phone)).get()).data();
  await db.collection('users').doc(uid).update({role:'leader',name:'Assessor comum'});
- const ref=db.collection('whatsappAssistantJobs').doc(prefix+'-agenda-forbidden');await ref.set({tenantId:a,contactId:hash(contact.phone),contactVersion:current.version,status:'queued',kind:'reply',text:'Agende visita 21/11/2026 às 9h na Câmara'});
+ const ref=db.collection('whatsappAssistantJobs').doc(prefix+'-agenda-forbidden');await ref.set({tenantId:a,contactId:hash(contact.phone),contactVersion:current.version,status:'queued',kind:'reply',text:'Agende visita 21/11/2099 às 9h na Câmara'});
  const original=global.fetch;let answer;
- global.fetch=async(url,opts)=>{if(String(url).includes('cloudflare'))return Response.json({success:true,result:{response:{action:'agenda.create',event:{title:'Visita',date:'2026-11-21',time:'09:00',location:'Câmara'}}}});answer=JSON.parse(opts.body).text.body;return Response.json({messages:[{id:'no-write'}]});};
+ global.fetch=async(url,opts)=>{if(String(url).includes('cloudflare'))return Response.json({success:true,result:{response:{action:'agenda.create',event:{title:'Visita',date:'2099-11-21',time:'09:00',location:'Câmara'}}}});answer=JSON.parse(opts.body).text.body;return Response.json({messages:[{id:'no-write'}]});};
  try{await processAssistantWhatsApp.run({data:await ref.get()});assert.match(answer,/não cadastrar/);assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,1);}finally{global.fetch=original;await db.collection('users').doc(uid).update({role:'admin'});}
 });
 test('revogação do módulo durante geração do relatório bloqueia a resposta final',async()=>{
