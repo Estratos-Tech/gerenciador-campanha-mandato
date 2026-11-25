@@ -3576,6 +3576,26 @@ html:not(.dark) .amendments-prototype :is(.amendments-standard-card,.query-limit
 html:not(.dark) .amendments-prototype .program-consultation-card:hover { background: #f4f8fd; }
 .amendments-prototype .siop-settings { margin: 22px 0 4px; }
 
+.amendments-alerts-content .amendment-alert-item { padding-top: 25px; }
+.amendment-alert-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.amendment-alert-footer > :last-child:not(:first-child) { margin-left: auto; }
+@media(max-width:600px) { .amendments-alerts-content .amendment-alert-item { padding-top: 20px; } .amendment-alert-footer { flex-wrap: wrap; } }
+
+.amendments-pdf-dialog { max-width: 600px; max-height: min(90vh, 800px); overflow: auto; background: var(--background); color: var(--foreground); }
+.amendments-pdf-dialog fieldset { border: 1px solid var(--border); border-radius: 12px; padding: 13px 16px; }
+.amendments-pdf-dialog legend { padding: 0 6px; font-size: .82rem; font-weight: 800; }
+.amendments-pdf-dialog label { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; }
+.amendments-pdf-dialog input { accent-color: #327eb8; }
+.amendments-pdf-scope { display: grid; gap: 5px; border-left: 4px solid #327eb8; border-radius: 10px; padding: 11px 14px; background: var(--muted); color: var(--foreground); font-size: .84rem; }
+.amendments-pdf-themes { display: flex; flex-wrap: wrap; gap: 15px; }
+.amendments-pdf-themes legend { width: 100%; }
+.amendments-pdf-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; }
+.amendments-pdf-sections legend { grid-column: 1/-1; }
+.amendments-pdf-help { color: var(--muted-foreground); font-size: .78rem; line-height: 1.5; }
+.amendments-pdf-error { color: var(--destructive); font-size: .82rem; }
+.amendments-pdf-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media(max-width:600px) { .amendments-pdf-sections { grid-template-columns: 1fr; } }
+
 /* Status colors follow the amendment consultation's report badges. */
 .amendments-prototype :is(.amendment-alert-state,.program-status-badge,.program-rp-badge) { border: 0; border-radius: 999px; padding: 4px 10px; font-size: .78rem; font-weight: 750; line-height: 1.3; }
 .amendments-prototype .amendment-alert-state.read,.amendments-prototype .program-status-badge.status-open { color: #3ccf8e; background: rgb(46 187 136 / .15); }

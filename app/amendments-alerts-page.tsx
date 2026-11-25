@@ -91,7 +91,7 @@ export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='
         <h2 className="font-bold">{display.change}</h2>
         <p className="amendment-alert-meta text-sm text-muted-foreground">{context?<AmendmentNumberLink context={context} prefix="Emenda " onClick={()=>onSelectAmendment?onSelectAmendment(code,n.row?.rp):window.location.assign(display.href)}/>:<span>Emenda não identificada</span>}<span>· {n.row?.date?`fato em ${n.row.date} · `:''}observado em {new Date(n.createdAt).toLocaleString('pt-BR')}</span></p>
         <p className="my-3 line-clamp-3 text-sm">{formatAmendmentMoneyText(n.row?.detail||n.note||'Detalhe não publicado neste alerta.')}</p>
-        <div className="flex flex-wrap items-center gap-3"><Link className="text-sm font-semibold underline" to={display.href}>Abrir emenda</Link>{!n.read&&<Button disabled={reading||pageLoading} variant="outline" onClick={()=>void read(n.id)}>{readingId===n.id?'Marcando…':'Marcar como lido'}</Button>}</div>
+        <div className="amendment-alert-footer"><Link className="text-sm font-semibold underline" to={display.href}>Abrir emenda</Link>{!n.read&&<Button disabled={reading||pageLoading} variant="outline" onClick={()=>void read(n.id)}>{readingId===n.id?'Marcando…':'Marcar como lido'}</Button>}</div>
       </article>;
     })}</div>}
     {programView!=='programs'&&<nav aria-label="Páginas de alertas" className="flex flex-wrap items-center gap-3">
