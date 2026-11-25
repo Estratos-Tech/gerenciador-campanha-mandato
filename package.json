@@ -11,6 +11,7 @@
     "build:firebase": "vite build --config vite.firebase.config.ts",
     "build:mandatoprime": "npm run build:firebase && node scripts/package-mandato-prime-landing.mjs",
     "check:deploy": "npm run build:firebase && npm --prefix functions run build",
+    "check:build": "node scripts/validate-build.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "test:bb": "npm --prefix functions run build && node --test functions/test/bb-pix-core.test.cjs",
     "test:bb:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --test functions/test/bb-pix-handler.test.cjs\"",

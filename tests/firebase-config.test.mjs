@@ -2,18 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isLocalHostname, resolveFirebaseConfig, verifyFirebaseAuthProject } from '../lib/firebase-config.mjs';
 import { firebaseEnvironments } from '../lib/firebase-environments.mjs';
+import { fixtureWebConfig } from './fixtures/firebase-web-config.mjs';
 
-const configFor = (environment) => {
-  const { projectId, projectNumber } = firebaseEnvironments[environment];
-  return {
-    apiKey: 'unit-test-public-key',
-    projectId,
-    authDomain: `${projectId}.firebaseapp.com`,
-    storageBucket: `${projectId}.firebasestorage.app`,
-    messagingSenderId: projectNumber,
-    appId: `1:${projectNumber}:web:fixture`,
-  };
-};
+const configFor = fixtureWebConfig;
 const resolve = (environment = 'homologacao', patch = {}, config = configFor(environment), hostname = '') => resolveFirebaseConfig({
   VITE_DEPLOY_ENVIRONMENT: environment,
   VITE_FIREBASE_CONFIG: JSON.stringify(config),
