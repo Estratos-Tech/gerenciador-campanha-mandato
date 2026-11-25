@@ -121,12 +121,12 @@ export function AmendmentResultCard({
               {view.modality}
             </p>
           </div>
+          </div>
           <aside className="amendment-program-description" aria-label="Descrição do programa">
             <span>Programa</span>
             <strong>{view.identities.map(program => program.name).filter(Boolean).join(" / ") || "Nome do programa não publicado"}</strong>
             <button type="button" className="program-description-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Ler descrições</button>
           </aside>
-          </div>
           <div className="amendment-values" aria-label="Valores da emenda">
             {view.metrics.map((metric) => (
               <div

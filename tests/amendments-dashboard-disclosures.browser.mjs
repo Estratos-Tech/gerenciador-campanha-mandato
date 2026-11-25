@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/postcss';
 import {readFile,mkdir,writeFile,readdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
 
 const root=process.cwd(),out=resolve('.local/amendments-disclosures-browser');
 await mkdir(out,{recursive:true});
@@ -14,7 +15,12 @@ await writeFile(join(out,'index.html'),`<!doctype html><html lang="pt-BR"><meta 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'/home/eu/Downloads/keycloak-oidc-lab/node_modules/playwright/index.mjs');
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/opt/google/chrome/chrome',headless:true,args:['--no-sandbox']});
 const code='202699990001',program={id:'program-1',sourceId:'source-1',code:'1234',name:'Programa fictício',year:2026,ministry:'Ministério fictício',ministryCode:'123',executor:'Executor',budgetAction:'Ação',actionCode:'1234',instrument:'Convênio',eligibilities:[],states:['RO'],qualification:'',callForProjects:false,rps:['RP6'],rpEvidence:'Publicado',matchedAmendments:[],matches:[],windowKind:'amendment',windowLabel:'Emenda parlamentar',startDate:'2026-11-01',endDate:'2026-12-31',status:'open',daysToDeadline:30,sourceUrl:'https://example.test'};
-const seed={rows:[],scenarios:[],sources:[],label:'dados fictícios',calls:[],alerts:[{id:'a'.repeat(64),title:'Alerta de emenda',read:false,createdAt:'2026-11-25T12:00:00Z',row:{amendment:code,source:'parcerias',detail:'Atualização fictícia.',status:'Em análise',rp:'RP6'}}],programs:[program],programAlerts:[{id:'b'.repeat(64),title:'Prazo de programa',note:'Prazo fictício.',read:false,createdAt:'2026-11-25T12:00:00Z',program}]};
+const require=createRequire(import.meta.url);
+const {projectAmendmentFinancials}=require('../functions/lib/amendment-financial-projection');
+const sourceCoverage=[{source:'siop',status:'ok'},{source:'parcerias',status:'partial',message:'A fonte cobre somente parte das propostas.'},{source:'transparencia',status:'ok'},{source:'investsus-fns',status:'partial',message:'Cobertura parcial do FNS.'}];
+const record={id:'indicacao-ficticia',amendment:code,source:'siop',year:2026,budgetUnit:'36001',beneficiary:'Fundo fictício',beneficiaryDocument:'00000000000001',beneficiaryRole:'indication',objectStage:'indication',status:'Indicada',date:'',amount:200000,beneficiaryAmount:200000,budgetAmount:250000,payment:false,detail:'Indicação publicada para validação visual.'};
+const sample={id:code,amendment:code,rows:[record],essential:{rp:'RP6',year:2026,amendment:code,budgetUnits:['36001'],beneficiaries:[],commitments:[],liquidations:[],payments:[],totalPaid:null,clientAttributedPaid:null,clientAttributionStatus:'unavailable'},conflicts:[],paid:null,committed:null,settled:null,paymentStatus:'Não informado',financial:projectAmendmentFinancials(code,[record],sourceCoverage)};
+const seed={rows:[sample],scenarios:[],sources:sourceCoverage,label:'dados fictícios',calls:[],alerts:[{id:'a'.repeat(64),title:'Alerta de emenda',read:false,createdAt:'2026-11-25T12:00:00Z',row:{amendment:code,source:'parcerias',detail:'Atualização fictícia.',status:'Em análise',rp:'RP6'}}],programs:[program],programAlerts:[{id:'b'.repeat(64),title:'Prazo de programa',note:'Prazo fictício.',read:false,createdAt:'2026-11-25T12:00:00Z',program}]};
 try{
   for(const width of [1440,390]){
     const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
@@ -31,10 +37,27 @@ try{
     assert.ok(await page.locator('.amendments-section-map').evaluate(node=>node.getBoundingClientRect().top>=0),'mapa acompanha a rolagem');
     if(width===390){const mapState=await page.locator('.amendments-section-map summary').evaluate(node=>({width:node.getBoundingClientRect().width,open:node.parentElement.open,display:getComputedStyle(node.querySelector('.section-map-label')).display,viewport:innerWidth,media:matchMedia('(max-width:600px)').matches,matches:node.querySelector('.section-map-label').matches('.amendments-prototype .amendments-section-map details:not([open]) .section-map-label')}));assert.ok(mapState.width<60,`mapa compacto no celular: ${JSON.stringify(mapState)}`);}
     await page.evaluate(()=>scrollTo(0,0));
-    assert.equal(await section('panorama').locator('> button').getAttribute('aria-expanded'),'true');
+    assert.equal(await section('panorama').locator('> button').count(),0,'panorama sempre visível');
+    assert.equal(await section('panorama').locator('.flow-kpi').count(),5);
+    assert.equal(await section('panorama').locator('.flow-arrow').count(),4);
+    assert.equal(await page.locator('.funnel').count(),0);
     await section('consultation').locator('> button').click();
-    assert.equal(await section('panorama').locator('> button').getAttribute('aria-expanded'),'false');
+    assert.equal(await section('panorama').isVisible(),true);
     assert.equal(await section('consultation').locator('> button').getAttribute('aria-expanded'),'true');
+    assert.equal(await section('consultation').locator('.rp-summary').count(),0);
+    const card=section('consultation').locator('[data-amendment-card]').first();
+    await card.waitFor();
+    assert.ok(await card.locator('.amendment-program-description').evaluate(node=>node.getBoundingClientRect().bottom<=node.closest('.amendment-main').querySelector('.amendment-values').getBoundingClientRect().top));
+    await section('consultation').locator('.consultation-filters summary').click();
+    assert.equal(await section('consultation').locator('.consultation-filters select').count(),3);
+    await section('consultation').getByRole('combobox',{name:'Cobertura dos indicadores'}).selectOption('complete');
+    assert.equal(await section('consultation').locator('[data-amendment-card]').count(),0);
+    await section('consultation').getByRole('combobox',{name:'Cobertura dos indicadores'}).selectOption('limited');
+    assert.equal(await section('consultation').locator('[data-amendment-card]').count(),1);
+    await section('consultation').getByRole('combobox',{name:'Etapa da execução'}).selectOption('committed-unpaid');
+    assert.equal(await section('consultation').locator('[data-amendment-card]').count(),0);
+    await section('consultation').getByRole('combobox',{name:'Etapa da execução'}).selectOption('all');
+    await section('consultation').screenshot({path:join(out,`consultation-${width}.png`)});
     await section('consultation').locator('> button').click();
     assert.equal(await section('consultation').locator('> button').getAttribute('aria-expanded'),'false');
     await page.locator('.amendments-section-map summary').click();
@@ -54,8 +77,20 @@ try{
     await section('programs').getByText('Programa fictício',{exact:true}).waitFor();
     assert.equal(await section('alerts').locator('> button').getAttribute('aria-expanded'),'false');
     await section('programs').screenshot({path:join(out,`program-catalog-${width}.png`)});
+    await section('programs').locator('.program-consultation-card').click();
+    await page.locator('.program-details-content').waitFor();
+    await page.getByRole('dialog').evaluate(node=>{node.scrollTop=0;});
+    await page.getByRole('dialog').screenshot({path:join(out,`program-modal-${width}.png`)});
+    await page.keyboard.press('Escape');
     await section('limits').locator('> button').click();
     assert.equal(await section('programs').locator('> button').getAttribute('aria-expanded'),'false');
+    const limit=section('limits').locator('.query-limit-disclosure').first();
+    await limit.locator('summary').click();
+    assert.equal(await limit.getAttribute('open'),'');
+    assert.ok(await limit.locator('.query-limit-details p').count()>0);
+    await section('limits').screenshot({path:join(out,`limits-${width}.png`)});
+    await section('sources').locator('> button').click();
+    assert.equal(await section('sources').locator('.source-health-disclosure').evaluate(node=>getComputedStyle(node).borderLeftColor),'rgb(50, 126, 184)');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`sem transbordamento em ${width}px`);
     assert.deepEqual(errors,[]);
     await page.screenshot({path:join(out,`dashboard-${width}.png`),fullPage:true});

@@ -3568,6 +3568,39 @@ html:not(.dark) .amendments-prototype :is(.amendments-standard-card,.query-limit
 .amendments-prototype .query-limit-details p::before { position: absolute; top: .15em; left: 0; color: var(--primary-strong); content: "•"; font-size: 1.1em; }
 .amendments-prototype .query-limit-details b { color: var(--text); font-weight: 750; }
 .amendments-prototype .query-limits-clear { padding: 16px 20px; font-size: .94rem; }
+.amendments-prototype .panorama-static { scroll-margin-top: 26px; }
+.amendments-prototype .kpis { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 16px; }
+.amendments-prototype .flow-step { position: relative; min-width: 0; }
+.amendments-prototype .flow-step > .card { height: 100%; }
+.amendments-prototype .flow-arrow { position: absolute; z-index: 2; top: 50%; right: -15px; display: grid; width: 28px; height: 28px; place-items: center; transform: translateY(-50%); border: 1px solid var(--line); border-radius: 50%; background: var(--surface-strong); color: var(--primary-strong); font-size: 1.15rem; font-weight: 800; box-shadow: 0 4px 15px rgb(0 0 0 / .16); }
+.amendments-prototype .flow-note { margin: 12px 2px 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+.amendments-prototype .source-health-disclosure { border-left: 4px solid #327eb8; }
+.amendments-prototype .query-limit-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; list-style: none; }
+.amendments-prototype .query-limit-disclosure > summary::-webkit-details-marker { display: none; }
+.amendments-prototype .query-limit-chevron { flex: none; color: var(--primary-strong); font-size: 1.35rem; line-height: 1; transition: transform .18s ease; }
+.amendments-prototype .query-limit-disclosure[open] .query-limit-chevron { transform: rotate(180deg); }
+.amendments-prototype .query-limit-disclosure[open] .query-limit-details { padding-top: 12px; }
+.amendments-prototype .report-fidelity .amendment-program-description { width: min(100%,620px); margin: 14px 0 18px; flex: none; }
+.amendments-prototype :is(select.filter,input.filter,.program-consultation-filters select,.program-consultation-filters input,.map-search input) { min-height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background-color: var(--surface-strong); color: var(--text); box-shadow: inset 0 1px color-mix(in srgb,var(--text) 5%,transparent); font-size: .86rem; line-height: 1.35; }
+.amendments-prototype :is(select.filter,input.filter,.program-consultation-filters select,.program-consultation-filters input,.map-search input)::placeholder { color: var(--muted); opacity: .8; }
+.amendments-prototype :is(select.filter,input.filter,.program-consultation-filters select,.program-consultation-filters input,.map-search input):focus-visible { outline: 2px solid var(--primary-strong); outline-offset: 2px; border-color: var(--primary-strong); }
+.amendments-prototype .consultation-filters .filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,225px),1fr)); align-items: center; }
+.amendments-prototype .consultation-filters .filter { width: 100%; }
+.amendments-prototype .program-consultation-card { padding: 20px; min-height: 98px; border-radius: 12px; }
+.amendments-prototype .program-consultation-card > div { align-items: flex-start; gap: 18px 28px; }
+.amendments-prototype .program-consultation-card strong { font-size: 1.125rem; line-height: 1.35; }
+.amendments-prototype .program-consultation-card p { margin-top: 7px; font-size: .82rem; line-height: 1.5; }
+html:not(.dark) .amendments-prototype :is(select.filter,input.filter,.program-consultation-filters select,.program-consultation-filters input,.map-search input) { border-color: #cbd8e7; background-color: #f8fbff; color: #172439; }
+html:not(.dark) .amendments-prototype .flow-arrow { background: #fff; color: #327eb8; border-color: #cbd8e7; }
+@media(max-width:1100px) {
+  .amendments-prototype .kpis { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+  .amendments-prototype .flow-step:nth-child(2n) .flow-arrow { top: auto; bottom: -24px; right: 50%; transform: translateX(50%) rotate(90deg); }
+}
+@media(max-width:540px) {
+  .amendments-prototype .kpis { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .amendments-prototype .flow-step .flow-arrow,.amendments-prototype .flow-step:nth-child(2n) .flow-arrow { top: auto; bottom: -24px; right: 50%; transform: translateX(50%) rotate(90deg); }
+}
+@media(prefers-reduced-motion:reduce) { .amendments-prototype .query-limit-chevron { transition: none; } }
 .amendments-prototype .consultation-filters { padding: 0 16px 14px; }
 .amendments-prototype .consultation-filters summary { padding: 14px 0; color: var(--text); font-size: .86rem; font-weight: 800; }
 .amendments-prototype .program-consultation-filters { padding: 0 16px 14px; color: var(--text); }
@@ -3659,3 +3692,44 @@ html:not(.dark) .amendments-prototype :is(.amendments-standard-card,.consultatio
   background: #fff;
   box-shadow: 0 8px 24px rgb(35 75 110 / .07);
 }
+
+html:not(.dark) .amendments-prototype :is(select.filter,input.filter,.program-consultation-filters select,.program-consultation-filters input,.map-search input) {
+  border-color: #cbd8e7;
+  background: #f8fbff;
+  color: #172439;
+}
+.program-details-dialog {
+  width: min(900px,calc(100vw - 32px));
+  max-width: none;
+  padding: clamp(22px,3vw,34px);
+  gap: 20px;
+  border: 1px solid #304461;
+  border-left: 4px solid #327eb8;
+  border-radius: 18px;
+  background: #0d172b;
+  color: #f3f6ff;
+  font-family: Manrope,system-ui,sans-serif;
+  line-height: 1.55;
+}
+.program-details-dialog [data-slot="dialog-header"] { padding-right: 30px; gap: 10px; }
+.program-details-dialog [data-slot="dialog-title"] { font-size: clamp(1.2rem,2vw,1.6rem); line-height: 1.35; font-weight: 800; }
+.program-details-dialog [data-slot="dialog-description"] { color: #aebbd3; font-size: .9rem; line-height: 1.6; }
+.program-details-dialog > section { padding: 18px 20px; border-color: #304461; background: #15233d; }
+.program-details-dialog .program-details-content { display: grid; gap: 18px; }
+.program-details-dialog .program-details-content > section { min-width: 0; padding: 19px 20px; border: 1px solid #304461; border-radius: 12px; background: #121e36; }
+.program-details-dialog .program-details-content > section + section { margin-top: 0; }
+.program-details-dialog .program-details-content h4 { margin: 0 0 12px; font-size: 1rem; font-weight: 800; color: #f3f6ff; }
+.program-details-dialog .program-details-content dl { margin-top: 0; gap: 14px 20px; }
+.program-details-dialog .program-details-content dt { margin-bottom: 4px; color: #aebbd3; font-size: .75rem; font-weight: 700; }
+.program-details-dialog .program-details-content dd { color: #f3f6ff; font-size: .88rem; line-height: 1.55; overflow-wrap: break-word; }
+.program-details-dialog .program-details-content p { line-height: 1.65; }
+.program-details-dialog .program-details-content a { color: #a6c5ff; font-weight: 700; }
+.program-details-dialog .program-details-content .rounded-lg { border-color: #304461; background: #0d172b; padding: 14px 16px; }
+html:not(.dark) .program-details-dialog { border-color: #ccd8e3; border-left-color: #327eb8; background: #fff; color: #172439; box-shadow: 0 22px 55px rgb(29 57 86 / .18); }
+html:not(.dark) .program-details-dialog [data-slot="dialog-description"],html:not(.dark) .program-details-dialog .program-details-content dt { color: #52677f; }
+html:not(.dark) .program-details-dialog > section,html:not(.dark) .program-details-dialog .program-details-content > section { border-color: #d5e1eb; background: #f7fafd; }
+html:not(.dark) .program-details-dialog .program-details-content :is(h4,dd) { color: #172439; }
+html:not(.dark) .program-details-dialog .program-details-content .rounded-lg { border-color: #d5e1eb; background: #fff; }
+html:not(.dark) .program-details-dialog .program-details-content a { color: #2c67a1; }
+html:not(.dark) .amendments-prototype .source-health-disclosure { border-left-color: #327eb8; }
+@media(max-width:600px) { .program-details-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: 22px 18px; } .program-details-dialog .program-details-content > section { padding: 16px; } }

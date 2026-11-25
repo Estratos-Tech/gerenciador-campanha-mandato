@@ -5,7 +5,11 @@ export const amendmentsQueryLimitsId = 'amendments-query-limits';
 export const amendmentsQueryLimitsHref = `#${amendmentsQueryLimitsId}`;
 export const amendmentLimitId = (code:string) => `amendments-limit-${code}`;
 export function focusAmendmentLimit(code:string) {
-  requestAnimationFrame(() => document.getElementById(amendmentLimitId(code))?.focus());
+  requestAnimationFrame(() => {
+    const target=document.getElementById(amendmentLimitId(code));
+    target?.querySelector('details')?.setAttribute('open','');
+    target?.focus();
+  });
 }
 export function amendmentLimits(row:Unified):string[] {
   const limits=new Set<string>();
