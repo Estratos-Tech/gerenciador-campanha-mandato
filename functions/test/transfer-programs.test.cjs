@@ -142,5 +142,6 @@ test('corrige falhas conhecidas de acentuação da fonte e cria link do programa
  const row=normalizeTransferPrograms([raw({nome_programa:'A??o 00SX - Desenvolvimento Sustent?vel',descricao:'aquisi??o de m?quinas de apoio ? produ??o'})],'2026-11-03')[0];
  assert.equal(row.name,'Ação 00SX - Desenvolvimento Sustentável');
  assert.equal(repairSourceText('aquisi??o de m?quinas de apoio ? produ??o'),'aquisição de máquinas de apoio à produção');
+ assert.equal(repairSourceText('5134 - Cuidado e acolhimento de usu�rios e dependentes de �lcool e outras drogas.'),'5134 - Cuidado e acolhimento de usuários e dependentes de álcool e outras drogas.');
  assert.match(repairTransferProgramText(row).sourceUrl,/todos-programas\?id_programa=10&cod_programa=5100020260013/);
 });

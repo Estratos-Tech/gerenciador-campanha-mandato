@@ -1,4 +1,5 @@
 import { metricReason } from "./amendment-financial-summary";
+import { readableAmendmentText } from "./amendment-display-text";
 import { AmendmentReportTable } from "./amendment-report-table";
 import { useEffect, useState } from "react";
 import type { Unified } from "./amendments-types";
@@ -56,6 +57,9 @@ export function AmendmentResultCard({
   const detailedRow = withDetailedProposals(row, proposals.details);
   const view = prototypeAmendment(detailedRow, programs);
   const programName = view.identities.map(program => program.name).filter(Boolean).join(" / ") || "Nome do programa não publicado";
+  const deadlineDate = view.linked?.endDate && /^\d{4}-\d{2}-\d{2}$/.test(view.linked.endDate)
+    ? `${view.linked.endDate.slice(8, 10)}/${view.linked.endDate.slice(5, 7)}`
+    : null;
   const programDescriptionKeys = view.identities.map(program => `${program.key}:${program.sourceId || ""}`).join("|");
   useEffect(() => {
     setProgramDescriptions({});
@@ -94,6 +98,12 @@ export function AmendmentResultCard({
       aria-label={`Emenda ${row.amendment}`}
     >
       <div className="amendment-main">
+        <div className="amendment-deadline-row">
+          {deadlineDate ? <span className={`deadline${view.deadlineLabel === "Expirado" ? " expired" : view.deadlineLabel === "Vence em breve" ? " soon" : ""}`}>
+            <strong>{view.deadlineLabel}</strong>
+            <time dateTime={view.linked!.endDate}>{deadlineDate}</time>
+          </span> : <span className="deadline unavailable"><strong>Indisponível</strong><span>—</span></span>}
+        </div>
         <div className="amendment-top">
           <div className="amendment-identity">
             <h3 className="amendment-title">{view.kicker}</h3>
@@ -102,12 +112,6 @@ export function AmendmentResultCard({
                 {view.actions.length ? `Ação ${view.actions.join(", ")}` : "Ação não informada"}
               </code>
               <strong>{` · ${view.title}`}</strong>
-              {view.linked?.endDate ? (
-                <span className={`deadline${view.linked.status === "expired" ? " expired" : ""}`}>
-                  {view.deadlineLabel} ·{" "}
-                  {view.linked.endDate.split("-").reverse().join("/")}
-                </span>
-              ) : <span className="deadline unavailable">Prazo indisponível</span>}
             </p>
             <p className="amendment-meta">
               {view.identities.length > 0 && (
@@ -256,7 +260,7 @@ export function AmendmentResultCard({
           </DialogHeader>
           <div className="amendment-descriptions-scroll">
             <section><h3>Programas publicados</h3>
-              {view.identities.length?view.identities.map(program=><article key={program.key}><strong>{program.name||`Programa ${program.code}`}</strong><small>Programa {program.code}</small><p>{programDescriptions[program.key]?.status==="loading"?"Consultando descrição oficial…":programDescriptions[program.key]?.description||"Descrição detalhada não publicada ou indisponível nesta consulta."}</p></article>):<p>Programa não identificado neste retrato.</p>}
+              {view.identities.length?view.identities.map(program=><article key={program.key}><strong>{program.name||`Programa ${program.code}`}</strong><small>Programa {program.code}</small><p>{programDescriptions[program.key]?.status==="loading"?"Consultando descrição oficial…":programDescriptions[program.key]?.description?readableAmendmentText(programDescriptions[program.key].description):"Descrição detalhada não publicada ou indisponível nesta consulta."}</p></article>):<p>Programa não identificado neste retrato.</p>}
             </section>
             <section><h3>Objetos das propostas</h3>
               {view.proposalRegister.some(proposal=>proposal.object)?view.proposalRegister.filter(proposal=>proposal.object).map(proposal=><article key={proposal.key}><strong>{proposal.number==="Número oficial não publicado"?proposal.number:`Proposta ${proposal.number}`}</strong><small>{proposal.source}</small><p>{proposal.object}</p></article>):<p>Objeto de proposta não publicado neste retrato.</p>}

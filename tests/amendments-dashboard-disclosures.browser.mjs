@@ -19,7 +19,7 @@ const require=createRequire(import.meta.url);
 const {projectAmendmentFinancials}=require('../functions/lib/amendment-financial-projection');
 const sourceCoverage=[{source:'siop',status:'ok'},{source:'parcerias',status:'partial',message:'A fonte cobre somente parte das propostas.'},{source:'transparencia',status:'ok'},{source:'investsus-fns',status:'partial',message:'Cobertura parcial do FNS.'}];
 const record={id:'indicacao-ficticia',amendment:code,source:'siop',year:2026,budgetUnit:'36001',beneficiary:'Fundo fictício',beneficiaryDocument:'00000000000001',beneficiaryRole:'indication',objectStage:'indication',status:'Indicada',date:'',amount:200000,beneficiaryAmount:200000,budgetAmount:250000,payment:false,detail:'Indicação publicada para validação visual.'};
-const sample={id:code,amendment:code,rows:[record],essential:{rp:'RP6',year:2026,amendment:code,budgetUnits:['36001'],beneficiaries:[],commitments:[],liquidations:[],payments:[],totalPaid:null,clientAttributedPaid:null,clientAttributionStatus:'unavailable'},conflicts:[],paid:null,committed:null,settled:null,paymentStatus:'Não informado',financial:projectAmendmentFinancials(code,[record],sourceCoverage)};
+const sample={id:code,amendment:code,rows:[record],programIdentities:[{key:'transferegov:5134',source:'transferegov',code:'5134',name:'5134 - Cuidado e acolhimento de usu�rios e dependentes de �lcool e outras drogas.',status:'expired',endDate:'2026-10-09'}],essential:{rp:'RP6',year:2026,amendment:code,budgetUnits:['36001'],beneficiaries:[],commitments:[],liquidations:[],payments:[],totalPaid:null,clientAttributedPaid:null,clientAttributionStatus:'unavailable'},conflicts:[],paid:null,committed:null,settled:null,paymentStatus:'Não informado',financial:projectAmendmentFinancials(code,[record],sourceCoverage)};
 const seed={rows:[sample],scenarios:[],sources:sourceCoverage,label:'dados fictícios',calls:[],alerts:[{id:'a'.repeat(64),title:'Alerta de emenda',read:false,createdAt:'2026-11-25T12:00:00Z',row:{amendment:code,source:'parcerias',detail:'Atualização fictícia.',status:'Em análise',rp:'RP6'}}],programs:[program],programAlerts:[{id:'b'.repeat(64),title:'Prazo de programa',note:'Prazo fictício.',read:false,createdAt:'2026-11-25T12:00:00Z',program}]};
 try{
   for(const width of [1440,390]){
@@ -47,6 +47,9 @@ try{
     assert.equal(await section('consultation').locator('.rp-summary').count(),0);
     const card=section('consultation').locator('[data-amendment-card]').first();
     await card.waitFor();
+    assert.match(await card.locator('.amendment-program-description').innerText(),/usuários e dependentes de álcool/);
+    assert.equal(await card.locator('.amendment-deadline-row').innerText(),'Expirado\n09/10');
+    assert.ok(await card.locator('.amendment-deadline-row').evaluate(node=>node.getBoundingClientRect().top<node.closest('.amendment-main').querySelector('.amendment-title').getBoundingClientRect().top));
     assert.ok(await card.locator('.amendment-program-description').evaluate(node=>node.getBoundingClientRect().bottom<=node.closest('.amendment-main').querySelector('.amendment-values').getBoundingClientRect().top));
     await section('consultation').locator('.consultation-filters summary').click();
     assert.equal(await section('consultation').locator('.consultation-filters select').count(),3);

@@ -1,6 +1,7 @@
 import type { AmendmentDetails, Row, Unified } from "./amendments-types";
 import type { TransferProgram } from "./transfer-programs-view";
 import { identifyAmendmentPrograms } from "@/lib/amendment-program";
+import { readableAmendmentText } from "./amendment-display-text";
 import {
   projectReportHierarchy,
   reportCnpj,
@@ -764,11 +765,17 @@ export function prototypeAmendment(
   );
   const live = identifyAmendmentPrograms({ ...row, rows: records }, programs);
   const saved = row.programIdentities;
-  const identities = saved?.some((program) => program.source === "transferegov")
+  const selectedIdentities = saved?.some((program) => program.source === "transferegov")
     ? saved
     : live.some((program) => program.source === "transferegov")
       ? live
       : (saved ?? live);
+  const identities = selectedIdentities.map(identity => ({
+    ...identity,
+    name: identity.name ? readableAmendmentText(identity.name) : null,
+    ministry: identity.ministry ? readableAmendmentText(identity.ministry) : identity.ministry,
+    actionName: identity.actionName ? readableAmendmentText(identity.actionName) : identity.actionName,
+  }));
   const linked =
     identities.length === 1 && identities[0].source === "transferegov" ? identities[0] : null;
   const classification = records.filter(
@@ -787,9 +794,9 @@ export function prototypeAmendment(
   };
   const actionNames = actions.flatMap(code => {
     const names = classification.filter(record => record.actionCode === code).map(record => record.actionName?.trim()).filter(Boolean);
-    if (names.length) return [...new Set(names)];
+    if (names.length) return [...new Set(names.map(readableAmendmentText))];
     const title = linked?.actionCode === code ? linked.actionName : undefined;
-    return title ? [title] : year === 2026 && titles2026[code] ? [titles2026[code]] : [];
+    return title ? [readableAmendmentText(title)] : year === 2026 && titles2026[code] ? [titles2026[code]] : [];
   });
   const units = linked
     ? linked.budgetUnitLabels || []
@@ -984,7 +991,7 @@ export function prototypeAmendment(
   return {
     year,
     modality: [...new Set(classification.map(r=>r.applicationMode === '90' ? 'aplicação direta' : r.applicationMode === '41' ? 'transferência fundo a fundo' : r.applicationMode ? 'transferência' : '').filter(Boolean))].join(' e ') || 'Modalidade não publicada',
-    deadlineLabel: linked?.endDate && Date.parse(linked.endDate) < now.valueOf() ? 'Prazo expirado' : linked?.endDate && Date.parse(linked.endDate)-now.valueOf() <= 7*86400000 ? 'Próximo do vencimento' : 'Prazo vigente',
+    deadlineLabel: linked?.endDate && Date.parse(`${linked.endDate}T23:59:59`) < now.valueOf() ? 'Expirado' : linked?.endDate && Date.parse(`${linked.endDate}T23:59:59`)-now.valueOf() <= 7*86400000 ? 'Vence em breve' : 'Vigente',
     linked,
     identities,
     actions,

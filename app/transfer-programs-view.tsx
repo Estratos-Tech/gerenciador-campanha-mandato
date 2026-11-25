@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { readableAmendmentText } from './amendment-display-text';
 
 export type ProgramMatch = { kind: 'explicit' | 'candidate'; amendment: string; rp?: string; requester?: string; proponentName?: string; proponentCnpj?: string; amount?: number | null };
 export type TransferProgram = {
@@ -34,7 +35,7 @@ const statusLabel: Record<TransferProgram['status'], string> = { open: 'Aberto',
 const statusStyle: Record<TransferProgram['status'], string> = { open: 'border-emerald-300 bg-emerald-50 text-emerald-800', closing: 'border-amber-300 bg-amber-50 text-amber-800', upcoming: 'border-blue-300 bg-blue-50 text-blue-800', expired: 'border-red-300 bg-red-50 text-red-800', unknown: 'border-slate-300 bg-slate-50 text-slate-700' };
 const windowLabels: Record<string, string> = { voluntary: 'Proposta voluntária', amendment: 'Emenda parlamentar', specific: 'Beneficiário específico' };
 const currency = (amount: number | null | undefined) => amount == null ? 'Não informado' : amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const value = (text: string | number | null | undefined) => text === '' || text == null ? 'Não informado' : String(text);
+const value = (text: string | number | null | undefined) => text === '' || text == null ? 'Não informado' : readableAmendmentText(String(text));
 const detailKey = (program: TransferProgram) => `${program.sourceId}:${program.code}`;
 
 function StatusTag({ status }: { status: TransferProgram['status'] }) {
@@ -93,6 +94,20 @@ function matchesProgram(program: TransferProgram, filters: DeadlineFilters, incl
 }
 
 export function TransferProgramsView({ tenantId, uf, monitor, programs, notifications, loading, markingRead, markingReadId, mode='all', onRead, onPeriodChange }: { tenantId: string; uf: string; monitor: { status: string; count: number; message: string; checkedAt?: string; successAt?: string } | null; programs: TransferProgram[]; notifications: ProgramNotification[]; loading: boolean; markingRead: boolean; markingReadId?: string; mode?: 'all'|'alerts'|'programs'; onRead: (id: string) => void; onPeriodChange: (start: string, end: string) => void }) {
+  const readableProgram = (program: TransferProgram): TransferProgram => ({
+    ...program,
+    name: readableAmendmentText(program.name),
+    ministry: readableAmendmentText(program.ministry),
+    executor: readableAmendmentText(program.executor),
+    budgetAction: readableAmendmentText(program.budgetAction),
+  });
+  const displayPrograms = programs.map(readableProgram);
+  const displayNotifications = notifications.map(item => ({
+    ...item,
+    title: readableAmendmentText(item.title),
+    note: readableAmendmentText(item.note),
+    program: readableProgram(item.program),
+  }));
   const [range, setRange] = useState<DateRange>();
   const [filters, setFilters] = useState<DeadlineFilters>(emptyFilters);
   const [details, setDetails] = useState<Record<string, DetailState>>({});
@@ -108,16 +123,16 @@ export function TransferProgramsView({ tenantId, uf, monitor, programs, notifica
   };
   const selectRange = (next: DateRange | undefined) => { setRange(next); setProgramPage(1); setAlertPage(1); onPeriodChange(next?.from ? iso(next.from) : '', next?.to ? iso(next.to) : ''); };
   const updateFilter = (key: keyof DeadlineFilters, next: string) => { setFilters(current => ({ ...current, [key]: next })); setProgramPage(1); setAlertPage(1); };
-  const periodNotifications = notifications.filter(({ program }) => { if (!start && !end) return true; const first = program.startDate || program.endDate, last = program.endDate || program.startDate; return !!first && !!last && (!start || last >= start) && (!end || first <= end); });
-  const filteredPrograms = programs.filter(program => matchesProgram(program, filters));
+  const periodNotifications = displayNotifications.filter(({ program }) => { if (!start && !end) return true; const first = program.startDate || program.endDate, last = program.endDate || program.startDate; return !!first && !!last && (!start || last >= start) && (!end || first <= end); });
+  const filteredPrograms = displayPrograms.filter(program => matchesProgram(program, filters));
   const filteredAlerts = periodNotifications.filter(notification => { const term = filters.search.trim().toLocaleLowerCase('pt-BR'); const searchMatches = !term || [notification.title, notification.note, notification.program.name, notification.program.code, notification.program.ministry, notification.program.actionCode].some(item => item.toLocaleLowerCase('pt-BR').includes(term)); return searchMatches && matchesProgram(notification.program, filters, false) && (filters.reading === 'all' || (filters.reading === 'unread' ? !notification.read : notification.read)); });
   const programPages = Math.max(1, Math.ceil(filteredPrograms.length / DEFAULT_PAGE_SIZE)), alertPages = Math.max(1, Math.ceil(filteredAlerts.length / DEFAULT_PAGE_SIZE));
   const safeProgramPage = Math.min(programPage, programPages), safeAlertPage = Math.min(alertPage, alertPages);
   const pagePrograms = filteredPrograms.slice((safeProgramPage - 1) * DEFAULT_PAGE_SIZE, safeProgramPage * DEFAULT_PAGE_SIZE), pageAlerts = filteredAlerts.slice((safeAlertPage - 1) * DEFAULT_PAGE_SIZE, safeAlertPage * DEFAULT_PAGE_SIZE);
-  const ministries = [...new Set([...programs, ...notifications.map(item => item.program)].map(program => program.ministry).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const rps = [...new Set([...programs, ...notifications.map(item => item.program)].flatMap(program => program.rps))].sort();
-  const currentProgram = selectedProgram ? programs.find(program => detailKey(program) === detailKey(selectedProgram)) || selectedProgram : null;
-  const currentAlert = selectedAlert ? notifications.find(notification => notification.id === selectedAlert.id) || selectedAlert : null;
+  const ministries = [...new Set([...displayPrograms, ...displayNotifications.map(item => item.program)].map(program => program.ministry).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const rps = [...new Set([...displayPrograms, ...displayNotifications.map(item => item.program)].flatMap(program => program.rps))].sort();
+  const currentProgram = selectedProgram ? displayPrograms.find(program => detailKey(program) === detailKey(selectedProgram)) || selectedProgram : null;
+  const currentAlert = selectedAlert ? displayNotifications.find(notification => notification.id === selectedAlert.id) || selectedAlert : null;
   const programDetail = currentProgram ? details[detailKey(currentProgram)] : undefined;
   const alertDetail = currentAlert ? details[detailKey(currentAlert.program)] : undefined;
   useEffect(() => { setProgramPage(1); setAlertPage(1); setSelectedProgram(null); setSelectedAlert(null); }, [tenantId]);
