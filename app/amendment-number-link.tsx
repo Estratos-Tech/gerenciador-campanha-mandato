@@ -4,6 +4,7 @@ import {createPortal} from 'react-dom';
 export type AmendmentNumberContext={
   amendment:string;
   programs:readonly string[];
+  ministries:readonly string[];
   areas:readonly string[];
   actions:readonly string[];
 };
@@ -16,8 +17,9 @@ function useAmendmentTooltip<T extends HTMLElement>(){
     const rect=trigger.current?.getBoundingClientRect();
     if(!rect)return;
     const width=Math.min(320,window.innerWidth-20);
+    const estimatedHeight=185;
     setPosition({
-      top:window.innerHeight-rect.bottom<155?Math.max(8,rect.top-155):rect.bottom+8,
+      top:window.innerHeight-rect.bottom<estimatedHeight?Math.max(8,rect.top-estimatedHeight):rect.bottom+8,
       left:Math.max(10,Math.min(rect.left,window.innerWidth-width-10)),
     });
   };
@@ -28,6 +30,7 @@ function AmendmentContextTooltip({context,id,position}:{context:AmendmentNumberC
   return <div className="matrix-context-tooltip amendment-number-tooltip" role="tooltip" id={id} style={position as CSSProperties}>
     <strong>Emenda {context.amendment}</strong>
     <span><b>Programa:</b> {context.programs.join(' / ')||'Nome não publicado'}</span>
+    <span><b>Ministério:</b> {context.ministries.join(' / ')||'Não publicado'}</span>
     <span><b>Área/órgão:</b> {context.areas.join(' / ')||'Não publicado'}</span>
     <span><b>Ação:</b> {context.actions.join(' / ')||'Nome não publicado'}</span>
   </div>;

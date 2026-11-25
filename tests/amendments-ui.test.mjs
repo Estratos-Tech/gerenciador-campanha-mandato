@@ -157,12 +157,17 @@ test("programa arquivado corrige acentuação antes do card e apresenta situaç�
   assert.equal(prototypeAmendment({...row,programIdentities:[{...program,endDate:"2026-12-31"}]},[],new Date("2026-11-25T12:00:00")).deadlineLabel,"Vigente");
 });
 
+test("card não reserva badge quando a fonte não publica prazo", () => {
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,programIdentities:[]}}));
+  assert.doesNotMatch(html,/amendment-deadline-row|deadline unavailable/);
+});
+
 test("novos gráficos preservam cobertura, deduplicação e vínculo territorial publicado", () => {
   const proposal={id:'proposta-1',source:'parcerias',amendment:row.amendment,year:2026,
     objectStage:'proposal',proposalId:'interno-1',proposalNumber:'123/2026',beneficiary:'FUNDO MUNICIPAL',
     beneficiaryDocument:'11.155.765/0001-17',municipality:'Porto Velho',uf:'RO',budgetUnitName:'Ministério da Saúde',actionName:'Atenção básica',status:'Em análise',date:'2026-11-10',amount:100,
     detail:'',payment:false};
-  const known={...row,rows:[proposal],programIdentities:[{key:'siop:5119',source:'siop',code:'5119',name:'Atenção Primária à Saúde'}],financial:{metrics:{budget:financialMetric(1000),indications:financialMetric(500),
+  const known={...row,rows:[proposal],programIdentities:[{key:'siop:5119',source:'siop',code:'5119',name:'Atenção Primária à Saúde',ministry:'Ministério da Saúde'}],financial:{metrics:{budget:financialMetric(1000),indications:financialMetric(500),
     proposals:financialMetric(100),committed:financialMetric(0),paid:financialMetric(0)},sourceCoverage:[]}};
   const unknown={...row,amendment:'202643600008',essential:{...row.essential,amendment:'202643600008'},rows:[],
     financial:{metrics:{budget:{...financialMetric(null),coverage:'partial'},committed:financialMetric(0),paid:financialMetric(null)}}};
@@ -171,6 +176,7 @@ test("novos gráficos preservam cobertura, deduplicação e vínculo territorial
   assert.equal(matrix.length,2);
   assert.equal(matrix[0].cells[0].coverage,'confirmed');
   assert.deepEqual(matrix[0].programs,['Atenção Primária à Saúde']);
+  assert.deepEqual(matrix[0].ministries,['Ministério da Saúde']);
   assert.deepEqual(matrix[0].areas,['Ministério da Saúde']);
   assert.deepEqual(matrix[0].actions,['Atenção básica']);
   assert.equal(matrix[1].cells[0].coverage,'partial');
@@ -359,7 +365,7 @@ test("card transplanta seis indicadores e expansão do protótipo sem ficha ou c
   assert.match(html, /Empenhado/);
   assert.match(
     html,
-    /<article id="amendment-202643600007" class="amendment-card report-fidelity k-neutro"/,
+    /<details id="amendment-202643600007" class="amendment-card report-fidelity k-neutro"/,
   );
   assert.equal((html.match(/class="amendment-value\b/g) || []).length, 6);
   assert.doesNotMatch(html, /Fontes e registros da emenda|Exportar HTML/);
@@ -367,7 +373,7 @@ test("card transplanta seis indicadores e expansão do protótipo sem ficha ou c
   assert.match(html, /Linha do tempo/);
   assert.match(html, /<details class="amendment-details">/);
   assert.match(html, /<\/details><div class="amendment-footer">/);
-  assert.match(html, /<\/div><\/article>$/);
+  assert.match(html, /<\/div><\/details>$/);
   assert.doesNotMatch(
     html,
     /amendment-report-card|class="topo"|class="vals"|conteúdo em preparação|Liquidado/,
@@ -936,6 +942,18 @@ test("expansão usa details nativo sem abrir modal ou aninhar controles", () => 
   assert.match(html, /<details class="amendment-details"><summary>/);
   assert.doesNotMatch(html, /role="dialog"|role="button"/);
   assert.match(html, /class="metric-trigger"/);
+});
+
+test("consulta pode apresentar a emenda como dropdown sem alterar o conteúdo do card", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(AmendmentResultCard, { row: {...row, essential:{...row.essential,budgetUnits:["36001"]}}, collapsible: true }),
+  );
+  assert.match(html, /<details[^>]*class="amendment-card report-fidelity/);
+  assert.match(html, /<summary class="amendment-card-disclosure-summary"><span><strong>Emenda 202643600007 · Saúde<\/strong><small class="detail-badges amendment-card-summary-badges">/);
+  assert.match(html, /class="detail-badge neutral">Registros publicados<\/span>/);
+  assert.match(html, /class="detail-badge attention">Cobertura parcial<\/span>/);
+  assert.match(html, /class="amendment-card-disclosure-chevron"/);
+  assert.match(html, /class="amendment-main"/);
 });
 
 test("beneficiário não ocupa o resumo visual do card", () => {

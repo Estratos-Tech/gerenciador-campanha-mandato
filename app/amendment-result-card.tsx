@@ -28,16 +28,37 @@ function indicationCrosscheck(row: Unified) {
   return {siop,corroborated:records.every(item=>/FNAS corrobora/.test(item.reason)),records:records.map(item=>({item,record:sourceRows.get(`${item.source}:${item.sourceRecordId}`)}))};
 }
 
+function amendmentArea(row: Unified, ministries: readonly string[]) {
+  const units = [...new Set([
+    ...(row.essential?.budgetUnits || []),
+    ...row.rows
+      .filter(record => record.source === "siop" || record.officialClassification)
+      .map(record => record.budgetUnit || ""),
+  ].map(unit => unit.trim()).filter(Boolean))];
+  const sectors = new Set(units.map(unit => unit.startsWith("36") ? "Saúde"
+    : unit.startsWith("55") ? "Assistência social"
+      : unit.startsWith("26") ? "Educação" : "Execução geral"));
+  if (sectors.size === 1 && !sectors.has("Execução geral")) return [...sectors][0];
+  const published = [...new Set(ministries.map(ministry => ministry.trim()).filter(Boolean))];
+  if (published.length === 1) {
+    return published[0].replace(/^Ministério (?:da|do|das|dos)\s+/i, "");
+  }
+  return sectors.size === 1 ? [...sectors][0] : null;
+}
+
 /** The prototype's card and native disclosure; no dossier or modal in this view. */
 export function AmendmentResultCard({
   row,
   programs = [],
   initiallyExpanded = false,
+  collapsible = false,
   tenantId,
   proposalCache,
+  onOpen,
 }: {
   row: Unified;
   initiallyExpanded?: boolean;
+  collapsible?: boolean;
   tenantId?: string;
   proposalCache?: AmendmentProposalCache;
   programs?: readonly TransferProgram[];
@@ -48,6 +69,7 @@ export function AmendmentResultCard({
   programsLoading?: boolean;
 }) {
   const [activeMetric, setActiveMetric] = useState<string | null>(null);
+  const [cardOpen, setCardOpen] = useState(!collapsible);
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [votesOpen, setVotesOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
@@ -89,25 +111,56 @@ export function AmendmentResultCard({
     ok: "k-ok",
     neutral: "k-neutro",
   }[view.cardTone];
+  const dropdownLabel = view.proposal.label.replace(/\s*·\s*ver detalhes$/i, "");
+  const fallbackTone = /incomplet|sem proposta|não localiz|atrasad|complement/i.test(dropdownLabel) ? "attention"
+    : /aguardando pagamento|pagamento parcial/i.test(dropdownLabel) ? "financial"
+      : /em análise|formalização|ministério/i.test(dropdownLabel) ? "ministry"
+        : /pag[oa]|conclu[ií]d/i.test(dropdownLabel) ? "success"
+          : ({critical:"critical",action:"attention",ok:"success",neutral:"neutral"} as const)[view.cardTone];
+  const dropdownBadges = view.warningBadges.length
+    ? view.warningBadges
+    : [{
+        tone: fallbackTone,
+        label: dropdownLabel,
+      }];
+  const coverageTone = view.coverage === "Cobertura confirmada" ? "success"
+    : view.coverage === "Conferência necessária" ? "critical" : "attention";
+  const area = amendmentArea(detailedRow, view.identities.map(identity => identity.ministry || ""));
   return (
-    <article
+    <details
       id={`amendment-${row.amendment}`}
       className={`amendment-card report-fidelity ${cardClass}`}
       data-amendment-card
       data-tone={view.cardTone}
       aria-label={`Emenda ${row.amendment}`}
+      open={collapsible ? cardOpen : true}
+      onToggle={(event) => {
+        if (!collapsible) return;
+        setCardOpen(event.currentTarget.open);
+        if (event.currentTarget.open) onOpen?.();
+      }}
     >
+      {collapsible && <summary className="amendment-card-disclosure-summary">
+        <span>
+          <strong>Emenda {row.amendment}{area ? ` · ${area}` : ""}</strong>
+          <small className="detail-badges amendment-card-summary-badges">
+            {dropdownBadges.map(badge => <span className={`detail-badge ${badge.tone}`} key={`${badge.tone}:${badge.label}`}>{badge.label}</span>)}
+            <span className={`detail-badge ${coverageTone}`}>{view.coverage}</span>
+          </small>
+        </span>
+        <span className="amendment-card-disclosure-chevron" aria-hidden="true">⌄</span>
+      </summary>}
       <div className="amendment-main">
         <div className="amendment-top">
           <div className="amendment-identity">
             <div className="amendment-title-row">
               <h3 className="amendment-title">{view.kicker}</h3>
-              <div className="amendment-deadline-row">
-                {deadlineDate ? <span className={`deadline${view.deadlineLabel === "Expirado" ? " expired" : view.deadlineLabel === "Vence em breve" ? " soon" : ""}`}>
+              {deadlineDate && <div className="amendment-deadline-row">
+                <span className={`deadline${view.deadlineLabel === "Expirado" ? " expired" : view.deadlineLabel === "Vence em breve" ? " soon" : ""}`}>
                   <strong>{view.deadlineLabel}</strong>
                   <time dateTime={view.linked!.endDate}>{deadlineDate}</time>
-                </span> : <span className="deadline unavailable"><strong>Indisponível</strong><span>—</span></span>}
-              </div>
+                </span>
+              </div>}
             </div>
             <p className="amendment-meta">
               <code>
@@ -271,6 +324,6 @@ export function AmendmentResultCard({
         </DialogContent>
       </Dialog>
       <AmendmentTimelineModal row={detailedRow} open={timelineOpen} onOpenChange={setTimelineOpen} />
-    </article>
+    </details>
   );
 }

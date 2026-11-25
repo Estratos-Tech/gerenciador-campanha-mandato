@@ -19,8 +19,8 @@ const require=createRequire(import.meta.url);
 const {projectAmendmentFinancials}=require('../functions/lib/amendment-financial-projection');
 const sourceCoverage=[{source:'siop',status:'ok'},{source:'parcerias',status:'partial',message:'A fonte cobre somente parte das propostas.'},{source:'transparencia',status:'ok'},{source:'investsus-fns',status:'partial',message:'Cobertura parcial do FNS.'}];
 const record={id:'indicacao-ficticia',amendment:code,source:'siop',year:2026,budgetUnit:'36001',beneficiary:'Fundo fictício',beneficiaryDocument:'00000000000001',beneficiaryRole:'indication',objectStage:'indication',status:'Indicada',date:'',amount:200000,beneficiaryAmount:200000,budgetAmount:250000,payment:false,detail:'Indicação publicada para validação visual.'};
-const sample={id:code,amendment:code,rows:[record],programIdentities:[{key:'transferegov:5134',source:'transferegov',code:'5134',name:'5134 - Cuidado e acolhimento de usu�rios e dependentes de �lcool e outras drogas.',status:'expired',endDate:'2026-10-09'}],essential:{rp:'RP6',year:2026,amendment:code,budgetUnits:['36001'],beneficiaries:[],commitments:[],liquidations:[],payments:[],totalPaid:null,clientAttributedPaid:null,clientAttributionStatus:'unavailable'},conflicts:[],paid:null,committed:null,settled:null,paymentStatus:'Não informado',financial:projectAmendmentFinancials(code,[record],sourceCoverage)};
-const seed={rows:[sample],scenarios:[],sources:sourceCoverage,label:'dados fictícios',calls:[],alerts:[{id:'a'.repeat(64),title:'Alerta de emenda',read:false,createdAt:'2026-11-25T12:00:00Z',row:{amendment:code,source:'parcerias',detail:'Atualização fictícia.',status:'Em análise',rp:'RP6'}}],programs:[program],programAlerts:[{id:'b'.repeat(64),title:'Prazo de programa',note:'Prazo fictício.',read:false,createdAt:'2026-11-25T12:00:00Z',program}]};
+const sample={id:code,amendment:code,rows:[record],programIdentities:[{key:'transferegov:5134',source:'transferegov',code:'5134',name:'5134 - Cuidado e acolhimento de usu�rios e dependentes de �lcool e outras drogas.',ministry:'Ministério da Saúde',status:'expired',endDate:'2026-10-09'}],essential:{rp:'RP6',year:2026,amendment:code,budgetUnits:['36001'],beneficiaries:[],commitments:[],liquidations:[],payments:[],totalPaid:null,clientAttributedPaid:null,clientAttributionStatus:'unavailable'},conflicts:[],paid:null,committed:null,settled:null,paymentStatus:'Não informado',financial:projectAmendmentFinancials(code,[record],sourceCoverage)};
+const seed={rows:[sample],scenarios:[],sources:sourceCoverage,label:'dados fictícios',calls:[],programMonitor:{status:'ok',count:129,message:'129 programas com prazo aberto ou vínculo explícito monitorados para RO, entre 545 registros consultados.',checkedAt:'2026-11-25T18:17:47.000Z'},alerts:[{id:'a'.repeat(64),title:'Alerta de emenda',read:false,createdAt:'2026-11-25T12:00:00Z',row:{amendment:code,source:'parcerias',detail:'Atualização fictícia.',status:'Em análise',rp:'RP6'}}],programs:[program],programAlerts:[{id:'b'.repeat(64),title:'Prazo de programa',note:'Prazo fictício.',read:false,createdAt:'2026-11-25T12:00:00Z',program}]};
 try{
   for(const width of [1440,390]){
     const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
@@ -30,6 +30,14 @@ try{
     await page.goto('https://disclosures.test/');
     await page.locator('[data-loaded="true"]').waitFor();
     const section=name=>page.locator(`[data-section="${name}"]`);
+    const surfaceStyles=await page.evaluate(()=>{const style=selector=>getComputedStyle(document.querySelector(selector));return {heroShadow:style('.hero').boxShadow,heroGradient:style('.hero').backgroundImage,topbarShadow:style('.topbar').boxShadow,closedShadow:style('.dashboard-disclosure-header[aria-expanded="false"]').boxShadow,closedGradient:style('.dashboard-disclosure-header[aria-expanded="false"]').backgroundImage,topbarPadding:style('.topbar').padding,kpiPadding:style('.flow-kpi').padding};});
+    assert.ok(await page.locator('.hero').evaluate(node=>node.compareDocumentPosition(document.querySelector('.topbar'))&Node.DOCUMENT_POSITION_FOLLOWING),'banner antes dos controles superiores');
+    assert.equal(await page.locator('.hero .eyebrow').textContent(),'Dashboard estratégico');
+    assert.equal(await page.locator('.topbar-copy').count(),0,'controles sem título duplicado');
+    assert.equal(surfaceStyles.topbarShadow,surfaceStyles.heroShadow,`topo usa a sombra do banner em ${width}px`);
+    assert.equal(surfaceStyles.closedShadow,surfaceStyles.heroShadow,`seção recolhida usa a sombra do banner em ${width}px`);
+    assert.equal(surfaceStyles.closedGradient,surfaceStyles.heroGradient,`seção recolhida usa o gradiente do banner em ${width}px`);
+    assert.equal(surfaceStyles.topbarPadding,surfaceStyles.kpiPadding,`topo usa o espaçamento do card de dotação em ${width}px`);
     assert.ok(await page.locator('.hero').evaluate(node=>node.compareDocumentPosition(document.querySelector('[data-section="panorama"]'))&Node.DOCUMENT_POSITION_FOLLOWING),'banner antes do panorama');
     assert.ok(await page.locator('.siop-settings').evaluate(node=>document.querySelector('[data-section="sources"]').compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING),'SIOP após as fontes');
     await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
@@ -47,6 +55,14 @@ try{
     assert.equal(await section('consultation').locator('.rp-summary').count(),0);
     const card=section('consultation').locator('[data-amendment-card]').first();
     await card.waitFor();
+    assert.equal(await card.getAttribute('open'),null);
+    assert.equal(await card.evaluate(node=>getComputedStyle(node).backgroundImage),surfaceStyles.heroGradient,`emenda recolhida usa o gradiente do banner em ${width}px`);
+    assert.match(await card.locator('.amendment-card-disclosure-summary').innerText(),new RegExp(`Emenda ${code} · Saúde.*Cobertura`, 's'));
+    assert.ok(await card.locator('.amendment-card-summary-badges .detail-badge').count()>=2,'resumo da emenda usa badges semânticas');
+    assert.equal(await card.locator('.amendment-card-disclosure-chevron').count(),1);
+    assert.equal(await section('consultation').locator('.pagination').count(),0);
+    await card.locator('.amendment-card-disclosure-summary').click();
+    assert.equal(await card.getAttribute('open'),'');
     assert.match(await card.locator('.amendment-program-description').innerText(),/usuários e dependentes de álcool/);
     assert.equal(await card.locator('.amendment-deadline-row').innerText(),'Expirado\n09/10');
     assert.ok(await card.locator('.amendment-deadline-row').evaluate(node=>{const badge=node.getBoundingClientRect(),title=node.closest('.amendment-title-row').querySelector('.amendment-title').getBoundingClientRect();return badge.left>=title.right&&Math.abs(badge.top-title.top)<4&&getComputedStyle(node.firstElementChild).borderRadius==='999px'&&badge.width<120;}),'prazo à direita do título, com largura do conteúdo');
@@ -78,7 +94,12 @@ try{
     assert.equal(await page.evaluate(()=>window.__acceptance.calls.filter(action=>action==='readAll').length),1);
     await section('programs').locator('> button').click();
     await section('programs').getByText('Programa fictício',{exact:true}).waitFor();
+    assert.equal(await section('programs').locator('.program-consultation-card').evaluate(node=>getComputedStyle(node).backgroundImage),surfaceStyles.heroGradient,`programa recolhido usa o gradiente do banner em ${width}px`);
     assert.equal(await section('alerts').locator('> button').getAttribute('aria-expanded'),'false');
+    assert.equal(await section('programs').locator('.program-consultation-head h2').innerText(),'Programa por programa');
+    assert.match(await section('programs').locator('.program-monitor-line').innerText(),/Transferegov atualizado · 545 registros consultados · 25\/11\/2026, 15:17:47/);
+    assert.equal(await section('programs').getByText(/129 programas e janelas monitorados|129 programas com prazo aberto/).count(),0);
+    assert.equal(await section('programs').locator('.program-consultation-shell').evaluate(node=>getComputedStyle(node).padding),await section('consultation').locator('.consultation').evaluate(node=>getComputedStyle(node).padding));
     await section('programs').screenshot({path:join(out,`program-catalog-${width}.png`)});
     assert.ok(await section('programs').locator('.program-consultation-card').evaluate(card=>{const badge=card.querySelector('.program-status-badge');return !!badge&&badge.getBoundingClientRect().right<=card.getBoundingClientRect().right-4&&badge.getBoundingClientRect().left>=card.getBoundingClientRect().left;}),'badge de situação visível dentro do card');
     const programStyles=await section('programs').locator('.program-consultation-card').evaluate(card=>{const amendment=document.querySelector('.amendment-card .amendment-main'),programTitle=card.querySelector('strong'),amendmentTitle=amendment.querySelector('.amendment-title');return {programPadding:getComputedStyle(card).padding,amendmentPadding:getComputedStyle(amendment).padding,programFont:getComputedStyle(programTitle).fontSize,amendmentFont:getComputedStyle(amendmentTitle).fontSize};});
@@ -91,10 +112,13 @@ try{
     await page.keyboard.press('Escape');
     await section('limits').locator('> button').click();
     assert.equal(await section('programs').locator('> button').getAttribute('aria-expanded'),'false');
+    assert.equal(await section('limits').locator('.query-limit-disclosure').filter({hasText:'Escopo da consulta de emendas'}).count(),1);
     const amendmentLimit=section('limits').locator('.query-limit-disclosure').filter({hasText:code}).first();
     await amendmentLimit.locator('summary').hover();
     assert.match(await page.getByRole('tooltip').innerText(),/Programa:.*5134/);
+    assert.match(await page.getByRole('tooltip').innerText(),/Ministério:.*Ministério da Saúde/);
     const limit=section('limits').locator('.query-limit-disclosure').first();
+    assert.equal(await limit.locator('..').evaluate(node=>getComputedStyle(node).backgroundImage),surfaceStyles.heroGradient,`limite recolhido usa o gradiente do banner em ${width}px`);
     await limit.locator('summary').click();
     assert.equal(await limit.getAttribute('open'),'');
     assert.ok(await limit.locator('.query-limit-details p').count()>0);

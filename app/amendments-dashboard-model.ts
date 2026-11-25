@@ -57,7 +57,8 @@ export function amendmentCoverageMatrix(rows:readonly Unified[]){
   return uniqueAmendments(rows).map(row=>({
     amendment:row.amendment,
     programs:[...new Set([...(row.programIdentities||[]).map(program=>program.name?.trim()).filter((name):name is string=>Boolean(name)),...row.rows.map(record=>record.budgetProgramName?.trim()).filter((name):name is string=>Boolean(name))])],
-    areas:[...new Set([...(row.programIdentities||[]).map(program=>program.ministry?.trim()).filter((name):name is string=>Boolean(name)),...row.rows.map(record=>record.budgetUnitName?.trim()).filter((name):name is string=>Boolean(name))])],
+    ministries:[...new Set((row.programIdentities||[]).map(program=>program.ministry?.trim()).filter((name):name is string=>Boolean(name)))],
+    areas:[...new Set(row.rows.map(record=>record.budgetUnitName?.trim()).filter((name):name is string=>Boolean(name)))],
     actions:[...new Set(row.rows.map(record=>record.actionName?.trim()).filter((name):name is string=>Boolean(name)))],
     cells:insightMetricKeys.map(key=>({key,coverage:row.financial?.metrics[key]?.coverage==='confirmed'&&row.financial.metrics[key].amount===null?'unavailable':row.financial?.metrics[key]?.coverage||'unavailable',amount:row.financial?.metrics[key]?.amount??null})),
   }));

@@ -85,7 +85,7 @@ export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='
     {kind==='programs'&&<TransferProgramsView tenantId={tenantId} uf={programs?.programsUf||state?.programsUf||''} monitor={state?.programMonitor||null} programs={programs?.programs||[]} notifications={(page?.items||[]) as ProgramNotification[]} loading={loading||pageLoading} markingRead={reading||pageLoading} markingReadId={readingId} mode={programView} onRead={id=>void read(id)} onPeriodChange={(start,end)=>void loadPrograms(start,end)}/>}
     {kind==='amendments'&&page&&!pageLoading&&<div className="amendment-alert-list space-y-3">{!page.items.length&&<p>Nenhum alerta nesta página.</p>}{page.items.map(n=>{
       const display=amendmentAlertPresentation(n.row),code=n.row?.amendment||'';
-      const context=/^\d{12}$/.test(code)?amendmentContexts?.get(code)||{amendment:code,programs:[],areas:[],actions:[]}:null;
+      const context=/^\d{12}$/.test(code)?amendmentContexts?.get(code)||{amendment:code,programs:[],ministries:[],areas:[],actions:[]}:null;
       return <article key={n.id} className={`amendment-alert-item amendments-standard-card rounded-2xl border bg-card p-5${n.read?' is-read':''}`} data-read={n.read}>
         <div className="amendment-alert-heading"><p className="text-xs font-semibold text-muted-foreground">{display.subject} · {reportSources[n.row?.source||'']||n.row?.source||'Fonte não informada'}</p><span className={`amendment-alert-state${n.read?' read':' unread'}`}>{n.read?'✓ Lido':'Não lido'}</span></div>
         <h2 className="font-bold">{display.change}</h2>
