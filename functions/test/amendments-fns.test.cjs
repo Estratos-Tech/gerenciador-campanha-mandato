@@ -1,13 +1,20 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {fnsForAmendment,normalizeFnsProposal,withFnsCollection,mergeFnsSnapshot}=require('../lib/amendments-fns');
+const {fnsForAmendment,normalizeFnsProposal,withFnsCollection,mergeFnsSnapshot,shouldSkipFreshFnsSnapshot}=require('../lib/amendments-fns');
 const {captureSourcePayloads,sourcePayloadHashMatches}=require('../lib/amendments-core');
 const fixture=require('./fixtures/fns-public-proposal.json');
 const code='202643600007',cnpj='12345678000190';
 const siop=[{source:'siop',amendment:code,beneficiary:cnpj}];
 const page=(items,entities=false,total=items.length,index=0,pages=total?1:0)=>({resultado:entities?{dados:items,total,pagina:index,totalPaginas:pages}:{itensPagina:items,totalItens:total,numeroPagina:index,totalPaginas:pages}});
-const entity={cpfCnpj:cnpj,uf:'XX',codigoMunicipioIBGE:'110001',esferaAdministrativa:'MUNICIPAL'};
+const entity={cpfCnpj:cnpj,razaoSocial:'FUNDO MUNICIPAL DE SAÚDE DE PORTO VELHO',uf:'RO',municipio:'Porto Velho',codigoMunicipioIBGE:'1100205',esferaAdministrativa:'MUNICIPAL'};
 const group={coTipoProposta:'INCREMENTO MAC',dsTipoRecurso:'EMENDA INDIVIDUAL'};
+
+test('atualização manual do FNS ignora o cooldown de frescor',()=>{
+ const now=1_800_000_000_000,cooldown=60_000,checkedAt=now-1_000;
+ assert.equal(shouldSkipFreshFnsSnapshot(checkedAt,cooldown,false,now),true);
+ assert.equal(shouldSkipFreshFnsSnapshot(checkedAt,cooldown,true,now),false);
+ assert.equal(shouldSkipFreshFnsSnapshot(now-cooldown-1,cooldown,false,now),false);
+});
 function portal(handler){const seen=[];global.fetch=async(url,init)=>{const parsed=new URL(url);seen.push({url:parsed,init});return Response.json(await handler(parsed,seen.length));};return seen;}
 function normal(url){
  if(url.pathname.endsWith('/entidades'))return page([entity],true);
@@ -27,10 +34,11 @@ test('portal FNS é público, mantém evidência bruta e não transforma pago ag
   }));
   assert.ifError(captured.error);assert.equal(seen.length,4);assert.equal(captured.payloads.length,4);
   assert.equal(captured.result.length,1);const row=captured.result[0];
-  assert.equal(row.amendment,code);assert.equal(row.beneficiary,'');assert.equal(row.beneficiaryDocument,cnpj);assert.equal(row.beneficiaryRole,'indication');assert.equal(row.amount,100);
+  assert.equal(row.amendment,code);assert.equal(row.beneficiary,'FUNDO MUNICIPAL DE SAÚDE DE PORTO VELHO');assert.equal(row.beneficiaryDocument,cnpj);assert.equal(row.beneficiaryRole,'proposal_recipient');assert.equal(row.amount,100);
   assert.equal(row.objectStage,'proposal');assert.equal(row.payment,false);assert.equal(row.coverageStatus,'partial');assert.equal(row.paid,undefined);assert.equal(row.committed,undefined);
+  assert.equal(row.municipality,'Porto Velho');assert.equal(row.municipalityIbge,'1100205');assert.equal(row.uf,'RO');assert.match(row.detail,/Município: Porto Velho; UF: RO/);
   assert.equal(seen[0].url.searchParams.get('cpfCnpjUg'),cnpj);
-  assert.equal(seen[1].url.searchParams.get('coMunicipioIbge'),'110001');
+  assert.equal(seen[1].url.searchParams.get('coMunicipioIbge'),'1100205');
   assert.equal(seen[2].url.searchParams.get('tpProposta'),'INCREMENTO MAC');
   for(const request of seen){assert.equal(request.url.hostname,'consultafns.saude.gov.br');assert.equal(request.init.redirect,'error');assert.equal(new Headers(request.init.headers).get('Authorization'),null);}
   assert.ok(captured.payloads.some(p=>p.payload.includes('coEmendaPolitica')));
@@ -51,7 +59,7 @@ test('FNS adia no orçamento da fatia e retoma pelas respostas persistidas sem r
 
 test('vínculo FNS usa exercício, emenda completa e CNPJ; ID não muda com situação/valor',()=>{
  const rows=normalizeFnsProposal(fixture,code,2026,cnpj);
- assert.equal(rows[0].beneficiary,'');assert.equal(rows[0].beneficiaryDocument,cnpj);assert.equal(rows[0].beneficiaryRole,'indication');
+ assert.equal(rows[0].beneficiary,'');assert.equal(rows[0].beneficiaryDocument,cnpj);assert.equal(rows[0].beneficiaryRole,'proposal_recipient');
  assert.equal(normalizeFnsProposal(fixture,'202643600008',2026,cnpj).length,0);
  assert.equal(normalizeFnsProposal(fixture,'202543600007',2025,cnpj).length,0);
  assert.throws(()=>normalizeFnsProposal(fixture,code,2026,'99999999000199'),/CNPJ/);
@@ -59,6 +67,8 @@ test('vínculo FNS usa exercício, emenda completa e CNPJ; ID não muda com situ
  assert.equal(normalizeFnsProposal(altered,code,2026,cnpj)[0].id,rows[0].id);
  const absent=structuredClone(fixture);delete absent.parlamentares[0].vlIndObjeto;
  assert.equal(normalizeFnsProposal(absent,code,2026,cnpj)[0].amount,null);
+ const withoutName=normalizeFnsProposal(fixture,code,2026,cnpj,{ibge:'260545',uf:'PE'})[0];
+ assert.equal(withoutName.municipality,undefined);assert.equal(withoutName.municipalityIbge,'260545');assert.match(withoutName.detail,/Município: nome não publicado/);
  assert.throws(()=>normalizeFnsProposal({...fixture,parlamentares:[{coEmendaPolitica:'0007',nuAnoExercicio:'2026'}]},code,2026,cnpj),/autoria/);
 });
 
@@ -165,4 +175,16 @@ test('FNS aceita a quantidade oficial de beneficiários e adia somente por orça
   assert.equal(seen.length,0);
  }finally{global.fetch=original;}
  for(const message of ['Mais de vinte grupos de propostas FNS','Mais de sessenta propostas FNS'])assert.equal(classifySectorMonitorFailure('investsus-fns',code,Error(message)).failureCode,'RESPONSE_LIMIT_EXCEEDED');
+});
+
+test('número público de Parcerias permite conferir a proposta FNS sem vínculo municipal', async () => {
+  const original=global.fetch;
+  try {
+    portal(url=>url.pathname.endsWith('/entidades') ? page([],true) : normal(url));
+    const reference={source:'parcerias',amendment:code,objectStage:'proposal',proposalNumber:fixture.nuProposta,beneficiaryDocument:cnpj};
+    const found=await withFnsCollection(()=>fnsForAmendment(code,2026,[...siop,reference]));
+    assert.equal(found.length,1);
+    assert.equal(found[0].proposalNumber,fixture.nuProposta);
+    assert.equal(found[0].coverageStatus,'partial');
+  } finally {global.fetch=original;}
 });

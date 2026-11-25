@@ -105,3 +105,10 @@ Consulte [Modelo de segurança](security-model.md) para a matriz de acesso e [M�
 ## Proveniência da coleta pública de emendas
 
 Sob a fronteira `amendmentMonitors/{tenantId}`, fontes mantêm versão do conector, versões oficiais dos arquivos, posição publicada, tentativa, sucesso e revisão de conteúdo. Linhas mantêm primeira observação e distinguem CNPJ de indicação de favorecido de execução. Essas propriedades não autorizam consulta de outro tenant ou parlamentar. A semântica e a atualização estão no [ADR 015](adr/ADR-015-emendas-fontes-publicas.md).
+
+
+Linhas operacionais de emendas distinguem `proposalId` (ID interno), `proposalNumber` (número público vinculado), `instrumentId`, `operationKind` e `dateKind`. `amendmentAttributedAmount` guarda somente a parcela oficial atribuída à emenda; `amount` pode ser global, conforme a fonte e a etapa. `proposalPublishedPaid` e `proposalPublishedCommitted` são agregados da proposta FNS e nunca alimentam Pago/Empenhado da emenda. Papéis de recebedor da proposta, recebedor do instrumento e beneficiário do plano são distintos de indicação e execução. Regras de apresentação e deduplicação: [Cards operacionais](modules/amendments.md#cards-operacionais-e-reconciliação).
+
+## Perfil empresarial complementar em Emendas
+
+`amendmentMonitors/{tenantId}/companyProfiles/{cnpj}` guarda o cadastro obtido do CNPJ.biz ou da contingência Minha Receita, sua fonte, status da última tentativa, versão do adapter e horário de consulta. Perfil válido fica fresco por sete dias; falha recente por uma hora, com retrato válido anterior marcado como desatualizado por até 30 dias. A identidade da empresa é o CNPJ exato; vínculos com emendas não são gravados nesse documento, pois vêm da visão materializada do exercício e autor autorizados. O nome empresarial complementar não substitui `beneficiary` publicado nas linhas de evidência.

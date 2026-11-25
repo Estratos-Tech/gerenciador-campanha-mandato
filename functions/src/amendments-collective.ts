@@ -116,7 +116,7 @@ async function siopCollectives(c:MonitorConfig):Promise<SourceResult>{
     return {source:'SIOP — Orçamento Impositivo + Câmara dos Deputados',status:'ok',message:`API GraphQL consultada para o autor institucional ${author.name} (${author.code}): ${new Set(links.map(r=>r.amendment)).size} emenda(s) e ${links.length} detalhamento(s) de bancada.`,rows:links};
   }catch(e){return {source:'SIOP — Orçamento Impositivo',status:'pending',message:e instanceof Error?e.message:'Fonte indisponível.',rows:[]};}
 }
-export async function collectiveSearch(c:MonitorConfig,withDates=false,dateCache?:PaymentDateCache){
+export async function collectiveSearch(c:MonitorConfig,withDates=false,dateCache?:PaymentDateCache,selectedAmendment?:string){
   const sources:SourceResult[]=await Promise.all([
     (async()=>{try{const rows=await institutionalBancada(c);return {source:'Portal da Transparência + Câmara dos Deputados',status:'ok' as const,message:`Consulta executada. ${rows.length} emenda(s) de bancada vinculada(s) institucionalmente pela UF do mandato; isso não atribui indicação individual ao parlamentar.`,rows};}catch(e){return {source:'Portal da Transparência + Câmara dos Deputados',status:'pending' as const,message:e instanceof Error?e.message:'Fonte indisponível.',rows:[]};}})(),
     (async()=>{try{const rows=transferLinks(await indications(c),c);return {source:'Transferegov — Parcerias',status:'ok' as const,message:`Consulta por nome do solicitante executada. ${rows.length} vínculo(s) nominal(is) retornado(s). Valores indicados não são pagamentos.`,rows};}catch(e){return {source:'Transferegov — Parcerias',status:'pending' as const,message:e instanceof Error?e.message:'Fonte indisponível.',rows:[]};}})(),
@@ -125,7 +125,7 @@ export async function collectiveSearch(c:MonitorConfig,withDates=false,dateCache
   ]);
   const unique=new Map<string,CollectiveLink>();
   for(const row of sources.flatMap(s=>s.rows))unique.set(row.id,row);
-  const rows=[...unique.values()].sort((a,b)=>a.amendment.localeCompare(b.amendment)||a.id.localeCompare(b.id));
+  const rows=[...unique.values()].filter(row=>!selectedAmendment||row.amendment===selectedAmendment).sort((a,b)=>a.amendment.localeCompare(b.amendment)||a.id.localeCompare(b.id));
   if(withDates){
     const allowed=[...new Set(rows.map(r=>r.amendment))];
     const dates=await loadPaymentDates(allowed,code=>collectivePortalDocuments(c,code,allowed),dateCache);

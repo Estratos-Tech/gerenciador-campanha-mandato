@@ -33,9 +33,11 @@ function createStore(){
 function instance(store,tenant='review-a'){
  const key=Buffer.alloc(32,1),root='amendmentMonitors/'+tenant,source=root+'/sources/2026-investsus-fns',scope=digest(['TEST AUTHOR',2026,'4360']);
  const fns=load('amendments-fns'),sector=load('amendments-sector',{'./amendments-fns':fns});
+ const fnas=nativeRequire('./amendments-fnas');
  const row=fns.normalizeFnsProposal(fixture,code,2026,cnpj)[0];
  const siopRow={id:'siop-a',source:'siop',amendment:code,beneficiary:cnpj,budgetUnit:'36901',date:'',status:'Indicação',amount:100,payment:false,detail:''};
  const control={siopRows:[siopRow],loader:sector.collectSectorMonitor,sectorCalls:0,programRows:[],programLinkFailure:false};
+ const fnasAdapter={...fnas,collectFnas:async()=>{control.fnasCalls=(control.fnasCalls||0)+1;if(control.fnasFailure)throw Error('Falha FNAS simulada.');return {rows:control.fnasRows||[],unmatchedProgramming:[],workbookHash:'a'.repeat(64),publicationHash:'b'.repeat(64),exportRows:24670,programExportRows:25752,linkedPrograms:1,programmingCount:1,transferCount:1,pendingCount:0,reloadAt:'2026-11-24T17:05:43.570Z',repasseReloadAt:'2026-11-24T11:10:41.080Z'};}};
  class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
  const overrides={
   'firebase-admin/app':{getApps:()=>[{}]},'firebase-admin/firestore':{getFirestore:()=>store.db,Timestamp},
@@ -45,10 +47,13 @@ function instance(store,tenant='review-a'){
   './amendment-scope':{clientMandates:async()=>({years:[2026]}),clientAuthor:async()=>({name:'TEST AUTHOR',authorCode:'4360',year:2026})},
   './amendments-core':{...core,json:async()=>({data_ultima_atualizacao:'2026-01-01T00:00:00'}),siop:async()=>control.siopRows,transparencia:async()=>[],transferegov:async()=>[],transferPages:async()=>[]},
   './amendments-public-portal':{PUBLIC_PORTAL_VERSION:'portal-public-csv-v2-action-unit-names',collectPublicPortal:async()=>{if(control.publicFailure)throw Error('Synthetic public source failure');return {rows:control.publicRows||[],sourceVersions:{summary:'fixture',documents:'fixture'},sourcePublishedAt:'2026-01-01T00:00:00Z'};}},
+  './amendments-parcerias':{PARCERIAS_OPERATIONAL_VERSION:'parcerias-operational-v2',operationalParcerias:async()=>control.publicBeneficiaries||[]},
+  './amendments-discricionarias':{collectDiscretionaryProposals:async()=>[]},
   './amendments-public-transfers':{PUBLIC_TRANSFER_VERSION:'public-transfers-v1',publicBeneficiaries:async()=>control.publicBeneficiaries||[],publicPlanHistory:async()=>[]},
   './amendments-public-impediments':{PUBLIC_IMPEDIMENT_VERSION:'public-impediments-dated-v1',publicImpediments:async()=>({rows:[],sourcePublishedAt:'2026-05-20T00:00:00Z',reportUrl:'https://www.gov.br/planejamento/fixture'})},
   './amendments-collective':{collectiveMonitor:async()=>[]},
   './amendments-fns':fns,
+  './amendments-fnas':fnasAdapter,
   './amendments-sector':{...sector,collectSectorMonitor:async(...args)=>{control.sectorCalls++;return control.loader(...args);}},
   './transfer-programs':{transferPrograms:async()=>control.programRows,addExplicitProgramMatches:async rows=>{if(control.programLinkFailure)throw Error('Synthetic program-link failure');return rows;},failedProgramSnapshot:transferProgramsModule.failedProgramSnapshot,matchTransferPrograms:rows=>rows,openProgramBaselineChanges:transferProgramsModule.openProgramBaselineChanges,previousProgramBaseline:transferProgramsModule.previousProgramBaseline}
  };

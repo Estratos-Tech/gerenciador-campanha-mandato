@@ -2,7 +2,7 @@ import {publicRow} from './amendment-public-policy';
 import {AmendmentRow,MonitorConfig,json,money,normalize} from './amendments-core';
 
 type Item=Record<string,any>;
-export const PUBLIC_TRANSFER_VERSION='public-transfers-v1';
+export const PUBLIC_TRANSFER_VERSION='public-transfers-workplan-v2';
 const base='https://api-publica.transferegov.gestao.gov.br';
 /** Complete stable pagination, with no acceptance of a repeated/truncated/moving page. */
 export async function publicTransferPages(module:'parcerias'|'especiais',path:string,params:Record<string,string>,idField:string):Promise<Item[]> {
@@ -35,7 +35,7 @@ export function publicPlanHistoryRows(items:Item[],plan:Item,c:MonitorConfig):Am
     if(String(h.id_plano_acao)!==String(plan.id_plano_acao))throw new Error('Histórico pertence a outro plano de ação.');
     const when=String(h.data_hora_historico_plano_acao||'');
     if(when&&!Number.isFinite(Date.parse(when)))throw new Error('Histórico público com data inválida.');
-    return {id:`public-plan-history-${h.id_historico_plano_acao}`,source:'transferegov',amendment:code,year:c.year,beneficiary:'',status:String(h.situacao_historico_plano_acao||'Situação não informada'),date:when,amount:null,payment:false,objectStage:'proposal',detail:`Histórico do plano ${plan.codigo_plano_acao||plan.id_plano_acao}; operação ${h.operacao_historico_plano_acao||'não informada'}. ${String(h.descricao_historico_plano_acao||'')} Não equivale a pedido de remanejamento orçamentário.`};
+    return {id:`public-plan-history-${h.id_historico_plano_acao}`,source:'transferegov',amendment:code,year:c.year,proposalId:String(plan.id_plano_acao),proposalNumber:String(plan.codigo_plano_acao||''),operationKind:'action_plan',dateKind:'published_update',beneficiary:'',status:String(h.situacao_historico_plano_acao||'Situação não informada'),date:when,amount:null,payment:false,objectStage:'proposal',detail:`Histórico do plano ${plan.codigo_plano_acao||plan.id_plano_acao}; operação ${h.operacao_historico_plano_acao||'não informada'}. ${String(h.descricao_historico_plano_acao||'')} Não equivale a pedido de remanejamento orçamentário.`};
   }).map(row=>publicRow(row as AmendmentRow));
 }
 export async function publicPlanHistory(c:MonitorConfig,plans:Item[]){

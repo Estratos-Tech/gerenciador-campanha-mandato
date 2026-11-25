@@ -40,7 +40,7 @@ export function sectorMonitorTargets(rows:readonly AmendmentRow[],year:number):R
     const list=byCode.get(row.amendment)||[];list.push(row);byCode.set(row.amendment,list);
   }
   for(const [code,records] of byCode){
-    const budgetRows=verifiedBudgetRows(records);const siopRows=records.filter(row=>row.source==='siop'||row.source==='parcerias'&&row.beneficiaryRole==='indication'||row.source==='transparencia'&&row.officialClassification===true);
+    const budgetRows=verifiedBudgetRows(records);const siopRows=records.filter(row=>row.source==='siop'||row.source==='parcerias'&&(row.beneficiaryRole==='indication'||row.objectStage==='proposal')||row.source==='transparencia'&&row.officialClassification===true);
     const routed=[...new Set(budgetRows.map(row=>sectorByBudgetUnit[String(row.budgetUnit||'').slice(0,2)]).filter((source):source is SectorSource=>Boolean(source)))];
     if(routed.length===1)result[routed[0]].push({code,siopRows});
   }

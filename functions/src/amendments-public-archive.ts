@@ -8,7 +8,8 @@ import {observedFetch} from './observability';
 export type ArchiveVersion={url:string;etag:string;publishedAt:string|null};
 const allowedHost='dadosabertos-download.cgu.gov.br';
 const MAX_COMPRESSED=24*1024*1024,MAX_EXPANDED=400*1024*1024;
-function archiveUrl(url:string){const p=new URL(url);if(p.protocol!=='https:'||p.hostname!==allowedHost||p.port||p.username||p.password||!/^\/PortalDaTransparencia\/saida\/emendas-parlamentares(?:-documentos)?\/[A-Za-z0-9_.-]+\.zip$/.test(p.pathname)||p.search||p.hash)throw new Error('Arquivo fora da origem oficial permitida.');return p;}
+export const discretionaryArchiveUrl="https://api-publica.transferegov.gestao.gov.br/downloads/dadosgov/siconv_emenda.zip";
+function archiveUrl(url:string){const p=new URL(url);if(url===discretionaryArchiveUrl)return p;if(p.protocol!=='https:'||p.hostname!==allowedHost||p.port||p.username||p.password||!/^\/PortalDaTransparencia\/saida\/emendas-parlamentares(?:-documentos)?\/[A-Za-z0-9_.-]+\.zip$/.test(p.pathname)||p.search||p.hash)throw new Error('Arquivo fora da origem oficial permitida.');return p;}
 async function response(url:string,init:RequestInit={}){
   archiveUrl(url);
   const r=await observedFetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(90000)});
@@ -54,7 +55,7 @@ export async function archiveCsv(v:ArchiveVersion,filename:string,accept:(row:Re
   const start=entry.offset+30+header.readUInt16LE(26)+header.readUInt16LE(28);
   const compressed=(await range(v,start,start+entry.size-1)).bytes;
   const rows:Record<string,string>[]=[],hash=createHash('sha256');let expanded=0,crc=0xffffffff,inflateError:Error|undefined;
-  const chunks:Uint8Array[]=[],decoder=new TextDecoder('windows-1252');
+  const chunks:Uint8Array[]=[],decoder=new TextDecoder(v.url===discretionaryArchiveUrl?'utf-8':'windows-1252');
   const csv=parse({delimiter:';',bom:true,columns:(names:string[])=>{
     const normalized=names.map(n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,''));
     if(new Set(normalized).size!==normalized.length||required.some(n=>!normalized.includes(n)))throw new Error('Colunas oficiais do CSV alteradas.');return normalized;

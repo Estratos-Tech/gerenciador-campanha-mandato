@@ -50,6 +50,8 @@ A integração não aceita URLs de consulta do navegador e não segue redirecion
 
 ### Notificações de emendas
 
+A consulta `beneficiaryProfile` exige a autorização administrativa da área Emendas antes de ler cache empresarial ou visão de emendas. O CNPJ é reduzido a 14 dígitos; a URL externa tem host fixo, sem parâmetros livres nem redirecionamento. A pesquisa de vínculos usa o exercício e autor do tenant, valida o documento de escopo materializado e filtra cada linha pelo CNPJ exato antes de responder. O cache empresarial está em `amendmentMonitors/{tenantId}/companyProfiles/{cnpj}`, acessível somente pelo Admin SDK. O navegador guarda a resposta por cinco minutos na aba, sob chave de usuário e tenant.
+
 As contagens e páginas de notificações de Emendas passam pela autorização administrativa vigente de `handleAmendments`. `notificationPage` aceita somente categoria e cursor; caminhos, tenant efetivo e escopos não são derivados do cursor. O documento do cursor é relido sob `amendmentMonitors/{tenantId}` e deve pertencer ao escopo autorizado antes de continuar a consulta. As coleções continuam bloqueadas para acesso direto pelo navegador.
 
 ### Coleta pública do FNS
