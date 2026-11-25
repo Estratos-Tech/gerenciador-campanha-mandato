@@ -88,7 +88,7 @@ Usar **Environment variables** (`vars`), com valores próprios para cada ambient
 | --- | --- |
 | `FIREBASE_PROJECT_ID` | ID real do projeto. Produção exige `campanha-ulissis-lima`; homologação rejeita esse ID e projetos `demo-*` |
 | `FIREBASE_HOSTING_SITES` | Array JSON não vazio de IDs de sites já criados, por exemplo `["site-homologacao"]`; o exemplo não é um recurso provisionado |
-| `FIREBASE_WEB_CONFIG` | Objeto JSON público fornecido pelo app web Firebase, com `apiKey`, `authDomain`, `projectId`, `appId` e, quando usados, `storageBucket` e `messagingSenderId` |
+| `FIREBASE_WEB_CONFIG` | Objeto JSON público fornecido pelo app web Firebase, com `apiKey`, `authDomain`, `projectId`, `appId`, `storageBucket` e `messagingSenderId` obrigatórios |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Recurso completo `projects/NUMERO/locations/global/workloadIdentityPools/POOL/providers/PROVIDER` |
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | E-mail da conta de serviço de deploy daquele ambiente |
 
