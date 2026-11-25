@@ -2,21 +2,32 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { requestAmendments } from "./amendments-client";
 import type { SearchResult, Unified, Settings, State } from "./amendments-types";
 import { readAmendmentsSnapshot, summarizeAmendments } from "./amendments-snapshot";
+import { amendmentCoverageMatrix, amendmentExecutionStages, amendmentTerritoryRanking, rankIndicationPressure } from "./amendments-dashboard-model";
+import { AmendmentNumberLink } from "./amendment-number-link";
 import type { AmendmentProposalCache } from "./use-amendment-proposals";
 import { AmendmentResultCard } from "./amendment-result-card";
 import { reportMoney, reportSources } from "./amendment-report-projection";
 import { collectiveCards, type CollectiveSnapshot } from "./amendments-collective-projection";
 import { AmendmentsSiopSettings, siopActivationLabel } from "./amendments-siop-settings";
 import { AmendmentsMap } from "./amendments-map";
+import { AmendmentsInsightCharts } from "./amendments-insight-charts";
+import { AmendmentsAlertsPage } from "./amendments-alerts-page";
+import { useAmendmentNotifications } from "./use-amendment-notifications";
+import { DashboardDisclosure, dashboardSections, type DashboardSection } from "./amendments-dashboard-disclosure";
+import { amendmentLimitId, amendmentLimits, amendmentsQueryLimitsHref, amendmentsQueryLimitsId } from "./amendments-query-limits";
+import { fnasAwaitingCollection, fnasAwaitingCollectionMessage } from "./amendment-fnas-coverage";
 import {
   cachedAmendmentsRead,
   clearAmendmentsCache,
+  clearAmendmentsCachePrefix,
   peekAmendmentsCache,
+  writeAmendmentsCache,
 } from "./amendments-dashboard-cache";
 import "./amendments-dashboard.css";
 
 type Context = { name: string; years: number[] };
 type Snapshot = { rows: Unified[]; result: SearchResult; scope: string };
+type QueryLimit = { key: string; title: string; detail: string };
 const tone = (color: string) => ({ "--tone": `var(--${color})` }) as CSSProperties;
 const compactMoney = (value: number | null) =>
   value === null
@@ -32,12 +43,32 @@ const stamp = (value: number | string | null | undefined) =>
 const sourceState: Record<string, string> = {
   ok: "Coleta concluída",
   partial: "Parcial",
-  error: "Indisponível",
+  error: "Falha na última coleta",
+  unauthorized: "Recusa na tentativa registrada",
   not_configured: "Não ativado",
   not_connected: "Não conectado",
+  never_checked: "Ainda não consultado",
   not_linked: "Sem vínculo",
   refreshing: "Em atualização",
   pending: "Pendente",
+};
+const dashboardIndicatorHelp: Record<string, { purpose: string; calculation: string }> = {
+  budget: {
+    purpose: "Mostra a dotação confirmada para as emendas deste exercício.",
+    calculation: "Soma da dotação confirmada de cada emenda, uma vez por classificação orçamentária.",
+  },
+  indications: {
+    purpose: "Mostra as indicações nominais publicadas para beneficiários.",
+    calculation: "Soma das indicações confirmadas por emenda e identidade do beneficiário.",
+  },
+  committed: {
+    purpose: "Mostra os recursos com empenho confirmado.",
+    calculation: "Soma do valor empenhado consolidado e confirmado de cada emenda.",
+  },
+  paid: {
+    purpose: "Mostra os pagamentos confirmados das emendas.",
+    calculation: "Soma do pago no exercício e dos restos a pagar pagos, sem repetir registros financeiros.",
+  },
 };
 
 function Skeleton({ className = "" }: { className?: string }) {
@@ -86,9 +117,15 @@ export function AmendmentsDashboard({
   cacheUserId?: string;
 }) {
   const cacheOwner = cacheUserId || "preview";
+  const notificationStore = useAmendmentNotifications(tenantId);
   const tenantCacheScope = [cacheOwner, tenantId] as const;
   const cachedContext = peekAmendmentsCache<Context>("context", tenantCacheScope);
-  const initialYear = cachedContext?.years[0] ?? null;
+  const deepLink = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
+  const requestedYear = Number(deepLink.get("exercicio"));
+  const requestedType = deepLink.get("tipo") || "RP6";
+  const collectiveTarget = /^(RP7|RP8|RP9)$/.test(requestedType) && /^\d{12}$/.test(deepLink.get("emenda") || "")
+    ? deepLink.get("emenda")! : "";
+  const initialYear = cachedContext?.years.includes(requestedYear) ? requestedYear : cachedContext?.years[0] ?? null;
   const cachedSnapshot = initialYear
     ? peekAmendmentsCache<Omit<Snapshot, "scope">>("snapshot", [...tenantCacheScope, initialYear])
     : undefined;
@@ -96,7 +133,7 @@ export function AmendmentsDashboard({
   const [sourceSettings, setSourceSettings] = useState<Settings | null | undefined>(
     cachedSettings?.settings,
   );
-  const [type, setType] = useState("RP6"),
+  const [type, setType] = useState(/^(RP6|RP7|RP8|RP9)$/.test(requestedType) ? requestedType : "RP6"),
     [collective, setCollective] = useState<CollectiveSnapshot | null>(null),
     [collectiveBusy, setCollectiveBusy] = useState(false),
     [collectiveError, setCollectiveError] = useState("");
@@ -104,16 +141,37 @@ export function AmendmentsDashboard({
     [year, setYear] = useState<number | null>(initialYear);
   const [snapshotState, setSnapshot] = useState<Snapshot | null>(
       cachedSnapshot
-        ? { ...cachedSnapshot, scope: JSON.stringify([tenantId, initialYear, 0]) }
+        ? {
+            ...cachedSnapshot,
+            scope: JSON.stringify([tenantId, initialYear, 0]),
+          }
         : null,
     ),
     [loading, setLoading] = useState(!cachedSnapshot),
     [error, setError] = useState("");
   const [revision, setRevision] = useState(0),
-    [query, setQuery] = useState(""),
+    [query, setQuery] = useState(() => {
+      const value = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("emenda") || "";
+      return /^\d{12}$/.test(value) ? value : "";
+    }),
     [onlyPaid, setOnlyPaid] = useState(false),
     [page, setPage] = useState(1),
     [filtersOpen, setFiltersOpen] = useState(false);
+  const [sourcesRefreshing, setSourcesRefreshing] = useState(false),
+    [sourceRefreshMessage, setSourceRefreshMessage] = useState(""),
+    [sourceRefreshError, setSourceRefreshError] = useState("");
+  const [alertsTab, setAlertsTab] = useState<"amendments" | "programs">("amendments");
+  const [openSection,setOpenSection]=useState<DashboardSection|null>(()=>{
+    if(typeof window==="undefined")return "panorama";
+    if(window.location.hash.startsWith("#amendments-limit"))return "limits";
+    if(window.location.hash.startsWith("#amendments-alerts"))return "alerts";
+    if(new URLSearchParams(window.location.search).has("emenda"))return "consultation";
+    return "panorama";
+  });
+  const sectionNav=useRef<HTMLDetailsElement>(null);
+  const [alertsRevision,setAlertsRevision]=useState(0);
+  const [markingAllAlerts,setMarkingAllAlerts]=useState(false);
+  const [markAllMessage,setMarkAllMessage]=useState("");
   const filters = useRef<HTMLDetailsElement>(null);
   const scope = JSON.stringify([tenantId, year, revision]);
   const snapshot = snapshotState?.scope === scope ? snapshotState : null;
@@ -137,7 +195,7 @@ export function AmendmentsDashboard({
       .then((data) => {
         if (active) {
           setContext(data);
-          setYear(data.years[0] ?? null);
+          setYear(data.years.includes(requestedYear) ? requestedYear : data.years[0] ?? null);
           if (!data.years.length) {
             setError("Nenhum exercício autorizado disponível.");
             setLoading(false);
@@ -165,7 +223,7 @@ export function AmendmentsDashboard({
     setLoading(!immediate);
     setError("");
     setPage(1);
-    setQuery("");
+    setQuery(current => /^\d{12}$/.test(current) ? current : "");
     setOnlyPaid(false);
     void cachedAmendmentsRead(
       "snapshot",
@@ -196,14 +254,14 @@ export function AmendmentsDashboard({
   useEffect(() => {
     if (!year || type === "RP6") return;
     let active = true;
-    const collectiveCacheScope = [cacheOwner, tenantId, year] as const;
+    const collectiveCacheScope = [cacheOwner, tenantId, year, collectiveTarget] as const;
     const immediate = peekAmendmentsCache<CollectiveSnapshot>("collective", collectiveCacheScope);
     setCollective(immediate || null);
     setCollectiveBusy(!immediate);
     setCollectiveError("");
     void cachedAmendmentsRead("collective", collectiveCacheScope, async () => {
       const { data } = await requestAmendments<CollectiveSnapshot>(tenantId, "collectiveSearch", {
-        filter: { year },
+        filter: { year, ...(collectiveTarget.startsWith(String(year)) ? { amendment: collectiveTarget } : {}) },
       });
       return data;
     })
@@ -222,11 +280,98 @@ export function AmendmentsDashboard({
     return () => {
       active = false;
     };
-  }, [cacheOwner, tenantId, year, type, revision]);
+  }, [cacheOwner, tenantId, year, type, revision, collectiveTarget]);
+  async function refreshAllSources() {
+    if (!year || sourcesRefreshing) return;
+    setSourcesRefreshing(true);
+    setSourceRefreshMessage("");
+    setSourceRefreshError("");
+    try {
+      const { data } = await requestAmendments<State>(tenantId, "sync", { year });
+      writeAmendmentsCache("state", [cacheOwner, tenantId], data);
+      setSourceSettings(data.settings);
+      clearAmendmentsCache("snapshot", [cacheOwner, tenantId, year]);
+      clearAmendmentsCache("collective", [cacheOwner, tenantId, year]);
+      clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,year]);
+      setSourceRefreshMessage(
+        "Atualização concluída. O FNS foi incluído sem cooldown de frescor; confira a cobertura publicada pela fonte.",
+      );
+      setRevision((value) => value + 1);
+    } catch {
+      setSourceRefreshError(
+        "Não foi possível atualizar todas as fontes. O último retrato permanece disponível.",
+      );
+    } finally {
+      setSourcesRefreshing(false);
+    }
+  }
+  async function markAllAlertsRead(){
+    if(markingAllAlerts)return;
+    setMarkingAllAlerts(true);setMarkAllMessage("");
+    try{
+      const {data}=await requestAmendments<State>(tenantId,"readAll");
+      notificationStore.accept(data);
+      clearAmendmentsCachePrefix("notification-page",[cacheOwner,tenantId]);
+      clearAmendmentsCachePrefix("program-alerts",[cacheOwner,tenantId]);
+      setAlertsRevision(value=>value+1);
+      setMarkAllMessage("Todos os alertas autorizados foram marcados como lidos.");
+    }catch(reason){setMarkAllMessage(reason instanceof Error?reason.message:"Não foi possível marcar todos os alertas como lidos.");}
+    finally{setMarkingAllAlerts(false);}
+  }
+  function openDashboardSection(section:DashboardSection){
+    setOpenSection(section);
+    sectionNav.current?.removeAttribute("open");
+    requestAnimationFrame(()=>document.getElementById(`amendments-section-${section}`)?.scrollIntoView({block:"start",behavior:"smooth"}));
+  }
   const ready = !!snapshot && !loading && !error && snapshot.result.cacheStatus !== "miss";
+  useEffect(() => {
+    if (!ready || !window.location.hash.startsWith("#amendments-alerts")) return;
+    setAlertsTab(window.location.hash.endsWith("programs") ? "programs" : "amendments");
+    setOpenSection("alerts");
+    const frame = requestAnimationFrame(() => document.getElementById("amendments-alerts")?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
+  useEffect(() => {
+    const focus = (event: Event) => {
+      const kind=(event as CustomEvent<{kind:"amendments"|"programs"}>).detail?.kind;
+      if(kind!=="amendments"&&kind!=="programs")return;
+      setAlertsTab(kind);
+      setOpenSection("alerts");
+      requestAnimationFrame(() => document.getElementById("amendments-alerts")?.scrollIntoView({block:"start"}));
+    };
+    window.addEventListener("amendments-alerts-navigate",focus);
+    return () => window.removeEventListener("amendments-alerts-navigate",focus);
+  }, []);
+  useEffect(()=>{
+    const focus=()=>{
+      if(!window.location.hash.startsWith("#amendments-limit"))return;
+      setOpenSection("limits");
+      requestAnimationFrame(()=>document.getElementById(window.location.hash.slice(1))?.scrollIntoView({block:"start"}));
+    };
+    window.addEventListener("hashchange",focus);
+    return()=>window.removeEventListener("hashchange",focus);
+  },[]);
   const listingReady =
     type === "RP6" ? ready : type === "all" ? ready || !!collective : !!collective;
   const metrics = useMemo(() => summarizeAmendments(snapshot?.rows || []), [snapshot]);
+  const executionStages = useMemo(() => amendmentExecutionStages(snapshot?.rows || []), [snapshot]);
+  const amendmentContexts = useMemo(() => new Map(amendmentCoverageMatrix(snapshot?.rows || []).map(item => [item.amendment, item])), [snapshot]);
+  const territoryRanking = useMemo(() => amendmentTerritoryRanking(snapshot?.rows || []), [snapshot]);
+  const pressureRanking = useMemo(() => rankIndicationPressure(snapshot?.rows || []), [snapshot]);
+  const pressureMaximum = Math.max(...pressureRanking.items.flatMap(item=>[item.aboveBudget??0,item.notCommitted??0]),1);
+  const stageEntries = [
+    {key:"paid",label:"Com algum pagamento",color:"var(--success)",count:executionStages.counts.paid},
+    {key:"committed",label:"Empenhada, sem pagamento",color:"var(--violet)",count:executionStages.counts.committed},
+    {key:"budget",label:"Dotada, sem empenho",color:"var(--warning)",count:executionStages.counts.budget},
+    {key:"zero",label:"Sem valor positivo nas etapas",color:"var(--primary-strong)",count:executionStages.counts.zero},
+    {key:"unavailable",label:"Sem confirmação para classificar",color:"var(--line)",count:executionStages.counts.unavailable},
+  ];
+  let stagePosition=0;
+  const stageGradient=executionStages.total?`conic-gradient(${stageEntries.map(entry=>{
+    const start=stagePosition;
+    stagePosition+=entry.count/executionStages.total*100;
+    return `${entry.color} ${start}% ${stagePosition}%`;
+  }).join(", ")})`:"var(--line)";
   const metric = (key: string) => metrics.find((item) => item.key === key)!;
   const visible = useMemo(() => {
     const search = query.trim().toLocaleLowerCase("pt-BR");
@@ -263,22 +408,12 @@ export function AmendmentsDashboard({
   }, [snapshot, query, onlyPaid, type, collective, year]);
   const totalPages = Math.max(1, Math.ceil(visible.length / 20)),
     current = Math.min(page, totalPages);
+  useEffect(() => {
+    if (!listingReady || !/^\d{12}$/.test(query)) return;
+    const frame = requestAnimationFrame(() => document.getElementById(`amendment-${query}`)?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [listingReady, query, visible]);
   const maximum = Math.max(1, ...metrics.map((item) => item.amount ?? 0));
-  const pending = snapshot?.rows.filter(
-    (row) =>
-      row.financial?.metrics.withoutCommitment.coverage === "confirmed" &&
-      (row.financial.metrics.withoutCommitment.amount ?? 0) > 0,
-  ).length;
-  const conflicts = snapshot?.rows.filter(
-    (row) =>
-      row.conflicts?.length ||
-      Object.values(row.financial?.metrics || {}).some((item) => item.coverage === "conflict"),
-  ).length;
-  const partial = snapshot?.rows.filter(
-    (row) =>
-      !row.financial ||
-      Object.values(row.financial.metrics).some((item) => item.coverage !== "confirmed"),
-  ).length;
   const coverage = (key: string) =>
     ready ? `${metric(key).covered}/${metric(key).total} confirmadas` : "Cobertura indisponível";
   const sources = snapshot?.result.sources || [];
@@ -292,8 +427,25 @@ export function AmendmentsDashboard({
       ...sources.map((source) => source.source),
     ]),
   ];
+  const dashboardLimits: QueryLimit[] = ready ? [
+    ...(executionStages.classified<executionStages.total?[{key:"amendments-limit-execution-stages",title:"Classificação das etapas financeiras",detail:`${executionStages.classified}/${executionStages.total} emendas têm dotação, empenhado e pago confirmados. As demais permanecem sem classificação; a leitura do anel não comprova ausência de execução.`}]:[]),
+    ...(pressureRanking.aboveBudgetCovered<pressureRanking.total||pressureRanking.notCommittedCovered<pressureRanking.total?[{key:"amendments-limit-indication-pressure",title:"Comparações das indicações",detail:`Indicado acima da dotação: ${pressureRanking.aboveBudgetCovered}/${pressureRanking.total} emendas com cálculo confirmado. Indicado ainda não empenhado: ${pressureRanking.notCommittedCovered}/${pressureRanking.total}. Valores sem confirmação não entram no gráfico nem são tratados como zero.`}]:[]),
+    ...(territoryRanking.items.some(item=>(["budget","committed","paid"] as const).some(key=>item.metrics[key].confirmed<item.metrics[key].total))?[{key:"amendments-limit-territory-ranking",title:"Ranking territorial",detail:"O ranking soma somente valores confirmados das emendas com vínculo municipal publicado. Cobertura parcial pode alterar a ordenação; as posições não representam dotação, empenho ou pagamento atribuídos ao município, e não devem ser somadas entre municípios."}]:[]),
+  ]:[];
+  const queryLimits: QueryLimit[] = [...dashboardLimits,...visible.slice((current-1)*20,current*20).flatMap(row => {
+    const limits=amendmentLimits({...row,financial:row.financial ? {...row.financial,sourceCoverage:row.financial.sourceCoverage || snapshot?.result.sources || []} : undefined});
+    if(snapshot?.result.stale)limits.push("Retrato anterior preservado enquanto a atualização não é concluída.");
+    return limits.length ? [{key:amendmentLimitId(row.amendment),title:`Emenda ${row.amendment}`,detail:limits.join(' ')}] : [];
+  })];
   return (
-    <div className="amendments-prototype" data-loaded={ready} aria-busy={loading || collectiveBusy}>
+    <div
+      className="amendments-prototype"
+      data-loaded={ready}
+      aria-busy={loading || collectiveBusy || sourcesRefreshing}
+      onClickCapture={event=>{
+        if((event.target as HTMLElement).closest('a[href^="#amendments-query-limits"],a[href^="#amendments-limit"]'))setOpenSection("limits");
+      }}
+    >
       <header className="topbar">
         <div className="topbar-copy">
           <p>Dashboard estratégico</p>
@@ -337,28 +489,38 @@ export function AmendmentsDashboard({
             className="ghost-button"
             type="button"
             onClick={() => {
+              setOpenSection("consultation");
               setFiltersOpen(true);
-              filters.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+              requestAnimationFrame(() => filters.current?.scrollIntoView({behavior:"smooth",block:"center"}));
             }}
           >
             Filtros avançados
           </button>
+          <button
+            className="ghost-button source-refresh-button"
+            type="button"
+            disabled={!year || sourcesRefreshing}
+            onClick={() => void refreshAllSources()}
+          >
+            {sourcesRefreshing ? "Atualizando fontes…" : "Atualizar todas as fontes"}
+          </button>
+          {sourceRefreshMessage && (
+            <span className="source-refresh-status" role="status">
+              {sourceRefreshMessage}
+            </span>
+          )}
+          {sourceRefreshError && (
+            <span className="source-refresh-status error-state" role="alert">
+              {sourceRefreshError}
+            </span>
+          )}
         </div>
       </header>
-      <AmendmentsSiopSettings
-        key={tenantId}
-        tenantId={tenantId}
-        cacheUserId={cacheUserId}
-        year={year}
-        onSettings={setSourceSettings}
-        onChanged={() => {
-          if (year) {
-            clearAmendmentsCache("snapshot", [cacheOwner, tenantId, year]);
-            clearAmendmentsCache("collective", [cacheOwner, tenantId, year]);
-          }
-          setRevision((value) => value + 1);
-        }}
-      />
+      <nav className="amendments-section-map" aria-label="Mapa de navegação da página">
+        <details ref={sectionNav}><summary><span className="section-map-symbol" aria-hidden="true">⌖</span><span className="section-map-label"><strong>Mapa da página</strong><small>{dashboardSections.find(item=>item.key===openSection)?.title||"Seções"}</small></span><span className="section-map-chevron" aria-hidden="true">⌄</span></summary>
+          <div>{dashboardSections.map(item=><button type="button" key={item.key} aria-current={openSection===item.key?"location":undefined} onClick={()=>openDashboardSection(item.key)}>{item.title}</button>)}</div>
+        </details>
+      </nav>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <p className="eyebrow">Neural intelligence layer</p>
@@ -381,13 +543,15 @@ export function AmendmentsDashboard({
                 ? `Coleta: ${snapshot?.result.generatedAt ? new Date(snapshot.result.generatedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Não informada"}`
                 : "Atualização não informada"}
             </span>
-            <span className="chip warning">
-              {ready
-                ? snapshot?.result.partial || snapshot?.result.stale
-                  ? "Cobertura parcial ou desatualizada"
-                  : "Cobertura por indicador"
-                : "Aguardando fontes"}
-            </span>
+            {ready && (snapshot?.result.partial || snapshot?.result.stale) ? (
+              <a className="chip warning query-limit-link" href={amendmentsQueryLimitsHref}>
+                Cobertura parcial ou desatualizada
+              </a>
+            ) : (
+              <span className="chip warning">
+                {ready ? "Cobertura por indicador" : "Aguardando fontes"}
+              </span>
+            )}
           </div>
         </div>
         <NeuralMap />
@@ -396,6 +560,7 @@ export function AmendmentsDashboard({
         {context?.name || defaultName} · {year || "…"} · Todas as emendas individuais armazenadas do
         tenant. Valores coletivos não integram este escopo.
       </p>
+      <DashboardDisclosure section="panorama" title="Panorama" subtitle="Indicadores e fluxo financeiro do exercício" open={openSection==="panorama"} onToggle={()=>setOpenSection(current=>current==="panorama"?null:"panorama")}>
       {error && (
         <p role="alert" className="reference-note error-state">
           {error}
@@ -430,6 +595,10 @@ export function AmendmentsDashboard({
             <div className="kpi-foot">
               {loading ? (
                 <Skeleton className="line foot-line" />
+              ) : ready && item.covered < item.total ? (
+                <a className="query-limit-link" href={amendmentsQueryLimitsHref}>
+                  {coverage(item.key)}
+                </a>
               ) : (
                 <span>{coverage(item.key)}</span>
               )}
@@ -440,6 +609,11 @@ export function AmendmentsDashboard({
                 title="Série histórica indisponível"
               />
             </div>
+            <details className="kpi-explanation">
+              <summary>Entenda o indicador</summary>
+              <p><b>Para que serve:</b> {dashboardIndicatorHelp[item.key].purpose}</p>
+              <p><b>Cálculo:</b> {dashboardIndicatorHelp[item.key].calculation} Somente emendas com valor confirmado entram no total; a cobertura aparece acima.</p>
+            </details>
           </article>
         ))}
       </section>
@@ -501,6 +675,10 @@ export function AmendmentsDashboard({
                   <small>
                     {loading ? (
                       <Skeleton className="line funnel-foot-line" />
+                    ) : ready && item.covered < item.total ? (
+                      <a className="query-limit-link" href={amendmentsQueryLimitsHref}>
+                        {known ? `${item.covered}/${item.total} confirmadas` : "Não informado"}
+                      </a>
                     ) : known ? (
                       `${item.covered}/${item.total} confirmadas`
                     ) : (
@@ -512,51 +690,108 @@ export function AmendmentsDashboard({
             })}
           </div>
         </article>
-        <article className="card panel">
+      </section>
+      </DashboardDisclosure>
+      <DashboardDisclosure section="analyses" title="Análises" subtitle="Situações, comparações, cobertura e território" open={openSection==="analyses"} onToggle={()=>setOpenSection(current=>current==="analyses"?null:"analyses")}>
+      <section className="insight-grid" aria-label="Gráficos de análise das emendas">
+        <article className="card panel execution-stages" aria-labelledby="execution-stages-title">
           <header className="panel-head">
             <div>
-              <h2>Saúde das fontes</h2>
-              <p>Cobertura e atualização do retrato</p>
+              <p className="eyebrow">Retrato das emendas</p>
+              <h2 id="execution-stages-title">Etapa financeira por emenda</h2>
+              <p>Uma categoria por emenda · dotação, empenho e pago confirmados</p>
+            </div>
+            {ready&&executionStages.classified<executionStages.total?(
+              <a className="coverage query-limit-link" href={amendmentsQueryLimitsHref}>{executionStages.classified}/{executionStages.total} classificadas</a>
+            ):<span className="coverage">{ready?`${executionStages.classified}/${executionStages.total} classificadas`:"Cobertura indisponível"}</span>}
+          </header>
+          {loading?(
+            <div className="chart-loading" role="status"><span className="sr-only">Carregando etapas financeiras…</span><Skeleton className="ring" /><div><Skeleton className="line" /><Skeleton className="line" /><Skeleton className="line" /></div></div>
+          ):!ready||!executionStages.total?(
+            <p className="chart-empty">Distribuição indisponível neste retrato.</p>
+          ):(
+            <div className="execution-stages-body">
+              <div className="execution-ring" style={{background:stageGradient}} role="img" aria-label={stageEntries.map(entry=>`${entry.label}: ${entry.count}`).join("; ")}>
+                <div><strong>{executionStages.classified}</strong><span>de {executionStages.total}<br />classificadas</span></div>
+              </div>
+              <ul className="execution-legend">{stageEntries.map(entry=>(
+                <li key={entry.key}><span className="stage-dot" style={{background:entry.color}} aria-hidden="true" /><span>{entry.label}</span><strong>{entry.count}</strong></li>
+              ))}</ul>
+            </div>
+          )}
+          <p className="chart-method">Cada emenda entra na etapa mais avançada com valor positivo. A classificação exige as três métricas confirmadas; pago inclui restos pagos.</p>
+        </article>
+        <article className="card panel indication-pressure" aria-labelledby="indication-pressure-title">
+          <header className="panel-head">
+            <div>
+              <p className="eyebrow">Leitura por emenda</p>
+              <h2 id="indication-pressure-title">Indicações que pedem atenção</h2>
+              <p>Comparações independentes · valores não devem ser somados</p>
             </div>
           </header>
-          <div className="source-list">
-            {sourceIds.map((id) => {
-              const source = sources.find((item) => item.source === id);
-              const activation =
-                id === "siop" ? siopActivationLabel(sourceSettings, source?.status) : null;
-              return (
-                <div
-                  className="source-row"
-                  key={id}
-                  title={
-                    source
-                      ? `Último retrato: ${source.message} · Posição: ${stamp(source.sourcePublishedAt)} · Último sucesso: ${stamp(source.successAt)}`
-                      : "Fonte não informada no retrato"
-                  }
-                >
-                  <span className="source-name">{reportSources[id] || id}</span>
-                  {loading ? (
-                    <Skeleton className="line source-state-line" />
-                  ) : (
-                    <span
-                      className={`source-state${source?.status !== "ok" || activation ? " partial" : ""}`}
-                    >
-                      {activation ||
-                        (source ? sourceState[source.status] || "Não informado" : "Não informado")}
-                    </span>
-                  )}
-                  <div
-                    className={
-                      loading ? "loading-skeleton source-track-skeleton" : "track unavailable"
-                    }
-                    title="Percentual de cobertura da fonte não publicado"
-                  />
-                </div>
-              );
-            })}
+          <div className="pressure-coverage">
+            {[
+              {label:"Acima da dotação",count:pressureRanking.aboveBudgetCovered},
+              {label:"Ainda não empenhado",count:pressureRanking.notCommittedCovered},
+            ].map(item=>ready&&item.count<pressureRanking.total?(
+              <a key={item.label} className="query-limit-link" href={amendmentsQueryLimitsHref}>{item.label}: {item.count}/{pressureRanking.total}</a>
+            ):<span key={item.label}>{item.label}: {ready?`${item.count}/${pressureRanking.total}`:"—"}</span>)}
           </div>
+          {loading?(
+            <div className="pressure-loading" role="status"><span className="sr-only">Carregando comparações de indicações…</span>{Array.from({length:3},(_,index)=><Skeleton key={index} className="line" />)}</div>
+          ):!ready||(!pressureRanking.aboveBudgetCovered&&!pressureRanking.notCommittedCovered)?(
+            <p className="chart-empty">Comparações indisponíveis neste retrato.</p>
+          ):!pressureRanking.items.length?(
+            <p className="chart-empty">Nenhum valor positivo entre as comparações confirmadas.</p>
+          ):(
+            <ol className="pressure-list">{pressureRanking.items.map(item=><li key={item.amendment}>
+                <AmendmentNumberLink context={amendmentContexts.get(item.amendment)!} prefix="Emenda " onClick={()=>{setOpenSection("consultation");setType("RP6");setOnlyPaid(false);setQuery(item.amendment);setPage(1);}} />
+                {[
+                  {key:"aboveBudget",label:"Acima da dotação",value:item.aboveBudget,tone:"danger"},
+                  {key:"notCommitted",label:"Ainda não empenhado",value:item.notCommitted,tone:"violet"},
+                ].map(line=><div className={`pressure-line ${line.tone}`} key={line.key}>
+                  <span>{line.label}</span><strong>{line.value===null?"Não informado":reportMoney(line.value)}</strong>
+                  <div className="pressure-track" aria-hidden="true"><span style={{width:`${line.value===null?0:line.value/pressureMaximum*100}%`}} /></div>
+                </div>)}
+              </li>)}</ol>
+          )}
+          {ready&&pressureRanking.positiveCount>pressureRanking.items.length&&<p className="chart-method">Mais {pressureRanking.positiveCount-pressureRanking.items.length} emendas com comparação positiva confirmada.</p>}
         </article>
       </section>
+      <AmendmentsInsightCharts
+        rows={snapshot?.rows || []}
+        sources={snapshot?.result.sources || []}
+        loading={loading}
+        onSelectAmendment={(amendment) => {
+          setType("RP6");
+          setOnlyPaid(false);
+          setOpenSection("consultation");setQuery(amendment);
+          setPage(1);
+        }}
+      />
+      </DashboardDisclosure>
+      <DashboardDisclosure section="alerts" title="Alertas" subtitle="Movimentações e programas monitorados" open={openSection==="alerts"} onToggle={()=>setOpenSection(current=>current==="alerts"?null:"alerts")}>
+      <section className="card panel amendments-alerts-panel" id="amendments-alerts" aria-labelledby="amendments-alerts-title">
+        <header className="panel-head">
+          <div><p className="eyebrow">Monitoramento</p><h2 id="amendments-alerts-title">Alertas</h2><p>Movimentações publicadas e alterações de programas do tenant.</p></div>
+          <div className="amendments-alerts-actions"><button type="button" className="ghost-button" disabled={markingAllAlerts} onClick={()=>void markAllAlertsRead()}>{markingAllAlerts?"Marcando todos…":"Marcar todas como lidas"}</button><div className="amendments-alerts-tabs" role="tablist" aria-label="Tipo de alerta">
+            <button type="button" role="tab" aria-selected={alertsTab==="amendments"} aria-controls="amendments-alerts-content" onClick={()=>{setAlertsTab("amendments");window.location.hash="amendments-alerts-amendments";}}>Emendas</button>
+            <button type="button" role="tab" aria-selected={alertsTab==="programs"} aria-controls="amendments-alerts-content" onClick={()=>{setAlertsTab("programs");window.location.hash="amendments-alerts-programs";}}>Programas</button>
+          </div>
+          </div>
+        </header>
+        {markAllMessage&&<p className="amendments-alerts-feedback" role="status">{markAllMessage}</p>}
+        <div id="amendments-alerts-content" role="tabpanel">
+          <AmendmentsAlertsPage key={`${alertsTab}:${alertsRevision}`} tenantId={tenantId} kind={alertsTab} embedded programView={alertsTab==="programs"?"alerts":"all"} cacheUserId={cacheOwner} amendmentContexts={amendmentContexts} onSelectAmendment={(amendment,rp)=>{
+            const targetYear=Number(amendment.slice(0,4));
+            if(context?.years.includes(targetYear))setYear(targetYear);
+            setType(/^(RP7|RP8|RP9)$/.test(rp||"")?rp!:"RP6");
+            setOpenSection("consultation");setOnlyPaid(false);setQuery(amendment);setPage(1);
+          }}/>
+        </div>
+      </section>
+      </DashboardDisclosure>
+      <DashboardDisclosure section="consultation" title="Consulta de emendas" subtitle="Mapa, filtros e registros por emenda" open={openSection==="consultation"} onToggle={()=>setOpenSection(current=>current==="consultation"?null:"consultation")}>
       <section className="card consultation" aria-labelledby="consultation-title">
         <header className="consultation-head">
           <div>
@@ -640,6 +875,7 @@ export function AmendmentsDashboard({
                 if (year) {
                   clearAmendmentsCache("snapshot", [cacheOwner, tenantId, year]);
                   clearAmendmentsCache("collective", [cacheOwner, tenantId, year]);
+                  clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,year]);
                 }
                 setRevision((value) => value + 1);
               }}
@@ -648,7 +884,7 @@ export function AmendmentsDashboard({
             </button>
           </div>
         </details>
-        <AmendmentsMap rows={visible} loading={loading || collectiveBusy} />
+        <AmendmentsMap rows={visible} loading={loading || collectiveBusy} onSelectAmendment={(amendment)=>{setType("RP6");setOnlyPaid(false);setQuery(amendment);setPage(1);}} />
         {(loading || collectiveBusy) && (
           <p className="sr-only" role="status">
             {collectiveBusy
@@ -666,7 +902,14 @@ export function AmendmentsDashboard({
           <p className="reference-note">
             Vínculos coletivos sem atribuição pessoal. Valores institucionais e observações por
             fonte ficam na expansão; não integram os indicadores RP6.
-            {collective?.partial ? " Consulta coletiva parcial." : ""}
+            {collective?.partial && (
+              <>
+                {" "}
+                <a className="query-limit-link" href={amendmentsQueryLimitsHref}>
+                  Consulta coletiva parcial.
+                </a>
+              </>
+            )}
           </p>
         )}
         {collectiveError && type !== "RP6" && (
@@ -677,11 +920,11 @@ export function AmendmentsDashboard({
         {listingReady &&
           visible
             .slice((current - 1) * 20, current * 20)
-            .map((row, index) => (
+            .map((row) => (
               <AmendmentResultCard
                 key={`${proposalScope}:${row.amendment}`}
                 row={row}
-                initiallyExpanded={index === 0}
+                initiallyExpanded={false}
                 tenantId={row.essential.rp === "RP6" ? tenantId : undefined}
                 proposalCache={proposalCache}
               />
@@ -716,72 +959,87 @@ export function AmendmentsDashboard({
             </button>
           </nav>
         )}
-        <p className="reference-note">
-          Totais independem dos filtros e da página. Cobertura parcial soma somente valores
-          confirmados; ausência não é zero. Registros entre fontes e etapas não são somados.
-          Pagamento publicado não confirma crédito em conta.
-        </p>
       </section>
-      <section className="bottom-grid">
-        <article className="card panel">
-          <header className="panel-head">
-            <div>
-              <h2>Radar de atenção</h2>
-              <p>Situações do retrato, sem presumir irregularidade</p>
-            </div>
-          </header>
-          <div className="attention-list">
-            {[
-              [
-                "warning",
-                "!",
-                "Dotação confirmada sem empenho",
-                "Emendas com saldo confirmado ainda sem compromisso",
-                metric("withoutCommitment").covered ? pending : "—",
-              ],
-              [
-                "danger",
-                "×",
-                "Conflitos entre registros",
-                "Emendas com divergências publicadas",
-                conflicts,
-              ],
-              [
-                "violet",
-                "◌",
-                "Cobertura financeira incompleta",
-                "Emendas com indicadores sem confirmação completa",
-                partial,
-              ],
-            ].map(([color, icon, title, description, count]) => (
-              <div className="attention-item" key={String(title)} style={tone(String(color))}>
-                <span className="attention-icon" aria-hidden="true">
-                  {icon}
-                </span>
-                <div>
-                  <strong>{title}</strong>
-                  <small>{description}</small>
-                </div>
-                <span className="attention-count">{ready ? count : "—"}</span>
-              </div>
-            ))}
+      </DashboardDisclosure>
+      <DashboardDisclosure section="programs" title="Consulta de programas" subtitle="Programas disponíveis e seus prazos" open={openSection==="programs"} onToggle={()=>setOpenSection(current=>current==="programs"?null:"programs")}>
+        <section className="card panel amendments-programs-panel" aria-label="Programas disponíveis">
+          {openSection==="programs"&&<AmendmentsAlertsPage tenantId={tenantId} kind="programs" programView="programs" embedded cacheUserId={cacheOwner}/>}
+        </section>
+      </DashboardDisclosure>
+      <DashboardDisclosure section="limits" title="Limites da consulta" subtitle="Cobertura parcial e regras de interpretação" open={openSection==="limits"} onToggle={()=>setOpenSection(current=>current==="limits"?null:"limits")}>
+      <section
+        className="query-limits"
+        id={amendmentsQueryLimitsId}
+        tabIndex={-1}
+        aria-labelledby="amendments-query-limits-title"
+      >
+        <header className="panel-head">
+          <div>
+            <p className="eyebrow">Cobertura e interpretação</p>
+            <h2 id="amendments-query-limits-title">Limites da consulta</h2>
+            <p>Restrições ativas do retrato e regras para leitura dos valores.</p>
           </div>
-        </article>
-        <article className="card panel orbital" aria-label="Emendas no exercício">
-          <div className="orbit" aria-hidden="true" />
-          <div className="orbit two" aria-hidden="true" />
-          <div className="orbital-core">
-            <div>
-              <strong>{ready ? snapshot.rows.length : "—"}</strong>
-              <small>
-                EMENDAS
-                <br />
-                CONECTADAS
-              </small>
-            </div>
+          <span className="coverage">
+            {loading
+              ? "Verificando"
+              : `${queryLimits.length} ${queryLimits.length === 1 ? "limite ativo" : "limites ativos"}`}
+          </span>
+        </header>
+        {loading ? (
+          <div className="query-limits-skeleton" aria-hidden="true">
+            <Skeleton className="line" />
+            <Skeleton className="line" />
           </div>
-        </article>
+        ) : queryLimits.length ? (
+          <ul className="query-limit-list">
+            {queryLimits.map((limit) => {
+              const context = amendmentContexts.get(limit.title.replace(/^Emenda /, ""));
+              return <li key={limit.key} id={limit.key} tabIndex={-1}>
+                <strong>{context && amendmentLimitId(context.amendment) === limit.key
+                  ? <AmendmentNumberLink context={context} prefix="Emenda " onClick={()=>{setOpenSection("consultation");setType("RP6");setOnlyPaid(false);setQuery(context.amendment);setPage(1);}} />
+                  : limit.title}</strong>
+                <span>{limit.detail}</span>
+              </li>;
+            })}
+          </ul>
+        ) : (
+          <p className="query-limits-clear">
+            Nenhum limite adicional foi informado pelas fontes neste retrato.
+          </p>
+        )}
       </section>
+      </DashboardDisclosure>
+      <DashboardDisclosure section="sources" title="Saúde das fontes" subtitle="Cobertura e atualização publicadas por fonte" open={openSection==="sources"} onToggle={()=>setOpenSection(current=>current==="sources"?null:"sources")}>
+      <section className="card panel source-health-disclosure">
+        <div className="source-list">
+          {sourceIds.map((id) => {
+            const source = sources.find((item) => item.source === id);
+            const activation = id === "siop" ? siopActivationLabel(sourceSettings, source?.status) : null;
+            const fnasPending=source&&year?fnasAwaitingCollection(id,source.status,year):false;
+            const stateLabel=fnasPending?"Sem coleta neste retrato":source?sourceState[source.status]||"Não informado":"Não informado";
+            return <div className="source-row" key={id} title={source?`Último retrato: ${fnasPending?fnasAwaitingCollectionMessage:source.message} · Posição: ${stamp(source.sourcePublishedAt)} · Último sucesso: ${stamp(source.successAt)}`:"Fonte não informada no retrato"}>
+              <span className="source-name">{reportSources[id] || id}</span>
+              {loading?<Skeleton className="line source-state-line"/>:source?.status!=="ok"||activation?<a className="source-state partial query-limit-link" href={amendmentsQueryLimitsHref}>{activation||stateLabel}</a>:<span className="source-state">{stateLabel}</span>}
+              <div className={loading?"loading-skeleton source-track-skeleton":"track unavailable"} title="Percentual de cobertura da fonte não publicado"/>
+            </div>;
+          })}
+        </div>
+      </section>
+      </DashboardDisclosure>
+      <AmendmentsSiopSettings
+        key={tenantId}
+        tenantId={tenantId}
+        cacheUserId={cacheUserId}
+        onSettings={setSourceSettings}
+        onChanged={() => {
+          if (year) {
+            clearAmendmentsCache("snapshot", [cacheOwner, tenantId, year]);
+            clearAmendmentsCache("collective", [cacheOwner, tenantId, year]);
+            clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,year]);
+          }
+          setRevision((value) => value + 1);
+        }}
+      />
     </div>
   );
 }

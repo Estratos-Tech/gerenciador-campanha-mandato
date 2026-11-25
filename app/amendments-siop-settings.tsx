@@ -13,7 +13,7 @@ export function siopActivationLabel(settings: Settings | null | undefined, statu
   if (settings === undefined) return status === "not_configured" ? "Retrato: não ativado" : null;
   if (!settings || settings.sourceMode !== "enriched") return "Complemento desativado";
   if (!settings.siopLoginStored && !settings.siopTokenStored) return "Acesso não cadastrado";
-  if (!status || status === "not_configured") return "Acesso salvo · atualizar fontes";
+  if (!status || status === "not_configured") return "Acesso salvo · use Atualizar todas as fontes";
   return null;
 }
 
@@ -21,13 +21,11 @@ export function siopActivationLabel(settings: Settings | null | undefined, statu
 export function AmendmentsSiopSettings({
   tenantId,
   cacheUserId,
-  year,
   onChanged,
   onSettings,
 }: {
   tenantId: string;
   cacheUserId?: string;
-  year: number | null;
   onChanged: () => void;
   onSettings?: (settings: Settings | null | undefined) => void;
 }) {
@@ -44,7 +42,7 @@ export function AmendmentsSiopSettings({
   const [cpf, setCpf] = useState(""),
     [password, setPassword] = useState(""),
     [token, setToken] = useState("");
-  const [busy, setBusy] = useState<"save" | "sync" | "">(""),
+  const [busy, setBusy] = useState<"save" | "">(""),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   const clear = () => {
@@ -126,39 +124,12 @@ export function AmendmentsSiopSettings({
       setMessage(
         mode === "public"
           ? "Configuração salva. A coleta permanece pública."
-          : "Configuração salva. Atualize as fontes para consultar o SIOP.",
+          : "Configuração salva. Use Atualizar todas as fontes no cabeçalho para consultar o SIOP.",
       );
       onChanged();
     } catch {
       setError(
         "Não foi possível salvar. Confira os dados e recarregue a configuração antes de tentar novamente.",
-      );
-    } finally {
-      setBusy("");
-    }
-  }
-  const unsaved =
-    mode !== (settings?.sourceMode || "public") ||
-    !!cpf ||
-    !!password ||
-    !!token ||
-    (mode === "enriched" &&
-      (method === "token" ? !!settings?.siopLoginStored : !settings?.siopLoginStored));
-  async function sync() {
-    if (!year || busy || unsaved) return;
-    setBusy("sync");
-    setError("");
-    setMessage("");
-    try {
-      const { data } = await requestAmendments<State>(tenantId, "sync", { year });
-      writeAmendmentsCache("state", [cacheOwner, tenantId], data);
-      setSettings(data.settings);
-      onSettings?.(data.settings);
-      setMessage("Consulta concluída. Confira a cobertura e a posição publicadas pelas fontes.");
-      onChanged();
-    } catch {
-      setError(
-        "Não foi possível atualizar todas as fontes. O último retrato permanece disponível.",
       );
     } finally {
       setBusy("");
@@ -301,14 +272,6 @@ export function AmendmentsSiopSettings({
               <div className="filters">
                 <button type="submit" className="ghost-button">
                   {busy === "save" ? "Salvando…" : "Salvar configuração SIOP"}
-                </button>
-                <button
-                  type="button"
-                  className="ghost-button"
-                  disabled={!year || unsaved}
-                  onClick={() => void sync()}
-                >
-                  {busy === "sync" ? "Atualizando fontes…" : "Atualizar fontes"}
                 </button>
               </div>
             </fieldset>

@@ -12,6 +12,7 @@ after(() => server.close());
 const {
   cachedAmendmentsRead,
   clearAmendmentsCache,
+  clearAmendmentsCachePrefix,
   peekAmendmentsCache,
   sharedAmendmentsMap,
   writeAmendmentsCache,
@@ -37,6 +38,32 @@ test("cache pode ser atualizado e invalidado explicitamente", async () => {
   assert.deepEqual(peekAmendmentsCache("state-test", ["tenant-a"]), { version: "2" });
   clearAmendmentsCache("state-test", ["tenant-a"]);
   assert.equal(peekAmendmentsCache("state-test", ["tenant-a"]), undefined);
+});
+
+test("marcação global invalida todas as páginas de alerta somente no usuário e tenant alvo", () => {
+  writeAmendmentsCache("notification-page",["user-a","tenant-a","amendments",""],{items:[1]});
+  writeAmendmentsCache("notification-page",["user-a","tenant-a","programs","cursor"],{items:[2]});
+  writeAmendmentsCache("notification-page",["user-b","tenant-a","amendments",""],{items:[3]});
+  clearAmendmentsCachePrefix("notification-page",["user-a","tenant-a"]);
+  assert.equal(peekAmendmentsCache("notification-page",["user-a","tenant-a","amendments",""]),undefined);
+  assert.equal(peekAmendmentsCache("notification-page",["user-a","tenant-a","programs","cursor"]),undefined);
+  assert.deepEqual(peekAmendmentsCache("notification-page",["user-b","tenant-a","amendments",""]),{items:[3]});
+});
+
+test("invalidação do perfil remove também a cópia da sessão após recarga", async () => {
+  const values=new Map();
+  globalThis.window={sessionStorage:{
+    getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),
+    removeItem:key=>values.delete(key),key:index=>[...values.keys()][index]??null,
+    get length(){return values.size;},
+  }};
+  try{
+    writeAmendmentsCache("beneficiary-profile",["u","tenant",2026,"04092680000171"],{cnpj:"04092680000171"});
+    assert.equal(values.size,1);
+    const reloaded=await server.ssrLoadModule("/app/amendments-dashboard-cache.ts?profile-reload=1");
+    reloaded.clearAmendmentsCachePrefix("beneficiary-profile",["u","tenant",2026]);
+    assert.equal(values.size,0);
+  }finally{delete globalThis.window;}
 });
 
 test("mapa de detalhes é compartilhado somente dentro do mesmo escopo", () => {

@@ -8,6 +8,7 @@ const sessionNamespaces = new Set([
   "state",
   "collective",
   "proposal-detail",
+  "beneficiary-profile",
 ]);
 
 const cacheKey = (namespace: string, scope: readonly unknown[]) =>
@@ -146,6 +147,27 @@ export function clearAmendmentsCache(namespace: string, scope: readonly unknown[
   const key = cacheKey(namespace, scope);
   reads.delete(key);
   removeSessionEntry(namespace, key);
+}
+
+export function clearAmendmentsCachePrefix(namespace: string, scopePrefix: readonly unknown[]) {
+  const matches=(key:string)=>{
+    try{const parts=JSON.parse(key) as unknown[];
+      return parts[0]===namespace&&scopePrefix.every((part,index)=>Object.is(parts[index+1],part));
+    }catch{return false;}
+  };
+  for (const key of reads.keys()) {
+    if (matches(key)) {
+      reads.delete(key);
+      removeSessionEntry(namespace, key);
+    }
+  }
+  const storage=sessionStorageFor(namespace);
+  if(storage)try{
+    for(let index=storage.length-1;index>=0;index--){
+      const fullKey=storage.key(index);
+      if(fullKey?.startsWith(sessionPrefix)&&matches(fullKey.slice(sessionPrefix.length)))storage.removeItem(fullKey);
+    }
+  }catch{/* The in-memory cache has already been cleared. */}
 }
 
 export function sharedAmendmentsMap<K, V>(namespace: string, scope: readonly unknown[]) {

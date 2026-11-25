@@ -24,7 +24,6 @@ const unified = (amendment, rows) => ({
     ...row,
   })),
 });
-
 test("mapa usa somente município e UF explicitamente publicados e deduplica a emenda", () => {
   const model = buildAmendmentMap([
     unified("202600010001", [
@@ -69,6 +68,16 @@ test("mapa rejeita UF inválida e não transforma ausência em localização", (
   assert.deepEqual(model.states, []);
   assert.equal(stateByIbgeCode["11"], "RO");
   assert.equal(stateByIbgeCode["53"], "DF");
+});
+
+test("grafias equivalentes do mesmo município não duplicam a localidade", () => {
+  const model = buildAmendmentMap([
+    unified("202600010001", [{ municipality: "Alta Floresta D’Oeste", uf: "RO" }]),
+    unified("202600010002", [{ municipality: "ALTA FLORESTA D'OESTE", uf: "RO" }]),
+    unified("202600010003", [{ municipality: "ALTA FLORESTA DOESTE", uf: "RO" }]),
+  ]);
+  assert.equal(model.states[0].municipalities.length, 1);
+  assert.equal(model.states[0].municipalities[0].amendments.length, 3);
 });
 
 test("totais municipais deduplicam emendas e somam somente indicadores confirmados", () => {

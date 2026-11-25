@@ -4,26 +4,39 @@ import {requestAmendments} from './amendments-client';
 import {Button} from '@/components/ui/button';
 import {TransferProgramsView,type TransferProgram,type ProgramNotification} from './transfer-programs-view';
 import {formatAmendmentMoneyText} from '@/lib/format-amendment-money';
+import {Link} from 'react-router-dom';
+import {amendmentAlertPresentation} from './amendment-alert-model';
+import {reportSources} from './amendment-report-projection';
+import {cachedAmendmentsRead,clearAmendmentsCache,peekAmendmentsCache,writeAmendmentsCache} from './amendments-dashboard-cache';
+import {AmendmentNumberLink,type AmendmentNumberContext} from './amendment-number-link';
+import './amendments-dashboard.css';
 
 type ProgramsState={programsUf:string;programs:TransferProgram[];programNotifications:ProgramNotification[]};
-type Alert={id:string;title:string;read:boolean;createdAt:string;row?:{amendment:string;source:string;detail:string};program?:TransferProgram;note?:string};
+type Alert={id:string;title:string;read:boolean;createdAt:string;row?:{amendment:string;source:string;detail:string;status?:string;date?:string;proposalNumber?:string;operationKind?:string;objectStage?:string;instrumentId?:string;documentCode?:string;payment?:boolean;rp?:string};program?:TransferProgram;note?:string};
 type AlertPage={items:Alert[];hasMore:boolean;nextCursor:string|null};
 
-export function AmendmentsAlertsPage({tenantId,kind,embedded=false}:{tenantId:string;kind:'programs'|'amendments';embedded?:boolean}) {
+export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='preview',programView='all',amendmentContexts,onSelectAmendment}:{tenantId:string;kind:'programs'|'amendments';embedded?:boolean;cacheUserId?:string;programView?:'all'|'alerts'|'programs';amendmentContexts?:ReadonlyMap<string,AmendmentNumberContext>;onSelectAmendment?:(amendment:string,rp?:string)=>void}) {
+  const cacheScope=[cacheUserId,tenantId] as const;
   const shared=useAmendmentNotifications(tenantId);
   const state=shared.data;
-  const [programs,setPrograms]=useState<ProgramsState|null>(null);
+  const [programs,setPrograms]=useState<ProgramsState|null>(()=>peekAmendmentsCache<ProgramsState>('program-alerts',[...cacheScope,'',''])||null);
+  const [period,setPeriod]=useState({start:'',end:''});
   const [error,setError]=useState('');
+  const [readingId,setReadingId]=useState('');
   const reading=shared.reading;
-  const [catalogLoading,setLoading]=useState(kind==='programs');
-  const loading=shared.loading||catalogLoading;
+  const [catalogLoading,setLoading]=useState(kind==='programs'&&!programs);
   const catalogRequest=useRef(0);
   const pageRequest=useRef(0);
   const [cursors,setCursors]=useState<(string|undefined)[]>([undefined]);
   const cursor=cursors[cursors.length-1];
-  const [pageResult,setPageResult]=useState<{cursor:string|undefined;page:AlertPage}|null>(null);
-  const [pageLoading,setPageLoading]=useState(true);
+  const [pageResult,setPageResult]=useState<{cursor:string|undefined;page:AlertPage}|null>(()=>{
+    const cached=peekAmendmentsCache<AlertPage>('notification-page',[...cacheScope,kind,'']);
+    return cached?{cursor:undefined,page:cached}:null;
+  });
+  const [pageLoading,setPageLoading]=useState(programView!=='programs'&&!pageResult);
+  const [refreshRevision,setRefreshRevision]=useState(0);
   const page=pageResult&&pageResult.cursor===cursor?pageResult.page:null;
+  const loading=catalogLoading||(shared.loading&&!programs&&!page);
   const request=useCallback(async<T,>(action:string,extra:Record<string,unknown>={})=>(await requestAmendments<T>(tenantId,action,extra)).data,[tenantId]);
   useEffect(()=>{
     if(kind==='programs')void loadPrograms('','');
@@ -31,39 +44,61 @@ export function AmendmentsAlertsPage({tenantId,kind,embedded=false}:{tenantId:st
   },[request,kind]);
   useEffect(()=>{
     const version=++pageRequest.current;
-    if(shared.reading)return;
-    setPageLoading(true);
-    void request<AlertPage>('notificationPage',{kind,...(cursor?{after:cursor}:{})}).then(result=>{
+    if(programView==='programs'){setPageLoading(false);return;}
+    const scope=[...cacheScope,kind,cursor||''];
+    const immediate=peekAmendmentsCache<AlertPage>('notification-page',scope);
+    if(immediate)setPageResult({cursor,page:immediate});
+    setPageLoading(!immediate);
+    void cachedAmendmentsRead('notification-page',scope,()=>request<AlertPage>('notificationPage',{kind,...(cursor?{after:cursor}:{})})).then(result=>{
       if(version===pageRequest.current){setPageResult({cursor,page:result});setError('');}
     }).catch(reason=>{if(version===pageRequest.current)setError(reason instanceof Error?reason.message:'Não foi possível carregar esta página de alertas.');})
       .finally(()=>{if(version===pageRequest.current)setPageLoading(false);});
     return()=>{pageRequest.current++;};
-  },[request,kind,cursor,shared.data,shared.reading]);
+  },[request,kind,cursor,cacheUserId,refreshRevision,programView]);
   async function loadPrograms(start:string,end:string){
     const version=++catalogRequest.current;
-    setLoading(true);setError('');
-    try{const result=await request<ProgramsState>('programAlerts',{periodStart:start,periodEnd:end});if(version===catalogRequest.current)setPrograms(result);}
+    setPeriod({start,end});
+    const scope=[...cacheScope,start,end];
+    const immediate=peekAmendmentsCache<ProgramsState>('program-alerts',scope);
+    setPrograms(immediate||null);
+    setLoading(!immediate);setError('');
+    try{const result=await cachedAmendmentsRead('program-alerts',scope,()=>request<ProgramsState>('programAlerts',{periodStart:start,periodEnd:end}));if(version===catalogRequest.current)setPrograms(result);}
     catch(reason){if(version===catalogRequest.current)setError(reason instanceof Error?reason.message:'Consulta indisponível.');}
     finally{if(version===catalogRequest.current)setLoading(false);}
   }
   async function read(id:string) {
     setError('');
+    setReadingId(id);
+    pageRequest.current++;
     try {
       await shared.read(kind==='programs'?'readProgram':'read',id);
-      setPrograms(current=>current?{...current,programNotifications:current.programNotifications.map(n=>n.id===id?{...n,read:true}:n)}:current);
+      const updatedPage=page&&{...page,items:page.items.map(item=>item.id===id?{...item,read:true}:item)};
+      if(updatedPage){setPageResult({cursor,page:updatedPage});writeAmendmentsCache('notification-page',[...cacheScope,kind,cursor||''],updatedPage);}
+      if(programs){const updated={...programs,programNotifications:programs.programNotifications.map(n=>n.id===id?{...n,read:true}:n)};setPrograms(updated);writeAmendmentsCache('program-alerts',[...cacheScope,period.start,period.end],updated);}
     }catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível marcar como lido.');}
+    finally{setReadingId('');}
   }
   const Heading=embedded?'h2':'h1';
-  return <section className="space-y-5"><header><p className="eyebrow">Monitoramento de emendas</p><Heading className="text-3xl font-black">{kind==='programs'?'Alertas de programas':'Alertas de emendas'}</Heading><p className="mt-2 text-sm text-muted-foreground">Alertas do escopo atual do tenant, do mais recente ao mais antigo. Abrir a página preserva os não lidos.{kind==='programs'?' Os filtros de programas refinam os alertas desta página.':' A leitura é marcada somente pelo botão de cada alerta.'}</p></header>
+  return <section className="amendments-alerts-content space-y-5">{!embedded&&<header><p className="eyebrow">Monitoramento de emendas</p><Heading className="text-3xl font-black">{kind==='programs'?'Alertas de programas':'Alertas de emendas'}</Heading><p className="mt-2 text-sm text-muted-foreground">Alertas do escopo atual do tenant, do mais recente ao mais antigo. Abrir a página preserva os não lidos.{kind==='programs'?' Os filtros de programas refinam os alertas desta página.':' A leitura é marcada somente pelo botão de cada alerta.'}</p></header>}
     {(error||shared.error)&&<p role="alert" className="rounded-xl border border-destructive p-4">{error||shared.error}</p>}
     {(loading||pageLoading)&&<p role="status">Carregando alertas…</p>}
-    {kind==='programs'&&<TransferProgramsView tenantId={tenantId} uf={programs?.programsUf||state?.programsUf||''} monitor={state?.programMonitor||null} programs={programs?.programs||[]} notifications={(page?.items||[]) as ProgramNotification[]} loading={loading||pageLoading} markingRead={reading||pageLoading} onRead={id=>void read(id)} onPeriodChange={(start,end)=>void loadPrograms(start,end)}/>}
-    {kind==='amendments'&&page&&!pageLoading&&<div className="space-y-3">{!page.items.length&&<p>Nenhum alerta nesta página.</p>}{page.items.map(n=><article key={n.id} className="rounded-2xl border bg-card p-5"><h2 className="font-bold">{n.title}{n.read?' · lido':''}</h2><p className="text-sm text-muted-foreground">{n.row?.amendment} · {n.row?.source} · {new Date(n.createdAt).toLocaleString('pt-BR')}</p><p className="my-3 text-sm">{formatAmendmentMoneyText(n.row?.detail||'')}</p>{!n.read&&<Button disabled={reading||pageLoading} variant="outline" onClick={()=>void read(n.id)}>Marcar como lido</Button>}</article>)}</div>}
-    <nav aria-label="Páginas de alertas" className="flex flex-wrap items-center gap-3">
+    {kind==='programs'&&<TransferProgramsView tenantId={tenantId} uf={programs?.programsUf||state?.programsUf||''} monitor={state?.programMonitor||null} programs={programs?.programs||[]} notifications={(page?.items||[]) as ProgramNotification[]} loading={loading||pageLoading} markingRead={reading||pageLoading} markingReadId={readingId} mode={programView} onRead={id=>void read(id)} onPeriodChange={(start,end)=>void loadPrograms(start,end)}/>}
+    {kind==='amendments'&&page&&!pageLoading&&<div className="amendment-alert-list space-y-3">{!page.items.length&&<p>Nenhum alerta nesta página.</p>}{page.items.map(n=>{
+      const display=amendmentAlertPresentation(n.row),code=n.row?.amendment||'';
+      const context=/^\d{12}$/.test(code)?amendmentContexts?.get(code)||{amendment:code,programs:[],areas:[],actions:[]}:null;
+      return <article key={n.id} className={`amendment-alert-item amendments-standard-card rounded-2xl border bg-card p-5${n.read?' is-read':''}`} data-read={n.read}>
+        <div className="amendment-alert-heading"><p className="text-xs font-semibold text-muted-foreground">{display.subject} · {reportSources[n.row?.source||'']||n.row?.source||'Fonte não informada'}</p><span className={`amendment-alert-state${n.read?' read':' unread'}`}>{n.read?'✓ Lido':'Não lido'}</span></div>
+        <h2 className="font-bold">{display.change}</h2>
+        <p className="amendment-alert-meta text-sm text-muted-foreground">{context?<AmendmentNumberLink context={context} prefix="Emenda " onClick={()=>onSelectAmendment?onSelectAmendment(code,n.row?.rp):window.location.assign(display.href)}/>:<span>Emenda não identificada</span>}<span>· {n.row?.date?`fato em ${n.row.date} · `:''}observado em {new Date(n.createdAt).toLocaleString('pt-BR')}</span></p>
+        <p className="my-3 line-clamp-3 text-sm">{formatAmendmentMoneyText(n.row?.detail||n.note||'Detalhe não publicado neste alerta.')}</p>
+        <div className="flex flex-wrap items-center gap-3"><Link className="text-sm font-semibold underline" to={display.href}>Abrir emenda</Link>{!n.read&&<Button disabled={reading||pageLoading} variant="outline" onClick={()=>void read(n.id)}>{readingId===n.id?'Marcando…':'Marcar como lido'}</Button>}</div>
+      </article>;
+    })}</div>}
+    {programView!=='programs'&&<nav aria-label="Páginas de alertas" className="flex flex-wrap items-center gap-3">
       <Button variant="outline" disabled={pageLoading||reading||cursors.length===1} onClick={()=>setCursors(current=>current.slice(0,-1))}>Anterior</Button>
       <span className="text-sm text-muted-foreground">Página {cursors.length} · até 20 alertas</span>
       <Button variant="outline" disabled={pageLoading||reading||!page?.hasMore||!page.nextCursor} onClick={()=>setCursors(current=>[...current,page?.nextCursor||undefined])}>Próxima</Button>
-      <Button variant="ghost" disabled={pageLoading||reading} onClick={()=>{setCursors([undefined]);void shared.refresh();}}>Atualizar e voltar ao início</Button>
-    </nav>
+      <Button variant="ghost" disabled={pageLoading||reading} onClick={()=>{clearAmendmentsCache('notification-page',[...cacheScope,kind,'']);if(kind==='programs')clearAmendmentsCache('program-alerts',[...cacheScope,period.start,period.end]);setCursors([undefined]);setPageResult(null);setPageLoading(true);setRefreshRevision(value=>value+1);if(kind==='programs')void loadPrograms(period.start,period.end);void shared.refresh();}}>Atualizar e voltar ao início</Button>
+    </nav>}
   </section>;
 }

@@ -37,16 +37,20 @@ try{
   const submenu=page.getByLabel('Submenus de emendas');
   assert.equal(await submenu.isVisible(),false,'submenu desaparece na sidebar recolhida');
   await page.locator('aside').hover();await submenu.waitFor({state:'visible'});
-  await page.getByRole('heading',{name:'Alerta 124',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Situação 124',exact:true}).waitFor();
+  await page.locator('.amendment-alert-meta .amendment-number-link').first().hover();
+  assert.match(await page.getByRole('tooltip').innerText(),/Emenda 202699990001[\s\S]*Programa:[\s\S]*Área\/órgão:[\s\S]*Ação:/);
   await page.getByRole('button',{name:'Marcar como lido',exact:true}).first().click();
+  await page.getByRole('button',{name:'Marcando…'}).waitFor();
   await page.waitForFunction(()=>document.querySelector('button[aria-label*="124 não lidos no escopo"]'));
-  await page.getByRole('heading',{name:'Alerta 124 · lido',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Situação 124',exact:true}).waitFor();
+  await page.locator('.amendment-alert-item[data-read="true"] .amendment-alert-state').first().getByText('✓ Lido').waitFor();
   assert.match(await page.locator('summary[aria-label^="Emendas,"]').getAttribute('aria-label'),/124 alertas não lidos/);
   await page.getByRole('button',{name:'Próxima',exact:true}).click();
-  await page.getByRole('heading',{name:'Alerta 104',exact:true}).waitFor();
-  assert.equal(await page.getByRole('heading',{name:/Alerta 124/}).count(),0);
+  await page.getByRole('heading',{name:'Situação 104',exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:/Situação 124/}).count(),0);
   await page.getByRole('button',{name:'Anterior',exact:true}).click();
-  await page.getByRole('heading',{name:'Alerta 124 · lido',exact:true}).waitFor();
+  await page.locator('.amendment-alert-item[data-read="true"] .amendment-alert-state').first().getByText('✓ Lido').waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS: store compartilhado, badge global, leitura, paginação e sidebar recolhida em React StrictMode');
 }finally{await browser.close();}

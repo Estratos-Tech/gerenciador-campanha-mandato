@@ -14,6 +14,8 @@ const ReimbursementsView = lazy(() => import('./reimbursements-view').then(m => 
 const LegislativeResearchView = lazy(() => import('./legislative-research-view').then(m => ({default:m.LegislativeResearchView})));
 const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
 const AmendmentsAlertsPage = lazy(() => import('./amendments-alerts-page').then(m => ({default:m.AmendmentsAlertsPage})));
+const AmendmentsBeneficiariesPage = lazy(() => import('./amendments-beneficiary-profile').then(m => ({default:m.AmendmentsBeneficiariesPage})));
+const AmendmentsBeneficiaryModal = lazy(() => import('./amendments-beneficiary-profile').then(m => ({default:m.AmendmentsBeneficiaryModal})));
 const BbBankSettings = lazy(() => import('./bb-bank-settings').then(m => ({default:m.BbBankSettings})));
 const AgendaView = lazy(() => import('./agenda-view').then(m => ({default:m.AgendaView})));
 const FinanceView = lazy(() => import('./finance-view').then(m => ({default:m.FinanceView})));
@@ -4327,8 +4329,10 @@ export default function ProductionPage() {
     content = <LegislativeResearchView key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Propostas' && admin && mandate) content = <MandateProposals />;
   else if (active === 'Comunicação' && admin && mandate) content = <MandateCommunication key={currentTenantId} tenantId={currentTenantId} name={tenant?.parliamentarian?.name || ''} />;
-  else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/alertas-programas')
-    content = <AmendmentsAlertsPage key={`${currentTenantId}:${route}`} tenantId={currentTenantId} kind={route.replace(/\/$/,'').endsWith('alertas-programas')?'programs':'amendments'} />;
+  else if (active === 'Emendas' && admin && ['/emendas/alertas-emendas','/emendas/alertas-programas'].includes(route.replace(/\/$/,'')))
+    content = <AmendmentsAlertsPage key={`${user?.uid}:${currentTenantId}:${route}`} tenantId={currentTenantId} cacheUserId={user?.uid} kind={route.replace(/\/$/,'').endsWith('alertas-programas')?'programs':'amendments'} />;
+  else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/beneficiarios')
+    content = <AmendmentsBeneficiariesPage key={currentTenantId} tenantId={currentTenantId}/>;
   else if (active === 'Emendas' && admin)
     content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} cacheUserId={user?.uid} /> : <p>Carregando cliente…</p>;
   else if (active === 'Resultado Eleições 2026')
@@ -4505,7 +4509,7 @@ export default function ProductionPage() {
             <span className="mr-2 size-2 rounded-full bg-emerald-500" />
             Dados Firebase
           </Badge>
-          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} onOpen={()=>navigate('/emendas')}/>}
+          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} onOpen={()=>{navigate('/emendas#amendments-alerts');requestAnimationFrame(()=>document.getElementById('amendments-alerts')?.scrollIntoView({block:'start'}));}}/>}
           <Button
             className="ml-2"
             size="icon"
@@ -4518,6 +4522,7 @@ export default function ProductionPage() {
         <div className={active==='Emendas'&&!route.includes('alertas-programas')?'mx-auto max-w-[1640px]':'mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9'}>
           <Suspense fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
             {content}
+            {active==='Emendas'&&admin&&<AmendmentsBeneficiaryModal key={currentTenantId} tenantId={currentTenantId}/>}
           </Suspense>
         </div>
       </main>

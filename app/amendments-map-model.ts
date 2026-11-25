@@ -31,6 +31,15 @@ export const stateByIbgeCode: Record<string, string> = {
 };
 
 const validStates = new Set(Object.values(stateByIbgeCode));
+export function municipalityKey(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR").replace(/[’'`]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+function displayName(current: string, candidate: string) {
+  const quality = (name: string) => Number(/[a-z]/.test(name)) * 2 + Number(/[À-ÿ’']/u.test(name));
+  return quality(candidate) > quality(current) ? candidate : current;
+}
 const cleanPlace = (value: string | undefined) => {
   const place = value?.replace(/\s+/g, " ").trim() || "";
   return /^(?:n[aã]o informad[ao]|sem informa[cç][aã]o|nacional)$/i.test(place)
@@ -113,7 +122,7 @@ export function summarizeMunicipalityIndicators(
 /** Only explicit geography published in a row is projected; names never imply a location. */
 export function buildAmendmentMap(rows: readonly Unified[]) {
   const unique = [...new Map(rows.map((row) => [row.amendment, row])).values()];
-  const states = new Map<string, Map<string, Set<string>>>();
+  const states = new Map<string, Map<string, { name: string; amendments: Set<string> }>>();
   const mappedAmendments = new Set<string>();
   for (const row of unique) {
     for (const record of row.rows) {
@@ -126,11 +135,13 @@ export function buildAmendmentMap(rows: readonly Unified[]) {
       if (!location) continue;
       mappedAmendments.add(row.amendment);
       const municipalities =
-        states.get(location.uf) || new Map<string, Set<string>>();
+        states.get(location.uf) || new Map<string, { name: string; amendments: Set<string> }>();
       const locality = location.municipality || "Município não publicado";
-      const amendments = municipalities.get(locality) || new Set<string>();
-      amendments.add(row.amendment);
-      municipalities.set(locality, amendments);
+      const key = municipalityKey(locality);
+      const entry = municipalities.get(key) || { name: locality, amendments: new Set<string>() };
+      entry.name = displayName(entry.name, locality);
+      entry.amendments.add(row.amendment);
+      municipalities.set(key, entry);
       states.set(location.uf, municipalities);
     }
   }
@@ -138,10 +149,10 @@ export function buildAmendmentMap(rows: readonly Unified[]) {
     ([uf, municipalities]) => ({
       uf,
       amendments: [
-        ...new Set([...municipalities.values()].flatMap((items) => [...items])),
+        ...new Set([...municipalities.values()].flatMap((item) => [...item.amendments])),
       ],
       municipalities: [...municipalities]
-        .map(([name, amendments]) => ({ name, amendments: [...amendments] }))
+        .map(([, item]) => ({ name: item.name, amendments: [...item.amendments] }))
         .sort(
           (left, right) =>
             right.amendments.length - left.amendments.length ||
