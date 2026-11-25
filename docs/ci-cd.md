@@ -27,10 +27,12 @@ O projeto conhecido de produção é `campanha-ulissis-lima`. O ID de homologaç
 
 - Instala Node.js 22 e dependências pelos lockfiles da raiz e de `functions`, com cache npm.
 - Executa os testes do preparo do deploy, lint e checagem de documentação.
-- Compila frontend Vite e backend TypeScript com `check:deploy`.
+- Compila frontend Vite e backend TypeScript com `check:build`, usando uma configuração pública sintética de homologação exclusiva dessa verificação.
 - Executa `test:unit`, incluindo os testes de resolução da configuração Firebase.
 
 O build Vite não equivale a uma checagem TypeScript independente do frontend. O workflow não introduz essa nova checagem nesta entrega.
+
+A fixture de compilação nunca é usada por `dev`, Compose ou publicação. O job de deploy continua recompilando com a configuração pública real validada do ambiente.
 
 ### Integração
 

@@ -45,7 +45,7 @@ jobs:
       - run: node --test scripts/prepare-deploy.test.mjs
       - run: npm run lint
       - run: npm run check:docs
-      - run: npm run check:deploy
+      - run: npm run check:build
       - run: npm run test:unit
 
   integration:
