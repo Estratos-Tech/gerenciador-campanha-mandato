@@ -11,15 +11,16 @@ permissions:
 
 # No workflow-level cancellation: a new CI run must never interrupt a deployment.
 # External prerequisites:
-# - Create homologacao (developer only) and producao (main only) environments.
-# - Require reviewers on producao, prevent self-review/bypass as appropriate.
-# - Set these environment variables in EACH environment:
+# - Create homologacao with developer-only branch protection before merging CD.
+# - Production remains disabled; configure its environment and reviewers only
+#   as part of a separate, reviewed production activation.
+# - Set these environment variables in homologacao:
 #   FIREBASE_PROJECT_ID, FIREBASE_HOSTING_SITES (JSON array),
 #   FIREBASE_WEB_CONFIG (public JSON config), GCP_WORKLOAD_IDENTITY_PROVIDER,
 #   GCP_DEPLOY_SERVICE_ACCOUNT.
 # - Provision sites, APIs, service account IAM and WIF externally. Restrict WIF
 #   trust to this repository, branch and GitHub environment; no PR trust.
-# - Production project is fixed to campanha-ulissis-lima; homologacao must differ.
+# - Homologacao must not target the production project campanha-ulissis-lima.
 # - Storage is intentionally NOT deployed, matching the existing npm run deploy.
 # - Require both validation jobs in branch protection.
 
@@ -77,16 +78,14 @@ jobs:
   deploy:
     name: Deploy validated SHA
     needs: [validate, integration]
-    # CD is intentionally disabled during CI rollout, even if both checks pass.
-    # Restore the push/branch guard only in a reviewed CD activation change:
-    # github.event_name == 'push' && (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main')
-    if: ${{ false }}
+    # Production remains disabled; only a validated developer push may deploy.
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/developer' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
-      name: ${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
+      name: homologacao
     concurrency:
-      group: firebase-deploy-${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
+      group: firebase-deploy-homologacao
       cancel-in-progress: false
     permissions:
       contents: read
@@ -97,7 +96,7 @@ jobs:
       FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
-      VITE_DEPLOY_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'producao' || 'homologacao' }}
+      VITE_DEPLOY_ENVIRONMENT: homologacao
     steps:
       - uses: actions/checkout@v4
         with:

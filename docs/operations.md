@@ -90,7 +90,7 @@ node scripts/validate-local.mjs
 
 ## Publicação
 
-**O deploy automático está explicitamente desativado no [workflow de CI/CD](ci-cd.md), inclusive quando o CI passa.** O caminho futuro, após ativação revisada, é: `developer` publica homologação após CI aprovado; `main` publica produção após CI aprovado e aprovação no environment do GitHub. Essa aprovação depende de configuração administrativa, não apenas do YAML.
+O [workflow de CI/CD](ci-cd.md) publica somente pushes em `developer`, depois que os dois jobs de validação passam, e usa exclusivamente o environment `homologacao`. Um PR não publica; `main` continua sem deploy automático. A publicação depende de configurar o environment, as variáveis e a identidade federada no GitHub; CI verde, isoladamente, não comprova deploy.
 
 Os comandos abaixo são o caminho manual legado e não selecionam homologação automaticamente. O script `deploy` usa o projeto default de `.firebaserc` (produção) e os sites de `firebase.json`; não utilizá-lo para testar homologação. Uma publicação manual continua exigindo autorização e conferência explícita do projeto, sites e configuração do frontend.
 
