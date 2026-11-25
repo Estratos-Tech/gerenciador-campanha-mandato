@@ -1,168 +1,30 @@
-import { useState } from "react";
+import { metricReason } from "./amendment-financial-summary";
+import { AmendmentReportTable } from "./amendment-report-table";
+import { useEffect, useState } from "react";
 import type { Unified } from "./amendments-types";
 import type { TransferProgram } from "./transfer-programs-view";
 import {
   prototypeAmendment,
   withDetailedProposals,
-  type AmendmentBeneficiarySection,
 } from "./amendment-prototype-model";
 import { reportMoney, reportSources } from "./amendment-report-projection";
 import { useAmendmentProposals, type AmendmentProposalCache } from "./use-amendment-proposals";
-import { formatCnpj } from "@/lib/format-cnpj";
+import { AmendmentVotesPanel } from "./amendment-votes-panel";
+import { AmendmentTimelineModal } from "./amendment-timeline-modal";
+import {CnpjProfileLink} from "./amendments-beneficiary-profile";
+import { amendmentLimitId, focusAmendmentLimit, amendmentLimits } from "./amendments-query-limits";
+import { requestAmendments } from "./amendments-client";
+import { cachedAmendmentsRead, peekAmendmentsCache } from "./amendments-dashboard-cache";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type AmendmentView = ReturnType<typeof prototypeAmendment>;
-type AmendmentTableEntry = AmendmentView["table"][number];
-
-function BeneficiaryHeading({ section }: { section: AmendmentBeneficiarySection }) {
-  return (
-    <div className="beneficiary-heading">
-      <span className="beneficiary-heading-main">
-        <strong>{section.name}</strong>
-        <small>{section.roles.join(" · ")}</small>
-      </span>
-      <span className="beneficiary-heading-meta">
-        <code>{section.document ? formatCnpj(section.document) : "CNPJ não publicado"}</code>
-        <small>{section.summary}</small>
-      </span>
-    </div>
-  );
-}
-
-function AmendmentDetailTable({
-  entries,
-  section,
-  amendment,
-}: {
-  entries: AmendmentTableEntry[];
-  section?: AmendmentBeneficiarySection;
-  amendment: string;
-}) {
-  return (
-    <div
-      className="detail-table-wrap"
-      role="region"
-      aria-label={`Operações da emenda ${amendment}${section ? ` para ${section.name}` : ""}`}
-      tabIndex={0}
-    >
-      <table className="detail-table">
-        <caption className="sr-only">
-          Observações publicadas por fonte, sem somar etapas ou registros entre fontes
-        </caption>
-        <thead>
-          <tr>
-            {[
-              "Proposta",
-              "Parte publicada",
-              "CNPJ",
-              "Situação",
-              "Valor indicado",
-              "Valor cadastrado",
-              "Empenhado",
-              "Pagamento",
-            ].map((label) => (
-              <th scope="col" key={label}>
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((entry, index) => {
-            const record = entry.record;
-            const inheritedDocument = !entry.party.document ? section?.document || null : null;
-            const inheritedName =
-              !entry.party.namePublished &&
-              section?.name &&
-              !section.name.startsWith("Nome não publicado") &&
-              !section.name.startsWith("Parte não publicada")
-                ? section.name
-                : null;
-            return (
-              <tr
-                className={`status-row status-row-${entry.status.tone}`}
-                key={`${record.source}:${record.id}:${index}`}
-              >
-                <td>
-                  <code>{record.proposalId || record.id}</code>
-                  {record.proposalId && <small>Registro {record.id}</small>}
-                  {record.objectStage === "proposal" &&
-                    typeof record.amendmentAttributedAmount === "number" && (
-                      <small>
-                        Parcela desta emenda: {reportMoney(record.amendmentAttributedAmount)}
-                      </small>
-                    )}
-                  {record.objectStage === "proposal" &&
-                    record.amendmentAttributedAmount === null &&
-                    record.amount !== null && (
-                      <small>
-                        Valor global: {reportMoney(record.amount)} · sem parcela atribuída
-                      </small>
-                    )}
-                  <small>
-                    {entry.label} · {reportSources[record.source] || record.source}
-                  </small>
-                  {entry.observation && <small>{entry.observation}</small>}
-                </td>
-                <td>
-                  <strong className="party-name">{inheritedName || entry.party.name}</strong>
-                  <small className="party-role">{entry.party.role}</small>
-                  {inheritedName && (
-                    <small>Identidade associada pela mesma proposta ou plano</small>
-                  )}
-                </td>
-                <td>
-                  {entry.conflict
-                    ? "Em conflito"
-                    : entry.party.document || inheritedDocument
-                      ? formatCnpj(entry.party.document || inheritedDocument || "")
-                      : "—"}
-                  {inheritedDocument && <small>Associado pela mesma proposta ou plano</small>}
-                </td>
-                <td>
-                  <div className={`proposal-status status-${entry.status.tone}`}>
-                    <div className={`status-main${entry.status.emphasized ? " emphasized" : ""}`}>
-                      {entry.status.icon && (
-                        <span className="status-icon" aria-hidden="true">
-                          {entry.status.icon}
-                        </span>
-                      )}
-                      <span>{entry.status.primary}</span>
-                    </div>
-                    {entry.status.owner && <div className="status-owner">{entry.status.owner}</div>}
-                    {entry.status.timeline && (
-                      <div className="status-timeline">{entry.status.timeline}</div>
-                    )}
-                  </div>
-                </td>
-                <td>{reportMoney(record.beneficiaryAmount)}</td>
-                <td>{reportMoney(record.amount)}</td>
-                <td>
-                  {typeof record.committed === "number" && record.committed > 0 ? (
-                    <>
-                      <span className="table-state">Empenhado</span>
-                      <small>{reportMoney(record.committed)}</small>
-                    </>
-                  ) : (
-                    reportMoney(record.committed)
-                  )}
-                </td>
-                <td>
-                  {record.source === "investsus-fns"
-                    ? "Não individualizado"
-                    : reportMoney(record.paid)}
-                </td>
-              </tr>
-            );
-          })}
-          {!entries.length && (
-            <tr>
-              <td colSpan={8}>Destinações e operações não individualizadas neste retrato.</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
+function indicationCrosscheck(row: Unified) {
+  const metric=row.financial?.metrics.indications;
+  if(!metric || metric.coverage==='confirmed')return null;
+  const records=metric.excluded.filter(item=>item.source==='parcerias' && /sem correspondência segura|Vínculo ambíguo|FNAS corrobora/i.test(item.reason));
+  if(!records.length)return null;
+  const siop=metric.included.filter(item=>item.source==='siop').reduce((cents,item)=>cents+Math.round((item.value||0)*100),0)/100;
+  const sourceRows=new Map(row.rows.map(item=>[`${item.source}:${item.id}`,item]));
+  return {siop,corroborated:records.every(item=>/FNAS corrobora/.test(item.reason)),records:records.map(item=>({item,record:sourceRows.get(`${item.source}:${item.sourceRecordId}`)}))};
 }
 
 /** The prototype's card and native disclosure; no dossier or modal in this view. */
@@ -184,9 +46,38 @@ export function AmendmentResultCard({
   onBeneficiary?: (value: string) => void;
   programsLoading?: boolean;
 }) {
+  const [activeMetric, setActiveMetric] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(initiallyExpanded);
+  const [votesOpen, setVotesOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [descriptionsOpen, setDescriptionsOpen] = useState(false);
+  const [programDescriptions, setProgramDescriptions] = useState<Record<string, { status: "loading" | "done" | "error"; description: string }>>({});
   const proposals = useAmendmentProposals(row, expanded, tenantId, proposalCache);
-  const view = prototypeAmendment(withDetailedProposals(row, proposals.details), programs);
+  const detailedRow = withDetailedProposals(row, proposals.details);
+  const view = prototypeAmendment(detailedRow, programs);
+  const programDescriptionKeys = view.identities.map(program => `${program.key}:${program.sourceId || ""}`).join("|");
+  useEffect(() => {
+    setProgramDescriptions({});
+    if (!tenantId || !descriptionsOpen) return;
+    let active = true;
+    for (const program of view.identities) {
+      if (program.source !== "transferegov" || !/^\d+$/.test(program.sourceId || "") || !/^\d{8,20}$/.test(program.code)) continue;
+      const scope = [proposalCache?.scope[0] || "preview", tenantId, program.sourceId, program.code];
+      const cached = peekAmendmentsCache<{ description: string }>("program-description", scope);
+      if (cached) {
+        setProgramDescriptions(current => ({ ...current, [program.key]: { status: "done", description: cached.description || "" } }));
+        continue;
+      }
+      setProgramDescriptions(current => ({ ...current, [program.key]: { status: "loading", description: "" } }));
+      void cachedAmendmentsRead("program-description", scope, async () => (await requestAmendments<{ description: string }>(tenantId, "programDetails", { sourceId: program.sourceId, code: program.code })).data)
+        .then(result => { if (active) setProgramDescriptions(current => ({ ...current, [program.key]: { status: "done", description: result.description || "" } })); })
+        .catch(() => { if (active) setProgramDescriptions(current => ({ ...current, [program.key]: { status: "error", description: "" } })); });
+    }
+    return () => { active = false; };
+  }, [tenantId, row.amendment, programDescriptionKeys, descriptionsOpen, proposalCache]);
+  const indicationReview = indicationCrosscheck(row);
+  const amendmentsQueryLimitsHref = `#${amendmentLimitId(row.amendment)}`;
+  const cardLimits = amendmentLimits(row);
   const cardClass = {
     critical: "k-alerta",
     action: "k-acao",
@@ -195,6 +86,7 @@ export function AmendmentResultCard({
   }[view.cardTone];
   return (
     <article
+      id={`amendment-${row.amendment}`}
       className={`amendment-card report-fidelity ${cardClass}`}
       data-amendment-card
       data-tone={view.cardTone}
@@ -208,13 +100,13 @@ export function AmendmentResultCard({
               <code>
                 {view.actions.length ? `Ação ${view.actions.join(", ")}` : "Ação não informada"}
               </code>
-              {` · ${view.title}`}
-              {view.linked?.endDate && (
+              <strong>{` · ${view.title}`}</strong>
+              {view.linked?.endDate ? (
                 <span className={`deadline${view.linked.status === "expired" ? " expired" : ""}`}>
-                  {view.linked.status === "expired" ? "Prazo expirado" : "Prazo publicado"} ·{" "}
+                  {view.deadlineLabel} ·{" "}
                   {view.linked.endDate.split("-").reverse().join("/")}
                 </span>
-              )}
+              ) : <span className="deadline unavailable">Prazo indisponível</span>}
             </p>
             <p className="amendment-meta">
               {view.identities.length > 0 && (
@@ -226,8 +118,14 @@ export function AmendmentResultCard({
             </p>
             <p className="amendment-meta">
               {view.units.length ? `Unidade: ${view.units.join(" / ")}` : "Órgão não informado"} ·{" "}
-              {row.essential?.rp || "RP não informado"} · {view.year}
+              {view.modality}
             </p>
+          </div>
+          <aside className="amendment-program-description" aria-label="Descrição do programa">
+            <span>Programa</span>
+            <strong>{view.identities.map(program => program.name).filter(Boolean).join(" / ") || "Nome do programa não publicado"}</strong>
+            <button type="button" className="program-description-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Ler descrições</button>
+          </aside>
           </div>
           <div className="amendment-values" aria-label="Valores da emenda">
             {view.metrics.map((metric) => (
@@ -236,34 +134,47 @@ export function AmendmentResultCard({
                 className={`amendment-value value-${metric.key}${metric.key === "withoutCommitment" ? " highlight" : ""}`}
                 title={metric.formula}
               >
-                <span>{metric.label}</span>
+                <button type="button" className="metric-trigger" aria-expanded={activeMetric === metric.key} aria-controls={`metric-help-${row.amendment}`} onClick={() => setActiveMetric(activeMetric === metric.key ? null : metric.key)}><span>{metric.label}</span>
                 <strong>
                   {reportMoney(metric.coverage === "conflict" ? null : metric.amount)}
-                </strong>
-                {metric.coverage === "partial" && <small>Valor parcial</small>}
-                {metric.key === "proposals" &&
-                  tenantId &&
-                  !proposals.details &&
-                  metric.amount === null && (
-                    <small>
-                      {proposals.loading ? (
-                        <span
-                          className="loading-skeleton line proposal-metric-line"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        "Consulte na expansão"
-                      )}
-                    </small>
-                  )}
-                {metric.coverage === "unavailable" && metric.amount !== null && (
-                  <small>Cobertura não informada</small>
+                </strong></button>
+                <small data-coverage={metric.coverage}>{({confirmed:"Confirmado",partial:"Parcial",unavailable:"Indisponível",conflict:"Conflito"})[metric.coverage]}</small>
+                {metric.coverage === "partial" && (
+                  <small>
+                    <a className="query-limit-link" href={amendmentsQueryLimitsHref}>
+                      Valor parcial
+                    </a>
+                  </small>
                 )}
-                {metric.coverage === "conflict" && <small>Em conferência</small>}
+                {metric.coverage === "unavailable" && metric.amount !== null && (
+                  <small>
+                    <a className="query-limit-link" href={amendmentsQueryLimitsHref}>
+                      Cobertura não informada
+                    </a>
+                  </small>
+                )}
+                {metric.coverage === "conflict" && (
+                  <small>
+                    <a className="query-limit-link" href={amendmentsQueryLimitsHref}>
+                      Em conferência
+                    </a>
+                  </small>
+                )}
               </div>
             ))}
           </div>
-        </div>
+        {activeMetric && <div className="card-metric-help" id={`metric-help-${row.amendment}`} role="region" aria-label="Explicação do indicador">
+          <button className="ghost-button" type="button" onClick={() => setActiveMetric(null)} aria-label="Fechar explicação">×</button>
+          <strong>{view.metrics.find(metric => metric.key === activeMetric)?.label}</strong>
+          <p><b>Para que serve:</b> {view.metrics.find(metric => metric.key === activeMetric)?.purpose}</p>
+          <p><b>Fórmula:</b> {view.metrics.find(metric => metric.key === activeMetric)?.formula}</p>
+          <p><b>Valor calculado:</b> {reportMoney(view.metrics.find(metric => metric.key === activeMetric)?.amount ?? null)} · <b>Cobertura:</b> {view.metrics.find(metric => metric.key === activeMetric)?.coverage}</p>
+          <p>{row.financial ? metricReason(row.financial, activeMetric as keyof typeof row.financial.metrics) : "O retrato não contém cobertura suficiente para confirmar este indicador."}</p>
+          {activeMetric === 'withoutIndication' && indicationReview && <details className="card-indication-records"><summary>{indicationReview.records.length} {indicationReview.records.length===1?'vínculo de Parcerias':'vínculos de Parcerias'} para conferir</summary><ul>{indicationReview.records.map(({item,record})=><li key={item.sourceRecordId}><strong>{record?.beneficiaryDocument ? <CnpjProfileLink cnpj={record.beneficiaryDocument} year={Number(row.amendment.slice(0,4))}/> : record?.beneficiary || 'Beneficiário não identificado'}</strong> · {reportMoney(item.value)}{record?.transferProgramId ? ` · programa ${record.transferProgramId}` : ''}<small>{item.reason}</small></li>)}</ul></details>}
+          {row.financial && <><p><b>Fontes consideradas:</b> {[...new Set(row.financial.metrics[activeMetric as keyof typeof row.financial.metrics].included.map(item => reportSources[item.source] || item.source))].join(", ") || "Nenhuma parcela confirmada"}</p><details><summary>Registros incluídos e excluídos</summary><ul>{(["included", "excluded"] as const).flatMap(kind => row.financial!.metrics[activeMetric as keyof typeof row.financial.metrics][kind].map((item, index) => <li key={`${kind}:${index}`}>{kind === "included" ? "Incluído" : "Excluído"} · {item.source} · {item.sourceRecordId} · {reportMoney(item.value)} · {item.reason}</li>))}</ul></details></>}
+        </div>}
+        <div className="card-additional-metrics">{([['excessIndication','Excesso indicado'],['indicatedNotCommitted','Indicado ainda não empenhado']] as const).map(([key,label]) => row.financial?.metrics[key]?.coverage === 'confirmed' && <span key={key}>{label}: <b>{reportMoney(row.financial.metrics[key].amount)}</b></span>)}</div>
+        {indicationReview && <div className="card-indication-reconciliation"><strong>Indicação no SIOP: {reportMoney(indicationReview.siop)}</strong><span>{indicationReview.corroborated?'Programações FNAS coincidem por CNPJ e valor; Parcerias publica valores diferentes.':`${indicationReview.records.length} ${indicationReview.records.length===1?'vínculo de Parcerias sem correspondência':'vínculos de Parcerias sem correspondência segura'}.`} <a className="query-limit-link" href={amendmentsQueryLimitsHref} onClick={() => focusAmendmentLimit(row.amendment)}>Limites da consulta</a></span></div>}
         <p className="amendment-narrative">
           {row.essential?.rp && row.essential.rp !== "RP6"
             ? "Vínculo coletivo publicado pelas fontes. Valores institucionais não são atribuídos pessoalmente ao parlamentar. "
@@ -285,8 +196,14 @@ export function AmendmentResultCard({
                 {badge.label}
               </span>
             ))}
-            {view.coverage !== "Cobertura confirmada" && (
-              <span className="detail-badge partial">{view.coverage}</span>
+            {cardLimits.length > 0 && (
+              <a
+                className="detail-badge partial query-limit-link"
+                href={amendmentsQueryLimitsHref}
+                onClick={(event) => { event.stopPropagation(); focusAmendmentLimit(row.amendment); }}
+              >
+                {view.coverage === "Cobertura confirmada" ? "Cobertura parcial" : view.coverage}
+              </a>
             )}
           </span>
         </summary>
@@ -317,48 +234,36 @@ export function AmendmentResultCard({
             </button>
           </p>
         )}
-        {proposals.details && (
-          <p className="reference-note">
-            Propostas da consulta individual; indicadores do panorama permanecem no snapshot
-            completo do exercício.
-          </p>
-        )}
-        {view.beneficiarySections.length > 1 ? (
-          <div className="beneficiary-groups">
-            <p className="beneficiary-groups-count">
-              {view.beneficiarySections.filter((section) => section.document).length}{" "}
-              {view.beneficiarySections.filter((section) => section.document).length === 1
-                ? "beneficiário com CNPJ confirmado"
-                : "beneficiários com CNPJ confirmado"}
-              {view.beneficiarySections.some((section) => !section.document) &&
-                ` · ${view.beneficiarySections.filter((section) => !section.document).length} ${view.beneficiarySections.filter((section) => !section.document).length === 1 ? "grupo sem identidade confirmada" : "grupos sem identidade confirmada"}`}
-            </p>
-            {view.beneficiarySections.map((section) => (
-              <details className="beneficiary-disclosure" key={section.key}>
-                <summary>
-                  <BeneficiaryHeading section={section} />
-                </summary>
-                <AmendmentDetailTable
-                  amendment={row.amendment}
-                  entries={section.entries}
-                  section={section}
-                />
-              </details>
-            ))}
-          </div>
-        ) : view.beneficiarySections.length === 1 ? (
-          <section className="beneficiary-single" aria-label="Beneficiário ou parte publicada">
-            <BeneficiaryHeading section={view.beneficiarySections[0]} />
-            <AmendmentDetailTable
-              amendment={row.amendment}
-              entries={view.beneficiarySections[0].entries}
-              section={view.beneficiarySections[0]}
-            />
-          </section>
-        ) : (
-          <AmendmentDetailTable amendment={row.amendment} entries={[]} />
-        )}
+        <AmendmentReportTable view={view} amendment={row.amendment} tenantId={tenantId}/>
+        {!view.table.length && <p className="reference-note">Destinações e operações não individualizadas neste retrato.</p>}
       </details>
+      <div className="amendment-footer">
+        <div className="amendment-context-actions" role="group" aria-label={`Ações da emenda ${row.amendment}`}>
+          <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Ver descrições</button>
+          <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setTimelineOpen(true)}>Linha do tempo</button>
+          {tenantId && <button type="button" className="amendment-legislative-trigger" aria-expanded={votesOpen} onClick={() => setVotesOpen(!votesOpen)}>Votações</button>}
+        </div>
+        {tenantId && votesOpen && <section className="amendment-legislative-consultation" aria-label={`Vínculo legislativo da emenda ${row.amendment}`}>
+          <AmendmentVotesPanel tenantId={tenantId} amendment={row.amendment} year={row.essential.year} onClose={() => setVotesOpen(false)} />
+        </section>}
+      </div>
+      <Dialog open={descriptionsOpen} onOpenChange={setDescriptionsOpen}>
+        <DialogContent className="amendment-descriptions-modal">
+          <DialogHeader>
+            <DialogTitle>Descrições · emenda {row.amendment}</DialogTitle>
+            <DialogDescription>Textos publicados pelas fontes vinculadas a esta emenda.</DialogDescription>
+          </DialogHeader>
+          <div className="amendment-descriptions-scroll">
+            <section><h3>Programas publicados</h3>
+              {view.identities.length?view.identities.map(program=><article key={program.key}><strong>{program.name||`Programa ${program.code}`}</strong><small>Programa {program.code}</small><p>{programDescriptions[program.key]?.status==="loading"?"Consultando descrição oficial…":programDescriptions[program.key]?.description||"Descrição detalhada não publicada ou indisponível nesta consulta."}</p></article>):<p>Programa não identificado neste retrato.</p>}
+            </section>
+            <section><h3>Objetos das propostas</h3>
+              {view.proposalRegister.some(proposal=>proposal.object)?view.proposalRegister.filter(proposal=>proposal.object).map(proposal=><article key={proposal.key}><strong>{proposal.number==="Número oficial não publicado"?proposal.number:`Proposta ${proposal.number}`}</strong><small>{proposal.source}</small><p>{proposal.object}</p></article>):<p>Objeto de proposta não publicado neste retrato.</p>}
+            </section>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <AmendmentTimelineModal row={detailedRow} open={timelineOpen} onOpenChange={setTimelineOpen} />
     </article>
   );
 }

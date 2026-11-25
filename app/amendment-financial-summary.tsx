@@ -32,9 +32,10 @@ const sourceStatusReason=(financial:AmendmentFinancialProjection,key:FinancialMe
   if(expected.length&&!relevant.length)return `Não há informação de cobertura para ${expected.map(source=>sourceLabel[source]||source).join(', ')}.`;
   return '';
 };
-const metricReason=(financial:AmendmentFinancialProjection,key:FinancialMetricKey)=>{
+export const metricReason=(financial:AmendmentFinancialProjection,key:FinancialMetricKey)=>{
   const metric=financial.metrics[key];
-  if(metric.coverage==='conflict')return 'Há valores divergentes para a mesma identidade financeira; o total foi bloqueado para conferência.';
+  if(metric.coverage==='conflict')return 'As fontes não foram conciliadas para este indicador; o total foi bloqueado para conferência. Consulte os registros incluídos e excluídos.';
+  if(key==='indications'&&metric.coverage==='partial'&&metric.excluded.some(item=>item.source==='parcerias'&&/FNAS corrobora/.test(item.reason)))return 'O valor do SIOP coincide com as programações FNAS por CNPJ, mas a exportação FNAS tem cobertura parcial e Parcerias publica valores diferentes. O valor conhecido fica visível sem confirmar os saldos derivados.';
   if(key==='withoutCommitment'||key==='withoutIndication'||key==='excessIndication'||key==='indicatedNotCommitted'){
     const operands=key==='withoutCommitment'?[['dotação',financial.metrics.budget],['empenhado',financial.metrics.committed]]:key==='indicatedNotCommitted'?[['indicações',financial.metrics.indications],['empenhado',financial.metrics.committed]]:[['dotação',financial.metrics.budget],['indicações',financial.metrics.indications]];
     const missing=operands.filter(([,operand])=>(operand as FinancialMetric).amount===null||(operand as FinancialMetric).coverage!=='confirmed').map(([label])=>label);

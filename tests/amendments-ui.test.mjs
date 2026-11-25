@@ -1,9 +1,11 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const server = await createServer({
@@ -47,7 +49,7 @@ const { AmendmentDetailList } = await server.ssrLoadModule(
 const { AmendmentClientCache } = await server.ssrLoadModule(
   "/app/amendment-client-cache.ts",
 );
-const { formatOriginalPayload, siopRecordFromOriginalPayload } =
+const { formatOriginalPayload, siopRecordFromOriginalPayload, archivedFnasPayload, officialEvidencePage } =
   await server.ssrLoadModule("/app/amendment-raw-payloads.tsx");
 const { formatCnpj, formatCnpjInText } = await server.ssrLoadModule(
   "/lib/format-cnpj.ts",
@@ -67,14 +69,20 @@ const { readAmendmentsSnapshot, summarizeAmendments } =
 const { AmendmentsDashboard } = await server.ssrLoadModule(
   "/app/amendments-dashboard.tsx",
 );
+const { writeAmendmentsCache } = await server.ssrLoadModule(
+  "/app/amendments-dashboard-cache.ts",
+);
 const { collectiveCards } = await server.ssrLoadModule(
   "/app/amendments-collective-projection.ts",
 );
-const { dashboardModel } = await server.ssrLoadModule(
+const { dashboardModel, rankUncommittedAmendments, amendmentExecutionStages, rankIndicationPressure, amendmentCoverageMatrix, amendmentExecutionComparison, amendmentTerritoryRanking, amendmentProposalSituations } = await server.ssrLoadModule(
   "/app/amendments-dashboard-model.ts",
 );
-const { amendmentStatusPresentation, amendmentPartyPresentation } =
+const { amendmentStatusPresentation, amendmentPartyPresentation, prototypeAmendment } =
   await server.ssrLoadModule("/app/amendment-prototype-model.ts");
+const { AmendmentReportTable } = await server.ssrLoadModule("/app/amendment-report-table.tsx");
+const { amendmentLimits } = await server.ssrLoadModule("/app/amendments-query-limits.ts");
+const { fnasAwaitingCollection } = await server.ssrLoadModule("/app/amendment-fnas-coverage.ts");
 
 test("páginas de alertas distinguem programas e movimentações sem afirmar lista vazia antes da leitura", () => {
   for (const [kind, title] of [
@@ -82,15 +90,28 @@ test("páginas de alertas distinguem programas e movimentações sem afirmar lis
     ["amendments", "Alertas de emendas"],
   ]) {
     const html = renderToStaticMarkup(
-      React.createElement(AmendmentsAlertsPage, {
+      React.createElement(MemoryRouter,null,React.createElement(AmendmentsAlertsPage, {
         tenantId: "tenant-test",
         kind,
-      }),
+      })),
     );
     assert.ok(html.includes(title));
     assert.ok(html.includes("Carregando alertas"));
     assert.ok(!html.includes("Nenhuma novidade no retrato disponível"));
   }
+});
+
+test("submenu de alertas reapresenta a página em cache somente ao mesmo usuário e tenant", () => {
+  writeAmendmentsCache('notification-page',['user-a','tenant-a','amendments',''],{
+    items:[{id:'alerta-cache',title:'Alerta em cache',read:false,createdAt:'2026-11-25T00:00:00Z',row:{amendment:'202643600007',source:'parcerias',detail:'Movimentação já consultada',status:'Em análise'}}],
+    hasMore:false,nextCursor:null,
+  });
+  const render=(cacheUserId,tenantId)=>renderToStaticMarkup(React.createElement(MemoryRouter,null,React.createElement(AmendmentsAlertsPage,{kind:'amendments',cacheUserId,tenantId})));
+  const cached=render('user-a','tenant-a');
+  assert.match(cached,/Movimentação já consultada/);
+  assert.doesNotMatch(cached,/Carregando alertas/);
+  assert.doesNotMatch(render('user-b','tenant-a'),/Movimentação já consultada/);
+  assert.doesNotMatch(render('user-a','tenant-b'),/Movimentação já consultada/);
 });
 
 const row = {
@@ -125,6 +146,46 @@ const financialMetric = (amount, formula = "Regra auditável.") => ({
   excluded: [],
 });
 
+test("novos gráficos preservam cobertura, deduplicação e vínculo territorial publicado", () => {
+  const proposal={id:'proposta-1',source:'parcerias',amendment:row.amendment,year:2026,
+    objectStage:'proposal',proposalId:'interno-1',proposalNumber:'123/2026',beneficiary:'FUNDO MUNICIPAL',
+    beneficiaryDocument:'11.155.765/0001-17',municipality:'Porto Velho',uf:'RO',budgetUnitName:'Ministério da Saúde',actionName:'Atenção básica',status:'Em análise',date:'2026-11-10',amount:100,
+    detail:'',payment:false};
+  const known={...row,rows:[proposal],programIdentities:[{key:'siop:5119',source:'siop',code:'5119',name:'Atenção Primária à Saúde'}],financial:{metrics:{budget:financialMetric(1000),indications:financialMetric(500),
+    proposals:financialMetric(100),committed:financialMetric(0),paid:financialMetric(0)},sourceCoverage:[]}};
+  const unknown={...row,amendment:'202643600008',essential:{...row.essential,amendment:'202643600008'},rows:[],
+    financial:{metrics:{budget:{...financialMetric(null),coverage:'partial'},committed:financialMetric(0),paid:financialMetric(null)}}};
+  const data=[known,known,unknown];
+  const matrix=amendmentCoverageMatrix(data);
+  assert.equal(matrix.length,2);
+  assert.equal(matrix[0].cells[0].coverage,'confirmed');
+  assert.deepEqual(matrix[0].programs,['Atenção Primária à Saúde']);
+  assert.deepEqual(matrix[0].areas,['Ministério da Saúde']);
+  assert.deepEqual(matrix[0].actions,['Atenção básica']);
+  assert.equal(matrix[1].cells[0].coverage,'partial');
+  assert.equal(matrix[1].cells[4].coverage,'unavailable');
+  assert.deepEqual(amendmentExecutionComparison(data).map(item=>[item.amendment,item.budget,item.paid]),
+    [[row.amendment,1000,0],['202643600008',null,null]]);
+  const territory=amendmentTerritoryRanking(data);
+  assert.equal(territory.items[0].name,'Porto Velho');
+  assert.equal(territory.items[0].amendments.length,1);
+  assert.equal(territory.items[0].beneficiaries,1);
+  assert.deepEqual([territory.items[0].metrics.budget.amount,territory.items[0].metrics.budget.confirmed,territory.items[0].metrics.paid.amount],[1000,1,0]);
+  const situations=amendmentProposalSituations(data);
+  assert.equal(situations.proposals,1);
+  assert.equal(situations.counts.analysis,1);
+  assert.equal(amendmentProposalSituations([{...unknown,financial:{metrics:{...unknown.financial.metrics,proposals:financialMetric(200)}}}]).unrepresented,1);
+});
+
+test("estado FNAS histórico de 2026 pede coleta materializada sem declarar conector ausente", () => {
+  assert.equal(fnasAwaitingCollection('fnas','not_connected',2026),true);
+  assert.equal(fnasAwaitingCollection('fnas','not_connected',2025),false);
+  const social={...row,amendment:'202643600012',essential:{...row.essential,budgetUnits:['55901']},rows:[{id:'siop-012',source:'siop',budgetUnit:'55901'}],financial:{metrics:{proposals:financialMetric(null)},sourceCoverage:[{source:'fnas',status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado.'}]}};
+  const limits=amendmentLimits(social).join(' ');
+  assert.match(limits,/FNAS: Este retrato ainda não contém coleta FNAS materializada/);
+  assert.doesNotMatch(limits,/FNAS: fonte não conectada|Fonte oficial sem contrato/);
+});
+
 test("panorama deduplica emendas e separa cobertura parcial, zero confirmado e ausência", () => {
   const known = {
     ...row,
@@ -154,6 +215,84 @@ test("panorama deduplica emendas e separa cobertura parcial, zero confirmado e a
   );
   assert.equal(result.paid, 0);
   assert.equal(result.incomplete, 2);
+});
+
+test("ranking de saldo sem empenho usa o exercício inteiro e só valores confirmados", () => {
+  const withSaldo = (amendment, amount, coverage = "confirmed") => ({
+    ...row,
+    amendment,
+    essential: { ...row.essential, amendment },
+    financial: { metrics: { withoutCommitment: { ...financialMetric(amount), coverage } } },
+  });
+  const rows = [
+    withSaldo("202643600001", 500), withSaldo("202643600002", 800),
+    withSaldo("202643600003", 800), withSaldo("202643600004", 0),
+    withSaldo("202643600005", 9000, "partial"),
+    { ...row, amendment: "202643600006" },
+    withSaldo("202643600007", -2),
+    withSaldo("202643600002", 800),
+  ];
+  const ranking = rankUncommittedAmendments(rows, 2);
+  assert.deepEqual(ranking, {
+    items: [
+      { amendment: "202643600002", amount: 800 },
+      { amendment: "202643600003", amount: 800 },
+    ],
+    positiveCount: 3, covered: 4, total: 7,
+  });
+  assert.deepEqual(rankUncommittedAmendments([withSaldo("202643600004", 0)]), {
+    items: [], positiveCount: 0, covered: 1, total: 1,
+  });
+  assert.deepEqual(rankUncommittedAmendments([withSaldo("202643600005", 9000, "partial")]), {
+    items: [], positiveCount: 0, covered: 0, total: 1,
+  });
+});
+
+test("etapas financeiras classificam emenda uma vez e preservam cobertura indisponível", () => {
+  const entry = (amendment, budget, committed, paid, paidCoverage = "confirmed") => ({
+    ...row, amendment, essential: { ...row.essential, amendment },
+    financial: { metrics: {
+      budget: financialMetric(budget), committed: financialMetric(committed),
+      paid: { ...financialMetric(paid), coverage: paidCoverage },
+    } },
+  });
+  const rows = [
+    entry("202643600001", 100, 80, 20), entry("202643600002", 100, 80, 0),
+    entry("202643600003", 100, 0, 0), entry("202643600004", 0, 0, 0),
+    entry("202643600005", 100, 0, 0, "partial"), entry("202643600002", 100, 80, 0),
+  ];
+  assert.deepEqual(amendmentExecutionStages(rows), {
+    counts: { paid: 1, committed: 1, budget: 1, zero: 1, unavailable: 1 },
+    classified: 4, total: 5,
+  });
+  assert.deepEqual(amendmentExecutionStages([]), {
+    counts: { paid: 0, committed: 0, budget: 0, zero: 0, unavailable: 0 },
+    classified: 0, total: 0,
+  });
+});
+
+test("pressão de indicações separa comparações e não promove cobertura parcial a zero", () => {
+  const entry = (amendment, excess, pending, excessCoverage = "confirmed") => ({
+    ...row, amendment, essential: { ...row.essential, amendment },
+    financial: { metrics: {
+      excessIndication: { ...financialMetric(excess), coverage: excessCoverage },
+      indicatedNotCommitted: financialMetric(pending),
+    } },
+  });
+  const rows = [
+    entry("202643600001", 200, 0), entry("202643600002", 0, 500),
+    entry("202643600003", 1000, 300, "partial"),
+    entry("202643600004", 0, 0), entry("202643600005", null, null),
+    entry("202643600002", 0, 500),
+  ];
+  assert.deepEqual(rankIndicationPressure(rows, 2), {
+    items: [
+      { amendment: "202643600002", aboveBudget: 0, notCommitted: 500 },
+      { amendment: "202643600003", aboveBudget: null, notCommitted: 300 },
+    ],
+    positiveCount: 3, total: 5, aboveBudgetCovered: 3, notCommittedCovered: 4,
+  });
+  assert.deepEqual(rankIndicationPressure([entry("202643600004", 0, 0)]).items, []);
 });
 
 test("pesquisa une somente CNPJ completo e ignora classificações de localidade", () => {
@@ -200,25 +339,87 @@ test("card transplanta seis indicadores e expansão do protótipo sem ficha ou c
     }),
   );
   assert.equal((html.match(/Ver detalhes/g) || []).length, 0);
-  assert.equal((html.match(/<button\b/g) || []).length, 0);
+  assert.equal((html.match(/class="metric-trigger"/g) || []).length, 6);
   assert.equal((html.match(/R\$\s*100,00/g) || []).length, 1);
-  assert.match(html, /Confira as destinações e operações publicadas/);
+  assert.match(html, /Resumo operacional indisponível nos registros deste retrato/);
   assert.match(html, /Registros publicados · ver detalhes/);
   assert.doesNotMatch(html, /UO:|Abrir detalhes|min-w-\[1100px\]/);
   assert.doesNotMatch(html, /Último pagamento|Referências nas fontes/);
   assert.match(html, /Empenhado/);
-  assert.match(html, /<article class="amendment-card report-fidelity k-neutro"/);
-  assert.equal(
-    (html.match(/class="amendment-value\b/g) || []).length,
-    6,
+  assert.match(
+    html,
+    /<article id="amendment-202643600007" class="amendment-card report-fidelity k-neutro"/,
   );
-  assert.equal((html.match(/<th scope="col"/g) || []).length, 8);
+  assert.equal((html.match(/class="amendment-value\b/g) || []).length, 6);
+  assert.doesNotMatch(html, /Fontes e registros da emenda|Exportar HTML/);
+  assert.match(html, /Ver descrições/);
+  assert.match(html, /Linha do tempo/);
   assert.match(html, /<details class="amendment-details">/);
-  assert.match(html, /<\/details><\/article>/);
+  assert.match(html, /<\/details><div class="amendment-footer">/);
+  assert.match(html, /<\/div><\/article>$/);
   assert.doesNotMatch(
     html,
     /amendment-report-card|class="topo"|class="vals"|conteúdo em preparação|Liquidado/,
   );
+});
+
+test("rodapé permanece acessível com detalhes fechados e Saúde exibe o órgão oficial primeiro", () => {
+  const health={...row,rows:[{id:'classificacao-saude',source:'transparencia',amendment:row.amendment,year:2026,officialClassification:true,budgetUnit:'36901',budgetUnitName:'Fundo Nacional de Saúde',beneficiary:'',status:'',date:'',amount:null,detail:'',payment:false}]};
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:health,tenantId:'tenant-test'}));
+  assert.match(html, /<h3 class="amendment-title">36000 Ministério da Saúde<\/h3>/);
+  assert.match(html, /<\/details><div class="amendment-footer">/);
+  assert.match(html, /Ver descrições.*Linha do tempo.*Votações/);
+  const mixed={...health,rows:[...health.rows,{...health.rows[0],id:'outra-unidade',budgetUnit:'55901'}]};
+  assert.notEqual(prototypeAmendment(mixed).kicker,'36000 Ministério da Saúde');
+});
+
+test("card oferece descrição do programa em modal e tipo FNS em coluna própria", () => {
+  const proposal = {
+    id: "fns-tipo-publicado", source: "investsus-fns", amendment: row.amendment,
+    year: 2026, proposalId: "36000766064202600", proposalNumber: "36000766064202600",
+    beneficiary: "FUNDO MUNICIPAL DE SAÚDE", beneficiaryDocument: "11155765000117",
+    status: "Proposta cadastrada", date: "2026-05-15", amount: 500000,
+    amendmentAttributedAmount: 500000, object: "INCREMENTO PAP", objectStage: "proposal",
+    detail: "",
+  };
+  const html = renderToStaticMarkup(React.createElement(AmendmentResultCard, {
+    row: { ...row, rows: [proposal], programIdentities: [{
+      key: "siop:5119", source: "siop", code: "5119", name: "ATENÇÃO PRIMÁRIA À SAÚDE",
+    }] }, initiallyExpanded: true,
+  }));
+  assert.match(html, /<aside class="amendment-program-description" aria-label="Descrição do programa">/);
+  assert.match(html, /ATENÇÃO PRIMÁRIA À SAÚDE/);
+  assert.match(html, /Ler descrições<\/button>/);
+  assert.match(html, /program-description-trigger" aria-haspopup="dialog"/);
+  assert.doesNotMatch(html, /amendment-descriptions-panel/);
+  assert.match(html, /<th scope="col">Tipo da proposta<\/th>/);
+  assert.match(html, /<td>INCREMENTO PAP<\/td>/);
+  assert.equal((html.match(/<th scope="col"/g) || []).length, 9);
+});
+
+test("cards preservam a mesma borda lateral e o painel acompanha o tema claro", () => {
+  const css = readFileSync(resolve("app/amendments-dashboard.css"), "utf8");
+  assert.match(css, /amendment-card\.report-fidelity\s*\{ border-left: 4px solid #327eb8/);
+  assert.match(css, /amendments-standard-card,[\s\S]*?border-left: 4px solid #327eb8/);
+  assert.match(
+    css,
+    /html:not\(\.dark\) \.amendments-prototype\s*\{[\s\S]*?color-scheme:\s*light/,
+  );
+  assert.match(
+    css,
+    /html:not\(\.dark\) \.amendments-prototype \.amendment-card\.report-fidelity\s*\{[\s\S]*?--report-card:\s*#ffffff/,
+  );
+});
+
+test("atualização de todas as fontes fica fora da configuração do SIOP", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(AmendmentsDashboard, {
+      tenantId: "tenant-refresh-test",
+      defaultName: "Parlamentar de teste",
+    }),
+  );
+  assert.equal((html.match(/Atualizar todas as fontes/g) || []).length, 1);
+  assert.ok(html.indexOf("Atualizar todas as fontes") < html.indexOf('class="siop-settings"'));
 });
 
 test("card reproduz complementação, responsável, último parecer e chamada do relatório", () => {
@@ -230,6 +431,8 @@ test("card reproduz complementação, responsável, último parecer e chamada do
     year: 2026,
     beneficiary: "ORGANIZAÇÃO DA SOCIEDADE CIVIL PENIEL",
     beneficiaryDocument: "10931619000173",
+    municipality: "Porto Velho",
+    uf: "RO",
     status: "Proposta/Plano de Trabalho em Complementação",
     date: "2026-10-23",
     detail: "Último parecer: 23/10/2026.",
@@ -257,7 +460,10 @@ test("card reproduz complementação, responsável, último parecer e chamada do
   );
   assert.equal(status.tone, "critical");
   assert.equal(status.owner, "Aguardando resposta do proponente");
-  assert.equal(status.timeline, "Último parecer: 23/10/2026 · parada há 21 dias");
+  assert.equal(
+    status.timeline,
+    "Último parecer: 23/10/2026 · parada há 21 dias",
+  );
 
   const html = renderToStaticMarkup(
     React.createElement(AmendmentResultCard, {
@@ -265,16 +471,135 @@ test("card reproduz complementação, responsável, último parecer e chamada do
     }),
   );
   assert.match(html, /data-tone="critical"/);
-  assert.match(html, /1 proposta e 1 valor sem proposta · ver detalhes/);
+  assert.match(html, /1 proposta vigente · ver detalhes/);
   assert.match(html, /1 em complementação/);
-  assert.match(html, /⚠ 1 situação crítica/);
-  assert.match(html, /<div class="status-main emphasized">/);
+  assert.doesNotMatch(html, /⚠ 1 situação crítica/);
+  assert.match(html, /rt-complement/);
   assert.match(html, /Aguardando resposta do proponente/);
   assert.match(html, /Último parecer: 23\/10\/2026/);
-  assert.equal((html.match(/class="beneficiary-disclosure"/g) || []).length, 2);
-  assert.match(html, /2 beneficiários com CNPJ confirmado/);
-  assert.match(html, /Parte publicada/);
+  assert.match(html, /<p class="amendment-narrative">Proposta de ORGANIZAÇÃO DA SOCIEDADE CIVIL PENIEL · Porto Velho aguarda resposta do proponente\. Último parecer: 23\/10\/2026/);
+  assert.doesNotMatch(html.match(/<p class="amendment-narrative">([\s\S]*?)<\/p>/)?.[1] || "", /R\$|Registros identificados|1 em complementação/);
+  assert.match(html, /ORGANIZAÇÃO DA SOCIEDADE CIVIL PENIEL · Porto Velho/);
+  assert.match(html, /<th scope="col">Proposta<\/th>/);
+  assert.match(html, /Proposta\/Plano de Trabalho em Complementação/);
   assert.doesNotMatch(html, /Proponente \/ beneficiário/);
+});
+
+test("situações comprovadas permanecem no resumo da emenda", () => {
+  const common = {
+    source: "siop",
+    amendment: row.amendment,
+    year: 2026,
+    beneficiary: "FUNDO MUNICIPAL DE SAÚDE",
+    beneficiaryDocument: "10931619000173",
+    beneficiaryRole: "indication",
+    budgetClassificationCode: "classificacao-1",
+    amount: 200000,
+    beneficiaryAmount: 200000,
+    date: "2026-11-10",
+    detail: "",
+    objectStage: "indication",
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(AmendmentResultCard, {
+      row: {
+        ...row,
+        rows: [
+          { ...common, id: "siop-impedimento-1", status: "Com impedimento" },
+          { ...common, id: "siop-impedimento-2", status: "Com impedimento" },
+          { ...common, id: "siop-neutro", status: "Beneficiário indicado" },
+          { ...common, id: "siop-outro-fundo", beneficiaryDocument: "12345678000190", status: "Beneficiário indicado" },
+        ],
+      },
+    }),
+  );
+  assert.match(html, /impedimento publicado/);
+  assert.match(html, /<p class="amendment-narrative">Item orçamentário de FUNDO MUNICIPAL DE SAÚDE tem impedimento publicado\.<\/p>/);
+  assert.match(html, /data-tone="critical"/);
+  assert.doesNotMatch(html, /Fontes e registros da emenda/);
+});
+
+test("resumo usa vínculo territorial publicado quando não há situação operacional destacável", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(AmendmentResultCard, {
+      row: {
+        ...row,
+        rows: [{
+          id: "siop-vinculo",
+          source: "siop",
+          amendment: row.amendment,
+          year: 2026,
+          beneficiary: "Fundo municipal",
+          status: "Beneficiário indicado",
+          municipality: "Porto Velho",
+          uf: "RO",
+          date: "",
+          amount: 100,
+          detail: "",
+          objectStage: "indication",
+        }],
+      },
+    }),
+  );
+  assert.match(html, /<p class="amendment-narrative">Vínculo territorial publicado: Porto Velho \(RO\)\.<\/p>/);
+});
+
+test("lista extensa pagina propostas de Parcerias sem perder a contagem total", () => {
+  const proposals = Array.from({ length: 13 }, (_, index) => {
+    const id = String(index + 1);
+    const common = {
+      source: "parcerias",
+      amendment: row.amendment,
+      year: 2026,
+      proposalId: id,
+      proposalNumber: `1100000${id.padStart(2, "0")}20260001`,
+      beneficiary: "FUNDO MUNICIPAL DE ASSISTÊNCIA SOCIAL",
+      beneficiaryDocument: "12345678000190",
+      municipality: "Porto Velho",
+      uf: "RO",
+      status: "Aprovada",
+      date: "2026-03-18",
+      amount: null,
+      amendmentAttributedAmount: 1000,
+      object: "Oferta de serviços socioassistenciais.",
+      detail: "",
+    };
+    return [
+      { ...common, id: `distribuicao-${id}`, objectStage: "proposal", amount: 1000, expenseGroup: "3" },
+      { ...common, id: `proposta-${id}`, objectStage: "proposal" },
+      { ...common, id: `parceria-${id}`, objectStage: "instrument", instrumentId: `instrumento-${id}`, beneficiary: "", amount: null, amendmentAttributedAmount: undefined },
+    ];
+  }).flat();
+  const reviewRow = {
+    ...row,
+    rows: [
+      ...proposals,
+      {
+        id: "indicacao-auxiliar",
+        source: "siop",
+        amendment: row.amendment,
+        beneficiary: "FUNDO MUNICIPAL DE ASSISTÊNCIA SOCIAL",
+        beneficiaryDocument: "12345678000190",
+        status: "Beneficiário indicado",
+        date: "",
+        amount: 200,
+        beneficiaryAmount: 200,
+        detail: "",
+        objectStage: "indication",
+      },
+    ],
+  };
+  const view = prototypeAmendment(reviewRow);
+  assert.equal(view.proposalRegister.length, 13);
+  assert.equal(view.proposalRegister.reduce((sum, item) => sum + item.attributedAmount, 0), 13000);
+  assert.equal(view.proposalRegister[0].distributions.length, 1);
+  assert.equal(view.supplementarySections.flatMap(section => section.entries).length, 1);
+  const html = renderToStaticMarkup(React.createElement(AmendmentResultCard, { row: reviewRow, initiallyExpanded: true }));
+  assert.match(html, /13 propostas/);
+  assert.equal((html.match(/data-kind="proposal"/g) || []).length, 12);
+  assert.match(html, /Página 1 de 2/);
+  assert.match(html, /1–12 de 13 registros/);
+  assert.match(html, /data-tone="neutral"/);
 });
 
 test("parte publicada separa papel, nome e CNPJ sem tratar documento como nome", () => {
@@ -368,6 +693,8 @@ test("card exibe a consolidação financeira e alerta o excesso sem chamá-lo de
       onOpen: () => {},
     }),
   );
+  const narrative = html.match(/<p class="amendment-narrative">([\s\S]*?)<\/p>/)?.[1] || "";
+  assert.doesNotMatch(narrative, /R\$|empenhados|sem empenho|pagamentos registrados/);
   for (const label of [
     "Dotação atual",
     "Propostas vigentes",
@@ -437,6 +764,8 @@ test("card mantém indicadores limpos e ficha detalhada explica ausência sem fa
     card,
     /Como foi calculado|Razão neste retrato|Complemento SIOP não ativado/,
   );
+  assert.match(card, /href="#amendments-limit-[^"]+"[^>]*>Valor parcial</);
+  assert.match(card, /href="#amendments-limit-[^"]+"[^>]*>Cobertura parcial</);
   const detail = renderToStaticMarkup(
     React.createElement(AmendmentFinancialSummary, { financial }),
   );
@@ -521,7 +850,8 @@ test("card sem cobertura não fabrica saldo nem classificação de risco", () =>
     }),
   );
   assert.doesNotMatch(html, /data-tone="critical"/);
-  assert.match(html, /valores ausentes permanecem não informados/);
+  assert.match(html, /data-coverage="unavailable"/);
+  assert.match(html, /Cobertura parcial/);
 });
 
 test("métrica consolidada nula não é substituída por total legado", () => {
@@ -538,7 +868,6 @@ test("métrica consolidada nula não é substituída por total legado", () => {
         "withoutIndication",
         "indications",
         "excessIndication",
-        "indicatedNotCommitted",
         "indicatedNotCommitted",
       ].map((key) => [key, metric]),
     ),
@@ -594,7 +923,8 @@ test("expansão usa details nativo sem abrir modal ou aninhar controles", () => 
     React.createElement(AmendmentResultCard, { row }),
   );
   assert.match(html, /<details class="amendment-details"><summary>/);
-  assert.doesNotMatch(html, /<button|role="dialog"|role="button"/);
+  assert.doesNotMatch(html, /role="dialog"|role="button"/);
+  assert.match(html, /class="metric-trigger"/);
 });
 
 test("beneficiário não ocupa o resumo visual do card", () => {
@@ -611,7 +941,7 @@ test("beneficiário não ocupa o resumo visual do card", () => {
     }),
   );
   assert.doesNotMatch(html, /12\.345\.678\/0001-90/);
-  assert.match(html, /Confira as destinações e operações publicadas/);
+  assert.match(html, /Resumo operacional indisponível nos registros deste retrato/);
 });
 
 test("dashboard reserva dados ausentes sem exibir funcionalidades fora do escopo", () => {
@@ -627,12 +957,188 @@ test("dashboard reserva dados ausentes sem exibir funcionalidades fora do escopo
   assert.match(html, /aria-busy="true"/);
   assert.match(html, /Série histórica indisponível/);
   assert.match(html, /Saúde das fontes/);
+  assert.match(html, /data-section="sources"[^>]*>[\s\S]*?aria-expanded="false"/);
+  assert.match(html, /<section class="card panel source-health-disclosure">/);
+  assert.ok(html.lastIndexOf('Saúde das fontes')>html.lastIndexOf('Limites da consulta'));
+  assert.doesNotMatch(html, /Radar de atenção|Maiores saldos sem empenho/);
+  assert.match(html, /Etapa financeira por emenda/);
+  assert.match(html, /Indicações que pedem atenção/);
   assert.match(html, /Distribuição das emendas no mapa/);
+  assert.match(html, /id="amendments-alerts"[\s\S]*role="tablist" aria-label="Tipo de alerta"/);
+  assert.ok(html.indexOf('id="amendments-alerts"') < html.indexOf('id="consultation-title"'));
+  assert.match(html, /id="amendments-query-limits"/);
+  assert.match(html, /Limites da consulta/);
+  assert.doesNotMatch(html, /Regras permanentes desta leitura/);
   assert.match(html, /data-loading-skeleton="map"/);
   assert.doesNotMatch(
     html,
     /Pesquisa de beneficiários|Alertas de emendas|Ficha completa/,
   );
+});
+
+test("alertas de cobertura levam aos limites consolidados no final da página", () => {
+  const tenantId = "limits";
+  const financial = {
+    metrics: {
+      budget: financialMetric(1000),
+      indications: financialMetric(500),
+      proposals: { ...financialMetric(300), coverage: "partial" },
+      committed: financialMetric(200),
+      paid: financialMetric(0),
+      withoutCommitment: financialMetric(800),
+    },
+  };
+  writeAmendmentsCache("context", ["preview", tenantId], {
+    name: "Parlamentar",
+    years: [2026],
+  });
+  writeAmendmentsCache("state", ["preview", tenantId], {
+    settings: { sourceMode: "public" },
+  });
+  writeAmendmentsCache("snapshot", ["preview", tenantId, 2026], {
+    rows: [
+      {
+        ...row,
+        financial,
+        rows: [
+          {
+            id: "siop-indication-limit",
+            source: "siop",
+            amendment: row.amendment,
+            year: 2026,
+            beneficiary: "Fundo de Saúde",
+            beneficiaryDocument: "12345678000190",
+            beneficiaryAmount: 500,
+            budgetUnit: "36901",
+            objectStage: "indication",
+            status: "Beneficiário indicado",
+            date: "",
+            amount: 500,
+            detail: "",
+            payment: false,
+          },
+          {
+            id: "fns-limit",
+            source: "investsus-fns",
+            amendment: row.amendment,
+            year: 2026,
+            beneficiary: "",
+            status: "Consulta parcial",
+            date: "",
+            amount: null,
+            detail: "",
+            payment: false,
+            coverageMessage: "A fonte cobre somente propostas FAF do exercício.",
+          },
+        ],
+      },
+    ],
+    result: {
+      rows: [],
+      cacheStatus: "partial",
+      partial: true,
+      stale: false,
+      sources: [
+        {
+          source: "investsus-fns",
+          status: "partial",
+          message: "Uma proposta permaneceu pendente de consulta.",
+        },
+      ],
+    },
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(AmendmentsDashboard, {
+      tenantId,
+      defaultName: "Parlamentar",
+    }),
+  );
+  assert.match(
+    html,
+    /href="#amendments-query-limits"[^>]*>Cobertura parcial ou desatualizada/,
+  );
+  assert.match(html, /href="#amendments-query-limits"[^>]*>Parcial/);
+  assert.doesNotMatch(html, /Cobertura incompleta: propostas/);
+  assert.match(html, /1 indicação com proposta ainda não localizada/);
+  assert.match(html, /Uma proposta permaneceu pendente de consulta/);
+  assert.match(html, /A fonte cobre somente propostas FAF do exercício/);
+  assert.match(html, /Comparações das indicações/);
+  assert.match(html, /Valores sem confirmação não entram no gráfico nem são tratados como zero/);
+  assert.ok(html.lastIndexOf("Limites da consulta") > html.lastIndexOf("Radar de atenção"));
+});
+
+test("proposta não localizada segue a cobertura da integração aplicável e aparece nos limites", () => {
+  const indication = {
+    id: "indicacao-saude",
+    source: "siop",
+    amendment: row.amendment,
+    year: 2026,
+    beneficiary: "Fundo de Saúde",
+    beneficiaryDocument: "12345678000190",
+    beneficiaryAmount: 200000,
+    budgetUnit: "36901",
+    status: "Beneficiário indicado",
+    date: "",
+    amount: 200000,
+    detail: "",
+    objectStage: "indication",
+  };
+  const sources = [
+    { source: "parcerias", status: "ok" },
+    { source: "transferegov", status: "ok" },
+    { source: "investsus-fns", status: "partial" },
+    { source: "fnas", status: "not_connected" },
+  ];
+  const partial = {
+    ...row,
+    rows: [indication],
+    essential: { ...row.essential, budgetUnits: ["36901"] },
+    financial: {
+      metrics: { proposals: { ...financialMetric(null), coverage: "unavailable" } },
+      sourceCoverage: sources,
+    },
+  };
+  const partialView = prototypeAmendment(partial);
+  assert.equal(partialView.proposal.withoutProposalCount, 0);
+  assert.equal(partialView.proposal.unresolvedCount, 1);
+  assert.match(partialView.beneficiarySections[0].summary, /Proposta não localizada na cobertura disponível/);
+  assert.match(amendmentLimits(partial).join(" "), /1 indicação com proposta ainda não localizada[\s\S]*FNS público: cobertura parcial[\s\S]*não comprova ausência de proposta/);
+  assert.doesNotMatch(amendmentLimits(partial).join(" "), /Cobertura incompleta: propostas/);
+
+  const complete = {
+    ...partial,
+    financial: {
+      ...partial.financial,
+      metrics: { proposals: financialMetric(0) },
+      sourceCoverage: sources.map(source => source.source === "investsus-fns" ? { ...source, status: "ok" } : source),
+    },
+  };
+  const completeView = prototypeAmendment(complete);
+  assert.equal(completeView.proposal.withoutProposalCount, 1);
+  assert.equal(completeView.proposal.unresolvedCount, 0);
+  assert.match(completeView.beneficiarySections[0].summary, /Sem proposta vinculada nas fontes consultadas/);
+  assert.match(amendmentLimits(complete).join(" "), /1 indicação sem proposta vinculada nas fontes aplicáveis com cobertura confirmada/);
+
+  const unrelatedFNS = {
+    ...complete,
+    rows: [{ ...indication, budgetUnit: "30101" }],
+    essential: { ...row.essential, budgetUnits: ["30101"] },
+    financial: { ...complete.financial, sourceCoverage: sources },
+  };
+  assert.equal(prototypeAmendment(unrelatedFNS).proposal.coverageComplete, true);
+
+  const assistance = {
+    ...complete,
+    rows: [
+      { ...indication, id: "indicacao-assistencia", budgetUnit: "55901" },
+      { ...indication, id: "distribuicao-assistencia", source: "parcerias", budgetUnit: undefined },
+    ],
+    essential: { ...row.essential, budgetUnits: ["55901"] },
+  };
+  const assistanceView = prototypeAmendment(assistance);
+  assert.equal(assistanceView.proposal.missingCount, 0);
+  assert.ok(assistanceView.beneficiarySections.every(section => !section.summary.includes("proposta")));
+  assert.doesNotMatch(amendmentLimits(assistance).join(" "), /proposta ainda não localizada|sem proposta vinculada/);
 });
 
 test("projeção coletiva não soma fontes nem atribui pagamento de indicação", () => {
@@ -749,6 +1255,17 @@ test("CNPJ e JSON original recebem formatação sem alterar o conteúdo", () => 
     formatOriginalPayload('{"valor":1,"itens":[2]}'),
     '{\n  "valor": 1,\n  "itens": [\n    2\n  ]\n}',
   );
+});
+
+test("evidência FNAS arquivada oferece arquivo legível e aponta para a página pública estável", () => {
+  const binary=Buffer.from('PK1234');
+  const archive=archivedFnasPayload(JSON.stringify({encoding:'base64-xlsx',sha256:'a'.repeat(64),data:binary.toString('base64')}));
+  assert.equal(archive?.kind,'xlsx');
+  assert.equal(archive?.size,binary.length);
+  assert.equal(archivedFnasPayload('{"encoding":"base64-xlsx","data":"AAAA"}'),null);
+  assert.equal(officialEvidencePage('https://paineis.mds.gov.br/public/tempcontent/session/file.xlsx?serverNodeId=x'),'https://fnas.mds.gov.br/acesse-agora-novo-portal-de-dados-do-fnas/');
+  const sourcePage='https://paineis.mds.gov.br/public/extensions/Acompanhamento_de_Programacoes_do_Estrutura_SUAS/Acompanhamento_de_Programacoes_do_Estrutura_SUAS.html';
+  assert.equal(archivedFnasPayload(JSON.stringify({encoding:'base64-xlsx',sha256:'a'.repeat(64),data:binary.toString('base64'),sourcePage}))?.sourcePage,sourcePage);
 });
 
 test("registro composto do SIOP encontra o item e o beneficiário no payload original", () => {
@@ -1040,11 +1557,11 @@ test("estado do SIOP distingue configuração atual de retrato ainda não atuali
     const settings = { sourceMode: "enriched", [credential]: true };
     assert.equal(
       siopActivationLabel(settings, "not_configured"),
-      "Acesso salvo · atualizar fontes",
+      "Acesso salvo · use Atualizar todas as fontes",
     );
     assert.equal(
       siopActivationLabel(settings, undefined),
-      "Acesso salvo · atualizar fontes",
+      "Acesso salvo · use Atualizar todas as fontes",
     );
     assert.equal(
       siopActivationLabel(settings, "error"),
@@ -1058,7 +1575,7 @@ test("estado do SIOP distingue configuração atual de retrato ainda não atuali
 const { withDetailedProposals } = await server.ssrLoadModule(
   "/app/amendment-prototype-model.ts",
 );
-test("consulta individual atualiza propostas sem alterar totais do snapshot", () => {
+test("consulta individual complementa operações sem alterar qualquer indicador materializado", () => {
   const financial = {
     amendment: row.amendment,
     metrics: {
@@ -1094,12 +1611,121 @@ test("consulta individual atualiza propostas sem alterar totais do snapshot", ()
       },
     },
   });
-  assert.equal(result.financial.metrics.proposals.amount, 430000);
+  assert.equal(result.financial.metrics.proposals.amount, null);
   assert.equal(result.financial.metrics.budget.amount, 1000);
   assert.equal(original.financial.metrics.proposals.amount, null);
   const html = renderToStaticMarkup(
     React.createElement(AmendmentResultCard, { row: result }),
   );
-  assert.match(html, /<code>731926<\/code>/);
-  assert.match(html, /Parcela desta emenda: R\$\s*430\.000,00/);
+  assert.doesNotMatch(html, /731926/);
+  assert.match(html, /Número oficial não publicado/);
+  assert.match(html, /R\$\s*430\.000,00/);
+});
+
+
+test("instrumento em execução não confirma pagamento e datas preservam o evento publicado", async () => {
+  const {amendmentStatusPresentation} = await server.ssrLoadModule("/app/amendment-prototype-model.ts");
+  const record = {source:"parcerias",id:"instrumento-1",detail:"",status:"Em execução",objectStage:"instrument",date:"2026-11-01",dateKind:"signature"};
+  const view = amendmentStatusPresentation(record);
+  assert.equal(view.tone,"success"); assert.equal(view.owner,"Instrumento em execução");
+  assert.match(view.timeline,/Assinatura publicada/); assert.doesNotMatch(view.timeline,/Situação desde|parada há/);
+  const submission=amendmentStatusPresentation({...record,objectStage:"proposal",status:"Aprovada",dateKind:"submission"});
+  assert.match(submission.timeline,/Cadastrada em/);
+  assert.equal(amendmentStatusPresentation({...record,status:"Pagamento parcial",paid:20,committed:100}).tone,"financial");
+});
+
+test("repasses FNAS mantêm ordem bancária, fundo recebedor e não viram propostas ou pago", () => {
+  const transfers=["1001","1002"].map(ob=>({id:`fnas-repasse-110001520260001-${ob}`,source:"fnas",amendment:row.amendment,year:2026,beneficiary:"FUNDO MUNICIPAL DE ASSISTÊNCIA SOCIAL",beneficiaryRole:"fund_recipient",municipality:"Porto Velho",uf:"RO",status:"Repasse fundo a fundo publicado",date:"",amount:50000,payment:false,paid:null,committed:null,operationKind:"fund_transfer",proposalId:"110001520260001",proposalNumber:"110001520260001",instrumentId:ob,detail:"Vínculo oficial por programação.",coverageStatus:"partial"}));
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,rows:transfers,paid:null,committed:null},initiallyExpanded:true}));
+  assert.match(html,/2 repasses pagos por OB · ver detalhes/);
+  assert.match(html,/Repasse fundo a fundo/);
+  assert.match(html,/OB 1001/);
+  assert.match(html,/OB 1002/);
+  assert.match(html,/data-kind="fund-transfer"/);
+  assert.doesNotMatch(html,/2 propostas vigentes/);
+});
+
+test("programação FNAS sem OB aparece separada de repasse e de proposta", () => {
+  const programming={id:"fnas-programacao-110001520260002",source:"fnas",amendment:row.amendment,year:2026,beneficiary:"ALTA FLORESTA D'OESTE",beneficiaryRole:"programmed_entity",beneficiaryDocument:"20973142000142",municipality:"Alta Floresta D'Oeste",uf:"RO",status:"PROGRAMAÇÃO EMPENHADA",date:"",amount:100000,amendmentAttributedAmount:100000,payment:false,paid:null,committed:50000,operationKind:"fund_programming",proposalId:"110001520260002",proposalNumber:"110001520260002",detail:"Programação sem OB publicada.",coverageStatus:"partial"};
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:{...row,rows:[programming],paid:null,committed:null},initiallyExpanded:true}));
+  assert.match(html,/1 programação FNAS sem OB · ver detalhes/);
+  assert.match(html,/Programação FNAS sem OB publicada/);
+  assert.match(html,/20\.973\.142\/0001-42/);
+  assert.match(html,/OB não publicada nesta exportação/);
+  assert.match(html,/data-kind="fund-programming"/);
+  assert.match(html,/100\.000,00/);
+  assert.doesNotMatch(html,/1 repasse fundo a fundo|1 proposta vigente/);
+});
+
+test("plano de trabalho complementa o plano de ação sem contar seu histórico", () => {
+  const plan = {id:"pa-98719",source:"transferegov",amendment:row.amendment,proposalId:"98719",proposalNumber:"09032026-2-098719",status:"CIENTE",workPlanStatus:"Em Complementação",workPlanStatusDate:"2026-11-10T19:31:38",date:"",amount:500,beneficiary:"Município",detail:"",objectStage:"proposal",operationKind:"action_plan"};
+  const view = prototypeAmendment({...row,rows:[plan,{...plan,id:"public-plan-history-1",workPlanStatus:undefined,status:"CIENTE"}]});
+  assert.equal(view.proposal.planCount,1);
+  assert.equal(view.operationalTables.get("Planos de ação").length,1);
+  assert.equal(view.planHistory.length,1);
+  assert.match(view.warningBadges[0].label,/1 em complementação/);
+  assert.match(view.operationalTables.get("Planos de ação")[0].status.timeline,/Situação desde: 10\/11\/2026/);
+});
+
+test("a ação do SIOP prevalece sobre código inválido do programa e marcador Múltiplo", () => {
+  const view=prototypeAmendment({...row,programIdentities:[{source:"transferegov",code:"programa",actionCode:"1",actionName:"Nome estranho"}],rows:[
+    {source:"siop",id:"item",amendment:row.amendment,actionCode:"20ZG",status:"Dotação",detail:"",beneficiary:"",date:"",amount:null},
+    {source:"transparencia",id:"total",amendment:row.amendment,actionCode:"-14",actionName:"Múltiplo",officialClassification:true,status:"",detail:"",beneficiary:"",date:"",amount:null},
+  ]});
+  assert.deepEqual(view.actions,["20ZG"]);
+  assert.equal(view.title,"Formulação e Gestão da Política Cultural");
+});
+
+test("um fundo com duas OBs tem uma linha e a parceria da programação permanece dentro dela", () => {
+  const base = {source:"fnas",amendment:row.amendment,year:2026,beneficiary:"Fundo municipal",beneficiaryDocument:"99000000000199",beneficiaryRole:"fund_recipient",municipality:"Município",status:"OB efetivada",date:"",operationKind:"fund_transfer",proposalNumber:"123456789012345",detail:"",payment:false};
+  const transfers = ["31","32"].map((ob,i)=>({...base,id:"fnas-"+ob,instrumentId:ob,amount:100*(i+1)}));
+  const partnership = {...base,source:"parcerias",id:"proposta-42",proposalId:"42",status:"Aprovada",beneficiaryRole:"proposal_recipient",objectStage:"proposal",operationKind:"proposal",amount:300,amendmentAttributedAmount:300};
+  const view = prototypeAmendment({...row,rows:[...transfers,partnership]},[]);
+  const groups = view.fundSections.get("Repasses fundo a fundo");
+  assert.equal(groups.length,1);
+  assert.equal(groups[0].total,300);
+  assert.equal(groups[0].proposals.length,1);
+  assert.equal(view.proposalRegister.length,0);
+  assert.match(view.proposal.label,/1 fundo pago e 2 ordens bancárias/);
+});
+
+test("linha FNAS usa indicação SIOP e agrega empenhos por programação sem duplicar OB", () => {
+  const amendment="202643600012", doc="18919260000120";
+  const base={amendment,year:2026,beneficiary:"FUNDO MUNICIPAL DE ASSISTÊNCIA SOCIAL",beneficiaryDocument:doc,municipality:"Porto Velho",detail:"",date:"2026-06-09"};
+  const rows=[
+    {...base,id:"ob-1",source:"fnas",operationKind:"fund_transfer",beneficiaryRole:"fund_recipient",proposalNumber:"110020520260001",instrumentId:"2985",status:"PROGRAMAÇÃO COM OB EFETIVADA",amount:200,committed:200},
+    {...base,id:"ob-2",source:"fnas",operationKind:"fund_transfer",beneficiaryRole:"fund_recipient",proposalNumber:"110020520260002",instrumentId:"6905",status:"PROGRAMAÇÃO COM OB EFETIVADA",amount:500,committed:500},
+    {...base,id:"siop-1",source:"siop",beneficiary:doc,beneficiaryAmount:700,amount:700,budgetProgrammingCode:"219G",budgetClassificationCode:"3341",expenseGroup:"3",status:"Dotação"},
+    {...base,id:"siop-2",source:"siop",beneficiary:doc,beneficiaryAmount:250,amount:250,budgetProgrammingCode:"219G",budgetClassificationCode:"4441",expenseGroup:"4",status:"Dotação"},
+    {...base,id:"parceria-1",source:"parcerias",operationKind:"proposal",objectStage:"indication",beneficiaryAmount:400,amount:400,status:"Aprovada"},
+    {...base,id:"parceria-2",source:"parcerias",operationKind:"proposal",objectStage:"indication",beneficiaryAmount:700,amount:700,status:"Aprovada"},
+    {...base,id:"proposta-1",source:"parcerias",operationKind:"proposal",objectStage:"proposal",proposalNumber:"110020520260001",proposalId:"1",amendmentAttributedAmount:200,amount:200,status:"Aprovada"},
+    {...base,id:"proposta-2",source:"parcerias",operationKind:"proposal",objectStage:"proposal",proposalNumber:"110020520260002",proposalId:"2",amendmentAttributedAmount:500,amount:500,status:"Aprovada"},
+  ];
+  const view=prototypeAmendment({...row,id:amendment,amendment,rows});
+  const html=renderToStaticMarkup(React.createElement(AmendmentReportTable,{view,amendment}));
+  const fund=html.match(/<tr data-kind="fund-transfer"[\s\S]*?<\/tr>/)?.[0] || "";
+  assert.match(fund,/950,00/);
+  assert.match(fund,/Empenhado[\s\S]*700,00/);
+  assert.match(fund,/Sim[\s\S]*700,00/);
+  assert.match(fund,/<td>R\$[\s\S]*?700,00<\/td><td><span/);
+  assert.doesNotMatch(fund,/1\.100,00/);
+});
+
+test("limite da consulta explica indicação do SIOP não conciliada com Parcerias", () => {
+  const financial={metrics:{proposals:financialMetric(0),indications:{...financialMetric(null),coverage:"conflict",excluded:[{source:"parcerias",reason:"Valor ou beneficiário de Parcerias sem correspondência segura na indicação vigente do SIOP."}]}},sourceCoverage:[{source:"siop",status:"ok"},{source:"parcerias",status:"ok"}]};
+  const limits=amendmentLimits({...row,financial});
+  assert.match(limits.join(" "),/Indicações do SIOP e vínculos de Parcerias não conciliados/);
+  assert.match(limits.join(" "),/excesso e saldo de indicação não são confirmados/);
+});
+
+test("indicação oficial de Discricionárias sem ID de proposta aparece na chamada e na tabela", () => {
+  const amendment="202643600006";
+  const indication={id:"discr-ind-006",source:"discricionarias",amendment,year:2026,beneficiary:"",beneficiaryDocument:"15862741000159",beneficiaryRole:"indication",objectStage:"indication",transferProgramId:"5500020260005",status:"Indicação sem ID de proposta neste arquivo",date:"",amount:200000,detail:"",payment:false};
+  const view=prototypeAmendment({...row,id:amendment,amendment,rows:[indication],financial:{metrics:{proposals:financialMetric(0)},sourceCoverage:[{source:"parcerias",status:"ok"},{source:"transferegov",status:"ok"},{source:"discricionarias",status:"ok"}]}});
+  assert.match(view.proposal.label,/1 valor sem proposta/);
+  const html=renderToStaticMarkup(React.createElement(AmendmentReportTable,{view,amendment}));
+  assert.match(html,/15\.862\.741\/0001-59/);
+  assert.match(html,/Indicação sem ID de proposta no arquivo oficial/);
+  assert.match(html,/200\.000,00/);
 });

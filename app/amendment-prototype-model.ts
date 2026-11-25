@@ -5,6 +5,7 @@ import {
   projectReportHierarchy,
   reportCnpj,
   reportMoney,
+  reportSources,
   type ReportObservation,
 } from "./amendment-report-projection";
 
@@ -47,12 +48,37 @@ export type AmendmentBeneficiarySection = {
   key: string;
   name: string;
   document: string | null;
+  locality: string | null;
   roles: string[];
   entries: AmendmentTableEntry[];
   proposalCount: number;
   indicationAmount: number | null;
   summary: string;
   conflict: boolean;
+  badges: { tone: AmendmentStatusTone; label: string }[];
+  hiddenBadgeCount: number;
+};
+
+export type AmendmentProposalSection = {
+  key: string;
+  conflict: boolean;
+  number: string;
+  source: string;
+  externalReference: string | null;
+  record: ReportObservation;
+  current: boolean;
+  officialUrl: string | null;
+  party: AmendmentPartyPresentation;
+  locality: string | null;
+  status: AmendmentStatusPresentation;
+  attributedAmount: number | null;
+  globalAmount: number | null;
+  publishedPaid: number | null;
+  publishedCommitted: number | null;
+  hasPartnership: boolean;
+  object: string | null;
+  distributions: AmendmentTableEntry[];
+  instruments: AmendmentTableEntry[];
 };
 
 const normalize = (value: string) =>
@@ -71,7 +97,7 @@ function parsePublishedDate(value: string) {
   return null;
 }
 
-function formatPublishedDate(value: string) {
+export function formatPublishedDate(value: string) {
   const parsed = parsePublishedDate(value);
   if (!parsed) return value;
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(parsed);
@@ -86,6 +112,7 @@ function elapsedDays(value: string, now: Date) {
 }
 
 function explicitOpinionDate(record: ReportObservation) {
+  if(record.dateKind === "opinion" && record.date)return record.date;
   const match = record.detail.match(
     /(?:ultimo|último)\s+parecer(?:\s+(?:em|de)|\s*:)?\s*(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})/i,
   );
@@ -96,7 +123,7 @@ function explicitOpinionDate(record: ReportObservation) {
 export function amendmentPartyPresentation(record: ReportObservation): AmendmentPartyPresentation {
   const rawName = record.beneficiary?.trim() || "";
   const document = reportCnpj(record.beneficiaryDocument || "") || reportCnpj(rawName) || null;
-  const namePublished = Boolean(rawName && !reportCnpj(rawName));
+  const namePublished = Boolean(rawName && !reportCnpj(rawName) && !/^(nome nao publicado|parte nao publicada|nao informado)/.test(normalize(rawName)));
   const isIndication =
     record.objectStage === "indication" || record.beneficiaryRole === "indication";
   let role = "Parte publicada pela fonte";
@@ -113,7 +140,14 @@ export function amendmentPartyPresentation(record: ReportObservation): Amendment
   if (record.source === "parcerias" && record.objectStage === "instrument") {
     role = "Ente recebedor do instrumento";
   }
-  if (record.beneficiaryRole === "execution") role = "Beneficiário da execução";
+  if (record.beneficiaryRole === "proposal_recipient") role = "Ente recebedor da proposta";
+  if (record.beneficiaryRole === "instrument_recipient") role = "Ente recebedor do instrumento";
+  if (record.beneficiaryRole === "plan_beneficiary") role = "Beneficiário do plano de ação";
+  if (record.beneficiaryRole === "execution") role = "Favorecido da execução financeira";
+  if (record.beneficiaryRole === "fund_recipient") role = "Fundo recebedor do repasse";
+  if (record.beneficiaryRole === "programmed_entity") role = "Ente cadastrado na programação FNAS";
+  if (record.source === "discricionarias" && record.objectStage === "proposal") role = "Proponente";
+  if (isDirect(record)) role = "Órgão executor de aplicação direta";
   return {
     name: namePublished
       ? rawName
@@ -131,45 +165,52 @@ export function amendmentStatusPresentation(
   record: ReportObservation,
   now = new Date(),
 ): AmendmentStatusPresentation {
+  if (record.workPlanStatus && isPlan(record) && !/impedid|cancelad|anulad/.test(normalize(record.status))) {
+    return amendmentStatusPresentation({...record, workPlanStatus: undefined,
+      status: `Plano de trabalho · ${record.workPlanStatus}`, date: record.workPlanStatusDate || "", dateKind: "status_transition"}, now);
+  }
   const primary = record.status?.trim() || "Situação não informada";
-  const status = normalize(primary);
+  const status = normalize(primary).replace(/_/g, " ");
   const detail = normalize(record.detail || "");
   const opinionDate = explicitOpinionDate(record);
   const publishedDate = opinionDate || record.date || "";
   const days = publishedDate ? elapsedDays(publishedDate, now) : null;
-  const statusDate = record.source === "investsus-fns";
-  const ageReliable = Boolean(opinionDate) || statusDate || detail.includes("historico");
+  const statusDate = record.dateKind === "status_transition";
   const opinionTimeline = opinionDate
-    ? `Último parecer: ${formatPublishedDate(opinionDate)}${days === null ? "" : ` · há ${days} dias`}`
+    ? `Último parecer: ${formatPublishedDate(opinionDate)}${days === null ? "" : ` · há ${days} ${days === 1 ? "dia" : "dias"}`}`
     : record.date
-      ? `${statusDate ? "Situação desde" : "Data publicada"}: ${formatPublishedDate(record.date)}${statusDate && days !== null ? ` · há ${days} dias` : ""}`
+      ? `${statusDate ? "Situação desde" : record.dateKind === "submission" ? "Cadastrada em" : record.dateKind === "signature" ? "Assinatura publicada" : record.dateKind === "bank_order" ? "Data da OB" : "Última atualização publicada"}: ${formatPublishedDate(record.date)}${statusDate && days !== null ? ` · há ${days} ${days === 1 ? "dia" : "dias"}` : ""}`
       : "Data da situação não informada";
   const waitingProponent =
     status.includes("complementacao") &&
     !status.includes("complementado") &&
     !status.includes("enviado para analise");
-  const withMinistry =
+  const withMinistry = !status.includes("aguardando envio") && (
     status.includes("enviado para analise") ||
+    /(?:em |para |de )analise\b/.test(status) ||
     status.includes("analise tecnica") ||
     status.includes("reanalise") ||
-    status.includes("analise de merito");
+    status.includes("analise de merito"));
   const awaitingFormalization = status.includes("aguardando formalizacao");
   const rowCommitted = typeof record.committed === "number" && record.committed > 0;
   const rowPaid = typeof record.paid === "number" && record.paid > 0;
   const awaitingPayment =
     status.includes("aguardando pagamento") ||
-    (rowCommitted && !rowPaid && !waitingProponent && !awaitingFormalization);
+    (rowCommitted && record.paid === 0 && !waitingProponent && !awaitingFormalization);
   const paid = /\b(?:paga|pago|quitada|quitado)\b/.test(status) || rowPaid;
-  const impeded = status.includes("impedimento") || detail.includes("impedimento publicado");
+  const impeded = /\bimpedid[ao]\b/.test(status) || (!status.includes("sem impedimento") && status.includes("impedimento")) || /rejeitad|bloquead/.test(status) || detail.includes("impedimento publicado:");
 
+  if (/\batrasad[ao]s?\b/.test(status) && !/sem atraso|nao atrasad/.test(status)) {
+    return { tone: "attention", icon: "⚠", primary, owner: "Atrasada", timeline: opinionTimeline, emphasized: true };
+  }
   if (waitingProponent) {
     return {
       tone: "critical",
       icon: "⚠",
       primary,
-      owner: "Aguardando resposta do proponente",
+      owner: record.source === "fnas" ? "Aguardando complementação do gestor" : "Aguardando resposta do proponente",
       timeline: opinionDate
-        ? `Último parecer: ${formatPublishedDate(opinionDate)}${days === null ? "" : ` · parada há ${days} dias`}`
+        ? `Último parecer: ${formatPublishedDate(opinionDate)}${days === null ? "" : ` · parada há ${days} ${days === 1 ? "dia" : "dias"}`}`
         : opinionTimeline,
       emphasized: true,
     };
@@ -186,12 +227,12 @@ export function amendmentStatusPresentation(
   }
   if (awaitingFormalization) {
     return {
-      tone: ageReliable && days !== null && days > 30 ? "critical" : "ministry",
-      icon: ageReliable && days !== null && days > 30 ? "⚠" : "",
+      tone: "ministry",
+      icon: "",
       primary,
       owner: "Com o órgão responsável",
       timeline: opinionTimeline,
-      emphasized: ageReliable && days !== null && days > 30,
+      emphasized: false,
     };
   }
   if (withMinistry) {
@@ -204,12 +245,21 @@ export function amendmentStatusPresentation(
       emphasized: false,
     };
   }
-  if (paid) {
+  if (record.source === "fnas" && record.operationKind === "fund_transfer" && record.instrumentId && record.amount != null) {
+    return {tone:"success",icon:"✓",primary,owner:"Repasse FNAS confirmado por OB",timeline:opinionTimeline,emphasized:false};
+  }
+  if (record.source === "fnas" && record.operationKind === "fund_programming" && rowCommitted) {
+    return {tone:"financial",icon:"⏳",primary,owner:"Programação empenhada sem OB publicada",timeline:opinionTimeline,emphasized:false};
+  }
+  if (status.includes("pagamento parcial") || (rowPaid && rowCommitted && record.paid! < record.committed!)) {
+    return {tone:"financial", icon:"⏳", primary, owner:"Pagamento parcial publicado", timeline:opinionTimeline, emphasized:false};
+  }
+  if (paid || (record.objectStage === "instrument" && status.includes("em execucao"))) {
     return {
       tone: "success",
       icon: "✓",
       primary,
-      owner: "Pagamento registrado na fonte",
+      owner: !paid ? "Instrumento em execução" : record.objectStage === "proposal" ? "Pagamento publicado na proposta; não individualizado por emenda" : "Pagamento registrado na fonte",
       timeline: opinionTimeline,
       emphasized: false,
     };
@@ -229,12 +279,18 @@ export function amendmentStatusPresentation(
     icon: "",
     primary,
     owner: "",
-    timeline: record.date ? `Data publicada: ${formatPublishedDate(record.date)}` : "",
+    timeline: record.date ? opinionTimeline : "",
     emphasized: false,
   };
 }
 
+// The Parcerias adapter stores parceria.nu_externo in proposalNumber on operational rows.
+function publicProposalNumber(record: ReportObservation) {
+  if (record.source === "parcerias" && /^(?:proposta|distribuicao|parceria)-/.test(record.id)) return null;
+  return record.proposalNumber || null;
+}
 function operationKey(record: ReportObservation) {
+  if (record.proposalNumber) return `public-proposal:${record.proposalNumber}`;
   if (record.proposalId) return `${record.source}:proposal:${record.proposalId}`;
   const plan = record.detail.match(/(?:historico do |histórico do )?plano\s+([^;.\s]+)/i)?.[1];
   if (plan) return `${record.source}:plan:${plan}`;
@@ -247,36 +303,72 @@ function beneficiaryIdentity(record: ReportObservation) {
   );
 }
 
-function buildBeneficiarySections(table: AmendmentTableEntry[]): AmendmentBeneficiarySection[] {
-  const documentsByOperation = new Map<string, Set<string>>();
-  for (const entry of table) {
-    if (!entry.party.document) continue;
-    const key = operationKey(entry.record);
-    const documents = documentsByOperation.get(key) || new Set<string>();
-    documents.add(entry.party.document);
-    documentsByOperation.set(key, documents);
+function beneficiaryStatusBadge(entry: AmendmentTableEntry) {
+  const { tone, owner, primary } = entry.status;
+  const status = normalize(primary);
+  if (owner === "Atrasada") return { tone, label: "atrasada", priority: 5 };
+  if (tone === "critical") {
+    if (owner === "Aguardando resposta do proponente") {
+      return { tone: "attention" as const, label: "em complementação", priority: 5 };
+    }
+    if (status.includes("impedimento")) {
+      return { tone, label: "com impedimento", priority: 5 };
+    }
+    return { tone, label: "situação crítica", priority: 5 };
   }
+  if (tone === "financial") {
+    return {
+      tone,
+      label: status.includes("parcial") ? "pagamento parcial" : "aguardando pagamento",
+      priority: 4,
+    };
+  }
+  if (tone === "ministry") {
+    return {
+      tone,
+      label: status.includes("formalizacao") ? "aguardando formalização" : "em análise",
+      priority: 3,
+    };
+  }
+  if (tone === "success") {
+    return {
+      tone,
+      label: entry.record.operationKind === "fund_transfer"
+        ? "OB publicada"
+        : entry.record.objectStage === "proposal"
+        ? "proposta paga na fonte"
+        : owner === "Instrumento em execução"
+          ? "instrumento em execução"
+          : "pagamento na fonte",
+      priority: 2,
+    };
+  }
+  return null;
+}
+
+function buildBeneficiarySections(table: AmendmentTableEntry[], proposalCoverageComplete: boolean, fundTransferOnly: boolean, linkedDocuments: Set<string | null>): AmendmentBeneficiarySection[] {
   const sections = new Map<string, AmendmentBeneficiarySection>();
   for (const entry of table) {
     const operation = operationKey(entry.record);
-    const relatedDocuments = documentsByOperation.get(operation);
-    const relatedDocument = relatedDocuments?.size === 1 ? [...relatedDocuments][0] : null;
-    const document = entry.party.document || relatedDocument;
+    const document = entry.party.document;
     const key = entry.conflict
       ? `conflict:${operation}`
       : document
-        ? `cnpj:${document}`
+        ? `cnpj:${document}:${entry.party.role}`
         : `unresolved:${operation}`;
     const current = sections.get(key) || {
       key,
       name: entry.conflict ? "Identidade em conflito" : entry.party.name,
       document: entry.conflict ? null : document,
+      locality: null,
       roles: [],
       entries: [],
       proposalCount: 0,
       indicationAmount: null,
       summary: "",
       conflict: entry.conflict,
+      badges: [],
+      hiddenBadgeCount: 0,
     };
     if (!current.entries.length || !current.name || !entry.party.namePublished) {
       current.name = current.name || entry.party.name;
@@ -289,6 +381,28 @@ function buildBeneficiarySections(table: AmendmentTableEntry[]): AmendmentBenefi
     sections.set(key, current);
   }
   for (const section of sections.values()) {
+    const byOperation = new Map<string, NonNullable<ReturnType<typeof beneficiaryStatusBadge>>>();
+    for (const entry of section.entries) {
+      const badge = beneficiaryStatusBadge(entry);
+      if (!badge) continue;
+      const operation = operationKey(entry.record);
+      const previous = byOperation.get(operation);
+      if (!previous || badge.priority > previous.priority) byOperation.set(operation, badge);
+    }
+    const groupedBadges = new Map<string, { tone: AmendmentStatusTone; label: string; priority: number; count: number }>();
+    for (const badge of byOperation.values()) {
+      const key = `${badge.tone}:${badge.label}`;
+      const previous = groupedBadges.get(key);
+      groupedBadges.set(key, { ...badge, count: (previous?.count || 0) + 1 });
+    }
+    const orderedBadges = [...groupedBadges.values()].sort(
+      (left, right) => right.priority - left.priority || left.label.localeCompare(right.label, "pt-BR"),
+    );
+    section.badges = orderedBadges.slice(0, 2).map(({ tone, label, count }) => ({
+      tone,
+      label: `${count > 1 ? `${count} ` : ""}${label}`,
+    }));
+    section.hiddenBadgeCount = Math.max(0, orderedBadges.length - section.badges.length);
     const proposals = new Set(
       section.entries
         .filter((entry) => entry.record.objectStage === "proposal")
@@ -307,7 +421,24 @@ function buildBeneficiarySections(table: AmendmentTableEntry[]): AmendmentBenefi
           .filter((value): value is number => typeof value === "number" && Number.isFinite(value)),
       ),
     ];
-    section.indicationAmount = indicationValues.length === 1 ? indicationValues[0] : null;
+    section.indicationAmount = indicationValues.length === 1 && section.entries.length === 1 ? indicationValues[0] : null;
+    const localities = [
+      ...new Set(
+        section.entries
+          .map((entry) => {
+            const municipality = entry.record.municipality?.trim();
+            const uf = entry.record.uf?.trim().toUpperCase();
+            if (municipality && uf) return `${municipality} · ${uf}`;
+            if (municipality) return municipality;
+            if (entry.record.municipalityIbge && uf) {
+              return `Município IBGE ${entry.record.municipalityIbge} · ${uf}`;
+            }
+            return null;
+          })
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ];
+    section.locality = localities.length === 1 ? localities[0] : null;
     const parts: string[] = [];
     if (section.proposalCount) {
       parts.push(
@@ -318,7 +449,11 @@ function buildBeneficiarySections(table: AmendmentTableEntry[]): AmendmentBenefi
       (entry) =>
         entry.record.objectStage === "indication" || entry.record.beneficiaryRole === "indication",
     );
-    if (hasIndication && !section.proposalCount) parts.push("valor sem proposta associada");
+    if (!fundTransferOnly && hasIndication && !section.proposalCount && !linkedDocuments.has(section.document) && section.entries.some((entry) => entry.record.budgetUnit !== "55901" && !isDirect(entry.record))) {
+      parts.push(proposalCoverageComplete
+        ? "Sem proposta vinculada nas fontes consultadas"
+        : "Proposta não localizada na cobertura disponível");
+    }
     if (section.indicationAmount !== null) {
       parts.push(`indicação ${reportMoney(section.indicationAmount)}`);
     }
@@ -333,52 +468,137 @@ function buildBeneficiarySections(table: AmendmentTableEntry[]): AmendmentBenefi
   });
 }
 
-function proposalSummary(records: readonly ReportObservation[], financial: Unified["financial"]) {
-  const proposalRows = records.filter((record) => record.objectStage === "proposal");
-  const proposalKeys = new Set(proposalRows.map(operationKey));
-  const proposalIdentities = new Set(
-    proposalRows.map(beneficiaryIdentity).filter((value): value is string => Boolean(value)),
-  );
-  const indicationIdentities = new Set(
-    records
-      .filter(
-        (record) => record.objectStage === "indication" || record.beneficiaryRole === "indication",
-      )
-      .map(beneficiaryIdentity)
-      .filter((value): value is string => Boolean(value)),
-  );
-  let withoutProposalCount = [...indicationIdentities].filter(
-    (identity) => !proposalIdentities.has(identity),
-  ).length;
-  const indications = financial?.metrics.indications;
-  const proposals = financial?.metrics.proposals;
-  const confirmedGap =
-    indications?.coverage === "confirmed" &&
-    proposals?.coverage === "confirmed" &&
-    indications.amount !== null &&
-    proposals.amount !== null &&
-    indications.amount > proposals.amount;
-  if (confirmedGap && withoutProposalCount === 0) withoutProposalCount = 1;
+function buildProposalRegister(table: AmendmentTableEntry[]) {
+  const operations = new Map<string, AmendmentTableEntry[]>();
+  for (const entry of table) {
+    const record = entry.record;
+    if (!["parcerias", "investsus-fns", "discricionarias"].includes(record.source) || !["proposal", "instrument"].includes(record.objectStage || "")) continue;
+    if (!record.proposalId && !record.proposalNumber) continue;
+    const key = operationKey(record);
+    operations.set(key, [...(operations.get(key) || []), entry]);
+  }
+  const registeredIds = new Set<string>();
+  const sections: AmendmentProposalSection[] = [];
+  for (const [key, entries] of operations) {
+    const proposalEntries = entries.filter((entry) => entry.record.objectStage === "proposal");
+    if (!proposalEntries.length) continue;
+    const sector = proposalEntries.find((entry) => entry.record.source === "investsus-fns");
+    const partnership = proposalEntries.find((entry) => entry.record.id.startsWith("proposta-"));
+    const canonical = sector || partnership || proposalEntries[0];
+    const record = canonical.record;
+    const namedRecipients = proposalEntries.filter(entry => canonical.party.document &&
+      entry.party.document === canonical.party.document && entry.party.role === canonical.party.role && entry.party.namePublished);
+    const named = new Set(namedRecipients.map(entry => entry.party.name));
+    const party = !canonical.party.namePublished && named.size === 1 ? namedRecipients[0].party : canonical.party;
+    const distribution = proposalEntries.filter((entry) => entry.record.id.startsWith("distribuicao-"));
+    const parties = new Set(proposalEntries.map(entry => entry.party.document).filter(Boolean));
+    const amounts = new Set(proposalEntries.filter(entry => !entry.record.id.startsWith("distribuicao-")).map(entry => entry.record.amendmentAttributedAmount).filter(value => value != null));
+    const conflict = entries.some((entry) => entry.conflict) || parties.size > 1 || amounts.size > 1;
+    const attributedAmount = conflict ? null : typeof record.amendmentAttributedAmount === "number"
+      ? record.amendmentAttributedAmount
+      : distribution.length === 1 && typeof distribution[0].record.amendmentAttributedAmount === "number"
+        ? distribution[0].record.amendmentAttributedAmount
+        : null;
+    const instruments = entries.filter((entry) => entry.record.objectStage === "instrument");
+    for (const entry of entries) registeredIds.add(`${entry.record.source}:${entry.record.id}`);
+    sections.push({
+      key,
+      conflict,
+      record,
+      current: isCurrent(record),
+      number: publicProposalNumber(record) || "Número oficial não publicado",
+      officialUrl: record.source === "discricionarias" && /^\d+$/.test(record.proposalId || "")
+        ? "https://api-publica.transferegov.gestao.gov.br/discricionarias/propostas?id_proposta=" + record.proposalId : null,
+      externalReference: !publicProposalNumber(record) ? record.proposalNumber || null : null,
+      source: [...new Set(entries.map(entry => reportSources[entry.record.source] || entry.record.source))].join(" · "),
+      party: conflict
+        ? { name: "Identidade em conflito", document: null, role: "Parte em conflito", namePublished: false }
+        : party,
+      locality: record.municipality?.trim()
+        ? `${record.municipality.trim()}${record.uf ? ` · ${record.uf.trim().toUpperCase()}` : ""}`
+        : null,
+      status: conflict
+        ? { tone: "critical", icon: "⚠", primary: "Registros em conflito", owner: "Identidade ou valor divergente na mesma operação", timeline: "", emphasized: true }
+        : canonical.status,
+      attributedAmount,
+      globalAmount: conflict ? null : (record.source === "discricionarias" ? record.amount : partnership?.record.amount) ?? null,
+      publishedPaid: conflict ? null : sector?.record.proposalPublishedPaid ?? null,
+      publishedCommitted: conflict ? null : sector?.record.proposalPublishedCommitted ?? null,
+      hasPartnership: entries.some(entry => entry.record.source === "parcerias"),
+      object: record.object?.trim() || partnership?.record.object?.trim() || null,
+      distributions: distribution,
+      instruments,
+    });
+  }
+  sections.sort((left, right) => left.number.localeCompare(right.number, "pt-BR", { numeric: true }));
+  return { sections, registeredIds };
+}
 
-  const parts: string[] = [];
-  if (proposalKeys.size) {
-    parts.push(`${proposalKeys.size} ${proposalKeys.size === 1 ? "proposta" : "propostas"}`);
-  }
-  if (withoutProposalCount) {
-    parts.push(
-      `${withoutProposalCount} ${withoutProposalCount === 1 ? "valor sem proposta" : "valores sem proposta"}`,
-    );
-  }
-  return {
-    proposalCount: proposalKeys.size,
-    withoutProposalCount,
-    label: `${parts.length ? parts.join(" e ") : "Registros publicados"} · ver detalhes`,
-  };
+function inactiveClassification(record: ReportObservation) {
+  return record.source === "siop" && record.budgetAmount === 0 &&
+    ![record.beneficiaryAmount, record.committed, record.paid].some(value => value != null && value > 0);
+}
+function isDirect(record: ReportObservation) {
+  return !inactiveClassification(record) && (record.operationKind === "direct_application" || (record.source === "siop" && record.applicationMode === "90"));
+}
+function isPlan(record: ReportObservation) {
+  return record.operationKind === "action_plan" || (record.source === "transferegov" && record.id.startsWith("pa-"));
+}
+function isCurrent(record: ReportObservation) {
+  const status=normalize(record.status);
+  return !/cancelad|rejeitad|retirad|excluid|arquivad|desist|anulad|nao aprovad|inativ|encerrad/.test(status) && /cadastrad|enviad|analise|aceit|aprova|autoriza|qualificad|complementacao|aguardando|celebrad|execucao|empenhad|paga|distribuicao/.test(status);
+}
+function countBankOrders(records: readonly ReportObservation[]) {
+  return new Set(records.filter(r => r.source === "fnas" && r.operationKind === "fund_transfer" && r.instrumentId && r.amount != null)
+    .map(r => JSON.stringify([r.proposalNumber || r.proposalId, r.instrumentId]))).size;
+}
+export function proposalSummary(
+  records: readonly ReportObservation[],
+  financial: Unified["financial"],
+  budgetUnits: readonly string[] = [],
+) {
+  const proposals=records.filter(r=>r.objectStage === "proposal" && !isPlan(r) && !isDirect(r) && isCurrent(r));
+  const count=(items:readonly ReportObservation[])=>new Set(items.map(operationKey)).size;
+  const plans = records.filter(r => isPlan(r) && !r.id.startsWith("public-plan-history-"));
+  const impededPlans = plans.filter(r => /\bimpedid[oa]\b/.test(normalize(r.status)));
+  const proposalCount=count(proposals),planCount=count(plans) - count(impededPlans);
+  const directCount=new Set(records.filter(isDirect).map(r => r.budgetProgrammingCode || r.id)).size;
+  const transferCount=countBankOrders(records);
+  const transfers = records.filter(r => r.source === "fnas" && r.operationKind === "fund_transfer" && r.instrumentId && r.amount != null);
+  const fundCount = transfers.length && transfers.every(r => beneficiaryIdentity(r))
+    ? new Set(transfers.map(beneficiaryIdentity)).size : 0;
+  const fundPrograms = new Set(records.filter(r => r.source === "fnas" && beneficiaryIdentity(r) && r.proposalNumber)
+    .map(r => JSON.stringify([beneficiaryIdentity(r),r.proposalNumber])));
+  const separateProposalCount = count(proposals.filter(r => !(r.source === "parcerias" && fundPrograms.has(JSON.stringify([beneficiaryIdentity(r),r.proposalNumber])))));
+
+  const programmingCount=new Set(records.filter(r=>r.operationKind === 'fund_programming' && r.source === 'fnas').map(r=>r.id)).size;
+  const units=new Set([...budgetUnits,...records.map(r=>r.budgetUnit||'').filter(Boolean)]);
+  const fundTransferOnly=units.size>0 && [...units].every(unit=>unit==='55901');
+  const related=new Set([...proposals,...plans].map(beneficiaryIdentity).filter(Boolean));
+  const indications=records.filter(r=>!fundTransferOnly&&!isDirect(r)&&r.budgetUnit!=='55901'&&(r.objectStage === 'indication'||r.source === 'siop'||r.beneficiaryRole === 'indication')&&(r.beneficiaryAmount != null||r.source==='discricionarias'&&r.objectStage==='indication'&&r.amount!=null)&&beneficiaryIdentity(r));
+  const missing=new Set(indications.filter(r=>!related.has(beneficiaryIdentity(r))).map(r=>[beneficiaryIdentity(r),r.expenseGroup||'',r.budgetClassificationCode||''].join('|'))).size;
+  const requiredSources=[
+    'parcerias',
+    'transferegov',
+    ...(records.some(r => r.source === 'siop' && ['30', '40', '50'].includes(r.applicationMode || '') && r.actionCode !== '0EC2' && r.budgetUnit !== '55901') ? ['discricionarias'] : []),
+    ...([...units].some(u=>u.startsWith('36'))||records.some(r=>r.source==='investsus-fns')?['investsus-fns']:[]),
+    ...([...units].some(u=>u.startsWith('26'))||records.some(r=>r.source==='fnde')?['fnde']:[]),
+  ];
+  const isProposalSourceRelevant=(source:string)=>requiredSources.includes(source);
+  const proposalSources=(financial?.sourceCoverage||[]).filter(s=>isProposalSourceRelevant(s.source));
+  const sufficient=financial?.metrics.proposals.coverage === 'confirmed' && requiredSources.every(source=>proposalSources.some(s=>s.source===source && (['parcerias','transferegov'].includes(source)?['ok','not_applicable']:['ok']).includes(s.status))) && proposalSources.some(s=>s.status==='ok');
+  const withoutProposalCount=sufficient?missing:0;
+  const parts:string[]=[];
+  for(const [n,singular,plural] of [[fundCount,'fundo pago','fundos pagos'],[transferCount,fundCount?'ordem bancária':'repasse pago por OB',fundCount?'ordens bancárias':'repasses pagos por OB'],[programmingCount,'programação FNAS sem OB','programações FNAS sem OB'],[separateProposalCount,transferCount?'proposta vinculada':'proposta vigente',transferCount?'propostas vinculadas':'propostas vigentes'],[planCount,'plano de ação','planos de ação'],[count(impededPlans),'plano impedido','planos impedidos'],[directCount,'aplicação direta','aplicações diretas'],[withoutProposalCount,'valor sem proposta','valores sem proposta']] as const)if(n)parts.push(`${n} ${n===1?singular:plural}`);
+  if (!parts.length && missing && !sufficient) parts.push("Indicações com cobertura de propostas incompleta");
+  const instruments=count(records.filter(r=>r.objectStage==='instrument'));
+  if(!parts.length&&instruments)parts.push(`${instruments} ${instruments===1?'instrumento':'instrumentos'}`);
+  return {proposalCount,planCount,directCount,transferCount,withoutProposalCount,unresolvedCount:sufficient?0:missing,missingCount:missing,fundTransferOnly,coverageComplete:Boolean(sufficient),limitedSources:requiredSources.filter(source=>!proposalSources.some(s=>s.source===source && (['parcerias','transferegov'].includes(source)?['ok','not_applicable']:['ok']).includes(s.status))).map(source=>({source,status:proposalSources.find(s=>s.source===source)?.status||'sem estado publicado'})),label:`${parts.length?parts.join(' e '):'Registros publicados'} · ver detalhes`};
 }
 
 function statusBadges(records: readonly ReportObservation[], now: Date) {
   const byOperation = new Map<string, AmendmentStatusPresentation>();
-  for (const record of records.filter((item) => item.objectStage === "proposal")) {
+  for (const record of records.filter((item) => (item.objectStage === "proposal" || isDirect(item)) && !item.id.startsWith("public-plan-history-"))) {
     const presentation = amendmentStatusPresentation(record, now);
     const key = operationKey(record);
     const current = byOperation.get(key);
@@ -397,8 +617,9 @@ function statusBadges(records: readonly ReportObservation[], now: Date) {
   const statuses = [...byOperation.values()];
   const count = (tone: AmendmentStatusTone) => statuses.filter((item) => item.tone === tone).length;
   const critical = count("critical");
-  const financial = count("financial");
-  const ministry = count("ministry");
+  const financial = statuses.filter(s => s.owner === "Aguardando pagamento" || s.owner === "Pagamento parcial publicado").length;
+  const ministry = statuses.filter(s => s.owner === "Com o ministério").length;
+  const formalization = statuses.filter(s => s.owner === "Com o órgão responsável").length;
   const complementation = statuses.filter(
     (item) => item.owner === "Aguardando resposta do proponente",
   ).length;
@@ -413,27 +634,121 @@ function statusBadges(records: readonly ReportObservation[], now: Date) {
             },
           ]
         : []),
-      ...(critical
+      ...(count("attention") ? [{tone: "attention" as const, label: `${count("attention")} ${count("attention") === 1 ? "atrasada" : "atrasadas"}`}] : []),
+      ...(critical > complementation
         ? [
             {
               tone: "critical" as const,
-              label: `⚠ ${critical} ${critical === 1 ? "situação crítica" : "situações críticas"}`,
+              label: `⚠ ${critical - complementation} ${critical - complementation === 1 ? "situação crítica" : "situações críticas"}`,
             },
           ]
         : []),
       ...(financial
         ? [{ tone: "financial" as const, label: `⏳ ${financial} aguardando pagamento` }]
         : []),
+      ...(formalization ? [{tone: "ministry" as const, label: `${formalization} aguardando formalização`}] : []),
       ...(ministry
         ? [
             {
               tone: "ministry" as const,
-              label: `${ministry} ${ministry === 1 ? "com o ministério" : "com os ministérios"}`,
+              label: `${ministry} em análise`,
             },
           ]
         : []),
     ],
   };
+}
+
+function operationalSummary(table: readonly AmendmentTableEntry[]) {
+  const priority: Record<AmendmentStatusTone, number> = {
+    critical: 5,
+    attention: 4,
+    ministry: 4,
+    financial: 3,
+    success: 2,
+    neutral: 0,
+  };
+  const byOperation = new Map<string, AmendmentTableEntry>();
+  for (const entry of table) {
+    const informativeNeutral =
+      entry.status.tone === "neutral" &&
+      entry.record.objectStage === "proposal" &&
+      /aprovad|aceit|celebrad|assinad/.test(normalize(entry.status.primary));
+    if (entry.record.id.startsWith("public-plan-history-")) continue;
+    if (!priority[entry.status.tone] && !informativeNeutral) continue;
+    const key = operationKey(entry.record);
+    const previous = byOperation.get(key);
+    if (!previous || priority[entry.status.tone] > priority[previous.status.tone]) {
+      byOperation.set(key, entry);
+    }
+  }
+  const ranked = [...byOperation.values()].sort(
+    (left, right) => priority[right.status.tone] - priority[left.status.tone] || Date.parse(right.record.date||'')-Date.parse(left.record.date||'') || 0,
+  );
+  const operational = ranked.filter(entry => entry.record.objectStage === 'proposal' || entry.record.operationKind === 'fund_transfer' || entry.record.operationKind === 'fund_programming');
+  const selected = (operational.length ? operational : ranked).slice(0, 1);
+  const anotherStage = (operational.length ? operational : ranked).find(
+    (entry) => entry.status.tone !== selected[0]?.status.tone && priority[entry.status.tone] >= 3,
+  );
+  if (anotherStage) selected.push(anotherStage);
+  if (selected.length) {
+    return selected.map((entry) => {
+      const { record, status, party } = entry;
+      const subject = record.operationKind === "fund_transfer" ? "Repasse FNAS" : record.operationKind === "fund_programming" ? "Programação FNAS" : isPlan(record) ? "Plano de ação" : publicProposalNumber(record)
+        ? `Proposta ${publicProposalNumber(record)}`
+        : isPlan(record)
+          ? "Plano de ação"
+          : record.objectStage === "proposal"
+            ? "Proposta"
+            : record.objectStage === "instrument"
+              ? "Instrumento"
+              : record.source === "siop"
+                ? "Item orçamentário"
+                : "Operação";
+      const place = party.namePublished && party.name.length <= 85
+        ? ` de ${party.name}${record.municipality && !normalize(party.name).includes(normalize(record.municipality)) ? ` · ${record.municipality.trim()}` : ''}`
+        : record.municipality?.trim()
+          ? ` de ${record.municipality.trim()}${record.uf ? ` (${record.uf.trim().toUpperCase()})` : ""}`
+          : "";
+      const label = `${subject}${place}`;
+      const state = status.owner === "Aguardando resposta do proponente"
+        ? "aguarda resposta do proponente"
+        : status.owner === "Com o ministério"
+          ? "está em análise no ministério"
+          : status.owner === "Com o órgão responsável"
+            ? "aguarda formalização"
+            : status.owner === "Pagamento parcial publicado"
+              ? "tem pagamento parcial publicado na fonte"
+              : status.owner === "Aguardando pagamento"
+                ? "aguarda pagamento na fonte"
+                : status.owner === "Instrumento em execução"
+                  ? "está em execução"
+                  : status.tone === "success"
+                    ? "tem pagamento publicado na fonte"
+                    : /complementa|retifica/.test(normalize(status.primary))
+                      ? `está em complementação ou retificação na fonte (“${status.primary}”)`
+                    : /aprovad|aceit/.test(normalize(status.primary))
+                      ? "está aprovada na fonte"
+                    : /impedid|impedimento/.test(normalize(status.primary))
+                      ? "tem impedimento publicado"
+                      : `tem a situação “${status.primary}” publicada`;
+      const dated = status.timeline.startsWith("Último parecer:") ||
+        status.timeline.startsWith("Situação desde:");
+      return `${label} ${state}.${dated ? ` ${status.timeline}.` : ""}`;
+    }).join(" ");
+  }
+  const places = new Set(
+    table
+      .map(({ record }) =>
+        record.municipality?.trim()
+          ? `${record.municipality.trim()}${record.uf ? ` (${record.uf.trim().toUpperCase()})` : ""}`
+          : null,
+      )
+      .filter((place): place is string => Boolean(place)),
+  );
+  if (places.size === 1) return `Vínculo territorial publicado: ${[...places][0]}.`;
+  if (places.size > 1) return `Vínculos territoriais publicados em ${places.size} municípios nesta consulta.`;
+  return "Resumo operacional indisponível nos registros deste retrato.";
 }
 
 /** Data adapter only; presentation follows the supplied amendment report. */
@@ -443,7 +758,7 @@ export function prototypeAmendment(
   now = new Date(),
 ) {
   const year = row.essential?.year ?? Number(row.amendment.slice(0, 4));
-  const records = (row.rows || []).filter(
+  const records = (row.rows || []).map(record => record.source === "transferegov" && record.id.startsWith("pa-") ? {...record, objectStage:"proposal", operationKind:"action_plan"} : record).filter(
     (record) =>
       record.amendment === row.amendment && (record.year === undefined || record.year === year),
   );
@@ -459,16 +774,23 @@ export function prototypeAmendment(
   const classification = records.filter(
     (record) => record.source === "siop" || record.officialClassification,
   );
-  const actions = linked
-    ? linked.actionCode
-      ? [linked.actionCode]
-      : []
-    : [...new Set(classification.map((record) => record.actionCode).filter(Boolean))];
-  const actionNames = linked
-    ? linked.actionName
-      ? [linked.actionName]
-      : []
-    : [...new Set(classification.map((record) => record.actionName).filter(Boolean))];
+  const validAction = (code?: string): code is string => Boolean(code && /^[0-9A-Z]{4}$/i.test(code));
+  const funded = classification.filter(r => r.source === "siop" && r.budgetAmount != null && r.budgetAmount > 0 && validAction(r.actionCode));
+  const budgetActions = [...new Set((funded.length ? funded : classification).map(record => record.actionCode).filter(validAction))];
+  const actions = budgetActions.length ? budgetActions : validAction(linked?.actionCode) ? [linked.actionCode] : [];
+  // LOA 2026, volume II, cadastro de ações. Only used for a code present in this amendment.
+  const titles2026: Record<string, string> = {
+    "20ZG": "Formulação e Gestão da Política Cultural",
+    "8581": "Estruturação da Rede de Serviços de Atenção Primária à Saúde",
+    "0E53": "Apoio à aquisição de Veículos para o Transporte Escolar da Educação Básica - Caminho da Escola",
+    "8282": "Reestruturação e Modernização das Instituições Federais de Ensino Superior",
+  };
+  const actionNames = actions.flatMap(code => {
+    const names = classification.filter(record => record.actionCode === code).map(record => record.actionName?.trim()).filter(Boolean);
+    if (names.length) return [...new Set(names)];
+    const title = linked?.actionCode === code ? linked.actionName : undefined;
+    return title ? [title] : year === 2026 && titles2026[code] ? [titles2026[code]] : [];
+  });
   const units = linked
     ? linked.budgetUnitLabels || []
     : [
@@ -478,6 +800,12 @@ export function prototypeAmendment(
             .filter(Boolean),
         ),
       ];
+  const publishedMinistries = [...new Set(identities.map(identity => identity.ministry?.trim()).filter((name): name is string => Boolean(name)))];
+  const officialUnits = [...new Set(classification.map(record => record.budgetUnit?.trim()).filter((code): code is string => Boolean(code)))];
+  // LOA 2026: a UO 36901 (Fundo Nacional de Saúde) integra o órgão 36000.
+  const budgetMinistry = year === 2026 && officialUnits.length === 1 && officialUnits[0] === "36901"
+    ? "36000 Ministério da Saúde"
+    : "";
   const financial = row.financial;
   const fields = [
     { key: "budget", label: "Dotação atual" },
@@ -499,10 +827,20 @@ export function prototypeAmendment(
             ? row.paid
             : null,
       coverage: metric?.coverage || "unavailable",
+      purpose: ({budget:"Mostra o limite orçamentário vigente.",proposals:"Mostra a parcela das propostas vigentes atribuída a esta emenda.",committed:"Mostra os compromissos orçamentários publicados.",paid:"Mostra a execução paga, incluindo restos pagos confirmados.",withoutCommitment:"Mostra a dotação ainda não empenhada.",withoutIndication:"Mostra a dotação sem indicação confirmada."})[field.key],
       formula: metric?.formula || "Valor legado publicado no retrato; cobertura não informada.",
     };
   });
   const model = projectReportHierarchy(row.amendment, year, records);
+  const historicalNames = new Map<string, Set<string>>();
+  for (const record of records) {
+    if (record.source !== "impedimentos-publicos") continue;
+    const match = /^(\d{14})\s+-\s+(.+)$/.exec(record.beneficiary.trim());
+    if (!match || match[1] !== record.beneficiaryDocument || /^(?:n[aã]o aplic[aá]vel|n[aã]o informado)$/i.test(match[2])) continue;
+    const names = historicalNames.get(match[1]) || new Set<string>();
+    names.add(match[2].trim());
+    historicalNames.set(match[1], names);
+  }
   const table: AmendmentTableEntry[] = model.groups.flatMap((group) =>
     [...group.indications, ...group.operations].flatMap((operation) =>
       operation.observations.map((record, index) => ({
@@ -515,38 +853,114 @@ export function prototypeAmendment(
             ? `Observação ${index + 1}/${operation.observations.length}`
             : "",
         status: amendmentStatusPresentation(record, now),
-        party: amendmentPartyPresentation(record),
+        party: (() => {
+          const party = amendmentPartyPresentation(record);
+          const names = party.document && record.source === "discricionarias" && record.objectStage === "indication" && !party.namePublished
+            ? historicalNames.get(party.document) : null;
+          return names?.size === 1
+            ? { ...party, name: [...names][0], namePublished: true, role: `${party.role} · nome no retrato histórico de impedimentos` }
+            : party;
+        })(),
       })),
     ),
   );
-  const sentences: string[] = [];
   const remaining = financial?.metrics.withoutCommitment;
-  const paid = financial?.metrics.paid;
-  if (remaining?.coverage === "confirmed" && remaining.amount !== null) {
-    sentences.push(
-      remaining.amount > 0
-        ? `${reportMoney(remaining.amount)} da dotação permanecem sem empenho.`
-        : "A dotação confirmada não apresenta saldo sem empenho.",
-    );
+  const proposal = proposalSummary(records, financial, row.essential?.budgetUnits || []);
+  const proposalDocuments = new Set(records.filter(r => (r.objectStage === 'proposal' || isPlan(r)) && isCurrent(r)).map(beneficiaryIdentity).filter(Boolean));
+  for(const entry of table){
+    const record=entry.record,document=beneficiaryIdentity(record);
+    if(!proposal.fundTransferOnly && !isDirect(record) && record.budgetUnit !== '55901' && (record.source === 'siop'||record.objectStage==='indication') && record.beneficiaryAmount != null && document && !proposalDocuments.has(document)){
+      entry.observation = proposal.coverageComplete ? 'Indicado · sem proposta vinculada nas fontes consultadas' : 'Proposta não localizada na cobertura disponível.';
+    }
   }
-  if (paid?.coverage === "confirmed" && paid.amount !== null) {
-    sentences.push(
-      paid.amount > 0
-        ? `Há ${reportMoney(paid.amount)} em pagamentos registrados${financial?.paidIncludesRemains ? ", incluindo restos a pagar pagos" : ""}.`
-        : "O total pago publicado neste retrato é zero.",
-    );
+  // A heading can name a party using another observation of the same role and CNPJ.
+  // The row itself still displays exactly what its own source published.
+  const names = new Map<string, Set<string>>();
+  for (const { party } of table) {
+    if (!party.document || !party.namePublished) continue;
+    const key = [party.role, party.document].join(":");
+    const values = names.get(key) || new Set<string>();
+    values.add(party.name);
+    names.set(key, values);
   }
-  if (!sentences.length) {
-    sentences.push("Confira as destinações e operações publicadas nas fontes desta consulta.");
+  const groupsFor = (entries: AmendmentTableEntry[]) => buildBeneficiarySections(entries, proposal.coverageComplete, proposal.fundTransferOnly, proposalDocuments).map(section => {
+    const known = names.get([section.roles[0], section.document].join(":"));
+    return !section.conflict && !section.entries.some(e => e.party.namePublished) && known?.size === 1
+      ? {...section, name: [...known][0]} : section;
+  });
+  const beneficiarySections = groupsFor(table);
+  const proposalRegister = buildProposalRegister(table);
+  const operationalTables = new Map<string, AmendmentTableEntry[]>();
+  const supporting: AmendmentTableEntry[] = [];
+  for (const entry of table) {
+    const r = entry.record;
+    if (proposalRegister.registeredIds.has(`${r.source}:${r.id}`)) continue;
+    const category = r.operationKind === "fund_transfer" ? "Repasses fundo a fundo"
+      : r.operationKind === "fund_programming" ? "Programações FNAS sem ordem bancária"
+      : isPlan(r) && !r.id.startsWith("public-plan-history-") ? "Planos de ação"
+      : isDirect(r) ? "Aplicações diretas" : null;
+    if (category) {
+      const entries = operationalTables.get(category) || [];
+      entries.push(entry);
+      operationalTables.set(category, entries);
+    } else supporting.push(entry);
   }
-  if (metrics.some((metric) => metric.coverage !== "confirmed")) {
-    sentences.push(
-      "Há indicadores sem cobertura completa; valores ausentes permanecem não informados.",
-    );
+  const linkedSections = new Set<AmendmentProposalSection>();
+  const fundSections = new Map<string, {key:string; entries:AmendmentTableEntry[]; proposals:AmendmentProposalSection[]; total:number|null}[]>();
+  for (const [category, entries] of operationalTables) {
+    if (!entries.every(e => e.record.source === "fnas")) continue;
+    const byParty = new Map<string, AmendmentTableEntry[]>();
+    for (const entry of entries) {
+      const key = entry.party.document || entry.record.id;
+      const group = byParty.get(key) || [];
+      group.push(entry);
+      byParty.set(key,group);
+    }
+    fundSections.set(category, [...byParty].map(([key, group]) => {
+      const programs = new Set(group.map(e => e.record.proposalNumber).filter(Boolean));
+      const proposals = proposalRegister.sections.filter(p => !p.conflict && p.party.document === key &&
+        p.externalReference && programs.has(p.externalReference));
+      proposals.forEach(p => linkedSections.add(p));
+      const amounts = new Map<string, number>();
+      let complete = true;
+      for (const {record, conflict} of group) {
+        const identity = JSON.stringify([record.proposalNumber || record.proposalId,record.instrumentId || record.id]);
+        if (conflict || record.amount == null || (amounts.has(identity) && amounts.get(identity) !== record.amount)) complete = false;
+        else amounts.set(identity, record.amount);
+      }
+      return {key, entries:group, proposals, total:complete ? [...amounts.values()].reduce((sum, v) => sum + Math.round(v * 100), 0) / 100 : null};
+    }));
   }
-
-  const proposal = proposalSummary(records, financial);
-  const beneficiarySections = buildBeneficiarySections(table);
+  const budgetTotals = supporting.filter(entry => entry.record.source === "siop" && (entry.record.id.endsWith("-total") || inactiveClassification(entry.record)));
+  const planHistory = supporting.filter(entry => entry.record.id.startsWith("public-plan-history-"));
+  const secondary = new Set([...budgetTotals, ...planHistory]);
+  const supplementarySections = groupsFor(supporting.filter(entry => !secondary.has(entry)));
+  // Compare only the parcels already reconciled by the financial projection.
+  const memoryByParty = (key: "indications" | "proposals") => {
+    const result = new Map<string, number>();
+    const metric = financial?.metrics[key];
+    if (!metric || metric.coverage === "conflict" || metric.coverage === "unavailable") return result;
+    const sourceRows = new Map(records.map(r => [JSON.stringify([r.source, r.id]), r]));
+    for (const item of metric.included) {
+      const r = sourceRows.get(JSON.stringify([item.source, item.sourceRecordId]));
+      const document = r && beneficiaryIdentity(r);
+      if (document && item.value != null) result.set(document, (result.get(document) || 0) + Math.round(item.value * 100));
+    }
+    return result;
+  };
+  const indicated = memoryByParty("indications");
+  const attributed = memoryByParty("proposals");
+  for (const section of supplementarySections) {
+    if (!section.document || section.conflict || !section.roles.includes("Beneficiário indicado") || section.indicationAmount !== null) continue;
+    const cents = indicated.get(section.document);
+    if (cents !== undefined) section.summary += ` · indicação ${reportMoney(cents / 100)}`;
+  }
+  const comparisons = new Map<string, string>();
+  for (const [document, cents] of indicated) {
+    const linkedCents = attributed.get(document);
+    if (linkedCents === undefined || cents <= linkedCents) continue;
+    comparisons.set(document, `${reportMoney(cents / 100)} − ${reportMoney(linkedCents / 100)} = ${reportMoney((cents - linkedCents) / 100)}`);
+  }
   const warningSummary = statusBadges(records, now);
   const hasConflict =
     row.conflicts.length > 0 || metrics.some((metric) => metric.coverage === "conflict");
@@ -559,7 +973,7 @@ export function prototypeAmendment(
   );
   const fullyConfirmed = metrics.every((metric) => metric.coverage === "confirmed");
   const cardTone: AmendmentCardTone =
-    hasConflict || warningSummary.statuses.some((status) => status.tone === "critical")
+    hasConflict || table.some((entry) => entry.status.tone === "critical")
       ? "critical"
       : hasExcess || hasRemaining || hasOperationalAttention
         ? "action"
@@ -569,6 +983,8 @@ export function prototypeAmendment(
 
   return {
     year,
+    modality: [...new Set(classification.map(r=>r.applicationMode === '90' ? 'aplicação direta' : r.applicationMode === '41' ? 'transferência fundo a fundo' : r.applicationMode ? 'transferência' : '').filter(Boolean))].join(' e ') || 'Modalidade não publicada',
+    deadlineLabel: linked?.endDate && Date.parse(linked.endDate) < now.valueOf() ? 'Prazo expirado' : linked?.endDate && Date.parse(linked.endDate)-now.valueOf() <= 7*86400000 ? 'Próximo do vencimento' : 'Prazo vigente',
     linked,
     identities,
     actions,
@@ -577,19 +993,21 @@ export function prototypeAmendment(
     metrics,
     model,
     table,
+    documents: records.filter(record => record.source === "transparencia" && record.documentCode),
     beneficiarySections,
+    proposalRegister: proposalRegister.sections.filter(p => !linkedSections.has(p)),
+    fundSections,
+    supplementarySections,
+    operationalTables,
+    comparisons,
+    budgetTotals,
+    planHistory,
     proposal,
     warningBadges: warningSummary.badges,
     cardTone,
-    summary: sentences.join(" "),
-    kicker: linked?.ministry || units[0] || `Emendas ${row.essential?.rp || "· RP não informado"}`,
-    title:
-      linked?.actionName ||
-      identities
-        .map((program) => program.name || program.code)
-        .filter(Boolean)
-        .join(" / ") ||
-      "Programa não informado nesta consulta",
+    summary: operationalSummary(table),
+    kicker: (publishedMinistries.length === 1 ? publishedMinistries[0] : "") || budgetMinistry || (units[0] ? `Órgão / unidade ${units[0]}` : "") || `Emendas ${row.essential?.rp || "· RP não informado"}`,
+    title: actionNames.join(" / ") || "Nome da ação não publicado",
     coverage: fullyConfirmed
       ? "Cobertura confirmada"
       : metrics.some((metric) => metric.coverage === "conflict")
@@ -610,16 +1028,6 @@ export function withDetailedProposals(row: Unified, details: AmendmentDetails | 
         ),
     ),
   ] as Row[];
-  const financial = details.financial
-    ? row.financial
-      ? {
-          ...row.financial,
-          metrics: {
-            ...row.financial.metrics,
-            proposals: details.financial.metrics.proposals,
-          },
-        }
-      : details.financial
-    : row.financial;
+  const financial = row.financial;
   return { ...row, rows, financial };
 }

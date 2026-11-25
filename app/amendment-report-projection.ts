@@ -7,6 +7,7 @@ export type ReportObservation = {
   beneficiaryDocument?: string;
   beneficiaryRole?: string;
   municipality?: string;
+  municipalityIbge?: string;
   uf?: string;
   status: string;
   date: string;
@@ -16,6 +17,21 @@ export type ReportObservation = {
   officialClassification?: boolean;
   objectStage?: string;
   proposalId?: string;
+  proposalNumber?: string;
+  instrumentId?: string;
+  object?: string;
+  transferProgramId?: string;
+  dateKind?: string;
+  ordinanceNumber?: string;
+  workPlanStatus?: string;
+  workPlanStatusDate?: string;
+  operationKind?: string;
+  proposalPublishedPaid?: number | null;
+  proposalPublishedCommitted?: number | null;
+  applicationMode?: string;
+  expenseGroup?: string;
+  budgetProgrammingCode?: string;
+  budgetClassificationCode?: string;
   amendmentAttributedAmount?: number | null;
   beneficiaryAmount?: number | null;
   budgetAmount?: number | null;
@@ -38,21 +54,27 @@ export const reportMoney = (value: number | null | undefined) =>
 export const reportSources: Record<string, string> = {
   siop: "SIOP",
   transparencia: "Portal da Transparência",
+  discricionarias: "Transferegov — Discricionárias e Legais",
   parcerias: "Transferegov — Parcerias",
   transferegov: "Transferegov — Especiais",
   "investsus-fns": "FNS público",
+  fnas: "FNAS — fundo a fundo",
+  fnde: "FNDE",
   "impedimentos-publicos": "Planejamento — retrato histórico",
   obrasgov: "Obrasgov",
 };
 export function reportOperationLabel(record: ReportObservation) {
+  if (record.source === "fnas" && record.operationKind === "fund_transfer") return "Repasse fundo a fundo FNAS";
+  if (record.source === "fnas" && record.operationKind === "fund_programming") return "Programação FNAS sem OB";
+  if (record.operationKind === "direct_application" || (record.source === "siop" && record.applicationMode === "90")) return "Aplicação direta";
+  if (record.operationKind === "action_plan" || (record.source === "transferegov" && record.id.startsWith("pa-"))) return "Plano de ação";
+  if (record.id.startsWith("distribuicao-")) return "Distribuição de recurso";
   if (record.source === "siop") return "Item orçamentário / indicação";
   if (record.objectStage === "indication" || record.beneficiaryRole === "indication")
     return "Indicação publicada";
   if (record.objectStage === "proposal" || record.id.startsWith("proposta-")) return "Proposta";
   if (record.objectStage === "instrument" || record.id.startsWith("parceria-"))
     return "Instrumento";
-  if (record.source === "transferegov" && record.id.startsWith("pa-")) return "Plano de ação";
-  if (record.id.startsWith("distribuicao-")) return "Distribuição de recurso";
   return "Registro publicado";
 }
 export type ReportOperation = {

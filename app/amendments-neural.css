@@ -1,0 +1,55 @@
+/* Presentation tokens are scoped to Emendas and its portalled detail dialog. */
+.amendments-neural {
+  --neural-ink: #14264b;
+  --neural-accent: #2955a0;
+  --neural-line: #d4deee;
+  --neural-surface: #ffffff;
+  --neural-raised: #f1f5fc;
+  --neural-muted: #52647e;
+  --rel-bd: var(--neural-line);
+  --rel-card: var(--neural-surface);
+  --rel-tx: var(--neural-ink);
+  --rel-tx2: var(--neural-muted);
+  --rel-marca: var(--neural-accent);
+  --amendment-warning: #8c6000;
+  --amendment-success: #08734f;
+  font-family: Manrope, var(--font-manrope, Arial), Arial, sans-serif;
+  min-width: 0;
+}
+html.dark .amendments-neural {
+  --neural-ink: #f3f6ff;
+  --neural-accent: #a6c5ff;
+  --neural-line: #2d4063;
+  --neural-surface: #0d172b;
+  --neural-raised: #15233d;
+  --neural-muted: #aebbd3;
+  --amendment-warning: #ffe05b;
+  --amendment-success: #6ce8be;
+}
+.amendments-consultation-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(24px, 3.2vw, 42px);
+  border: 1px solid #435f8c;
+  border-radius: 26px;
+  color: #f3f6ff;
+  background: radial-gradient(ellipse at 96% 15%, #213e74, transparent 66%), linear-gradient(140deg, #121e36, #070b16);
+  box-shadow: inset 0 1px #a6c5ff26, 0 18px 44px #06143812;
+}
+.amendments-consultation-header::after {content: '';position: absolute;inset: auto 10% 0;height: 1px;background: linear-gradient(90deg, transparent, #a6c5ff, #a78bfa, transparent);}
+.amendments-consultation-header .eyebrow {color: #b8d1ff;letter-spacing: .18em;font-size: .65rem;}
+.amendments-consultation-header h1 {margin: 12px 0;font-family: inherit;font-size: clamp(1.85rem, 3.7vw, 3.2rem);font-weight: 800;letter-spacing: -.055em;line-height: 1.1;}
+.amendments-consultation-description {max-width: 62ch;color: #c2cee3;font-size: .88rem;line-height: 1.7;}
+.amendments-context-chips {display: flex;flex-wrap: wrap;gap: 8px;margin-top: 24px;}
+.amendments-context-chips span {max-width: 100%;overflow-wrap: anywhere;border: 1px solid #6b8dc759;border-radius: 999px;padding: 6px 12px;color: #dce9ff;background: #07132970;font-size: .72rem;}
+.amendments-neural-art {position: absolute;z-index: -1;inset: 0 0 0 auto;width: 48%;height: 100%;opacity: .4;mask-image: linear-gradient(90deg, transparent, #000 40%);}
+.amendments-neural-art path {stroke: #a6c5ff;stroke-width: .8;}
+.amendments-neural-art circle {fill: #bcd5ff;filter: drop-shadow(0 0 6px #729afa);}
+.amendments-neural-art circle:nth-of-type(3) {fill: #ffd817;}
+.amendments-search-panel {border-color: var(--neural-line);background: var(--neural-surface);border-radius: 24px;box-shadow: 0 12px 36px #07152f08;}
+.amendment-metric-coverage {display: block;margin-top: 4px;color: var(--muted-foreground);font-size: .62rem;line-height: 1.5;}
+.amendments-neural .amendment-metric-coverage {color: var(--neural-muted);}
+.amendments-neural .amendment-metric-coverage[data-coverage='partial'],.amendments-neural .amendment-metric-coverage[data-coverage='conflict'] {color: var(--amendment-warning);}
+.amendment-report-dialog.amendments-neural {border-color: var(--neural-line);background: var(--neural-surface);color: var(--neural-ink);border-radius: 24px;}
+@media (max-width: 640px) {.amendments-neural-art {width: 65%;opacity: .22;}.amendments-consultation-header h1 {font-size: 2rem;}.amendments-search-panel {padding: 16px;}}

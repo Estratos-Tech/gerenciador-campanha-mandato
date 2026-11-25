@@ -45,6 +45,7 @@ export function GeometryMap({
   projectionFeatures,
   mapLabel,
   stateLabels = false,
+  highlighted = [],
 }: {
   features: GeoFeature[];
   selected?: string;
@@ -54,8 +55,10 @@ export function GeometryMap({
   projectionFeatures?: GeoFeature[];
   mapLabel?: (id: string) => string;
   stateLabels?: boolean;
+  highlighted?: readonly string[];
 }) {
   const [zoom, setZoom] = useState(false);
+  const highlightedIds = useMemo(() => new Set(highlighted), [highlighted]);
   const svgRef = useRef<SVGSVGElement>(null);
   const [screenWidth, setScreenWidth] = useState(760);
   useEffect(() => {
@@ -219,7 +222,7 @@ export function GeometryMap({
                 onSelect(p.id);
               }
             }}
-            className={selected === p.id ? 'selected' : ''}
+            className={`${highlightedIds.has(p.id) ? 'highlighted' : ''}${selected === p.id ? ' selected' : ''}`.trim()}
           >
             <title>{label(p.id)}</title>
           </path>

@@ -1,10 +1,11 @@
-import {NavLink} from 'react-router-dom';
+import {NavLink,useLocation} from 'react-router-dom';
 import {ChevronDown,HandCoins} from 'lucide-react';
 import {useAmendmentNotifications} from './use-amendment-notifications';
 import {notificationCounts} from '@/lib/amendment-notifications-store';
 import {amendmentNavigation} from '@/lib/app-routes';
 
 export function AmendmentsNavigation({tenantId,active,onNavigate}:{tenantId:string;active:boolean;onNavigate:()=>void}) {
+  const location=useLocation();
   const {data,error}=useAmendmentNotifications(tenantId);
   const counts=data?notificationCounts(data):null;
   const coverage=counts?.global?'no escopo do tenant':'no retrato disponível';
@@ -14,7 +15,12 @@ export function AmendmentsNavigation({tenantId,active,onNavigate}:{tenantId:stri
       <HandCoins className="size-[18px] shrink-0"/><span className="mandate-sidebar-label">Emendas</span><span className="mandate-sidebar-label ml-auto flex items-center gap-2">{counts&&badge(counts.programs+counts.amendments)}<ChevronDown className="size-3.5 transition-transform group-open:rotate-180"/></span>
     </summary>
     <div className="amendments-submenu ml-5 space-y-1 border-l border-sidebar-border py-1 pl-3" aria-label="Submenus de emendas">
-      {amendmentNavigation.map(item=><NavLink key={item.path} to={item.path} end={item.path==='/emendas'} onClick={onNavigate} className={({isActive})=>`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${isActive?'bg-sidebar-primary text-sidebar-primary-foreground':'text-sidebar-foreground/75 hover:bg-sidebar-accent'}`}>{item.label}{counts&&badge(item.path.endsWith('alertas-programas')?counts.programs:counts.amendments)}</NavLink>)}
+      {amendmentNavigation.map(item=>{
+        const kind=item.path.endsWith('alertas-programas')?'programs':item.path.endsWith('alertas-emendas')?'amendments':null;
+        const target=kind?`/emendas#amendments-alerts-${kind}`:item.path;
+        const selected=location.pathname==='/emendas'?(kind?location.hash===`#amendments-alerts-${kind}`:item.path==='/emendas'&&!location.hash.startsWith('#amendments-alerts')):location.pathname===item.path;
+        return <NavLink key={item.path} to={target} onClick={()=>{onNavigate();if(kind)window.dispatchEvent(new CustomEvent('amendments-alerts-navigate',{detail:{kind}}));}} className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${selected?'bg-sidebar-primary text-sidebar-primary-foreground':'text-sidebar-foreground/75 hover:bg-sidebar-accent'}`}>{item.label}{counts&&kind&&badge(kind==='programs'?counts.programs:counts.amendments)}</NavLink>;
+      })}
     </div>
   </details>;
 }

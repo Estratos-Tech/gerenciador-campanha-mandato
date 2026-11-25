@@ -31,6 +31,8 @@ export function sectionFromPath(pathname: string) {
 // Publish only working destinations during the incremental migration.
 export const amendmentNavigation = [
   {path: '/emendas', label: 'Dashboard de emendas'},
+  {path: '/emendas/beneficiarios', label: 'Consulta de beneficiários'},
+  {path: '/emendas/alertas-emendas', label: 'Alertas de emendas'},
   {path: '/emendas/alertas-programas', label: 'Alertas de programas'},
 ] as const;
 

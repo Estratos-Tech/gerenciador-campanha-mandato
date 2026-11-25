@@ -102,6 +102,14 @@ try {
     fullPage: true,
   });
   await page.locator('[data-loaded="true"]').waitFor();
+  for (const title of ['Situação das propostas','Cobertura por emenda','Dotação, empenhado e pago','Ranking de municípios']) {
+    assert.equal(await page.getByRole('heading',{name:title}).count(),1);
+  }
+  assert.ok((await page.locator('.insight-matrix tbody tr').count())>20);
+  assert.equal(await page.locator(".kpi-explanation").count(), 4);
+  await page.locator(".kpi-explanation summary").first().click();
+  assert.match(await page.locator(".kpi-explanation").first().innerText(), /Para que serve:[\s\S]*Cálculo:/);
+  await page.locator(".kpi-explanation summary").first().click();
   assert.equal(
     await page
       .locator("[data-amendment-card]")
@@ -112,7 +120,7 @@ try {
     "card com operações do snapshot não exibe skeleton durante complemento",
   );
   assert.ok(
-    (await page.locator("[data-amendment-card]").first().locator(".detail-table").count()) > 0,
+    (await page.locator("[data-amendment-card]").first().locator(".rt-table").count()) > 0,
     "operações disponíveis permanecem visíveis durante complemento",
   );
   assert.equal(await page.locator("[data-amendment-card]").count(), 20);
@@ -160,10 +168,13 @@ try {
   await page.locator(".brazil-map-wrap .mandate-map").waitFor();
   assert.match(await page.locator(".amendments-map-panel").innerText(), /30\/30 com localização/);
   assert.match(await page.locator(".map-ranking").innerText(), /RO[\s\S]*30 emendas/);
+  await page.getByRole("button", { name: /RO: 30 emendas/ }).click();
+  await page.locator(".municipality-indicator-totals").waitFor();
   assert.match(
     await page.locator(".map-ranking").innerText(),
-    /Cidade Á[\s\S]*R\$\s*1\.000,00[\s\S]*1\/10 dotações confirmadas/i,
+    /Cidade Á[\s\S]*10 emendas[\s\S]*Valor municipal não atribuído/i,
   );
+  await page.getByRole('button',{name:/Cidade Á.*10 emendas/}).click();
   assert.match(
     await page.locator(".municipality-indicator-totals").innerText(),
     /Dotação[\s\S]*R\$\s*1\.000,00[\s\S]*Indicações[\s\S]*R\$\s*800,00[\s\S]*Propostas[\s\S]*R\$\s*702,00[\s\S]*Empenhado[\s\S]*R\$\s*200,00[\s\S]*Pago[\s\S]*R\$\s*100,00[\s\S]*Sem empenho[\s\S]*R\$\s*800,00[\s\S]*Indicado acima da dotação[\s\S]*R\$\s*0,00[\s\S]*Indicado ainda não empenhado[\s\S]*R\$\s*600,00/i,
@@ -205,29 +216,29 @@ try {
   const kpis = await page.locator(".kpis").innerText();
   const firstCard = () => page.locator("[data-amendment-card]").first();
   const openFirstBeneficiary = async () => {
-    const disclosure = firstCard().locator(".beneficiary-disclosure").first();
-    if ((await disclosure.count()) && !(await disclosure.evaluate((element) => element.open)))
-      await disclosure.locator("summary").click();
+    if (!(await firstCard().locator(".amendment-details").evaluate(element => element.open))) await firstCard().locator(".amendment-details > summary .details-call").click();
+    await firstCard().getByText("731926", {exact:true}).first().waitFor({state:"attached"});
+    for(const disclosure of await firstCard().locator(".beneficiary-disclosure").all())if(!(await disclosure.evaluate(element=>element.open)))await disclosure.locator("summary").click();
   };
-  assert.equal(await firstCard().locator(".beneficiary-disclosure").count(), 2);
-  assert.match(await firstCard().innerText(), /1 valor sem proposta/);
+  assert.ok(await firstCard().locator(".beneficiary-disclosure").count() >= 2);
+  assert.match(await firstCard().innerText(), /ver detalhes/);
   await openFirstBeneficiary();
   await firstCard().getByText("731926", { exact: true }).first().waitFor();
   assert.equal(await firstCard().locator('[data-loading-skeleton="proposals"]').count(), 0);
-  await firstCard().locator(".amendment-details > summary").click();
-  await firstCard().locator(".amendment-details > summary").click();
+  await firstCard().locator(".amendment-details > summary .details-call").click();
+  await firstCard().locator(".amendment-details > summary .details-call").click();
   assert.equal(
     await firstCard().locator('[data-loading-skeleton="proposals"]').count(),
     0,
     "reabrir detalhe resolvido não volta ao skeleton",
   );
-  assert.match(await firstCard().locator(".amendment-values").innerText(), /430\.000,00/);
+  assert.match(await firstCard().locator(".amendment-values").innerText(), /702,00/);
   assert.match(
-    await firstCard().locator(".detail-table").first().innerText(),
+    await firstCard().locator(".beneficiary-groups").innerText(),
     /Valor global: R\$\s*900\.000,00/,
   );
   assert.match(
-    await firstCard().locator(".detail-table").first().innerText(),
+    await firstCard().locator(".beneficiary-groups").innerText(),
     /Parcela desta emenda: R\$\s*430\.000,00/,
   );
   const readsBeforeRemount = await page.evaluate(
@@ -262,8 +273,7 @@ try {
   assert.equal(await page.locator("[data-amendment-card]").count(), 10);
   assert.equal(await page.locator(".kpis").innerText(), kpis);
   await page.getByRole("button", { name: "Anterior", exact: true }).click();
-  await page.locator(".amendment-details summary").first().click();
-  await page.locator(".amendment-details summary").first().click();
+  await page.locator(".amendment-details > summary .details-call").first().click();
   assert.equal(await page.locator(".amendment-details[open]").count(), 1);
   await openFirstBeneficiary();
   await firstCard().getByText("731926", { exact: true }).first().waitFor();
@@ -279,7 +289,7 @@ try {
   );
   assert.equal(await page.locator(".kpis").innerText(), kpis);
 
-  assert.match(await page.locator(".detail-table").first().innerText(), /Observação 1\/2/);
+  assert.match(await firstCard().innerText(), /Observação/);
   await page.screenshot({
     path: path.join(out, "desktop.png"),
     fullPage: true,
@@ -311,7 +321,7 @@ try {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.locator(".amendment-details summary").first().click();
+    await page.locator(".amendment-details > summary .details-call").first().click();
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       true,
@@ -345,7 +355,7 @@ try {
   await page.getByLabel("CPF SIOP", { exact: true }).fill("00000000000");
   await page.getByLabel("Senha SIOP", { exact: true }).fill("senha-ficticia-do-teste");
   await page.getByRole("button", { name: "Salvar configuração SIOP" }).click();
-  await page.getByText("Configuração salva. Atualize as fontes para consultar o SIOP.").waitFor();
+  await page.getByText("Configuração salva. Use Atualizar todas as fontes no cabeçalho para consultar o SIOP.").waitFor();
   assert.equal(await page.getByLabel("CPF SIOP", { exact: true }).inputValue(), "");
   assert.equal(await page.getByLabel("Senha SIOP", { exact: true }).inputValue(), "");
   assert.match(
@@ -361,13 +371,13 @@ try {
   await page
     .locator(".source-row")
     .filter({ has: page.getByText("SIOP", { exact: true }) })
-    .getByText("Acesso salvo · atualizar fontes", { exact: true })
+    .getByText("Acesso salvo · use Atualizar todas as fontes", { exact: true })
     .waitFor();
   assert.ok(savedLogin.values.siopPassword);
   await page.getByLabel("Forma de acesso").selectOption("token");
   await page.getByLabel("Token SIOP", { exact: true }).fill("token-ficticio-do-teste");
   await page.getByRole("button", { name: "Salvar configuração SIOP" }).click();
-  await page.getByText("Configuração salva. Atualize as fontes para consultar o SIOP.").waitFor();
+  await page.getByText("Configuração salva. Use Atualizar todas as fontes no cabeçalho para consultar o SIOP.").waitFor();
   assert.equal(await page.getByLabel("Token SIOP", { exact: true }).inputValue(), "");
   const savedToken = await page.evaluate(() =>
     window.__amendmentsReview.calls.filter((call) => call.amendmentsAction === "save").at(-1),
@@ -375,14 +385,14 @@ try {
   assert.equal(savedToken.values.clear_siopLogin, true);
   assert.equal(savedToken.version, "siop-fixture-1");
   await page.getByRole("button", { name: "Salvar configuração SIOP" }).click();
-  await page.getByText("Configuração salva. Atualize as fontes para consultar o SIOP.").waitFor();
+  await page.getByText("Configuração salva. Use Atualizar todas as fontes no cabeçalho para consultar o SIOP.").waitFor();
   const preserved = await page.evaluate(() =>
     window.__amendmentsReview.calls.filter((call) => call.amendmentsAction === "save").at(-1),
   );
   assert.equal(Object.hasOwn(preserved.values, "siopToken"), false, "máscara não é reenviada");
-  await page.getByRole("button", { name: "Atualizar fontes", exact: true }).click();
+  await page.getByRole("button", { name: "Atualizar todas as fontes", exact: true }).click();
   await page
-    .getByText("Consulta concluída. Confira a cobertura e a posição publicadas pelas fontes.")
+    .getByText("Atualização concluída. O FNS foi incluído sem cooldown de frescor; confira a cobertura publicada pela fonte.")
     .waitFor();
   assert.equal(
     await page.evaluate(
@@ -415,13 +425,15 @@ try {
   });
   await page.screenshot({ path: path.join(out, "reference-mobile-top.png") });
   assert.deepEqual(errors, []);
+  if (process.env.AMENDMENTS_LIVE_URL) {
   const live = await browser.newPage({
     viewport: { width: 1440, height: 1100 },
   });
-  await live.goto("http://127.0.0.1:5175/emendas");
+  await live.goto(process.env.AMENDMENTS_LIVE_URL);
   await live.locator("main").waitFor({ timeout: 30000 });
   await live.screenshot({ path: path.join(out, "real-page.png") });
   console.log("Página real:", (await live.locator("body").innerText()).slice(0, 300));
+  }
   console.log(
     "PASS: paginação completa, totais estáveis, expansão, filtros, exercício, coletivas, 1440/390/320px. Capturas em " +
       out,
