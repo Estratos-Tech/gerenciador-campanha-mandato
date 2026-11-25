@@ -14,7 +14,7 @@
     "check:build": "node scripts/validate-build.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "test:bb": "npm --prefix functions run build && node --test functions/test/bb-pix-core.test.cjs",
-    "test:bb:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --test functions/test/bb-pix-handler.test.cjs\"",
+    "test:bb:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --require ./functions/test/helpers/integration-network.cjs --test functions/test/bb-pix-handler.test.cjs\"",
     "preview:firebase": "vite preview --config vite.firebase.config.ts --host 127.0.0.1",
     "deploy": "npm run check:deploy && firebase deploy --only hosting,functions,firestore:rules,firestore:indexes",
     "start": "npm run preview:firebase",
@@ -33,7 +33,7 @@
     "snapshot:dev:import": "node scripts/firebase-prod-snapshot.mjs import --snapshot=.local/firebase-prod-sanitized",
     "firebase:login": "firebase login",
     "test:unit": "npm --prefix functions run build && node scripts/test-unit.mjs",
-    "test:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --test functions/test/bb-pix-handler.test.cjs functions/test/tenant-rules.test.cjs functions/test/whatsapp-assistant-handler.test.cjs functions/test/legislative-research-handler.test.cjs functions/test/amendments-auth-handler.test.cjs functions/test/amendments-fnas-firestore.test.cjs\"",
+    "test:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --require ./functions/test/helpers/integration-network.cjs --test functions/test/bb-pix-handler.test.cjs functions/test/tenant-rules.test.cjs functions/test/whatsapp-assistant-handler.test.cjs functions/test/legislative-research-handler.test.cjs functions/test/amendments-auth-handler.test.cjs functions/test/amendments-fnas-firestore.test.cjs\"",
     "test:ci-config": "node --test scripts/prepare-deploy.test.mjs",
     "dev:vite": "vite --config vite.firebase.config.ts --host 127.0.0.1"
   },

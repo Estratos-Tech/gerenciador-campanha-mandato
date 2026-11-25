@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') throw new Error('Este teste exige o emulador local em 127.0.0.1:8180.');
 process.env.GCLOUD_PROJECT = 'demo-campanha-bb';
+process.env.BB_BANK_CONFIG_KEY = require('node:crypto').randomBytes(32).toString('base64');
 const prefix = `bbtest-${Date.now()}`;
 const tenantA = `${prefix}-a`;
 const tenantB = `${prefix}-b`;
@@ -365,7 +366,7 @@ test('configurações: criptografia autenticada e vínculo imutável dos lotes a
   assert.throws(() => unseal({ ...encrypted, tag: Buffer.alloc(16).toString('base64') }, master, aad));
   const old = await prepare(115);
   await root.collection('versions').doc(version).set(encrypted);
-  await root.set({ version });
+  await root.set({ tenantId: tenantA, environment: 'sandbox', version });
   const current = await prepare(116);
   assert.equal(current.batch.configVersion, version);
   assert.equal(old.batch.configVersion, 'legacy');
