@@ -21,6 +21,12 @@ Toda integração deve ter proprietário funcional, autenticação protegida, ti
 | FNS — portal público | propostas FAF de saúde com rota setorial confirmada | coleta dos recursos usados pela página pública, sem token institucional | exigir exercício + código oficial completo e CNPJ; cobertura parcial e snapshots preservados |
 | FNAS e FNDE | repasses da assistência social e programas educacionais | FNAS 2026: duas exportações públicas conciliadas por programação e OB; FNDE: `not_connected` | o painel EstruturaSUAS publica emenda e programação; a exportação de repasses publica programação e OB |
 
+## Diário Oficial da União
+
+O DOU é obrigatório no recorte federal da v1. O ensaio de homologação consulta por data o [índice público da Imprensa Nacional](https://www.in.gov.br/leiturajornal) para a Seção 1 regular e extra. Usa o JSON que alimenta a listagem para identificar publicações e abre um artigo por edição encontrada. O relatório inclui URL, data de consulta, seção, número da edição, página, ID e hash do HTML da amostra. A data de consulta registra a observação no ensaio.
+
+A verificação cobre o conjunto devolvido pelo índice e a leitura das amostras. A completude da paginação e a ingestão produtiva exigem validação própria. [Comandos e critérios do ensaio](testing.md#ensaio-horário-do-dou).
+
 ## FNS: coleta do portal público
 
 A entrada oficial é [Consultas e Repasses do FNS](https://portalfns.saude.gov.br/consultas/), que aponta para [Consulta Detalhada](https://consultafns.saude.gov.br/#/detalhada) e [Propostas FAF](https://consultafns.saude.gov.br/#/proposta). O conector `functions/src/amendments-fns.ts` coleta o JSON que essas páginas usam para renderizar os dados. Não usa a API autenticada InvestSUS, não recebe URL do navegador e não solicita token SCPA, senha Gov.br ou login institucional. Não contorna autenticação, CAPTCHA ou bloqueios; HTTP 403/429, HTML e mudança de contrato geram falha explícita, sem retry automático.

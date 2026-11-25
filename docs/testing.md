@@ -65,6 +65,25 @@ O seed fictício `npm run seed:dev` continua sendo a base isolada para testes co
 - ausência de campos sem conversão indevida para zero;
 - deduplicação entre fontes.
 
+### Ensaio horário do DOU
+
+Execute na pasta da branch do PR, no host de homologação, com Node.js 22.13+.
+
+```bash
+node scripts/dou-homologacao.mjs
+```
+
+O comando faz dois ciclos com uma hora entre os inícios. Usa a data de São Paulo em cada ciclo e mantém os IDs observados em memória para medir repetição. A saída é JSON por linha. Um índice com ausência explícita de extra aparece como `empty`. Erro de acesso ou formato aparece como `error` e falha na leitura de artigo aparece como `partial`. O processo sai com código 1 se observar falha ou se os ciclos terminarem sem uma amostra legível de cada modalidade.
+
+Para um teste rápido com uma data histórica que publicou edições regulares e extras:
+
+```bash
+node scripts/dou-homologacao.mjs --once --date=2026-11-24
+node --test tests/dou-homologacao.test.mjs
+```
+
+O script usa apenas HTTPS de leitura para o portal da Imprensa Nacional e grava o relatório na saída padrão. [Contrato e cobertura do ensaio](integrations.md#diário-oficial-da-união).
+
 ### Webhooks e filas
 
 - assinatura/segredo inválido;
