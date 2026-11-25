@@ -38,6 +38,9 @@ try{
   assert.equal(await submenu.isVisible(),false,'submenu desaparece na sidebar recolhida');
   await page.locator('aside').hover();await submenu.waitFor({state:'visible'});
   await page.getByRole('heading',{name:'Situação 124',exact:true}).waitFor();
+  const alertFooter=page.locator('.amendment-alert-item[data-read="false"] .amendment-alert-footer').first();
+  const openBounds=await alertFooter.getByText('Abrir emenda').boundingBox(),readBounds=await alertFooter.getByRole('button',{name:'Marcar como lido'}).boundingBox();
+  assert.ok(openBounds&&readBounds&&openBounds.x<readBounds.x&&Math.abs(openBounds.y+openBounds.height/2-readBounds.y-readBounds.height/2)<8,'ações nas extremidades da mesma linha no desktop');
   await page.locator('.amendment-alert-meta .amendment-number-link').first().hover();
   assert.match(await page.getByRole('tooltip').innerText(),/Emenda 202699990001[\s\S]*Programa:[\s\S]*Área\/órgão:[\s\S]*Ação:/);
   await page.getByRole('button',{name:'Marcar como lido',exact:true}).first().click();
@@ -45,6 +48,11 @@ try{
   await page.waitForFunction(()=>document.querySelector('button[aria-label*="124 não lidos no escopo"]'));
   await page.getByRole('heading',{name:'Situação 124',exact:true}).waitFor();
   await page.locator('.amendment-alert-item[data-read="true"] .amendment-alert-state').first().getByText('✓ Lido').waitFor();
+  await page.setViewportSize({width:390,height:844});
+  const mobileFooter=page.locator('.amendment-alert-item[data-read="false"] .amendment-alert-footer').first();
+  const mobileOpen=await mobileFooter.getByText('Abrir emenda').boundingBox(),mobileRead=await mobileFooter.getByRole('button',{name:'Marcar como lido'}).boundingBox();
+  assert.ok(mobileOpen&&mobileRead&&mobileOpen.x<mobileRead.x,'ações permanecem em extremidades no celular');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'alertas não criam rolagem horizontal');
   assert.match(await page.locator('summary[aria-label^="Emendas,"]').getAttribute('aria-label'),/124 alertas não lidos/);
   await page.getByRole('button',{name:'Próxima',exact:true}).click();
   await page.getByRole('heading',{name:'Situação 104',exact:true}).waitFor();
