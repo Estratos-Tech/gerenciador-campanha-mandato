@@ -2,91 +2,47 @@
 
 ## Ambientes
 
-| Ambiente | Identificação | Observações |
-| --- | --- | --- |
-| Desenvolvimento local | projeto fictício `demo-campanha-local` | Auth, Firestore e Functions em emuladores |
-| Homologação | projeto Firebase separado, a provisionar | branch `developer`, GitHub environment `homologacao`, dados fictícios e integrações isoladas |
-| Produção | `campanha-ulissis-lima` | branch `main`, GitHub environment `producao`, dados reais e integrações protegidas |
+O desenvolvimento usa exclusivamente `campanha-ulissis-lima-hml`: Auth, Firestore e Storage remotos, com Functions locais na porta 5011 por opt-in DEV/loopback. Produção (`campanha-ulissis-lima`) é recusada pelo frontend local. O fluxo de publicação continua em [CI/CD](ci-cd.md).
 
-O fluxo de branches, variáveis, autenticação de deploy e aprovação está em [CI/CD](ci-cd.md). A configuração externa ainda precisa ser ativada; consultar os resultados locais e bloqueios em [Registro de validações](validation-log.md).
+## Desenvolvimento com Docker Compose
 
-O frontend usa emuladores quando servido em `localhost`, `127.0.0.1` ou `::1`, inclusive no preview local da build, salvo opção explícita `VITE_USE_EMULATORS=false`. Essa opção pode apontar o navegador local para o backend real e não deve ser usada sem autorização e conta adequada.
-
-## Preparação local
-
-Requisitos: Node.js 22.13 ou superior da linha 22, npm, Git e Java 21 para emuladores. No NixOS, entrar com `devenv shell`; o ambiente também fornece OpenSSL para os testes de certificados e actionlint para revisar o workflow.
+Requisitos: Linux, Docker Engine/Compose v2, Node.js 22.13+ da linha 22 e uma conta Firebase CLI existente, autorizada no Firestore HML. Execute na pasta da branch `feat/fns-fontes-publicas`, não na pasta de outro worktree:
 
 ```bash
-npm run setup
-npm run dev:backend
+npm ci
+node scripts/functions-local-identity.mjs accounts
+cp .env.homologacao.example .env.homologacao
+# Preencha os campos descritos abaixo antes de iniciar.
 npm run dev
 ```
 
-Em outro terminal, depois que os emuladores estiverem disponíveis:
+- `HOMOLOG_FIREBASE_WEB_CONFIG`: JSON público real do app web HML. Não contém credencial administrativa.
+- `FUNCTIONS_LOCAL_ACCOUNT_ID`: referência estável da conta existente listada pelo comando `accounts`.
+- `FUNCTIONS_LOCAL_ENV_FILE`: caminho absoluto para o arquivo de ambiente backend HML existente. É montado somente para leitura; não copiar tokens ou trocar a chave de proteção entre branches. A origem das integrações permanece no [contrato de credenciais](integrations.md#credenciais-no-firestore-remoto-de-homologação).
+- `DEV_PORT`: porta do frontend no host, padrão 5175.
 
-```bash
-npm run seed:dev
-```
+O launcher valida configuração e projeto, confirma acesso da identidade ao Firestore HML e cria uma credencial temporária privada fora do repositório. O diretório é montado somente para leitura no container Functions e removido ao encerrar. Use `npm run dev`, mantendo o launcher ativo; não inicie esse Compose em detached ou forneça uma credencial persistente.
 
-O seed usa identificadores determinísticos, portanto pode ser repetido sem duplicar registros. Ele se recusa a executar se Auth e Firestore não estiverem disponíveis nos endereços locais configurados. Os dados são marcados com `seedVersion: dev-mock-v1`, usam o tenant `demo-campanha-2026` e são inteiramente fictícios.
+O Firebase CLI já é dependência local: use `pnpm run firebase:login` (ou `npm run firebase:login`) quando o comando global `firebase` não estiver no PATH. Se o build parar em `load metadata for docker.io/library/node:22-bookworm-slim` por timeout do Docker Hub, execute `docker pull node:22-bookworm-slim` e repita `pnpm dev`.
 
-Contas criadas no Auth Emulator, todas com a senha `Demo@123456`:
-
-| Perfil | E-mail | Escopo |
-| --- | --- | --- |
-| Administrador | `admin@demo.local` | operação completa do cliente de demonstração |
-| Liderança | `lider@demo.local` | árvore da liderança Ana |
-| Território | `territorio@demo.local` | mapa e agenda |
-
-Os emuladores começam vazios quando o seed não é executado. Dados de demonstração devem ser fictícios e possuir os vínculos de tenant e permissão necessários às regras.
-
-### Demonstração com Docker Compose
-
-Na raiz do repositório, com Docker Engine e Compose v2 com suporte a `--wait`:
-
-```bash
-docker compose up --build --wait --wait-timeout 900
-```
-
-O `Dockerfile` instala as dependências pelos locks, inclui Node.js 22 e Java 21 e compila as Functions. Os serviços `emulators` e `frontend` usam a mesma definição de imagem, sem bind mounts do código ou das credenciais do host. Alterações no código exigem repetir o comando com `--build`.
-
-`scripts/docker-dev.mjs` gera uma configuração independente de `firebase.json` e `.firebaserc`, fixa `demo-campanha-local` e inicia somente Auth, Firestore e Functions. Os listeners escutam em `0.0.0.0` dentro do container; as portas publicadas pelo Compose ficam restritas a `127.0.0.1` do host:
-
-| Porta | Serviço |
+| Serviço | Endereço padrão |
 | --- | --- |
-| 5173 | Vite; painel em `/painel` |
-| 4000 | Interface dos emuladores |
-| 9099 | Auth Emulator |
-| 8080 | Firestore Emulator |
-| 5001 | Functions Emulator, região `southamerica-east1` |
-| 4400 | Emulator Hub, usado pela interface dos emuladores |
-| 4500 | Logging dos emuladores |
+| Frontend Vite | http://127.0.0.1:5175/emendas |
+| Functions HML, região southamerica-east1 | http://127.0.0.1:5011 |
+| Emulator UI | http://127.0.0.1:4011 |
 
-O navegador deve rodar no mesmo host Docker e acessar `http://127.0.0.1:5173/painel`; acesso por LAN, host Docker remoto e HTTPS não são suportados por esta configuração. O frontend mantém os endpoints de emuladores em loopback e o launcher força `VITE_USE_EMULATORS=true`.
-
-A prontidão exige resposta de Auth e Firestore, preflight CORS da callable `createPerson` sem executar uma operação de negócio e conclusão bem-sucedida do seed. O marcador de prontidão é removido em cada início e no encerramento. O healthcheck continua consultando os serviços depois do seed; o frontend só inicia após o backend saudável e possui seu próprio healthcheck HTTP. Isso não valida todas as Functions ou integrações. O Compose não reinicia automaticamente serviços que ficam unhealthy nem interrompe um frontend já iniciado quando o backend falha.
-
-O primeiro início precisa de internet para imagens, dependências e download dos emuladores; o volume `emulator-cache` preserva apenas os binários baixados. O launcher aguarda até dez minutos pelos serviços e limita o seed a dois minutos. Se houver falha ou conflito de portas, consulte `docker compose logs emulators frontend`, corrija a causa e repita o comando; `--wait` retornar erro não remove automaticamente os containers.
-
-O seed existente é executado dentro do container dos emuladores, preservando sua restrição a endereços loopback. Dados são efêmeros, não há importação/exportação automática nem cópia de snapshots; reiniciar os emuladores recria a demonstração. As contas e escopos são os da tabela de preparação local acima. `docker compose down` remove os containers; `docker compose down --volumes` também remove o cache de downloads.
-
-O contexto de build usa a allowlist de `.dockerignore`, excluindo `.env*`, `.secret*`, credenciais, snapshots, dependências e configuração de deploy do host. O launcher também remove variáveis herdadas de configuração Firebase/Google/Vite, não monta autenticação e grava valores vazios locais para os `defineSecret` declarados no backend, evitando buscas no Secret Manager. Não adicione credenciais reais à imagem ou aos containers.
-
-Esta separação direciona Auth/Firestore/Functions ao projeto fictício; não é um sandbox de rede: o backend ainda pode consultar APIs públicas externas. BB, Meta, IA e demais serviços com credenciais não são simulados nem ficam operacionais com placeholders vazios. Storage, Hosting, Pub/Sub, tarefas e agendamentos de produção não são reproduzidos por este Compose. Nenhuma configuração ou regra de produção é alterada.
-
-### Configurar Mandato na demonstração
-
-Após o seed e com os emuladores ativos, selecione um parlamentar pelo nome oficial completo e pela Casa (`camara` ou `senado`). Dentro do container dos emuladores, já com a imagem reconstruída:
+O projeto Compose `campanha-fns-fontes-publicas` é independente do Compose da pasta principal. Functions/UI e os serviços auxiliares usam loopback pela rede do host Linux. O frontend espera o preflight HTTP das Functions e monta os diretórios de interface somente para leitura, com HMR por polling para contornar o limite de watchers do host. O cache fica nas dependências da imagem. Dependências e backend são compilados na imagem; após mudar Functions, locks ou configuração, encerre com Ctrl+C e execute `npm run dev` novamente para reconstruir.
 
 ```bash
-docker compose exec emulators npm run seed:mandate -- --source=camara --name="Fernando Máximo"
+docker logs -f campanha-fns-fontes-publicas-frontend-1
+docker logs -f campanha-fns-fontes-publicas-functions-1
+# Para consultar/parar sem fornecer caminhos temporários, use os nomes dos containers:
+docker ps --filter label=com.docker.compose.project=campanha-fns-fontes-publicas
 ```
 
-No desenvolvimento sem containers, após instalar dependências e compilar as Functions, use `npm run seed:mandate -- --source=camara --name="Fernando Máximo"` no host. O script fixa o projeto `demo-campanha-local`, o tenant `demo-campanha-2026` e os emuladores em loopback; não aceita destino de produção. Exige o cliente fictício ativo marcado pelo seed e consulta o catálogo oficial. Falha de rede, nome ausente ou ambíguo não altera o cadastro anterior.
+A parada normal é Ctrl+C no launcher. Não há seed, importação, sincronização automática, publicação, mudança IAM ou emulação de Auth/Firestore/Storage. Iniciar o emulador não executa agendas; ações posteriores podem gravar dados reais HML. O healthcheck faz somente OPTIONS de `manageAmendments`, sem executar negócio. HTTP 200/204 não comprova login ou coleta autenticada.
 
-A operação ativa o modo Mandato e grava a identidade parlamentar, preservando os outros campos do cliente. Os dados operacionais continuam fictícios; não há envio de mensagens ou pagamentos. Entre com `admin@demo.local` e recarregue `/comunicacao`. Como os dados dos emuladores são efêmeros, repita a configuração quando forem recriados. Esse comando não torna o cadastro automático no seed.
-
-Teste sem rede ou emuladores: `node --test tests/demo-mandate.test.mjs`.
+Para desenvolvimento do Vite no host com Functions remotas, `npm run dev:vite` continua disponível e exige `VITE_FIREBASE_CONFIG` HML explícito. Os scripts antigos de demonstração/snapshot abaixo são ferramentas históricas separadas e não fazem parte de `npm run dev` nem deste Compose.
 
 ### Snapshot sanitizado de produção
 

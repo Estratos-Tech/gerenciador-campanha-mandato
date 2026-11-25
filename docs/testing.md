@@ -27,7 +27,7 @@ npm run test:integration
 npm run test:ci-config
 ```
 
-`test:unit` inclui os testes de configuração Firebase do frontend. `test:integration` compila o backend e executa os cinco arquivos de integração existentes no emulador Firestore, com `firebase.test.json` e projeto fictício `demo-campanha-bb`. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
+`test:unit` inclui os testes de configuração Firebase do frontend. `test:integration` compila o backend e executa os seis arquivos de integração existentes no emulador Firestore, incluindo a materialização FNAS, com `firebase.test.json` e projeto fictício `demo-campanha-bb`. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
 
 `node scripts/validate-local.mjs` continua disponível como validação agregada legada, mas repete parte dos testes/builds acima. Não é necessário executá-lo adicionalmente no workflow.
 
@@ -84,3 +84,24 @@ Os testes `functions/test/integration-credentials*.test.cjs` verificam origem HM
 A correção da revisão de credenciais acrescenta `functions/test/credentials-review-acceptance.test.cjs` (as sete reproduções convertidas em aceitação), `credentials-regressions.test.cjs` e fixtures isoladas em `helpers/credential-fixtures.cjs`. O navegador exercita o componente bancário real contra as callables compiladas com Firestore em memória: primeira gravação, reabertura, conflito, separação de ambientes e falha de leitura, sem escrita real. Os testes de fornecedor usam marcadores sintéticos e verificam respostas, logs e resumos persistidos; as caracterizações antigas que reproduzem defeitos não são evidência de aceitação.
 
 `functions/test/credential-panel-contract.test.cjs` exercita gravação/leitura reais dos handlers de Emendas e Assistente com Firestore em memória, verificando caminhos existentes, máscaras sem plaintext, campos vazios que preservam valores e distinção de erros de chave/descriptografia/leitura. Os dados e as chaves são sintéticos, e qualquer HTTP externo é proibido nesse ensaio.
+
+## Inicialização Compose FNS
+
+`node --test tests/functions-compose-local.test.mjs` verifica falha fechada antes de adquirir identidade e limpeza da credencial temporária após erro do Compose. O smoke operacional exige frontend HTTP 200, preflight Functions 204, UI HTTP 200 e containers saudáveis; não executa negócio nem comprova consulta autenticada. Veja [Operação](operations.md#desenvolvimento-com-docker-compose).
+
+## Hierarquia e filtros das emendas públicas
+
+`tests/amendment-report-hierarchy.test.mjs` protege identidade antes do beneficiário, variantes, documentos separados, ausência/zero e labels do autocomplete. `tests/amendments-ui.test.mjs` verifica o botão nativo de detalhes e o modal/navegação existentes. Os testes de `amendment-program` e do handler protegem a compatibilidade do contrato existente. Os testes de hierarquia cobrem a derivação de opções da página, a combinação dos filtros locais e o descarte de localidades indevidas. O middleware Vite desses testes desativa watchers e WebSocket; não requer porta de aplicação.
+
+A verificação visual usa bundle de fixture com a tela real e Callables em memória, servido ao navegador por interceptação de arquivos locais, sem iniciar serviços. Verifica teclado, modal/cache, variantes, filtros/vazios/limpeza, respostas atrasadas e temas claro/escuro em desktop/mobile. O registro datado aponta para os artefatos executados; esse ensaio não certifica Auth/Firebase remotos nem coleta pública live.
+
+`node tests/amendment-report-dialog.browser.mjs` valida o `AmendmentsView` real com dados fictícios. Cobre fechamento durante carga, resposta tardia, retorno de foco, cache, descarte por tenant/ano/página e controles nativos e ARIA. Cobre também os quatro autocompletes em página mista e posterior, o estado sem correspondências, a limpeza local com pagamentos registrados já selecionados e o intervalo de datas. Para coletivas, testa separadamente os limites inicial e final com datas nulas ou ausentes. Confere a contagem exata de chamadas e os campos da Callable no HEAD. Confere a expansão de uma proposta FNS já recebida, sem nova consulta, em desktop e celular nos dois temas. As fixtures ficam em `tests/fixtures/amendment-report-dialog*.ts*`. Use `CHROME_BIN` e `PLAYWRIGHT_MODULE` para indicar instalações locais. O roteiro compila um bundle isolado, intercepta somente arquivos locais e grava o resultado em `.local/fns-visual-review-final/browser/`.
+
+
+### Aceitação dos cards operacionais
+
+`functions/test/amendments-materialized-read.test.cjs` verifica leitura do snapshot legado sem rede/escrita e isolamento de tenant/autor. `functions/test/amendment-financial-projection.test.cjs` protege custeio/investimento da emenda 012, ausência de indicação adicional na 006 e cancelamento de proposta com distribuição antiga. Os testes de Parcerias verificam paginação e identidades.
+
+Após compilar as funções, execute `node tests/amendments-acceptance.browser.mjs` com Node 22 e Playwright disponível em `PLAYWRIGHT_MODULE`. Por padrão usa cenários fictícios identificados. `AMENDMENTS_REVIEW_SNAPSHOT` permite apontar um retrato local gerado pela ferramenta de reconciliação, sem gravar no Firebase. Capturas e resultado ficam em `.local/emendas-acceptance/visual/`. Verifica 1440/1024/390 px, ambos os temas, indicadores independentes de expansão, foco de limitações e overflow; capturas de situações fictícias permanecem identificadas, sem serem apresentadas como fatos do parlamentar.
+
+O roteiro `tests/amendments-prototype.browser.mjs` valida também paginação, retorno à área e reutilização do cache. A navegação adicional para uma aplicação real é opcional, por `AMENDMENTS_LIVE_URL`; sem essa variável, todas as chamadas ficam isoladas na fixture.

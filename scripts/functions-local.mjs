@@ -23,7 +23,7 @@ export function localFunctionsCommand(env=process.env,config=JSON.parse(readFile
       Object.keys(config).some(key=>!['functions','emulators'].includes(key)))throw new Error('Unexpected local Functions source or services.');
   const ports={functions:5011,hub:4411,logging:4511,eventarc:9311,tasks:9511};
   if(Object.keys(config.emulators||{}).some(key=>!Object.hasOwn(ports,key)&&!['ui','singleProjectMode'].includes(key))||
-      config.emulators?.ui?.enabled!==false||config.emulators?.singleProjectMode!==true||
+      config.emulators?.ui?.enabled!==true||config.emulators.ui.host!=='127.0.0.1'||config.emulators.ui.port!==4011||config.emulators?.singleProjectMode!==true||
       Object.entries(ports).some(([name,port])=>config.emulators[name]?.host!=='127.0.0.1'||config.emulators[name]?.port!==port)){
     throw new Error('Local Functions must bind only the approved loopback services.');
   }

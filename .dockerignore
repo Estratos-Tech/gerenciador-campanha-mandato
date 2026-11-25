@@ -31,5 +31,8 @@
 **/.env*
 **/.secret*
 **/node_modules
-**/*credential*
+**/*credential*.json
 **/*service-account*
+
+!firebase.functions-local.json
+**/.vite-cache
