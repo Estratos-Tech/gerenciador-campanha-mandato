@@ -33,6 +33,25 @@ import "./amendments-dashboard.css";
 type Context = { name: string; years: number[] };
 type Snapshot = CombinedSnapshot & { scope: string };
 type QueryLimit = { key: string; title: string; detail: string | string[] };
+type HousePosition = {
+  year: number;
+  executionYear: number;
+  currentExecution: boolean;
+  status: "available" | "unavailable";
+  coverage: "confirmed" | "unavailable";
+  rank: number | null;
+  totalDeputies: number | null;
+  paidPercentage: number | null;
+  houseAveragePercentage: number | null;
+  stateAveragePercentage: number | null;
+  state: string | null;
+  committedAwaitingPayment: number | null;
+  projectedRank: number | null;
+  quota: number | null;
+  sourcePublishedAt: string | null;
+  checkedAt: string;
+  message: string;
+};
 
 function queryLimitParts(detail: string): { label?: string; text: string } {
   const match = /^([^:]{2,48}):\s+(.+)$/.exec(detail);
@@ -50,6 +69,10 @@ const compactMoney = (value: number | null) =>
       }).format(value);
 const stamp = (value: number | string | null | undefined) =>
   value ? new Date(value).toLocaleString("pt-BR") : "Não informado";
+const percentage = (value: number | null) =>
+  value === null ? "Não informado" : `${value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+const facetKey = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLocaleUpperCase("pt-BR");
+const facetLabelScore = (value: string) => (/[À-ž]/.test(value) ? 10 : 0) + (/[a-z]/.test(value) ? 2 : 0) + value.length / 1000;
 const sourceState: Record<string, string> = {
   ok: "Coleta concluída",
   partial: "Parcial",
@@ -157,6 +180,12 @@ export function AmendmentsDashboard({
     [selectedYears, setSelectedYears] = useState<number[]>(initialYears);
   const year = selectedYears[0] ?? null;
   const yearsKey = selectedYears.join(',');
+  const executionYear = new Date().getFullYear();
+  const housePositionYear = selectedYears.includes(executionYear) ? executionYear : null;
+  const cachedHousePosition = housePositionYear ? peekAmendmentsCache<HousePosition>("house-position", [...tenantCacheScope, housePositionYear]) : undefined;
+  const [housePositionState,setHousePositionState]=useState<{year:number;data:HousePosition}|null>(cachedHousePosition&&housePositionYear?{year:housePositionYear,data:cachedHousePosition}:null);
+  const [housePositionBusy,setHousePositionBusy]=useState(!!housePositionYear&&!cachedHousePosition);
+  const [housePositionError,setHousePositionError]=useState("");
   const collective = useMemo<CollectiveSnapshot|null>(()=>{
     const active=collectiveYears.filter(item=>selectedYears.includes(item.year));
     return active.length?{
@@ -184,6 +213,8 @@ export function AmendmentsDashboard({
     [onlyPaid, setOnlyPaid] = useState(false),
     [executionFilter, setExecutionFilter] = useState("all"),
     [coverageFilter, setCoverageFilter] = useState("all"),
+    [ministryFilter, setMinistryFilter] = useState("all"),
+    [programFilter, setProgramFilter] = useState("all"),
     [filtersOpen, setFiltersOpen] = useState(false);
   const [sourcesRefreshing, setSourcesRefreshing] = useState(false),
     [sourceRefreshMessage, setSourceRefreshMessage] = useState(""),
@@ -294,6 +325,20 @@ export function AmendmentsDashboard({
       active = false;
     };
   }, [cacheOwner, tenantId, yearsKey, revision]);
+  useEffect(()=>{
+    if(!housePositionYear){setHousePositionState(null);setHousePositionBusy(false);setHousePositionError("");return;}
+    let active=true;
+    const immediate=peekAmendmentsCache<HousePosition>("house-position",[cacheOwner,tenantId,housePositionYear]);
+    if(immediate)setHousePositionState({year:housePositionYear,data:immediate});
+    setHousePositionBusy(!immediate);setHousePositionError("");
+    void cachedAmendmentsRead("house-position",[cacheOwner,tenantId,housePositionYear],async()=>{
+      const {data}=await requestAmendments<HousePosition>(tenantId,"housePosition",{year:housePositionYear});
+      return data;
+    },{ttl:30*60*1000}).then(data=>{if(active)setHousePositionState({year:housePositionYear,data});}).catch(reason=>{
+      if(active)setHousePositionError(reason instanceof Error?reason.message:"Comparação da Câmara indisponível.");
+    }).finally(()=>{if(active)setHousePositionBusy(false);});
+    return()=>{active=false;};
+  },[cacheOwner,tenantId,housePositionYear,revision]);
   useEffect(() => {
     if (!selectedYears.length || type === "RP6") return;
     let active = true;
@@ -335,6 +380,7 @@ export function AmendmentsDashboard({
         clearAmendmentsCache("snapshot",[cacheOwner,tenantId,selectedYear]);
         clearAmendmentsCachePrefix("collective",[cacheOwner,tenantId,selectedYear]);
         clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,selectedYear]);
+        clearAmendmentsCache("house-position",[cacheOwner,tenantId,selectedYear]);
       }catch{failed.push(selectedYear);}
     }
     if(updated.length){setRevision(value=>value+1);setSourceRefreshMessage(`Atualização solicitada para ${updated.join(', ')}. O FNS foi incluído sem cooldown de frescor; confira a cobertura publicada.`);}
@@ -360,6 +406,8 @@ export function AmendmentsDashboard({
     requestAnimationFrame(()=>document.getElementById(`amendments-section-${section}`)?.scrollIntoView({block:"start",behavior:"smooth"}));
   }
   const ready = !!snapshot && !loading && !error && snapshot.result.cacheStatus !== "miss";
+  const housePosition = housePositionYear && housePositionState?.year === housePositionYear ? housePositionState.data : null;
+  const housePositionAvailable = housePosition?.status === "available" && housePosition.coverage === "confirmed";
   useEffect(() => {
     if (!ready || !window.location.hash.startsWith("#amendments-alerts")) return;
     setAlertsTab(window.location.hash.endsWith("programs") ? "programs" : "amendments");
@@ -410,8 +458,7 @@ export function AmendmentsDashboard({
     return `${entry.color} ${start}% ${stagePosition}%`;
   }).join(", ")})`:"var(--line)";
   const metric = (key: string) => metrics.find((item) => item.key === key)!;
-  const visible = useMemo(() => {
-    const search = query.trim().toLocaleLowerCase("pt-BR");
+  const consultationRows = useMemo(() => {
     const rows =
       type === "RP6"
         ? snapshot?.rows || []
@@ -420,8 +467,42 @@ export function AmendmentsDashboard({
               (row) => type === "all" || row.essential.rp === type,
             )
           : [];
-    const selected = type === "all" ? [...(snapshot?.rows || []), ...rows] : rows;
-    return selected.filter(
+    return type === "all" ? [...(snapshot?.rows || []), ...rows] : rows;
+  }, [snapshot, type, collective, yearsKey]);
+  const consultationFacets = useMemo(() => {
+    const ministries = new Map<string, string>();
+    const programs = new Map<string, string>();
+    const addMinistry = (label: string) => {
+      const value = facetKey(label);
+      const previous = ministries.get(value);
+      if (!previous || facetLabelScore(label) > facetLabelScore(previous)) ministries.set(value, label);
+    };
+    for (const row of consultationRows) {
+      for (const identity of row.programIdentities || []) {
+        const ministry = identity.ministry?.trim();
+        if (ministry) addMinistry(ministry);
+        const code = identity.code?.trim();
+        if (code) programs.set(code, [code, identity.name?.trim()].filter(Boolean).join(" · "));
+      }
+      for (const record of row.rows) {
+        const ministry = record.budgetUnitName?.trim();
+        if (ministry) addMinistry(ministry);
+        const code = record.budgetProgramCode?.trim();
+        if (code && !programs.has(code)) programs.set(code, [code, record.budgetProgramName?.trim()].filter(Boolean).join(" · "));
+      }
+    }
+    return {
+      ministries: [...ministries].map(([value, label]) => ({ value, label })).sort((left, right) => left.label.localeCompare(right.label, "pt-BR")),
+      programs: [...programs].map(([value, label]) => ({ value, label })).sort((left, right) => left.label.localeCompare(right.label, "pt-BR")),
+    };
+  }, [consultationRows]);
+  useEffect(() => {
+    if (ministryFilter !== "all" && !consultationFacets.ministries.some(item => item.value === ministryFilter)) setMinistryFilter("all");
+    if (programFilter !== "all" && !consultationFacets.programs.some(item => item.value === programFilter)) setProgramFilter("all");
+  }, [consultationFacets, ministryFilter, programFilter]);
+  const visible = useMemo(() => {
+    const search = query.trim().toLocaleLowerCase("pt-BR");
+    return consultationRows.filter(
       (row) =>
         (!onlyPaid ||
           (row.financial?.metrics.paid.coverage === "confirmed" &&
@@ -432,6 +513,12 @@ export function AmendmentsDashboard({
         (coverageFilter === "all" ||
           (coverageFilter === "complete" && ["budget", "indications", "proposals", "committed", "paid"].every(key => row.financial?.metrics[key as keyof NonNullable<Unified["financial"]>["metrics"]].coverage === "confirmed")) ||
           (coverageFilter === "limited" && ["budget", "indications", "proposals", "committed", "paid"].some(key => row.financial?.metrics[key as keyof NonNullable<Unified["financial"]>["metrics"]].coverage !== "confirmed"))) &&
+        (ministryFilter === "all" ||
+          (row.programIdentities || []).some(identity => identity.ministry && facetKey(identity.ministry) === ministryFilter) ||
+          row.rows.some(record => record.budgetUnitName && facetKey(record.budgetUnitName) === ministryFilter)) &&
+        (programFilter === "all" ||
+          (row.programIdentities || []).some(identity => identity.code?.trim() === programFilter) ||
+          row.rows.some(record => record.budgetProgramCode?.trim() === programFilter)) &&
         (!search ||
           [
             row.amendment,
@@ -448,7 +535,17 @@ export function AmendmentsDashboard({
             .toLocaleLowerCase("pt-BR")
             .includes(search)),
     );
-  }, [snapshot, query, onlyPaid, executionFilter, coverageFilter, type, collective, yearsKey]);
+  }, [consultationRows, query, onlyPaid, executionFilter, coverageFilter, ministryFilter, programFilter]);
+  const activeConsultationFilters = [
+    query.trim() !== "",
+    onlyPaid,
+    executionFilter !== "all",
+    coverageFilter !== "all",
+    ministryFilter !== "all",
+    programFilter !== "all",
+  ].filter(Boolean).length;
+  const selectedMinistryLabel = consultationFacets.ministries.find(item => item.value === ministryFilter)?.label;
+  const selectedProgramLabel = consultationFacets.programs.find(item => item.value === programFilter)?.label;
   useEffect(() => {
     if (!listingReady || !/^\d{12}$/.test(query)) return;
     const frame = requestAnimationFrame(() => document.getElementById(`amendment-${query}`)?.scrollIntoView({ block: "start" }));
@@ -470,6 +567,7 @@ export function AmendmentsDashboard({
   const collectiveMissingYears=selectedYears.filter(selectedYear=>!collectiveYears.some(item=>item.year===selectedYear));
   const dashboardLimits: QueryLimit[] = ready ? [
     {key:"amendments-limit-list-scope",title:"Escopo da consulta de emendas",detail:`A listagem apresenta ${visible.length} ${visible.length===1?"emenda":"emendas"} do recorte filtrado em cartões recolhíveis, sem paginação local. Os indicadores do panorama consideram todos os exercícios selecionados que têm retrato disponível, conforme a cobertura publicada.`},
+    ...(housePositionYear?[{key:"amendments-limit-house-position",title:"Comparação da execução vigente na Câmara",detail:housePositionAvailable?[`A comparação usa somente a execução ${housePositionYear}, mesmo quando outros exercícios estão selecionados.`,`Classificação e médias consideram os autores RP6 identificados como deputados, com pagamentos do Portal da Transparência e a cota individual confirmada no retrato como denominador comum.`,`O cenário soma somente o empenhado ainda não pago dessa execução; não é previsão de pagamento.`]:housePositionError||"A comparação da Câmara ainda está sendo conciliada; nenhum número indisponível é tratado como zero."}]:[]),
     ...(snapshot?.missingYears.length?[{key:"amendments-limit-missing-years",title:"Exercícios sem retrato disponível",detail:`${snapshot.missingYears.join(', ')}: sem retrato completo nesta consulta. Os valores desses exercícios não entram nos totais e não equivalem a zero.`}]:[]),
     ...(type!=="RP6"&&collectiveMissingYears.length?[{key:"amendments-limit-collective-years",title:"Exercícios sem consulta coletiva",detail:`${collectiveMissingYears.join(', ')}: os vínculos coletivos desses exercícios estão indisponíveis. A ausência não significa que não existam vínculos.`}]:[]),
     ...(executionStages.classified<executionStages.total?[{key:"amendments-limit-execution-stages",title:"Classificação das etapas financeiras",detail:`${executionStages.classified}/${executionStages.total} emendas têm dotação, empenhado e pago confirmados. As demais permanecem sem classificação; a leitura do anel não comprova ausência de execução.`}]:[]),
@@ -493,7 +591,7 @@ export function AmendmentsDashboard({
     <div
       className="amendments-prototype"
       data-loaded={ready}
-      aria-busy={loading || collectiveBusy || sourcesRefreshing}
+      aria-busy={loading || collectiveBusy || sourcesRefreshing || housePositionBusy}
       onClickCapture={event=>{
         const link=(event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#amendments-query-limits"],a[href^="#amendments-limit"]');
         if(link){
@@ -594,14 +692,14 @@ export function AmendmentsDashboard({
       <Dialog open={pdfOpen} onOpenChange={setPdfOpen}>
         <DialogContent className="amendments-pdf-dialog">
           <DialogHeader><DialogTitle>Relatório em PDF</DialogTitle><DialogDescription>O recorte atual está preenchido. O relatório inclui todas as emendas correspondentes, além da página visível.</DialogDescription></DialogHeader>
-          <div className="amendments-pdf-scope"><strong>Recorte</strong><span>Exercícios {selectedYears.join(", ")||"não informados"} · {type==="all"?"Todos os tipos":type} · busca: {query.trim()||"todas"} · {onlyPaid?"com valor pago confirmado":"todos os pagamentos"} · {executionFilter === "committed-unpaid" ? "empenhado sem pagamento" : executionFilter === "budget-uncommitted" ? "dotado sem empenho" : "todas as etapas"} · {coverageFilter === "complete" ? "cobertura completa" : coverageFilter === "limited" ? "cobertura limitada" : "todas as coberturas"}</span><span>{listingReady?`${visible.length} emendas no recorte`:'Aguardando retrato completo'}</span></div>
+          <div className="amendments-pdf-scope"><strong>Recorte</strong><span>Exercícios {selectedYears.join(", ")||"não informados"} · {type==="all"?"Todos os tipos":type} · busca: {query.trim()||"todas"} · {onlyPaid?"com valor pago confirmado":"todos os pagamentos"} · {executionFilter === "committed-unpaid" ? "empenhado sem pagamento" : executionFilter === "budget-uncommitted" ? "dotado sem empenho" : "todas as etapas"} · {coverageFilter === "complete" ? "cobertura completa" : coverageFilter === "limited" ? "cobertura limitada" : "todas as coberturas"} · {ministryFilter === "all" ? "todos os ministérios e órgãos" : selectedMinistryLabel || ministryFilter} · {programFilter === "all" ? "todos os programas" : selectedProgramLabel || programFilter}</span><span>{listingReady?`${visible.length} emendas no recorte`:'Aguardando retrato completo'}</span></div>
           <fieldset className="amendments-pdf-themes"><legend>Tema do relatório</legend><label><input type="radio" name="amendments-pdf-theme" checked={pdfOptions.theme==="light"} onChange={()=>setPdfOptions(current=>({...current,theme:"light"}))}/> Modo claro</label><label><input type="radio" name="amendments-pdf-theme" checked={pdfOptions.theme==="dark"} onChange={()=>setPdfOptions(current=>({...current,theme:"dark"}))}/> Modo escuro</label></fieldset>
           <fieldset className="amendments-pdf-sections"><legend>Incluir no relatório</legend>{([['indicators','Indicadores'],['charts','Gráficos'],['amendments','Emendas'],['proposals','Propostas'],['limits','Limites da consulta']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={pdfOptions[key]} disabled={key==='proposals'&&!pdfOptions.amendments} onChange={event=>setPdfOptions(current=>({...current,[key]:event.target.checked}))}/>{label}</label>)}</fieldset>
           <p className="amendments-pdf-help">A página de impressão usa o tema escolhido. No navegador, selecione “Salvar como PDF” e ative a impressão de planos de fundo para preservar as cores.</p>
           {pdfError&&<p role="alert" className="amendments-pdf-error">{pdfError}</p>}
           <div className="amendments-pdf-actions"><Button variant="outline" onClick={()=>setPdfOpen(false)}>Cancelar</Button><Button disabled={!year||!listingReady||loading||collectiveBusy||(type!=="RP6"&&!collective)||!(pdfOptions.indicators||pdfOptions.charts||pdfOptions.amendments||pdfOptions.limits)} onClick={()=>{
             try{
-              const html=buildAmendmentsPdfHtml({name:context?.name||defaultName,year:year!,years:selectedYears,positions:selectedYears.map(selectedYear=>({year:selectedYear,generatedAt:snapshot?.years.find(item=>item.year===selectedYear)?.result.generatedAt||null,collectiveCheckedAt:collectiveYears.find(item=>item.year===selectedYear)?.data.checkedAt||null})),missingYears:pdfMissingYears,type,query,onlyPaid,filterLabels:[executionFilter === "committed-unpaid" ? "Empenhado sem pagamento" : executionFilter === "budget-uncommitted" ? "Dotado sem empenho" : "Todas as etapas",coverageFilter === "complete" ? "Cobertura completa" : coverageFilter === "limited" ? "Cobertura limitada" : "Todas as coberturas"],rows:visible,sources:type==="RP6"?snapshot?.result.sources||[]:type==="all"?[...(snapshot?.result.sources||[]),...(collective?.sources||[])]:collective?.sources||[],generatedAt:type==="RP6"||type==="all"?snapshot?.result.generatedAt||null:collective?.checkedAt?Date.parse(collective.checkedAt):null,collectiveCheckedAt:collective?.checkedAt,partial:pdfMissingYears.length>0||(type==="RP6"?!!snapshot?.result.partial:type==="all"?!!snapshot?.result.partial||!!collective?.partial:!!collective?.partial),stale:type==="RP6"||type==="all"?!!snapshot?.result.stale:false,options:pdfOptions});
+              const html=buildAmendmentsPdfHtml({name:context?.name||defaultName,year:year!,years:selectedYears,positions:selectedYears.map(selectedYear=>({year:selectedYear,generatedAt:snapshot?.years.find(item=>item.year===selectedYear)?.result.generatedAt||null,collectiveCheckedAt:collectiveYears.find(item=>item.year===selectedYear)?.data.checkedAt||null})),missingYears:pdfMissingYears,type,query,onlyPaid,filterLabels:[executionFilter === "committed-unpaid" ? "Empenhado sem pagamento" : executionFilter === "budget-uncommitted" ? "Dotado sem empenho" : "Todas as etapas",coverageFilter === "complete" ? "Cobertura completa" : coverageFilter === "limited" ? "Cobertura limitada" : "Todas as coberturas",ministryFilter === "all" ? "Todos os ministérios e órgãos" : selectedMinistryLabel || ministryFilter,programFilter === "all" ? "Todos os programas" : selectedProgramLabel || programFilter],rows:visible,sources:type==="RP6"?snapshot?.result.sources||[]:type==="all"?[...(snapshot?.result.sources||[]),...(collective?.sources||[])]:collective?.sources||[],generatedAt:type==="RP6"||type==="all"?snapshot?.result.generatedAt||null:collective?.checkedAt?Date.parse(collective.checkedAt):null,collectiveCheckedAt:collective?.checkedAt,partial:pdfMissingYears.length>0||(type==="RP6"?!!snapshot?.result.partial:type==="all"?!!snapshot?.result.partial||!!collective?.partial:!!collective?.partial),stale:type==="RP6"||type==="all"?!!snapshot?.result.stale:false,options:pdfOptions});
               openAmendmentsPdfPrint(html);setPdfOpen(false);
             }catch(reason){setPdfError(reason instanceof Error?reason.message:"Não foi possível abrir o relatório.");}
           }}>Gerar PDF</Button></div>
@@ -626,6 +724,42 @@ export function AmendmentsDashboard({
           Ainda não há coleta armazenada para os exercícios selecionados.
         </p>
       )}
+      <section className="card panel house-position" aria-labelledby="house-position-title">
+        <header className="house-position-head">
+          <div>
+            <p className="eyebrow">Posição na Casa · emendas individuais</p>
+            <h2 id="house-position-title">Execução vigente na Câmara</h2>
+          </div>
+          <span className="house-position-scope">
+            {housePositionYear
+              ? selectedYears.length > 1
+                ? `Execução ${housePositionYear} · isolada de ${selectedYears.length} exercícios selecionados`
+                : `Execução ${housePositionYear}`
+              : `Selecione a execução vigente (${executionYear})`}
+          </span>
+        </header>
+        <div className="house-position-grid">
+          {[
+            {key:"rank",label:"Classificação na Câmara",value:housePositionAvailable&&housePosition.rank!==null?`${housePosition.rank}º`:null,detail:housePositionAvailable&&housePosition.totalDeputies!==null?`de ${housePosition.totalDeputies} parlamentares, em percentual pago.`:"Comparação indisponível."},
+            {key:"paid",label:"Cota individual paga",value:housePositionAvailable?percentage(housePosition.paidPercentage):null,detail:"Percentual pago do parlamentar."},
+            {key:"house",label:"Média da Casa",value:housePositionAvailable?percentage(housePosition.houseAveragePercentage):null,detail:"Referência para a Câmara dos Deputados."},
+            {key:"state",label:`Média da bancada${housePositionAvailable&&housePosition.state?` de ${housePosition.state}`:""}`,value:housePositionAvailable?percentage(housePosition.stateAveragePercentage):null,detail:housePositionAvailable&&housePosition.state?`Referência para a bancada de ${housePosition.state}.`:"Referência para a bancada estadual."},
+          ].map(item=><article className="house-position-metric" key={item.key}>
+            <span>{item.label}</span>
+            {housePositionBusy?<Skeleton className="line house-position-value-skeleton"/>:<strong className={!item.value?"unavailable":undefined}>{item.value||"Não informado"}</strong>}
+            <p>{item.detail}</p>
+          </article>)}
+        </div>
+        <article className="house-position-scenario">
+          <div>
+            <p className="eyebrow">Cenário do relatório</p>
+            <h3>Empenhado, aguardando pagamento</h3>
+          </div>
+          {housePositionBusy?<><Skeleton className="line scenario-line"/><Skeleton className="line scenario-line short"/></>:housePositionAvailable&&housePosition.currentExecution&&housePosition.committedAwaitingPayment!==null&&housePosition.projectedRank!==null?(
+            <p>Há <strong className="house-position-scenario-amount">{reportMoney(housePosition.committedAwaitingPayment)}</strong> empenhados aguardando pagamento. Se esse valor fosse pago, a posição indicada no relatório iria para <strong className="house-position-scenario-rank">{housePosition.projectedRank}º</strong>.</p>
+          ):<p className="unavailable">{housePositionError||housePosition?.message||`O cenário é calculado somente para a execução vigente (${executionYear}).`}</p>}
+        </article>
+      </section>
       <section className="kpis" aria-label="Indicadores dos exercícios selecionados">
         {(["budget", "indications", "proposals", "committed", "paid"] as const).map((key, index) => {
           const item = metric(key);
@@ -783,7 +917,7 @@ export function AmendmentsDashboard({
           open={filtersOpen}
           onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
         >
-          <summary>Filtros da consulta</summary>
+          <summary>Filtros da consulta{activeConsultationFilters ? ` · ${activeConsultationFilters} ${activeConsultationFilters === 1 ? "ativo" : "ativos"}` : ""}</summary>
           <div className="filters">
             <input
               className="filter"
@@ -816,6 +950,29 @@ export function AmendmentsDashboard({
               <option value="complete">Cobertura completa</option>
               <option value="limited">Cobertura limitada</option>
             </select>
+            <select className="filter" aria-label="Ministério ou órgão" value={ministryFilter} onChange={event=>setMinistryFilter(event.target.value)}>
+              <option value="all">Todos os ministérios e órgãos</option>
+              {consultationFacets.ministries.map(ministry=><option value={ministry.value} key={ministry.value}>{ministry.label}</option>)}
+            </select>
+            <select className="filter" aria-label="Programa" value={programFilter} onChange={event=>setProgramFilter(event.target.value)}>
+              <option value="all">Todos os programas</option>
+              {consultationFacets.programs.map(program=><option value={program.value} key={program.value}>{program.label}</option>)}
+            </select>
+            <button
+              type="button"
+              className="ghost-button"
+              disabled={!activeConsultationFilters}
+              onClick={() => {
+                setQuery("");
+                setOnlyPaid(false);
+                setExecutionFilter("all");
+                setCoverageFilter("all");
+                setMinistryFilter("all");
+                setProgramFilter("all");
+              }}
+            >
+              Limpar filtros
+            </button>
             <button
               type="button"
               className="ghost-button"

@@ -121,9 +121,17 @@ export function AmendmentReportTable({view,amendment,tenantId}: {view: View; ame
     const first=items[0], document=first.party.document;
     if (document) represented.add(document);
     const indicated=document ? indicatedValue(byDocument.get(document)||[]) : null;
-    const groupCaption=items.length>1 ? <tr className="rt-group"><td colSpan={9}>
-      <strong>{partyLabel(first.party.name,first.record.municipality,document,tenantId,year)}</strong>{document && <> · <CnpjProfileLink cnpj={document} year={year}/></>} · {items.length} propostas
-      {indicated!=null && <> · indicação <span className="rt-indicated">{reportMoney(indicated)}</span></>}</td></tr> : undefined;
+    const groupCaption=items.length>1 ? <tr className="rt-group">
+      <td><strong>{items.length} propostas</strong></td>
+      <td>{unknown}</td>
+      <td><strong>{partyLabel(first.party.name,first.record.municipality,document,tenantId,year)}</strong></td>
+      <td>{document ? <CnpjProfileLink cnpj={document} year={year}/> : unknown}</td>
+      <td><span className="rt-group-kind">Agrupadas por beneficiário</span></td>
+      <td>{indicated!=null ? <span className="rt-indicated">{reportMoney(indicated)}</span> : unknown}</td>
+      <td>{unknown}</td>
+      <td>{unknown}</td>
+      <td>{unknown}</td>
+    </tr> : undefined;
     let previousCents:number|null=0;
     for (const p of items) {
       content.push({node:proposalRow(p,p.conflict?null:indicated,previousCents,document ? (documents.get(document)||[]).map(record=>({record} as unknown as Entry)) : [],tenantId,year),groupKey:key,groupCaption});

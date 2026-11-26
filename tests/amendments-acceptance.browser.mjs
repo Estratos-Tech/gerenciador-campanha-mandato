@@ -74,10 +74,10 @@ try{
   const report=page.getByRole('article',{name:'Emenda 202643600009',exact:true}).first();
   if(!await report.locator('.amendment-details').evaluate(el=>el.open))await report.locator('.details-call').click();
   const table=report.locator('.rt-table');
-  assert.deepEqual(await table.locator('thead th').allTextContents(),['Proposta','Proponente/beneficiário','CNPJ','Situação','Valor indicado','Valor cadastrado','Empenhado','Ordem bancária']);
+  assert.deepEqual(await table.locator('thead th').allTextContents(),['Proposta','Tipo da proposta','Proponente/beneficiário','CNPJ','Situação','Valor indicado','Valor cadastrado','Empenhado','Ordem bancária']);
   assert.deepEqual(await table.locator('tbody tr').evaluateAll(rows=>rows.map(r=>r.classList.contains('rt-group')?'group':r.dataset.kind)),['group','proposal','proposal','proposal','proposal','proposal','direct','indication']);
-  assert.equal(await table.locator('.rt-group td').getAttribute('colspan'),'8');
-  assert.match(await table.locator('tr[data-kind=proposal]').nth(1).locator('td').nth(4).innerText(),/3.000.000,00[\s\S]*1.991.430,00[\s\S]*1.008.570,00/);
+  assert.equal(await table.locator('.rt-group td').count(),9);
+  assert.match(await table.locator('tr[data-kind=proposal]').nth(1).locator('td').nth(5).innerText(),/3.000.000,00[\s\S]*1.991.430,00[\s\S]*1.008.570,00/);
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:1000});
    await report.locator('.rt-scroll').screenshot({path:path.join(out,'tabela-009-'+width+'.png')});

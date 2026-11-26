@@ -20,6 +20,7 @@ import {beneficiaryFinancialSummary,companyProfileForTenant,matchingBeneficiaryA
 import { clientMandates, clientAuthor, assertClientAmendment, Identity } from './amendment-scope';
 import { legislativeEvidence } from './amendment-legislative';
 import { amendmentVotes } from './amendment-votes';
+import {housePosition} from './amendments-house-position';
 import { createCipheriv, randomBytes, createHash, randomUUID } from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -49,6 +50,27 @@ function unseal(value:any, tenant:string): MonitorConfig {
 }
 
 function root(tenant:string){assertCredentialFirestoreProject(db);return db.collection('amendmentMonitors').doc(tenant);}
+async function confirmedIndividualQuota(tenant:string,year:number,authorCode:string){
+  const parent=root(tenant);
+  let scope=parent.collection('scopes').doc(amendmentScopeHash(year,authorCode));
+  let metadata=(await scope.get()).data();
+  if(!metadata){
+    const legacy=parent.collection('scopes').doc(amendmentScopeHash(year,authorCode,1));
+    const previous=(await legacy.get()).data();
+    if(previous?.schemaVersion===1){scope=legacy;metadata=previous;}
+  }
+  if(!metadata)throw new Error('A cota individual ainda não foi materializada para esta execução.');
+  const documents=await scope.collection('amendments').get();
+  const rows=documents.docs.map(document=>document.data()).filter(data=>data.active!==false).map(data=>data.row as Unified).filter(Boolean);
+  if(!rows.length)throw new Error('O retrato vigente não contém emendas individuais para confirmar a cota.');
+  let quota=0,covered=0;
+  for(const row of rows){
+    const metric=row.financial?.metrics?.budget;
+    if(metric?.coverage==='confirmed'&&typeof metric.amount==='number'&&Number.isFinite(metric.amount)){quota+=metric.amount;covered++;}
+  }
+  if(covered!==rows.length||quota<=0)throw new Error(`A cota individual tem cobertura parcial (${covered}/${rows.length} emendas confirmadas).`);
+  return quota;
+}
 async function acquireSourceRefreshLock(parent:FirebaseFirestore.DocumentReference,year:number,authorCode:string,source:string,owner:string,sourceConfigVersion:string){
   const ref=parent.collection('refreshLocks').doc(digest([year,authorCode,source]));
   return db.runTransaction(async tx=>{
@@ -620,6 +642,15 @@ export async function handleAmendments(req:CallableRequest) {
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
   return runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId},async()=>{
   if(action==='context'){try{return await clientMandates(await identity(tenant));}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
+  if(action==='housePosition'){
+    const year=Number(req.data.year),executionYear=new Date().getFullYear();
+    if(!Number.isInteger(year)||year<2009||year>executionYear)throw new HttpsError('invalid-argument','Exercício inválido para a comparação da Câmara.');
+    try{
+      const author=await cachedSearchAuthor(tenant,year);
+      const quota=year===executionYear?await confirmedIndividualQuota(tenant,year,author.authorCode):0;
+      return await housePosition(year,executionYear,author.authorCode,quota);
+    }catch(error){throw new HttpsError('failed-precondition',error instanceof Error?error.message:'Comparação da Câmara indisponível.');}
+  }
   if(action==='beneficiaryProfile'){
     const cnpj=normalizeCnpj(req.data.cnpj),year=Number(req.data.year);
     if(!/^\d{14}$/.test(cnpj)||!Number.isInteger(year)||year<2009||year>new Date().getFullYear()+1)
