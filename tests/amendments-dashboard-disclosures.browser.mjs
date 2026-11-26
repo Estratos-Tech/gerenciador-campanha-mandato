@@ -57,7 +57,7 @@ try{
     await card.waitFor();
     assert.equal(await card.getAttribute('open'),null);
     assert.equal(await card.evaluate(node=>getComputedStyle(node).backgroundImage),surfaceStyles.heroGradient,`emenda recolhida usa o gradiente do banner em ${width}px`);
-    assert.match(await card.locator('.amendment-card-disclosure-summary').innerText(),new RegExp(`Emenda ${code} · Saúde.*Cobertura`, 's'));
+    assert.match(await card.locator('.amendment-card-disclosure-summary').innerText(),new RegExp(`Emenda ${code} · Exercício 2026 · Saúde.*Cobertura`, 's'));
     assert.ok(await card.locator('.amendment-card-summary-badges .detail-badge').count()>=2,'resumo da emenda usa badges semânticas');
     assert.equal(await card.locator('.amendment-card-disclosure-chevron').count(),1);
     assert.equal(await section('consultation').locator('.pagination').count(),0);

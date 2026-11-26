@@ -225,6 +225,40 @@
   width: 100%;
   justify-content: flex-start;
 }
+.amendments-prototype .amendments-year-picker { position: relative; min-width: 174px; }
+.amendments-prototype .amendments-year-picker summary.filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  cursor: pointer;
+  list-style: none;
+}
+.amendments-prototype .amendments-year-picker summary::-webkit-details-marker { display: none; }
+.amendments-year-picker summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amendments-year-picker summary::after { content: '⌄'; }
+.amendments-year-picker[open] summary::after { transform: rotate(180deg); }
+.amendments-year-options {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 100%;
+  min-width: 190px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  background: var(--surface-strong);
+  box-shadow: var(--banner-shadow);
+}
+.amendments-year-options button,
+.amendments-year-options label { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; border: 0; border-radius: 8px; padding: 7px 9px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
+.amendments-year-options button:hover,
+.amendments-year-options label:hover { background: var(--surface); }
+.amendments-year-options input { width: 17px; height: 17px; margin: 0; accent-color: var(--primary); }
+.source-year-group + .source-year-group { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+.source-year-group h3 { margin: 0 0 8px; font-size: .875rem; font-weight: 800; color: var(--text); }
 .amendments-prototype .filters {
   display: flex;
   flex-wrap: wrap;
@@ -1948,7 +1982,6 @@
 }
 .amendments-prototype .query-limits {
   margin-top: 16px;
-  padding: clamp(20px, 3vw, 30px);
   scroll-margin-top: 24px;
 }
 .amendments-prototype .query-limits:focus {
@@ -3421,8 +3454,7 @@ html:not(.dark) .amendments-prototype .rt-table :is(.rt-indicated,td:nth-child(6
 .amendments-prototype .insight-territory-list li>small { color: var(--muted); font-size: .65rem; }
 .amendments-prototype .insight-territory-list li strong small { margin-right: 6px; color: var(--muted); font-size: .64rem; }
 
-/* Limits are a readable single-column list, followed by the closed source disclosure. */
-.amendments-prototype .query-limits { margin-top: 22px; padding: 18px 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* Limits remain a readable single-column list inside the standard panel. */
 .amendments-prototype .query-limit-list { grid-template-columns: minmax(0,1fr); gap: 0; }
 .amendments-prototype .query-limit-list li,
 html:not(.dark) .amendments-prototype .query-limit-list li { display: grid; gap: 6px; padding: 15px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
@@ -3497,6 +3529,12 @@ html:not(.dark) .amendments-prototype .query-limit-list li { display: grid; gap:
 .amendments-prototype .dashboard-disclosure-header > span:first-child { display: grid; gap: 4px; min-width: 0; }
 .amendments-prototype .dashboard-disclosure-header strong { font-size: 1.06rem; font-weight: 800; line-height: 1.25; }
 .amendments-prototype .dashboard-disclosure-header small { color: var(--muted); font-size: .75rem; line-height: 1.4; }
+.amendments-prototype .dashboard-disclosure-end { display: inline-flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 0 1 auto; }
+.amendments-prototype .dashboard-alert-counts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.amendments-prototype .dashboard-alert-count { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; border: 1px solid; border-radius: 999px; padding: 4px 10px; font-size: .75rem; font-weight: 750; line-height: 1.2; white-space: nowrap; }
+.amendments-prototype .dashboard-alert-count b { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.amendments-prototype .dashboard-alert-count.source-amendments { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 40%, var(--line)); background: color-mix(in srgb, var(--primary) 10%, var(--surface-strong)); }
+.amendments-prototype .dashboard-alert-count.source-programs { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 40%, var(--line)); background: color-mix(in srgb, var(--violet) 10%, var(--surface-strong)); }
 .amendments-prototype .dashboard-disclosure-header:hover, .amendments-prototype .dashboard-disclosure-header[aria-expanded="true"] { border-color: var(--primary-strong); }
 .amendments-prototype .dashboard-disclosure-header:focus-visible, .amendments-prototype .amendments-section-map button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .amendments-prototype .dashboard-disclosure-chevron { flex: 0 0 auto; color: var(--primary); font-size: 1.7rem; line-height: 1; transition: transform .2s ease; }
@@ -3520,6 +3558,7 @@ html:not(.dark) .amendments-prototype .query-limit-list li { display: grid; gap:
 .amendments-prototype .program-alert-item { border-color: var(--line); background: var(--surface-strong); color: var(--text); }
 .amendments-prototype .program-alert-item.is-read { border-color: color-mix(in srgb,var(--success) 50%,var(--line)); }
 @media(max-width:600px) { .amendments-prototype .amendments-section-map { top: 5px; } .amendments-prototype .dashboard-disclosure-header { padding: 14px 16px; } .amendments-prototype .amendments-alerts-actions { justify-content: stretch; width: 100%; } .amendments-prototype .amendments-alerts-actions > button { width: 100%; } }
+@media(max-width:600px) { .amendments-prototype .dashboard-disclosure-header.has-meta { flex-wrap: wrap; } .amendments-prototype .dashboard-disclosure-header.has-meta .dashboard-disclosure-end { width: 100%; justify-content: space-between; } .amendments-prototype .dashboard-alert-counts { justify-content: flex-start; } }
 @media(prefers-reduced-motion:reduce) { .amendments-prototype .dashboard-disclosure-chevron { transition: none; } }
 
 /* The navigation stays available while the dashboard scrolls. */

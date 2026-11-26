@@ -89,7 +89,7 @@ export function amendmentProposalSituations(rows:readonly Unified[],sources:read
   let proposals=0,covered=0,unrepresented=0;
   const unique=uniqueAmendments(rows);
   for(const row of unique){
-    const financial=row.financial?{...row.financial,sourceCoverage:row.financial.sourceCoverage?.length?row.financial.sourceCoverage:[...sources]}:undefined;
+    const financial=row.financial?{...row.financial,sourceCoverage:row.financial.sourceCoverage?.length?row.financial.sourceCoverage:sources.filter(source=>source.year===undefined||source.year===row.essential.year)}:undefined;
     if(financial?.metrics.proposals&&proposalSummary(row.rows,financial,row.essential?.budgetUnits||[]).coverageComplete)covered++;
     const register=prototypeAmendment(row.financial?.metrics.proposals?row:{...row,financial:undefined}).proposalRegister.filter(proposal=>proposal.current);
     const proposalAmount=confirmedAmount(row,'proposals');
