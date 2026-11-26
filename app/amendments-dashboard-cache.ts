@@ -9,6 +9,7 @@ const sessionNamespaces = new Set([
   "collective",
   "proposal-detail",
   "beneficiary-profile",
+  "house-position",
 ]);
 
 const cacheKey = (namespace: string, scope: readonly unknown[]) =>

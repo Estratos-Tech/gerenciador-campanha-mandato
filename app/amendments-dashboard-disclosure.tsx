@@ -17,6 +17,16 @@ export function DashboardDisclosure({section,title,subtitle,meta,open,onToggle,c
     <button type="button" className={`dashboard-disclosure-header${meta?' has-meta':''}`} aria-expanded={open} aria-controls={`amendments-section-${section}-content`} onClick={onToggle}>
       <span><strong>{title}</strong>{subtitle&&<small>{subtitle}</small>}</span><span className="dashboard-disclosure-end">{meta}<span className="dashboard-disclosure-chevron" aria-hidden="true">⌄</span></span>
     </button>
-    <div id={`amendments-section-${section}-content`} hidden={!open}>{children}</div>
+    <div
+      id={`amendments-section-${section}-content`}
+      className="dashboard-disclosure-content"
+      data-open={open ? "true" : "false"}
+      aria-hidden={!open}
+      inert={!open}
+    >
+      <div className="dashboard-disclosure-viewport">
+        <div className="dashboard-disclosure-body">{children}</div>
+      </div>
+    </div>
   </section>;
 }
