@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {beneficiaryFinancialSummary,parseCnpjBizHtml,parseMinhaReceita,normalizeCnpj,companyProfileForTenant,matchingBeneficiaryAmendments}=require('../lib/amendment-company-profile');
+const {beneficiaryFinancialSummary,parseCnpjBizHtml,parseMinhaReceita,normalizeCnpj,companyProfileForTenant,matchingBeneficiaryAmendments,projectBeneficiaryFinancial,cachedBeneficiaryFinancial,cachedBeneficiaryScopeRows}=require('../lib/amendment-company-profile');
 
 const cnpj='04092680000171';
 const html=`<script type="application/ld+json">[{"@type":"LocalBusiness","taxID":"${cnpj}","legalName":"Municipio de Pimenta Bueno","address":{"addressLocality":"Pimenta Bueno","addressRegion":"RO","postalCode":"76970-000"}}]</script>
@@ -103,4 +103,52 @@ test('resumo do beneficiário separa indicação, proposta, empenho, repasse e r
   assert.equal(summary.paid.amount,null);
   assert.equal(summary.received.amount,null);
   assert.equal(summary.indicated.coverage,'partial');
+});
+
+test('projeção por CNPJ usa todas as emendas e separa etapas, classificações e beneficiários',()=>{
+  const other='11155765000117';
+  const record=(id,amendment,overrides={})=>({id,source:'siop',amendment,beneficiary:cnpj,beneficiaryDocument:cnpj,status:'',date:'',amount:null,payment:false,detail:'',...overrides});
+  const first='202643600001',second='202643600002';
+  const rows=[{amendment:first,rows:[
+    record('a',first,{beneficiaryAmount:100,budgetProgrammingCode:'P',budgetClassificationCode:'D3',expenseGroup:'3'}),
+    record('a',first,{beneficiaryAmount:100,budgetProgrammingCode:'P',budgetClassificationCode:'D3',expenseGroup:'3'}),
+    record('b',first,{beneficiaryAmount:50,budgetProgrammingCode:'P',budgetClassificationCode:'D4',expenseGroup:'4'}),
+    record('impediment',first,{source:'impedimentos-publicos',objectStage:'indication',amount:800}),
+    record('other',first,{beneficiaryDocument:other,beneficiary:other,beneficiaryAmount:900}),
+    record('transfer',first,{source:'fnas',operationKind:'fund_transfer',instrumentId:'OB1',amount:40,coverageStatus:'partial'}),
+    record('proposal',first,{source:'parcerias',objectStage:'proposal',proposalId:'99',status:'Aprovada',amendmentAttributedAmount:70}),
+    record('withdrawn',first,{source:'parcerias',objectStage:'proposal',proposalId:'100',status:'Cancelada',amendmentAttributedAmount:90}),
+  ]},{amendment:second,rows:[record('c',second,{beneficiaryAmount:25,budgetProgrammingCode:'Q',budgetClassificationCode:'D3'})]}];
+  const result=projectBeneficiaryFinancial(rows,cnpj,2026,'4360',true);
+  assert.equal(result.metrics.indicated.amount,175);
+  assert.equal(result.metrics.proposed.amount,70);
+  assert.equal(result.metrics.transferred.amount,40);
+  assert.equal(result.metrics.received.amount,null);
+  assert.equal(result.metrics.indicated.coverage,'partial');
+  assert.equal(result.metrics.indicated.records.length,3);
+  assert.equal(projectBeneficiaryFinancial([{amendment:first,rows:[record('zero',first,{beneficiaryAmount:0})]}],cnpj,2026,'4360',false).metrics.indicated.amount,0);
+  assert.equal(projectBeneficiaryFinancial([{amendment:first,rows:[]}],cnpj,2026,'4360',false).metrics.indicated.amount,null);
+});
+
+test('cache da projeção isola tenant e geração do retrato',()=>{
+  const code='202643600001',entry={amendment:code,rows:[{id:'one',source:'siop',amendment:code,beneficiaryDocument:cnpj,beneficiary:'',beneficiaryAmount:10,status:'',date:'',amount:null,payment:false,detail:''}]};
+  const a=cachedBeneficiaryFinancial('tenant-a','snapshot-1',[entry],cnpj,2026,'4360',false);
+  assert.equal(cachedBeneficiaryFinancial('tenant-a','snapshot-1',[],cnpj,2026,'4360',false),a);
+  assert.equal(cachedBeneficiaryFinancial('tenant-b','snapshot-1',[],cnpj,2026,'4360',false).metrics.indicated.amount,null);
+  assert.equal(cachedBeneficiaryFinancial('tenant-a','snapshot-2',[],cnpj,2026,'4360',false).metrics.indicated.amount,null);
+});
+
+test('leitura compartilhada economiza consultas entre CNPJs e invalida na nova geração',async()=>{
+  let reads=0;
+  const load=async()=>{reads++;return [{amendment:'202643600001',rows:[]}];};
+  const first=cachedBeneficiaryScopeRows('tenant-a',2026,'4360','tenant-a/scopes/a','generation-1',load);
+  const same=cachedBeneficiaryScopeRows('tenant-a',2026,'4360','tenant-a/scopes/a','generation-1',load);
+  assert.equal(first,same);await same;assert.equal(reads,1);
+  await cachedBeneficiaryScopeRows('tenant-a',2026,'4360','tenant-a/scopes/a','generation-2',load);
+  await cachedBeneficiaryScopeRows('tenant-b',2026,'4360','tenant-b/scopes/a','generation-1',load);
+  assert.equal(reads,3);
+  let attempts=0;const fail=()=>{attempts++;return Promise.reject(new Error('fonte indisponível'));};
+  await assert.rejects(cachedBeneficiaryScopeRows('tenant-a',2026,'4360','tenant-a/scopes/a','failed',fail));
+  await assert.rejects(cachedBeneficiaryScopeRows('tenant-a',2026,'4360','tenant-a/scopes/a','failed',fail));
+  assert.equal(attempts,2);
 });

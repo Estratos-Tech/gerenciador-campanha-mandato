@@ -3,15 +3,23 @@
   --beneficiary-radius: 16px;
   --beneficiary-card-space: clamp(18px, 2.2vw, 24px);
   display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
   gap: 20px;
   max-width: 1640px;
   margin: 0 auto;
 }
 .amendments-beneficiaries-page .amendments-beneficiary-hero {
   margin: 0;
+  min-height: 0;
+  height: auto;
+}
+.amendments-beneficiaries-page .amendments-beneficiary-hero .hero-copy {
+  padding-top: 0;
 }
 
 .amendments-cnpj-link {
+  display: inline-block;
   min-height: 32px;
   border: 0;
   padding: 3px 0;
@@ -23,6 +31,8 @@
   text-underline-offset: 3px;
   cursor: pointer;
   white-space: nowrap;
+  -webkit-user-select: text;
+  user-select: text;
 }
 .amendments-cnpj-link:hover { opacity: 0.76; }
 .amendments-cnpj-link:focus-visible,
@@ -40,10 +50,14 @@
 
 .amendments-prototype .amendments-beneficiary-search {
   display: grid;
+  align-self: start;
+  align-content: start;
   grid-template-columns: minmax(260px, 1fr) minmax(140px, 180px) auto;
   align-items: end;
   gap: 16px;
-  margin: 20px 0 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
   padding: 19px;
   border: 1px solid var(--neural-line);
   border-left: 4px solid #327eb8;
@@ -85,6 +99,79 @@
   background: var(--neural-raised);
 }
 .amendments-beneficiary-search input[type="number"] { width: 100%; }
+.beneficiary-years-field {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.beneficiary-years-picker summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--beneficiary-control-height);
+  padding: 10px 14px;
+  border: 1px solid var(--neural-line);
+  border-radius: 11px;
+  color: var(--neural-ink);
+  background: var(--neural-raised);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.beneficiary-years-picker summary::-webkit-details-marker { display: none; }
+.beneficiary-years-picker summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beneficiary-years-picker summary::after { content: '⌄'; font-size: 1.15rem; line-height: 1; }
+.beneficiary-years-picker[open] summary::after { transform: rotate(180deg); }
+.beneficiary-years-options {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  left: 0;
+  margin-top: 5px;
+  padding: 8px;
+  border: 1px solid var(--neural-line);
+  border-radius: 12px;
+  background: var(--neural-surface);
+  box-shadow: var(--banner-shadow);
+}
+.amendments-beneficiary-search .beneficiary-years-options button {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  color: var(--neural-ink);
+  background: transparent;
+  text-align: left;
+}
+.amendments-beneficiary-search .beneficiary-years-options button:hover { background: var(--neural-raised); }
+.amendments-beneficiary-search .beneficiary-years-options button:hover:not(:disabled) {
+  color: var(--neural-ink);
+  background: var(--neural-raised);
+}
+.beneficiary-years-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.beneficiary-years-options label:hover { background: var(--neural-raised); }
+.amendments-beneficiary-search .beneficiary-years-options input[type="checkbox"] {
+  width: 17px;
+  min-height: 17px;
+  height: 17px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--neural-accent);
+}
 .amendments-beneficiary-search button {
   border: 1px solid transparent;
   color: #fff;
@@ -94,6 +181,18 @@
 }
 .amendments-beneficiary-search button:hover:not(:disabled) { background: #214980; }
 .amendments-beneficiary-search button:disabled { cursor: not-allowed; opacity: 0.58; }
+.amendments-beneficiary-context-error {
+  margin: 0;
+  color: var(--neural-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.amendments-beneficiary-pending {
+  margin: 0;
+  color: var(--neural-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
 
 .amendments-beneficiary-profile {
   display: grid;
@@ -134,7 +233,9 @@
 }
 .beneficiary-summary-card .kpi-value {
   margin-block: 16px 6px;
-  font-size: clamp(1.5rem, 2.5vw, 2.25rem);
+  font-size: clamp(1.25rem, 2vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .beneficiary-summary-card .amendment-metric-coverage[data-coverage="confirmed"] { color: var(--success); }
 .beneficiary-summary-card .amendment-metric-coverage[data-coverage="partial"] { color: var(--warning); }
@@ -214,9 +315,25 @@
   background: var(--neural-raised);
 }
 .amendments-beneficiary-amendments h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
   margin: 0 0 5px;
   font-size: 1rem;
   line-height: 1.4;
+}
+.beneficiary-amendment-year {
+  display: inline-flex;
+  border: 1px solid var(--neural-line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: var(--neural-ink);
+  background: var(--neural-surface);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 .amendments-beneficiary-amendments p {
   margin: 0 0 12px;
@@ -332,7 +449,7 @@ html:not(.dark) .amendments-beneficiary-amendments article {
   .amendments-prototype .amendments-beneficiary-search {
     grid-template-columns: minmax(0, 1fr) minmax(130px, 0.38fr);
   }
-  .amendments-beneficiary-search button { grid-column: 1 / -1; }
+  .amendments-beneficiary-search > button { grid-column: 1 / -1; }
   .amendments-beneficiary-amendments li {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
@@ -343,7 +460,7 @@ html:not(.dark) .amendments-beneficiary-amendments article {
 @media (max-width: 620px) {
   .amendments-beneficiaries-page { gap: 16px; }
   .amendments-prototype .amendments-beneficiary-search { grid-template-columns: minmax(0, 1fr); }
-  .amendments-beneficiary-search button { grid-column: auto; width: 100%; }
+  .amendments-beneficiary-search > button { grid-column: auto; width: 100%; }
   .amendments-beneficiary-company,
   .amendments-beneficiary-links { padding: 18px; }
   .amendments-beneficiary-facts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
