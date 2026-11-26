@@ -9,10 +9,11 @@ import {amendmentAlertPresentation} from './amendment-alert-model';
 import {reportSources} from './amendment-report-projection';
 import {cachedAmendmentsRead,clearAmendmentsCache,peekAmendmentsCache,writeAmendmentsCache} from './amendments-dashboard-cache';
 import {AmendmentNumberLink,type AmendmentNumberContext} from './amendment-number-link';
+import {sourcePublication} from './amendment-alert-publication';
 import './amendments-dashboard.css';
 
 type ProgramsState={programsUf:string;programs:TransferProgram[];programNotifications:ProgramNotification[]};
-type Alert={id:string;title:string;read:boolean;createdAt:string;row?:{amendment:string;source:string;detail:string;status?:string;date?:string;proposalNumber?:string;operationKind?:string;objectStage?:string;instrumentId?:string;documentCode?:string;payment?:boolean;rp?:string};program?:TransferProgram;note?:string};
+type Alert={id:string;title:string;read:boolean;createdAt:string;row?:{amendment:string;source:string;detail:string;status?:string;date?:string;sourcePublishedAt?:string;proposalNumber?:string;operationKind?:string;objectStage?:string;instrumentId?:string;documentCode?:string;payment?:boolean;rp?:string};program?:TransferProgram;note?:string};
 type AlertPage={items:Alert[];hasMore:boolean;nextCursor:string|null};
 
 export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='preview',programView='all',amendmentContexts,onSelectAmendment}:{tenantId:string;kind:'programs'|'amendments';embedded?:boolean;cacheUserId?:string;programView?:'all'|'alerts'|'programs';amendmentContexts?:ReadonlyMap<string,AmendmentNumberContext>;onSelectAmendment?:(amendment:string,rp?:string)=>void}) {
@@ -81,7 +82,7 @@ export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='
   const Heading=embedded?'h2':'h1';
   return <section className="amendments-alerts-content space-y-5">{!embedded&&<header><p className="eyebrow">Monitoramento de emendas</p><Heading className="text-3xl font-black">{kind==='programs'?'Alertas de programas':'Alertas de emendas'}</Heading><p className="mt-2 text-sm text-muted-foreground">Alertas do escopo atual do tenant, do mais recente ao mais antigo. Abrir a página preserva os não lidos.{kind==='programs'?' Os filtros de programas refinam os alertas desta página.':' A leitura é marcada somente pelo botão de cada alerta.'}</p></header>}
     {(error||shared.error)&&<p role="alert" className="rounded-xl border border-destructive p-4">{error||shared.error}</p>}
-    {(loading||pageLoading)&&<p role="status">Carregando alertas…</p>}
+    {(loading||pageLoading)&&programView!=='programs'&&<p role="status">Carregando alertas…</p>}
     {kind==='programs'&&<TransferProgramsView tenantId={tenantId} uf={programs?.programsUf||state?.programsUf||''} monitor={state?.programMonitor||null} programs={programs?.programs||[]} notifications={(page?.items||[]) as ProgramNotification[]} loading={loading||pageLoading} markingRead={reading||pageLoading} markingReadId={readingId} mode={programView} onRead={id=>void read(id)} onPeriodChange={(start,end)=>void loadPrograms(start,end)}/>}
     {kind==='amendments'&&page&&!pageLoading&&<div className="amendment-alert-list space-y-3">{!page.items.length&&<p>Nenhum alerta nesta página.</p>}{page.items.map(n=>{
       const display=amendmentAlertPresentation(n.row),code=n.row?.amendment||'';
@@ -89,7 +90,7 @@ export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='
       return <article key={n.id} className={`amendment-alert-item amendments-standard-card rounded-2xl border bg-card p-5${n.read?' is-read':''}`} data-read={n.read}>
         <div className="amendment-alert-heading"><p className="text-xs font-semibold text-muted-foreground">{display.subject} · {reportSources[n.row?.source||'']||n.row?.source||'Fonte não informada'}</p><span className={`amendment-alert-state${n.read?' read':' unread'}`}>{n.read?'✓ Lido':'Não lido'}</span></div>
         <h2 className="font-bold">{display.change}</h2>
-        <p className="amendment-alert-meta text-sm text-muted-foreground">{context?<AmendmentNumberLink context={context} prefix="Emenda " onClick={()=>onSelectAmendment?onSelectAmendment(code,n.row?.rp):window.location.assign(display.href)}/>:<span>Emenda não identificada</span>}<span>· {n.row?.date?`fato em ${n.row.date} · `:''}observado em {new Date(n.createdAt).toLocaleString('pt-BR')}</span></p>
+        <p className="amendment-alert-meta text-sm text-muted-foreground">{context?<AmendmentNumberLink context={context} prefix="Emenda " onClick={()=>onSelectAmendment?onSelectAmendment(code,n.row?.rp):window.location.assign(display.href)}/>:<span>Emenda não identificada</span>}<span>· Alerta publicado em {new Date(n.createdAt).toLocaleString('pt-BR')}</span><span>· Publicação na fonte: {sourcePublication(n.row?.sourcePublishedAt,n.row?.source==='impedimentos-publicos')}</span>{n.row?.date&&<span>· Fato em {n.row.date}</span>}</p>
         <p className="my-3 line-clamp-3 text-sm">{formatAmendmentMoneyText(n.row?.detail||n.note||'Detalhe não publicado neste alerta.')}</p>
         <div className="amendment-alert-footer"><Link className="text-sm font-semibold underline" to={display.href}>Abrir emenda</Link>{!n.read&&<Button disabled={reading||pageLoading} variant="outline" onClick={()=>void read(n.id)}>{readingId===n.id?'Marcando…':'Marcar como lido'}</Button>}</div>
       </article>;

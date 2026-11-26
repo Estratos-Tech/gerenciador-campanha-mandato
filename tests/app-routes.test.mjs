@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dataScopesForSection,isPublicAppPath,sectionFromPath,sectionRoutes} from '../lib/app-routes.ts';
+import {amendmentNavigation,dataScopesForSection,isPublicAppPath,sectionFromPath,sectionRoutes} from '../lib/app-routes.ts';
 
 test('resolve rotas declaradas, barra final e subrotas de estratégia',()=>{
   assert.equal(sectionFromPath(sectionRoutes.Emendas),'Emendas');
@@ -11,6 +11,7 @@ test('resolve rotas declaradas, barra final e subrotas de estratégia',()=>{
   assert.equal(sectionFromPath('/emendas/rota-inexistente'),null);
   assert.equal(sectionFromPath('/estrategias/plano-2026'),'Estratégias');
   assert.equal(sectionFromPath('/rota-inexistente'),null);
+  assert.deepEqual(amendmentNavigation.map(item=>item.path),['/emendas','/emendas/beneficiarios']);
 });
 
 test('reconhece somente as rotas públicas previstas',()=>{

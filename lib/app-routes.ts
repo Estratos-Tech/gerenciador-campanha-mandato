@@ -24,7 +24,7 @@ export const sectionRoutes: Record<string, string> = {
 export function sectionFromPath(pathname: string) {
   const normalized = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
   if (normalized.startsWith('/estrategias/')) return 'Estratégias';
-  if (amendmentNavigation.some(item => item.path === normalized)||['/emendas/consulta','/emendas/alertas-emendas'].includes(normalized)) return 'Emendas';
+  if (amendmentNavigation.some(item => item.path === normalized)||['/emendas/consulta','/emendas/alertas-emendas','/emendas/alertas-programas'].includes(normalized)) return 'Emendas';
   return Object.entries(sectionRoutes).find(([, path]) => path === normalized)?.[0] || null;
 }
 
@@ -32,8 +32,6 @@ export function sectionFromPath(pathname: string) {
 export const amendmentNavigation = [
   {path: '/emendas', label: 'Dashboard de emendas'},
   {path: '/emendas/beneficiarios', label: 'Consulta de beneficiários'},
-  {path: '/emendas/alertas-emendas', label: 'Alertas de emendas'},
-  {path: '/emendas/alertas-programas', label: 'Alertas de programas'},
 ] as const;
 
 export function isPublicAppPath(pathname: string) {
