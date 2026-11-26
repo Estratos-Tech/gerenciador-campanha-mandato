@@ -15,7 +15,7 @@ const LegislativeResearchView = lazy(() => import('./legislative-research-view')
 const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
 const AmendmentsAlertsPage = lazy(() => import('./amendments-alerts-page').then(m => ({default:m.AmendmentsAlertsPage})));
 const AmendmentsBeneficiariesPage = lazy(() => import('./amendments-beneficiary-profile').then(m => ({default:m.AmendmentsBeneficiariesPage})));
-const AmendmentsBeneficiaryModal = lazy(() => import('./amendments-beneficiary-profile').then(m => ({default:m.AmendmentsBeneficiaryModal})));
+const AmendmentsBeneficiaryModal = lazy(() => import('./amendments-beneficiary-modal').then(m => ({default:m.AmendmentsBeneficiaryModal})));
 const BbBankSettings = lazy(() => import('./bb-bank-settings').then(m => ({default:m.BbBankSettings})));
 const AgendaView = lazy(() => import('./agenda-view').then(m => ({default:m.AgendaView})));
 const FinanceView = lazy(() => import('./finance-view').then(m => ({default:m.FinanceView})));

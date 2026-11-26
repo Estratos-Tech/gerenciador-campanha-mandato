@@ -15,6 +15,80 @@ export type CompanyProfile = {
 
 export function normalizeCnpj(value:unknown){return String(value||'').replace(/\D/g,'');}
 
+export const beneficiaryFinancialVersion=2;
+type Stage='indicated'|'proposed'|'committed'|'transferred'|'received';
+type FinancialItem={source:string;recordId:string;amendment:string;value:number;collectedAt:string|null;identity:string};
+export type BeneficiaryModalFinancialSummary={version:number;cnpj:string;year:number;partial:boolean;metrics:Record<Stage,{amount:number|null;coverage:'confirmed'|'partial'|'unavailable';meaning:string;records:FinancialItem[];note:string}>};
+const meanings:Record<Stage,string>={indicated:'Indicações publicadas para este CNPJ',proposed:'Parcelas de propostas atribuídas à emenda e a este CNPJ',committed:'Empenhos publicados com vínculo direto a este CNPJ',transferred:'Repasses publicados com vínculo direto a este CNPJ',received:'Recebimento pelo CNPJ comprovado por evidência de crédito'};
+export function projectBeneficiaryFinancial(rows:Unified[],cnpj:string,year:number,authorCode:string,partial:boolean):BeneficiaryModalFinancialSummary{
+  const selected=matchingBeneficiaryAmendments(rows,cnpj,year,authorCode);
+  const metrics={} as BeneficiaryModalFinancialSummary['metrics'];
+  for(const stage of Object.keys(meanings) as Stage[]){
+    if(stage==='indicated'||stage==='proposed'){
+      const key=stage==='indicated'?'indications':'proposals';
+      const projected=selected.map(item=>{
+        const own=rows.find(row=>row.amendment===item.amendment)?.rows.filter(record=>normalizeCnpj(record.beneficiaryDocument||record.beneficiary)===cnpj)||[];
+        return {amendment:item.amendment,metric:projectAmendmentFinancials(item.amendment,own).metrics[key]};
+      });
+      const available=projected.filter(item=>item.metric.amount!==null);
+      const records=available.flatMap(({amendment,metric})=>metric.included.flatMap(item=>item.value===null?[]:[{
+        source:item.source,recordId:item.sourceRecordId,amendment,value:item.value,
+        collectedAt:item.snapshotAt,identity:item.deduplicationKey,
+      }]));
+      const amount=available.length?available.reduce((sum,item)=>sum+item.metric.amount!,0):null;
+      const coverage=amount===null?'unavailable':partial||projected.some(item=>item.metric.coverage!=='confirmed')?'partial':'confirmed';
+      metrics[stage]={amount,coverage,meaning:meanings[stage],records,
+        note:projected.some(item=>item.metric.coverage==='conflict')?'Há classificações conflitantes; parcelas sem conciliação não entram no total.':
+          partial?'Cobertura parcial do retrato; o total pode estar incompleto.':amount===null?'Nenhum valor confirmado para esta etapa.':'Somente registros vigentes da etapa indicada, sem somar etapas entre si.'};
+      continue;
+    }
+    const seen=new Map<string,FinancialItem>();let conflict=false;
+    for(const amendment of selected){
+      for(const record of amendment.records){
+        const value=stage==='committed'?record.committed:
+          stage==='transferred'&&record.amountLabel==='Valor do repasse'?record.amount:null;
+        if(typeof value!=='number'||!Number.isFinite(value)||value<0)continue;
+        // An issued bank order is evidence of a transfer, never proof of account credit.
+        if(stage==='received')continue;
+        if(stage==='committed'&&record.source!=='siop')continue;
+        const identity=stage==='transferred'?[record.source,amendment.amendment,cnpj,record.instrumentId||record.id].join(':')
+          :[record.source,amendment.amendment,cnpj,record.id].join(':');
+        const prior=seen.get(identity);if(prior){if(prior.value!==value)conflict=true;continue;}
+        seen.set(identity,{source:record.source,recordId:record.id,amendment:amendment.amendment,value,collectedAt:record.collectedAt,identity});
+      }
+    }
+    const records=[...seen.values()];
+    metrics[stage]={amount:records.length&&!conflict?records.reduce((sum,item)=>sum+item.value,0):null,
+      coverage:records.length&&!conflict?(partial?'partial':'confirmed'):'unavailable',meaning:meanings[stage],records,
+      note:conflict?'Registros com a mesma identidade divergem; total indisponível.':stage==='received'?'Não há comprovante de crédito atribuído ao CNPJ; pagamento agregado à emenda não foi atribuído.':partial?'Cobertura parcial do retrato; o total pode estar incompleto.':records.length?'Somente registros da etapa indicada, sem somar etapas entre si.':'Nenhum valor confirmado para esta etapa.'};
+  }
+  return {version:beneficiaryFinancialVersion,cnpj,year,partial,metrics};
+}
+const beneficiarySummaries=new Map<string,{expiresAt:number;value:BeneficiaryModalFinancialSummary}>();
+const scopeRows=new Map<string,{expiresAt:number;value:Promise<Unified[]>}>();
+/** One scoped read can serve several CNPJs while the materialized generation is unchanged. */
+export function cachedBeneficiaryScopeRows(tenant:string,year:number,authorCode:string,scopePath:string,generation:string,load:()=>Promise<Unified[]>){
+  const key=JSON.stringify([tenant,year,authorCode,scopePath,generation]);
+  const cached=scopeRows.get(key);
+  if(cached&&cached.expiresAt>Date.now())return cached.value;
+  if(cached)scopeRows.delete(key);
+  const value=load();
+  if(scopeRows.size>=8)scopeRows.clear();
+  scopeRows.set(key,{expiresAt:Date.now()+5*60*1000,value});
+  void value.catch(()=>{if(scopeRows.get(key)?.value===value)scopeRows.delete(key);});
+  return value;
+}
+/** Ephemeral materialization; a new scope generation produces a distinct key. */
+export function cachedBeneficiaryFinancial(tenant:string,scopeGeneration:string|null,rows:Unified[],cnpj:string,year:number,authorCode:string,partial:boolean){
+  const key=JSON.stringify([beneficiaryFinancialVersion,tenant,year,authorCode,cnpj,scopeGeneration,partial]);
+  const cached=beneficiarySummaries.get(key);
+  if(cached&&cached.expiresAt>Date.now())return cached.value;
+  const value=projectBeneficiaryFinancial(rows,cnpj,year,authorCode,partial);
+  if(beneficiarySummaries.size>=300)beneficiarySummaries.clear();
+  beneficiarySummaries.set(key,{expiresAt:Date.now()+5*60*1000,value});
+  return value;
+}
+
 export function matchingBeneficiaryAmendments(rows:Unified[],cnpj:string,year:number,authorCode:string){
   const pattern=new RegExp(`^${year}${authorCode}\\d{4}$`);
   return rows.flatMap(row=>{
@@ -29,6 +103,10 @@ export function matchingBeneficiaryAmendments(rows:Unified[],cnpj:string,year:nu
         record.objectStage==='proposal'?record.amendmentAttributedAmount??null:
         record.operationKind==='fund_transfer'?record.amount:null,
       amountLabel:record.objectStage==='indication'||(record.source==='siop'&&record.beneficiaryAmount!=null)?'Valor indicado':record.objectStage==='proposal'?'Parcela atribuída à emenda':record.operationKind==='fund_transfer'?'Valor do repasse':null,
+      committed:record.source==='siop'&&typeof record.committed==='number'?record.committed:null,
+      budgetProgrammingCode:record.budgetProgrammingCode||null,budgetClassificationCode:record.budgetClassificationCode||null,
+      expenseGroup:record.expenseGroup||null,proposalId:record.proposalId||null,instrumentId:record.instrumentId||null,
+      collectedAt:record.sourcePublishedAt||record.firstObservedAt||record.date||null,
     }))}]:[];
   });
 }

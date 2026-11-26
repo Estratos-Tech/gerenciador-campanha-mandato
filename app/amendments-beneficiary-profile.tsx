@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
+import {useCallback,useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import {Link} from "react-router-dom";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
 import {auth} from "@/lib/firebase";
@@ -8,6 +8,7 @@ import {requestAmendments} from "./amendments-client";
 import {cachedAmendmentsRead,peekAmendmentsCache} from "./amendments-dashboard-cache";
 import {reportMoney,reportSources} from "./amendment-report-projection";
 import {formatPublishedDate} from "./amendment-prototype-model";
+import {combineBeneficiaryYears,type MultiYearBeneficiaryProfile} from "./beneficiary-multi-year";
 import "./amendments-dashboard.css";
 import "./amendments-neural.css";
 import "./amendments-beneficiary-profile.css";
@@ -15,9 +16,18 @@ import "./amendments-beneficiary-profile.css";
 type Company={cnpj:string;legalName:string;tradeName:string|null;openedAt:string|null;size:string|null;legalNature:string|null;branchType:string|null;mei:string|null;simples:string|null;registrationStatus:string|null;registrationStatusAt:string|null;responsibleEntity:string|null;address:string|null;district:string|null;postalCode:string|null;municipality:string|null;state:string|null;primaryActivity:string|null;secondaryActivities:string[];capitalSocial:string|null;shareholders?:{name:string;qualification:string|null}[];sourceName:string;sourceUrl:string;checkedAt:string;stale:boolean};
 type BeneficiaryMetric={amount:number|null;coverage:"confirmed"|"partial"|"unavailable";note:string};
 type BeneficiarySummary={indicated:BeneficiaryMetric;proposals:BeneficiaryMetric;committed:BeneficiaryMetric;transfers:BeneficiaryMetric;paid:BeneficiaryMetric;received:BeneficiaryMetric};
+type BeneficiaryContext={name:string;years:number[]};
 export type BeneficiaryProfile={cnpj:string;year:number;company:Company|null;companyStatus:string;companyMessage:string;scopeStatus:string;scopePartial:boolean;scopeGeneratedAt:string|null;summary?:BeneficiarySummary;amendments:{amendment:string;year:number;records:{id:string;source:string;role:string|null;name:string;proposalNumber:string|null;status:string|null;object:string|null;municipality:string|null;date:string|null;amount:number|null;amountLabel:string|null}[]}[]};
 const digits=(value:string)=>value.replace(/\D/g,"");
-const profileScope=(tenantId:string,year:number,cnpj:string)=>[auth.currentUser?.uid||"anonymous",tenantId,year,cnpj,"financial-summary-v1"] as const;
+function readBeneficiaryDeepLink(){
+  if(typeof window==="undefined")return null;
+  const params=new URLSearchParams(window.location.search);
+  const cnpj=digits(params.get("cnpj")||"");
+  const yearText=params.get("exercicio")||"";
+  if(cnpj.length!==14||!/^\d{4}$/.test(yearText))return null;
+  return {cnpj,year:Number(yearText)};
+}
+const profileScope=(tenantId:string,year:number,cnpj:string)=>[auth.currentUser?.uid||"anonymous",tenantId,year,cnpj,"financial-summary-v3"] as const;
 type BeneficiaryRecord=BeneficiaryProfile["amendments"][number]["records"][number];
 function groupedRecords(records:BeneficiaryRecord[]){
   const groups=new Map<string,{record:BeneficiaryRecord;count:number}>();
@@ -36,7 +46,7 @@ function recordTitle(record:BeneficiaryRecord){
   if(record.object==="execution"||record.role==="execution")return "Documento de execução";
   return record.object||record.role||"Vínculo publicado";
 }
-const compactMoney=(value:number|null)=>value===null?"Não informado":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",notation:"compact",maximumFractionDigits:2}).format(value);
+const beneficiaryMoney=(value:number|null)=>value===null?"Não informado":reportMoney(value);
 const coverageLabel=(coverage:BeneficiaryMetric["coverage"])=>coverage==="confirmed"?"Confirmado para o CNPJ":coverage==="partial"?"Cobertura parcial":"Informação indisponível";
 function BeneficiaryNeuralMap(){return <svg className="neural-map" viewBox="0 0 650 300" aria-hidden="true"><defs><linearGradient id="neural-line" x1="0" x2="1"><stop stopColor="#729afa" stopOpacity=".05"/><stop offset=".55" stopColor="#a6c5ff" stopOpacity=".55"/><stop offset="1" stopColor="#a78bfa" stopOpacity=".12"/></linearGradient></defs><path d="M77 247C190 226 190 90 303 92S427 226 585 151"/><path d="M75 104C189 118 229 202 345 177S455 54 599 83"/>{[[148,60,212,220],[148,60,355,46],[212,220,430,240],[355,46,510,132],[345,177,510,132],[510,132,585,151]].map(([x1,y1,x2,y2],index)=><line key={index} {...{x1,y1,x2,y2}}/>)}{[[77,247,5],[75,104,4],[148,60,6],[212,220,5],[345,177,8],[303,92,5],[355,46,4],[430,240,5],[510,132,7],[585,151,4],[599,83,5]].map(([cx,cy,r],index)=><circle key={index} {...{cx,cy,r}} className={index===4?"core":index%2?"node-a":"node-b"}/>)}</svg>}
 export function readBeneficiaryProfile(tenantId:string,year:number,cnpj:string){
@@ -51,9 +61,16 @@ function cachedProfile(tenantId:string,year:number,cnpj:string){
 export function CnpjProfileLink({cnpj,year}:{cnpj:string;year:number}){
   const value=digits(cnpj);
   if(value.length!==14)return <>{cnpj}</>;
-  return <button className="amendments-cnpj-link" type="button" title={`Abrir perfil do CNPJ ${formatCnpj(value)}`} onClick={event=>{
-    event.stopPropagation();window.dispatchEvent(new CustomEvent("amendments-open-cnpj",{detail:{cnpj:value,year}}));
-  }}>{formatCnpj(value)}</button>;
+  const openProfile=()=>window.dispatchEvent(new CustomEvent("amendments-open-cnpj",{detail:{cnpj:value,year}}));
+  return <span className="amendments-cnpj-link" role="button" tabIndex={0} title={`Abrir perfil do CNPJ ${formatCnpj(value)}`} onClick={event=>{
+    event.stopPropagation();
+    const selection=window.getSelection();
+    if(selection&&!selection.isCollapsed&&selection.containsNode(event.currentTarget,true))return;
+    openProfile();
+  }} onKeyDown={event=>{
+    if(event.key!=="Enter"&&event.key!==" ")return;
+    event.preventDefault();event.stopPropagation();openProfile();
+  }}>{formatCnpj(value)}</span>;
 }
 
 export function CompanyNameFallback({name,cnpj,tenantId,year}:{name:string;cnpj:string|null|undefined;tenantId:string;year:number}){
@@ -75,7 +92,8 @@ export function CompanyNameFallback({name,cnpj,tenantId,year}:{name:string;cnpj:
   return <><span>{resolved.name}</span><small className="amendments-company-provenance">Nome segundo {resolved.source}, pelo mesmo CNPJ · não publicado neste registro</small></>;
 }
 
-function Profile({profile,onNavigate}:{profile:BeneficiaryProfile;onNavigate?:()=>void}){
+function Profile({profile,onNavigate}:{profile:BeneficiaryProfile|MultiYearBeneficiaryProfile;onNavigate?:()=>void}){
+  const multi='selectedYears' in profile && profile.selectedYears.length>1;
   const company=profile.company;
   const published=profile.amendments.flatMap(item=>item.records).find(record=>record.name&&!/^Nome não publicado/i.test(record.name));
   const facts:[string,string|null][]=[
@@ -96,10 +114,10 @@ function Profile({profile,onNavigate}:{profile:BeneficiaryProfile;onNavigate?:()
   ];
   return <div className="amendments-beneficiary-profile">
     <section className="amendments-beneficiary-summary" aria-labelledby="beneficiary-summary-title">
-      <header className="amendments-beneficiary-summary-head"><div><p className="eyebrow">Leitura financeira</p><h2 id="beneficiary-summary-title">Valores vinculados ao beneficiário</h2><p>Somente fatos publicados para este CNPJ; etapas e fontes diferentes não são somadas entre si.</p></div></header>
+      <header className="amendments-beneficiary-summary-head"><div><p className="eyebrow">Leitura financeira</p><h2 id="beneficiary-summary-title">Valores vinculados ao beneficiário</h2><p>Somente fatos publicados para este CNPJ{multi?` nos exercícios ${profile.selectedYears.join(', ')}`:''}. Cada indicador considera apenas sua própria etapa financeira. Etapas e fontes diferentes não são somadas entre si.</p></div></header>
       <div className="beneficiary-summary-grid">{indicators.map(([label,metric],index)=><article className="card kpi beneficiary-summary-card" key={label} style={{"--tone":["var(--primary)","var(--violet)","var(--success)","var(--primary-strong)","var(--warning)","var(--muted)"][index]} as CSSProperties}>
         <div className="kpi-label"><span>{label}</span><span>—</span></div>
-        <p className={`kpi-value${metric.amount===null?" unavailable":""}`} title={reportMoney(metric.amount)}>{compactMoney(metric.amount)}</p>
+        <p className={`kpi-value${metric.amount===null?" unavailable":""}`}>{beneficiaryMoney(metric.amount)}</p>
         <span className="amendment-metric-coverage" data-coverage={metric.coverage}>{coverageLabel(metric.coverage)}</span>
         <details className="kpi-explanation"><summary>Entenda o indicador</summary><p>{metric.note}</p></details>
       </article>)}</div>
@@ -114,13 +132,14 @@ function Profile({profile,onNavigate}:{profile:BeneficiaryProfile;onNavigate?:()
         <p className="amendments-beneficiary-source">Fonte: <a href={company.sourceUrl} target="_blank" rel="noreferrer">{company.sourceName||"CNPJ.biz"}</a> · consultado em {new Date(company.checkedAt).toLocaleString("pt-BR")}{company.stale?" · retrato anterior; atualização indisponível":""}{profile.companyMessage?` · ${profile.companyMessage}`:""} Contatos mascarados ou não publicados não são exibidos.</p></>
       : <p className="amendments-beneficiary-source">{profile.companyMessage||"A fonte empresarial não respondeu ou não confirmou este CNPJ."} Os vínculos de emendas abaixo permanecem independentes dela.</p>}
     </section>
-    <section className="amendments-beneficiary-links"><h3>Emendas relacionadas · {profile.year}</h3>
-      {profile.scopeGeneratedAt&&<p className="amendments-beneficiary-source">Retrato das emendas: {new Date(profile.scopeGeneratedAt).toLocaleString("pt-BR")}</p>}
+    <section className="amendments-beneficiary-links"><h3>Emendas relacionadas · {multi?profile.selectedYears.join(', '):profile.year}</h3>
+      {multi? <p className="amendments-beneficiary-source">Retratos: {profile.yearSnapshots.map(item=>`${item.year}: ${item.generatedAt?new Date(item.generatedAt).toLocaleString('pt-BR'):'não coletado'}${item.partial&&item.status!=='not_collected'?' (parcial)':''}`).join(' · ')}{profile.failedYears.length?` · ${profile.failedYears.join(', ')}: consulta indisponível`:''}</p>
+        :profile.scopeGeneratedAt&&<p className="amendments-beneficiary-source">Retrato das emendas: {new Date(profile.scopeGeneratedAt).toLocaleString("pt-BR")}</p>}
       {profile.scopePartial&&<p className="amendments-beneficiary-source">Cobertura parcial do retrato; outros vínculos podem não estar disponíveis nesta consulta.</p>}
-      {profile.scopeStatus==="not_collected"?<p>Não há retrato de emendas materializado para este exercício; a ausência de vínculos não está confirmada.</p>
-      :profile.amendments.length===0?<p>Nenhum vínculo desse CNPJ foi localizado no retrato deste exercício. Isso não comprova ausência em outras fontes ou exercícios.</p>
-      :<div className="amendments-beneficiary-amendments">{profile.amendments.map(item=><article key={item.amendment}>
-        <h4><Link to={`/emendas?exercicio=${item.year}&emenda=${item.amendment}`} onClick={onNavigate}>Emenda {item.amendment} ↗</Link></h4>
+      {profile.scopeStatus==="not_collected"?<p>Não há retrato de emendas materializado para {multi?'os exercícios consultados':'este exercício'}; a ausência de vínculos não está confirmada.</p>
+      :profile.amendments.length===0?<p>Nenhum vínculo desse CNPJ foi localizado no retrato {multi?'dos exercícios selecionados':'deste exercício'}. Isso não comprova ausência em outras fontes ou exercícios.</p>
+      :<div className="amendments-beneficiary-amendments">{profile.amendments.map(item=><article key={`${item.year}:${item.amendment}`}>
+        <h4><span className="beneficiary-amendment-year">Exercício {item.year}</span><Link to={`/emendas?exercicio=${item.year}&emenda=${item.amendment}`} onClick={onNavigate}>Emenda {item.amendment} ↗</Link></h4>
         <p>{item.records.length} {item.records.length===1?"registro vinculado":"registros vinculados"} a este CNPJ</p>
         <ul>{groupedRecords(item.records).map(({record,count})=><li key={`${record.source}:${record.id}`}>
           <strong>{recordTitle(record)}</strong>
@@ -133,6 +152,7 @@ function Profile({profile,onNavigate}:{profile:BeneficiaryProfile;onNavigate?:()
     </section>
   </div>;
 }
+export {Profile as BeneficiaryProfileContent};
 
 export function AmendmentsBeneficiaryModal({tenantId}:{tenantId:string}){
   const [target,setTarget]=useState<{cnpj:string;year:number}|null>(null);
@@ -154,26 +174,70 @@ export function AmendmentsBeneficiaryModal({tenantId}:{tenantId:string}){
 }
 
 export function AmendmentsBeneficiariesPage({tenantId}:{tenantId:string}){
-  const [input,setInput]=useState("");const [year,setYear]=useState(new Date().getFullYear());
-  const [profile,setProfile]=useState<BeneficiaryProfile|null>(null);const [loading,setLoading]=useState(false);const [error,setError]=useState("");
+  const contextScope=[auth.currentUser?.uid||"anonymous",tenantId] as const;
+  const cachedContext=peekAmendmentsCache<BeneficiaryContext>("context",contextScope);
+  const [context,setContext]=useState<BeneficiaryContext|null>(cachedContext||null);
+  const [input,setInput]=useState("");const [selectedYears,setSelectedYears]=useState<number[]>(cachedContext?.years||[]);
+  const [profile,setProfile]=useState<BeneficiaryProfile|MultiYearBeneficiaryProfile|null>(null);const [loading,setLoading]=useState(false);const [error,setError]=useState("");
+  const [yearsError,setYearsError]=useState("");
   const requestId=useRef(0);
+  const deepLink=useRef(readBeneficiaryDeepLink());
   useEffect(()=>{requestId.current++;setProfile(null);setInput("");setLoading(false);},[tenantId]);
+  useEffect(()=>{
+    let active=true;
+    void cachedAmendmentsRead("context",contextScope,async()=>
+      (await requestAmendments<BeneficiaryContext>(tenantId,"context")).data
+    ).then(data=>{
+      if(!active)return;
+      setContext(data);
+      setSelectedYears(current=>current.length?current.filter(year=>data.years.includes(year)):data.years);
+      setYearsError(data.years.length?"":"Nenhum exercício autorizado disponível.");
+    }).catch(()=>{if(active)setYearsError("Não foi possível carregar os exercícios.");});
+    return()=>{active=false;};
+  },[tenantId,contextScope[0]]);
+  const queryProfile=useCallback((cnpj:string,years:number[])=>{
+    const id=++requestId.current;
+    const selected=[...new Set(years)].sort((a,b)=>b-a);
+    const existing=selected.map(year=>cachedProfile(tenantId,year,cnpj)).filter((item):item is BeneficiaryProfile=>!!item);
+    const cached=existing.length===selected.length?(selected.length===1?existing[0]:combineBeneficiaryYears(existing,selected)):null;
+    setLoading(!cached);setError("");setProfile(cached);
+    void Promise.allSettled(selected.map(year=>readBeneficiaryProfile(tenantId,year,cnpj))).then(results=>{
+      if(id!==requestId.current)return;
+      const found=results.flatMap(result=>result.status==='fulfilled'?[result.value]:[]);
+      const failed=selected.filter((_,index)=>results[index].status==='rejected');
+      const combined=selected.length===1&&found.length===1?found[0]:combineBeneficiaryYears(found,selected,failed);
+      setProfile(combined);
+      if(failed.length)setError(found.length?`Consulta indisponível em ${failed.join(', ')}. Os totais exibem apenas os exercícios consultados com sucesso.`:'Consulta indisponível. Tente novamente.');
+    }).finally(()=>{if(id===requestId.current)setLoading(false);});
+  },[tenantId]);
+  useEffect(()=>{
+    if(!context||!deepLink.current)return;
+    const {cnpj,year:linkedYear}=deepLink.current;
+    deepLink.current=null;
+    setInput(formatCnpj(cnpj));
+    if(!context.years.includes(linkedYear)){
+      setError("O exercício do link não está disponível para este parlamentar.");
+      return;
+    }
+    setSelectedYears([linkedYear]);
+    queryProfile(cnpj,[linkedYear]);
+  },[context,queryProfile]);
   const submit=(event:FormEvent)=>{event.preventDefault();const cnpj=digits(input);
     if(cnpj.length!==14){setError("Informe os 14 dígitos do CNPJ.");return;}
-    if(!Number.isInteger(year)||year<2009||year>new Date().getFullYear()+1){setError("Informe um exercício válido.");return;}
-    const id=++requestId.current;
-    const existing=cachedProfile(tenantId,year,cnpj);
-    setLoading(!existing);setError("");setProfile(existing||null);
-    void readBeneficiaryProfile(tenantId,year,cnpj).then(value=>{if(id===requestId.current)setProfile(value);}).catch(()=>{if(id===requestId.current)setError("Consulta indisponível. Tente novamente.");}).finally(()=>{if(id===requestId.current)setLoading(false);});
+    if(!selectedYears.length||selectedYears.some(year=>!context?.years.includes(year))){setError("Selecione ao menos um exercício disponível para este parlamentar.");return;}
+    queryProfile(cnpj,selectedYears);
   };
-  const years=Array.from({length:new Date().getFullYear()+1-2009+1},(_,index)=>new Date().getFullYear()+1-index);
+  const displayedYears=profile?"selectedYears" in profile?profile.selectedYears:[profile.year]:[];
+  const selectionPending=!!profile&&(digits(input)!==profile.cnpj||selectedYears.length!==displayedYears.length||selectedYears.some(year=>!displayedYears.includes(year)));
   return <div className="amendments-prototype amendments-neural amendments-beneficiaries-page">
-    <section className="hero amendments-beneficiary-hero" aria-labelledby="beneficiary-page-title"><div className="hero-copy"><p className="eyebrow">Dashboard estratégico</p><h1 id="beneficiary-page-title">Consulta de beneficiários</h1><p>Consulte um CNPJ e veja seu cadastro empresarial e somente os vínculos publicados para ele nas emendas do parlamentar deste cliente.</p><div className="hero-status"><span className="chip">CNPJ exato</span><span className="chip">Exercício selecionável</span><span className="chip warning">Sem somar fontes</span></div></div><BeneficiaryNeuralMap/></section>
+    <section className="hero amendments-beneficiary-hero" aria-labelledby="beneficiary-page-title"><div className="hero-copy"><p className="eyebrow">Dashboard estratégico</p><h1 id="beneficiary-page-title">Consulta de beneficiários</h1><p>Consulte um CNPJ e veja seu cadastro empresarial e somente os vínculos publicados para ele nas emendas do parlamentar deste cliente.</p><div className="hero-status"><span className="chip">CNPJ exato</span><span className="chip">Exercícios selecionáveis</span><span className="chip warning">Sem somar fontes</span></div></div><BeneficiaryNeuralMap/></section>
     <form className="topbar amendments-beneficiary-search amendments-search-panel" onSubmit={submit} aria-busy={loading}>
       <label htmlFor="beneficiary-cnpj">CNPJ<input id="beneficiary-cnpj" value={input} onChange={event=>setInput(event.target.value)} inputMode="numeric" autoComplete="off" placeholder="00.000.000/0000-00" maxLength={18} aria-invalid={!!error} aria-describedby={error?"beneficiary-query-error":undefined}/></label>
-      <label htmlFor="beneficiary-year">Exercício<select id="beneficiary-year" value={year} onChange={event=>setYear(Number(event.target.value))} aria-invalid={!!error} aria-describedby={error?"beneficiary-query-error":undefined}>{years.map(item=><option value={item} key={item}>{item}</option>)}</select></label>
-      <button type="submit" disabled={loading}>{loading?"Consultando…":"Consultar CNPJ"}</button>
+      <div className="beneficiary-years-field"><span id="beneficiary-years-label">Exercícios</span><details className="beneficiary-years-picker"><summary aria-label={`Exercícios selecionados: ${selectedYears.length?selectedYears.join(', '):'nenhum'}`} aria-disabled={!context?.years.length}><span>{!context?.years.length?(yearsError?"Indisponível":"Carregando exercícios…"):selectedYears.length===context.years.length?`Todos os exercícios (${selectedYears.length})`:selectedYears.length?selectedYears.join(', '):'Selecione os exercícios'}</span></summary><div className="beneficiary-years-options"><button type="button" onClick={()=>{setSelectedYears(context?.years||[]);setError("");}}>Selecionar todos</button>{context?.years.map(item=><label key={item}><input type="checkbox" checked={selectedYears.includes(item)} onChange={event=>{setSelectedYears(current=>event.target.checked?[...current,item].sort((a,b)=>b-a):current.filter(year=>year!==item));setError("");}}/>{item}</label>)}</div></details></div>
+      <button type="submit" disabled={loading||!selectedYears.length||selectedYears.some(year=>!context?.years.includes(year))}>{loading?"Consultando…":"Consultar CNPJ"}</button>
     </form>
+    {profile&&selectionPending&&<p className="amendments-beneficiary-pending" role="status">Seleção alterada. O resultado abaixo ainda corresponde ao CNPJ {formatCnpj(profile.cnpj)} nos exercícios {displayedYears.join(", ")}. Clique em “Consultar CNPJ” para aplicar a nova seleção.</p>}
+    {yearsError&&<p className="amendments-beneficiary-context-error" role="status">{yearsError}</p>}
     {error&&<p id="beneficiary-query-error" className="amendments-beneficiary-error" role="alert">{error}</p>}
     {profile&&<Profile profile={profile}/>}
   </div>;
