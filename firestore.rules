@@ -72,6 +72,9 @@ service cloud.firestore {
     match /assistant_notifications/{id} { allow read: if tenantAdmin() && sameTenant(resource.data); allow write: if false; }
     match /communication_campaigns/{id} { allow read: if tenantAdmin() && sameTenant(resource.data); allow write: if false; }
     match /mandateWebNewsCache/{document=**} { allow read, write: if false; }
+    match /legislativeMonitors/{document=**} { allow read, write: if false; }
+    match /mandateBulletinRuns/{document=**} { allow read, write: if false; }
+    match /mandateBulletinDeliveries/{document=**} { allow read, write: if false; }
     match /bbBankConfigurations/{document=**} { allow read, write: if false; }
     match /{document=**} { allow read, write: if false; }
   }

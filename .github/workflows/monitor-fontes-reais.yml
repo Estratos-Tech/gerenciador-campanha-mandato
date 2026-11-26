@@ -1,0 +1,54 @@
+name: Consultar fontes oficiais reais (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Início da consulta (AAAA-MM-DD, até 31 dias atrás)'
+        required: true
+        type: string
+      sources:
+        description: 'IDs separados por vírgula; all inclui todas as fontes implementadas'
+        default: 'dou,executivo-df,executivo-sp'
+        type: string
+      cycles:
+        description: 'Ciclos sequenciais com checkpoint apenas em memória'
+        default: '2'
+        type: choice
+        options: ['1', '2', '3']
+
+permissions:
+  contents: read
+
+jobs:
+  official-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Instalar dependências do coletor
+        run: npm ci --prefix functions
+      - name: Compilar coletores
+        run: npm --prefix functions run build
+      - name: Consultar fontes públicas sem Firebase ou e-mail
+        env:
+          AUDIT_FROM: ${{ inputs.from }}
+          AUDIT_SOURCES: ${{ inputs.sources }}
+          AUDIT_CYCLES: ${{ inputs.cycles }}
+        run: node scripts/monitor-fontes-reais.mjs --from="$AUDIT_FROM" --sources="$AUDIT_SOURCES" --cycles="$AUDIT_CYCLES"
+      - name: Guardar somente resumo agregado
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: resumo-fontes-oficiais
+          path: .local/monitor-fontes-reais/summary.json
+          retention-days: 3
+          if-no-files-found: warn

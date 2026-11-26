@@ -61,11 +61,17 @@ Monitores de emendas, alertas, Instagram e mobilização executam por agenda ou 
 
 O monitor de emendas alimenta uma visão de leitura por tenant, exercício e código oficial do autor em `amendmentMonitors/{tenantId}/scopes/{scopeHash}`. A busca usa essa visão e expõe frescor e cobertura; coletas externas ocorrem no monitor ou em atualização solicitada. Veja o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
+### Monitor legislativo e boletins
+
+O monitor temático e os boletins são módulos do backend Firebase. A Callable `manageLegislativeMonitor` administra interesses do gabinete. `pollLegislativeMonitor` executa os adaptadores por agenda e materializa a fila no Firestore, com evidência no Storage. O agendamento dos boletins consome essa fila por destinatário e solicita envio pelo Gmail. As identidades persistidas e as transações protegem o reprocessamento, conforme o [ADR 007](adr/ADR-007-processamento-assincrono-e-idempotencia.md). O [modelo de domínio](domain-model.md#monitor-legislativo-e-boletins) documenta os caminhos.
+
 ### Observabilidade
 
 Operações instrumentadas recebem um `operationId` no backend e podem receber um `clientRequestId` do frontend. Eventos técnicos estruturados seguem para o Cloud Logging; `operationRuns` mantém somente o resumo da execução e suas etapas de API ou linhagem para inspeção administrativa no Firestore. Auditoria de negócio, evidência bruta e observabilidade possuem ciclos de vida separados. A adoção inicial cobre o módulo de emendas, conforme o [ADR 009](adr/ADR-009-observabilidade-rastreavel.md).
 
 ## Fronteiras arquiteturais
+
+O monitor de fontes oficiais permanece no monólito modular das Functions. Os adaptadores recuperam listagens e documentos em lotes com checkpoint interno; o núcleo decide elegibilidade, deduplicação e cobertura por gabinete. O codec de checkpoint e os pilotos estaduais reutilizam as coleções e a evidência privada existentes, sem serviço de coleta paralelo, novo banco ou mudança da fronteira de tenant. Contratos e limites estão em [Integrações](integrations.md#fontes-do-monitor-legislativo).
 
 - `tenantId` é a fronteira primária de dados do cliente.
 - O navegador não recebe credenciais de integrações nem chaves de criptografia.

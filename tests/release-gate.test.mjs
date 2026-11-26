@@ -177,7 +177,8 @@ test('fingerprint covers compiled frontend/backend, Firebase config, rules and e
     writeFileSync(join(root,'firebase.ci.json'),'{}');assert.throws(()=>artifactIdentity({root,release,webConfig}),/Firebase config/);
     writeFileSync(join(root,'firebase.ci.json'),JSON.stringify(release.prepared.config));
     assert.throws(()=>artifactIdentity({root,release,webConfig:'{}'}),/Build public config/);
-    symlinkSync(join(root,'storage.rules'),join(root,'firebase-dist','alias'));
+    if(process.platform==='win32')symlinkSync(join(root,'functions'),join(root,'firebase-dist','alias'),'junction');
+    else symlinkSync(join(root,'storage.rules'),join(root,'firebase-dist','alias'));
     assert.throws(()=>artifactIdentity({root,release,webConfig}),/symlink/);
   } finally {rmSync(root,{recursive:true,force:true});}
 });

@@ -1,7 +1,7 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Documents are downloaded from the official source and saved by the backend.
+    // Documents, including legislative monitor source evidence, are saved by the backend.
     // Only public TSE PDFs receive individual download URLs; clients cannot upload/list.
     match /{path=**} { allow read, write: if false; }
   }

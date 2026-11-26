@@ -48,6 +48,10 @@ Esta autorização é específica da action; não muda as actions legadas. Ela �
 
 A integração não aceita URLs de consulta do navegador e não segue redirecionamentos ou links dos itens. `mandateWebNewsCache/{tenantId}/queries/{queryHash}` é backend-only, com negação explícita recursiva em `firestore.rules`, inclusive para administradores de plataforma. Não há leitura direta pelo frontend nem mudança em Storage. Cache e locks são manipulados pelo Admin SDK; `force` e filtros livres não são repassados ao serviço. Testes: `functions/test/mandate-web-news.test.cjs`, `functions/test/mandate-web-news-cache.test.cjs` e `functions/test/tenant-rules.test.cjs`.
 
+### Monitor legislativo e boletins
+
+`manageLegislativeMonitor` resolve o gabinete pelo perfil persistido e exige administrador ativo com acesso pleno ao próprio gabinete de mandato. As operações internas da fila verificam novamente o vínculo do destinatário. Configuração e conciliação passam pela Callable; o cliente não escolhe tenant, destinatário ou ocorrência para conciliar. A lista retorna somente título, nome autorizado, estado e ID da entrega, sem expor configuração Gmail. O comprovante é informado pelo administrador após conferência e não representa uma consulta automática ao Gmail. As regras negam acesso direto a `legislativeMonitors`, `mandateBulletinRuns` e `mandateBulletinDeliveries`, inclusive a administradores de plataforma. A evidência bruta em `legislative-monitors/{tenantId}/` no Storage fica restrita ao backend.
+
 ### Storage
 
 O acesso direto é bloqueado pelas regras atuais. O backend arquiva e entrega documentos públicos autorizados. Adicionar um novo caminho exige revisar `storage.rules` e o fluxo de download.

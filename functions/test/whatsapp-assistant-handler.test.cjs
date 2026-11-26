@@ -101,7 +101,8 @@ test('agenda pelo WhatsApp exige campos, grava no parlamentar correto e não dup
  await db.collection('tenants').doc(a).update({systemMode:'mandate'});
  await db.collection('users').doc(uid).update({active:true,role:'admin',tenantId:a});
  const current=(await db.collection('whatsappAssistantContacts').doc(hash(contact.phone)).get()).data();
- const event={title:'Visita parlamentar ao hospital',date:'2026-11-20',time:'14:30',location:'Hospital municipal'};
+ const futureDate=new Date(Date.now()+7*24*60*60*1000).toISOString().slice(0,10);
+ const event={title:'Visita parlamentar ao hospital',date:futureDate,time:'14:30',location:'Hospital municipal'};
  const original=global.fetch;let sent=[];
  async function run(suffix,intent,text){
   const ref=db.collection('whatsappAssistantJobs').doc(prefix+suffix);
@@ -112,8 +113,8 @@ test('agenda pelo WhatsApp exige campos, grava no parlamentar correto e não dup
  try{
   await run('-agenda-draft',{action:'agenda.create',event:{title:event.title}},'Agende uma visita parlamentar ao hospital');
   assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,0);assert.match(sent.at(-1).text.body,/preciso também/);
-  const ref=await run('-agenda-complete',{action:'agenda.create',event},'20/11/2026 às 14:30 no Hospital municipal');
-  const saved=(await db.collection('events').where('tenantId','==',a).get()).docs;assert.equal(saved.length,1);assert.equal(saved[0].data().tenantId,a);assert.equal(saved[0].data().createdBy,uid);assert.equal(saved[0].data().calendarType,'ulissis');assert.equal(saved[0].data().startsAt.toDate().toISOString(),'2026-11-20T17:30:00.000Z');assert.equal((await db.collection('events').where('tenantId','==',b).get()).size,0);
+  const ref=await run('-agenda-complete',{action:'agenda.create',event},`${futureDate.split('-').reverse().join('/')} às 14:30 no Hospital municipal`);
+  const saved=(await db.collection('events').where('tenantId','==',a).get()).docs;assert.equal(saved.length,1,sent.at(-1).text.body);assert.equal(saved[0].data().tenantId,a);assert.equal(saved[0].data().createdBy,uid);assert.equal(saved[0].data().calendarType,'ulissis');assert.equal(saved[0].data().startsAt.toDate().toISOString(),`${futureDate}T17:30:00.000Z`);assert.equal((await db.collection('events').where('tenantId','==',b).get()).size,0);
   await processAssistantWhatsApp.run({data:await ref.get()});assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,1);
   await run('-agenda-same',{action:'agenda.create',event},'Registrar o mesmo compromisso');assert.match(sent.at(-1).text.body,/não dupliquei/);assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,1);
  }finally{global.fetch=original;}

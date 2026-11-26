@@ -6281,4 +6281,12 @@ export { manageAmendments, pollAmendments } from "./amendments";
 
 export { manageBbBankSettings } from "./bb-settings-callable";
 
+import { listPendingOccurrences, recordOccurrenceDeliveryResult } from "./legislative-monitor";
+import { createMandateBulletinSchedule, createStep4OccurrenceSource } from "./mandate-bulletins";
+
+export { manageLegislativeMonitor, pollLegislativeMonitor } from "./legislative-monitor";
+export const sendMandateBulletins = createMandateBulletinSchedule(
+  createStep4OccurrenceSource({ listPendingOccurrences, recordOccurrenceDeliveryResult }),
+);
+
 export {mandatePublicData} from "./mandate-public";

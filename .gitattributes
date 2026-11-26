@@ -1,0 +1,2 @@
+# The release policy pins the exact workflow bytes; preserve LF on Windows too.
+.github/workflows/*.yml text eol=lf

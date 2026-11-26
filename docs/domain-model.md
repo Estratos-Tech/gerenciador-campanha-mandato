@@ -74,6 +74,31 @@ A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém s
 
 Não existe TTL de exclusão nem limpeza agendada nesta etapa. Expiração de frescor não apaga o último sucesso: ele pode permanecer para nova tentativa, mas não é servido como atual. Novas pesquisas/identidades geram documentos distintos, sem migração ou reaproveitamento cruzado. O resultado tem orçamento máximo de 800.000 bytes UTF-8 serializados, reservando margem para estrutura Firestore; exceder gera erro sem truncar nem renovar sucesso anterior. Política de reutilização, leases e falhas: [Módulo Mandato](modules/mandate.md#notícias-na-web--cache-e-cooldown-passos-1-a-4).
 
+### Monitor legislativo e boletins
+
+| Caminho | Conteúdo |
+| --- | --- |
+| `legislativeMonitors/{tenantId}/config/current` | termos, UFs, ativação e revisão de interesses |
+| `legislativeMonitors/{tenantId}/sources/{sourceId}` | linha de base, cursor, cobertura e último resultado |
+| `legislativeMonitors/{tenantId}/sources/{sourceId}/documentEvidence/{documentId}` | metadados e caminho privado de catálogo, página ou anexo oficial; documento-fonte não é ocorrência |
+| `legislativeMonitors/{tenantId}/observations/{eventId}` | observações oficiais com proveniência e termos correspondentes |
+| `legislativeMonitors/{tenantId}/occurrences/{eventId}` | novidades elegíveis após a linha de base |
+| `legislativeMonitors/{tenantId}/deliveries/{deliveryId}` | fila por destinatário e ocorrência |
+| `legislativeMonitors/{tenantId}/runs/{runId}` | cobertura e revisão da execução |
+| `mandateBulletinRuns/{tenantId}/windows/{windowKey}/recipients/{recipientHash}` | execução do boletim por horário e destinatário |
+| `mandateBulletinDeliveries/{tenantId}/occurrences/{occurrenceHash}/recipients/{recipientHash}` | estado de envio e aceite do provedor |
+| `mandateBulletinDeliveries/{tenantId}/occurrences/{occurrenceHash}/recipients/{recipientHash}/reconciliations/{auditId}` | comprovantes de conciliação com decisão, administrador e data, preservados entre tentativas |
+| `legislative-monitors/{tenantId}/{sourceId}/{eventId}/` no Storage | evidências brutas e corpos maiores |
+
+O identificador da ocorrência inclui fonte, matéria e evento. A entrega inclui também o destinatário. A linha de base pertence à revisão dos interesses. Regras de comportamento e limites ficam no [monitor temático](specs/emendas-e-pesquisa-legislativa.md#monitor-temático-de-fontes-oficiais), nas [integrações](integrations.md#fontes-do-monitor-legislativo) e no [contrato dos boletins](modules/communications.md#boletim-de-fontes-oficiais).
+
+`sourceCheckpoint` é estado interno de retomada, separado da linha de base e de `lastSuccessAt`. Pode conter janela congelada, página, totais esperados e tarefas de detalhe/documento com progresso próprio. Concluir uma lista não apaga tarefas falhas. O armazenamento aceita a representação textual legada ou `gzip-v1:` com conteúdo gzip em base64url; o store codifica antes de gravar e decodifica antes de entregar ao adaptador. Os limites e a falha sem descarte estão documentados em [Integrações](integrations.md#fontes-do-monitor-legislativo). O navegador não interpreta esse estado.
+
+Documentos-fonte preservam URL, captura, tipo, SHA-256, tamanho e metadados de edição/página. Os bytes ficam no Storage privado, separados das ocorrências. A evidência deve ser gravada antes das observações, alertas e checkpoint que a referenciam; falha de validação ou armazenamento interrompe esse avanço. O ID derivado do ato e o hash do corpo têm funções diferentes, conforme o contrato de identidade em [Integrações](integrations.md#fontes-federais-e-demais-casas-legislativas).
+
+O instante de captura exige data civil válida e fuso explícito, com precisão até milissegundos; formatos ISO equivalentes são normalizados para UTC. Essa normalização não atribui hora de publicação ao ato. Arquivos ligados a uma proposição podem ter metadados próprios de anexação, sem virarem novas ocorrências: seu texto complementa o evento original com referências às respectivas provas.
+
+
 ## Comunicação e mobilização especializada
 
 Coleções como `assistant_notifications`, `communication_campaigns`, `whatsappAssistantJobs`, `music_event_candidates`, `music_venues`, `music_monitor_runs`, `sunday_mass_schedules` e `weekday_mass_schedules` armazenam filas, resultados e configurações. Configurações privadas do assistente e de integrações não devem ter leitura direta pelo navegador.

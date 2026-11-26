@@ -1,0 +1,11 @@
+{
+  "coverageCases": [
+    { "coverage": { "status": "complete" }, "hasOccurrences": false, "decision": "empty" },
+    { "coverage": { "status": "partial" }, "hasOccurrences": false, "decision": "hold" },
+    { "coverage": { "status": "partial", "unavailableSources": ["DOU"] }, "hasOccurrences": true, "decision": "send" }
+  ],
+  "windows": [
+    { "utc": "2026-11-25T10:00:00.000Z", "key": "2026-11-25@07" },
+    { "utc": "2026-11-25T19:00:00.000Z", "key": "2026-11-25@16" }
+  ]
+}

@@ -48,16 +48,23 @@ test('escopo território/agenda não lê nem grava financeiro diretamente', asyn
   }
   await db.collection('users').doc(uid).update({accessScope:'full'});
 });
-test('cache de notícias é backend-only inclusive para admin de plataforma e outro tenant', async()=>{
+test('cache de notícias, monitor temático e boletins são de acesso exclusivo do backend', async()=>{
   for(const platformRole of ['client','platform_admin']) {
     await db.collection('users').doc(uid).update({platformRole});
     for(const tenant of [tenantA,tenantB]) {
-      const path = `mandateWebNewsCache/${tenant}/queries/query-hash`;
-      await db.doc(path).set({tenantId:tenant,result:{rows:[]}});
-      const target = doc(client,path);
-      await assert.rejects(getDoc(target),{code:'permission-denied'});
-      await assert.rejects(setDoc(target,{tenantId:tenant}),{code:'permission-denied'});
-      await assert.rejects(deleteDoc(target),{code:'permission-denied'});
+      const paths = [
+        `mandateWebNewsCache/${tenant}/queries/query-hash`,
+        `legislativeMonitors/${tenant}/config/current`,
+        `mandateBulletinRuns/${tenant}/windows/2026-11-25@07/recipients/test`,
+        `mandateBulletinDeliveries/${tenant}/occurrences/test/recipients/test`,
+      ];
+      for (const path of paths) {
+        await db.doc(path).set({tenantId:tenant});
+        const target = doc(client,path);
+        await assert.rejects(getDoc(target),{code:'permission-denied'});
+        await assert.rejects(setDoc(target,{tenantId:tenant}),{code:'permission-denied'});
+        await assert.rejects(deleteDoc(target),{code:'permission-denied'});
+      }
     }
   }
   await db.collection('users').doc(uid).update({platformRole:'client'});

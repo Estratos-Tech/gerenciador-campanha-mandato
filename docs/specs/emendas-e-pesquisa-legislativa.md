@@ -93,6 +93,20 @@ callable createPerson
 - credencial nova inválida não faz fallback silencioso para credencial antiga;
 - análise jurídica final permanece humana.
 
+## Monitor temático de fontes oficiais
+
+O monitor do gabinete consulta fontes oficiais de hora em hora para identificar novas proposições, movimentações e atos. A v1 compara literalmente qualquer uma das expressões cadastradas, sem distinção entre maiúsculas, minúsculas ou acentos, na ementa, no inteiro teor disponível e no corpo dos atos. A grafia original permanece na evidência. Uma ocorrência que corresponde a várias expressões aparece uma vez. Movimentos distintos da mesma proposição preservam suas identidades. Busca semântica pertence à v2.
+
+Por decisão do solicitante em 26/11/2026, o termo `SUS` exige palavra inteira: não corresponde a “suscitado”, “sustentar” ou a uma sequência alfanumérica maior. Caixa e acentos continuam normalizados. Os demais termos preservam a correspondência literal existente.
+
+O escopo de aceite inclui Câmara, Senado, comissões, as assembleias das 26 unidades estaduais e a Câmara Legislativa do Distrito Federal. O gabinete seleciona uma, algumas ou todas as UFs. O DOU regular e extra é obrigatório desde a v1. O recorte federal inclui decretos regulamentares e medidas provisórias da Presidência, portarias normativas do SUS do Ministério da Saúde e portarias de programação ou alteração orçamentária do MPO/SOF. DF e São Paulo são o próximo piloto do Executivo. A expansão às quatro esferas, por prioridade, depende da aprovação do piloto.
+
+O solicitante aprovou em 26/11/2026 o piloto com **todos os órgãos e atos do Governo do Distrito Federal e do governo estadual de São Paulo**, priorizando Saúde, Orçamento e decretos sem excluir os demais. As fontes devem distinguir atos do Executivo de outros Poderes e esferas; não basta atribuir todo o conteúdo de um diário ao Executivo. A expansão para outros estados e municípios depende do aceite humano do piloto. A coleta experimental não equivale a esse aceite nem autoriza publicação remota.
+
+A configuração pertence ao gabinete ativo e só pode ser consultada ou alterada pelo parlamentar e pelos assessores com permissão administrativa plena no próprio gabinete. A primeira coleta estabelece a linha de base sem gerar alertas históricos. As ocorrências preservam identidade oficial, proposição ou ato, URL, data de publicação ou movimento e de observação, além da proveniência e da evidência bruta quando disponíveis. Cada coleta informa cobertura parcial ou indisponível quando faltam fontes, páginas ou texto necessário. Quando uma edição extra posterior do mesmo dia aparece no índice sem que sua novidade possa ser comprovada, o ato é preservado e aguarda confirmação oficial do horário para entrar no boletim. A entrega segue o [contrato dos boletins](../modules/communications.md#boletim-de-fontes-oficiais).
+
+Em 26/11/2026, o solicitante aprovou identidade composta **derivada** para atos do PDF certificado do DOU, com validação e deduplicação entre HTML e PDF. O contrato dos campos e da evidência está em [Integrações](../integrations.md#fontes-federais-e-demais-casas-legislativas). Isso permite aproveitar segmentos individuais confirmados com aviso de cobertura parcial; não transforma uma página em ato, não certifica continuações não lidas e não dispensa a confirmação oficial de hora para a extra posterior do dia da linha de base. Ausência observada anteriormente, hora de coleta e assinatura do arquivo não substituem essa confirmação.
+
 ## 8. Fora de alçance / Riscos conhecidos
 
 - O frontend ainda chama parte das emendas por `createPerson`, embora exista `manageAmendments` dedicado.

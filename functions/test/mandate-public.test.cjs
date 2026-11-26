@@ -245,7 +245,11 @@ test('eleições gerais consultam cargos em paralelo, compartilham chamadas e us
     assert.equal(stateRequests, 4, 'requisições simultâneas são deduplicadas');
     assert.equal(peak, 4, 'todos os cargos são consultados em paralelo');
     assert.equal(a.rows.length, 4);
-    assert.deepEqual(a, b);
+    // checkedAt belongs to each response; shared source requests can finish across a millisecond boundary.
+    const { checkedAt: firstCheckedAt, ...firstResult } = a;
+    const { checkedAt: secondCheckedAt, ...secondResult } = b;
+    assert.deepEqual(firstResult, secondResult);
+    for (const checkedAt of [firstCheckedAt, secondCheckedAt]) assert.equal(new Date(checkedAt).toISOString(), checkedAt);
     assert.deepEqual(a.warnings, []);
     const president = await queryMandatePublicData({ ...input, uf: 'br' });
     assert.equal(president.rows[0].name, 'Presidente eleito');

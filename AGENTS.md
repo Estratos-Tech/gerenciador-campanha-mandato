@@ -52,3 +52,14 @@ Use a menor combinação de verificações que cubra a mudança e amplie quando 
 - `npm run check:deploy` para validar conjuntamente frontend e funções antes de publicação.
 
 Deploy, publicação, commits e pushes só devem ser executados quando solicitados explicitamente.
+
+## Memória, contexto e eficiência dos agentes
+
+Esta preferência foi definida pelo usuário em 25/11/2026 e vale para as conversas deste projeto.
+
+- Use as skills disponíveis e pertinentes de economia de tokens, memória e otimização de contexto, incluindo token-efficiency, memory e context-optimization.
+- Estruture encaminhamentos com objetivo, decisões aprovadas, entradas, limites, arquivos autorizados, critério de aceite e formato do retorno. Use uma skill de otimização de prompts quando ela estiver disponível.
+- Consulte os documentos canônicos e a memória relevante antes de repetir pesquisa. Registre decisões, evidências, pendências, branch e revisão em resumos curtos e recuperáveis.
+- Prefira buscas direcionadas, saída resumida e referências aos artefatos. Preserve erros e evidências necessários à tarefa.
+- Não declare uso de skill ausente nem prometa economia medida sem medição.
+- Consulte o usuário e obtenha aprovação explícita para ação e branch alvo antes de qualquer push, PR ou publicação em branch remota, inclusive scripts e testes.

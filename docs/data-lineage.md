@@ -142,6 +142,15 @@ Firebase Authentication é a fonte de identidade de sessão. O perfil de autoriz
 | `reimbursementClients/{tenant}/invoices/{hash}` | formulário de reembolso | lista/revisão em `reimbursements-view` |
 | subcoleções `attachment/{chunk}` e `audit/{version}` | upload base64 e transições | reconstrução/verificação do anexo e trilha de estado |
 
+#### Monitor legislativo e boletins
+
+O cadastro em `app/mandate-interests.tsx` chama `manageLegislativeMonitor`. O agendamento `pollLegislativeMonitor` consulta os adaptadores de Câmara, Senado, comissões, DOU e casas selecionadas, aplica a comparação em `legislative-monitor-core.ts` e persiste observações, ocorrências e fila por gabinete. Os caminhos ficam no [modelo de domínio](domain-model.md#monitor-legislativo-e-boletins).
+
+Catálogos, páginas certificadas e anexos podem ser preservados como documentos-fonte independentes: bytes/hash no Storage privado, metadados em `sources/{sourceId}/documentEvidence/{documentId}`. Não passam pelo matching como atos; somente eventos individuais validados podem gerar ocorrências. O store grava esses documentos antes das observações e alertas que os referenciam e antes do checkpoint, conforme [Integrações](integrations.md#fontes-federais-e-demais-casas-legislativas).
+
+O agendamento dos boletins usa `mandate-bulletins.ts` para consumir a fila e `mandate-gmail.ts` para solicitar envio. O aceite fica persistido por destinatário e ocorrência. A evidência da fonte fica em Firestore ou Storage privado, conforme tamanho. A entrega real e a operação autenticada da agenda exigem homologação própria.
+
+
 ### 3.4 Comunicação e WhatsApp
 
 | Caminho | Origem/escrita | Leitura e uso |

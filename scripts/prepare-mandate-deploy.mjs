@@ -24,7 +24,9 @@ export function prepareMandateDeployment({ root = process.cwd(), projectId } = {
   cpSync(resolve(source, 'package-lock.json'), resolve(stagedSource, 'package-lock.json'));
   writeFileSync(resolve(stagedSource, 'package.json'), JSON.stringify({ ...packageJson, main: 'lib/mandate-entry.js', scripts: {} }, null, 2) + '\n');
   // Local discovery uses installed dependencies; the upload excludes this link.
-  symlinkSync(resolve(source, 'node_modules'), resolve(stagedSource, 'node_modules'), 'dir');
+  if (existsSync(resolve(source, 'node_modules'))) {
+    symlinkSync(resolve(source, 'node_modules'), resolve(stagedSource, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
+  }
   writeFileSync(resolve(stagedSource, `.env.${projectId}`), `APPLICATION_ORIGIN=https://${target.hostingSites[0]}.web.app\n`);
   const configPath = resolve(dir, 'firebase.json');
   writeFileSync(configPath, JSON.stringify({ functions: [{ source: 'source', codebase: 'default', runtime: 'nodejs22', ignore: ['node_modules', '.git', '**/*.log', '.secret.local', 'bb-sandbox-config.json'] }] }, null, 2) + '\n');

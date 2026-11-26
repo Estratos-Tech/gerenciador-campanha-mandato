@@ -156,6 +156,12 @@ O acesso, a configuração pública real e o Auth de homologação já foram pre
 
 Hosting, Functions, regras e índices não têm rollback atômico. Em falha parcial, identificar SHA/projeto/serviços alterados, preservar evidências e escolher uma correção compatível com os dados. Restaurar Hosting não reverte Functions, regras, índices ou dados. Preferir correção revisada e CI aprovado; não reexecutar indiscriminadamente um workflow antigo. Smoke tests não devem enviar mensagens, executar pagamentos ou alterar dados pessoais.
 
+## Consulta de fontes reais sem publicação Firebase
+
+O workflow `monitor-fontes-reais.yml` é separado do fluxo de release: somente `workflow_dispatch`, `contents: read`, instalação/compilação do backend e execução de `scripts/monitor-fontes-reais.mjs`. Não tem gatilho de push, PR ou cron, acesso a secrets, OIDC/WIF, projeto Firebase ou etapa de deploy. O push de uma branch `codex/...` também não satisfaz os filtros de branch do CI/release existente. Preparar/publicar esses arquivos não inicia a consulta.
+
+O [roteiro de consulta real](testing.md#consulta-manual-com-dados-oficiais-reais) descreve parâmetros, relatório agregado, limites de cobertura e a exigência do GitHub de o workflow existir na branch padrão para execução manual. Na entrega de 26/11/2026 o usuário autorizou somente uma nova branch, sem merge/PR, testes ou banco. O workflow fica preparado; não há autorização implícita para colocá-lo na branch padrão ou executá-lo.
+
 ## Referências oficiais
 
 - [Firebase: projetos separados por ambiente](https://firebase.google.com/docs/projects/dev-workflows/general-best-practices)
