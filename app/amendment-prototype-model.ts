@@ -660,83 +660,395 @@ function statusBadges(records: readonly ReportObservation[], now: Date) {
   };
 }
 
-function operationalSummary(table: readonly AmendmentTableEntry[]) {
-  const priority: Record<AmendmentStatusTone, number> = {
-    critical: 5,
-    attention: 4,
-    ministry: 4,
-    financial: 3,
-    success: 2,
-    neutral: 0,
+type NarrativeFact = {
+  kind: "composition" | "situation" | "unlinked" | "coverage" | "territory" | "conflict";
+  text: string;
+  evidence: { source: string; id: string }[];
+};
+
+type NarrativeStage = {
+  key: string;
+  priority: number;
+  singular: string;
+  plural: string;
+};
+
+const narrativeEvidence = (entries: readonly AmendmentTableEntry[]) =>
+  [...new Map(entries.map(({record}) => [
+    `${record.source}:${record.id}`,
+    {source: record.source, id: record.id},
+  ])).values()];
+
+function narrativeStage(entry: AmendmentTableEntry): NarrativeStage | null {
+  const {record, status} = entry;
+  const primary = normalize(status.primary).replace(/_/g, " ");
+  if (entry.conflict) return {
+    key: "conflict", priority: 110,
+    singular: "tem identidade ou valor divergente nos registros",
+    plural: "têm identidade ou valor divergente nos registros",
   };
-  const byOperation = new Map<string, AmendmentTableEntry>();
+  if (status.owner === "Exige conferência do impedimento publicado" || /impedid|impedimento|rejeitad|bloquead/.test(primary)) {
+    return {
+      key: "impeded", priority: 100,
+      singular: "tem impedimento ou rejeição publicados e exige conferência",
+      plural: "têm impedimento ou rejeição publicados e exigem conferência",
+    };
+  }
+  if (status.owner === "Aguardando resposta do proponente" || status.owner === "Aguardando complementação do gestor") {
+    return {
+      key: "complementation", priority: 95,
+      singular: status.owner === "Aguardando complementação do gestor"
+        ? "aguarda complementação do gestor"
+        : "está em complementação e aguarda resposta do proponente",
+      plural: status.owner === "Aguardando complementação do gestor"
+        ? "aguardam complementação do gestor"
+        : "estão em complementação e aguardam resposta do proponente",
+    };
+  }
+  if (/merito aprovado.*aguardando analise tecnico.?economica/.test(primary)) {
+    return {
+      key: "merit-approved", priority: 88,
+      singular: "tem mérito aprovado e aguarda análise técnico-econômica",
+      plural: "têm mérito aprovado e aguardam análise técnico-econômica",
+    };
+  }
+  if (/autorizad.*aguardando empenho/.test(primary)) {
+    return {
+      key: "authorized", priority: 86,
+      singular: "aguarda empenho após autorização",
+      plural: "aguardam empenho após autorização",
+    };
+  }
+  if (status.owner === "Com o órgão responsável" || /empenhad.*aguardando formalizacao/.test(primary)) {
+    return {
+      key: "formalization", priority: 84,
+      singular: "tem empenho publicado e aguarda formalização",
+      plural: "têm empenho publicado e aguardam formalização",
+    };
+  }
+  if (status.owner === "Com o ministério") {
+    if (/reanalise.*merito/.test(primary)) return {
+      key: "merit-review", priority: 82,
+      singular: "está em reanálise técnica de mérito",
+      plural: "estão em reanálise técnica de mérito",
+    };
+    if (/analise tecnico.?economica/.test(primary)) return {
+      key: "economic-review", priority: 81,
+      singular: "está em análise técnico-econômica",
+      plural: "estão em análise técnico-econômica",
+    };
+    if (/analise tecnica.*merito|analise de merito/.test(primary)) return {
+      key: "merit-review", priority: 80,
+      singular: "está em análise técnica de mérito",
+      plural: "estão em análise técnica de mérito",
+    };
+    return {
+      key: "ministry-review", priority: 78,
+      singular: "está em análise no ministério",
+      plural: "estão em análise no ministério",
+    };
+  }
+  if (status.owner === "Pagamento parcial publicado") return {
+    key: "partial-payment", priority: 74,
+    singular: "tem pagamento parcial publicado na fonte",
+    plural: "têm pagamento parcial publicado na fonte",
+  };
+  if (status.owner === "Aguardando pagamento") return {
+    key: "awaiting-payment", priority: 72,
+    singular: "tem empenho publicado e aguarda pagamento",
+    plural: "têm empenho publicado e aguardam pagamento",
+  };
+  if (record.operationKind === "fund_programming" && status.owner === "Programação empenhada sem OB publicada") return {
+    key: "fund-programming", priority: 70,
+    singular: "tem empenho publicado, sem ordem bancária publicada",
+    plural: "têm empenho publicado, sem ordem bancária publicada",
+  };
+  if (status.owner === "Instrumento em execução" || /em execucao|em execução/.test(primary)) return {
+    key: "execution", priority: 58,
+    singular: "tem instrumento em execução",
+    plural: "têm instrumentos em execução",
+  };
+  if (status.tone === "success" || /\b(?:paga|pago|quitada|quitado)\b/.test(primary)) return {
+    key: "paid", priority: 50,
+    singular: record.operationKind === "fund_transfer"
+      ? "tem repasse publicado por ordem bancária"
+      : "tem pagamento publicado na fonte",
+    plural: record.operationKind === "fund_transfer"
+      ? "têm repasses publicados por ordem bancária"
+      : "têm pagamentos publicados na fonte",
+  };
+  if (/aprovad|aceit|celebrad|assinad/.test(primary)) return {
+    key: "approved", priority: 42,
+    singular: "tem aprovação publicada na fonte",
+    plural: "têm aprovação publicada na fonte",
+  };
+  if (record.objectStage === "proposal" && isCurrent(record)) return {
+    key: `published:${primary}`, priority: 35,
+    singular: `tem a situação “${status.primary}” publicada`,
+    plural: `têm a situação “${status.primary}” publicada`,
+  };
+  return null;
+}
+
+function narrativeOperationAmount(record: ReportObservation) {
+  if (typeof record.amendmentAttributedAmount === "number" && Number.isFinite(record.amendmentAttributedAmount)) {
+    return record.amendmentAttributedAmount;
+  }
+  if (["investsus-fns", "transferegov", "fnas"].includes(record.source) &&
+      typeof record.amount === "number" && Number.isFinite(record.amount)) {
+    return record.amount;
+  }
+  return null;
+}
+
+function narrativeDate(entry: AmendmentTableEntry) {
+  const opinion = explicitOpinionDate(entry.record);
+  if (opinion) return `último parecer em ${formatPublishedDate(opinion)}`;
+  if (entry.record.date && entry.record.dateKind === "status_transition") {
+    return `desde ${formatPublishedDate(entry.record.date)}`;
+  }
+  return null;
+}
+
+type NarrativeIdentity = {name: string; municipality?: string};
+function narrativePlace(entry: AmendmentTableEntry, namesByDocument: ReadonlyMap<string, string>, namesByProposal: ReadonlyMap<string, NarrativeIdentity>) {
+  const municipality = entry.record.municipality?.trim();
+  const linked = entry.record.proposalId ? namesByProposal.get(`${entry.record.source}:${entry.record.proposalId}`) : undefined;
+  const publishedName = entry.party.document && namesByDocument.get(entry.party.document) ||
+    (entry.party.namePublished ? entry.party.name : undefined) || linked?.name;
+  if (publishedName) {
+    const name = readableAmendmentText(publishedName);
+    const place = municipality || linked?.municipality;
+    return place && !normalize(name).includes(normalize(place))
+      ? `${name} · ${readableAmendmentText(place)}`
+      : name;
+  }
+  if (municipality) return readableAmendmentText(municipality);
+  return "beneficiário sem nome publicado";
+}
+
+function narrativeSubjectDetail(entry: AmendmentTableEntry, namesByDocument: ReadonlyMap<string, string>, namesByProposal: ReadonlyMap<string, NarrativeIdentity>) {
+  const parts = [narrativePlace(entry, namesByDocument, namesByProposal)];
+  const amount = narrativeOperationAmount(entry.record);
+  if (amount !== null) parts.push(reportMoney(amount));
+  const date = narrativeDate(entry);
+  if (date) parts.push(date);
+  return parts.length === 1 ? parts[0] : `${parts[0]} (${parts.slice(1).join(", ")})`;
+}
+
+function joinPortuguese(items: readonly string[]) {
+  if (items.length <= 1) return items[0] || "";
+  if (items.length === 2) return `${items[0]} e ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
+}
+
+function narrativeGroupText(stage: NarrativeStage, entries: readonly AmendmentTableEntry[], namesByDocument: ReadonlyMap<string, string>, namesByProposal: ReadonlyMap<string, NarrativeIdentity>) {
+  const kind = entries.every(entry => isPlan(entry.record)) ? "planos" :
+    entries.every(entry => entry.record.operationKind === "fund_programming") ? "programações" :
+      entries.every(entry => entry.record.objectStage === "indication" || entry.record.source === "siop") ? "itens orçamentários" :
+      entries.every(entry => entry.record.objectStage === "instrument") ? "instrumentos" : "propostas";
+  if (entries.length === 1) {
+    const entry = entries[0];
+    const label = isPlan(entry.record) ? "O plano de ação" :
+      entry.record.operationKind === "fund_programming" ? "A programação" :
+        entry.record.objectStage === "indication" || entry.record.source === "siop" ? "O item orçamentário" :
+        entry.record.objectStage === "instrument" ? "O instrumento" : "A proposta";
+    return `${label} de ${narrativeSubjectDetail(entry, namesByDocument, namesByProposal)} ${stage.singular}.`;
+  }
+  if (entries.length <= 4) {
+    const subjects = entries.map(entry => narrativePlace(entry, namesByDocument, namesByProposal));
+    const uniqueSubjects = [...new Set(subjects)];
+    if (uniqueSubjects.length === 1) {
+      return `${entries.length} ${kind} de ${uniqueSubjects[0]} ${stage.plural}.`;
+    }
+    const article = kind === "propostas" || kind === "programações" ? "As" : "Os";
+    return `${article} ${kind} de ${joinPortuguese(uniqueSubjects)} ${stage.plural}.`;
+  }
+  const places = [...new Set(entries.map(entry => narrativePlace(entry, namesByDocument, namesByProposal)))];
+  if (places.length === 1 && places[0] === "beneficiário sem nome publicado") {
+    return `${entries.length} ${kind} ${stage.plural}; o resumo não dispõe de um nome vinculável a essas operações.`;
+  }
+  const feminine = kind === "propostas" || kind === "programações";
+  const placesText = places.length <= 4
+    ? ` de ${joinPortuguese(places)}`
+    : `, ${feminine ? "distribuídas" : "distribuídos"} entre ${places.length} beneficiários`;
+  return `${entries.length} ${kind}${placesText}${places.length <= 4 ? "" : ","} ${stage.plural}.`;
+}
+
+function operationalSummary(
+  table: readonly AmendmentTableEntry[],
+  proposal: ReturnType<typeof proposalSummary>,
+  indicatedByParty: ReadonlyMap<string, number>,
+  attributedByParty: ReadonlyMap<string, number>,
+  partyAmountsConfirmed: boolean,
+): { text: string; facts: NarrativeFact[] } {
+  const facts: NarrativeFact[] = [];
+  const publishedNames = new Map<string, Set<string>>();
   for (const entry of table) {
-    const informativeNeutral =
-      entry.status.tone === "neutral" &&
-      entry.record.objectStage === "proposal" &&
-      /aprovad|aceit|celebrad|assinad/.test(normalize(entry.status.primary));
-    if (entry.record.id.startsWith("public-plan-history-")) continue;
-    if (!priority[entry.status.tone] && !informativeNeutral) continue;
+    if (!entry.party.document || !entry.party.namePublished) continue;
+    const names = publishedNames.get(entry.party.document) || new Set<string>();
+    names.add(readableAmendmentText(entry.party.name));
+    publishedNames.set(entry.party.document, names);
+  }
+  const namesByDocument = new Map([...publishedNames].flatMap(([document, names]) => {
+    const candidates = [...names].sort((a, b) => b.length - a.length);
+    const mostSpecific = candidates[0];
+    return candidates.every(name => normalize(mostSpecific).includes(normalize(name)))
+      ? [[document, mostSpecific] as const] : [];
+  }));
+  const proposalIdentities = new Map<string, NarrativeIdentity[]>();
+  for (const entry of table) {
+    if (!entry.record.proposalId || !entry.party.namePublished || entry.record.objectStage !== "proposal") continue;
+    const key = `${entry.record.source}:${entry.record.proposalId}`;
+    proposalIdentities.set(key, [...(proposalIdentities.get(key) || []), {
+      name: entry.party.name, municipality: entry.record.municipality,
+    }]);
+  }
+  const namesByProposal = new Map([...proposalIdentities].flatMap(([key, identities]) => {
+    const names = [...new Set(identities.map(item => normalize(item.name)))];
+    if (names.length !== 1) return [];
+    return [[key, identities[0]] as const];
+  }));
+  const transfers = table.filter(({record}) => record.source === "fnas" && record.operationKind === "fund_transfer" && record.instrumentId);
+  if (transfers.length && proposal.transferCount) {
+    const funds = new Set(transfers.map(entry => entry.party.document).filter(Boolean)).size;
+    facts.push({
+      kind: "composition",
+      text: funds
+        ? `${funds} ${funds === 1 ? "fundo tem" : "fundos têm"} repasses publicados em ${proposal.transferCount} ${proposal.transferCount === 1 ? "ordem bancária FNAS" : "ordens bancárias FNAS"}; esses registros não comprovam crédito em conta.`
+        : `Há ${proposal.transferCount} ${proposal.transferCount === 1 ? "ordem bancária FNAS publicada" : "ordens bancárias FNAS publicadas"}, sem identificação completa dos fundos; esses registros não comprovam crédito em conta.`,
+      evidence: narrativeEvidence(transfers),
+    });
+  }
+  const directApplications = [
+    ...new Map(table.filter(entry => isDirect(entry.record)).map(entry => [
+      entry.record.budgetProgrammingCode || entry.record.budgetClassificationCode || operationKey(entry.record),
+      entry,
+    ])).values(),
+  ];
+  if (directApplications.length) {
+    facts.push({
+      kind: "composition",
+      text: directApplications.length === 1
+        ? "A emenda também possui aplicação direta executada pelo próprio órgão; essa parcela permanece separada das propostas de transferência."
+        : `A emenda também possui ${directApplications.length} parcelas de aplicação direta executadas pelo próprio órgão; elas permanecem separadas das propostas de transferência.`,
+      evidence: narrativeEvidence(directApplications),
+    });
+  }
+  const conflicted = table.filter(entry => entry.conflict);
+  if (conflicted.length) facts.push({
+    kind: "conflict",
+    text: "Há operação com identificação divergente de beneficiário; confira os registros antes de atribuir valores.",
+    evidence: narrativeEvidence(conflicted),
+  });
+
+  // Only operational rows describe an operational situation. Budget and indication rows
+  // remain evidence for coverage and should not duplicate an impeded proposal or plan.
+  const operational = table.filter(entry => {
+    const record = entry.record;
+    if (record.id.startsWith("public-plan-history-")) return false;
+    if (proposal.transferCount && record.operationKind === "fund_transfer") return false;
+    return record.objectStage === "proposal" || record.objectStage === "instrument" ||
+      isPlan(record) || record.operationKind === "fund_programming";
+  });
+  const byOperation = new Map<string, {entry: AmendmentTableEntry; stage: NarrativeStage}>();
+  for (const entry of operational) {
+    const stage = narrativeStage(entry);
+    if (!stage) continue;
     const key = operationKey(entry.record);
     const previous = byOperation.get(key);
-    if (!previous || priority[entry.status.tone] > priority[previous.status.tone]) {
-      byOperation.set(key, entry);
+    if (!previous || stage.priority > previous.stage.priority ||
+        stage.priority === previous.stage.priority && entry.record.objectStage === "instrument") {
+      byOperation.set(key, {entry, stage});
     }
   }
-  const ranked = [...byOperation.values()].sort(
-    (left, right) => priority[right.status.tone] - priority[left.status.tone] || Date.parse(right.record.date||'')-Date.parse(left.record.date||'') || 0,
+  const byStage = new Map<string, {stage: NarrativeStage; entries: AmendmentTableEntry[]}>();
+  for (const {entry, stage} of byOperation.values()) {
+    const current = byStage.get(stage.key) || {stage, entries: []};
+    current.entries.push(entry);
+    byStage.set(stage.key, current);
+  }
+  if (!byOperation.size) {
+    const indicationBlockers = table.filter(entry => {
+      if (!(entry.record.objectStage === "indication" || entry.record.source === "siop")) return false;
+      return narrativeStage(entry)?.key === "impeded";
+    });
+    if (indicationBlockers.length) {
+      byStage.set("impeded", {
+        stage: narrativeStage(indicationBlockers[0])!,
+        entries: indicationBlockers,
+      });
+    }
+  }
+  for (const {stage, entries} of [...byStage.values()]
+    .sort((left, right) => right.stage.priority - left.stage.priority)
+    .slice(0, 4)) {
+    facts.push({
+      kind: "situation",
+      text: narrativeGroupText(stage, entries, namesByDocument, namesByProposal),
+      evidence: narrativeEvidence(entries),
+    });
+  }
+
+  const unlinkedEntries = table.filter(entry =>
+    entry.observation === "Indicado · sem proposta vinculada nas fontes consultadas" ||
+    entry.observation === "Proposta não localizada na cobertura disponível.",
   );
-  const operational = ranked.filter(entry => entry.record.objectStage === 'proposal' || entry.record.operationKind === 'fund_transfer' || entry.record.operationKind === 'fund_programming');
-  const selected = (operational.length ? operational : ranked).slice(0, 1);
-  const anotherStage = (operational.length ? operational : ranked).find(
-    (entry) => entry.status.tone !== selected[0]?.status.tone && priority[entry.status.tone] >= 3,
-  );
-  if (anotherStage) selected.push(anotherStage);
-  if (selected.length) {
-    return selected.map((entry) => {
-      const { record, status, party } = entry;
-      const subject = record.operationKind === "fund_transfer" ? "Repasse FNAS" : record.operationKind === "fund_programming" ? "Programação FNAS" : isPlan(record) ? "Plano de ação" : publicProposalNumber(record)
-        ? `Proposta ${publicProposalNumber(record)}`
-        : isPlan(record)
-          ? "Plano de ação"
-          : record.objectStage === "proposal"
-            ? "Proposta"
-            : record.objectStage === "instrument"
-              ? "Instrumento"
-              : record.source === "siop"
-                ? "Item orçamentário"
-                : "Operação";
-      const place = party.namePublished && party.name.length <= 85
-        ? ` de ${party.name}${record.municipality && !normalize(party.name).includes(normalize(record.municipality)) ? ` · ${record.municipality.trim()}` : ''}`
-        : record.municipality?.trim()
-          ? ` de ${record.municipality.trim()}${record.uf ? ` (${record.uf.trim().toUpperCase()})` : ""}`
-          : "";
-      const label = `${subject}${place}`;
-      const state = status.owner === "Aguardando resposta do proponente"
-        ? "aguarda resposta do proponente"
-        : status.owner === "Com o ministério"
-          ? "está em análise no ministério"
-          : status.owner === "Com o órgão responsável"
-            ? "aguarda formalização"
-            : status.owner === "Pagamento parcial publicado"
-              ? "tem pagamento parcial publicado na fonte"
-              : status.owner === "Aguardando pagamento"
-                ? "aguarda pagamento na fonte"
-                : status.owner === "Instrumento em execução"
-                  ? "está em execução"
-                  : status.tone === "success"
-                    ? "tem pagamento publicado na fonte"
-                    : /complementa|retifica/.test(normalize(status.primary))
-                      ? `está em complementação ou retificação na fonte (“${status.primary}”)`
-                    : /aprovad|aceit/.test(normalize(status.primary))
-                      ? "está aprovada na fonte"
-                    : /impedid|impedimento/.test(normalize(status.primary))
-                      ? "tem impedimento publicado"
-                      : `tem a situação “${status.primary}” publicada`;
-      const dated = status.timeline.startsWith("Último parecer:") ||
-        status.timeline.startsWith("Situação desde:");
-      return `${label} ${state}.${dated ? ` ${status.timeline}.` : ""}`;
-    }).join(" ");
+  const unlinkedByParty = new Map<string, AmendmentTableEntry[]>();
+  for (const entry of unlinkedEntries) {
+    const key = entry.party.document || operationKey(entry.record);
+    unlinkedByParty.set(key, [...(unlinkedByParty.get(key) || []), entry]);
+  }
+  const unlinkedFacts = [...unlinkedByParty.values()].map(entries => {
+    const entry = entries[0];
+    const document = entry.party.document;
+    const indicatedCents = document ? indicatedByParty.get(document) : undefined;
+    const recordAmount = entry.record.source === "discricionarias" && entry.record.amount != null
+      ? entry.record.amount : entry.record.beneficiaryAmount;
+    const amount = indicatedCents !== undefined ? indicatedCents / 100 : recordAmount;
+    const value = typeof amount === "number" && Number.isFinite(amount) ? ` de ${reportMoney(amount)}` : "";
+    const subject = narrativePlace(entry, namesByDocument, namesByProposal);
+    return {
+      kind: proposal.coverageComplete ? "unlinked" as const : "coverage" as const,
+      text: proposal.coverageComplete
+        ? `A indicação${value} para ${subject} permanece sem proposta vinculada nas fontes consultadas.`
+        : `Para ${subject}, há indicação publicada${value}, mas a cobertura atual não permite confirmar se existe proposta vinculada.`,
+      evidence: narrativeEvidence(entries),
+    };
+  });
+  if (unlinkedFacts.length <= 2) facts.push(...unlinkedFacts);
+  else if (unlinkedFacts.length) {
+    facts.push({
+      kind: proposal.coverageComplete ? "unlinked" : "coverage",
+      text: proposal.coverageComplete
+        ? `${unlinkedFacts.length} beneficiários têm indicação publicada sem proposta vinculada nas fontes consultadas.`
+        : `Para ${unlinkedFacts.length} beneficiários com indicação publicada, a cobertura atual não permite confirmar o vínculo com propostas.`,
+      evidence: unlinkedFacts.flatMap(fact => fact.evidence),
+    });
+  }
+  if (partyAmountsConfirmed) {
+    const unlinkedDocuments = new Set(unlinkedEntries.map(entry => entry.party.document).filter(Boolean));
+    for (const [document, indicatedCents] of indicatedByParty) {
+      const attributedCents = attributedByParty.get(document);
+      if (attributedCents === undefined || indicatedCents <= attributedCents || unlinkedDocuments.has(document)) continue;
+      const partyEntries = table.filter(entry => entry.party.document === document);
+      if (!partyEntries.length) continue;
+      const difference = (indicatedCents - attributedCents) / 100;
+      facts.push({
+        kind: "unlinked",
+        text: `Para ${narrativePlace(partyEntries[0], namesByDocument, namesByProposal)}, a indicação confirmada supera em ${reportMoney(difference)} o valor atribuído às propostas vinculadas.`,
+        evidence: narrativeEvidence(partyEntries),
+      });
+    }
+  }
+  if (facts.length) {
+    const ordered = [
+      ...facts.filter(fact => fact.kind === "conflict"),
+      ...facts.filter(fact => fact.kind === "composition"),
+      ...facts.filter(fact => fact.kind === "situation"),
+      ...facts.filter(fact => fact.kind === "unlinked" || fact.kind === "coverage"),
+    ].slice(0, 6);
+    return {text: ordered.map(fact => fact.text).join(" "), facts: ordered};
   }
   const places = new Set(
     table
@@ -747,9 +1059,13 @@ function operationalSummary(table: readonly AmendmentTableEntry[]) {
       )
       .filter((place): place is string => Boolean(place)),
   );
-  if (places.size === 1) return `Vínculo territorial publicado: ${[...places][0]}.`;
-  if (places.size > 1) return `Vínculos territoriais publicados em ${places.size} municípios nesta consulta.`;
-  return "Resumo operacional indisponível nos registros deste retrato.";
+  const territory = places.size === 1
+    ? `Vínculo territorial publicado: ${[...places][0]}.`
+    : places.size > 1
+      ? `Vínculos territoriais publicados em ${places.size} municípios nesta consulta.`
+      : "Resumo operacional indisponível nos registros deste retrato.";
+  const territoryFacts: NarrativeFact[] = [{kind: "territory", text: territory, evidence: narrativeEvidence(table)}];
+  return {text: territory, facts: territoryFacts};
 }
 
 /** Data adapter only; presentation follows the supplied amendment report. */
@@ -793,7 +1109,7 @@ export function prototypeAmendment(
     "8282": "Reestruturação e Modernização das Instituições Federais de Ensino Superior",
   };
   const actionNames = actions.flatMap(code => {
-    const names = classification.filter(record => record.actionCode === code).map(record => record.actionName?.trim()).filter(Boolean);
+    const names = classification.filter(record => record.actionCode === code).map(record => record.actionName?.trim()).filter((name): name is string => Boolean(name));
     if (names.length) return [...new Set(names.map(readableAmendmentText))];
     const title = linked?.actionCode === code ? linked.actionName : undefined;
     return title ? [readableAmendmentText(title)] : year === 2026 && titles2026[code] ? [titles2026[code]] : [];
@@ -876,7 +1192,8 @@ export function prototypeAmendment(
   const proposalDocuments = new Set(records.filter(r => (r.objectStage === 'proposal' || isPlan(r)) && isCurrent(r)).map(beneficiaryIdentity).filter(Boolean));
   for(const entry of table){
     const record=entry.record,document=beneficiaryIdentity(record);
-    if(!proposal.fundTransferOnly && !isDirect(record) && record.budgetUnit !== '55901' && (record.source === 'siop'||record.objectStage==='indication') && record.beneficiaryAmount != null && document && !proposalDocuments.has(document)){
+    const hasIndicationAmount = record.beneficiaryAmount != null || record.source === 'discricionarias' && record.objectStage === 'indication' && record.amount != null;
+    if(!proposal.fundTransferOnly && !isDirect(record) && record.budgetUnit !== '55901' && (record.source === 'siop'||record.objectStage==='indication') && hasIndicationAmount && document && !proposalDocuments.has(document)){
       entry.observation = proposal.coverageComplete ? 'Indicado · sem proposta vinculada nas fontes consultadas' : 'Proposta não localizada na cobertura disponível.';
     }
   }
@@ -988,6 +1305,14 @@ export function prototypeAmendment(
           ? "ok"
           : "neutral";
 
+  const narrative = operationalSummary(
+    table,
+    proposal,
+    indicated,
+    attributed,
+    financial?.metrics.indications?.coverage === "confirmed" &&
+      financial?.metrics.proposals?.coverage === "confirmed",
+  );
   return {
     year,
     modality: [...new Set(classification.map(r=>r.applicationMode === '90' ? 'aplicação direta' : r.applicationMode === '41' ? 'transferência fundo a fundo' : r.applicationMode ? 'transferência' : '').filter(Boolean))].join(' e ') || 'Modalidade não publicada',
@@ -1012,7 +1337,8 @@ export function prototypeAmendment(
     proposal,
     warningBadges: warningSummary.badges,
     cardTone,
-    summary: operationalSummary(table),
+    summary: narrative.text,
+    summaryFacts: narrative.facts,
     kicker: (publishedMinistries.length === 1 ? publishedMinistries[0] : "") || budgetMinistry || (units[0] ? `Órgão / unidade ${units[0]}` : "") || `Emendas ${row.essential?.rp || "· RP não informado"}`,
     title: actionNames.join(" / ") || "Nome da ação não publicado",
     coverage: fullyConfirmed

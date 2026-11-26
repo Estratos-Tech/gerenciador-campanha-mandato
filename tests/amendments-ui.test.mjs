@@ -398,7 +398,9 @@ test("card transplanta seis indicadores e expansão do protótipo sem ficha ou c
   );
   assert.equal((html.match(/class="amendment-value\b/g) || []).length, 6);
   assert.doesNotMatch(html, /Fontes e registros da emenda|Exportar HTML/);
-  assert.match(html, /Ver descrições/);
+  assert.match(html, /Info sobre programa e objetos/);
+  assert.equal((html.match(/Info sobre programa e objetos/g) || []).length, 1);
+  assert.doesNotMatch(html, /Ler descrições|Ver descrições/);
   assert.match(html, /Linha do tempo/);
   assert.match(html, /<details class="amendment-details">/);
   assert.match(html, /<\/details><div class="amendment-footer">/);
@@ -414,7 +416,7 @@ test("rodapé permanece acessível com detalhes fechados e Saúde exibe o órgã
   const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:health,tenantId:'tenant-test'}));
   assert.match(html, /<h3 class="amendment-title">36000 Ministério da Saúde<\/h3>/);
   assert.match(html, /<\/details><div class="amendment-footer">/);
-  assert.match(html, /Ver descrições.*Linha do tempo.*Votações/);
+  assert.match(html, /Info sobre programa e objetos.*Linha do tempo.*Votações/);
   const mixed={...health,rows:[...health.rows,{...health.rows[0],id:'outra-unidade',budgetUnit:'55901'}]};
   assert.notEqual(prototypeAmendment(mixed).kicker,'36000 Ministério da Saúde');
 });
@@ -435,8 +437,8 @@ test("card oferece descrição do programa em modal e tipo FNS em coluna própri
   }));
   assert.match(html, /<aside class="amendment-program-description" aria-label="Descrição do programa">/);
   assert.match(html, /ATENÇÃO PRIMÁRIA À SAÚDE/);
-  assert.match(html, /Ler descrições<\/button>/);
-  assert.match(html, /program-description-trigger" aria-haspopup="dialog"/);
+  assert.match(html, /Info sobre programa e objetos<\/button>/);
+  assert.doesNotMatch(html, /program-description-trigger" aria-haspopup="dialog"/);
   assert.doesNotMatch(html, /amendment-descriptions-panel/);
   assert.match(html, /<th scope="col">Tipo da proposta<\/th>/);
   assert.match(html, /<td>INCREMENTO PAP<\/td>/);
@@ -523,8 +525,8 @@ test("card reproduz complementação, responsável, último parecer e chamada do
   assert.match(html, /rt-complement/);
   assert.match(html, /Aguardando resposta do proponente/);
   assert.match(html, /Último parecer: 23\/10\/2026/);
-  assert.match(html, /<p class="amendment-narrative">Proposta de ORGANIZAÇÃO DA SOCIEDADE CIVIL PENIEL · Porto Velho aguarda resposta do proponente\. Último parecer: 23\/10\/2026/);
-  assert.doesNotMatch(html.match(/<p class="amendment-narrative">([\s\S]*?)<\/p>/)?.[1] || "", /R\$|Registros identificados|1 em complementação/);
+  assert.match(html, /A proposta de ORGANIZAÇÃO DA SOCIEDADE CIVIL PENIEL · Porto Velho \(último parecer em 23\/10\/2026\) está em complementação e aguarda resposta do proponente/);
+  assert.match(html, /Para OUTRA ENTIDADE · Porto Velho, há indicação publicada de R\$\s*130\.000,00, mas a cobertura atual não permite confirmar se existe proposta vinculada/);
   assert.match(html, /ORGANIZAÇÃO DA SOCIEDADE CIVIL PENIEL · Porto Velho/);
   assert.match(html, /<th scope="col">Proposta<\/th>/);
   assert.match(html, /Proposta\/Plano de Trabalho em Complementação/);
@@ -559,8 +561,8 @@ test("situações comprovadas permanecem no resumo da emenda", () => {
       },
     }),
   );
-  assert.match(html, /impedimento publicado/);
-  assert.match(html, /<p class="amendment-narrative">Item orçamentário de FUNDO MUNICIPAL DE SAÚDE tem impedimento publicado\.<\/p>/);
+  assert.match(html, /impedimento ou rejeição publicados/);
+  assert.match(html, /<p class="amendment-narrative">2 itens orçamentários de FUNDO MUNICIPAL DE SAÚDE têm impedimento ou rejeição publicados e exigem conferência\./);
   assert.match(html, /data-tone="critical"/);
   assert.doesNotMatch(html, /Fontes e registros da emenda/);
 });
@@ -588,6 +590,105 @@ test("resumo usa vínculo territorial publicado quando não há situação opera
     }),
   );
   assert.match(html, /<p class="amendment-narrative">Vínculo territorial publicado: Porto Velho \(RO\)\.<\/p>/);
+});
+
+test("resumo agrupa situações por operação, conserva evidência e qualifica cobertura parcial", () => {
+  const indication = {
+    source: "siop", amendment: row.amendment, year: 2026,
+    beneficiary: "Fundo municipal", beneficiaryDocument: "10931619000173",
+    beneficiaryRole: "indication", objectStage: "indication",
+    status: "Com impedimento", date: "2026-11-10", detail: "",
+    amount: 100, beneficiaryAmount: 100,
+  };
+  const view = prototypeAmendment({...row, rows: [
+    {...indication, id: "imp-1"},
+    {...indication, id: "imp-2"},
+  ]});
+  assert.match(view.summary, /^2 itens orçamentários de Fundo municipal têm impedimento ou rejeição publicados e exigem conferência\./);
+  assert.match(view.summary, /cobertura atual não permite confirmar se existe proposta vinculada/);
+  assert.deepEqual(view.summaryFacts[0].evidence, [
+    {source: "siop", id: "imp-1"},
+    {source: "siop", id: "imp-2"},
+  ]);
+});
+
+test("ausência de proposta só entra no resumo quando o retrato confirma a cobertura", () => {
+  const indication = {
+    id: "ind-1", source: "siop", amendment: row.amendment, year: 2026,
+    beneficiary: "Fundo municipal", beneficiaryDocument: "10931619000173",
+    beneficiaryRole: "indication", objectStage: "indication",
+    status: "Beneficiário indicado", date: "", detail: "",
+    amount: 100, beneficiaryAmount: 100,
+  };
+  const complete = prototypeAmendment({...row, rows: [indication], financial: {
+    metrics: {proposals: financialMetric(0)},
+    sourceCoverage: [{source:"parcerias",status:"ok"},{source:"transferegov",status:"ok"}],
+  }});
+  assert.equal(complete.proposal.coverageComplete, true);
+  assert.match(complete.summary, /A indicação de R\$\s*100,00 para Fundo municipal permanece sem proposta vinculada nas fontes consultadas/);
+  assert.deepEqual(complete.summaryFacts[0].evidence, [{source: "siop", id: "ind-1"}]);
+});
+
+test("resumo preserva autorização, mérito e análise técnica sem reduzir tudo a proposta aprovada", () => {
+  const amendment = "202643600013";
+  const proposal = (id, beneficiary, document, municipality, status, amount, date) => ({
+    id, source: "investsus-fns", amendment, year: 2026,
+    proposalNumber: id, objectStage: "proposal", operationKind: "proposal",
+    beneficiary, beneficiaryDocument: document, municipality, uf: "RO",
+    status, date, dateKind: "status_transition", detail: "", amount,
+  });
+  const rows = [
+    proposal("11264342000126008", "FUNDO MUNICIPAL DE SAUDE DE ITAPUA DO OESTE", "11264342000135", "Itapuã do Oeste", "Proposta Autorizada aguardando Empenho", 429680, "2026-11-18"),
+    proposal("11264342000126009", "FUNDO MUNICIPAL DE SAUDE DE ITAPUA DO OESTE", "11264342000135", "Itapuã do Oeste", "Proposta com Mérito aprovado aguardando Análise Técnico-Econômica", 70002, "2026-11-25"),
+    proposal("04128655000126028", "FUNDO MUNICIPAL DE SAUDE DE PRIMAVERA DE RONDONIA", "04128655000109", "Primavera de Rondônia", "Proposta em Análise Técnico-Econômica", 199965, "2026-11-16"),
+    {
+      id: "nova-brasilandia", source: "siop", amendment, year: 2026,
+      beneficiary: "FUNDO MUNICIPAL DE SAUDE DE NOVA BRASILANDIA D'OESTE",
+      beneficiaryDocument: "23085655000105", beneficiaryRole: "indication",
+      municipality: "Nova Brasilândia D'Oeste", uf: "RO", applicationMode: "40",
+      objectStage: "indication", status: "Beneficiário indicado", date: "", detail: "",
+      amount: 600000, beneficiaryAmount: 600000,
+    },
+  ];
+  const view = prototypeAmendment({...row, id: amendment, amendment, rows, financial: {
+    metrics: {proposals: {...financialMetric(699647), coverage: "partial"}},
+    sourceCoverage: [{source:"investsus-fns",status:"partial"}],
+  }});
+  assert.match(view.summary, /A proposta de FUNDO MUNICIPAL DE SAUDE DE ITAPUA DO OESTE \(R\$\s*70\.002,00, desde 25\/11\/2026\) tem mérito aprovado e aguarda análise técnico-econômica/);
+  assert.match(view.summary, /A proposta de FUNDO MUNICIPAL DE SAUDE DE ITAPUA DO OESTE \(R\$\s*429\.680,00, desde 18\/11\/2026\) aguarda empenho após autorização/);
+  assert.match(view.summary, /A proposta de FUNDO MUNICIPAL DE SAUDE DE PRIMAVERA DE RONDONIA \(R\$\s*199\.965,00, desde 16\/11\/2026\) está em análise técnico-econômica/);
+  assert.match(view.summary, /Para FUNDO MUNICIPAL DE SAUDE DE NOVA BRASILANDIA D'OESTE, há indicação publicada de R\$\s*600\.000,00, mas a cobertura atual não permite confirmar se existe proposta vinculada/);
+  assert.doesNotMatch(view.summary, /1126434200012600|04128655000126028|11264342000135/);
+  assert.doesNotMatch(view.summary, /está aprovada na fonte/);
+});
+
+test("resumo só explica diferença parcial por beneficiário com indicação e proposta confirmadas", () => {
+  const document = "11264342000135";
+  const indication = {
+    id: "ind-confirmada", source: "siop", amendment: row.amendment, year: 2026,
+    beneficiary: "FUNDO MUNICIPAL DE SAUDE", beneficiaryDocument: document,
+    beneficiaryRole: "indication", objectStage: "indication", status: "Beneficiário indicado",
+    municipality: "Itapuã do Oeste", date: "", detail: "", amount: 500000, beneficiaryAmount: 500000,
+  };
+  const proposal = {
+    id: "prop-confirmada", source: "discricionarias", amendment: row.amendment, year: 2026,
+    proposalNumber: "12345/2026", proposalId: "12345", objectStage: "proposal",
+    beneficiary: "FUNDO MUNICIPAL DE SAUDE", beneficiaryDocument: document,
+    municipality: "Itapuã do Oeste", status: "Proposta aprovada", date: "", detail: "",
+    amount: 429680, amendmentAttributedAmount: 429680,
+  };
+  const memory = (source, sourceRecordId, value) => ({
+    source, sourceRecordId, value, deduplicationKey: sourceRecordId,
+    snapshotAt: null, status: "included", reason: "Parcela confirmada.",
+  });
+  const view = prototypeAmendment({...row, rows:[indication, proposal], financial:{
+    metrics:{
+      indications:{...financialMetric(500000),included:[memory("siop","ind-confirmada",500000)]},
+      proposals:{...financialMetric(429680),included:[memory("discricionarias","prop-confirmada",429680)]},
+    },
+    sourceCoverage:[{source:"parcerias",status:"ok"},{source:"transferegov",status:"ok"}],
+  }});
+  assert.match(view.summary,/Para FUNDO MUNICIPAL DE SAUDE · Itapuã do Oeste, a indicação confirmada supera em R\$\s*70\.320,00 o valor atribuído às propostas vinculadas/);
 });
 
 test("lista extensa pagina propostas de Parcerias sem perder a contagem total", () => {
@@ -1730,6 +1831,85 @@ test("plano de trabalho complementa o plano de ação sem contar seu histórico"
   assert.match(view.operationalTables.get("Planos de ação")[0].status.timeline,/Situação desde: 10\/11\/2026/);
 });
 
+test("resumo não conta novamente o impedimento orçamentário já representado pelo plano", () => {
+  const common = {
+    amendment: row.amendment, year: 2026, beneficiary: "MUNICIPIO DE PORTO VELHO",
+    beneficiaryDocument: "05903125000145", municipality: "Porto Velho", date: "", detail: "",
+  };
+  const view = prototypeAmendment({...row, rows:[
+    {...common,id:"pa-impedido",source:"transferegov",objectStage:"proposal",operationKind:"action_plan",proposalNumber:"09032026-097485",status:"IMPEDIDO",amount:497500},
+    {...common,id:"siop-impedido",source:"siop",objectStage:"indication",beneficiaryRole:"indication",status:"Com impedimento",amount:497500,beneficiaryAmount:497500},
+  ]});
+  assert.match(view.summary,/^O plano de ação de MUNICIPIO DE PORTO VELHO/);
+  assert.equal(view.summaryFacts.filter(fact=>fact.kind==="situation").length,1);
+  assert.deepEqual(view.summaryFacts.find(fact=>fact.kind==="situation").evidence,[
+    {source:"transferegov",id:"pa-impedido"},
+  ]);
+});
+
+test("resumo de muitos instrumentos sem parte publicada explicita o limite da fonte", () => {
+  const instruments = Array.from({length: 5}, (_, index) => ({
+    source: "fnas", id: `instrumento-${index + 1}`, amendment: row.amendment, year: 2026,
+    beneficiary: "", beneficiaryDocument: "", municipality: "", detail: "", date: "",
+    objectStage: "instrument", operationKind: "agreement", status: "Aprovado",
+    instrumentId: `instrumento-${index + 1}`, amount: null,
+  }));
+  const view = prototypeAmendment({...row, rows: instruments});
+  assert.match(view.summary, /5 instrumentos têm aprovação publicada na fonte; o resumo não dispõe de um nome vinculável a essas operações/);
+  assert.doesNotMatch(view.summary, /em beneficiário não identificado/);
+});
+
+test("resumo vincula o instrumento sem nome ao recebedor da proposta correspondente", () => {
+  const rows = Array.from({length: 5}, (_, index) => {
+    const proposalId = String(index + 1);
+    const common = {source:"parcerias", amendment:row.amendment, year:2026,
+      proposalId, beneficiaryDocument:"11155765000117", date:"", detail:"", amount:null};
+    return [
+      {...common, id:`proposta-${proposalId}`, objectStage:"proposal", operationKind:"proposal",
+        beneficiary:"FUNDO MUNICIPAL DE SAUDE DE PORTO VELHO", municipality:"Porto Velho", status:"Cadastrada"},
+      {...common, id:`parceria-${proposalId}`, objectStage:"instrument", operationKind:"agreement",
+        beneficiary:"", status:"Aprovado", instrumentId:`instrumento-${proposalId}`},
+    ];
+  }).flat();
+  const view = prototypeAmendment({...row, rows});
+  assert.match(view.summary, /5 instrumentos de FUNDO MUNICIPAL DE SAUDE DE PORTO VELHO têm aprovação publicada na fonte/);
+  assert.doesNotMatch(view.summary, /não dispõe de um nome vinculável|a fonte não identifica os beneficiários/);
+});
+
+test("resumo recupera nome por CNPJ inequívoco na mesma emenda sem mostrar o documento", () => {
+  const document = "63762041000135";
+  const view = prototypeAmendment({...row, rows: [
+    {source:"discricionarias", id:"ind-sem-nome", amendment:row.amendment, year:2026,
+      beneficiary:"", beneficiaryDocument:document, beneficiaryRole:"indication",
+      objectStage:"indication", status:"Beneficiário indicado", date:"", detail:"",
+      amount:432187, beneficiaryAmount:432187},
+    {source:"parcerias", id:"prop-com-nome", amendment:row.amendment, year:2026,
+      beneficiary:"ASSOCIACAO PUBLICADA", beneficiaryDocument:document,
+      objectStage:"proposal", operationKind:"proposal", status:"Aprovada", date:"", detail:"",
+      amendmentAttributedAmount:432000, amount:432000},
+  ], financial:{metrics:{proposals:financialMetric(432000)}, sourceCoverage:[
+    {source:"parcerias",status:"partial"},
+  ]}});
+  assert.match(view.summary, /ASSOCIACAO PUBLICADA/);
+  assert.doesNotMatch(view.summary, /63762041000135|63\.762\.041\/0001-35|prop-com-nome/);
+});
+
+test("resumo prefere nome publicado mais completo para o mesmo CNPJ", () => {
+  const document = "11155765000117";
+  const base = {amendment:row.amendment, year:2026, beneficiaryDocument:document,
+    date:"", detail:"", municipality:"Porto Velho"};
+  const view = prototypeAmendment({...row, rows:[
+    {...base, source:"siop", id:"ind", beneficiary:"FUNDO MUNICIPAL DE SAUDE",
+      objectStage:"indication", status:"Beneficiário indicado", amount:100,
+      beneficiaryAmount:100},
+    {...base, source:"investsus-fns", id:"proposal", beneficiary:"FUNDO MUNICIPAL DE SAUDE DE PORTO VELHO",
+      objectStage:"proposal", operationKind:"proposal", status:"Proposta Empenhada aguardando Formalização",
+      amount:100},
+  ]});
+  assert.match(view.summary, /FUNDO MUNICIPAL DE SAUDE DE PORTO VELHO/);
+  assert.doesNotMatch(view.summary, /11\.155\.765\/0001-17|11155765000117/);
+});
+
 test("a ação do SIOP prevalece sobre código inválido do programa e marcador Múltiplo", () => {
   const view=prototypeAmendment({...row,programIdentities:[{source:"transferegov",code:"programa",actionCode:"1",actionName:"Nome estranho"}],rows:[
     {source:"siop",id:"item",amendment:row.amendment,actionCode:"20ZG",status:"Dotação",detail:"",beneficiary:"",date:"",amount:null},
@@ -1750,6 +1930,11 @@ test("um fundo com duas OBs tem uma linha e a parceria da programação permanec
   assert.equal(groups[0].proposals.length,1);
   assert.equal(view.proposalRegister.length,0);
   assert.match(view.proposal.label,/1 fundo pago e 2 ordens bancárias/);
+  assert.match(view.summary,/1 fundo tem repasses publicados em 2 ordens bancárias FNAS; esses registros não comprovam crédito em conta/);
+  assert.deepEqual(view.summaryFacts.find(fact=>fact.kind==='composition').evidence,[
+    {source:'fnas',id:'fnas-31'},
+    {source:'fnas',id:'fnas-32'},
+  ]);
 });
 
 test("linha FNAS usa indicação SIOP e agrega empenhos por programação sem duplicar OB", () => {
