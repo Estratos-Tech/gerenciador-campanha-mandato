@@ -2,13 +2,14 @@
 import {useEffect,useState} from 'react';
 import {httpsCallable} from 'firebase/functions';
 import {functions} from '@/lib/firebase';
+import {requestAmendments} from './amendments-client';
 type Author={name:string;code:string;office?:string;source?:string};
 const normalized=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function AmendmentAuthorSelect({tenantId,year,name,code,disabled,onChange}:{tenantId:string;year:number;name:string;code:string;disabled?:boolean;onChange:(a:Author)=>void}){
  const [rows,setRows]=useState<Author[]>([]),[office,setOffice]=useState('all'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[coverage,setCoverage]=useState('');
  useEffect(()=>{let active=true;setBusy(true);setError('');setRows([]);setCoverage('');
  const call=httpsCallable<any,any>(functions,'createPerson',{timeout:540000});
- Promise.allSettled([call({tenantId,action:'amendments',amendmentsAction:'authors',year}),call({action:'parliamentarianCatalog',source:'camara'}),call({action:'parliamentarianCatalog',source:'senado'})]).then(results=>{
+ Promise.allSettled([requestAmendments<any>(tenantId,'authors',{year}),call({action:'parliamentarianCatalog',source:'camara'}),call({action:'parliamentarianCatalog',source:'senado'})]).then(results=>{
   if(!active)return;const authors=results[0];if(authors.status==='rejected'){setError('Não foi possível carregar o catálogo de autores deste ano.');return;}
   setCoverage(authors.value.data.sources?.map((s:any)=>s.message).join(' ')||'');
   const federal=results[1].status==='fulfilled'?results[1].value.data.rows:[],senate=results[2].status==='fulfilled'?results[2].value.data.rows:[];

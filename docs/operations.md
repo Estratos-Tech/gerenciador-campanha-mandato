@@ -109,6 +109,8 @@ O deploy publica Hosting, Functions, regras e índices depois das compilações.
 
 Não execute deploy sem autorização do responsável pelo ambiente. Não altere políticas da organização, configuração pública de invocação ou chaves de criptografia como tentativa de corrigir um deploy.
 
+Na HML, `manageAmendments` é uma Callable usada pelo navegador. O handler exige Firebase Auth, administrador ativo e tenant autorizado. O projeto restringe bindings IAM para `allUsers`; o serviço Cloud Run precisa de revisão específica para usar `invokerIamDisabled=true`, como já ocorre em `mandatepublicdata`. O Firebase CLI pode criar a Function e falhar ao atribuir o invocador na primeira publicação. Após uma configuração autorizada no serviço, repita o deploy direcionado e confirme que uma chamada sem login chega ao handler e retorna `UNAUTHENTICATED`, sem expor dados. Não altere a política da organização nem aplique a mesma abertura a outras Functions por analogia.
+
 ## Publicação da documentação no GitBook
 
 O GitBook usa `.gitbook.yaml` na raiz do repositório, `docs/README.md` como página inicial e `docs/SUMMARY.md` como navegação.
