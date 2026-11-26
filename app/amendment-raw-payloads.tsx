@@ -1,6 +1,5 @@
 import {useState} from 'react';
-import {httpsCallable} from 'firebase/functions';
-import {functions} from '@/lib/firebase';
+import {requestAmendments} from './amendments-client';
 import {AmendmentClientCache, amendmentCacheKey} from './amendment-client-cache';
 import {AmendmentDetailList} from './amendment-detail-pagination';
 
@@ -59,7 +58,7 @@ export function AmendmentRawPayloads({provenance,tenantId,year,amendment,cache,s
     const cached=cache.read<string>('payload',key);
     if(cached!==undefined){setOpened(current=>({...current,[item.rawId]:cached}));setLoading('');return;}
     const version=cache.version;
-    try{const response=await httpsCallable<unknown,{payload:string}>(functions,'createPerson',{timeout:540000})({tenantId,action:'amendments',amendmentsAction:'rawPayload',filter:{year},amendment,rawId:item.rawId});cache.write('payload',key,response.data.payload,version);if(version===cache.version)setOpened(current=>({...current,[item.rawId]:response.data.payload}));}
+    try{const response=await requestAmendments<{payload:string}>(tenantId,'rawPayload',{filter:{year},amendment,rawId:item.rawId});cache.write('payload',key,response.data.payload,version);if(version===cache.version)setOpened(current=>({...current,[item.rawId]:response.data.payload}));}
     catch(cause){setError(cause instanceof Error?cause.message:'Não foi possível abrir o payload.');}
     finally{setLoading('');}
   }

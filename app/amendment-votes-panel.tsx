@@ -1,13 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '@/lib/firebase';
+import {requestAmendments} from './amendments-client';
 import { Button } from '@/components/ui/button';
 import {formatAmendmentMoneyString} from '@/lib/format-amendment-money';
 type Result={legislative?:{status:string;message:string;url?:string;stage?:string;items?:{code:string;title:string;value:string}[]};status:string;amendment:string;year:number;message:string;votings:{id:string;date:string;description:string;organ:string;url:string;evidenceUrl:string;evidenceQuote:string;reviewedAt:string;votes:{id:number;name:string;party:string;uf:string;vote:string}[]}[]};
 export function AmendmentVotesPanel({tenantId,amendment,year,onClose}:{tenantId:string;amendment:string;year:number;onClose:()=>void}){
  const [result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
- useEffect(()=>{let active=true;setResult(null);setError('');httpsCallable<unknown,Result>(functions,'createPerson',{timeout:540000})({action:'amendments',amendmentsAction:'votes',tenantId,amendment,year}).then(r=>{if(active)setResult(r.data);}).catch(()=>{if(active)setError('Não foi possível verificar as evidências oficiais. Nenhum voto será atribuído.');});return()=>{active=false;};},[tenantId,amendment,year,attempt]);
+ useEffect(()=>{let active=true;setResult(null);setError('');requestAmendments<Result>(tenantId,'votes',{amendment,year}).then(r=>{if(active)setResult(r.data);}).catch(()=>{if(active)setError('Não foi possível verificar as evidências oficiais. Nenhum voto será atribuído.');});return()=>{active=false;};},[tenantId,amendment,year,attempt]);
  return <article className="amendment-votes-panel rounded-2xl border bg-card p-5 space-y-3" aria-live="polite"><div className="flex justify-between"><h2 className="font-bold">Registro legislativo e votações da emenda {amendment} · {year}</h2><Button variant="ghost" onClick={onClose}>Fechar votações</Button></div>
  {!result&&!error&&<p>Conferindo vínculos documentais…</p>}
  {error&&<div role="alert"><p>{error}</p><Button variant="outline" onClick={()=>setAttempt(x=>x+1)}>Tentar novamente</Button></div>}

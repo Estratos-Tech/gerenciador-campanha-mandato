@@ -1,7 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {httpsCallable} from 'firebase/functions';
-import {functions} from '@/lib/firebase';
+import {requestAmendments} from './amendments-client';
 import {Button} from '@/components/ui/button';
 import {AmendmentClientCache,amendmentCacheKey} from './amendment-client-cache';
 import {formatCnpj,formatCnpjInText} from '@/lib/format-cnpj';
@@ -15,7 +14,7 @@ export function AmendmentDocumentView({tenantId,amendment,document,collective=fa
   async function load(){
     setBusy(true);setError('');
     const version=cache?.version;
-    try{const r=await httpsCallable<unknown,Execution>(functions,'createPerson',{timeout:540000})({tenantId,action:'amendments',amendmentsAction:collective?'collectiveExecutionDocument':'executionDocument',filter:{year:Number(amendment.slice(0,4)),...(documentPage?{page:documentPage}:{})},amendment,document});if(!cache||version===cache.version){if(cache&&version!==undefined)cache.write('document',key,r.data,version);setData(r.data);}}
+    try{const r=await requestAmendments<Execution>(tenantId,collective?'collectiveExecutionDocument':'executionDocument',{filter:{year:Number(amendment.slice(0,4)),...(documentPage?{page:documentPage}:{})},amendment,document});if(!cache||version===cache.version){if(cache&&version!==undefined)cache.write('document',key,r.data,version);setData(r.data);}}
     catch(e){setError(e instanceof Error?e.message:'Não foi possível consultar o documento.');}finally{setBusy(false);}
   }
   return <div className="mt-2">
