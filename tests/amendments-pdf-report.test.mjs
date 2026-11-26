@@ -47,3 +47,11 @@ test('vínculo coletivo não vira atribuição pessoal nem limite de retrato ant
   assert.match(html,/sem atribuição pessoal/);
   assert.doesNotMatch(html,/Retrato anterior sem projeção financeira completa/);
 });
+
+test('relatório de múltiplos exercícios registra a posição e a cobertura de cada ano',()=>{
+  const html=buildAmendmentsPdfHtml({...base,years:[2026,2025],positions:[{year:2026,generatedAt:base.generatedAt},{year:2025,generatedAt:null}],missingYears:[2025],sources:[{source:'siop',year:2026,status:'ok',message:'Publicado'}],options});
+  assert.match(html,/Relatório de emendas · 2026, 2025/);
+  assert.match(html,/Exercício 2025 · coleta RP6: Não informada/);
+  assert.match(html,/Exercícios sem retrato:/);
+  assert.match(html,/Exercício 2026 · SIOP/);
+});

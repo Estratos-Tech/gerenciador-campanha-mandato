@@ -64,6 +64,12 @@ const { CollectiveCard, CollectiveResultCard, collectiveBeneficiaryProfile } =
 const { AmendmentsAlertsPage } = await server.ssrLoadModule(
   "/app/amendments-alerts-page.tsx",
 );
+const { TransferProgramsView } = await server.ssrLoadModule(
+  "/app/transfer-programs-view.tsx",
+);
+const { sourcePublication } = await server.ssrLoadModule(
+  "/app/amendment-alert-publication.ts",
+);
 const { readAmendmentsSnapshot, summarizeAmendments } =
   await server.ssrLoadModule("/app/amendments-snapshot.ts");
 const { AmendmentsDashboard } = await server.ssrLoadModule(
@@ -101,14 +107,37 @@ test("páginas de alertas distinguem programas e movimentações sem afirmar lis
   }
 });
 
+test("consulta de programas usa seu próprio estado de carregamento", () => {
+  const html=renderToStaticMarkup(React.createElement(MemoryRouter,null,
+    React.createElement(AmendmentsAlertsPage,{tenantId:"tenant-test",kind:"programs",programView:"programs",embedded:true})));
+  assert.doesNotMatch(html,/Carregando alertas…/);
+  assert.match(html,/Programas disponíveis no período/);
+});
+
+test('publicação da fonte distingue data, horário e ausência de informação', () => {
+  assert.equal(sourcePublication('2026-11-25'), '25/11/2026 (horário não informado)');
+  assert.equal(sourcePublication('2026-11-25T15:30:00Z'), '25/11/2026 às 12:30');
+  assert.equal(sourcePublication('2026-11-25T00:00:00Z', true), '25/11/2026 (horário não informado)');
+  assert.equal(sourcePublication(), 'não informada');
+});
+
+test('alerta de programa exibe publicação do alerta e data da fonte separadas', () => {
+  const program={id:'p1',sourceId:'p1',code:'123',name:'Programa Saúde',year:2026,publicationDate:'2026-11-24',ministryCode:'',ministry:'Saúde',executor:'',budgetAction:'',actionCode:'',instrument:'',eligibilities:[],states:[],qualification:'',callForProjects:false,rps:[],rpEvidence:'',matchedAmendments:[],matches:[],windowKind:'voluntary',windowLabel:'Prazo',startDate:'2026-11-24',endDate:'2026-12-01',status:'open',daysToDeadline:6,sourceUrl:''};
+  const html=renderToStaticMarkup(React.createElement(TransferProgramsView,{tenantId:'tenant-test',uf:'RO',monitor:null,programs:[],notifications:[{id:'n1',title:'Programa publicado',note:'Novo programa',read:false,createdAt:'2026-11-25T15:30:00Z',program}],loading:false,markingRead:false,mode:'alerts',onRead:()=>{},onPeriodChange:()=>{}}));
+  assert.match(html,/Alerta publicado em /);
+  assert.match(html,/Publicação na fonte: 24\/11\/2026 \(horário não informado\)/);
+});
+
 test("submenu de alertas reapresenta a página em cache somente ao mesmo usuário e tenant", () => {
   writeAmendmentsCache('notification-page',['user-a','tenant-a','amendments',''],{
-    items:[{id:'alerta-cache',title:'Alerta em cache',read:false,createdAt:'2026-11-25T00:00:00Z',row:{amendment:'202643600007',source:'parcerias',detail:'Movimentação já consultada',status:'Em análise'}}],
+    items:[{id:'alerta-cache',title:'Alerta em cache',read:false,createdAt:'2026-11-25T00:00:00Z',row:{amendment:'202643600007',source:'parcerias',detail:'Movimentação já consultada',status:'Em análise',sourcePublishedAt:'2026-11-24T15:30:00Z'}}],
     hasMore:false,nextCursor:null,
   });
   const render=(cacheUserId,tenantId)=>renderToStaticMarkup(React.createElement(MemoryRouter,null,React.createElement(AmendmentsAlertsPage,{kind:'amendments',cacheUserId,tenantId})));
   const cached=render('user-a','tenant-a');
   assert.match(cached,/Movimentação já consultada/);
+  assert.match(cached,/Alerta publicado em /);
+  assert.match(cached,/Publicação na fonte: 24\/11\/2026 às 12:30/);
   assert.doesNotMatch(cached,/Carregando alertas/);
   assert.doesNotMatch(render('user-b','tenant-a'),/Movimentação já consultada/);
   assert.doesNotMatch(render('user-a','tenant-b'),/Movimentação já consultada/);
@@ -949,7 +978,7 @@ test("consulta pode apresentar a emenda como dropdown sem alterar o conteúdo do
     React.createElement(AmendmentResultCard, { row: {...row, essential:{...row.essential,budgetUnits:["36001"]}}, collapsible: true }),
   );
   assert.match(html, /<details[^>]*class="amendment-card report-fidelity/);
-  assert.match(html, /<summary class="amendment-card-disclosure-summary"><span><strong>Emenda 202643600007 · Saúde<\/strong><small class="detail-badges amendment-card-summary-badges">/);
+  assert.match(html, /<summary class="amendment-card-disclosure-summary"><span><strong>Emenda 202643600007 · Exercício 2026 · Saúde<\/strong><small class="detail-badges amendment-card-summary-badges">/);
   assert.match(html, /class="detail-badge neutral">Registros publicados<\/span>/);
   assert.match(html, /class="detail-badge attention">Cobertura parcial<\/span>/);
   assert.match(html, /class="amendment-card-disclosure-chevron"/);
@@ -994,7 +1023,10 @@ test("dashboard reserva dados ausentes sem exibir funcionalidades fora do escopo
   assert.match(html, /Indicações que pedem atenção/);
   assert.match(html, /Distribuição das emendas no mapa/);
   assert.match(html, /id="amendments-alerts"[\s\S]*role="tablist" aria-label="Tipo de alerta"/);
-  assert.ok(html.indexOf('id="amendments-alerts"') < html.indexOf('id="consultation-title"'));
+  assert.match(html,/data-alert-source="amendments"/);
+  assert.match(html,/data-alert-source="programs"/);
+  assert.ok(html.indexOf('id="consultation-title"') < html.indexOf('id="amendments-section-programs"'));
+  assert.ok(html.indexOf('id="amendments-section-programs"') < html.indexOf('id="amendments-alerts"'));
   assert.match(html, /id="amendments-query-limits"/);
   assert.match(html, /Limites da consulta/);
   assert.doesNotMatch(html, /Regras permanentes desta leitura/);

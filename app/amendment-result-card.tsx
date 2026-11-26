@@ -1,7 +1,7 @@
 import { metricReason } from "./amendment-financial-summary";
 import { readableAmendmentText } from "./amendment-display-text";
 import { AmendmentReportTable } from "./amendment-report-table";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Unified } from "./amendments-types";
 import type { TransferProgram } from "./transfer-programs-view";
 import {
@@ -17,6 +17,8 @@ import { amendmentLimitId, focusAmendmentLimit, amendmentLimits } from "./amendm
 import { requestAmendments } from "./amendments-client";
 import { cachedAmendmentsRead, peekAmendmentsCache } from "./amendments-dashboard-cache";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+const emptyPrograms: readonly TransferProgram[] = [];
 
 function indicationCrosscheck(row: Unified) {
   const metric=row.financial?.metrics.indications;
@@ -49,7 +51,7 @@ function amendmentArea(row: Unified, ministries: readonly string[]) {
 /** The prototype's card and native disclosure; no dossier or modal in this view. */
 export function AmendmentResultCard({
   row,
-  programs = [],
+  programs = emptyPrograms,
   initiallyExpanded = false,
   collapsible = false,
   tenantId,
@@ -73,11 +75,12 @@ export function AmendmentResultCard({
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [votesOpen, setVotesOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  const [timelineVisited, setTimelineVisited] = useState(false);
   const [descriptionsOpen, setDescriptionsOpen] = useState(false);
   const [programDescriptions, setProgramDescriptions] = useState<Record<string, { status: "loading" | "done" | "error"; description: string }>>({});
   const proposals = useAmendmentProposals(row, expanded, tenantId, proposalCache);
-  const detailedRow = withDetailedProposals(row, proposals.details);
-  const view = prototypeAmendment(detailedRow, programs);
+  const detailedRow = useMemo(() => withDetailedProposals(row, proposals.details), [row, proposals.details]);
+  const view = useMemo(() => prototypeAmendment(detailedRow, programs), [detailedRow, programs]);
   const programName = view.identities.map(program => program.name).filter(Boolean).join(" / ") || "Nome do programa não publicado";
   const deadlineDate = view.linked?.endDate && /^\d{4}-\d{2}-\d{2}$/.test(view.linked.endDate)
     ? `${view.linked.endDate.slice(8, 10)}/${view.linked.endDate.slice(5, 7)}`
@@ -102,9 +105,9 @@ export function AmendmentResultCard({
     }
     return () => { active = false; };
   }, [tenantId, row.amendment, programDescriptionKeys, descriptionsOpen, proposalCache]);
-  const indicationReview = indicationCrosscheck(row);
+  const indicationReview = useMemo(() => indicationCrosscheck(row), [row]);
   const amendmentsQueryLimitsHref = `#${amendmentLimitId(row.amendment)}`;
-  const cardLimits = amendmentLimits(row);
+  const cardLimits = useMemo(() => amendmentLimits(row), [row]);
   const cardClass = {
     critical: "k-alerta",
     action: "k-acao",
@@ -142,7 +145,7 @@ export function AmendmentResultCard({
     >
       {collapsible && <summary className="amendment-card-disclosure-summary">
         <span>
-          <strong>Emenda {row.amendment}{area ? ` · ${area}` : ""}</strong>
+          <strong>Emenda {row.amendment} · Exercício {row.essential.year}{area ? ` · ${area}` : ""}</strong>
           <small className="detail-badges amendment-card-summary-badges">
             {dropdownBadges.map(badge => <span className={`detail-badge ${badge.tone}`} key={`${badge.tone}:${badge.label}`}>{badge.label}</span>)}
             <span className={`detail-badge ${coverageTone}`}>{view.coverage}</span>
@@ -174,7 +177,7 @@ export function AmendmentResultCard({
                   Programa <code>{view.identities.map((p) => p.code).join(" / ")}</code> ·{" "}
                 </>
               )}
-              Emenda <code>{row.amendment}</code>
+              Emenda <code>{row.amendment}</code> · Exercício {row.essential.year}
             </p>
             <p className="amendment-meta">
               {view.units.length ? `Unidade: ${view.units.join(" / ")}` : "Órgão não informado"} ·{" "}
@@ -300,7 +303,7 @@ export function AmendmentResultCard({
       <div className="amendment-footer">
         <div className="amendment-context-actions" role="group" aria-label={`Ações da emenda ${row.amendment}`}>
           <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Ver descrições</button>
-          <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setTimelineOpen(true)}>Linha do tempo</button>
+          <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => { setTimelineVisited(true); setTimelineOpen(true); }}>Linha do tempo</button>
           {tenantId && <button type="button" className="amendment-legislative-trigger" aria-expanded={votesOpen} onClick={() => setVotesOpen(!votesOpen)}>Votações</button>}
         </div>
         {tenantId && votesOpen && <section className="amendment-legislative-consultation" aria-label={`Vínculo legislativo da emenda ${row.amendment}`}>
@@ -323,7 +326,7 @@ export function AmendmentResultCard({
           </div>
         </DialogContent>
       </Dialog>
-      <AmendmentTimelineModal row={detailedRow} open={timelineOpen} onOpenChange={setTimelineOpen} />
+      {timelineVisited && <AmendmentTimelineModal row={detailedRow} open={timelineOpen} onOpenChange={setTimelineOpen} />}
     </details>
   );
 }
