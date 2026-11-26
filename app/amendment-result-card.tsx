@@ -188,7 +188,6 @@ export function AmendmentResultCard({
           <aside className="amendment-program-description" aria-label="Descrição do programa">
             <span>Programa</span>
             <strong title={programName}>{programName}</strong>
-            <button type="button" className="program-description-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Ler descrições</button>
           </aside>
           <div className="amendment-values" aria-label="Valores da emenda">
             {view.metrics.map((metric) => (
@@ -302,7 +301,7 @@ export function AmendmentResultCard({
       </details>
       <div className="amendment-footer">
         <div className="amendment-context-actions" role="group" aria-label={`Ações da emenda ${row.amendment}`}>
-          <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Ver descrições</button>
+          <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Info sobre programa e objetos</button>
           <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => { setTimelineVisited(true); setTimelineOpen(true); }}>Linha do tempo</button>
           {tenantId && <button type="button" className="amendment-legislative-trigger" aria-expanded={votesOpen} onClick={() => setVotesOpen(!votesOpen)}>Votações</button>}
         </div>
