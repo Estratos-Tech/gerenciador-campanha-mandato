@@ -6,7 +6,7 @@ import {publicImpediments,PUBLIC_IMPEDIMENT_VERSION} from './amendments-public-i
 import {markAllNotificationsRead,notificationPage,unreadNotificationCounts,type NotificationScope} from './amendment-notifications';
 import {collectPublicPortal,PUBLIC_PORTAL_VERSION} from './amendments-public-portal';
 import {publicPlanHistory,PUBLIC_TRANSFER_VERSION} from './amendments-public-transfers';
-import {PUBLIC_SOURCE_POLICY_VERSION,sourceFailureRetry,publicRow,hasSiopAccess,publicSourcesComplete,sourceIsPartial,publicMonitorDelta,publicEventId} from './amendment-public-policy';
+import {PUBLIC_SOURCE_POLICY_VERSION,sourceFailureRetry,sourceRefreshDeferred,publicRow,hasSiopAccess,publicSourcesComplete,sourceIsPartial,publicMonitorDelta,publicEventId} from './amendment-public-policy';
 import {transferPages,json as publicJson} from './amendments-core';
 import { configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
 import {amendmentProgramPage,validateAmendmentProgramKey,type AmendmentProgramIdentity} from './amendment-program';
@@ -402,7 +402,7 @@ async function programAlertsState(tenant:string,start:string,end:string){
   let programsUf='';try{programsUf=await programUf(tenant);}catch{}
   return {programsUf,programs,programNotifications};
 }
-export async function syncAmendments(tenant:string,requestedYear?:number,options:{forceFnsRefresh?:boolean}={}) {
+export async function syncAmendments(tenant:string,requestedYear?:number,options:{forceFnsRefresh?:boolean;forceSourceRefresh?:boolean}={}) {
  return runObservedOperation({tenantId:tenant,module:'amendments',action:'sync',trigger:'scheduler'},async()=>{
   const r=root(tenant), run=randomUUID();
   const raw=await db.runTransaction(async tx=>{
@@ -444,9 +444,9 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
           await ref.set({scope,source,year:config.year,status:'not_configured',message:'Complemento autenticado não ativado. A coleta pública permanece disponível.',checkedAt:Timestamp.now(),rows:[],connectorVersion});
           continue;
         }
-        if(prior?.scope===scope&&prior?.retryAfterAt?.toMillis?.()>Date.now())continue;
         const cooldown=source==='impedimentos-publicos'?24*60*60_000:prior?.status==='error'?5*60_000:config.year===latest?AMENDMENT_SOURCE_TTL_MS:24*60*60_000;
-        if(prior?.scope===scope&&prior?.connectorVersion===connectorVersion&&prior?.sourceConfigVersion===String(raw.version||'')&&prior?.checkedAt?.toMillis?.()>Date.now()-(config.year===requestedYear?60000:cooldown))continue;
+        const effectiveCooldown=config.year===requestedYear?60000:cooldown;
+        if(sourceRefreshDeferred({scopeMatches:prior?.scope===scope,connectorMatches:prior?.connectorVersion===connectorVersion,configMatches:prior?.sourceConfigVersion===String(raw.version||''),retryAfterAt:prior?.retryAfterAt?.toMillis?.()??null,checkedAt:prior?.checkedAt?.toMillis?.()??null,message:String(prior?.message||'')},Date.now(),effectiveCooldown,options.forceSourceRefresh===true))continue;
         const captured=await captureSourcePayloads(async()=>{
           if(source==='transparencia'){
             const result=await collectPublicPortal(config,prior?.scope===scope?prior:undefined);
@@ -895,7 +895,7 @@ export async function handleAmendments(req:CallableRequest) {
   } else if(action==='sync') {
     const requestedYear=req.data.year===undefined?undefined:Number(req.data.year);
     if(requestedYear!==undefined){if(!Number.isInteger(requestedYear))throw new HttpsError('invalid-argument','Ano inválido.');await scopedAuthor(tenant,requestedYear);}
-    try{await syncAmendments(tenant,requestedYear,{forceFnsRefresh:true});}
+    try{await syncAmendments(tenant,requestedYear,{forceFnsRefresh:true,forceSourceRefresh:true});}
     catch(error){if(!(error instanceof HttpsError&&error.code==='aborted'&&/Já existe uma consulta em andamento/.test(error.message)))throw error;}
   }
   else if(action==='readAll') {
