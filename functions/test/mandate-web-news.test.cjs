@@ -140,6 +140,7 @@ function renderModule(relativePath, states = {}, runtime, globals = {}) {
   const jsx = (type, props) => ({ type, props });
   vm.runInNewContext(code, { exports, URL, ...globals, require: id => {
     if (id === 'lucide-react') return require('lucide-react');
+    if (id === './mandate-alerts') return { MandateAlerts: () => null };
     if (runtime && id === 'react') return runtime;
     if (runtime && id === 'react/jsx-runtime') return require('react/jsx-runtime');
     if (id === 'react') return { useState: value => [states[value] ?? value, () => {}], useRef: value => ({ current: value }), useEffect: () => {} };
@@ -253,7 +254,8 @@ test('UI mantém picker no topo e branco somente no modo selecionado em ambas as
         assert.ok(classes.includes(token));
     }
     if (mode === 'official') {
-      const [, header, panel] = tree.props.children;
+      const header = find(tree, n => n.type === 'header');
+      const panel = find(tree, n => n.type === 'article' && n.props.className === 'rounded-2xl border bg-card p-6 space-y-4');
       assert.equal(header.type, 'header');
       assert.equal(find(header, n => n.type === 'h1').props.children, 'Comunicação');
       assert.equal(panel.props.className, 'rounded-2xl border bg-card p-6 space-y-4');

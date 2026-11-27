@@ -23,12 +23,13 @@ import {onDocumentCreated} from 'firebase-functions/v2/firestore';
 import {onSchedule} from 'firebase-functions/v2/scheduler';
 import {defineSecret} from 'firebase-functions/params';
 import {authorized,Contact,hash,phoneAliases,modules,Module,parseContact,paymentAlert,projectRecord,selectedModule,verifySignature,linkedModules,agendaWriteAllowed} from './whatsapp-assistant-core';
+import { monitorIdentity } from './mandate-alert-model';
 if(!getApps().length)initializeApp();
 const db=getFirestore(),master=defineSecret('BB_BANK_CONFIG_KEY');
 const opts={region:'southamerica-east1',serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',secrets: integrationSecretBindings([master]),timeoutSeconds:240,memory:'512MiB' as const};
 const integration=db.collection('whatsappAssistantPrivate').doc('integration');
 const contacts=db.collection('whatsappAssistantContacts'),jobs=db.collection('whatsappAssistantJobs');
-const credentialKeys=['accountId','aiToken','phoneNumberId','metaToken','appSecret','verifyToken','alertTemplate','businessPhone'] as const;
+const credentialKeys=['accountId','aiToken','phoneNumberId','metaToken','appSecret','verifyToken','alertTemplate','mandateAlertTemplate','businessPhone'] as const;
 type Config=Partial<Record<typeof credentialKeys[number],string>>&{enabled?:boolean;version?:string};
 function encrypt(){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',Buffer.from(configurationEncryptionKey(master),'base64'),iv);c.setAAD(Buffer.from('whatsapp-assistant-v1'));return {iv:iv.toString('base64'),cipher:c};}
 function seal(v:Config){const e=encrypt();const ciphertext=Buffer.concat([e.cipher.update(JSON.stringify(v)),e.cipher.final()]).toString('base64');return {iv:e.iv,ciphertext,tag:e.cipher.getAuthTag().toString('base64')};}
@@ -58,17 +59,21 @@ export async function handleWhatsAppAssistant(req:CallableRequest){
   if(!linked)throw new HttpsError('failed-precondition','Selecione um login ativo pertencente a este cliente.');
   c={...c,modules:linked.modules};
   if(c.paymentAlerts&&!c.modules.includes('emendas'))throw new HttpsError('permission-denied','Este login não possui acesso a Emendas.');
+  if((c.communicationAlerts||c.newsAlerts)&&!c.modules.includes('comunicacao'))throw new HttpsError('permission-denied','Este login não possui acesso a Comunicação.');
   const ref=contacts.doc(hash(c.phone));
   await db.runTransaction(async tx=>{const variants=await Promise.all(phoneAliases(c.phone).map(p=>tx.get(contacts.doc(hash(p)))));const old=variants.find(d=>d.id===ref.id)?.data();if(variants.some(d=>d.exists&&d.id!==ref.id))throw new HttpsError('already-exists','Este WhatsApp já possui um cadastro. Use o cadastro existente.');if(old&&old.tenantId!==tenantId)throw new HttpsError('already-exists','Telefone indisponível para este cadastro.');
    if((old?.version||'')!==(req.data.version||''))throw new HttpsError('aborted','O cadastro mudou. Atualize a página.');
-   tx.set(ref,{...c,version:randomUUID(),enabledAt:old?.enabled&&c.enabled?old.enabledAt:Date.now(),updatedAt:Timestamp.now(),updatedBy:uid});
+   tx.set(ref,{...c,version:randomUUID(),enabledAt:old?.enabled&&c.enabled?old.enabledAt:Date.now(),
+    communicationAlertsAt:c.communicationAlerts?(old?.communicationAlerts?old.communicationAlertsAt||Date.now():Date.now()):null,
+    newsAlertsAt:c.newsAlerts?(old?.newsAlerts?old.newsAlertsAt||Date.now():Date.now()):null,
+    updatedAt:Timestamp.now(),updatedBy:uid});
    tx.create(db.collection('auditLogs').doc(),{tenantId,actorId:uid,action:'assistant.contact.updated',contactId:ref.id,createdAt:Timestamp.now()});});
  }else if(action==='saveIntegration'){
   if(!platform)throw new HttpsError('permission-denied','Somente administrador da plataforma.');
   await db.runTransaction(async tx=>{const old=(await tx.get(integration)).data();if((old?.version||'')!==(req.data.version||''))throw new HttpsError('aborted','Integração alterada. Atualize.');const c=unseal(old?.encrypted),v=req.data.values||{};
    for(const key of credentialKeys){if(v[key]){if(typeof v[key]!=='string'||v[key].length>5000)throw new HttpsError('invalid-argument','Credencial inválida.');c[key]=v[key].trim();}}
-   if(c.accountId&&!/^[a-f0-9]{32}$/.test(c.accountId)||c.phoneNumberId&&!/^\d+$/.test(c.phoneNumberId)||c.alertTemplate&&!/^[a-z0-9_]+$/.test(c.alertTemplate))throw new HttpsError('invalid-argument','Confira conta, número e template.');
-   if(v.enabled===true&&credentialKeys.filter(k=>k!=='alertTemplate').some(k=>!c[k]))throw new HttpsError('failed-precondition','Preencha as credenciais antes de ativar.');
+   if(c.accountId&&!/^[a-f0-9]{32}$/.test(c.accountId)||c.phoneNumberId&&!/^\d+$/.test(c.phoneNumberId)||c.alertTemplate&&!/^[a-z0-9_]+$/.test(c.alertTemplate)||c.mandateAlertTemplate&&!/^[a-z0-9_]+$/.test(c.mandateAlertTemplate))throw new HttpsError('invalid-argument','Confira conta, número e template.');
+   if(v.enabled===true&&credentialKeys.filter(k=>!['alertTemplate','mandateAlertTemplate'].includes(k)).some(k=>!c[k]))throw new HttpsError('failed-precondition','Preencha as credenciais antes de ativar.');
    if(v.enabled===true){
     if(!/^\d{10,15}$/.test(c.businessPhone||'')||/^1555/.test(c.businessPhone!))throw new HttpsError('failed-precondition','Informe o número real do assistente, com país e DDD. Números fictícios de teste não são permitidos.');
     const lookup=await fetch(`https://graph.facebook.com/v23.0/${c.phoneNumberId}?fields=display_phone_number,code_verification_status`,{headers:{Authorization:`Bearer ${c.metaToken}`},signal:AbortSignal.timeout(15000)});
@@ -83,7 +88,7 @@ export async function handleWhatsAppAssistant(req:CallableRequest){
  const systemMode=(await db.collection('tenants').doc(tenantId).get()).data()?.systemMode;
  const profiles=users.docs.filter(d=>d.data().active===true).map(d=>({id:d.id,name:String(d.data().name||''),email:String(d.data().email||''),role:String(d.data().role||''),modules:linkedModules({tenantId,userId:d.id} as Contact,d.data(),systemMode)}));
  const resolvedContacts=await Promise.all(cs.docs.map(async d=>{const stored=d.data() as Contact,linked=await linkedContact(stored);return {...stored,modules:linked?.modules||[],bindingValid:!!linked,linkedLogin:profiles.find(p=>p.id===stored.userId)?.email||''};}));
- return {contacts:resolvedContacts,profiles,modules,enabled:r?.enabled===true&&/^\d{10,15}$/.test(c.businessPhone||'')&&!/^1555/.test(c.businessPhone||''),platform,integration:platform?{version:r?.version||'',accountId:c.accountId||'',phoneNumberId:c.phoneNumberId||'',businessPhone:c.businessPhone||'',alertTemplate:c.alertTemplate||'',stored:Object.fromEntries(credentialKeys.map(k=>[k,!!c[k]]))}:null,deliveries:log.docs.map(d=>({id:d.id,kind:d.data().kind,status:d.data().status,createdAt:d.data().createdAt?.toDate().toISOString(),module:d.data().module||'',error:d.data().error||''})).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,30)};
+ return {contacts:resolvedContacts,profiles,modules,enabled:r?.enabled===true&&/^\d{10,15}$/.test(c.businessPhone||'')&&!/^1555/.test(c.businessPhone||''),platform,integration:platform?{version:r?.version||'',accountId:c.accountId||'',phoneNumberId:c.phoneNumberId||'',businessPhone:c.businessPhone||'',alertTemplate:c.alertTemplate||'',mandateAlertTemplate:c.mandateAlertTemplate||'',stored:Object.fromEntries(credentialKeys.map(k=>[k,!!c[k]]))}:null,deliveries:log.docs.map(d=>({id:d.id,kind:d.data().kind,status:d.data().status,createdAt:d.data().createdAt?.toDate().toISOString(),module:d.data().module||'',error:d.data().error||''})).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,30)};
 }
 const definitions:Record<string,{collection:string;fields:string[]}>= {
  financeiro:{collection:'campaignExpenses',fields:['description','supplier','category','totalValue','phase1Value','phase2Value','phase1Paid','phase2Paid','isBudgetEnvelope','status','dueDate','paymentDate','createdAt']},
@@ -232,6 +237,11 @@ export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whats
    requiredModule='emendas';
    if(!cfg.alertTemplate||!c.paymentAlerts||!c.modules.includes('emendas')){await ref.update({status:'cancelled'});return;}
    payload={type:'template',template:{name:cfg.alertTemplate,language:{code:'pt_BR'},components:[{type:'body',parameters:[job.clientName,job.amendment,job.source,job.sourceStatus,job.date].map(text=>({type:'text',text:String(text||'Não informado').slice(0,200)}))}]}};
+  }else if(job.kind==='mandate-alert'){
+   requiredModule='comunicacao';
+   const enabledAt=Number(job.category==='news'?c.newsAlertsAt:c.communicationAlertsAt);
+   if(!cfg.mandateAlertTemplate||!(job.category==='news'?c.newsAlerts:c.communicationAlerts)||!c.modules.includes('comunicacao')||!Number.isFinite(enabledAt)||enabledAt<=0||enabledAt>Number(job.eventObservedAt||0)){await ref.update({status:'cancelled'});return;}
+   payload={type:'template',template:{name:cfg.mandateAlertTemplate,language:{code:'pt_BR'},components:[{type:'body',parameters:[job.clientName,job.category==='news'?'Notícia pelo nome':'Comunicação oficial',job.title,job.source+' · '+job.date,job.url].map(text=>({type:'text',text:String(text||'Não informado').slice(0,200)}))}]}};
   }else{
    let question=job.text;
    let audioFailure=false;
@@ -360,12 +370,38 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
    }
   }
   c=await validContact(job);const latest=await config();if(!c||!latest.enabled||latest.version!==cfg.version||requiredModule&&!authorized(c,job.tenantId,requiredModule)){await ref.update({status:'cancelled'});return;}
+  if(job.kind==='mandate-alert'){
+   const tenant=(await db.collection('tenants').doc(job.tenantId).get()).data();
+   let current='';try{current=monitorIdentity(tenant?.parliamentarian).key;}catch{/* cancelled below */}
+   if(current!==job.identityKey){await ref.update({status:'cancelled'});return;}
+  }
   await ref.update({status:'sending'});
   const r=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:c.phone,...payload}),signal:AbortSignal.timeout(20000)});
   if(!r.ok)throw Error(`WhatsApp HTTP ${r.status}`);const result=await r.json() as any;if(!result.messages?.[0]?.id)throw Error('WhatsApp sem identificador.');
   await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();tx.update(ref,{status:['sent','delivered','read','failed'].includes(old?.status)?old!.status:'accepted',messageId:result.messages[0].id,processedAt:Timestamp.now(),text:'',audioId:'',audioSha256:''});});
  }catch(e){const current=(await ref.get()).data();await ref.update({status:current?.status==='sending'?'delivery_unknown':'failed',error:(e instanceof Error?e.message:'Falha na integração').slice(0,150),text:'',audioId:'',audioSha256:''});}
 });
+export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,alert:any){
+ const cs=await contacts.where('tenantId','==',tenantId).get();
+ const selected=cs.docs.filter(doc=>{const c=doc.data() as Contact;return alert.category==='news'?c.newsAlerts===true:c.communicationAlerts===true;});
+ const observedAt=alert.observedAt?.toMillis?.()||0;
+ const eligible=(await Promise.all(selected.map(async doc=>({doc,contact:await linkedContact(doc.data() as Contact)}))))
+  .filter(({doc,contact})=>!!contact&&authorized(contact,tenantId,'comunicacao')&&
+   Number(doc.data()[alert.category==='news'?'newsAlertsAt':'communicationAlertsAt']||Infinity)<=observedAt);
+ if(!eligible.length)return 0;
+ const cfg=await config();
+ if(!cfg.enabled||!cfg.mandateAlertTemplate)throw Error('Template WhatsApp de Comunicação não configurado.');
+ const tenant=(await db.collection('tenants').doc(tenantId).get()).data();
+ let queued=0;
+ const alertSource={camara:'Câmara',senado:'Senado',stf:'STF',news:'Google News RSS'}[String(alert.source) as 'camara'|'senado'|'stf'|'news']||'Fonte oficial';
+ for(const {doc,contact:c} of eligible){
+  if(!c)continue;
+  const ref=jobs.doc(hash(`${tenantId}:${eventId}:${doc.id}:mandate-alert`));
+  try{const sourceUrl=String(alert.url||'');await ref.create({tenantId,identityKey:alert.identityKey,contactId:doc.id,contactVersion:c.version,kind:'mandate-alert',status:'queued',createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:String(tenant?.clientName||tenant?.name||'Cliente'),category:alert.category,title:String(alert.title||'').slice(0,200),source:alertSource,date:String(alert.publishedAt||'').slice(0,10),url:sourceUrl.length<=200?sourceUrl:'Abra o alerta na seção Comunicação do painel'});queued++;}
+  catch(error:any){if(error.code!==6&&error.code!=='already-exists')throw error;}
+ }
+ return queued;
+}
 export const queueAssistantPaymentAlerts=onSchedule({...opts,schedule:'every 10 minutes'},async()=>{
  const cfg=await config();if(!cfg.enabled||!cfg.alertTemplate)return;
  const all=await contacts.where('paymentAlerts','==',true).get();
