@@ -31,3 +31,12 @@ test('history from another deputy or incomplete pagination still fails closed',a
   await assert.rejects(scope.clientMandates({source:'camara',id:'991002',name:'Cliente'}),/divergente|incompleto/);
  }}finally{global.fetch=old;}
 });
+test('materialized context is a bounded fallback for a previously confirmed deputy',()=>{
+ const identity={source:'camara',id:'991001',name:'Nome oficial',budgetAuthorCode:'4360'};
+ const scopes=[{year:2026,authorCode:'4360'},{year:2025,authorCode:'4360'},{year:2024,authorCode:'9999'},{year:2030,authorCode:'4360'}];
+ const byAuthor=scope.materializedMandateContext(identity,scopes,false,'4360',2026);
+ assert.deepEqual(byAuthor.years,[2026,2025]);
+ const byIdentity=scope.materializedMandateContext(identity,[{year:2026,authorCode:'9999'}],true,'',2026);
+ assert.deepEqual(byIdentity.years,[2026]);
+ assert.throws(()=>scope.materializedMandateContext({...identity,id:'invalid'},scopes,true,'4360',2026),/indisponível/);
+});

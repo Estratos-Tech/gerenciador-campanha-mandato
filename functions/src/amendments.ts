@@ -17,7 +17,7 @@ import { authorCatalog, unifiedDetails, mergeAmendments, Unified } from './amend
 import {paidAmendments,paymentDates} from './amendment-payments';
 import {amendmentScopeHash,cacheFreshness,AMENDMENT_CACHE_SCHEMA_VERSION,AMENDMENT_SOURCE_TTL_MS} from './amendment-cache';
 import {beneficiaryFinancialSummary,companyProfileForTenant,matchingBeneficiaryAmendments,normalizeCnpj,cachedBeneficiaryFinancial,cachedBeneficiaryScopeRows} from './amendment-company-profile';
-import { clientMandates, clientAuthor, assertClientAmendment, Identity } from './amendment-scope';
+import { clientMandates, clientAuthor, assertClientAmendment, materializedMandateContext, Identity } from './amendment-scope';
 import { legislativeEvidence } from './amendment-legislative';
 import { amendmentVotes } from './amendment-votes';
 import {housePosition,unavailableHousePosition} from './amendments-house-position';
@@ -278,6 +278,20 @@ async function monitorConfig(tenant:string,raw:any):Promise<MonitorConfig>{
   const owner=await identity(tenant);
   return {name:owner.name,year:new Date().getFullYear(),authorCode:owner.budgetAuthorCode||'',enabled:true,monitorAllYears:true};
 }
+async function mandateContext(tenant:string){
+  const owner=await identity(tenant);
+  try{return await clientMandates(owner);}
+  catch(error){
+    const message=error instanceof Error?error.message:'';
+    if(!/Consulta da Câmara indisponível \(HTTP 5\d\d\)|catálogo oficial.*temporariamente indisponível/i.test(message))throw error;
+    const raw=(await root(tenant).get()).data();
+    let authorCode=String(owner.budgetAuthorCode||'');
+    try{authorCode=String((await monitorConfig(tenant,raw)).authorCode||authorCode);}catch{}
+    const fingerprint=digest([owner.source,owner.id,owner.name,owner.budgetAuthorCode||'']);
+    try{return materializedMandateContext(owner,raw?.activeScopes,raw?.identityFingerprint===fingerprint,authorCode);}
+    catch{throw error;}
+  }
+}
 function notificationScopes(raw:any,owner:Identity,config:MonitorConfig|null|undefined):NotificationScope {
   const identityFingerprint=digest([owner.source,owner.id,owner.name,owner.budgetAuthorCode||'']);
   const belongs=config&&(owner.budgetAuthorCode?config.authorCode===owner.budgetAuthorCode:normalize(config.name)===normalize(owner.name));
@@ -398,7 +412,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
   });
   try {
     const saved=await monitorConfig(tenant,raw);
-    const years=saved.monitorAllYears?(await clientMandates(await identity(tenant))).years:[saved.year];
+    const years=saved.monitorAllYears?(await mandateContext(tenant)).years:[saved.year];
     const freshness=await r.collection('sources').select('year','source','checkedAt','connectorVersion','attemptedConnectorVersion').get();
     const checked=new Map<number,number>();
     for(const item of freshness.docs){const data=item.data();if(data.source==='transparencia'&&(data.connectorVersion===PUBLIC_PORTAL_VERSION||data.attemptedConnectorVersion===PUBLIC_PORTAL_VERSION))checked.set(data.year,data.checkedAt?.toMillis?.()||0);}
@@ -642,9 +656,9 @@ export async function handleAmendments(req:CallableRequest) {
   const tenant=await authorize(req), action=req.data?.action;
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
   return runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId},async()=>{
-  if(action==='context'){try{return await clientMandates(await identity(tenant));}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
+  if(action==='context'){try{return await mandateContext(tenant);}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
   if(action==='trackedList'){
-    const owner=await identity(tenant),mandates=await clientMandates(owner);
+    const owner=await identity(tenant),mandates=await mandateContext(tenant);
     const resolved=await Promise.allSettled(mandates.years.map(async year=>[year,(await scopedAuthor(tenant,year)).authorCode] as const));
     const available=resolved.flatMap(result=>result.status==='fulfilled'?[result.value]:[]);
     const unavailableYears=mandates.years.filter((_,index)=>resolved[index].status==='rejected');
@@ -853,7 +867,7 @@ export async function handleAmendments(req:CallableRequest) {
       });
       return state(tenant);
     }
-    const mandates=await clientMandates(await identity(tenant));
+    const mandates=await mandateContext(tenant);
     let selected:Awaited<ReturnType<typeof scopedAuthor>>|null=null,lastError:unknown;
     for(const candidate of mandates.years){try{selected=await scopedAuthor(tenant,candidate);break;}catch(error){lastError=error;}}
     if(!selected)throw new HttpsError('failed-precondition',lastError instanceof Error?lastError.message:'Nenhum exercício disponível foi encontrado nos mandatos deste parlamentar.');
