@@ -19,6 +19,14 @@ export function publicMonitorDelta(previous:readonly AmendmentRow[]|null,current
   const changed=previous===null?[]:rows.filter(r=>!old.has(r.id)||fingerprint(old.get(r.id)!)!==fingerprint(r));
   return {rows,changed};
 }
+
+export function sourceRefreshDeferred(input:{scopeMatches:boolean;connectorMatches:boolean;configMatches:boolean;retryAfterAt:number|null;checkedAt:number|null;message:string},now:number,cooldownMs:number,force:boolean){
+  if(!input.scopeMatches)return false;
+  const rateLimited=/HTTP 429/i.test(input.message);
+  if(input.retryAfterAt!==null&&input.retryAfterAt>now&&(!force||rateLimited))return true;
+  if(force)return false;
+  return input.connectorMatches&&input.configMatches&&input.checkedAt!==null&&input.checkedAt>now-cooldownMs;
+}
 /** Repeated delivery is idempotent; a real A→B→A transition can produce a new alert. */
 export function publicEventId(scope:string,source:string,row:AmendmentRow,previous?:AmendmentRow,revision=0){
   return createHash('sha256').update(JSON.stringify([scope,source,row.id,previous?fingerprint(previous):null,fingerprint(row),revision])).digest('hex');
