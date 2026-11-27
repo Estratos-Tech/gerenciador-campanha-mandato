@@ -57,6 +57,7 @@ next-env.d.ts
 /.firebase/
 /.openai/
 /.codex-cache/
+/.codex-tmp/
 /functions/node_modules
 *.tsbuildinfo
 

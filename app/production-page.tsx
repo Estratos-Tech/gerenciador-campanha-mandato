@@ -4499,7 +4499,7 @@ export default function ProductionPage() {
         </div>
       </aside>
       <main className={`min-h-screen ${mandate ? 'lg:pl-[72px]' : 'lg:pl-[272px]'}`}>
-        <header className="sticky top-0 z-20 flex h-[72px] items-center border-b bg-background/88 px-4 backdrop-blur-xl sm:px-7">
+        <header className={`sticky top-0 z-20 flex h-[72px] items-center border-b px-4 backdrop-blur-xl sm:px-7 ${active === 'Emendas' ? 'amendments-shell-header' : 'bg-background/88'}`}>
           <Button
             className="lg:hidden"
             size="icon"
