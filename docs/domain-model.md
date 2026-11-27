@@ -82,6 +82,8 @@ Não existe TTL de exclusão nem limpeza agendada nesta etapa. Expiração de fr
 
 ## Comunicação e mobilização especializada
 
+`mandateAlertTenants/{tenantId}` contém `sources/{camara|senado|stf|news}` com identidade, baseline, cobertura e último sucesso; `events/{eventHash}` com fonte, data de publicação, URL, evidência e estado de leitura; e `preferences/{uid}` com opções explícitas de e-mail. `mandateAlertJobs` guarda a posição de leitura e o lease de cada tenant/fonte/dia. `mandateAlertOutbox` e `mandateAlertEmailJobs` usam IDs determinísticos para deduplicar entregas. Todas são coleções privadas do backend, bloqueadas nas regras; o navegador acessa apenas a callable autorizada. O cache `mandateWebNewsCache` continua separado da lista de eventos.
+
 Coleções como `assistant_notifications`, `communication_campaigns`, `whatsappAssistantJobs`, `music_event_candidates`, `music_venues`, `music_monitor_runs`, `sunday_mass_schedules` e `weekday_mass_schedules` armazenam filas, resultados e configurações. Configurações privadas do assistente e de integrações não devem ter leitura direta pelo navegador.
 
 ## Estratégia e analytics

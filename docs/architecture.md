@@ -57,6 +57,8 @@ O frontend chama Cloud Functions para criar usuários, importar dados, executar 
 
 ### Processamento assíncrono
 
+O monitor diário de Comunicação e Notícias segue o mesmo backend Firebase: agendamento → jobs por tenant/fonte com checkpoint → eventos internos privados → outbox → entregas WhatsApp e e-mail opt-in. A primeira leitura é linha de base; falhas parciais permanecem visíveis. O contrato e os limites estão no [Módulo Comunicação](modules/communications.md#monitor-diário-de-comunicação-e-notícias).
+
 Monitores de emendas, alertas, Instagram e mobilização executam por agenda ou fila. Webhooks de WhatsApp e Banco do Brasil entram por endpoints HTTP e precisam validar assinatura, segredo ou vínculo antes de alterar estado.
 
 O monitor de emendas alimenta uma visão de leitura por tenant, exercício e código oficial do autor em `amendmentMonitors/{tenantId}/scopes/{scopeHash}`. A busca usa essa visão e expõe frescor e cobertura; coletas externas ocorrem no monitor ou em atualização solicitada. Veja o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).

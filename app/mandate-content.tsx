@@ -7,6 +7,7 @@ import {
 import { StatePicker } from "./mandate-geography";
 import { MandatePortrait } from "./mandate-portrait";
 import { MandateWebNews } from "./mandate-web-news";
+import { MandateAlerts } from "./mandate-alerts";
 import { BRAZIL_STATES, TSE_OFFICES, candidatePhotoUrl } from "@/lib/tse-results";
 const input = "rounded-xl border bg-white px-4 py-3 text-black";
 const button = "rounded-full border px-5 py-3 font-bold disabled:opacity-50";
@@ -150,11 +151,13 @@ export function MandateCommunication({
   const readCount = Math.max(0, (result?.scanned || 0) - failedDocuments);
   if (mode === 'web') return <section className="space-y-6">
     {modePicker}
+    <MandateAlerts tenantId={tenantId} />
     <MandateWebNews name={name} tenantId={tenantId} publicQuery={publicQuery} />
   </section>;
   return (
     <section className="space-y-6">
       {modePicker}
+      <MandateAlerts tenantId={tenantId} />
       <header>
         <p className="eyebrow">Voz do mandato</p>
         <h1 className="mt-2">Comunicação</h1>

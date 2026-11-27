@@ -1,7 +1,7 @@
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 export const modules = ['financeiro','pagamentos','emendas','agenda','apoiadores','lideres','grupos','estrategias','instagram','reembolsos','resultados','mapa','rede','pesquisa','configuracoes','propostas','comunicacao'] as const;
 export type Module = typeof modules[number];
-export type Contact = {tenantId:string;userId?:string;name:string;phone:string;enabled:boolean;modules:Module[];paymentAlerts:boolean;consent:boolean;version:string;enabledAt:number};
+export type Contact = {tenantId:string;userId?:string;name:string;phone:string;enabled:boolean;modules:Module[];paymentAlerts:boolean;communicationAlerts?:boolean;newsAlerts?:boolean;communicationAlertsAt?:number|null;newsAlertsAt?:number|null;consent:boolean;version:string;enabledAt:number};
 // A telephone is an authentication route for an existing login, never a second
 // authority for permissions. Legacy contacts must be explicitly linked again.
 export function linkedModules(contact:Contact, profile:any, systemMode?:string):Module[] {
@@ -38,7 +38,8 @@ export function parseContact(v:any,tenantId:string):Omit<Contact,'version'|'enab
  if(v.enabled===true&&v.consent!==true)throw Error('Confirme a autorização do assessor para usar o assistente.');
  const allowed=[...new Set(v.modules)] as Module[];
  if(v.paymentAlerts===true&&!allowed.includes('emendas'))throw Error('Alertas exigem acesso a Emendas.');
- return {tenantId,userId,name,phone,modules:allowed,enabled:v.enabled===true,consent:v.consent===true,paymentAlerts:v.paymentAlerts===true};
+ if((v.communicationAlerts===true||v.newsAlerts===true)&&!allowed.includes('comunicacao'))throw Error('Alertas exigem acesso à Comunicação.');
+ return {tenantId,userId,name,phone,modules:allowed,enabled:v.enabled===true,consent:v.consent===true,paymentAlerts:v.paymentAlerts===true,communicationAlerts:v.communicationAlerts===true,newsAlerts:v.newsAlerts===true};
 }
 export function authorized(c:Contact|undefined,tenantId:string,module?:string) {
  return !!c&&c.tenantId===tenantId&&c.enabled===true&&c.consent===true&&(!module||c.modules.includes(module as Module));

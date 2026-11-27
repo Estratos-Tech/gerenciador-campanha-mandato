@@ -1,6 +1,51 @@
 {
   "indexes": [
     {
+      "collectionGroup": "mandateAlertJobs",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "mandateAlertJobs",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "mandateAlertOutbox",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "mandateAlertOutbox",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "mandateAlertEmailJobs",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "mandateAlertEmailJobs",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "mandateAlertEmailJobs",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"tenantId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "events",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"observedAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "events",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"read","order":"ASCENDING"}]
+    },
+    {
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
       "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]

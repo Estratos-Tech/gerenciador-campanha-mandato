@@ -111,6 +111,10 @@ Integração opcional do [Módulo Mandato](modules/mandate.md#notícias-na-web--
 - Proveniência persistida no cache inclui fonte, URL do feed, frase/período, identidade resolvida e instante de sucesso. Não há armazenamento de RSS bruto ou artigos. O cache limita o resultado normalizado a 800.000 bytes UTF-8 serializados; os limites de 100 itens e comprimento de campos sozinhos não garantem documento menor que 1 MiB, especialmente com Unicode. Exceder o orçamento retorna `resource-exhausted`, preservando o último sucesso, sem truncamento silencioso.
 - Reutilização e concorrência seguem a [política de cache do Mandato](modules/mandate.md#notícias-na-web--cache-e-cooldown-passos-1-a-4); estrutura e retenção estão no [Modelo de domínio](domain-model.md#cache-de-notícias-na-web). Disponibilidade e formato do feed externo podem mudar; a integração não pressupõe SLA nem confirma a identidade de pessoas mencionadas nas notícias.
 
+## Entrega de alertas de Comunicação
+
+A entrega por e-mail usa `POST https://api.resend.com/emails` com `Authorization: Bearer` e `Idempotency-Key` por evento/destinatário. A chave `MANDATE_ALERT_RESEND_API_KEY` segue a origem de credenciais do ambiente: Firestore protegido em HML e Secret Manager nos demais. `MANDATE_ALERT_EMAIL_FROM` deve conter um remetente de domínio verificado, configurado na infraestrutura da Function. Nenhum valor de credencial é enviado à SPA ou salvo em alertas. Respostas HTTP 429/5xx são tentadas novamente até três vezes com a mesma chave; timeout após iniciar envio vira `delivery_unknown` e exige conciliação antes de repetir. A entrega WhatsApp usa a integração Meta existente, com template separado e autorização por contato. A rotina de monitoramento não envia mensagem durante a primeira leitura de uma fonte.
+
 ## Fonte normativa por área
 
 - Emendas e pesquisa: [Módulo Emendas](modules/amendments.md).

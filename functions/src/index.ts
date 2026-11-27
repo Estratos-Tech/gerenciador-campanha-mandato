@@ -6297,3 +6297,4 @@ export { manageAmendments, pollAmendments } from "./amendments";
 export { manageBbBankSettings } from "./bb-settings-callable";
 
 export {mandatePublicData} from "./mandate-public";
+export { scheduleMandateAlerts, processMandateAlertJobs, queueMandateAlertDeliveries, sendMandateAlertEmails, manageMandateAlerts } from './mandate-alerts';
