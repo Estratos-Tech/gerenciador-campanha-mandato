@@ -45,6 +45,16 @@
   background: var(--background);
 }
 
+/* Keep the authenticated shell visually continuous with the Emendas workspace. */
+.amendments-shell-header {
+  border-color: #253451;
+  background: transparent;
+}
+
+html:not(.dark) .amendments-shell-header {
+  border-color: #c8d7e5;
+}
+
 .amendments-prototype {
   margin: 0;
   min-height: 100vh;
