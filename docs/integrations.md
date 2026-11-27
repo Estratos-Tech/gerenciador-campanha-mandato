@@ -184,7 +184,7 @@ O fluxo de snapshot sanitizado, descrito em [Operação](operations.md), exclui 
 
 O contrato e as limitações estão no [Módulo Emendas](modules/amendments.md#modo-público-cobertura-e-mudanças) e no [ADR 015](adr/ADR-015-emendas-fontes-publicas.md). A coleta principal usa os arquivos oficiais em `dadosabertos-download.cgu.gov.br`, os módulos Especiais/Parcerias em `api-publica.transferegov.gestao.gov.br` e os relatórios XLSX datados publicados em Orçamentos Anuais do Planejamento. Os endereços são definidos no backend; o navegador não escolhe endpoints.
 
-As consultas públicas preservam os campos da fonte e sua posição. Relatório de impedimentos não é um status atual; histórico de plano não é histórico de pedido SIOP. Credenciais do complemento autenticado seguem o resolver remoto aprovado, sem alteração de origem, chave ou envelopes.
+As consultas públicas preservam os campos da fonte e sua posição. Relatório de impedimentos não é um status atual; histórico de plano não é histórico de pedido SIOP. Credenciais do complemento autenticado seguem o resolver remoto aprovado, sem alteração de origem, chave ou envelopes. Se o login SIOP for aceito, mas a API de itens devolver HTTP 401, o conector abre uma única sessão nova e repete a consulta uma vez. Token manual não é renovável. Uma segunda recusa mantém o erro explícito e o último retrato válido; não confirma ausência de registros.
 
 
 ### Materialização operacional de Parcerias

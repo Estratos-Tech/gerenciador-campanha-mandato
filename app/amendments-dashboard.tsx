@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {Link} from 'react-router-dom';
 import { requestAmendments } from "./amendments-client";
 import type { SearchResult, Unified, Settings, State } from "./amendments-types";
 import { readAmendmentsSnapshot, summarizeAmendments } from "./amendments-snapshot";
@@ -17,10 +18,12 @@ import {buildAmendmentsPdfHtml,openAmendmentsPdfPrint,type AmendmentPdfOptions} 
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
 import {Button} from "@/components/ui/button";
 import { useAmendmentNotifications } from "./use-amendment-notifications";
+import {useAmendmentTracking} from './use-amendment-tracking';
 import { notificationCounts } from "@/lib/amendment-notifications-store";
 import { DashboardDisclosure, dashboardSections, type DashboardSection } from "./amendments-dashboard-disclosure";
 import { amendmentLimitId, amendmentLimits, amendmentsQueryLimitsHref, amendmentsQueryLimitsId } from "./amendments-query-limits";
 import { fnasAwaitingCollection, fnasAwaitingCollectionMessage } from "./amendment-fnas-coverage";
+import { AmendmentsDashboardBanner } from "./amendments-dashboard-layout";
 import {
   cachedAmendmentsRead,
   clearAmendmentsCache,
@@ -155,6 +158,7 @@ export function AmendmentsDashboard({
 }) {
   const cacheOwner = cacheUserId || "preview";
   const notificationStore = useAmendmentNotifications(tenantId);
+  const tracking=useAmendmentTracking(tenantId);
   const alertCounts = notificationStore.data ? notificationCounts(notificationStore.data) : null;
   const tenantCacheScope = [cacheOwner, tenantId] as const;
   const cachedContext = peekAmendmentsCache<Context>("context", tenantCacheScope);
@@ -162,7 +166,7 @@ export function AmendmentsDashboard({
   const requestedYear = Number(deepLink.get("exercicio"));
   const requestedYears = (deepLink.get("exercicios")||"").split(',').filter(value=>/^\d{4}$/.test(value)).map(Number);
   const requestedType = deepLink.get("tipo") || "RP6";
-  const initialYears = cachedContext ? requestedYears.length ? [...new Set(requestedYears.filter(value=>cachedContext.years.includes(value)))].sort((a,b)=>b-a) : cachedContext.years.includes(requestedYear) && deepLink.has("exercicio") ? [requestedYear] : cachedContext.years : [];
+  const initialYears = cachedContext ? requestedYears.length ? [...new Set(requestedYears.filter(value=>cachedContext.years.includes(value)))].sort((a,b)=>b-a) : cachedContext.years.includes(requestedYear) && deepLink.has("exercicio") ? [requestedYear] : cachedContext.years.slice(0, 1) : [];
   const cachedSnapshots = initialYears.flatMap(year => {
     const value = peekAmendmentsCache<{rows:Unified[];result:SearchResult}>("snapshot", [...tenantCacheScope, year]);
     return value ? [{ year, ...value }] : [];
@@ -260,7 +264,7 @@ export function AmendmentsDashboard({
       .then((data) => {
         if (active) {
           setContext(data);
-          setSelectedYears(requestedYears.length?[...new Set(requestedYears.filter(value=>data.years.includes(value)))].sort((a,b)=>b-a):data.years.includes(requestedYear) && deepLink.has("exercicio") ? [requestedYear] : data.years);
+          setSelectedYears(requestedYears.length?[...new Set(requestedYears.filter(value=>data.years.includes(value)))].sort((a,b)=>b-a):data.years.includes(requestedYear) && deepLink.has("exercicio") ? [requestedYear] : data.years.slice(0, 1));
           if (!data.years.length) {
             setError("Nenhum exercício autorizado disponível.");
             setLoading(false);
@@ -370,7 +374,7 @@ export function AmendmentsDashboard({
     setSourcesRefreshing(true);
     setSourceRefreshMessage("");
     setSourceRefreshError("");
-    const failed:number[]=[],updated:number[]=[];
+    const failed:number[]=[],updated:number[]=[],failureMessages:string[]=[];
     for(const selectedYear of selectedYears){
       try{
         const {data}=await requestAmendments<State>(tenantId,"sync",{year:selectedYear});
@@ -381,10 +385,10 @@ export function AmendmentsDashboard({
         clearAmendmentsCachePrefix("collective",[cacheOwner,tenantId,selectedYear]);
         clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,selectedYear]);
         clearAmendmentsCache("house-position",[cacheOwner,tenantId,selectedYear]);
-      }catch{failed.push(selectedYear);}
+      }catch(reason){failed.push(selectedYear);if(reason instanceof Error&&reason.message)failureMessages.push(`${selectedYear}: ${reason.message}`);}
     }
     if(updated.length){setRevision(value=>value+1);setSourceRefreshMessage(`Atualização solicitada para ${updated.join(', ')}. O FNS foi incluído sem cooldown de frescor; confira a cobertura publicada.`);}
-    if(failed.length)setSourceRefreshError(`Não foi possível atualizar ${failed.join(', ')}. O último retrato permanece disponível.`);
+    if(failed.length)setSourceRefreshError(`Não foi possível atualizar ${failed.join(', ')}. O último retrato permanece disponível.${failureMessages.length?` Motivo: ${failureMessages.join(' · ')}`:''}`);
     setSourcesRefreshing(false);
   }
   async function markAllAlertsRead(){
@@ -600,15 +604,12 @@ export function AmendmentsDashboard({
         }
       }}
     >
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="eyebrow">Dashboard estratégico</p>
-          <h1 id="hero-title">Inteligência de Emendas</h1>
-          <p>
-            Uma leitura conectada do orçamento à execução, com rastreabilidade das fontes e atenção
-            às movimentações mais relevantes.
-          </p>
-          <div className="hero-status">
+      <AmendmentsDashboardBanner
+        titleId="hero-title"
+        eyebrow="Dashboard estratégico"
+        title="Inteligência de Emendas"
+        description="Uma leitura conectada do orçamento à execução, com rastreabilidade das fontes e atenção às movimentações mais relevantes."
+        status={<>
             <span className={`chip${ready ? " success" : ""}`}>
               {ready && <span className="pulse" />}
               {ready
@@ -631,10 +632,10 @@ export function AmendmentsDashboard({
                 {ready ? "Cobertura por indicador" : "Aguardando fontes"}
               </span>
             )}
-          </div>
-        </div>
-        <NeuralMap />
-      </section>
+            {tracking.data&&<Link className="chip amendments-tracking-chip" to="/emendas/acompanhamento">Em acompanhamento · {tracking.data.total} ↗</Link>}
+          </>}
+        visual={<NeuralMap />}
+      />
       <header className="topbar">
         <div className="filters">
           <details className="amendments-year-picker">
@@ -1023,6 +1024,7 @@ export function AmendmentsDashboard({
             {collectiveError}
           </p>
         )}
+        {type==='RP6'&&tracking.error&&<p className="reference-note error-state" role="alert">{tracking.error}</p>}
         {listingReady &&
           visible
             .map((row) => (
@@ -1033,6 +1035,10 @@ export function AmendmentsDashboard({
                 collapsible
                 tenantId={row.essential.rp === "RP6" ? tenantId : undefined}
                 proposalCache={proposalCache}
+                tracked={tracking.data?.items.some(item=>item.amendment===row.amendment)}
+                trackingReady={!!tracking.data}
+                trackingBusy={tracking.mutating===row.amendment}
+                onToggleTracking={row.essential.rp==='RP6'?()=>void tracking.setTracked(row.amendment,!tracking.data?.items.some(item=>item.amendment===row.amendment)).catch(()=>{}):undefined}
               />
             ))}
         {!loading && collectiveBusy && <AmendmentCardSkeleton compact />}

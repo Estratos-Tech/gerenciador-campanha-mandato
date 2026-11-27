@@ -67,6 +67,8 @@ Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries`
 
 A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém subcoleções `amendments` (uma emenda por documento, com versões por hash) e `sources` (cobertura e linhas normalizadas). O hash usa versão do esquema, ano e código oficial do autor; o tenant está no caminho. O navegador acessa a visão somente pela callable autorizada, conforme o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
+`amendmentMonitors/{tenantId}/trackedAmendments/{amendmentCode}` guarda apenas o planejamento interno da equipe: ativação, exercício, código do autor, etapa de revisão (`queue`, `reviewing`, `waiting` ou `reviewed`), prioridade, responsável informado, próxima revisão, contagem e prévia da última anotação. Mudanças de etapa registram horário e autor; registros anteriores sem etapa são lidos como `queue`. `notes/{noteId}` guarda texto, autor e horário imutáveis. Esses documentos não copiam valores financeiros nem alteram a visão materializada; a lista resolve o contexto oficial atual por exercício, autor e código da emenda. Acesso somente pela Callable autorizada, conforme o [Módulo Emendas](modules/amendments.md).
+
 ### Cache de notícias na web
 
 `mandateWebNewsCache/{tenantId}/queries/{queryHash}` é privado do backend, acessível somente pela callable autorizada. O SHA-256 usa versão do esquema, tenant, nome normalizado (NFC, espaços consolidados e minúsculas), identificador oficial `id`, `source`, datas inclusivas e consulta normalizada. Datas e identidade são validadas antes de calcular a chave ou acessar documentos. Campos:

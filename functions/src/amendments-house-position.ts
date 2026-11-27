@@ -30,6 +30,10 @@ const senateAway='https://legis.senado.leg.br/dadosabertos/senador/afastados';
 const chamberUrl=(page:number)=>`https://dadosabertos.camara.leg.br/api/v2/deputados?${new URLSearchParams({pagina:String(page),itens:'100',ordem:'ASC',ordenarPor:'nome'})}`;
 const safeMoney=(value:unknown)=>{const parsed=money(value);if(parsed===null)throw new Error('A execução comparativa contém valor financeiro indisponível.');return parsed;};
 
+export function unavailableHousePosition(year:number,executionYear:number,message:string):HousePosition{
+  return {year,executionYear,currentExecution:year===executionYear,status:'unavailable',coverage:'unavailable',rank:null,totalDeputies:null,paidPercentage:null,houseAveragePercentage:null,stateAveragePercentage:null,state:null,committedAwaitingPayment:null,projectedRank:null,quota:null,sourcePublishedAt:null,checkedAt:new Date().toISOString(),message};
+}
+
 function senatorNames(payload:any,key:string){
   const rows=payload?.[key]?.Parlamentares?.Parlamentar;
   if(!Array.isArray(rows))throw new Error('A lista oficial do Senado mudou de formato.');
@@ -77,7 +81,7 @@ export function projectHousePosition(input:{
   deputies:Deputy[];senateNames:Set<string>;sourcePublishedAt:string|null;
 }):HousePosition{
   const checkedAt=new Date().toISOString(),currentExecution=input.year===input.executionYear;
-  if(!currentExecution)return {year:input.year,executionYear:input.executionYear,currentExecution:false,status:'unavailable',coverage:'unavailable',rank:null,totalDeputies:null,paidPercentage:null,houseAveragePercentage:null,stateAveragePercentage:null,state:null,committedAwaitingPayment:null,projectedRank:null,quota:null,sourcePublishedAt:input.sourcePublishedAt,checkedAt,message:`A comparação e o cenário são publicados somente para a execução vigente (${input.executionYear}).`};
+  if(!currentExecution)return {...unavailableHousePosition(input.year,input.executionYear,`A comparação e o cenário são publicados somente para a execução vigente (${input.executionYear}).`),sourcePublishedAt:input.sourcePublishedAt,checkedAt};
   if(!Number.isFinite(input.quota)||input.quota<=0)throw new Error('A cota individual confirmada não está disponível no retrato vigente.');
   const deputyNames=new Map(input.deputies.map(row=>[normalize(row.name),row]));
   // Afastados do Senado podem hoje exercer mandato na Câmara. Nessa interseção,
