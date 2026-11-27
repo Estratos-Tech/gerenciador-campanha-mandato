@@ -72,7 +72,7 @@ export async function json(url: string, init: RequestInit = {}): Promise<any> {
     if (!response.ok) {
       const transient=response.status===429||response.status>=500;
       if(transient&&response.status!==429&&attempt<attempts){await new Promise(resolve=>setTimeout(resolve,250));continue;}
-      const failure=new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`);
+      const failure=Object.assign(new Error(`Fonte respondeu HTTP ${response.status}${[401,403].includes(response.status) ? ': verifique a credencial e as permissões.' : '.'}`),{httpStatus:response.status});
       if(response.status===429)Object.assign(failure,{retryAfterAt:sourceRetryAfter(response.headers?.get?.('retry-after'))});
       throw failure;
     }
@@ -198,7 +198,15 @@ export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
   const token = await siopAccessToken(config);
   if (!config.authorCode) throw new Error('Informe o código do autor nas configurações.');
   const query = `{itens(filtro:{exercicio:${JSON.stringify(String(config.year))},autor:${JSON.stringify(config.authorCode)}}){classificacao{programacao emenda exercicio autor dotacao} valor{dotacao} detalhamento{classificacao{beneficiario} valor{beneficiario empenhado impedimento} metadados{prioridade}}}}`;
-  const result = await json('https://www.siop.planejamento.gov.br/modulo/impositivo/itens/api', { method:'POST', headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query}) });
+  const fetchItems=(accessToken:string)=>json('https://www.siop.planejamento.gov.br/modulo/impositivo/itens/api', { method:'POST', headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'},body:JSON.stringify({query}) });
+  let result:Obj;
+  try { result=await fetchItems(token); }
+  catch(error) {
+    // The login may succeed while the impositivo API intermittently rejects its token.
+    // Retry only once with a new authenticated session; a manual token cannot be renewed.
+    if((error as {httpStatus?:number})?.httpStatus!==401||!config.siopCpf||!config.siopPassword)throw error;
+    result=await fetchItems(await siopAccessToken(config));
+  }
   if (result.errors?.length) throw new Error('SIOP recusou a consulta. Confira o token, a permissão do usuário e o código do autor.');
   if (!Array.isArray(result.data?.itens)) throw new Error('SIOP retornou um formato não reconhecido.');
   return result.data.itens.flatMap((item: Obj) => {

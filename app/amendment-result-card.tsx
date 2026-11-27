@@ -2,6 +2,7 @@ import { metricReason } from "./amendment-financial-summary";
 import { readableAmendmentText } from "./amendment-display-text";
 import { AmendmentReportTable } from "./amendment-report-table";
 import { useEffect, useMemo, useState } from "react";
+import {Link} from "react-router-dom";
 import type { Unified } from "./amendments-types";
 import type { TransferProgram } from "./transfer-programs-view";
 import {
@@ -57,6 +58,10 @@ export function AmendmentResultCard({
   tenantId,
   proposalCache,
   onOpen,
+  tracked,
+  trackingReady = false,
+  trackingBusy = false,
+  onToggleTracking,
 }: {
   row: Unified;
   initiallyExpanded?: boolean;
@@ -66,6 +71,10 @@ export function AmendmentResultCard({
   programs?: readonly TransferProgram[];
   disabled?: boolean;
   onOpen?: () => void;
+  tracked?: boolean;
+  trackingReady?: boolean;
+  trackingBusy?: boolean;
+  onToggleTracking?: () => void;
   onRecord?: (source: string, id: string) => void;
   onBeneficiary?: (value: string) => void;
   programsLoading?: boolean;
@@ -149,6 +158,7 @@ export function AmendmentResultCard({
           <small className="detail-badges amendment-card-summary-badges">
             {dropdownBadges.map(badge => <span className={`detail-badge ${badge.tone}`} key={`${badge.tone}:${badge.label}`}>{badge.label}</span>)}
             <span className={`detail-badge ${coverageTone}`}>{view.coverage}</span>
+            {tracked && <span className="detail-badge ministry">Em acompanhamento</span>}
           </small>
         </span>
         <span className="amendment-card-disclosure-chevron" aria-hidden="true">⌄</span>
@@ -304,6 +314,8 @@ export function AmendmentResultCard({
           <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Info sobre programa e objetos</button>
           <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => { setTimelineVisited(true); setTimelineOpen(true); }}>Linha do tempo</button>
           {tenantId && <button type="button" className="amendment-legislative-trigger" aria-expanded={votesOpen} onClick={() => setVotesOpen(!votesOpen)}>Votações</button>}
+          {tenantId && onToggleTracking && <button type="button" className="amendment-legislative-trigger" disabled={!trackingReady||trackingBusy} onClick={onToggleTracking}>{trackingBusy?'Salvando…':!trackingReady?'Carregando acompanhamento…':tracked?'Deixar de acompanhar':'Acompanhar emenda'}</button>}
+          {tracked && <Link className="amendment-legislative-trigger amendment-tracking-link" to="/emendas/acompanhamento">Ver acompanhamento ↗</Link>}
         </div>
         {tenantId && votesOpen && <section className="amendment-legislative-consultation" aria-label={`Vínculo legislativo da emenda ${row.amendment}`}>
           <AmendmentVotesPanel tenantId={tenantId} amendment={row.amendment} year={row.essential.year} onClose={() => setVotesOpen(false)} />

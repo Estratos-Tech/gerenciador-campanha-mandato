@@ -15,6 +15,7 @@ const LegislativeResearchView = lazy(() => import('./legislative-research-view')
 const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
 const AmendmentsAlertsPage = lazy(() => import('./amendments-alerts-page').then(m => ({default:m.AmendmentsAlertsPage})));
 const AmendmentsBeneficiariesPage = lazy(() => import('./amendments-beneficiary-profile').then(m => ({default:m.AmendmentsBeneficiariesPage})));
+const AmendmentsTrackingPage = lazy(() => import('./amendments-tracking-page').then(m => ({default:m.AmendmentsTrackingPage})));
 const AmendmentsBeneficiaryModal = lazy(() => import('./amendments-beneficiary-modal').then(m => ({default:m.AmendmentsBeneficiaryModal})));
 const BbBankSettings = lazy(() => import('./bb-bank-settings').then(m => ({default:m.BbBankSettings})));
 const AgendaView = lazy(() => import('./agenda-view').then(m => ({default:m.AgendaView})));
@@ -4333,6 +4334,8 @@ export default function ProductionPage() {
     content = <AmendmentsAlertsPage key={`${user?.uid}:${currentTenantId}:${route}`} tenantId={currentTenantId} cacheUserId={user?.uid} kind={route.replace(/\/$/,'').endsWith('alertas-programas')?'programs':'amendments'} />;
   else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/beneficiarios')
     content = <AmendmentsBeneficiariesPage key={currentTenantId} tenantId={currentTenantId}/>;
+  else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/acompanhamento')
+    content = <AmendmentsTrackingPage key={currentTenantId} tenantId={currentTenantId}/>;
   else if (active === 'Emendas' && admin)
     content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} cacheUserId={user?.uid} /> : <p>Carregando cliente…</p>;
   else if (active === 'Resultado Eleições 2026')

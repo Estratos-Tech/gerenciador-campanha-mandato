@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import { AmendmentsSectionContainer } from './amendments-dashboard-layout';
 
 export type DashboardSection='panorama'|'analyses'|'alerts'|'consultation'|'programs'|'limits'|'sources';
 
@@ -25,7 +26,7 @@ export function DashboardDisclosure({section,title,subtitle,meta,open,onToggle,c
       inert={!open}
     >
       <div className="dashboard-disclosure-viewport">
-        <div className="dashboard-disclosure-body">{children}</div>
+        <AmendmentsSectionContainer className="dashboard-disclosure-body">{children}</AmendmentsSectionContainer>
       </div>
     </div>
   </section>;

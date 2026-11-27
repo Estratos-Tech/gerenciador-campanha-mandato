@@ -3288,6 +3288,10 @@ html:not(.dark) .amendments-prototype .rt-table :is(.rt-indicated,td:nth-child(6
 .amendments-prototype .proposal-object-preview { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .amendments-prototype .amendment-footer { margin: 16px 18px 18px; }
 .amendments-prototype .amendment-context-actions { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.amendments-prototype .amendment-context-actions { flex-wrap: wrap; }
+.amendments-prototype .amendment-tracking-link { display: inline-flex; align-items: center; text-decoration: none; }
+.amendments-prototype .amendments-tracking-chip { text-decoration: none; font-weight: 800; }
+.amendments-prototype .amendments-tracking-chip:hover { border-color: var(--primary); color: var(--primary); }
 .amendments-prototype .amendment-descriptions-panel { margin-top: 12px; border: 1px solid var(--report-border); border-radius: 8px; background: var(--report-elevated); padding: 12px 14px; font-size: 12.5px; }
 .amendments-prototype .amendment-descriptions-panel h4 { margin: 12px 0 5px; font-weight: 750; }
 .amendments-prototype .amendment-descriptions-panel p { margin: 6px 0; }
@@ -3520,7 +3524,6 @@ html:not(.dark) .amendments-prototype .query-limit-list li { display: grid; gap:
 .amendments-prototype .amendments-section-map details { position: relative; pointer-events: auto; }
 .amendments-prototype .amendments-section-map summary { display: flex; align-items: center; justify-content: space-between; gap: 15px; min-width: 150px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-strong); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / .18); font-size: .8rem; font-weight: 800; cursor: pointer; list-style: none; }
 .amendments-prototype .amendments-section-map summary::-webkit-details-marker { display: none; }
-.amendments-prototype .amendments-section-map details[open] summary span { transform: rotate(180deg); }
 .amendments-prototype .amendments-section-map details > div { position: absolute; top: calc(100% + 5px); right: 0; display: grid; gap: 3px; min-width: 230px; max-height: min(70vh,420px); overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-strong); box-shadow: 0 16px 40px rgb(0 0 0 / .3); }
 .amendments-prototype .amendments-section-map button { width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 700 .8rem Manrope,system-ui,sans-serif; text-align: left; cursor: pointer; }
 .amendments-prototype .amendments-section-map button:hover, .amendments-prototype .amendments-section-map button[aria-current] { background: color-mix(in srgb,var(--primary-strong) 18%,var(--surface)); color: var(--primary); }

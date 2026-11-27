@@ -54,6 +54,8 @@ A consulta `beneficiaryProfile` exige a autorização administrativa da área Em
 
 As contagens e páginas de notificações de Emendas passam pela autorização administrativa vigente de `handleAmendments`. `notificationPage` aceita somente categoria e cursor; caminhos, tenant efetivo e escopos não são derivados do cursor. O documento do cursor é relido sob `amendmentMonitors/{tenantId}` e deve pertencer ao escopo autorizado antes de continuar a consulta. As coleções continuam bloqueadas para acesso direto pelo navegador.
 
+As ações de acompanhamento de emendas usam a mesma autorização administrativa da Callable. O número deve corresponder ao exercício e autor do parlamentar do tenant; uma emenda só pode entrar na lista após existir na visão materializada autorizada. Lista e anotações são filtradas novamente pelo autor e exercício vigentes. O navegador não lê nem escreve diretamente `trackedAmendments` ou `notes`; o fechamento do acompanhamento preserva o histórico interno, sem alterar fontes oficiais.
+
 ### Coleta pública do FNS
 
 A fonte remota é pública; as ações de emendas, snapshots e brutos continuam privados e sujeitos à autorização e autoria do tenant. O conector não aceita URL/endpoints ou tokens FNS enviados pelo navegador, não segue redirects e não contorna login/CAPTCHA. CNPJ e código de autoria são derivados do SIOP autorizado e conferidos no detalhe oficial. A reutilização de respostas limita-se à coleta atual; não há cache compartilhado de dados entre tenants. Logs recebem endpoint sem filtros nem payload pessoal; a evidência bruta fica no caminho privado do tenant, incluindo snapshots legados. Contrato e limites: [Integrações — FNS](integrations.md#fns-coleta-do-portal-público).

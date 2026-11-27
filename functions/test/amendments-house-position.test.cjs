@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {projectHousePosition}=require('../lib/amendments-house-position.js');
+const {projectHousePosition,unavailableHousePosition}=require('../lib/amendments-house-position.js');
 
 test('projects the current Chamber position without mixing a Senate author',()=>{
   const deputies=Array.from({length:500},(_,index)=>({name:`Deputado ${index}`,state:index<8?'RO':'SP'}));
@@ -22,4 +22,13 @@ test('does not project a report scenario outside the current execution',()=>{
   assert.equal(result.currentExecution,false);
   assert.equal(result.committedAwaitingPayment,null);
   assert.match(result.message,/somente para a execução vigente/);
+});
+
+test('represents a missing prerequisite as unavailable instead of zero',()=>{
+  const result=unavailableHousePosition(2026,2026,'A cota individual tem cobertura parcial (11/12 emendas confirmadas).');
+  assert.equal(result.status,'unavailable');
+  assert.equal(result.coverage,'unavailable');
+  assert.equal(result.paidPercentage,null);
+  assert.equal(result.quota,null);
+  assert.match(result.message,/cobertura parcial/);
 });

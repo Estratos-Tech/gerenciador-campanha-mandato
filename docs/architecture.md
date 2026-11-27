@@ -63,6 +63,8 @@ O monitor de emendas alimenta uma visão de leitura por tenant, exercício e có
 
 A consulta de beneficiários em `/emendas/beneficiarios` usa a mesma Firebase Callable e visão materializada. Ela filtra o CNPJ exato após validar tenant, autor e exercício; o cadastro empresarial complementar é obtido por um adapter servidor com cache privado por tenant. O modal dos CNPJs da área Emendas reutiliza esse contrato.
 
+O submenu `/emendas/acompanhamento` usa a Callable de Emendas para guardar planejamento e anotações por tenant e código oficial. A página resolve o contexto público na visão materializada e mantém as anotações internas em coleção separada, sem modificar a coleta ou a execução financeira.
+
 ### Observabilidade
 
 Operações instrumentadas recebem um `operationId` no backend e podem receber um `clientRequestId` do frontend. Eventos técnicos estruturados seguem para o Cloud Logging; `operationRuns` mantém somente o resumo da execução e suas etapas de API ou linhagem para inspeção administrativa no Firestore. Auditoria de negócio, evidência bruta e observabilidade possuem ciclos de vida separados. A adoção inicial cobre o módulo de emendas, conforme o [ADR 009](adr/ADR-009-observabilidade-rastreavel.md).

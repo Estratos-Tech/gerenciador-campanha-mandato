@@ -8,7 +8,7 @@ import {collectPublicPortal,PUBLIC_PORTAL_VERSION} from './amendments-public-por
 import {publicPlanHistory,PUBLIC_TRANSFER_VERSION} from './amendments-public-transfers';
 import {PUBLIC_SOURCE_POLICY_VERSION,sourceFailureRetry,publicRow,hasSiopAccess,publicSourcesComplete,sourceIsPartial,publicMonitorDelta,publicEventId} from './amendment-public-policy';
 import {transferPages,json as publicJson} from './amendments-core';
-import { integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
+import { configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
 import {amendmentProgramPage,validateAmendmentProgramKey,type AmendmentProgramIdentity} from './amendment-program';
 import {PaymentDateCache} from './amendment-payments';
 import {executionDocument} from './amendment-documents';
@@ -20,7 +20,8 @@ import {beneficiaryFinancialSummary,companyProfileForTenant,matchingBeneficiaryA
 import { clientMandates, clientAuthor, assertClientAmendment, Identity } from './amendment-scope';
 import { legislativeEvidence } from './amendment-legislative';
 import { amendmentVotes } from './amendment-votes';
-import {housePosition} from './amendments-house-position';
+import {housePosition,unavailableHousePosition} from './amendments-house-position';
+import {addTrackedNote,moveTrackedAmendment,setTrackedAmendment,trackedAmendmentCode,trackedAmendments,trackedFields,trackedNotes,trackedNoteText,trackedStage,updateTrackedAmendment} from './amendment-tracking';
 import { createCipheriv, randomBytes, createHash, randomUUID } from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -38,7 +39,7 @@ import {SectorSource} from './amendments-core';
 import {currentOperation,recordCacheObservation,recordIntegrationDeferral,recordIntegrationFailure,recordLineageStep, runObservedOperation} from './observability';
 if (!getApps().length) initializeApp();
 const db=getFirestore(), master=defineSecret('BB_BANK_CONFIG_KEY');
-const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com', secrets: integrationSecretBindings([master]), timeoutSeconds:540, memory:'512MiB' as const};
+const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com', secrets:[master], timeoutSeconds:540, memory:'512MiB' as const};
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function seal(value: MonitorConfig, tenant:string) {
   const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',Buffer.from(configurationEncryptionKey(master),'base64'),iv);cipher.setAAD(Buffer.from(`amendments:${tenant}`));
@@ -642,14 +643,45 @@ export async function handleAmendments(req:CallableRequest) {
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
   return runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId},async()=>{
   if(action==='context'){try{return await clientMandates(await identity(tenant));}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
+  if(action==='trackedList'){
+    const owner=await identity(tenant),mandates=await clientMandates(owner);
+    const resolved=await Promise.allSettled(mandates.years.map(async year=>[year,(await scopedAuthor(tenant,year)).authorCode] as const));
+    const available=resolved.flatMap(result=>result.status==='fulfilled'?[result.value]:[]);
+    const unavailableYears=mandates.years.filter((_,index)=>resolved[index].status==='rejected');
+    return trackedAmendments(root(tenant),new Map(available),unavailableYears);
+  }
+  if(['trackAmendment','updateTrackedAmendment','moveTrackedAmendment','trackedNotes','addTrackedNote'].includes(action)){
+    const code=String(req.data.amendment||''),year=Number(code.slice(0,4));
+    const author=await scopedAuthor(tenant,year);
+    trackedAmendmentCode(code,year,author.authorCode);
+    const parent=root(tenant);
+    if(action==='trackedNotes')return trackedNotes(parent,code,year,author.authorCode,req.data.after);
+    const profile=(await db.collection('users').doc(req.auth!.uid).get()).data();
+    const actor={id:req.auth!.uid,name:String(profile?.name||profile?.displayName||req.auth!.token.name||'Usuário do mandato').slice(0,100)};
+    if(action==='trackAmendment'){
+      if(typeof req.data.active!=='boolean')throw new HttpsError('invalid-argument','Informe se a emenda deve ser acompanhada.');
+      return setTrackedAmendment(parent,code,year,author.authorCode,req.data.active,actor);
+    }
+    if(action==='updateTrackedAmendment')return updateTrackedAmendment(parent,code,year,author.authorCode,trackedFields(req.data.fields),actor);
+    if(action==='moveTrackedAmendment')return moveTrackedAmendment(parent,code,year,author.authorCode,trackedStage(req.data.stage),actor);
+    return addTrackedNote(parent,code,year,author.authorCode,trackedNoteText(req.data.text),String(req.data.noteId||''),actor);
+  }
   if(action==='housePosition'){
     const year=Number(req.data.year),executionYear=new Date().getFullYear();
     if(!Number.isInteger(year)||year<2009||year>executionYear)throw new HttpsError('invalid-argument','Exercício inválido para a comparação da Câmara.');
     try{
-      const author=await cachedSearchAuthor(tenant,year);
+      // The current monitor already preserves the official budget author code used
+      // to materialize this tenant's amendments. Reuse that confirmed identity for
+      // the current execution instead of making the comparison depend on the LOA
+      // HTML catalog, which may be temporarily unavailable even while the stored
+      // scope remains valid.
+      const stored=(await root(tenant).get()).data(),saved=await monitorConfig(tenant,stored);
+      const author=/^\d{4}$/.test(saved.authorCode)
+        ?{name:saved.name,authorCode:saved.authorCode,year}
+        :await cachedSearchAuthor(tenant,year);
       const quota=year===executionYear?await confirmedIndividualQuota(tenant,year,author.authorCode):0;
       return await housePosition(year,executionYear,author.authorCode,quota);
-    }catch(error){throw new HttpsError('failed-precondition',error instanceof Error?error.message:'Comparação da Câmara indisponível.');}
+    }catch(error){return unavailableHousePosition(year,executionYear,error instanceof Error?error.message:'Comparação da Câmara indisponível.');}
   }
   if(action==='beneficiaryProfile'){
     const cnpj=normalizeCnpj(req.data.cnpj),year=Number(req.data.year);

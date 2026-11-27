@@ -25,6 +25,25 @@ test('fresh login token is used for the GraphQL query and only results are retur
  global.fetch=async(url,init)=>{if(++count===1){assert.equal(JSON.parse(init.body).cpf,'123.456.789-01');return new Response(JSON.stringify({tokenSiop:'abcdefghijklmnopqrstuv',refreshToken:'not-exposed'}));}assert.equal(init.headers.Authorization,'Bearer abcdefghijklmnopqrstuv');return new Response(JSON.stringify({data:{itens:[]}}));};
  try{assert.deepEqual(await siop({siopCpf:'12345678901',siopPassword:'private',authorCode:'4360',year:2025}),[]);assert.equal(count,2);}finally{global.fetch=original;}
 });
+test('SIOP renews one login session when the items API intermittently returns 401',async()=>{
+ const original=global.fetch;let logins=0,queries=0;
+ global.fetch=async(url,init)=>{
+  if(String(url).includes('/login/')){logins++;return new Response(JSON.stringify('abcdefghijklmnopqrstuv'+logins));}
+  queries++;assert.equal(init.headers.Authorization,`Bearer abcdefghijklmnopqrstuv${queries}`);
+  return queries===1?new Response('',{status:401}):new Response(JSON.stringify({data:{itens:[]}}));
+ };
+ try{assert.deepEqual(await siop({siopCpf:'12345678901',siopPassword:'private',authorCode:'4360',year:2026}),[]);assert.equal(logins,2);assert.equal(queries,2);}finally{global.fetch=original;}
+});
+test('SIOP stops after a second 401 and does not retry an unrenewable manual token',async()=>{
+ const original=global.fetch;let logins=0,queries=0;
+ global.fetch=async url=>{if(String(url).includes('/login/')){logins++;return new Response(JSON.stringify('abcdefghijklmnopqrstuv'));}queries++;return new Response('',{status:401});};
+ try{
+  await assert.rejects(()=>siop({siopCpf:'12345678901',siopPassword:'private',authorCode:'4360',year:2026}),/HTTP 401/);
+  assert.equal(logins,2);assert.equal(queries,2);
+  await assert.rejects(()=>siop({siopToken:'manual',authorCode:'4360',year:2026}),/HTTP 401/);
+  assert.equal(logins,2);assert.equal(queries,3);
+ }finally{global.fetch=original;}
+});
 test('SIOP uses string filters and joins short official codes only with matching year and author',async()=>{
  const original=global.fetch;let author='4360';global.fetch=async(url,init)=>{const q=JSON.parse(init.body).query;assert.ok(q.includes('exercicio:"2025",autor:"4360"'));return new Response(JSON.stringify({data:{itens:[{classificacao:{emenda:'43600001',exercicio:'2025',autor:author},valor:{dotacao:0},detalhamento:[]}]}}));};
  try{const cfg={siopToken:'manual',year:2025,authorCode:'4360'};const rows=await siop(cfg);assert.equal(rows[0].amendment,'202543600001');author='9999';await assert.rejects(()=>siop(cfg),/outro autor/);}finally{global.fetch=original;}
