@@ -49,7 +49,7 @@ O job `deploy` depende dos dois jobs anteriores, roda apenas após push em `deve
 2. Gera `firebase.ci.json`, preservando regras/índices/Functions e o template de Hosting de `firebase.json`, mas substituindo os sites pelos explicitamente configurados no environment. Templates de Hosting divergentes são rejeitados, em vez de escolher silenciosamente um deles.
 3. Exporta a configuração pública do frontend em `VITE_FIREBASE_CONFIG` e recompila para o ambiente selecionado. O artefato é reconstruído a partir do SHA validado; não se promove o bundle de homologação para produção.
 4. Autentica com `google-github-actions/auth` por OIDC/WIF e Application Default Credentials, sem chave JSON permanente.
-5. Publica com `--project`, `--config` e `--non-interactive` explícitos.
+5. Publica com `--project`, `--config` e `--non-interactive` explícitos. O seletor de Functions é gerado a partir dos endpoints exportados pelo build; o deploy não remove automaticamente Functions remotas ausentes nesta revisão. A aposentadoria dessas Functions exige análise e publicação separadas.
 6. Registra SHA, ambiente, projeto e sites no resumo da execução. O resumo de sucesso só é escrito se o comando de deploy terminar com sucesso.
 
 Escopo publicado: **Hosting, Functions, regras e índices do Firestore**. Storage está deliberadamente fora, por paridade com o script `npm run deploy` existente. Mudanças em `storage.rules` precisam de publicação autorizada específica; não presumir que foram aplicadas pelo CD.
@@ -73,7 +73,7 @@ Não copiar dados, certificados, tokens ou chaves reais. Revisar todas as Functi
 
 ### 2. Criar GitHub environments
 
-No repositório `EstratosTech/gerenciador-campanha-mandato`, criar:
+No repositório `Estratos-Tech/gerenciador-campanha-mandato`, criar:
 
 | Environment | Branch permitida | Aprovação |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ A configuração web é pública e vai para o bundle do navegador. **Não inseri
 
 Provisionar preferencialmente uma conta de serviço de deploy e um provider/restrição de confiança por ambiente. O workflow solicita `id-token: write` somente no job de deploy; os jobs de PR têm apenas leitura do repositório e não usam a identidade de publicação.
 
-A configuração de confiança deve restringir **organização/repositório, evento push, branch e environment**, e não apenas confiar no emissor global do GitHub. Para jobs que usam environment, o `sub` padrão referencia o environment (por exemplo, `repo:EstratosTech/gerenciador-campanha-mandato:environment:homologacao`), não a branch. Por isso validar também a claim `ref` correspondente. Mapear os atributos necessários e, quando disponível, preferir IDs imutáveis de organização/repositório nas condições para reduzir riscos de reutilização de nomes.
+A configuração de confiança deve restringir **organização/repositório, evento push, branch e environment**, e não apenas confiar no emissor global do GitHub. Para jobs que usam environment, o `sub` padrão referencia o environment (por exemplo, `repo:Estratos-Tech/gerenciador-campanha-mandato:environment:homologacao`), não a branch. Por isso validar também a claim `ref` correspondente. Mapear os atributos necessários e, quando disponível, preferir IDs imutáveis de organização/repositório nas condições para reduzir riscos de reutilização de nomes.
 
 Autorizar a identidade federada a assumir somente a conta de serviço correspondente, com `roles/iam.workloadIdentityUser`. Conceder à conta de deploy apenas os acessos necessários aos recursos do projeto de destino: publicação de Hosting e Functions, regras/índices, serviços de build/artefatos utilizados e uso das contas de runtime necessárias. A lista final de permissões depende da configuração de Functions/APIs do projeto e deve ser validada pelo administrador; não conceder Owner/Editor para contornar erro de deploy e não conceder acesso ao outro ambiente.
 

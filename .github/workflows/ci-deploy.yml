@@ -43,7 +43,7 @@ jobs:
             functions/package-lock.json
       - run: npm ci
       - run: npm ci --prefix functions
-      - run: node --test scripts/prepare-deploy.test.mjs
+      - run: node --test scripts/prepare-deploy.test.mjs scripts/firebase-deploy-targets.test.mjs
       - run: npm run lint
       - run: npm run check:docs
       - run: npm run check:build
@@ -125,7 +125,11 @@ jobs:
           create_credentials_file: true
           export_environment_variables: true
       - name: Deploy Hosting, Functions, Firestore rules and indexes
-        run: npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.ci.json --only hosting,functions,firestore:rules,firestore:indexes --non-interactive
+        run: |
+          # Explicit endpoints avoid Firebase CLI's non-interactive deletion of
+          # remote Functions absent from this revision. Retire them separately.
+          targets="$(node scripts/firebase-deploy-targets.mjs)"
+          npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.ci.json --only "$targets" --non-interactive
       - name: Summarize successful deployment
         run: |
           printf 'Deployment succeeded: %s; SHA: %s; project: %s.\n' \
