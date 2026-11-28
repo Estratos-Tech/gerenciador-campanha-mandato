@@ -2,7 +2,9 @@
 
 ## Estado da implementação
 
-O workflow está em `.github/workflows/ci-deploy.yml`. O job `deploy` executa somente em push para `developer`, após os dois jobs de validação, e seleciona exclusivamente `homologacao`. PRs e pushes em `main` não publicam. O environment, suas variáveis e a identidade federada precisam estar provisionados antes da primeira publicação; CI verde não significa deploy realizado. Consulte os resultados e limitações em [Registro de validações](validation-log.md).
+O workflow está em `.github/workflows/ci-deploy.yml`. O job `deploy` executa somente em push para `developer`, após os dois jobs de validação, e seleciona exclusivamente `homologacao`. PRs e pushes em `main` não publicam. O environment, suas variáveis e a identidade federada de HML foram provisionados e a execução do SHA `4b4a1f512d935d98d75950ad5de39e05171ab16e` terminou com sucesso em 28/11/2026. CI verde isolado não significa deploy realizado; conferir o job de publicação e o SHA. Consulte as evidências e limitações em [Registro de validações](validation-log.md).
+
+O plano atual do repositório privado não oferece proteção nativa de branches ou rulesets (API GitHub retornou HTTP 403). O environment `homologacao` aceita somente `developer`, e a identidade federada exige ID imutável do repositório e proprietário, evento `push`, essa branch e o environment. Isso restringe o deploy, mas não substitui a exigência de revisão e checks para aceitar mudanças em `developer`. A equipe deve habilitar proteção efetiva na plataforma antes de considerar esse controle concluído. Produção permanece desativada.
 
 A ativação futura de produção exige alteração revisada, aprovação efetiva no environment `producao` e confirmação de todos os pré-requisitos administrativos abaixo. Não alterar `needs: [validate, integration]` para contornar um CI vermelho. O comando manual `npm run deploy` continua exigindo autorização própria.
 

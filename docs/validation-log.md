@@ -1,5 +1,12 @@
 # Registro de validações
 
+## 2026-11-28 — Deploy automático de homologação a partir de `developer`
+
+- A PR [#13](https://github.com/Estratos-Tech/gerenciador-campanha-mandato/pull/13) foi integrada no SHA `4b4a1f512d935d98d75950ad5de39e05171ab16e`. A [execução automática 46195709865, tentativa 3](https://github.com/Estratos-Tech/gerenciador-campanha-mandato/actions/runs/46195709865/attempts/3) passou nos jobs de validação estática/unitária e integração Firestore e concluiu o job `Deploy validated SHA` no projeto `campanha-ulissis-lima-hml`.
+- O Firebase CLI confirmou release completa nos sites `campanha-ulissis-lima-hml` e `gerenciador-campanha-hml`. Ambos responderam HTTP 200 em `/emendas`. O deploy incluiu os endpoints de Functions presentes no build, regras e índices do Firestore. A Function remota legada `refreshPublicBudgetCatalog` permaneceu `ACTIVE`; sua exclusão não foi autorizada nem executada.
+- O WIF usa IDs imutáveis do repositório e proprietário e restringe `push` em `developer` no environment `homologacao`. A conta de deploy recebeu leitura de metadados em 12 segredos existentes, individualmente; `roles/iam.serviceAccountUser` somente na conta compute de HML; e papel personalizado com oito permissões de criação, leitura e atualização de jobs do Scheduler e filas do Cloud Tasks. Não foi concedido acesso a payloads de segredos nem alterado IAM de produção.
+- Limite: o plano GitHub do repositório privado retornou HTTP 403 para proteção de branches e rulesets. A execução demonstra o fluxo automático e o bloqueio por falha nos jobs, mas não comprova que pushes diretos em `developer` estejam proibidos. Não houve teste autenticado de navegação ou de envio de alertas após a release.
+
 ## 2026-11-25 — Amostras do ensaio do DOU
 
 - No terminal local com Node.js 24, `node scripts/dou-homologacao.mjs --once --date=2026-11-24` encontrou a regular 220 e as extras 220-A e 220-B e abriu um artigo de cada edição. O índice devolveu 400 publicações regulares e 25 extras. O comando saiu com código 0.
