@@ -8,6 +8,11 @@
     {
       "collectionGroup": "mandateAlertJobs",
       "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"tenantId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "mandateAlertJobs",
+      "queryScope": "COLLECTION",
       "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
     },
     {
@@ -17,6 +22,16 @@
     },
     {
       "collectionGroup": "mandateAlertOutbox",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "alertDeliveryOutbox",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+    },
+    {
+      "collectionGroup": "alertDeliveryOutbox",
       "queryScope": "COLLECTION",
       "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
     },
@@ -39,6 +54,16 @@
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
       "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"observedAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "events",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"publishedAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "events",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"publishedAt","order":"DESCENDING"}]
     },
     {
       "collectionGroup": "events",

@@ -1,5 +1,5 @@
 const {test,before,after}=require('node:test');const assert=require('node:assert/strict');
-if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8180')throw Error('Somente emulador.');
+if(!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||''))throw Error('Somente emulador.');
 process.env.GCLOUD_PROJECT='demo-campanha-bb';
 const {getFirestore}=require('firebase-admin/firestore');
 const {handleWhatsAppAssistant,assistantData}=require('../lib/whatsapp-assistant');
@@ -59,11 +59,41 @@ test('contato revogado após entrada na fila não recebe resposta',async()=>{
 test('alertas: pagamento explícito, escopo atual e deduplicação por documento',async()=>{
  const {queueAssistantPaymentAlerts}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');const {createCipheriv,randomBytes}=require('node:crypto');const {Timestamp}=require('firebase-admin/firestore');
  const s=await handleWhatsAppAssistant(req({assistantAction:'state'}));const old=s.contacts[0];await handleWhatsAppAssistant(req({assistantAction:'saveContact',version:old.version,contact:{...old,enabled:true,modules:['emendas'],paymentAlerts:true}}));await handleWhatsAppAssistant(req({assistantAction:'saveIntegration',version:s.integration.version,values:{enabled:true,alertTemplate:'pagamento_emenda'}}));
+ const central=(await db.collection('alertDeliveryTenants').doc(a).collection('recipients').doc('whatsapp_'+hash(contact.phone)).get()).data();
+ assert.equal(central.userId,uid);assert.equal(central.paymentAlerts,true);assert.ok(central.paymentAlertsAt>0);
  const cfg={name:'Parlamentar Teste',authorCode:'9999',year:2025};await db.collection('tenants').doc(a).update({parliamentarian:{name:cfg.name,budgetAuthorCode:cfg.authorCode}});
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',Buffer.from(process.env.BB_BANK_CONFIG_KEY,'base64'),iv);cipher.setAAD(Buffer.from('amendments:'+a));const ciphertext=Buffer.concat([cipher.update(JSON.stringify(cfg)),cipher.final()]).toString('base64');const root=db.collection('amendmentMonitors').doc(a);await root.set({encrypted:{iv:iv.toString('base64'),ciphertext,tag:cipher.getAuthTag().toString('base64')}});
  const scope=hash(JSON.stringify([cfg.name,cfg.year,cfg.authorCode]));const row={source:'transparencia',id:'doc-test-payment',amendment:'202599990001',payment:true,status:'Pagamento',date:'2026-10-20',amount:100};await root.collection('sources').doc('transparencia').set({scope,rows:[row]});await root.collection('sources').doc('siop').set({scope:'old',rows:[]});
  for(const [id,eventScope,data] of [['valid',scope,row],['repeated',scope,{...row,amount:101}],['stale','old',{...row,id:'doc-other'}],['not-paid',scope,{...row,id:'doc-commitment',payment:false,status:'Empenho'}]])await root.collection('notifications').doc(id).set({scope:eventScope,row:data,createdAt:Timestamp.now()});
- await queueAssistantPaymentAlerts.run({});await queueAssistantPaymentAlerts.run({});const queued=await db.collection('whatsappAssistantJobs').where('tenantId','==',a).get();assert.equal(queued.docs.filter(d=>d.data().kind==='alert').length,1);
+ await queueAssistantPaymentAlerts.run({});await queueAssistantPaymentAlerts.run({});
+ const intents=await db.collection('alertDeliveryOutbox').where('tenantId','==',a).get();
+ assert.equal(intents.docs.filter(d=>d.data().kind==='amendment_payment').length,2,'cada evento entra uma vez na outbox');
+ const {queueMandateAlertDeliveries}=require('../lib/mandate-alerts');
+ await queueMandateAlertDeliveries.run({});await queueMandateAlertDeliveries.run({});
+ const queued=await db.collection('whatsappAssistantJobs').where('tenantId','==',a).get();assert.equal(queued.docs.filter(d=>d.data().kind==='alert').length,1);
+});
+test('teste local usa templates e contato autorizado nas quatro origens',async()=>{
+ const {sendAlertTestWhatsApp}=require('../lib/whatsapp-assistant');
+ const {hash}=require('../lib/whatsapp-assistant-core');
+ let state=await handleWhatsAppAssistant(req({assistantAction:'state'}));
+ const previous=state.contacts[0];
+ await handleWhatsAppAssistant(req({assistantAction:'saveContact',version:previous.version,
+  contact:{...previous,enabled:true,modules:['emendas','comunicacao'],paymentAlerts:true,communicationAlerts:true,newsAlerts:true}}));
+ state=await handleWhatsAppAssistant(req({assistantAction:'state'}));
+ await handleWhatsAppAssistant(req({assistantAction:'saveIntegration',version:state.integration.version,
+  values:{enabled:true,mandateAlertTemplate:'teste_comunicacao'}}));
+ const originalFetch=global.fetch,templates=[];
+ global.fetch=async(url,options)=>{assert.match(String(url),/graph.facebook.com/);const body=JSON.parse(options.body);
+  assert.equal(body.to,contact.phone);templates.push(body.template.name);return Response.json({messages:[{id:'test-'+templates.length}]});};
+ try{
+  for(const kind of ['amendments','programs','official','news'])
+   assert.match(await sendAlertTestWhatsApp(a,uid,hash(contact.phone),kind,'Cliente Teste'),/^test-/);
+  assert.deepEqual(templates,['pagamento_emenda','pagamento_emenda','teste_comunicacao','teste_comunicacao']);
+  await assert.rejects(sendAlertTestWhatsApp(b,uid,hash(contact.phone),'official','Outro'),/vinculado/);
+ }finally{global.fetch=originalFetch;}
+ const latest=(await handleWhatsAppAssistant(req({assistantAction:'state'}))).contacts[0];
+ await handleWhatsAppAssistant(req({assistantAction:'saveContact',version:latest.version,
+  contact:{...latest,modules:['emendas'],paymentAlerts:true,communicationAlerts:false,newsAlerts:false}}));
 });
 test('áudio autorizado usa os mesmos limites de cliente e áudio de desconhecido é ignorado',async()=>{
  const {assistantWhatsAppWebhook,processAssistantWhatsApp}=require('../lib/whatsapp-assistant');const {hash}=require('../lib/whatsapp-assistant-core');const {createHmac,createHash}=require('node:crypto');

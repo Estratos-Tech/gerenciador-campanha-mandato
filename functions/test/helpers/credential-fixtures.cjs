@@ -14,7 +14,7 @@ function load(name,replacements={},expose=[]) {
 }
 function store(project=projectId) {
  const docs=new Map(),reads=[],writes=[];let queue=Promise.resolve(),deny=false;
- const ref=path=>({path,id:path.split('/').at(-1),collection:name=>collection(path+'/'+name),get:async()=>{reads.push(path);if(deny)throw Error('Synthetic permission denial');return {exists:docs.has(path),data:()=>docs.get(path),ref:ref(path)};},
+ const ref=path=>({path,id:path.split('/').at(-1),firestore:db,collection:name=>collection(path+'/'+name),get:async()=>{reads.push(path);if(deny)throw Error('Synthetic permission denial');return {exists:docs.has(path),data:()=>docs.get(path),ref:ref(path)};},
   set:async(value,options)=>{writes.push({path,value});docs.set(path,options?.merge?{...docs.get(path),...value}:value);},delete:async()=>docs.delete(path)});
  const collection=path=>{
   const query={doc:(id=randomUUID())=>ref(path+'/'+id),where:()=>query,orderBy:()=>query,limit:()=>query,select:()=>query,

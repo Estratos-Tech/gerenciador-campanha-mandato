@@ -3,6 +3,7 @@ import { integrationSecretValue, integrationSecretBindings, assertLegacyContract
 import { handleLegislativeResearch } from './legislative-research';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
+export {manageAlertDeliveryTest} from './alert-delivery-test';
 import { handleReimbursements } from './reimbursements';
 import { parliamentarianCatalog } from './parliamentarians';
 import { handleAmendments } from './amendments';

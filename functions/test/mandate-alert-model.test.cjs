@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { monitorIdentity, monitorPeriod, monitorEventId, alertTitle, canManageMandateAlerts } = require('../lib/mandate-alert-model');
+const { monitorIdentity, monitorPeriod, monitorEventId, alertTitle, canManageMandateAlerts, publicationRange, historyBackfillRange, historyAgainstDailyJob } = require('../lib/mandate-alert-model');
 
 const deputy = { name: '  Deputado   Exemplo  ', id: '123', source: 'camara' };
 
@@ -43,4 +43,25 @@ test('preferências e alertas não podem atravessar tenants nem sair do escopo a
   assert.equal(canManageMandateAlerts({ ...profile, accessScope: 'territory_agenda' }, 'tenant-a'), false);
   assert.equal(canManageMandateAlerts(profile, '../tenant-a'), false);
   assert.equal(canManageMandateAlerts({ ...profile, platformRole: 'platform_admin' }, 'tenant-b'), true);
+});
+
+test('publicações são paginadas pela data publicada e histórico limita somente a recuperação automática', () => {
+  assert.deepEqual(publicationRange('2026-10-29', '2026-11-28', '2026-11-28'),
+    { start: '2026-10-29', end: '2026-11-28', endExclusive: '2026-11-29' });
+  assert.throws(() => publicationRange('2026-02-30', '2026-11-28', '2026-11-28'));
+  assert.throws(() => publicationRange('2026-11-29', '2026-11-28', '2026-11-28'));
+  assert.throws(() => publicationRange('2026-10-29', '2026-11-29', '2026-11-28'));
+  assert.equal(historyBackfillRange('2025-11-27', '2026-11-28', '2026-11-28').start, '2025-11-27');
+  assert.throws(() => historyBackfillRange('2025-11-26', '2026-11-28', '2026-11-28'));
+});
+
+test('recuperação histórica aguarda leitura diária sobreposta e dispensa intervalo já concluído', () => {
+  const history = { start: '2026-10-29', end: '2026-11-28' };
+  const period = { start: '2026-10-29', end: '2026-11-28' };
+  assert.equal(historyAgainstDailyJob(history, { status: 'queued', period }), 'wait');
+  assert.equal(historyAgainstDailyJob(history, { status: 'running', period }), 'wait');
+  assert.equal(historyAgainstDailyJob(history, { status: 'complete', period }), 'covered');
+  assert.equal(historyAgainstDailyJob(history, { status: 'partial', period }), 'independent');
+  assert.equal(historyAgainstDailyJob(history, { status: 'complete', period: { start: '2026-11-21', end: '2026-11-28' } }), 'independent');
+  assert.equal(historyAgainstDailyJob(history, { status: 'queued', period: { start: '2026-09-01', end: '2026-09-30' } }), 'independent');
 });

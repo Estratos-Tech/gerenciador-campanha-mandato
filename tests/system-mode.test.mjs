@@ -12,4 +12,6 @@ test('mandato exclui visão geral e os módulos exclusivos da campanha', () => {
   const tenant = { systemMode: 'mandate' };
   for (const section of ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Líderes / campanha', 'Grupos']) assert.equal(sectionAvailableInMode(section, tenant), false);
   for (const section of ['Agenda', 'Financeiro', 'Pagamentos', 'Configurações']) assert.equal(sectionAvailableInMode(section, tenant), true);
+  assert.equal(sectionAvailableInMode('Alertas',tenant),true);
+  assert.equal(sectionAvailableInMode('Alertas',{systemMode:'campaign'}),false);
 });

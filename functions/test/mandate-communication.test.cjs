@@ -2,35 +2,20 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {sourceError,stfCommunication,communicationQuery,hasMention}=require('../lib/mandate-communication');
 
-test('frontend envia a fonte selecionada também na continuidade', async () => {
+test('página de Comunicação mostra somente Alertas e não dispara busca manual', () => {
  const fs=require('node:fs'), vm=require('node:vm'), ts=require('typescript');
  const source=fs.readFileSync(require.resolve('../../app/mandate-content.tsx'),'utf8');
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- for(const selected of ['Todas as fontes','Câmara','Senado','STF']) {
-  const exports={}, calls=[];
-  const jsx=(type,props)=>({type,props});
-  vm.runInNewContext(code,{exports,require:id=> {
-   if(id === 'react') return {useState:value=>[value === 'Todas as fontes' ? selected : value,()=>{}],useRef:value=>({current:value}),useEffect:()=>{}};
-   if(id === 'react/jsx-runtime') return {jsx,jsxs:jsx};
-   return {};
-  }});
-  const tree=exports.MandateCommunication({name:'Parlamentar Teste',tenantId:'tenant-teste',publicQuery:async data=> {
-   calls.push(data);
-   return {data:{rows:[],snapshot:'catalogo-teste',nextOffset:calls.length === 1 ? 12 : null}};
-  }});
-  function findButton(node) {
-   if(!node || typeof node !== 'object') return;
-   if(node.type === 'button' && node.props.children === 'Buscar comunicações') return node;
-   for(const child of [node.props?.children].flat(Infinity)) {
-    const found=findButton(child); if(found) return found;
-   }
-  }
-  await findButton(tree).props.onClick();
-  assert.equal(calls.length,2);
-  assert.deepEqual(calls.map(call=>call.sourceFilter),[selected,selected]);
-  assert.deepEqual(calls.map(call=>call.offset),[0,12]);
-  assert.equal(calls[1].snapshot,'catalogo-teste');
- }
+ const exports={}, jsx=(type,props)=>({type,props});
+ vm.runInNewContext(code,{exports,require:id=> {
+  if(id === 'react/jsx-runtime') return {jsx,jsxs:jsx};
+  if(id === './mandate-alerts') return {MandateAlerts:'Alertas'};
+  return {};
+ }});
+ const tree=exports.MandateCommunication({name:'Parlamentar Teste',tenantId:'tenant-teste',publicQuery:()=>assert.fail('busca manual removida')});
+ assert.equal(tree.type,'section');
+ assert.equal(tree.props.children.type,'Alertas');
+ assert.equal(tree.props.children.props.tenantId,'tenant-teste');
 });
 
 for (const sourceFilter of ['Câmara', 'Senado', 'STF', 'Todas as fontes', undefined]) {

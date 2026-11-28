@@ -14,6 +14,7 @@ const ReimbursementsView = lazy(() => import('./reimbursements-view').then(m => 
 const LegislativeResearchView = lazy(() => import('./legislative-research-view').then(m => ({default:m.LegislativeResearchView})));
 const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
 const AmendmentsAlertsPage = lazy(() => import('./amendments-alerts-page').then(m => ({default:m.AmendmentsAlertsPage})));
+const AlertCenter = lazy(() => import('./alert-center').then(m => ({default:m.AlertCenter})));
 const AmendmentsBeneficiariesPage = lazy(() => import('./amendments-beneficiary-profile').then(m => ({default:m.AmendmentsBeneficiariesPage})));
 const AmendmentsTrackingPage = lazy(() => import('./amendments-tracking-page').then(m => ({default:m.AmendmentsTrackingPage})));
 const AmendmentsBeneficiaryModal = lazy(() => import('./amendments-beneficiary-modal').then(m => ({default:m.AmendmentsBeneficiaryModal})));
@@ -56,6 +57,7 @@ import { httpsCallable } from 'firebase/functions';
 import QRCode from 'react-qr-code';
 import {
   ArrowRight,
+  Bell,
   Banknote,
   BarChart3,
   CalendarDays,
@@ -3962,7 +3964,7 @@ export default function ProductionPage() {
             nextProfile.platformRole === 'platform_admin' ||
             u.email === 'gabrielols381@gmail.com';
           const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
-          const adminSections = ['Propostas', 'Comunicação', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
+          const adminSections = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
           const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda'];
           const allowedSections = isPlatformAdmin
             ? ['Administração da plataforma']
@@ -4150,7 +4152,7 @@ export default function ProductionPage() {
     ['Grupos', MessageCircle],
     ...(admin ? [['Financeiro', Banknote], ['Pagamentos', Banknote]] : []),
     ...(admin ? [['Emendas', Banknote], ['Pesquisa legislativa', Lightbulb]] : []),
-    ...(admin && mandate ? [['Notas e reembolsos', Banknote], ['Propostas', Lightbulb], ['Comunicação', Lightbulb]] : []),
+    ...(admin && mandate ? [['Alertas', Bell], ['Notas e reembolsos', Banknote], ['Propostas', Lightbulb], ['Comunicação', Lightbulb]] : []),
     ...(admin ? [['Resultado Eleições 2026', BarChart3], ['Meu Resultado', Vote], ['Estratégias', Lightbulb]] : []),
     ...(admin ? [['Conformidade', ShieldCheck]] : []),
     ...(admin ? [['Configurações', Settings2]] : []),
@@ -4171,6 +4173,7 @@ export default function ProductionPage() {
       'Notas e reembolsos': ReceiptText,
       Propostas: ClipboardCheck,
       Comunicação: Megaphone,
+      Alertas: Bell,
       'Resultado Eleições 2026': BarChart3,
       Estratégias: Lightbulb,
       Conformidade: ShieldCheck,
@@ -4329,7 +4332,8 @@ export default function ProductionPage() {
   else if (active === 'Pesquisa legislativa' && admin)
     content = <LegislativeResearchView key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Propostas' && admin && mandate) content = <MandateProposals />;
-  else if (active === 'Comunicação' && admin && mandate) content = <MandateCommunication key={currentTenantId} tenantId={currentTenantId} name={tenant?.parliamentarian?.name || ''} />;
+  else if (active === 'Comunicação' && admin && mandate) content = <MandateCommunication key={`${user?.uid}:${currentTenantId}`} tenantId={currentTenantId} name={tenant?.parliamentarian?.name || ''} />;
+  else if (active === 'Alertas' && admin && mandate) content = <AlertCenter key={`${user?.uid}:${currentTenantId}`} tenantId={currentTenantId} userId={user?.uid||''} />;
   else if (active === 'Emendas' && admin && ['/emendas/alertas-emendas','/emendas/alertas-programas'].includes(route.replace(/\/$/,'')))
     content = <AmendmentsAlertsPage key={`${user?.uid}:${currentTenantId}:${route}`} tenantId={currentTenantId} cacheUserId={user?.uid} kind={route.replace(/\/$/,'').endsWith('alertas-programas')?'programs':'amendments'} />;
   else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/beneficiarios')
@@ -4459,7 +4463,7 @@ export default function ProductionPage() {
           </Button>
         </div>
         <nav className="mt-6 space-y-1">
-          {nav.map(([label, Icon]) => label === 'Emendas' ? <AmendmentsNavigation key={currentTenantId} tenantId={currentTenantId} active={active==='Emendas'} onNavigate={()=>setMobile(false)}/> : (
+          {nav.map(([label, Icon]) => label === 'Emendas' ? <AmendmentsNavigation key={currentTenantId} tenantId={currentTenantId} userId={user?.uid} active={active==='Emendas'} onNavigate={()=>setMobile(false)}/> : (
             <button
               key={label}
               onClick={() => {
@@ -4512,7 +4516,7 @@ export default function ProductionPage() {
             <span className="mr-2 size-2 rounded-full bg-emerald-500" />
             Dados Firebase
           </Badge>
-          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} onOpen={()=>{navigate('/emendas#amendments-alerts');requestAnimationFrame(()=>document.getElementById('amendments-alerts')?.scrollIntoView({block:'start'}));}}/>}
+          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} userId={user?.uid} onOpen={()=>navigate('/alertas')}/>}
           <Button
             className="ml-2"
             size="icon"

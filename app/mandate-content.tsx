@@ -6,7 +6,6 @@ import {
 } from "@/lib/mandate-public-client";
 import { StatePicker } from "./mandate-geography";
 import { MandatePortrait } from "./mandate-portrait";
-import { MandateWebNews } from "./mandate-web-news";
 import { MandateAlerts } from "./mandate-alerts";
 import { BRAZIL_STATES, TSE_OFFICES, candidatePhotoUrl } from "@/lib/tse-results";
 const input = "rounded-xl border bg-white px-4 py-3 text-black";
@@ -74,203 +73,14 @@ function Notice({
     </>
   );
 }
-function SpeechText({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  return <details className="mb-4 rounded-xl border p-4" onToggle={e => setOpen(e.currentTarget.open)}><summary className="font-bold cursor-pointer">Ler texto da fonte</summary>{open && <p className="mt-4 whitespace-pre-line">{text}</p>}</details>;
-}
 export function MandateCommunication({
-  name,
   tenantId,
-  publicQuery = queryMandatePublic,
 }: {
   name: string;
   tenantId?: string;
   publicQuery?: MandatePublicQuery;
 }) {
-  const [start, setStart] = useState(day(-30)),
-    [end, setEnd] = useState(day()),
-    [result, setResult] = useState<any>(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(false),
-    [relation, setRelation] = useState("Todas"),
-    [visible, setVisible] = useState(20),
-    [showErrors, setShowErrors] = useState(false),
-    [sourceFilter, setSourceFilter] = useState("Todas as fontes");
-  const [mode, setMode] = useState('official');
-  const modePicker = <nav aria-label="Modo de comunicação" className="flex flex-wrap gap-3">
-    {[['official', 'Comunicação oficial'], ['web', 'Notícias na web']].map(([value, label]) =>
-      <button key={value} type="button" className={button + " focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary " + (mode === value ? "bg-white text-black" : "bg-transparent text-foreground")} aria-pressed={mode === value} onClick={() => {
-        if (mode === value) return;
-        run.current++; setLoading(false); setResult(null); setError(''); setMode(value);
-      }}>{label}</button>)}
-  </nav>;
-  const run = useRef(0);
-  useEffect(() => { run.current++; setResult(null); setError(''); setLoading(false); return () => { run.current++; }; }, [name, tenantId]);
-  async function search() {
-    const current = ++run.current;
-    setLoading(true);
-    setError("");
-    setResult(null);
-    setShowErrors(false);
-    setVisible(20);
-    let offset: number | null = 0, snapshot = '', accumulated: any[] = [], warnings: string[] = [], unavailable: any[] = [];
-    try {
-      do {
-        const response: any = (await publicQuery({ action: 'communication', start, end, name, tenantId, offset, snapshot, sourceFilter })).data;
-        if (run.current !== current) return;
-        accumulated.push(...response.rows);
-        // The same published speech may be present in the REST API and the legacy service.
-        const unique = new Map<string, any>();
-        for (const r of accumulated) {
-          const key = r.source + '|' + norm(r.author || '').replace(/^dr[. ]+/, '') + '|' + r.date + '|' + norm(r.text || r.summary || '').replace(/[^a-z0-9]+/g, ' ').trim();
-          const previous = unique.get(key);
-          unique.set(key, { ...previous, ...r, audio: r.audio || previous?.audio, video: r.video || previous?.video });
-        }
-        warnings = [...new Set([...warnings, ...(response.warnings || [])])];
-        unavailable.push(...(response.unavailable || []));
-        setResult({ ...response, rows: [...unique.values()].sort((a,b) => b.date.localeCompare(a.date)), warnings, unavailable });
-        offset = response.nextOffset ?? null;
-        snapshot = response.snapshot;
-      } while (offset !== null && run.current === current);
-    } catch (e: any) {
-      if (run.current === current) setError(e.message + ' A leitura não foi concluída; os resultados já encontrados foram preservados.');
-    } finally {
-      if (run.current === current) setLoading(false);
-    }
-  }
-  const rows = (result?.rows || []).filter(
-    (r: any) => (relation === "Todas" || r.relation === relation) && (sourceFilter === "Todas as fontes" || r.source === sourceFilter),
-  );
-  const issues = [...new Map((result?.unavailable || []).map((item: any) => [item.source + '|' + item.date + '|' + item.url + '|' + item.reason, item])).values()] as any[];
-  for (const warning of result?.warnings || []) {
-    if (/^\d+ (transcrição|evento)/.test(warning) || issues.some(item => warning.startsWith(item.source + ':'))) continue;
-    issues.push({source:'Consulta', reason:warning});
-  }
-  if (error) issues.push({source:'Consulta', reason:error});
-  const failedDocuments = issues.filter(item => item.kind !== 'source' && item.url).length;
-  const readCount = Math.max(0, (result?.scanned || 0) - failedDocuments);
-  if (mode === 'web') return <section className="space-y-6">
-    {modePicker}
-    <MandateAlerts tenantId={tenantId} />
-    <MandateWebNews name={name} tenantId={tenantId} publicQuery={publicQuery} />
-  </section>;
-  return (
-    <section className="space-y-6">
-      {modePicker}
-      <MandateAlerts tenantId={tenantId} />
-      <header>
-        <p className="eyebrow">Voz do mandato</p>
-        <h1 className="mt-2">Comunicação</h1>
-        <p className="mt-3">
-          Falas e menções a{" "}
-          <strong>{name || "parlamentar não cadastrado"}</strong> na Câmara, no Senado e nas notícias oficiais do STF.
-        </p>
-      </header>
-      <article className="rounded-2xl border bg-card p-6 space-y-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <label>
-            De
-            <input
-              disabled={loading}
-              aria-label="Comunicação: data inicial"
-              className={input + " block"}
-              type="date"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </label>
-          <label>
-            Até
-            <input
-              disabled={loading}
-              aria-label="Comunicação: data final"
-              className={input + " block"}
-              type="date"
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-            />
-          </label>
-          <button
-            disabled={loading || !name}
-            className={button + " bg-primary text-primary-foreground"}
-            onClick={search}
-          >
-            Buscar comunicações
-          </button>
-          <select aria-label="Fonte da comunicação" className={input} value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)}>
-            {['Todas as fontes','Câmara','Senado','STF'].map(value=><option key={value}>{value}</option>)}
-          </select>
-          <select
-            aria-label="Tipo de comunicação"
-            className={input}
-            value={relation}
-            onChange={(e) => setRelation(e.target.value)}
-          >
-            {["Todas", "Fala do cliente", "Menção ao cliente"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Até 32 dias por consulta. A busca lê os textos integrais publicados em etapas. Falas ainda não transcritas podem aparecer somente após publicação da fonte oficial. O STF cobre notícias institucionais, não todas as falas de sessões ou processos.
-        </p>
-      </article>
-      {(result || error || loading) && <article className="rounded-2xl border bg-card p-5 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <strong>{result?.rows?.length || 0} publicações encontradas</strong>
-          <span>{readCount} transcrições lidas</span>
-          <button type="button" className={button} aria-expanded={showErrors} onClick={()=>setShowErrors(value=>!value)}>Erros ({issues.length})</button>
-          <span role="status" className="text-sm">{loading ? `Pesquisando: ${result?.scanned || 0} de ${result?.total || '…'} transcrições examinadas` : error || issues.length ? 'Consulta com falhas de cobertura' : 'Consulta concluída'}</span>
-        </div>
-        {result?.checkedAt && <p className="text-xs text-muted-foreground">Atualizado em {new Date(result.checkedAt).toLocaleString('pt-BR')}</p>}
-        {showErrors && <div role="region" aria-label="Erros da consulta de comunicação" className="space-y-3 border-t pt-3">
-          {!issues.length && <p>Nenhuma falha registrada nesta consulta.</p>}
-          {issues.map((item,index)=><div key={item.url + String(index)} className="rounded-xl border p-3 text-sm"><strong>{item.source}{item.date ? ' · ' + item.date : ''}</strong><p>{item.reason}</p>{item.url && <OfficialLink url={item.url}>Conferir na fonte</OfficialLink>}</div>)}
-        </div>}
-      </article>}
-      {loading && <button className={button} onClick={() => { run.current++; setLoading(false); setError('Consulta interrompida. Inicie novamente para completar a cobertura.'); }}>Interromper leitura</button>}
-      <details className="rounded-2xl border p-5">
-        <summary className="font-bold cursor-pointer">Diários e assinatura oficial da Câmara</summary>
-        <p className="my-3">O serviço “Siga por e-mail” envia um boletim de atividade parlamentar. Ele não equivale a um alerta de todas as menções. Esta tela pesquisa as transcrições oficiais; o boletim exige inscrição na Câmara.</p>
-        {result?.subscriptionUrl && <OfficialLink url={result.subscriptionUrl}>Siga o parlamentar por e-mail</OfficialLink>}
-        <div className="mt-3"><OfficialLink url="https://www.camara.leg.br/internet/sitaqweb/pesquisadiscursosif.asp">Pesquisar no Banco de Discursos e Notas Taquigráficas</OfficialLink></div>
-        <div className="mt-3"><OfficialLink url="https://imagem.camara.leg.br/diarios.asp">Diário da Câmara dos Deputados</OfficialLink></div>
-      </details>
-      {result && !loading && !rows.length && (
-        <p>Nenhum registro correspondente encontrado neste período e filtro.</p>
-      )}
-      <div className="grid gap-4">
-        {rows.slice(0, visible).map((r: any) => (
-          <article
-            key={r.source + r.id}
-            className="rounded-2xl border bg-card p-6"
-          >
-            <p className="eyebrow">
-              {r.source} · {r.date} · {r.relation}
-            </p>
-            <h2 className="my-3 text-xl font-bold">{r.author}</h2>
-            <p className="mb-4 whitespace-pre-line">
-              {r.summary ||
-                "Resumo não disponível. Consulte o pronunciamento original."}
-            </p>
-            <p className="mb-3 text-sm text-muted-foreground">{r.kind} · {r.matchSource}</p>
-            {r.text && <SpeechText text={r.text} />}
-            <OfficialLink url={r.url}>{r.source === "STF" ? "Notícia original no STF" : "Discurso original"}</OfficialLink>
-            {r.audio && <div><OfficialLink url={r.audio}>Áudio oficial</OfficialLink></div>}
-            {r.video && <div><OfficialLink url={r.video}>Vídeo oficial</OfficialLink></div>}
-            {r.diary?.map((d: any) => (
-              <div key={d.url} className="mt-3">
-                <OfficialLink url={d.url}>
-                  {d.title} · página {d.page}
-                </OfficialLink>
-              </div>
-            ))}
-          </article>
-        ))}
-      </div>
-      {rows.length > visible && <button className={button} onClick={() => setVisible(v => v + 20)}>Mostrar mais 20 registros ({rows.length} encontrados)</button>}
-    </section>
-  );
+  return <section className="space-y-6"><MandateAlerts tenantId={tenantId} /></section>;
 }
 export function MandateLegislativeActivity({
   publicQuery = queryMandatePublic,

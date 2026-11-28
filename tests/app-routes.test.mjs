@@ -4,6 +4,7 @@ import {amendmentNavigation,dataScopesForSection,isPublicAppPath,sectionFromPath
 
 test('resolve rotas declaradas, barra final e subrotas de estratégia',()=>{
   assert.equal(sectionFromPath(sectionRoutes.Emendas),'Emendas');
+  assert.equal(sectionFromPath('/alertas'),'Alertas');
   assert.equal(sectionFromPath('/emendas/'),'Emendas');
   assert.equal(sectionFromPath('/emendas/consulta'),'Emendas');
   assert.equal(sectionFromPath('/emendas/alertas-programas/'),'Emendas');

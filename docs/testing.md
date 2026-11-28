@@ -27,7 +27,9 @@ npm run test:integration
 npm run test:ci-config
 ```
 
-`test:unit` inclui os testes de configuração Firebase do frontend. `test:integration` compila o backend e executa os seis arquivos de integração existentes no emulador Firestore, incluindo a materialização FNAS, com `firebase.test.json` e projeto fictício `demo-campanha-bb`. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
+`test:unit` inclui os testes de configuração Firebase do frontend. `test:integration` compila o backend e executa os arquivos de integração no emulador Firestore, incluindo entrega de alertas e materialização FNAS, com `firebase.test.json` e projeto fictício `demo-campanha-bb`. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
+
+`functions/test/alert-delivery-test.test.cjs` cobre autorização, registro da notificação de teste, aceite simulado por e-mail, leitura individual e repetição idempotente. `functions/test/whatsapp-assistant-handler.test.cjs` cobre os quatro templates de teste com resposta simulada da Meta. Nenhum desses testes envia mensagem real.
 
 `node scripts/validate-local.mjs` continua disponível como validação agregada legada, mas repete parte dos testes/builds acima. Não é necessário executá-lo adicionalmente no workflow.
 

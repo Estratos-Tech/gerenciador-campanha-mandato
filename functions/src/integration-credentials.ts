@@ -134,6 +134,14 @@ export async function integrationSecretValue(secret: SecretParam): Promise<strin
   return result.value;
 }
 
+/** HML stores integration credentials in Firestore, so do not register a missing
+ * Secret Manager parameter during Firebase CLI source discovery. */
+export function integrationCredentialParam(name: string): SecretParam {
+  if (integrationCredentialMode() === 'firestore')
+    return {name, value: () => { throw failure('Credencial HML deve ser lida do Firestore.'); }} as SecretParam;
+  return defineSecret(name);
+}
+
 /** HML does not ask the emulator to resolve integration secrets through Secret Manager. */
 export function integrationSecretBindings(secrets: SecretParam[]): SecretParam[] {
   return integrationCredentialMode() === 'firestore' ? [] : secrets;
