@@ -1,7 +1,7 @@
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 export const modules = ['financeiro','pagamentos','emendas','agenda','apoiadores','lideres','grupos','estrategias','instagram','reembolsos','resultados','mapa','rede','pesquisa','configuracoes','propostas','comunicacao'] as const;
 export type Module = typeof modules[number];
-export type Contact = {tenantId:string;userId?:string;name:string;phone:string;enabled:boolean;modules:Module[];paymentAlerts:boolean;communicationAlerts?:boolean;newsAlerts?:boolean;communicationAlertsAt?:number|null;newsAlertsAt?:number|null;consent:boolean;version:string;enabledAt:number};
+export type Contact = {tenantId:string;userId?:string;name:string;phone:string;enabled:boolean;modules:Module[];paymentAlerts:boolean;paymentAlertsAt?:number|null;communicationAlerts?:boolean;newsAlerts?:boolean;communicationAlertsAt?:number|null;newsAlertsAt?:number|null;consent:boolean;version:string;enabledAt:number};
 // A telephone is an authentication route for an existing login, never a second
 // authority for permissions. Legacy contacts must be explicitly linked again.
 export function linkedModules(contact:Contact, profile:any, systemMode?:string):Module[] {

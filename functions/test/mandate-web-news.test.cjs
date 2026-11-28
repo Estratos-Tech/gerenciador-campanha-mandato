@@ -235,55 +235,14 @@ test('UI web segue cabeçalho e painel oficiais, sem filtros extras e com datas 
   assert.ok(find(loaded, n => n.type === 'ul'));
 });
 
-test('UI mantém picker no topo e branco somente no modo selecionado em ambas as abas', () => {
-  for (const mode of ['official', 'web']) {
-    const { MandateCommunication } = renderModule('../../app/mandate-content.tsx', { official: mode });
-    const tree = MandateCommunication({ name: 'Parlamentar Exemplo' });
-    const nav = tree.props.children[0];
-    assert.equal(nav.type, 'nav');
-    assert.equal(nav.props['aria-label'], 'Modo de comunicação');
-    for (const [index, button] of nav.props.children.entries()) {
-      const selected = index === (mode === 'official' ? 0 : 1);
-      const classes = button.props.className.split(' ');
-      assert.equal(button.props['aria-pressed'], selected);
-      assert.equal(classes.includes('bg-white'), selected);
-      assert.equal(classes.includes('text-black'), selected);
-      assert.equal(classes.includes('bg-transparent'), !selected);
-      assert.equal(classes.includes('text-foreground'), !selected);
-      for (const token of ['border', 'rounded-full', 'focus-visible:outline-2', 'focus-visible:outline-offset-2'])
-        assert.ok(classes.includes(token));
-    }
-    if (mode === 'official') {
-      const header = find(tree, n => n.type === 'header');
-      const panel = find(tree, n => n.type === 'article' && n.props.className === 'rounded-2xl border bg-card p-6 space-y-4');
-      assert.equal(header.type, 'header');
-      assert.equal(find(header, n => n.type === 'h1').props.children, 'Comunicação');
-      assert.equal(panel.props.className, 'rounded-2xl border bg-card p-6 space-y-4');
-      for (const label of ['inicial', 'final']) {
-        const date = find(panel, n => n.type === 'input' && n.props['aria-label'].endsWith(label));
-        assert.ok(date.props.className.split(' ').includes('bg-white'));
-        assert.ok(date.props.className.split(' ').includes('text-black'));
-      }
-    } else {
-      assert.equal(find(tree, n => n.type === 'h1' || n.type === 'h2'), undefined, 'o cabeçalho web pertence somente ao componente filho');
-      assert.equal(find(tree, n => n.type === 'select'), undefined);
-    }
-  }
-});
-
-test('UI clicar no modo oficial já ativo não altera estado nem dispara busca', () => {
-  const runtime = {
-    useState: initial => [initial, () => assert.fail('não deve alterar estado')],
-    useRef: initial => ({ current: initial }),
-    useEffect() {},
-  };
-  const { MandateCommunication } = renderModule('../../app/mandate-content.tsx', {}, runtime);
-  const props = { name: 'Parlamentar Exemplo', publicQuery: () => assert.fail('não deve buscar') };
-  const tree = MandateCommunication(props);
-  const render = require('react-dom/server').renderToStaticMarkup;
-  const before = render(tree);
-  find(tree, n => n.type === 'button' && n.props['aria-pressed'] === true).props.onClick();
-  assert.equal(render(MandateCommunication(props)), before);
+test('página de Comunicação concentra a leitura em Alertas', () => {
+  const { MandateCommunication } = renderModule('../../app/mandate-content.tsx');
+  const tree = MandateCommunication({ name: 'Parlamentar Exemplo', tenantId: 'tenant-a' });
+  assert.equal(tree.type, 'section');
+  assert.equal(find(tree, n => n.type === 'nav' || n.type === 'header' || n.type === 'form'), undefined);
+  const alertView = tree.props.children;
+  assert.equal(typeof alertView.type, 'function');
+  assert.equal(alertView.props.tenantId, 'tenant-a');
 });
 
 test('UI lista somente título escapado, data UTC pt-BR e link obrigatório seguro', async () => {
@@ -507,10 +466,7 @@ test('UI web envia apenas action, tenant e datas; modo separado não altera Toda
   assert.equal(calls[0].action, 'webNews');
   assert.equal(find(tree, n => n.type === 'a'), undefined);
   const { MandateCommunication } = renderModule('../../app/mandate-content.tsx');
-  const official = MandateCommunication({ name: 'Nome visual' });
-  assert.ok(find(official, n => n.type === 'button' && n.props.children === 'Notícias na web'));
-  const select = find(official, n => n.type === 'select' && n.props['aria-label'] === 'Fonte da comunicação');
-  assert.deepEqual(Array.from(select.props.children, n => n.props.children), ['Todas as fontes', 'Câmara', 'Senado', 'STF']);
-  const web = renderModule('../../app/mandate-content.tsx', { official: 'web' }).MandateCommunication({ name: 'Nome visual' });
-  assert.equal(find(web, n => n.type === 'select'), undefined);
+  const page = MandateCommunication({ name: 'Nome visual', tenantId: 'tenant-a' });
+  assert.equal(page.props.children.props.tenantId, 'tenant-a');
+  assert.equal(find(page, n => n.type === 'select'), undefined);
 });

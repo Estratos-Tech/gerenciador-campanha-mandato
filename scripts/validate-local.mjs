@@ -15,7 +15,7 @@ function run(args) {
 }
 run(['node_modules/typescript/bin/tsc','-p','functions/tsconfig.json']);
 const unit = readdirSync(join(root,'functions/test'))
-  .filter(name => name.endsWith('.test.cjs') && !['bb-pix-handler.test.cjs','tenant-rules.test.cjs','whatsapp-assistant-handler.test.cjs','legislative-research-handler.test.cjs','amendments-auth-handler.test.cjs','amendments-fnas-firestore.test.cjs'].includes(name))
+  .filter(name => name.endsWith('.test.cjs') && !['alert-delivery.test.cjs','alert-delivery-test.test.cjs','bb-pix-handler.test.cjs','tenant-rules.test.cjs','whatsapp-assistant-handler.test.cjs','legislative-research-handler.test.cjs','amendments-auth-handler.test.cjs','amendments-tracking-handler.test.cjs','amendments-fnas-firestore.test.cjs'].includes(name))
   .map(name=>`functions/test/${name}`);
 run(['--test',...unit,...readdirSync(join(root,'tests')).filter(name=>name.endsWith('.test.mjs')).map(name=>`tests/${name}`)]);
 if (spawnSync('java',['-version'],{env,stdio:'ignore'}).status !== 0) {
@@ -24,5 +24,5 @@ if (spawnSync('java',['-version'],{env,stdio:'ignore'}).status !== 0) {
 }
 run(['node_modules/firebase-tools/lib/bin/firebase.js','emulators:exec','--only','firestore',
   '--config','firebase.test.json','--project','demo-campanha-bb',
-  'node --test functions/test/bb-pix-handler.test.cjs functions/test/tenant-rules.test.cjs functions/test/whatsapp-assistant-handler.test.cjs functions/test/legislative-research-handler.test.cjs functions/test/amendments-auth-handler.test.cjs functions/test/amendments-fnas-firestore.test.cjs']);
+  'node --test functions/test/alert-delivery.test.cjs functions/test/alert-delivery-test.test.cjs functions/test/bb-pix-handler.test.cjs functions/test/tenant-rules.test.cjs functions/test/whatsapp-assistant-handler.test.cjs functions/test/legislative-research-handler.test.cjs functions/test/amendments-auth-handler.test.cjs functions/test/amendments-tracking-handler.test.cjs functions/test/amendments-fnas-firestore.test.cjs']);
 run(['node_modules/vite/bin/vite.js','build','--config','vite.firebase.config.ts']);

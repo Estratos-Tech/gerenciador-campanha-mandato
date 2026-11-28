@@ -27,6 +27,37 @@ export function monitorPeriod(day: string, initial: boolean) {
   return { start: start.toISOString().slice(0, 10), end: day };
 }
 
+export function publicationRange(start: unknown, end: unknown, today: string) {
+  const valid = (value: unknown): value is string => typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) &&
+    new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
+  if (!valid(start) || !valid(end) || start > end || end > today)
+    throw new Error('Período de publicações inválido.');
+  const after = new Date(`${end}T12:00:00Z`);
+  after.setUTCDate(after.getUTCDate() + 1);
+  return { start, end, endExclusive: after.toISOString().slice(0, 10) };
+}
+
+export function historyBackfillRange(start: unknown, end: unknown, today: string) {
+  const range = publicationRange(start, end, today);
+  const days = (Date.parse(`${today}T12:00:00Z`) - Date.parse(`${range.start}T12:00:00Z`)) / 86_400_000;
+  if (days > 366) throw new Error('A recuperação histórica automática alcança até um ano; publicações já gravadas continuam acessíveis.');
+  return range;
+}
+
+export function historyAgainstDailyJob(
+  history: { start: string; end: string },
+  daily?: { status?: string; period?: { start?: string; end?: string } },
+): 'wait' | 'covered' | 'independent' {
+  const period = daily?.period;
+  if (!period?.start || !period.end || period.end < history.start || period.start > history.end)
+    return 'independent';
+  if (daily?.status === 'queued' || daily?.status === 'running') return 'wait';
+  if (daily?.status === 'complete' && period.start <= history.start && period.end >= history.end)
+    return 'covered';
+  return 'independent';
+}
+
 export function monitorEventId(identityKey: string, source: MandateAlertSource, row: Record<string, unknown>) {
   const published = String(row.publishedAt || row.date || '').slice(0, 10);
   let sourceId = String(row.id || row.url || '');

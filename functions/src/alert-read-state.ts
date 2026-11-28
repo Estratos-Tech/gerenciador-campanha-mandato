@@ -1,0 +1,60 @@
+import {Timestamp} from 'firebase-admin/firestore';
+import {HttpsError} from 'firebase-functions/v2/https';
+
+export type AlertKind='amendments'|'programs'|'mandate';
+type AlertSource=FirebaseFirestore.CollectionReference;
+
+function receipts(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind){
+  return db.collection('alertReadTenants').doc(tenant).collection('users').doc(uid).collection('kinds').doc(kind).collection('items');
+}
+
+// The source event is shared and immutable for reading purposes. Only its owner
+// can see a receipt, and the receipt is written through an authorized Callable.
+export async function individualReadFlags(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,docs:FirebaseFirestore.QueryDocumentSnapshot[]){
+  if(!docs.length)return new Set<string>();
+  const refs=docs.filter(doc=>doc.data().read!==true).map(doc=>receipts(db,tenant,uid,kind).doc(doc.id));
+  if(!refs.length)return new Set<string>();
+  const snapshots=await db.getAll(...refs);
+  return new Set(snapshots.filter(doc=>doc.exists).map(doc=>doc.id));
+}
+
+export async function markIndividualRead(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,source:AlertSource,id:string,allowedScopes:string[],field:'scope'|'identityKey'='scope'){
+  const snapshot=await source.doc(id).get();
+  if(!snapshot.exists||!allowedScopes.includes(snapshot.data()?.[field]))
+    throw new HttpsError('not-found','Alerta não encontrado neste escopo.');
+  if(snapshot.data()?.read===true)return;
+  try{
+    await receipts(db,tenant,uid,kind).doc(id).create({scope:snapshot.data()![field],readAt:Timestamp.now()});
+  }catch(error){
+    if((error as {code?:unknown})?.code!==6&&(error as {code?:unknown})?.code!=='already-exists')throw error;
+  }
+}
+
+export async function individualUnreadCount(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,source:AlertSource,allowedScopes:string[],field:'scope'|'identityKey'='scope'){
+  const collection=receipts(db,tenant,uid,kind);
+  const totals=await Promise.all([...new Set(allowedScopes)].map(async scope=>{
+    // Single-field equality avoids requiring a new composite index on HML.
+    const [sourceDocs,readDocs]=await Promise.all([source.where(field,'==',scope).get(),collection.where('scope','==',scope).get()]);
+    const unread=new Set(sourceDocs.docs.filter(doc=>doc.data().read!==true).map(doc=>doc.id));
+    readDocs.docs.forEach(doc=>unread.delete(doc.id));
+    return unread.size;
+  }));
+  return totals.reduce((total,value)=>total+value,0);
+}
+
+export async function markAllIndividualRead(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,source:AlertSource,allowedScopes:string[],field:'scope'|'identityKey'='scope'){
+  const collection=receipts(db,tenant,uid,kind);
+  let written=0;
+  for(const scope of new Set(allowedScopes)){
+    const [sourceDocs,readDocs]=await Promise.all([source.where(field,'==',scope).get(),collection.where('scope','==',scope).get()]);
+    const already=new Set(readDocs.docs.map(doc=>doc.id));
+    const pending=sourceDocs.docs.filter(doc=>doc.data().read!==true&&!already.has(doc.id));
+    for(let index=0;index<pending.length;index+=400){
+      const batch=db.batch();
+      pending.slice(index,index+400).forEach(doc=>batch.set(collection.doc(doc.id),{scope,readAt:Timestamp.now()},{merge:true}));
+      await batch.commit();
+      written+=Math.min(400,pending.length-index);
+    }
+  }
+  return written;
+}

@@ -26,5 +26,7 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 - [ADR 015 — Emendas com fontes públicas e complemento autenticado](ADR-015-emendas-fontes-publicas.md)
 
 - [ADR 016 — Frontend e Functions FNS no Docker Compose](ADR-016-compose-functions-fns.md)
+- [ADR 017 — Leitura individual de alertas](ADR-017-leitura-individual-de-alertas.md)
+- [ADR 018 — Preferências e entregas de alertas](ADR-018-preferencias-e-entregas-de-alertas.md)
 
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.

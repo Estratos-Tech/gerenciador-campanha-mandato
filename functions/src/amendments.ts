@@ -4,6 +4,7 @@ import {projectAmendmentFinancials} from './amendment-financial-projection';
 import {coverageForAmendment} from './amendment-source-coverage';
 import {publicImpediments,PUBLIC_IMPEDIMENT_VERSION} from './amendments-public-impediments';
 import {markAllNotificationsRead,notificationPage,unreadNotificationCounts,type NotificationScope} from './amendment-notifications';
+import {individualReadFlags,markIndividualRead} from './alert-read-state';
 import {collectPublicPortal,PUBLIC_PORTAL_VERSION} from './amendments-public-portal';
 import {publicPlanHistory,PUBLIC_TRANSFER_VERSION} from './amendments-public-transfers';
 import {PUBLIC_SOURCE_POLICY_VERSION,sourceFailureRetry,sourceRefreshDeferred,publicRow,hasSiopAccess,publicSourcesComplete,sourceIsPartial,publicMonitorDelta,publicEventId} from './amendment-public-policy';
@@ -298,7 +299,7 @@ function notificationScopes(raw:any,owner:Identity,config:MonitorConfig|null|und
   const amendments:string[]=belongs?(raw?.activeScopes?.filter((x:any)=>(raw?.identityFingerprint===identityFingerprint||x.authorCode===config!.authorCode)&&(config!.monitorAllYears||x.year===config!.year)).map((x:any)=>x.scope)||[digest([config!.name,config!.year,config!.authorCode])]):[];
   return {amendments:[...new Set(amendments)],programs:typeof raw?.programScope==='string'?[raw.programScope]:[]};
 }
-async function state(tenant:string) {
+async function state(tenant:string,uid:string) {
   const [doc,owner,programsUf,snapshots,notices,programNotices]=await Promise.all([
     root(tenant).get(),identity(tenant),programUf(tenant).catch(()=>''),
     root(tenant).collection('sources').select('scope','source','year','status','message','checkedAt','successAt','baselineCount','sourcePublishedAt','connectorVersion','attemptedStatus','attemptedMessage','attemptedAt','attemptedYear','attemptedUf','attemptedScope').get(),
@@ -308,13 +309,19 @@ async function state(tenant:string) {
   const raw=doc.data();
   const config=await monitorConfig(tenant,raw);
   const access=notificationScopes(raw,owner,config),scopes=new Set(access.amendments);
-  const unreadCounts=await unreadNotificationCounts(root(tenant),access);
+  const unreadCounts=await unreadNotificationCounts(root(tenant),uid,access);
+  const amendmentDocuments=notices.docs.filter(d=>scopes.has(d.data().scope));
+  const programDocuments=programNotices.docs.filter(d=>access.programs.includes(d.data().scope));
+  const [amendmentReads,programReads]=await Promise.all([
+    individualReadFlags(db,tenant,uid,'amendments',amendmentDocuments),
+    individualReadFlags(db,tenant,uid,'programs',programDocuments),
+  ]);
   const programSnapshot=snapshots.docs.find(doc=>doc.id==='programas-transferegov'),programData=programSnapshot?.data();
   return { refreshing:raw?.lockUntil?.toMillis?.()>Date.now(),programsUf,programMonitor:programData?{status:programData.attemptedStatus||programData.status||'unknown',count:programData.baselineCount??Number(/^(\d+) programas/.exec(programData.message||'')?.[1]||0),message:programData.attemptedMessage||programData.message||'',checkedAt:(programData.attemptedAt||programData.checkedAt)?.toDate?.().toISOString(),successAt:programData.successAt?.toDate().toISOString()}:null,settings:config?{sourceMode:raw?.sourceMode==='enriched'?'enriched':'public',name:owner.name,year:config.year,authorCode:owner.budgetAuthorCode||'',enabled:config.enabled,monitorAllYears:config.monitorAllYears===true,portalKeyStored:!!config.portalKey,siopTokenStored:!!config.siopToken,siopLoginStored:!!(config.siopCpf&&config.siopPassword),sectorAccess:Object.fromEntries((['estruturasuas','simec-fnde'] as SectorSource[]).map(source=>[source,{tokenStored:!!config.sectorAccess?.[source]?.token,endpoint:config.sectorAccess?.[source]?.endpoint||'',authMode:config.sectorAccess?.[source]?.authMode||'bearer',headerName:config.sectorAccess?.[source]?.headerName||''}])),version:raw?.version}:null,
     sources:snapshots.docs.filter(d=>scopes.has(d.data().scope)).map(d=>({source:d.id,...d.data(),checkedAt:d.data().checkedAt?.toDate().toISOString(),successAt:d.data().successAt?.toDate().toISOString()})),
     unreadCounts,
-    notifications:notices.docs.filter(d=>scopes.has(d.data().scope)).map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toDate().toISOString()})),
-    programNotifications:programNotices.docs.filter(d=>d.data().scope===raw?.programScope).map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toDate().toISOString()})) };
+    notifications:amendmentDocuments.map(d=>({id:d.id,...d.data(),read:d.data().read===true||amendmentReads.has(d.id),createdAt:d.data().createdAt?.toDate().toISOString()})),
+    programNotifications:programDocuments.map(d=>({id:d.id,...d.data(),read:d.data().read===true||programReads.has(d.id),createdAt:d.data().createdAt?.toDate().toISOString()})) };
 }
 
 async function syncPrograms(tenant:string, raw:any, saved:MonitorConfig, run:string,runField:'run'|'programRun'='run') {
@@ -384,7 +391,7 @@ async function ensureProgramBaseline(tenant:string){
   if(source?.attemptedStatus==='error'&&attemptedAt>Date.now()-5*60*1000)return;
   await refreshProgramsWithoutConfiguration(tenant);
 }
-async function programAlertsState(tenant:string,start:string,end:string){
+async function programAlertsState(tenant:string,uid:string,start:string,end:string){
   if((start&&!/^\d{4}-\d{2}-\d{2}$/.test(start))||(end&&!/^\d{4}-\d{2}-\d{2}$/.test(end))||(start&&end&&start>end))throw new HttpsError('invalid-argument','Período inválido.');
   await ensureProgramBaseline(tenant);
   const r=root(tenant);
@@ -395,10 +402,12 @@ async function programAlertsState(tenant:string,start:string,end:string){
   ]);
   const raw=rootSnapshot.data(),source=sourceSnapshot.data();
   const programs=programsInPeriod(source?.scope===raw?.programScope&&Array.isArray(source?.rows)?source.rows.map(repairTransferProgramText):[],start,end);
-  const programNotifications=snapshot.docs.filter(doc=>{
+  const selected=snapshot.docs.filter(doc=>{
     const data=doc.data(),program=data.program;if(data.scope!==raw?.programScope||!program)return false;
     return programsInPeriod([program],start,end).length===1;
-  }).map(doc=>{const data=doc.data();return {id:doc.id,...data,program:repairTransferProgramText(data.program),createdAt:data.createdAt?.toDate().toISOString()};});
+  });
+  const read=await individualReadFlags(db,tenant,uid,'programs',selected);
+  const programNotifications=selected.map(doc=>{const data=doc.data();return {id:doc.id,...data,read:data.read===true||read.has(doc.id),program:repairTransferProgramText(data.program),createdAt:data.createdAt?.toDate().toISOString()};});
   let programsUf='';try{programsUf=await programUf(tenant);}catch{}
   return {programsUf,programs,programNotifications};
 }
@@ -730,9 +739,9 @@ export async function handleAmendments(req:CallableRequest) {
   if(action==='notificationPage'){
     const [snapshot,owner]=await Promise.all([root(tenant).get(),identity(tenant)]);
     const raw=snapshot.data(),config=await monitorConfig(tenant,raw);
-    return notificationPage(root(tenant),notificationScopes(raw,owner,config),req.data.kind,req.data.after);
+    return notificationPage(root(tenant),req.auth!.uid,notificationScopes(raw,owner,config),req.data.kind,req.data.after);
   }
-  if(action==='programAlerts')return programAlertsState(tenant,String(req.data.periodStart||''),String(req.data.periodEnd||''));
+  if(action==='programAlerts')return programAlertsState(tenant,req.auth!.uid,String(req.data.periodStart||''),String(req.data.periodEnd||''));
   if(action==='programDetails'){
     const sourceId=String(req.data.sourceId||''),code=String(req.data.code||''),notificationId=String(req.data.programNotificationId||'');
     if(!/^\d{1,20}$/.test(sourceId)||!/^\d{8,20}$/.test(code))throw new HttpsError('invalid-argument','Programa inválido.');
@@ -865,7 +874,7 @@ export async function handleAmendments(req:CallableRequest) {
         if(raw?.lockUntil?.toMillis()>Date.now())throw new HttpsError('aborted','Aguarde a consulta em andamento.');
         tx.set(ref,{sourceMode:'public',publicMonitoring:true,enabled:true,version:randomUUID(),updatedAt:Timestamp.now(),updatedBy:req.auth!.uid},{merge:true});
       });
-      return state(tenant);
+      return state(tenant,req.auth!.uid);
     }
     const mandates=await mandateContext(tenant);
     let selected:Awaited<ReturnType<typeof scopedAuthor>>|null=null,lastError:unknown;
@@ -901,17 +910,21 @@ export async function handleAmendments(req:CallableRequest) {
   else if(action==='readAll') {
     const [snapshot,owner]=await Promise.all([root(tenant).get(),identity(tenant)]);
     const raw=snapshot.data(),config=await monitorConfig(tenant,raw);
-    await markAllNotificationsRead(root(tenant),notificationScopes(raw,owner,config));
+    await markAllNotificationsRead(root(tenant),req.auth!.uid,notificationScopes(raw,owner,config));
   }
   else if(action==='readProgram') {
     const id=String(req.data.id||'');if(!/^[a-f0-9]{64}$/.test(id))throw new HttpsError('invalid-argument','Alerta inválido.');
-    await root(tenant).collection('programNotifications').doc(id).update({read:true});
+    const [snapshot,owner]=await Promise.all([root(tenant).get(),identity(tenant)]);
+    const raw=snapshot.data(),config=await monitorConfig(tenant,raw);
+    await markIndividualRead(db,tenant,req.auth!.uid,'programs',root(tenant).collection('programNotifications'),id,notificationScopes(raw,owner,config).programs);
   }
   else if(action==='read') {
     const id=String(req.data.id||'');if(!/^[a-f0-9]{64}$/.test(id))throw new HttpsError('invalid-argument','Alerta inválido.');
-    await root(tenant).collection('notifications').doc(id).update({read:true});
+    const [snapshot,owner]=await Promise.all([root(tenant).get(),identity(tenant)]);
+    const raw=snapshot.data(),config=await monitorConfig(tenant,raw);
+    await markIndividualRead(db,tenant,req.auth!.uid,'amendments',root(tenant).collection('notifications'),id,notificationScopes(raw,owner,config).amendments);
   } else if(action!=='state')throw new HttpsError('invalid-argument','Ação inválida.');
-  return state(tenant);
+  return state(tenant,req.auth!.uid);
   });
 }
 export const manageAmendments=onCall({...options,cors:true,invoker:'private'},handleAmendments);

@@ -18,7 +18,7 @@ type AlertPage={items:Alert[];hasMore:boolean;nextCursor:string|null};
 
 export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='preview',programView='all',amendmentContexts,onSelectAmendment}:{tenantId:string;kind:'programs'|'amendments';embedded?:boolean;cacheUserId?:string;programView?:'all'|'alerts'|'programs';amendmentContexts?:ReadonlyMap<string,AmendmentNumberContext>;onSelectAmendment?:(amendment:string,rp?:string)=>void}) {
   const cacheScope=[cacheUserId,tenantId] as const;
-  const shared=useAmendmentNotifications(tenantId);
+  const shared=useAmendmentNotifications(tenantId,cacheUserId);
   const state=shared.data;
   const [programs,setPrograms]=useState<ProgramsState|null>(()=>peekAmendmentsCache<ProgramsState>('program-alerts',[...cacheScope,'',''])||null);
   const [period,setPeriod]=useState({start:'',end:''});

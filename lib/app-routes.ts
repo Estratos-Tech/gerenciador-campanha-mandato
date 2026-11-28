@@ -12,6 +12,7 @@ export const sectionRoutes: Record<string, string> = {
   'Pesquisa legislativa': '/pesquisa-legislativa',
   Propostas: '/propostas',
   Comunicação: '/comunicacao',
+  Alertas: '/alertas',
   'Notas e reembolsos': '/reembolsos',
   'Resultado Eleições 2026': '/resultados-2026',
   'Meu Resultado': '/meu-resultado',

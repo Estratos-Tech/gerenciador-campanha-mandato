@@ -45,6 +45,8 @@ Um tenant pode operar em `campaign` ou `mandate`, conforme `Tenant.systemMode`.
 
 O modo altera navegação e disponibilidade de seções, mas não substitui a autorização. Links diretos continuam sujeitos ao perfil, ao status do tenant e às verificações do backend.
 
+Em Mandato, `/alertas` reúne as listas de emendas, programas, comunicação oficial e notícias. Cada monitor continua dono de seus eventos e coleta. A leitura individual usa recibos privados compartilhados entre as Callables, conforme o [ADR 017](adr/ADR-017-leitura-individual-de-alertas.md). Preferências e intenções de entrega usam uma outbox comum, com jobs de e-mail e WhatsApp específicos, conforme o [ADR 018](adr/ADR-018-preferencias-e-entregas-de-alertas.md).
+
 ## Fluxos de acesso
 
 ### Acesso direto ao Firestore
@@ -57,7 +59,7 @@ O frontend chama Cloud Functions para criar usuários, importar dados, executar 
 
 ### Processamento assíncrono
 
-O monitor diário de Comunicação e Notícias segue o mesmo backend Firebase: agendamento → jobs por tenant/fonte com checkpoint → eventos internos privados → outbox → entregas WhatsApp e e-mail opt-in. A primeira leitura é linha de base; falhas parciais permanecem visíveis. O contrato e os limites estão no [Módulo Comunicação](modules/communications.md#monitor-diário-de-comunicação-e-notícias).
+O monitor diário de Comunicação e Notícias segue o mesmo backend Firebase: agendamento → jobs por tenant/fonte com checkpoint → eventos internos privados → outbox comum de intenções → jobs WhatsApp e e-mail opt-in. Pagamentos de Emendas também entram nessa outbox após o monitor registrar o evento. A primeira leitura é linha de base; falhas parciais permanecem visíveis. O contrato e os limites estão no [Módulo Comunicação](modules/communications.md#monitor-diário-de-comunicação-e-notícias).
 
 Monitores de emendas, alertas, Instagram e mobilização executam por agenda ou fila. Webhooks de WhatsApp e Banco do Brasil entram por endpoints HTTP e precisam validar assinatura, segredo ou vínculo antes de alterar estado.
 

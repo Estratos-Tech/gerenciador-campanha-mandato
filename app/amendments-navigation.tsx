@@ -4,9 +4,9 @@ import {useAmendmentNotifications} from './use-amendment-notifications';
 import {notificationCounts} from '@/lib/amendment-notifications-store';
 import {amendmentNavigation} from '@/lib/app-routes';
 
-export function AmendmentsNavigation({tenantId,active,onNavigate}:{tenantId:string;active:boolean;onNavigate:()=>void}) {
+export function AmendmentsNavigation({tenantId,userId='preview',active,onNavigate}:{tenantId:string;userId?:string;active:boolean;onNavigate:()=>void}) {
   const location=useLocation();
-  const {data,error}=useAmendmentNotifications(tenantId);
+  const {data,error}=useAmendmentNotifications(tenantId,userId);
   const counts=data?notificationCounts(data):null;
   const coverage=counts?.global?'no escopo do tenant':'no retrato disponível';
   const badge=(count:number)=>count>0?<span className="ml-auto rounded-full bg-sidebar-primary px-2 py-0.5 text-xs text-sidebar-primary-foreground" aria-label={`${count} não lidos ${coverage}`}>{count>99?'99+':count}</span>:null;

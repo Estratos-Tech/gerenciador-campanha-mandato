@@ -1,6 +1,7 @@
 const {test, before, after} = require('node:test');
 const assert = require('node:assert/strict');
-if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') throw Error('Somente emulador local.');
+const emulatorPort=Number(/^127\.0\.0\.1:(\d+)$/.exec(process.env.FIRESTORE_EMULATOR_HOST||'')?.[1]);
+if (!emulatorPort) throw Error('Somente emulador local.');
 process.env.GCLOUD_PROJECT = 'demo-campanha-bb';
 const {initializeApp: adminApp} = require('firebase-admin/app');
 const {getFirestore} = require('firebase-admin/firestore');
@@ -11,7 +12,7 @@ const {getFirestore: clientDb, connectFirestoreEmulator, doc, setDoc, getDoc, de
 const prefix = `isolation-${Date.now()}`;
 const tenantA = `${prefix}-a`, tenantB = `${prefix}-b`, uid = `${prefix}-admin`;
 const app = initializeApp({projectId:'demo-campanha-bb'},prefix), client = clientDb(app);
-connectFirestoreEmulator(client,'127.0.0.1',8180,{mockUserToken:{sub:uid,email:'rules@example.test'}});
+connectFirestoreEmulator(client,'127.0.0.1',emulatorPort,{mockUserToken:{sub:uid,email:'rules@example.test'}});
 const financial = ['campaignExpenses','fuelEntries','campaignVehicles','financeSettings','financeContractors','financeDuplicateReviews'];
 const writable = [...financial,'sources','groups','events','engagements'];
 before(async()=>{

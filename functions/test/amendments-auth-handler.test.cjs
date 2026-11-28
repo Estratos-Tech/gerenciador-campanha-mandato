@@ -5,10 +5,12 @@ const amendmentScope=require('../lib/amendment-scope');let authorCalls=0;amendme
 const {handleAmendments}=require('../lib/amendments');const {getFirestore}=require('firebase-admin/firestore');const db=getFirestore();const prefix='am-auth-'+Date.now(),a=prefix+'a',b=prefix+'b',uid=prefix+'u';
 const req=data=>({auth:{uid,token:{email:'test@example.test'}},data:{tenantId:a,...data}});
 test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores',async()=>{
- const pageTenant=prefix+'pages',pageUser=prefix+'pages-user';
+ const pageTenant=prefix+'pages',pageUser=prefix+'pages-user',otherUser=prefix+'pages-other';
  const req=data=>({auth:{uid:pageUser,token:{email:'pages@example.test'}},data:{tenantId:pageTenant,...data}});
+ const otherReq=data=>({auth:{uid:otherUser,token:{email:'other@example.test'}},data:{tenantId:pageTenant,...data}});
  await db.collection('tenants').doc(pageTenant).set({status:'active',tseUf:'RO',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999',uf:'RO'}});
  await db.collection('users').doc(pageUser).set({active:true,role:'admin',tenantId:pageTenant});
+ await db.collection('users').doc(otherUser).set({active:true,role:'admin',tenantId:pageTenant});
  const {Timestamp}=require('firebase-admin/firestore');
  const parent=db.collection('amendmentMonitors').doc(pageTenant);
  await parent.set({sourceMode:'public',activeScopes:[{scope:'current',authorCode:'9999',year:2026},{scope:'history',authorCode:'9999',year:2025},{scope:'retired',authorCode:'8888',year:2026}],programScope:'program-current'});
@@ -35,12 +37,16 @@ test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores
  assert.equal(programTail.items.length,12);assert.equal(programTail.hasMore,false);
  assert.equal(new Set([...programPage.items,...programTail.items].map(n=>n.id)).size,32);
  const read=await handleAmendments(req({action:'read',id:id(1)}));assert.equal(read.unreadCounts.amendments,82);
+ assert.equal((await handleAmendments(otherReq({action:'state'}))).unreadCounts.amendments,83);
+ assert.equal((await parent.collection('notifications').doc(id(1)).get()).data().read,false);
+ await assert.rejects(handleAmendments(req({action:'read',id:id(200)})),{code:'not-found'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',after:id(200)})),{code:'invalid-argument'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',after:id(999)})),{code:'invalid-argument'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'bad'})),{code:'invalid-argument'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',tenantId:b})),{code:'permission-denied'});
  const allRead=await handleAmendments(req({action:'readAll'}));
  assert.deepEqual(allRead.unreadCounts,{amendments:0,programs:0,total:0});
+ assert.deepEqual((await handleAmendments(otherReq({action:'state'}))).unreadCounts,{amendments:83,programs:32,total:115});
  assert.equal((await parent.collection('notifications').doc(id(200)).get()).data().read,false,'escopo de outra autoria permanece não lido');
  assert.equal((await db.collection('amendmentMonitors').doc(b).collection('notifications').doc(id(999)).get()).data().read,false,'outro tenant permanece não lido');
  assert.deepEqual((await handleAmendments(req({action:'readAll'}))).unreadCounts,{amendments:0,programs:0,total:0},'ação é idempotente');
@@ -92,7 +98,8 @@ test('payment notifications preserve read state on repeated events and carry the
   row={...row,date:'04/11/2026'};await expireTransparency();const next=await call({action:'sync'});assert.equal(next.notifications.length,1);assert.equal(next.notifications[0].row.date,'04/11/2026');const id=next.notifications[0].id;
   await call({action:'read',id});const createdAt=(await root.collection('notifications').doc(id).get()).data().createdAt.toMillis();
   row={...row,date:'03/11/2026'};await expireTransparency();await call({action:'sync'});row={...row,date:'04/11/2026'};await expireTransparency();await call({action:'sync'});
-  const event=(await root.collection('notifications').doc(id).get()).data();assert.equal(event.read,true);assert.equal(event.createdAt.toMillis(),createdAt);
+  const event=(await root.collection('notifications').doc(id).get()).data();assert.equal(event.read,false);assert.equal(event.createdAt.toMillis(),createdAt);
+  assert.equal((await call({action:'state'})).notifications.find(notification=>notification.id===id)?.read,true);
   publicPortal.collectPublicPortal=async()=>{throw new Error('Fonte indisponível');};await expireTransparency();await call({action:'sync'});
   const preserved=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(preserved.total,1);assert.equal(preserved.cacheStatus,'partial');assert.equal(preserved.rows[0].amendment,row.amendment);
  }finally{Object.assign(core,{json:saved.json,transferPages:saved.transferPages,siop:saved.siop,transferegov:saved.transferegov});publicPortal.collectPublicPortal=saved.collectPublicPortal;publicTransfers.publicPlanHistory=saved.publicPlanHistory;collective.collectiveMonitor=saved.collective;parcerias.operationalParcerias=saved.parcerias;discricionarias.collectDiscretionaryProposals=saved.discricionarias;impedimentos.publicImpediments=saved.impedimentos;Object.assign(programs,{transferPrograms:saved.transferPrograms,addExplicitProgramMatches:saved.addExplicitProgramMatches});await db.collection('users').doc(uid).update({tenantId:a});}

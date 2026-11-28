@@ -24,6 +24,7 @@ import {onSchedule} from 'firebase-functions/v2/scheduler';
 import {defineSecret} from 'firebase-functions/params';
 import {authorized,Contact,hash,phoneAliases,modules,Module,parseContact,paymentAlert,projectRecord,selectedModule,verifySignature,linkedModules,agendaWriteAllowed} from './whatsapp-assistant-core';
 import { monitorIdentity } from './mandate-alert-model';
+import {alertDeliveryRef,deliveryIntent,whatsappPreference,whatsappPreferenceRef} from './alert-delivery';
 if(!getApps().length)initializeApp();
 const db=getFirestore(),master=defineSecret('BB_BANK_CONFIG_KEY');
 const opts={region:'southamerica-east1',serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',secrets: integrationSecretBindings([master]),timeoutSeconds:240,memory:'512MiB' as const};
@@ -60,13 +61,17 @@ export async function handleWhatsAppAssistant(req:CallableRequest){
   c={...c,modules:linked.modules};
   if(c.paymentAlerts&&!c.modules.includes('emendas'))throw new HttpsError('permission-denied','Este login não possui acesso a Emendas.');
   if((c.communicationAlerts||c.newsAlerts)&&!c.modules.includes('comunicacao'))throw new HttpsError('permission-denied','Este login não possui acesso a Comunicação.');
-  const ref=contacts.doc(hash(c.phone));
-  await db.runTransaction(async tx=>{const variants=await Promise.all(phoneAliases(c.phone).map(p=>tx.get(contacts.doc(hash(p)))));const old=variants.find(d=>d.id===ref.id)?.data();if(variants.some(d=>d.exists&&d.id!==ref.id))throw new HttpsError('already-exists','Este WhatsApp já possui um cadastro. Use o cadastro existente.');if(old&&old.tenantId!==tenantId)throw new HttpsError('already-exists','Telefone indisponível para este cadastro.');
+  const ref=contacts.doc(hash(c.phone)),prefRef=whatsappPreferenceRef(db,tenantId,ref.id);
+  await db.runTransaction(async tx=>{const [variants,prefSnapshot]=await Promise.all([Promise.all(phoneAliases(c.phone).map(p=>tx.get(contacts.doc(hash(p))))),tx.get(prefRef)]);const old=variants.find(d=>d.id===ref.id)?.data();if(variants.some(d=>d.exists&&d.id!==ref.id))throw new HttpsError('already-exists','Este WhatsApp já possui um cadastro. Use o cadastro existente.');if(old&&old.tenantId!==tenantId)throw new HttpsError('already-exists','Telefone indisponível para este cadastro.');
    if((old?.version||'')!==(req.data.version||''))throw new HttpsError('aborted','O cadastro mudou. Atualize a página.');
-   tx.set(ref,{...c,version:randomUUID(),enabledAt:old?.enabled&&c.enabled?old.enabledAt:Date.now(),
-    communicationAlertsAt:c.communicationAlerts?(old?.communicationAlerts?old.communicationAlertsAt||Date.now():Date.now()):null,
-    newsAlertsAt:c.newsAlerts?(old?.newsAlerts?old.newsAlertsAt||Date.now():Date.now()):null,
-    updatedAt:Timestamp.now(),updatedBy:uid});
+   const before=(old?.userId===c.userId?prefSnapshot.data():null)||old;
+   const sameUser=old?.userId===c.userId;
+   const values={paymentAlerts:c.paymentAlerts,communicationAlerts:c.communicationAlerts,newsAlerts:c.newsAlerts,
+    paymentAlertsAt:c.paymentAlerts?(sameUser&&before?.paymentAlerts?before.paymentAlertsAt||old?.enabledAt||Date.now():Date.now()):null,
+    communicationAlertsAt:c.communicationAlerts?(sameUser&&before?.communicationAlerts?before.communicationAlertsAt||Date.now():Date.now()):null,
+    newsAlertsAt:c.newsAlerts?(sameUser&&before?.newsAlerts?before.newsAlertsAt||Date.now():Date.now()):null};
+   tx.set(ref,{...c,...values,version:randomUUID(),enabledAt:old?.enabled&&c.enabled?old.enabledAt:Date.now(),updatedAt:Timestamp.now(),updatedBy:uid});
+   tx.set(prefRef,{tenantId,userId:c.userId,contactId:ref.id,recipientType:'whatsapp',...values,updatedAt:Timestamp.now()},{merge:true});
    tx.create(db.collection('auditLogs').doc(),{tenantId,actorId:uid,action:'assistant.contact.updated',contactId:ref.id,createdAt:Timestamp.now()});});
  }else if(action==='saveIntegration'){
   if(!platform)throw new HttpsError('permission-denied','Somente administrador da plataforma.');
@@ -235,12 +240,16 @@ export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whats
   let payload:any;let requiredModule:Module|undefined;
   if(job.kind==='alert'){
    requiredModule='emendas';
-   if(!cfg.alertTemplate||!c.paymentAlerts||!c.modules.includes('emendas')){await ref.update({status:'cancelled'});return;}
+   const saved=(await whatsappPreferenceRef(db,job.tenantId,job.contactId).get()).data();
+   const subscription=whatsappPreference(saved,c,'amendment_payment');
+   const eventAt=Number(job.eventObservedAt||0);
+   if(!cfg.alertTemplate||!subscription.enabled||eventAt>0&&subscription.enabledAt>eventAt||!c.modules.includes('emendas')){await ref.update({status:'cancelled'});return;}
    payload={type:'template',template:{name:cfg.alertTemplate,language:{code:'pt_BR'},components:[{type:'body',parameters:[job.clientName,job.amendment,job.source,job.sourceStatus,job.date].map(text=>({type:'text',text:String(text||'Não informado').slice(0,200)}))}]}};
   }else if(job.kind==='mandate-alert'){
    requiredModule='comunicacao';
-   const enabledAt=Number(job.category==='news'?c.newsAlertsAt:c.communicationAlertsAt);
-   if(!cfg.mandateAlertTemplate||!(job.category==='news'?c.newsAlerts:c.communicationAlerts)||!c.modules.includes('comunicacao')||!Number.isFinite(enabledAt)||enabledAt<=0||enabledAt>Number(job.eventObservedAt||0)){await ref.update({status:'cancelled'});return;}
+   const saved=(await whatsappPreferenceRef(db,job.tenantId,job.contactId).get()).data();
+   const subscription=whatsappPreference(saved,c,job.category==='news'?'news':'official');
+   if(!cfg.mandateAlertTemplate||!subscription.enabled||!c.modules.includes('comunicacao')||!Number.isFinite(subscription.enabledAt)||subscription.enabledAt<=0||subscription.enabledAt>Number(job.eventObservedAt||0)){await ref.update({status:'cancelled'});return;}
    payload={type:'template',template:{name:cfg.mandateAlertTemplate,language:{code:'pt_BR'},components:[{type:'body',parameters:[job.clientName,job.category==='news'?'Notícia pelo nome':'Comunicação oficial',job.title,job.source+' · '+job.date,job.url].map(text=>({type:'text',text:String(text||'Não informado').slice(0,200)}))}]}};
   }else{
    let question=job.text;
@@ -370,6 +379,12 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
    }
   }
   c=await validContact(job);const latest=await config();if(!c||!latest.enabled||latest.version!==cfg.version||requiredModule&&!authorized(c,job.tenantId,requiredModule)){await ref.update({status:'cancelled'});return;}
+  if(job.kind==='alert'||job.kind==='mandate-alert'){
+   const saved=(await whatsappPreferenceRef(db,job.tenantId,job.contactId).get()).data();
+   const subscription=whatsappPreference(saved,c,job.kind==='alert'?'amendment_payment':job.category==='news'?'news':'official');
+   const eventAt=Number(job.eventObservedAt||0);
+   if(!subscription.enabled||eventAt>0&&(!Number.isFinite(subscription.enabledAt)||subscription.enabledAt>eventAt)){await ref.update({status:'cancelled'});return;}
+  }
   if(job.kind==='mandate-alert'){
    const tenant=(await db.collection('tenants').doc(job.tenantId).get()).data();
    let current='';try{current=monitorIdentity(tenant?.parliamentarian).key;}catch{/* cancelled below */}
@@ -383,11 +398,11 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
 });
 export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,alert:any){
  const cs=await contacts.where('tenantId','==',tenantId).get();
- const selected=cs.docs.filter(doc=>{const c=doc.data() as Contact;return alert.category==='news'?c.newsAlerts===true:c.communicationAlerts===true;});
  const observedAt=alert.observedAt?.toMillis?.()||0;
- const eligible=(await Promise.all(selected.map(async doc=>({doc,contact:await linkedContact(doc.data() as Contact)}))))
-  .filter(({doc,contact})=>!!contact&&authorized(contact,tenantId,'comunicacao')&&
-   Number(doc.data()[alert.category==='news'?'newsAlertsAt':'communicationAlertsAt']||Infinity)<=observedAt);
+ const eligible=(await Promise.all(cs.docs.map(async doc=>({doc,contact:await linkedContact(doc.data() as Contact),
+  preference:whatsappPreference((await whatsappPreferenceRef(db,tenantId,doc.id).get()).data(),doc.data(),alert.category==='news'?'news':'official')}))))
+  .filter(({contact,preference})=>!!contact&&authorized(contact,tenantId,'comunicacao')&&
+   preference.enabled&&preference.enabledAt>0&&preference.enabledAt<=observedAt);
  if(!eligible.length)return 0;
  const cfg=await config();
  if(!cfg.enabled||!cfg.mandateAlertTemplate)throw Error('Template WhatsApp de Comunicação não configurado.');
@@ -402,17 +417,73 @@ export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,
  }
  return queued;
 }
+export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contactId:string,kind:'amendments'|'programs'|'official'|'news',clientName:string){
+ const snapshot=await contacts.doc(contactId).get();
+ const stored=snapshot.data() as Contact|undefined;
+ if(!stored||stored.tenantId!==tenantId||stored.userId!==userId)throw Error('Selecione um WhatsApp vinculado ao seu login.');
+ const contact=await linkedContact(stored);
+ const module:Module=kind==='official'||kind==='news'?'comunicacao':'emendas';
+ if(!contact||!authorized(contact,tenantId,module))throw Error('Contato sem consentimento ou acesso à origem selecionada.');
+ const configNow=await config();
+ if(!configNow.enabled||!configNow.phoneNumberId||!configNow.metaToken)throw Error('Integração WhatsApp indisponível.');
+ const saved=(await whatsappPreferenceRef(db,tenantId,contactId).get()).data();
+ const preference=whatsappPreference(saved,stored,kind==='news'?'news':kind==='official'?'official':'amendment_payment');
+ if(!preference.enabled)throw Error('Ative os alertas desta origem para o contato antes do teste.');
+ const today=new Date().toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});
+ const isMandate=kind==='official'||kind==='news';
+ const template=isMandate?configNow.mandateAlertTemplate:configNow.alertTemplate;
+ if(!template)throw Error('Template WhatsApp desta origem não configurado.');
+ const label={amendments:'Emenda',programs:'Programa',official:'Comunicação oficial',news:'Notícia'}[kind];
+ const parameters=isMandate
+  ?[clientName,label,`Alerta de teste · ${label}`,`Painel de alertas · ${today}`,'Abra o painel para conferir o teste']
+  :[clientName,`${label} de teste`,'Painel de alertas','Envio de teste',today];
+ const response=await fetch(`https://graph.facebook.com/v23.0/${configNow.phoneNumberId}/messages`,{
+  method:'POST',headers:{Authorization:`Bearer ${configNow.metaToken}`,'Content-Type':'application/json'},
+  body:JSON.stringify({messaging_product:'whatsapp',to:contact.phone,type:'template',template:{name:template,language:{code:'pt_BR'},components:[{type:'body',parameters:parameters.map(value=>({type:'text',text:value}))}]}}),
+  signal:AbortSignal.timeout(20000),
+ });
+ if(!response.ok)throw Error(`WhatsApp HTTP ${response.status}`);
+ const result=await response.json() as {messages?:{id?:string}[]};
+ if(!result.messages?.[0]?.id)throw Error('WhatsApp não confirmou a aceitação.');
+ return result.messages[0].id;
+}
+export async function queuePaymentWhatsAppAlertsForEvent(tenantId:string,eventId:string,scope:string){
+ const noticeSnapshot=await db.collection('amendmentMonitors').doc(tenantId).collection('notifications').doc(eventId).get();
+ const notice=noticeSnapshot.data(),row=notice?.row,tenant=(await db.collection('tenants').doc(tenantId).get()).data();
+ if(tenant?.status!=='active'||!notice||notice.scope!==scope||!paymentAlert(row))return 0;
+ const cfg=await config();
+ if(!cfg.enabled||!cfg.alertTemplate)throw Error('Template WhatsApp de Emendas não configurado.');
+ const observedAt=notice.createdAt?.toMillis?.()||0;
+ if(!observedAt||observedAt<Date.now()-24*3600000)return 0;
+ const all=await contacts.where('tenantId','==',tenantId).get();
+ let queued=0;
+ for(const doc of all.docs){
+  const c=await linkedContact(doc.data() as Contact);
+  const preference=whatsappPreference((await whatsappPreferenceRef(db,tenantId,doc.id).get()).data(),doc.data(),'amendment_payment');
+  if(!c||!authorized(c,tenantId,'emendas')||!preference.enabled||!preference.enabledAt||preference.enabledAt>observedAt)continue;
+  const currentData=await assistantData(c,'emendas');
+  if(!('scopes' in currentData)||!currentData.scopes.includes(scope))continue;
+  const ref=jobs.doc(hash(`${doc.id}:${notice.scope}:${row.source}:${row.id}`));
+  try{await ref.create({tenantId,contactId:doc.id,contactVersion:c.version,kind:'alert',status:'queued',createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:tenant.clientName||tenant.name||'Cliente',amendment:row.amendment,source:'Portal da Transparência',sourceStatus:row.status,date:row.date});queued++;}
+  catch(error:any){if(error.code!==6&&error.code!=='already-exists')throw error;}
+ }
+ return queued;
+}
 export const queueAssistantPaymentAlerts=onSchedule({...opts,schedule:'every 10 minutes'},async()=>{
  const cfg=await config();if(!cfg.enabled||!cfg.alertTemplate)return;
  const all=await contacts.where('paymentAlerts','==',true).get();
  for(const doc of all.docs){const c=await linkedContact(doc.data() as Contact);if(!c||!authorized(c,c.tenantId,'emendas'))continue;
+  const preference=whatsappPreference((await whatsappPreferenceRef(db,c.tenantId,doc.id).get()).data(),doc.data(),'amendment_payment');
+  if(!preference.enabled||!preference.enabledAt)continue;
   const tenant=(await db.collection('tenants').doc(c.tenantId).get()).data();if(tenant?.status!=='active')continue;
   const currentData=await assistantData(c,'emendas');if(!('records' in currentData)||!currentData.records.length)continue;
-  const cutoff=Math.max(c.enabledAt,Date.now()-24*3600000),root=db.collection('amendmentMonitors').doc(c.tenantId);
+  const cutoff=Math.max(preference.enabledAt,Date.now()-24*3600000),root=db.collection('amendmentMonitors').doc(c.tenantId);
   const scopes=new Set('scopes' in currentData?currentData.scopes:[]);
   const notices=await root.collection('notifications').where('createdAt','>=',Timestamp.fromMillis(cutoff)).get();
   for(const n of notices.docs){const notice=n.data(),row=notice.row;if(!scopes.has(notice.scope)||!paymentAlert(row))continue;
-   const ref=jobs.doc(hash(`${doc.id}:${notice.scope}:${row.source}:${row.id}`));await db.runTransaction(async tx=>{if((await tx.get(ref)).exists)return;tx.create(ref,{tenantId:c.tenantId,contactId:doc.id,contactVersion:c.version,kind:'alert',status:'queued',createdAt:Timestamp.now(),clientName:tenant.clientName||tenant.name||'Cliente',amendment:row.amendment,source:'Portal da Transparência',sourceStatus:row.status,date:row.date});});
+   const ref=alertDeliveryRef(db,c.tenantId,'amendment_payment',n.id);
+   try{await ref.create(deliveryIntent(c.tenantId,'amendment_payment',n.id,{scope:notice.scope}));}
+   catch(error:any){if(error.code!==6&&error.code!=='already-exists')throw error;}
   }
  }
 });
