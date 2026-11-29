@@ -7,6 +7,8 @@
 ## Fundamentos
 
 - [Arquitetura](architecture.md)
+- [Sistema visual — Biblioteca 2](design-system.md)
+- [Plano de migração visual — Biblioteca 2](plano-migracao-visual-biblioteca-2.md)
 - [Modelo de domínio](domain-model.md)
 - [Mapa de fontes e linhagem de dados](data-lineage.md)
 - [Matriz de conformidade por CNPJ](compliance-cnpj.md)

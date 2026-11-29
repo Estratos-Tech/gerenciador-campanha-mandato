@@ -1,4 +1,6 @@
 "use client";
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useState } from "react";
 import {
   queryMandatePublic,
@@ -73,7 +75,7 @@ export function MandateAgenda({
     );
   }
   return (
-    <section className="space-y-6">
+    <PresentationScope><section className="space-y-6">
       <div>
         <p className="eyebrow">Tempo para o que importa</p>
         <h1 className="mt-2">Agenda</h1>
@@ -125,7 +127,7 @@ export function MandateAgenda({
             →
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-2">
+        <div className="overflow-x-auto" role="region" aria-label="Calendário mensal" tabIndex={0}><div className="grid min-w-[356px] grid-cols-7 gap-2">
           {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d) => (
             <span
               key={d}
@@ -175,7 +177,7 @@ export function MandateAgenda({
               </button>
             );
           })}
-        </div>
+        </div></div>
       </article>
       {source === "politico" ? (
         <AgendaView
@@ -281,6 +283,6 @@ export function MandateAgenda({
         </>
       )}
       <MandateLegislativeActivity publicQuery={publicQuery} />
-    </section>
+    </section></PresentationScope>
   );
 }

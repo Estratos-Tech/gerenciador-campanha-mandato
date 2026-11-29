@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "incremental": false,
+    "paths": {
+      "@/lib/firebase": ["./tests/fixtures/biblioteca-2-transport.ts"],
+      "firebase/functions": ["./tests/fixtures/biblioteca-2-transport.ts"],
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "components/patterns/**/*.tsx",
+    "firebase-app/biblioteca-2-dev.tsx",
+    "firebase-app/biblioteca-2-scenarios.tsx",
+    "tests/fixtures/biblioteca-2-transport.ts"
+  ],
+  "exclude": ["node_modules", "functions"]
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useMemo, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -398,7 +400,7 @@ export function StrategyView() {
   }, [strategies]);
 
   return (
-    <div className="space-y-7">
+    <PresentationScope><div className="space-y-7">
       <div>
         <p className="eyebrow">{detailMode ? 'ESTRATÉGIA ESPECÍFICA' : 'PLANEJAMENTO COM IA'}</p>
         <h1 className="mt-2 text-3xl font-black">{detailMode ? (current.title || 'Nova estratégia') : 'Estratégias'}</h1>
@@ -425,6 +427,7 @@ export function StrategyView() {
           {profile && <Badge variant="outline">{profile.name}{profile.candidateNumber ? ` · ${profile.candidateNumber}` : ''}</Badge>}
         </div>
         <Textarea
+          aria-label="Perfil estratégico do candidato"
           className="mt-4 min-h-32"
           value={candidateContext}
           onChange={(event) => setCandidateContext(event.target.value)}
@@ -473,7 +476,7 @@ export function StrategyView() {
           {busy === 'overview' && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />A IA está comparando todas as estratégias...</p>}
         </div>
         <div className="mt-3 flex gap-2">
-          <Textarea className="min-h-20" value={overviewMessage} onChange={(event) => setOverviewMessage(event.target.value)} placeholder="Pergunte sobre o conjunto das estratégias, prioridades, resultados ou padrões..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendOverviewMessage(); } }} />
+          <Textarea aria-label="Mensagem para a IA geral das estratégias" className="min-h-20" value={overviewMessage} onChange={(event) => setOverviewMessage(event.target.value)} placeholder="Pergunte sobre o conjunto das estratégias, prioridades, resultados ou padrões..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendOverviewMessage(); } }} />
           <Button className="self-stretch px-5" onClick={() => void sendOverviewMessage()} disabled={Boolean(busy) || !overviewMessage.trim()} aria-label="Enviar mensagem para a IA geral"><Send /></Button>
         </div>
       </section>
@@ -577,12 +580,12 @@ export function StrategyView() {
               {(busy === 'chat' || busy === 'research' || busy === 'messages') && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{busy === 'research' ? 'A IA está pesquisando vídeos, notícias e comentários públicos recentes...' : busy === 'chat' ? 'A IA está analisando...' : 'Carregando conversa...'}</p>}
             </div>
             <div className="mt-3 flex gap-2">
-              <Textarea className="min-h-20" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Pergunte, conteste uma recomendação ou acrescente novo contexto..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} />
+              <Textarea aria-label="Mensagem para a IA desta estratégia" className="min-h-20" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Pergunte, conteste uma recomendação ou acrescente novo contexto..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} />
               <Button className="self-stretch px-5" onClick={() => void sendMessage()} disabled={Boolean(busy) || !message.trim()} aria-label="Enviar mensagem"><Send /></Button>
             </div>
           </section>
         </main>
       </div>
-    </div>
+    </div></PresentationScope>
   );
 }

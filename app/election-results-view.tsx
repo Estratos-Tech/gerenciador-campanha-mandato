@@ -1,5 +1,7 @@
 'use client';
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import {StatePicker} from './mandate-geography';
 import { CandidateTerritoryDialog } from './candidate-territory-dialog';
@@ -330,7 +332,7 @@ export function ElectionResultsView({
       : undefined;
 
   return (
-    <section className="space-y-6">
+    <PresentationScope><section className="space-y-6">
       <CandidateTerritoryDialog candidate={territoryCandidate} office={office} uf={uf} turn={turn} onClose={() => setTerritoryCandidate(null)} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -758,7 +760,7 @@ export function ElectionResultsView({
           )}
         </>
       )}
-    </section>
+    </section></PresentationScope>
   );
 }
 

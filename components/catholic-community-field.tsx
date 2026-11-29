@@ -259,8 +259,9 @@ export function CatholicCommunityField({
       </div>
 
       <div className="space-y-2">
-        <Label>Endereço da comunidade</Label>
+        <Label htmlFor={`community-address-${listId}`}>Endereço da comunidade</Label>
         <Input
+          id={`community-address-${listId}`}
           value={selected?.address || ''}
           readOnly
           tabIndex={-1}

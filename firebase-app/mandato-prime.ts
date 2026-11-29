@@ -1,3 +1,5 @@
+try { document.documentElement.classList.toggle('dark', localStorage.getItem('gc-theme') === 'dark'); } catch { /* The public page remains readable when storage is unavailable. */ }
+
 if (['mandato-prime-public.web.app', 'mandato-prime-public.firebaseapp.com'].includes(location.hostname)) {
   document.querySelectorAll<HTMLAnchorElement>('a[href="https://login.mandatoprime.com.br/"]').forEach((link) => {
     link.href = 'https://mandato-prime-login.web.app/';

@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import '@/app/biblioteca-2.css';
 
 export const DEFAULT_PAGE_SIZE = 10;
 
@@ -26,7 +27,7 @@ export function ListPagination({
   const last = Math.min(current * pageSize, total);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
+    <nav aria-label={`Paginação de ${label}`} className="b2 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
       <p>
         Exibindo {first}–{last} de {total} {label} · Página {current} de {pageCount}
       </p>
@@ -38,6 +39,6 @@ export function ListPagination({
           Próxima
         </Button>
       </div>
-    </div>
+    </nav>
   );
 }

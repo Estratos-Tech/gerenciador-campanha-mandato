@@ -39,6 +39,10 @@ Organizar aquisição, rede de lideranças, apoiadores, agenda, grupos, engajame
 
 ## Implementação e testes
 
+A apresentação da visão geral e da rede fica em `app/campaign-overview.tsx`, sem acesso a Firebase. O shell continua fornecendo dados e ações autorizados. As demais telas usam o [escopo visual B2](../design-system.md), preservando os formulários e filtros do domínio. A consulta em lista da rede inclui níveis ocultos pelo zoom; a prioridade do resumo recebido, exclusão de pessoas inativas e alternativa textual possuem regressão em `tests/campaign-presentation.test.mjs`.
+
+A Agenda de Campanha recebe a identidade curta do candidato a partir da marca do tenant. Sem identidade, usa “candidato”; não mostra o nome de outro cliente. Essa apresentação não altera os tipos internos de calendário nem o corte de datas. A agenda isolada tem h1; a composição de um dia dentro da Agenda de Mandato conserva h2. O link de entrada do grupo mantém rótulo persistente e a submissão existente.
+
 - Interface e handlers centrais: `app/production-page.tsx` e `functions/src/index.ts`.
 - Tipos: `lib/campaign-types.ts`.
 - Escopo de tenant: `lib/tenant.ts`.

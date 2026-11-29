@@ -5,6 +5,7 @@ import Home from '../app/page';
 import { auth } from '../lib/firebase';
 import { initializeBrowserSession, isPublicPanelRoute } from './browser-session';
 import '../app/globals.css';
+import '../app/biblioteca-2.css';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -17,7 +18,7 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.error)
       return (
-        <main className="grid min-h-screen place-items-center bg-background p-6 text-foreground">
+        <main className="b2 b2-page grid min-h-screen place-items-center bg-background p-6 text-foreground">
           <section className="w-full max-w-md rounded-2xl border border-border bg-card p-7 text-center shadow-xl">
             <p className="eyebrow">Falha temporária</p>
             <h1 className="mt-3 text-2xl font-black">
@@ -57,7 +58,7 @@ async function startPanel() {
 
 void startPanel().catch(() => {
   root.render(
-    <main className="grid min-h-screen place-items-center p-6">
+    <main className="b2 b2-page grid min-h-screen place-items-center p-6">
       <div className="max-w-md rounded-2xl border bg-card p-6">
         <h1 className="text-xl font-bold">Não foi possível iniciar a sessão</h1>
         <p className="mt-3">Verifique se o armazenamento está disponível neste navegador e tente novamente.</p>

@@ -24,7 +24,7 @@ Planos vêm de arquivos oficiais do TSE e são validados por eleição, cargo, t
 
 ### Comunicação e atividade parlamentar
 
-As abas `Comunicação oficial` e `Notícias na web` ficam no topo, com botões pill: o selecionado tem fundo branco e texto preto; o inativo usa fundo transparente, texto do tema e borda. A seleção preserva `aria-pressed` e foco de teclado visível. Ambas seguem a mesma hierarquia: eyebrow `Voz do mandato`, título grande e descrição com nome em negrito fora do painel arredondado de consulta. Datas têm fundo branco e texto preto nos dois temas; painel e botão de busca usam os tokens existentes. Na web, somente as datas e a busca ficam junto à ajuda no painel; estados, metadados de cache e lista ficam abaixo, sem filtros oficiais ou localidade.
+A apresentação segue o [sistema visual Biblioteca 2](../design-system.md). A navegação de Comunicação, seus filtros e períodos preservam as composições e os contratos atuais de `MandateAlerts`; a aparência não determina leitura, cobertura ou entrega. Descrições e avisos continuam visíveis junto aos resultados e fontes.
 
 Na Comunicação, o frontend envia `sourceFilter` em cada etapa da consulta, inclusive na continuidade por `offset`/`snapshot`. O backend consulta somente a opção selecionada: `Câmara` inclui discursos do serviço de sessões (SOAP), eventos/notas e discursos próprios da API; `Senado` inclui plenário e comissões; `STF` inclui somente notícias institucionais. `Todas as fontes` ou campo omitido mantém a consulta conjunta existente. O filtro não altera a identidade parlamentar resolvida pelo tenant. Regressões: `functions/test/mandate-communication.test.cjs`.
 

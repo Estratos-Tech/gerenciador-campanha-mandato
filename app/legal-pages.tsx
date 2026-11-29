@@ -1,5 +1,7 @@
 'use client';
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { ShieldCheck, Trash2 } from 'lucide-react';
 
 const supportEmail = 'gabriel@estratostech.com';
@@ -16,7 +18,7 @@ function LegalShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="min-h-screen bg-slate-950 px-5 py-12 text-slate-900">
+    <PresentationScope><main className="b2-legal min-h-screen bg-slate-950 px-5 py-12 text-slate-900">
       <article className="mx-auto max-w-3xl rounded-3xl bg-white p-7 shadow-2xl sm:p-12">
         <header className="border-b border-slate-200 pb-8">
           <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-blue-900 text-white">
@@ -32,7 +34,7 @@ function LegalShell({
           Tech To You LTDA — CNPJ 57.387.028/0001-40. Contato de privacidade e suporte: <a className="font-semibold text-blue-800 underline" href={`mailto:${supportEmail}`}>{supportEmail}</a>
         </footer>
       </article>
-    </main>
+    </main></PresentationScope>
   );
 }
 

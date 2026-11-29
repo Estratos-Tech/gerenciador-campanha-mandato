@@ -1,4 +1,6 @@
 'use client';
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
@@ -76,5 +78,5 @@ function EnvironmentSettings({ tenantId, environment }: { tenantId: string; envi
 }
 export function BbBankSettings({ tenantId }: { tenantId: string }) {
   const [environment, setEnvironment] = useState('sandbox');
-  return <section className="rounded-2xl border bg-card p-5"><h2 className="font-black text-lg">Banco do Brasil · Pagamentos</h2><p className="mt-2 text-sm text-muted-foreground">Configuração exclusiva da campanha selecionada. Teste e produção têm credenciais independentes.</p><label className="mt-4 block text-sm font-medium">Ambiente<select className="mt-1 block rounded-md border bg-background p-2" value={environment} onChange={e => setEnvironment(e.target.value)}><option value="sandbox">Sandbox (teste)</option><option value="production">Produção (aprovação no BB PJ)</option></select></label><EnvironmentSettings key={`${tenantId}-${environment}`} tenantId={tenantId} environment={environment} /></section>;
+  return <PresentationScope><section className="rounded-2xl border bg-card p-5"><h2 className="font-black text-lg">Banco do Brasil · Pagamentos</h2><p className="mt-2 text-sm text-muted-foreground">Configuração exclusiva da campanha selecionada. Teste e produção têm credenciais independentes.</p><label className="mt-4 block text-sm font-medium">Ambiente<select className="mt-1 block rounded-md border bg-background p-2" value={environment} onChange={e => setEnvironment(e.target.value)}><option value="sandbox">Sandbox (teste)</option><option value="production">Produção (aprovação no BB PJ)</option></select></label><EnvironmentSettings key={`${tenantId}-${environment}`} tenantId={tenantId} environment={environment} /></section></PresentationScope>;
 }

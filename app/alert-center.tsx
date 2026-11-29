@@ -10,6 +10,8 @@ import {MandateAlerts} from './mandate-alerts';
 import {AlertTestPanel} from './alert-test-panel';
 import {Button} from '@/components/ui/button';
 import {notificationCounts} from '@/lib/amendment-notifications-store';
+import {PageHeader,StatusMessage,Surface} from '@/components/patterns/presentation';
+import './biblioteca-2.css';
 
 type Source='amendments'|'programs'|'publications'|'tests';
 const choices:readonly {id:Source;label:string}[]=[
@@ -53,15 +55,12 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
     setRevision(value=>value+1);
     setBusy(false);
   }
-  return <section className="space-y-5">
-    <header className="rounded-2xl border bg-card p-5 sm:p-7">
+  return <section className="b2 space-y-5">
+    <Surface>
       <p className="eyebrow">Monitoramento do mandato</p>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-3xl font-black">Alertas</h1><p className="mt-2 text-sm text-muted-foreground">Emendas, programas, publicações oficiais e notícias em um só lugar. A leitura pertence apenas à sua conta.</p></div>
-        <Button variant="outline" disabled={busy} onClick={()=>void markAll()}>{busy?'Marcando…':'Marcar todos como lidos'}</Button>
-      </div>
-    </header>
-    {error&&<p role="alert" className="rounded-xl border border-destructive p-4 text-sm text-destructive">{error}</p>}
+      <PageHeader title="Alertas" description="Emendas, programas, publicações oficiais e notícias em um só lugar. A leitura pertence apenas à sua conta." actions={<Button variant="outline" disabled={busy} aria-busy={busy} onClick={()=>void markAll()}>{busy?'Marcando…':'Marcar todos como lidos'}</Button>} />
+    </Surface>
+    {error&&<StatusMessage kind="error" title="Leitura parcialmente confirmada">{error}</StatusMessage>}
     <nav aria-label="Origem dos alertas" className="flex flex-wrap gap-2">
       {choices.map(choice=>{
         const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;

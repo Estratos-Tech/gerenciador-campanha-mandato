@@ -1,3 +1,5 @@
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useAmendmentNotifications} from './use-amendment-notifications';
 import {requestAmendments} from './amendments-client';
@@ -80,7 +82,7 @@ export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='
     finally{setReadingId('');}
   }
   const Heading=embedded?'h2':'h1';
-  return <section className="amendments-alerts-content space-y-5">{!embedded&&<header><p className="eyebrow">Monitoramento de emendas</p><Heading className="text-3xl font-black">{kind==='programs'?'Alertas de programas':'Alertas de emendas'}</Heading><p className="mt-2 text-sm text-muted-foreground">Alertas do escopo atual do tenant, do mais recente ao mais antigo. Abrir a página preserva os não lidos.{kind==='programs'?' Os filtros de programas refinam os alertas desta página.':' A leitura é marcada somente pelo botão de cada alerta.'}</p></header>}
+  return <PresentationScope><section className="amendments-alerts-content space-y-5">{!embedded&&<header><p className="eyebrow">Monitoramento de emendas</p><Heading className="text-3xl font-black">{kind==='programs'?'Alertas de programas':'Alertas de emendas'}</Heading><p className="mt-2 text-sm text-muted-foreground">Alertas do escopo atual do tenant, do mais recente ao mais antigo. Abrir a página preserva os não lidos.{kind==='programs'?' Os filtros de programas refinam os alertas desta página.':' A leitura é marcada somente pelo botão de cada alerta.'}</p></header>}
     {(error||shared.error)&&<p role="alert" className="rounded-xl border border-destructive p-4">{error||shared.error}</p>}
     {(loading||pageLoading)&&programView!=='programs'&&<p role="status">Carregando alertas…</p>}
     {kind==='programs'&&<TransferProgramsView tenantId={tenantId} uf={programs?.programsUf||state?.programsUf||''} monitor={state?.programMonitor||null} programs={programs?.programs||[]} notifications={(page?.items||[]) as ProgramNotification[]} loading={loading||pageLoading} markingRead={reading||pageLoading} markingReadId={readingId} mode={programView} onRead={id=>void read(id)} onPeriodChange={(start,end)=>void loadPrograms(start,end)}/>}
@@ -101,5 +103,5 @@ export function AmendmentsAlertsPage({tenantId,kind,embedded=false,cacheUserId='
       <Button variant="outline" disabled={pageLoading||reading||!page?.hasMore||!page.nextCursor} onClick={()=>setCursors(current=>[...current,page?.nextCursor||undefined])}>Próxima</Button>
       <Button variant="ghost" disabled={pageLoading||reading} onClick={()=>{clearAmendmentsCache('notification-page',[...cacheScope,kind,'']);if(kind==='programs')clearAmendmentsCache('program-alerts',[...cacheScope,period.start,period.end]);setCursors([undefined]);setPageResult(null);setPageLoading(true);setRefreshRevision(value=>value+1);if(kind==='programs')void loadPrograms(period.start,period.end);void shared.refresh();}}>Atualizar e voltar ao início</Button>
     </nav>}
-  </section>;
+  </section></PresentationScope>;
 }

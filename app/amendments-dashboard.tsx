@@ -1,3 +1,5 @@
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {Link} from 'react-router-dom';
 import { requestAmendments } from "./amendments-client";
@@ -16,6 +18,7 @@ import { AmendmentsInsightCharts } from "./amendments-insight-charts";
 import { AmendmentsAlertsPage } from "./amendments-alerts-page";
 import {buildAmendmentsPdfHtml,openAmendmentsPdfPrint,type AmendmentPdfOptions} from "./amendments-pdf-report";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
+import {OverlayBody} from '@/components/patterns/presentation';
 import {Button} from "@/components/ui/button";
 import { useAmendmentNotifications } from "./use-amendment-notifications";
 import {useAmendmentTracking} from './use-amendment-tracking';
@@ -592,7 +595,7 @@ export function AmendmentsDashboard({
     return()=>cancelAnimationFrame(frame);
   },[ready,visible]);
   return (
-    <div
+    <PresentationScope><div
       className="amendments-prototype"
       data-loaded={ready}
       aria-busy={loading || collectiveBusy || sourcesRefreshing || housePositionBusy}
@@ -691,13 +694,15 @@ export function AmendmentsDashboard({
         </div>
       </header>
       <Dialog open={pdfOpen} onOpenChange={setPdfOpen}>
-        <DialogContent className="amendments-pdf-dialog">
+        <DialogContent className="b2 amendments-pdf-dialog">
           <DialogHeader><DialogTitle>Relatório em PDF</DialogTitle><DialogDescription>O recorte atual está preenchido. O relatório inclui todas as emendas correspondentes, além da página visível.</DialogDescription></DialogHeader>
+          <OverlayBody>
           <div className="amendments-pdf-scope"><strong>Recorte</strong><span>Exercícios {selectedYears.join(", ")||"não informados"} · {type==="all"?"Todos os tipos":type} · busca: {query.trim()||"todas"} · {onlyPaid?"com valor pago confirmado":"todos os pagamentos"} · {executionFilter === "committed-unpaid" ? "empenhado sem pagamento" : executionFilter === "budget-uncommitted" ? "dotado sem empenho" : "todas as etapas"} · {coverageFilter === "complete" ? "cobertura completa" : coverageFilter === "limited" ? "cobertura limitada" : "todas as coberturas"} · {ministryFilter === "all" ? "todos os ministérios e órgãos" : selectedMinistryLabel || ministryFilter} · {programFilter === "all" ? "todos os programas" : selectedProgramLabel || programFilter}</span><span>{listingReady?`${visible.length} emendas no recorte`:'Aguardando retrato completo'}</span></div>
           <fieldset className="amendments-pdf-themes"><legend>Tema do relatório</legend><label><input type="radio" name="amendments-pdf-theme" checked={pdfOptions.theme==="light"} onChange={()=>setPdfOptions(current=>({...current,theme:"light"}))}/> Modo claro</label><label><input type="radio" name="amendments-pdf-theme" checked={pdfOptions.theme==="dark"} onChange={()=>setPdfOptions(current=>({...current,theme:"dark"}))}/> Modo escuro</label></fieldset>
           <fieldset className="amendments-pdf-sections"><legend>Incluir no relatório</legend>{([['indicators','Indicadores'],['charts','Gráficos'],['amendments','Emendas'],['proposals','Propostas'],['limits','Limites da consulta']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={pdfOptions[key]} disabled={key==='proposals'&&!pdfOptions.amendments} onChange={event=>setPdfOptions(current=>({...current,[key]:event.target.checked}))}/>{label}</label>)}</fieldset>
           <p className="amendments-pdf-help">A página de impressão usa o tema escolhido. No navegador, selecione “Salvar como PDF” e ative a impressão de planos de fundo para preservar as cores.</p>
           {pdfError&&<p role="alert" className="amendments-pdf-error">{pdfError}</p>}
+          </OverlayBody>
           <div className="amendments-pdf-actions"><Button variant="outline" onClick={()=>setPdfOpen(false)}>Cancelar</Button><Button disabled={!year||!listingReady||loading||collectiveBusy||(type!=="RP6"&&!collective)||!(pdfOptions.indicators||pdfOptions.charts||pdfOptions.amendments||pdfOptions.limits)} onClick={()=>{
             try{
               const html=buildAmendmentsPdfHtml({name:context?.name||defaultName,year:year!,years:selectedYears,positions:selectedYears.map(selectedYear=>({year:selectedYear,generatedAt:snapshot?.years.find(item=>item.year===selectedYear)?.result.generatedAt||null,collectiveCheckedAt:collectiveYears.find(item=>item.year===selectedYear)?.data.checkedAt||null})),missingYears:pdfMissingYears,type,query,onlyPaid,filterLabels:[executionFilter === "committed-unpaid" ? "Empenhado sem pagamento" : executionFilter === "budget-uncommitted" ? "Dotado sem empenho" : "Todas as etapas",coverageFilter === "complete" ? "Cobertura completa" : coverageFilter === "limited" ? "Cobertura limitada" : "Todas as coberturas",ministryFilter === "all" ? "Todos os ministérios e órgãos" : selectedMinistryLabel || ministryFilter,programFilter === "all" ? "Todos os programas" : selectedProgramLabel || programFilter],rows:visible,sources:type==="RP6"?snapshot?.result.sources||[]:type==="all"?[...(snapshot?.result.sources||[]),...(collective?.sources||[])]:collective?.sources||[],generatedAt:type==="RP6"||type==="all"?snapshot?.result.generatedAt||null:collective?.checkedAt?Date.parse(collective.checkedAt):null,collectiveCheckedAt:collective?.checkedAt,partial:pdfMissingYears.length>0||(type==="RP6"?!!snapshot?.result.partial:type==="all"?!!snapshot?.result.partial||!!collective?.partial:!!collective?.partial),stale:type==="RP6"||type==="all"?!!snapshot?.result.stale:false,options:pdfOptions});
@@ -707,7 +712,7 @@ export function AmendmentsDashboard({
         </DialogContent>
       </Dialog>
       <nav className="amendments-section-map" aria-label="Mapa de navegação da página">
-        <details ref={sectionNav}><summary><span className="section-map-symbol" aria-hidden="true">⌖</span><span className="section-map-label"><strong>Mapa da página</strong><small>{dashboardSections.find(item=>item.key===openSection)?.title||"Seções"}</small></span><span className="section-map-chevron" aria-hidden="true">⌄</span></summary>
+        <details ref={sectionNav}><summary aria-label="Mapa de navegação da página"><span className="section-map-symbol" aria-hidden="true">⌖</span><span className="section-map-label"><strong>Mapa da página</strong><small>{dashboardSections.find(item=>item.key===openSection)?.title||"Seções"}</small></span><span className="section-map-chevron" aria-hidden="true">⌄</span></summary>
           <div>{dashboardSections.map(item=><button type="button" key={item.key} aria-current={openSection===item.key?"location":undefined} onClick={()=>openDashboardSection(item.key)}>{item.title}</button>)}</div>
         </details>
       </nav>
@@ -1166,7 +1171,7 @@ export function AmendmentsDashboard({
           setRevision((value) => value + 1);
         }}
       />
-    </div>
+    </div></PresentationScope>
   );
 }
 

@@ -36,6 +36,8 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 
 ## Implementação e testes
 
+Resultados, Estratégias e Instagram adotam o [escopo visual B2](../design-system.md) e a propagação de tema aos portais, conservando contexto do candidato, consentimento, métricas, referências e ações existentes.
+
 - Interface: `app/strategy-view.tsx`, `app/instagram-analytics-settings.tsx`.
 - Backend: `functions/src/instagram-analytics.ts` e roteamento administrativo em `functions/src/index.ts`.
 - Agendamento: `snapshotInstagramAnalytics`.

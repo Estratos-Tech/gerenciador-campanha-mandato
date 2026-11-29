@@ -1,7 +1,9 @@
 "use client";
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { monthBounds, dateInPeriod, validDate } from '@/lib/finance-period';
-import { useEffect, useMemo, useState } from "react";
+import { Children, isValidElement, useEffect, useMemo, useState } from "react";
 import {
   addDoc,
   arrayUnion,
@@ -57,7 +59,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -1501,7 +1502,7 @@ export function FinanceView({
   ];
 
   return (
-    <>
+    <PresentationScope><>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Prestação de contas e orçamento</p>
@@ -2535,7 +2536,7 @@ export function FinanceView({
                 }
               >
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue>{statusLabel(draft.status)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="planned">Previsto</SelectItem>
@@ -2556,7 +2557,7 @@ export function FinanceView({
                 }
               >
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue>{draft.forecastFunding === "outside_campaign" ? "Previsão fora da campanha" : "Previsão da campanha"}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="campaign">Previsão da campanha</SelectItem>
@@ -3019,7 +3020,7 @@ export function FinanceView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </></PresentationScope>
   );
 }
 
@@ -3032,10 +3033,14 @@ function Field({
   wide?: boolean;
   children: React.ReactNode;
 }) {
+  const [control, ...help] = Children.toArray(children);
+  if (isValidElement(control) && control.type === DateFields) {
+    return <fieldset className={wide ? "sm:col-span-2" : ""}><legend className="mb-2 text-sm font-medium">{label}</legend>{control}{help}</fieldset>;
+  }
   return (
     <div className={wide ? "sm:col-span-2" : ""}>
-      <Label className="mb-2">{label}</Label>
-      {children}
+      <label className="grid gap-2 text-sm font-medium"><span>{label}</span>{control}</label>
+      {help}
     </div>
   );
 }

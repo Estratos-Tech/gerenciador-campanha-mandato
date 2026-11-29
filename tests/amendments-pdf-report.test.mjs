@@ -55,3 +55,31 @@ test('relatório de múltiplos exercícios registra a posição e a cobertura de
   assert.match(html,/Exercícios sem retrato:/);
   assert.match(html,/Exercício 2026 · SIOP/);
 });
+
+const rgb=hex=>{
+  const value=hex.slice(1);
+  const full=value.length===3?[...value].map(char=>char+char).join(''):value;
+  return [0,2,4].map(index=>parseInt(full.slice(index,index+2),16)/255);
+};
+const luminance=color=>color.reduce((sum,value,index)=>sum+(value<=.04045?value/12.92:((value+.055)/1.055)**2.4)*[.2126,.7152,.0722][index],0);
+const contrast=(foreground,background)=>{
+  const [low,high]=[luminance(foreground),luminance(background)].sort((a,b)=>a-b);
+  return (high+.05)/(low+.05);
+};
+
+for(const theme of ['light','dark']) test(`texto e selos do relatório mantêm contraste de 4,5:1 no tema ${theme}`,()=>{
+  const html=buildAmendmentsPdfHtml({...base,options:{...options,theme}});
+  const css=html.match(/<style>(.*?)<\/style>/s)[1];
+  const palette=Object.fromEntries([...css.matchAll(/--([\w-]+):(#[\da-f]{3,6})/gi)].map(match=>[match[1],rgb(match[2])]));
+  for(const surface of ['bg','card']) {
+    for(const key of ['text','muted','blue','violet','green','orange','red']) assert.ok(contrast(palette[key],palette[surface])>=4.5,`${key} sobre ${surface}`);
+    for(const [key,opacity] of [['blue',.13],['green',.15],['orange',.16],['red',.14]]) {
+      const background=palette[key].map((value,index)=>value*opacity+palette[surface][index]*(1-opacity));
+      assert.ok(contrast(palette[key],background)>=4.5,`selo ${key} sobre ${surface}`);
+    }
+  }
+  // Resolve the rendered legend's color rather than assuming it follows the palette.
+  const declared=css.match(/\.chart-legend \.legend-committed\{color:([^}]+)\}/)[1];
+  const legend=declared.startsWith('var(')?palette[declared.match(/--([\w-]+)/)[1]]:rgb(declared);
+  assert.ok(contrast(legend,palette.bg)>=4.5,'legenda de empenho');
+});

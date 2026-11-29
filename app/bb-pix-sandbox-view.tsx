@@ -1,5 +1,7 @@
 'use client';
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useCallback, useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -430,7 +432,7 @@ export function BbPixSandboxView({
   );
 
   return (
-    <section className="mt-6 space-y-6">
+    <PresentationScope><section className="mt-6 space-y-6">
       <div className="rounded-2xl border border-amber-400/50 bg-amber-400/10 p-5">
         <div className="flex items-center gap-2 font-black">
           <FlaskConical className="size-5" /> Pix em lote BB — {real?'Produção':'Sandbox'}
@@ -1059,6 +1061,6 @@ export function BbPixSandboxView({
           }}>Baixar comprovante (.txt)</Button>}
         </DialogContent>
       </Dialog>
-    </section>
+    </section></PresentationScope>
   );
 }

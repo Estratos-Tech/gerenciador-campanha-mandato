@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { NativeSelect } from '@/components/ui/native-select';
+import { StatusMessage } from '@/components/patterns/presentation';
+import './biblioteca-2.css';
 
 type Alert = { id: string; source: string; category: 'official' | 'news'; title: string; summary: string;
   relation: string; evidence: string; url: string; publishedAt: string; observedAt: string; read: boolean; baseline: boolean };
@@ -217,9 +223,9 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
     if (!data.events.length) return null;
     const hasNext = page * PAGE_SIZE < data.events.length || !!data.nextCursor;
     return <nav aria-label={older ? 'Páginas de publicações anteriores' : 'Páginas de publicações monitoradas'} className="flex flex-wrap items-center justify-center gap-3 pt-2">
-      <button type="button" disabled={page === 1 || publicationLoading} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => older ? setArchivePage(page - 1) : setPeriodPage(page - 1)}>Anterior</button>
+      <Button variant="outline" type="button" disabled={page === 1 || publicationLoading} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => older ? setArchivePage(page - 1) : setPeriodPage(page - 1)}>Anterior</Button>
       <span className="text-sm font-semibold">Página {page}</span>
-      <button type="button" disabled={!hasNext || publicationLoading} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void nextPage(older)}>Próxima</button>
+      <Button variant="outline" type="button" disabled={!hasNext || publicationLoading} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void nextPage(older)}>Próxima</Button>
     </nav>;
   }
   function publicationCard(event: Alert) {
@@ -229,7 +235,7 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
       <h3 className="font-bold text-lg">{event.title}</h3>
       {event.summary && <p>{event.summary}</p>}
       <p className="text-sm text-muted-foreground">{event.relation} · {event.evidence}</p>
-      <div className="flex flex-wrap justify-between gap-3"><a className="font-bold text-primary underline" href={event.url} target="_blank" rel="noopener noreferrer">Abrir na fonte ↗</a>{!event.read && <button type="button" disabled={busy} className="rounded-full border px-3 py-1 text-sm font-bold" onClick={() => void update('read', { id: event.id })}>Marcar como lido</button>}</div>
+      <div className="flex flex-wrap justify-between gap-3"><a className="font-bold text-primary underline" href={event.url} target="_blank" rel="noopener noreferrer">Abrir na fonte ↗</a>{!event.read && <Button variant="outline" type="button" disabled={busy} className="rounded-full border px-3 py-1 text-sm font-bold" onClick={() => void update('read', { id: event.id })}>Marcar como lido</Button>}</div>
     </article>;
   }
   async function call(action = 'state', extra: Record<string, unknown> = {}) {
@@ -265,30 +271,31 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
     finally { setBusy(false); }
   }
   if (!tenantId) return null;
-  return <section className={embedded?'space-y-4':'rounded-2xl border bg-card p-5 space-y-4'} aria-label="Alertas de Comunicação e Notícias">
+  const Heading = embedded ? 'h2' : 'h1';
+  return <section className={`b2 ${embedded?'space-y-4':'b2-surface space-y-4'}`} aria-label="Alertas de Comunicação e Notícias">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="eyebrow">Monitoramento diário</p><h2 className="text-xl font-bold">Alertas <span className="text-primary">{state?.unread ? `· ${state.unread} não lidos` : ''}</span></h2></div>
-      <button type="button" className="rounded-full border px-4 py-2 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Fechar alertas' : 'Ver alertas'}</button>
+      <div><p className="eyebrow">Monitoramento diário</p><Heading className="text-xl font-bold">Alertas <span className="text-primary">{state?.unread ? `· ${state.unread} não lidos` : ''}</span></Heading></div>
+      <Button variant="outline" type="button" className="rounded-full border px-4 py-2 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Fechar alertas' : 'Ver alertas'}</Button>
     </div>
-    {loading && <p role="status">Carregando alertas…</p>}
-    {error && <p role="alert" className="text-destructive">{error}</p>}
+    {loading && <StatusMessage kind="loading" title="Carregando alertas…"/>}
+    {error && <StatusMessage kind="error" title="Não foi possível concluir a operação">{error}</StatusMessage>}
     {expanded && state && <div className="space-y-5 border-t pt-4">
       <div className="rounded-xl border p-4 space-y-3">
         <div><h3 className="font-bold text-lg">Publicações monitoradas</h3><p className="text-sm text-muted-foreground">Notícias e publicações oficiais aparecem com seu estado de leitura. A data final acompanha o dia atual; registros anteriores permanecem no histórico. A primeira leitura não envia notificações retroativas.</p></div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm font-semibold">Origem
-            <select className="h-10 rounded-lg border bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-primary" value={category} onChange={event => selectCategory(event.target.value as Category)} aria-label="Tipo de publicação">
+            <NativeSelect value={category} onChange={event => selectCategory(event.target.value as Category)} aria-label="Tipo de publicação">
               <option value="all">Todas as publicações</option><option value="official">Comunicação oficial</option><option value="news">Notícias da web</option>
-            </select>
+            </NativeSelect>
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Desde
-            <input className="h-10 w-40 rounded-lg border bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-primary" type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} value={startInput} onChange={event => setStartInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') selectStart(); }} aria-label="Data inicial no formato DD/MM/AAAA" />
+            <Input className="w-40" type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} value={startInput} onChange={event => setStartInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') selectStart(); }} aria-label="Data inicial no formato DD/MM/AAAA" />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Até hoje
-            <input className="h-10 w-40 rounded-lg border bg-muted px-3 text-foreground" type="text" readOnly value={displayDay(today)} aria-label="Data final automática no formato DD/MM/AAAA" />
+            <Input className="w-40" type="text" readOnly value={displayDay(today)} aria-label="Data final automática no formato DD/MM/AAAA" />
           </label>
-          <button type="button" className="h-10 rounded-full border px-4 font-bold" onClick={selectStart}>Aplicar período</button>
-          <button type="button" className="h-10 rounded-full border px-4 font-bold" onClick={() => { void loadPublications(false, false, true); if (archiveOpen) void loadPublications(false, true, true); }}>Atualizar publicações</button>
+          <Button variant="outline" type="button" className="h-10 rounded-full border px-4 font-bold" onClick={selectStart}>Aplicar período</Button>
+          <Button variant="outline" type="button" className="h-10 rounded-full border px-4 font-bold" onClick={() => { void loadPublications(false, false, true); if (archiveOpen) void loadPublications(false, true, true); }}>Atualizar publicações</Button>
         </div>
         {publicationError && <p role="alert" className="text-sm text-destructive">{publicationError}</p>}
         {legacyPage && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">O servidor de HML ainda não oferece a lista completa por data. Esta é apenas uma amostra dos 30 registros recentes; publicações anteriores podem não aparecer até a atualização do backend.</p>}
@@ -300,7 +307,7 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
           {pagination(false)}
         </div>
         <div className="border-t pt-3 space-y-3">
-          <button type="button" className="font-bold text-primary underline" aria-expanded={archiveOpen} onClick={() => { setArchiveOpen(value => !value); const cached = pageCache.current.get(selectionKey)?.archive; if (!archiveOpen && (!cached || Date.now() - cached.fetchedAt >= CACHE_AGE_MS)) void loadPublications(false, true, !!cached); }}>{archiveOpen ? 'Ocultar publicações anteriores' : 'Ver publicações anteriores à data inicial'}</button>
+          <Button variant="outline" type="button" className="font-bold text-primary underline" aria-expanded={archiveOpen} onClick={() => { setArchiveOpen(value => !value); const cached = pageCache.current.get(selectionKey)?.archive; if (!archiveOpen && (!cached || Date.now() - cached.fetchedAt >= CACHE_AGE_MS)) void loadPublications(false, true, !!cached); }}>{archiveOpen ? 'Ocultar publicações anteriores' : 'Ver publicações anteriores à data inicial'}</Button>
           {archiveOpen && <div className="space-y-3">{archive.events.slice((archivePage - 1) * PAGE_SIZE, archivePage * PAGE_SIZE).map(publicationCard)}
             {!archive.events.length && !publicationLoading && <p className="text-sm text-muted-foreground">Nenhuma publicação anterior gravada até agora.</p>}
             {pagination(true)}
@@ -309,14 +316,14 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
       </div>
       <p className="text-sm text-muted-foreground">Notícias vêm somente dos metadados do Google News RSS; falhas e cobertura parcial ficam identificadas abaixo.</p>
       <div className="flex flex-wrap items-end gap-4">
-        <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={state.preferences.emailOfficial} onChange={event => void update('savePreferences', { ...state.preferences, emailOfficial: event.target.checked })}/> E-mail: falas e menções oficiais</label>
-        <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={state.preferences.emailNews} onChange={event => void update('savePreferences', { ...state.preferences, emailNews: event.target.checked })}/> E-mail: notícias pelo nome</label>
+        <label className="b2-choice"><Checkbox disabled={busy} checked={state.preferences.emailOfficial} onCheckedChange={checked => void update('savePreferences', { ...state.preferences, emailOfficial: checked })}/> E-mail: falas e menções oficiais</label>
+        <label className="b2-choice"><Checkbox disabled={busy} checked={state.preferences.emailNews} onCheckedChange={checked => void update('savePreferences', { ...state.preferences, emailNews: checked })}/> E-mail: notícias pelo nome</label>
       </div>
       <p className="text-sm text-muted-foreground">O WhatsApp é autorizado por contato nas configurações do assistente. O e-mail exige remetente e provedor configurados pela plataforma.</p>
       <p className="text-sm text-muted-foreground">As leituras são agendadas automaticamente todos os dias às 06h (horário de Brasília) para os tenants ativos. O processamento continua em segundo plano; use Atualizar para acompanhar.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('state')}>Atualizar</button>
-        <button type="button" disabled={busy || !state.unread} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('readAll')}>Marcar todos como lidos</button>
+        <Button variant="outline" type="button" disabled={busy} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('state')}>Atualizar</Button>
+        <Button variant="outline" type="button" disabled={busy || !state.unread} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('readAll')}>Marcar todos como lidos</Button>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {state.sources.map(source => <div className="rounded-xl border p-3 text-sm" key={source.source}><strong>{labels[source.source] || source.source}</strong><p>{source.status === 'complete' ? 'Consulta concluída' : source.status === 'partial' ? 'Cobertura parcial' : source.status === 'queued' ? 'Leitura agendada' : 'Falha na última consulta'}</p><p>Última coleta completa: {date(source.lastSuccessAt)}</p>{source.message && <p className="text-amber-700 dark:text-amber-300">{source.message}</p>}{source.unavailable.length > 0 && <p className="text-amber-700 dark:text-amber-300">{source.unavailable.length} item(ns) indisponíveis</p>}</div>)}
@@ -326,7 +333,7 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
       {import.meta.env.DEV && <details className="rounded-xl border p-4 text-sm">
         <summary className="cursor-pointer font-bold">Logs das buscas · desenvolvimento</summary>
         <div className="mt-3 space-y-3">
-          <button type="button" className="rounded-full border px-3 py-1 font-bold" onClick={() => void refreshLogs()}>Atualizar logs</button>
+          <Button variant="outline" type="button" className="rounded-full border px-3 py-1 font-bold" onClick={() => void refreshLogs()}>Atualizar logs</Button>
           {logsUnavailable && <p className="text-amber-700 dark:text-amber-300">Esta versão do backend ainda não disponibiliza o histórico de execução. Eventos da interface aparecem abaixo.</p>}
           {searchLogs.map((item, index) => <div className="border-t pt-2" key={`${item.source}-${item.createdAt}-${index}`}>
             <strong>{labels[item.source] || item.source} · {item.status}{item.archiveOnly ? ' · recuperação histórica' : ''}</strong>

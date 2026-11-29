@@ -35,6 +35,8 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Assunto | Documento canônico |
 | --- | --- |
 | Visão dos componentes e fluxos | [Arquitetura](docs/architecture.md) |
+| Temas, extrusão e componentes visuais | [Sistema visual — Biblioteca 2](docs/design-system.md) |
+| Inventário e sequência da migração visual | [Plano de migração — Biblioteca 2](docs/plano-migracao-visual-biblioteca-2.md) |
 | Entidades, coleções e vocabulário | [Modelo de domínio](docs/domain-model.md) |
 | Fontes, persistência, transformações e consumidores | [Mapa de fontes e linhagem de dados](docs/data-lineage.md) |
 | Tenants, papéis, autorização e segredos | [Modelo de segurança](docs/security-model.md) |

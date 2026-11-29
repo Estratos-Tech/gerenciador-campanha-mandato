@@ -1,5 +1,7 @@
 'use client';
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useMemo, useState } from 'react';
 import { Church, Download, LoaderCircle, Maximize2, Minimize2, MapPin, Save, Search, Trash2, UsersRound } from 'lucide-react';
 import { httpsCallable } from 'firebase/functions';
@@ -398,7 +400,7 @@ export function TerritoryMapView({ people, sources, staff, notes, canManage }: {
   }
 
   return (
-    <>
+    <PresentationScope><>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="eyebrow">Presença territorial</p>
@@ -551,6 +553,6 @@ export function TerritoryMapView({ people, sources, staff, notes, canManage }: {
         })}
       </div>
       {!rows.length && <div className="mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhuma comunidade encontrada com este filtro.</div>}
-    </>
+    </></PresentationScope>
   );
 }

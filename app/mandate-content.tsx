@@ -1,4 +1,6 @@
 "use client";
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useRef, useState } from "react";
 import {
   queryMandatePublic,
@@ -114,7 +116,7 @@ export function MandateLegislativeActivity({
     setError("");
   }
   return (
-    <article className="rounded-2xl border bg-card p-6 space-y-5">
+    <PresentationScope><article className="rounded-2xl border bg-card p-6 space-y-5">
       <header>
         <p className="eyebrow">Atividade legislativa</p>
         <h2 className="mt-2 text-2xl font-black">Votações e leis</h2>
@@ -223,7 +225,7 @@ export function MandateLegislativeActivity({
           Carregar mais votações
         </button>
       )}
-    </article>
+    </article></PresentationScope>
   );
 }
 const themes: [string, string[]][] = [
@@ -335,7 +337,7 @@ export function MandateProposals({
   const filteredCandidates = (result?.rows || []).filter((r: any) => norm(r.name).includes(norm(candidateText)))
     .sort((a: any,b: any) => a.name.localeCompare(b.name, 'pt-BR'));
   return (
-    <section className="proposal-explorer space-y-6">
+    <PresentationScope><section className="proposal-explorer space-y-6">
       <header className="proposal-intro">
         <div><p className="eyebrow">Compromissos nas urnas</p><h1 className="mt-2">Propostas</h1><p className="mt-3">Um lugar para conhecer e comparar os planos de quem representa cada território.</p></div>
         <span className="proposal-edition">Gerais <strong>2026</strong><span>Municipais · 2024</span></span>
@@ -426,6 +428,6 @@ export function MandateProposals({
           </article>
         );
       })}
-    </section>
+    </section></PresentationScope>
   );
 }

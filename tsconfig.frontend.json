@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node", "vite/client"], "incremental": false },
+  "include": ["app/**/*.tsx", "components/**/*.tsx", "lib/**/*.ts", "firebase-app/**/*.tsx"],
+  "exclude": ["node_modules", "functions", "app/layout.tsx"]
+}

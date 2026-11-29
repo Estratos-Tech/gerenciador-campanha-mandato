@@ -1,4 +1,6 @@
 'use client';
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useState } from 'react';
 import {
   queryMandatePublic,
@@ -145,7 +147,7 @@ export function MandateTerritory({
     }
   }
   return (
-    <section className="space-y-6">
+    <PresentationScope><section className="space-y-6">
       <div>
         <p className="eyebrow">Uma visão do território</p>
         <h1 className="mt-2">Mapa territorial</h1>
@@ -443,6 +445,6 @@ export function MandateTerritory({
         </div>
       </div>
       {!uf && <StatePicker value={uf} onChange={state} />}
-    </section>
+    </section></PresentationScope>
   );
 }

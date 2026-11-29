@@ -2,6 +2,10 @@
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import {Link} from "react-router-dom";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {Field,Metric,OverlayBody,StatusMessage} from "@/components/patterns/presentation";
+import {MultiSelect} from "@/components/patterns/multi-select";
 import {auth} from "@/lib/firebase";
 import {formatCnpj} from "@/lib/format-cnpj";
 import {requestAmendments} from "./amendments-client";
@@ -12,6 +16,7 @@ import {combineBeneficiaryYears,type MultiYearBeneficiaryProfile} from "./benefi
 import "./amendments-dashboard.css";
 import "./amendments-neural.css";
 import "./amendments-beneficiary-profile.css";
+import "./biblioteca-2.css";
 
 type Company={cnpj:string;legalName:string;tradeName:string|null;openedAt:string|null;size:string|null;legalNature:string|null;branchType:string|null;mei:string|null;simples:string|null;registrationStatus:string|null;registrationStatusAt:string|null;responsibleEntity:string|null;address:string|null;district:string|null;postalCode:string|null;municipality:string|null;state:string|null;primaryActivity:string|null;secondaryActivities:string[];capitalSocial:string|null;shareholders?:{name:string;qualification:string|null}[];sourceName:string;sourceUrl:string;checkedAt:string;stale:boolean};
 type BeneficiaryMetric={amount:number|null;coverage:"confirmed"|"partial"|"unavailable";note:string};
@@ -112,13 +117,11 @@ function Profile({profile,onNavigate}:{profile:BeneficiaryProfile|MultiYearBenef
     ["Empenhado ao CNPJ",summary?.committed||unavailable],["Repasses publicados",summary?.transfers||unavailable],
     ["Pago atribuído",summary?.paid||unavailable],["Recebido em conta",summary?.received||unavailable],
   ];
-  return <div className="amendments-beneficiary-profile">
+  return <div className="b2 amendments-beneficiary-profile">
     <section className="amendments-beneficiary-summary" aria-labelledby="beneficiary-summary-title">
       <header className="amendments-beneficiary-summary-head"><div><p className="eyebrow">Leitura financeira</p><h2 id="beneficiary-summary-title">Valores vinculados ao beneficiário</h2><p>Somente fatos publicados para este CNPJ{multi?` nos exercícios ${profile.selectedYears.join(', ')}`:''}. Cada indicador considera apenas sua própria etapa financeira. Etapas e fontes diferentes não são somadas entre si.</p></div></header>
       <div className="beneficiary-summary-grid">{indicators.map(([label,metric],index)=><article className="card kpi beneficiary-summary-card" key={label} style={{"--tone":["var(--primary)","var(--violet)","var(--success)","var(--primary-strong)","var(--warning)","var(--muted)"][index]} as CSSProperties}>
-        <div className="kpi-label"><span>{label}</span><span>—</span></div>
-        <p className={`kpi-value${metric.amount===null?" unavailable":""}`}>{beneficiaryMoney(metric.amount)}</p>
-        <span className="amendment-metric-coverage" data-coverage={metric.coverage}>{coverageLabel(metric.coverage)}</span>
+        <Metric label={label} value={beneficiaryMoney(metric.amount)} context={<span className="amendment-metric-coverage" data-coverage={metric.coverage}>{coverageLabel(metric.coverage)}</span>}/>
         <details className="kpi-explanation"><summary>Entenda o indicador</summary><p>{metric.note}</p></details>
       </article>)}</div>
     </section>
@@ -167,9 +170,9 @@ export function AmendmentsBeneficiaryModal({tenantId}:{tenantId:string}){
     void readBeneficiaryProfile(tenantId,target.year,target.cnpj).then(value=>{if(live)setProfile(value);}).catch(()=>{if(live)setError("Não foi possível consultar este perfil agora.");});
     return()=>{live=false;};
   },[tenantId,target]);
-  return <Dialog open={!!target} onOpenChange={open=>{if(!open)setTarget(null);}}><DialogContent className="amendments-beneficiary-modal amendments-neural">
+  return <Dialog open={!!target} onOpenChange={open=>{if(!open)setTarget(null);}}><DialogContent className="b2 amendments-beneficiary-modal amendments-neural">
     <DialogHeader><DialogTitle>Perfil do CNPJ {target&&formatCnpj(target.cnpj)}</DialogTitle><DialogDescription>Cadastro empresarial e vínculos do retrato de emendas autorizado para este cliente.</DialogDescription></DialogHeader>
-    <div className="amendments-beneficiary-modal-scroll">{profile&&target&&profile.cnpj===target.cnpj&&profile.year===target.year?<Profile profile={profile} onNavigate={()=>setTarget(null)}/>:<p role="status">{error||"Consultando perfil…"}</p>}</div>
+    <OverlayBody className="amendments-beneficiary-modal-scroll">{profile&&target&&profile.cnpj===target.cnpj&&profile.year===target.year?<Profile profile={profile} onNavigate={()=>setTarget(null)}/>:error?<StatusMessage kind="error" title="Não foi possível consultar o perfil">{error}</StatusMessage>:<StatusMessage kind="loading" title="Consultando perfil…"/>}</OverlayBody>
   </DialogContent></Dialog>;
 }
 
@@ -229,12 +232,12 @@ export function AmendmentsBeneficiariesPage({tenantId}:{tenantId:string}){
   };
   const displayedYears=profile?"selectedYears" in profile?profile.selectedYears:[profile.year]:[];
   const selectionPending=!!profile&&(digits(input)!==profile.cnpj||selectedYears.length!==displayedYears.length||selectedYears.some(year=>!displayedYears.includes(year)));
-  return <div className="amendments-prototype amendments-neural amendments-beneficiaries-page">
+  return <div className="b2 amendments-prototype amendments-neural amendments-beneficiaries-page b2-beneficiaries-page">
     <section className="hero amendments-beneficiary-hero" aria-labelledby="beneficiary-page-title"><div className="hero-copy"><p className="eyebrow">Dashboard estratégico</p><h1 id="beneficiary-page-title">Consulta de beneficiários</h1><p>Consulte um CNPJ e veja seu cadastro empresarial e somente os vínculos publicados para ele nas emendas do parlamentar deste cliente.</p><div className="hero-status"><span className="chip">CNPJ exato</span><span className="chip">Exercícios selecionáveis</span><span className="chip warning">Sem somar fontes</span></div></div><BeneficiaryNeuralMap/></section>
     <form className="topbar amendments-beneficiary-search amendments-search-panel" onSubmit={submit} aria-busy={loading}>
-      <label htmlFor="beneficiary-cnpj">CNPJ<input id="beneficiary-cnpj" value={input} onChange={event=>setInput(event.target.value)} inputMode="numeric" autoComplete="off" placeholder="00.000.000/0000-00" maxLength={18} aria-invalid={!!error} aria-describedby={error?"beneficiary-query-error":undefined}/></label>
-      <div className="beneficiary-years-field"><span id="beneficiary-years-label">Exercícios</span><details className="beneficiary-years-picker"><summary aria-label={`Exercícios selecionados: ${selectedYears.length?selectedYears.join(', '):'nenhum'}`} aria-disabled={!context?.years.length}><span>{!context?.years.length?(yearsError?"Indisponível":"Carregando exercícios…"):selectedYears.length===context.years.length?`Todos os exercícios (${selectedYears.length})`:selectedYears.length?selectedYears.join(', '):'Selecione os exercícios'}</span></summary><div className="beneficiary-years-options"><button type="button" onClick={()=>{setSelectedYears(context?.years||[]);setError("");}}>Selecionar todos</button>{context?.years.map(item=><label key={item}><input type="checkbox" checked={selectedYears.includes(item)} onChange={event=>{setSelectedYears(current=>event.target.checked?[...current,item].sort((a,b)=>b-a):current.filter(year=>year!==item));setError("");}}/>{item}</label>)}</div></details></div>
-      <button type="submit" disabled={loading||!selectedYears.length||selectedYears.some(year=>!context?.years.includes(year))}>{loading?"Consultando…":"Consultar CNPJ"}</button>
+      <Field label="CNPJ"><Input id="beneficiary-cnpj" value={input} onChange={event=>setInput(event.target.value)} inputMode="numeric" autoComplete="off" placeholder="00.000.000/0000-00" maxLength={18} aria-invalid={!!error} aria-describedby={error?"beneficiary-query-error":undefined}/></Field>
+      <div className="beneficiary-years-field"><label htmlFor="beneficiary-years">Exercícios</label><MultiSelect id="beneficiary-years" label="Exercícios selecionados" disabled={!context?.years.length} options={(context?.years||[]).map(year=>({value:String(year),label:String(year)}))} value={selectedYears.map(String)} summary={!context?.years.length?(yearsError?"Indisponível":"Carregando exercícios…"):selectedYears.length===context.years.length?`Todos os exercícios (${selectedYears.length})`:selectedYears.length?selectedYears.join(', '):'Selecione os exercícios'} onValueChange={values=>{setSelectedYears(values.map(Number).sort((a,b)=>b-a));setError("");}}/><Button variant="link" type="button" disabled={!context?.years.length} onClick={()=>{setSelectedYears(context?.years||[]);setError("");}}>Selecionar todos</Button></div>
+      <Button type="submit" disabled={loading||!selectedYears.length||selectedYears.some(year=>!context?.years.includes(year))}>{loading?"Consultando…":"Consultar CNPJ"}</Button>
     </form>
     {profile&&selectionPending&&<p className="amendments-beneficiary-pending" role="status">Seleção alterada. O resultado abaixo ainda corresponde ao CNPJ {formatCnpj(profile.cnpj)} nos exercícios {displayedYears.join(", ")}. Clique em “Consultar CNPJ” para aplicar a nova seleção.</p>}
     {yearsError&&<p className="amendments-beneficiary-context-error" role="status">{yearsError}</p>}

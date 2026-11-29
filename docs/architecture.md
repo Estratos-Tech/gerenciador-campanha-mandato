@@ -36,6 +36,8 @@ O frontend usa `BrowserRouter`; a URL é a fonte de verdade da seção ativa. `l
 
 Áreas funcionais externas ao shell são carregadas com `React.lazy` e `Suspense`. Os listeners de coleções operacionais do Firestore são abertos apenas quando a seção ativa declara que consome aquele conjunto de dados; tenant, perfil e autorização continuam sendo carregados no shell. Essa otimização não altera as regras de segurança nem transforma a presença de um link em autorização.
 
+As composições visuais do shell ficam em `components/patterns/app-shell.tsx`; elas recebem filhos e estado de navegação de `production-page.tsx`, sem resolver identidade, permissões ou dados. A navegação mobile usa a primitiva Sheet existente, enquanto o sidebar desktop preserva as variantes dos modos. Essa extração de apresentação permanece na arquitetura React/Vite vigente. Tokens, catálogo local e adoção gradual estão no [Sistema visual](design-system.md).
+
 ## Modos do produto
 
 Um tenant pode operar em `campaign` ou `mandate`, conforme `Tenant.systemMode`.

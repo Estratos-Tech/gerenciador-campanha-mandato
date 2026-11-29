@@ -1,5 +1,7 @@
 'use client';
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useMemo, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -241,7 +243,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
   }
 
   return (
-    <section className="mt-7 space-y-5 rounded-3xl border bg-card p-5 sm:p-6">
+    <PresentationScope><section className="mt-7 space-y-5 rounded-3xl border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-fuchsia-600 via-pink-600 to-amber-500 text-white">
@@ -377,7 +379,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
                     {chatBusy && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />A IA está analisando o contexto...</p>}
                   </div>
                   <div className="mt-3 flex gap-2">
-                    <Textarea className="min-h-20" value={candidateMessage} onChange={(event) => setCandidateMessage(event.target.value)} placeholder="Ex.: Com base no perfil do candidato e nos posts recentes, qual deve ser nossa prioridade nesta semana?" onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendCandidateMessage(); } }} />
+                    <Textarea aria-label="Mensagem para análise do candidato" className="min-h-20" value={candidateMessage} onChange={(event) => setCandidateMessage(event.target.value)} placeholder="Ex.: Com base no perfil do candidato e nos posts recentes, qual deve ser nossa prioridade nesta semana?" onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendCandidateMessage(); } }} />
                     <Button className="self-stretch px-5" onClick={() => void sendCandidateMessage()} disabled={chatBusy || !candidateMessage.trim()} aria-label="Enviar mensagem"><Send /></Button>
                   </div>
                 </article>
@@ -389,7 +391,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
           )}
         </>
       )}
-    </section>
+    </section></PresentationScope>
   );
 }
 

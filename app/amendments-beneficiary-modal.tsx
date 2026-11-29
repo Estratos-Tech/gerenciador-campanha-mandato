@@ -1,4 +1,6 @@
 "use client";
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import {useEffect,useState} from "react";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
 import {auth} from "@/lib/firebase";
@@ -30,7 +32,7 @@ export function AmendmentsBeneficiaryModal({tenantId}:{tenantId:string}){
   const company=profileReady?profile.company:null;
   const published=profileReady?profile.amendments.flatMap(item=>item.records).find(record=>record.name&&!/^Nome não publicado/i.test(record.name)):null;
   const fullProfileUrl=target?`/emendas/beneficiarios?${new URLSearchParams({cnpj:target.cnpj,exercicio:String(target.year)})}`:"";
-  return <Dialog open={!!target} onOpenChange={open=>{if(!open)setTarget(null);}}><DialogContent className="amendments-beneficiary-modal amendments-neural">
+  return <PresentationScope><Dialog open={!!target} onOpenChange={open=>{if(!open)setTarget(null);}}><DialogContent className="amendments-beneficiary-modal amendments-neural">
     <DialogHeader><DialogTitle>Perfil do CNPJ {target&&formatCnpj(target.cnpj)}</DialogTitle><DialogDescription>Dados básicos do cadastro empresarial.</DialogDescription></DialogHeader>
     {profileReady?<div className="amendments-beneficiary-modal-content">
       <h3>{company?.legalName||published?.name||"Nome não disponível"}</h3>
@@ -46,5 +48,5 @@ export function AmendmentsBeneficiaryModal({tenantId}:{tenantId:string}){
       </>:<p className="amendments-beneficiary-modal-source">{profile.companyMessage||"Cadastro empresarial indisponível neste momento."}</p>}
     </div>:<p role="status" className="amendments-beneficiary-modal-source">{error||"Consultando cadastro…"}</p>}
     {target&&<a className="amendments-beneficiary-modal-full-link" href={fullProfileUrl} target="_blank" rel="noopener noreferrer">Ver dados completos em nova aba ↗</a>}
-  </DialogContent></Dialog>;
+  </DialogContent></Dialog></PresentationScope>;
 }

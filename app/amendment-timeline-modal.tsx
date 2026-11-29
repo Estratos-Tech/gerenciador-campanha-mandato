@@ -3,6 +3,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { Unified } from "./amendments-types";
 import { amendmentEvents } from "./amendment-event-model";
 import { reportSources } from "./amendment-report-projection";
+import { Button } from '@/components/ui/button';
+import { OverlayBody } from '@/components/patterns/presentation';
+import './biblioteca-2.css';
 
 const dateLabel = (date: string) => date.split("-").reverse().join("/");
 
@@ -15,15 +18,15 @@ export function AmendmentTimelineModal({ row, open, onOpenChange }: {
   const visible = selected === "Todas" ? events : events.filter(event => event.track === selected);
   const currentId = [...visible].reverse().find(event => event.current)?.id;
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="amendment-timeline-modal">
+    <DialogContent className="b2 amendment-timeline-modal">
       <DialogHeader>
         <DialogTitle>Linha do tempo · emenda {row.amendment}</DialogTitle>
         <DialogDescription>Eventos datados publicados pelas fontes. Situação e pagamento de uma proposta não são atribuídos automaticamente à emenda inteira.</DialogDescription>
       </DialogHeader>
       <div className="amendment-timeline-tracks" role="group" aria-label="Trilhas da linha do tempo">
-        {["Todas", ...tracks].map(track => <button key={track} type="button" aria-pressed={selected === track} onClick={() => setSelected(track)}>{track}</button>)}
+        {["Todas", ...tracks].map(track => <Button variant="outline" key={track} type="button" aria-pressed={selected === track} onClick={() => setSelected(track)}>{track}</Button>)}
       </div>
-      <div className="amendment-timeline-scroll">
+      <OverlayBody className="amendment-timeline-scroll">
         {visible.length ? <ol className="amendment-timeline-list">
           {visible.map(event => <li key={event.id} className={`timeline-${event.kind}`}>
             <span className={`timeline-node${event.id === currentId ? " timeline-current" : ""}`} aria-hidden="true" />
@@ -33,7 +36,7 @@ export function AmendmentTimelineModal({ row, open, onOpenChange }: {
             </div>
           </li>)}
         </ol> : <p className="amendment-timeline-empty">Nenhum evento com data confirmada nesta trilha. Isso não comprova ausência de movimentação.</p>}
-      </div>
+      </OverlayBody>
     </DialogContent>
   </Dialog>;
 }

@@ -12,6 +12,9 @@ import { reportMoney } from "./amendment-report-projection";
 import { amendmentsQueryLimitsHref } from "./amendments-query-limits";
 import { amendmentCoverageMatrix } from "./amendments-dashboard-model";
 import { AmendmentNumberLink } from "./amendment-number-link";
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import './biblioteca-2.css';
 
 type GeoJson = { features: GeoFeature[] };
 type MunicipalityCatalog = Record<string, { uf: string; name: string }>;
@@ -299,7 +302,7 @@ export function AmendmentsMap({
   };
   return (
     <section
-      className="amendments-map-panel"
+      className="b2 amendments-map-panel b2-map-panel"
       aria-labelledby="amendments-map-title"
     >
       <header className="panel-head">
@@ -401,7 +404,7 @@ export function AmendmentsMap({
                         ? `${municipality.name} · ${selected}`
                         : selected}
                     </strong>
-                    <button
+                    <Button variant="ghost"
                       type="button"
                       onClick={() => {
                         setSelected("");
@@ -410,7 +413,7 @@ export function AmendmentsMap({
                       }}
                     >
                       Ver Brasil
-                    </button>
+                    </Button>
                   </div>
                 )}
                 {selected && municipalityMapError && (
@@ -434,7 +437,7 @@ export function AmendmentsMap({
                     </strong>
                   </div>
                   {selected && (
-                    <button
+                    <Button variant="ghost"
                       type="button"
                       className="ghost-button"
                       onClick={() => {
@@ -444,12 +447,12 @@ export function AmendmentsMap({
                       }}
                     >
                       Ver principal
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <label className="map-search">
                   <span>Buscar município</span>
-                  <input
+                  <Input
                     type="search"
                     value={municipalityQuery}
                     onChange={(event) =>
@@ -464,7 +467,7 @@ export function AmendmentsMap({
                     {municipalityResults.map((item) => {
                       return (
                         <li key={`${item.uf}-${item.name}`}>
-                          <button
+                          <Button variant="ghost"
                             type="button"
                             className={
                               selectedState?.uf === item.uf &&
@@ -490,7 +493,7 @@ export function AmendmentsMap({
                                 Valor municipal não atribuído
                               </small>
                             </span>
-                          </button>
+                          </Button>
                         </li>
                       );
                     })}

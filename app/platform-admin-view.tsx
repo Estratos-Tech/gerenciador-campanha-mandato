@@ -1,5 +1,7 @@
 'use client';
 
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useMemo, useState } from 'react';
 import {
   addDoc,
@@ -271,7 +273,7 @@ export function PlatformAdminView() {
   }
 
   return (
-    <section className="space-y-6">
+    <PresentationScope><section className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="eyebrow">Administração da plataforma</p>
@@ -686,7 +688,7 @@ export function PlatformAdminView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </section></PresentationScope>
   );
 }
 

@@ -1,0 +1,11 @@
+@font-face { font-family: Manrope; src: url('/fonts/mandato/mandato-2.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Manrope; src: url('/fonts/mandato/mandato-5.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+body.b2 { margin: 0; background: var(--b2-page-surface); color: var(--b2-ink); font: 400 16px/1.7 Manrope, Arial, sans-serif; }
+.b2 main { box-sizing: border-box; max-width: 860px; margin: 40px auto; padding: 32px; background: var(--b2-parent); color: var(--b2-ink); border: 1px solid var(--b2-line); border-radius: 20px; box-shadow: var(--b2-shadow); }
+.b2 h1, .b2 h2 { color: var(--b2-ink); font-weight: 700; }
+.b2 a { color: var(--b2-link); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.b2 a:focus-visible { outline: 2px solid var(--b2-focus); outline-offset: 3px; }
+.b2 :is(header, footer) { border-color: var(--b2-line); }
+.b2 small, .b2 footer { color: var(--b2-helper); }
+@media (max-width: 900px) { .b2 main { margin: 16px; padding: 24px; } }
+@media print { html .b2, html.dark .b2 { --b2-ink: #142337; --b2-helper: #415971; --b2-link: #0963c7; --b2-parent: #fff; } body.b2, .b2 main { background: #fff; color: #142337; box-shadow: none; } }

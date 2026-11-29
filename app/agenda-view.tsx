@@ -1,5 +1,8 @@
 'use client';
 
+import { useId as useVisualFieldId } from 'react';
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import { useEffect, useState } from 'react';
 import { agendaDateAllowed } from '@/lib/agenda-period';
 import {
@@ -73,16 +76,27 @@ function localDateTimeValue(date: Date) {
 
 const calendarDetails: Record<CalendarType, { title: string; eyebrow: string; description: string }> = {
   ulissis: {
-    title: 'Agenda do Ulissis',
+    title: 'Agenda do candidato',
     eyebrow: 'Compromissos do candidato',
-    description: 'Compromissos em que o Ulissis estará presente.',
+    description: 'Compromissos em que o candidato estará presente.',
   },
   team_coverage: {
     title: 'Eventos para a equipe cobrir',
     eyebrow: 'Mobilização da equipe',
-    description: 'Eventos para líderes e apoiadores cobrirem, mesmo sem a presença do Ulissis.',
+    description: 'Eventos para líderes e apoiadores cobrirem, mesmo sem a presença do candidato.',
   },
 };
+
+function presentationCalendars(candidateName?: string) {
+  return {
+    ...calendarDetails,
+    ulissis: {
+      ...calendarDetails.ulissis,
+      title: candidateName ? `Agenda de ${candidateName}` : calendarDetails.ulissis.title,
+      description: candidateName ? `Compromissos com ${candidateName}.` : calendarDetails.ulissis.description,
+    },
+  };
+}
 
 type SuggestedVolunteer = {
   id: string;
@@ -196,6 +210,7 @@ function EventDialog({
   calendarType,
   tenantId,
   mandate = false,
+  candidateName,
   selectedDate,
 }: {
   open: boolean;
@@ -203,8 +218,11 @@ function EventDialog({
   calendarType: CalendarType;
   tenantId: string;
   mandate?: boolean;
+  candidateName?: string;
   selectedDate?: string;
 }) {
+  const calendars = presentationCalendars(candidateName);
+  const visualFieldId = useVisualFieldId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -264,35 +282,35 @@ function EventDialog({
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Novo evento · {mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendarDetails[calendarType].title}</DialogTitle>
+          <DialogTitle>Novo evento · {mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendars[calendarType].title}</DialogTitle>
           <DialogDescription>
             Informe o compromisso e pelo menos um endereço ou uma paróquia/capela.
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={submit}>
           <div className="space-y-2">
-            <Label>Nome do evento</Label>
+            <Label htmlFor={`${visualFieldId}-field-1`}>Nome do evento</Label>
             <Input
               name="title"
               required
-              placeholder="Missa, visita, encontro ou reunião"
+              placeholder="Missa, visita, encontro ou reunião" id={`${visualFieldId}-field-1`}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>Início</Label>
-              <Input name="startsAt" type="datetime-local" defaultValue={selectedDate ? `${selectedDate}T09:00` : undefined} max={mandate ? undefined : "2026-10-05T23:59"} required />
+              <Label htmlFor={`${visualFieldId}-field-2`}>Início</Label>
+              <Input name="startsAt" type="datetime-local" defaultValue={selectedDate ? `${selectedDate}T09:00` : undefined} max={mandate ? undefined : "2026-10-05T23:59"} required id={`${visualFieldId}-field-2`} />
             </div>
             <div className="space-y-2">
-              <Label>Término</Label>
-              <Input name="endsAt" type="datetime-local" max={mandate ? undefined : "2026-10-05T23:59"} />
+              <Label htmlFor={`${visualFieldId}-field-3`}>Término</Label>
+              <Input name="endsAt" type="datetime-local" max={mandate ? undefined : "2026-10-05T23:59"} id={`${visualFieldId}-field-3`} />
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Endereço completo</Label>
+            <Label htmlFor={`${visualFieldId}-field-4`}>Endereço completo</Label>
             <Input
               name="address"
-              placeholder="Rua, número, bairro, cidade/DF"
+              placeholder="Rua, número, bairro, cidade/DF" id={`${visualFieldId}-field-4`}
             />
           </div>
           <div className="relative flex items-center gap-3 py-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -300,8 +318,9 @@ function EventDialog({
           </div>
           <CatholicCommunityField required={false} />
           <div className="space-y-2">
-            <Label>Observações</Label>
+            <Label htmlFor={`${visualFieldId}-notes`}>Observações</Label>
             <textarea
+              id={`${visualFieldId}-notes`}
               name="notes"
               rows={3}
               className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
@@ -338,6 +357,7 @@ function EventDialog({
 }
 
 function EditEventDialog({ event, onClose, mandate = false }: { event: CampaignEvent; onClose: () => void; mandate?: boolean }) {
+  const visualFieldId = useVisualFieldId();
   const [allDay, setAllDay] = useState(Boolean(event.allDay));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -413,17 +433,17 @@ function EditEventDialog({ event, onClose, mandate = false }: { event: CampaignE
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>Início</Label>
-              <Input key={`start-${allDay}`} name="startsAt" type={allDay ? 'date' : 'datetime-local'} max={mandate ? undefined : allDay ? '2026-10-05' : '2026-10-05T23:59'} required defaultValue={allDay ? localDateValue(start) : localDateTimeValue(start)} />
+              <Label htmlFor={`${visualFieldId}-field-5`}>Início</Label>
+              <Input key={`start-${allDay}`} name="startsAt" type={allDay ? 'date' : 'datetime-local'} max={mandate ? undefined : allDay ? '2026-10-05' : '2026-10-05T23:59'} required defaultValue={allDay ? localDateValue(start) : localDateTimeValue(start)} id={`${visualFieldId}-field-5`} />
             </div>
             <div className="space-y-2">
-              <Label>Término{allDay ? ' (último dia)' : ''}</Label>
-              <Input key={`end-${allDay}`} name="endsAt" type={allDay ? 'date' : 'datetime-local'} max={mandate ? undefined : allDay ? '2026-10-05' : '2026-10-05T23:59'} defaultValue={inclusiveEnd ? (allDay ? localDateValue(inclusiveEnd) : localDateTimeValue(inclusiveEnd)) : ''} />
+              <Label htmlFor={`${visualFieldId}-field-6`}>Término{allDay ? ' (último dia)' : ''}</Label>
+              <Input key={`end-${allDay}`} name="endsAt" type={allDay ? 'date' : 'datetime-local'} max={mandate ? undefined : allDay ? '2026-10-05' : '2026-10-05T23:59'} defaultValue={inclusiveEnd ? (allDay ? localDateValue(inclusiveEnd) : localDateTimeValue(inclusiveEnd)) : ''} id={`${visualFieldId}-field-6`} />
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Endereço completo</Label>
-            <Input name="address" defaultValue={event.address} placeholder="Rua, número, bairro, cidade/DF" />
+            <Label htmlFor={`${visualFieldId}-field-7`}>Endereço completo</Label>
+            <Input name="address" defaultValue={event.address} placeholder="Rua, número, bairro, cidade/DF" id={`${visualFieldId}-field-7`} />
           </div>
           <CatholicCommunityField required={false} defaultCommunityId={event.churchCommunityId || ''} />
           <p className="text-xs text-muted-foreground">Ao escolher outra paróquia ou capela, o endereço será atualizado se você não o tiver alterado manualmente.</p>
@@ -451,6 +471,7 @@ export function SuggestionsDialog({
   canEdit: boolean;
   candidateMode?: boolean;
 }) {
+  const visualFieldId = useVisualFieldId();
   type MobilizationFunction = 'music' | 'instrument' | 'video' | 'general';
   type RosterPerson = { id: string; name: string; phone: string; personType: 'leader' | 'supporter'; leaderId?: string };
   const [result, setResult] = useState<ProximityResult | null>(null);
@@ -670,9 +691,9 @@ export function SuggestionsDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>Tipo de equipe</Label>
+            <Label htmlFor={`${visualFieldId}-field-8`}>Tipo de equipe</Label>
             <Select value={collaborationFilter} onValueChange={(value) => setCollaborationFilter(value as typeof collaborationFilter)}>
-              <SelectTrigger><SelectValue>{collaborationFilter === 'paid' ? 'Somente pagos' : collaborationFilter === 'volunteer' ? 'Somente voluntários' : 'Pagos e voluntários'}</SelectValue></SelectTrigger>
+              <SelectTrigger id={`${visualFieldId}-field-8`}><SelectValue>{collaborationFilter === 'paid' ? 'Somente pagos' : collaborationFilter === 'volunteer' ? 'Somente voluntários' : 'Pagos e voluntários'}</SelectValue></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Pagos e voluntários</SelectItem>
                 <SelectItem value="paid">Somente pagos</SelectItem>
@@ -773,14 +794,18 @@ export function AgendaView({
   canCreate,
   tenantId,
   mandate = false,
+  candidateName,
   selectedDate,
 }: {
   events: CampaignEvent[];
   canCreate: boolean;
   tenantId: string;
   mandate?: boolean;
+  candidateName?: string;
   selectedDate?: string;
 }) {
+  const calendars = presentationCalendars(candidateName);
+  const CalendarHeading = selectedDate ? 'h2' : 'h1';
   const [calendarType, setCalendarType] = useState<CalendarType | null>(mandate ? 'ulissis' : null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CampaignEvent | null>(null);
@@ -799,8 +824,8 @@ export function AgendaView({
       ? b.startsAt.toMillis() - a.startsAt.toMillis()
       : a.startsAt.toMillis() - b.startsAt.toMillis());
   return (
-    <>
-      {calendarType && <EventDialog open={creating} onClose={() => setCreating(false)} calendarType={calendarType} tenantId={tenantId} mandate={mandate} selectedDate={selectedDate} />}
+    <PresentationScope><>
+      {calendarType && <EventDialog open={creating} onClose={() => setCreating(false)} calendarType={calendarType} tenantId={tenantId} mandate={mandate} candidateName={candidateName} selectedDate={selectedDate} />}
       {editing && <EditEventDialog key={editing.id} event={editing} mandate={mandate} onClose={() => setEditing(null)} />}
       <SuggestionsDialog
         event={selected}
@@ -812,7 +837,7 @@ export function AgendaView({
           <div>
             <p className="eyebrow">{mandate ? "Agendas do mandato" : "Agendas da campanha"}</p>
             <h1 className="mt-2 text-3xl font-black">Qual agenda deseja abrir?</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{mandate ? "Os compromissos do parlamentar ficam separados dos eventos da equipe." : "Os compromissos do Ulissis ficam separados dos eventos destinados à cobertura da equipe."}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{mandate ? "Os compromissos do parlamentar ficam separados dos eventos da equipe." : "Os compromissos do candidato ficam separados dos eventos destinados à cobertura da equipe."}</p>
           </div>
           <section className="mt-7 grid gap-4 md:grid-cols-2">
             {(['ulissis', 'team_coverage'] as CalendarType[]).map((type) => {
@@ -824,8 +849,8 @@ export function AgendaView({
                   <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
                     {type === 'ulissis' ? <CalendarDays /> : <UsersRound />}
                   </span>
-                  <h2 className="mt-5 text-xl font-black">{mandate && type === "ulissis" ? "Agenda do parlamentar" : calendarDetails[type].title}</h2>
-                  <p className="mt-2 text-sm text-muted-foreground">{mandate ? (type === "ulissis" ? "Compromissos do parlamentar deste mandato." : "Compromissos da equipe do gabinete.") : calendarDetails[type].description}</p>
+                  <h2 className="mt-5 text-xl font-black">{mandate && type === "ulissis" ? "Agenda do parlamentar" : calendars[type].title}</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">{mandate ? (type === "ulissis" ? "Compromissos do parlamentar deste mandato." : "Compromissos da equipe do gabinete.") : calendars[type].description}</p>
                   <Badge className="mt-5" variant="outline">{count} {count === 1 ? 'evento' : 'eventos'}</Badge>
                 </button>
               );
@@ -837,14 +862,14 @@ export function AgendaView({
         <div>
           {!selectedDate && <Button variant="ghost" className="mb-3 -ml-3" onClick={() => setCalendarType(null)}><ArrowLeft /> Voltar para as agendas</Button>}
           <p className="eyebrow">{mandate ? "Compromissos do mandato" : calendarDetails[calendarType].eyebrow}</p>
-          <h2 className="mt-2 text-3xl font-black">{mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendarDetails[calendarType].title}</h2>
+          <CalendarHeading className="mt-2 text-3xl font-black">{mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendars[calendarType].title}</CalendarHeading>
           <p className="mt-2 text-sm text-muted-foreground">
-            {mandate ? "Compromissos do mandato, sem o limite de datas da campanha eleitoral." : `${calendarDetails[calendarType].description} Use a localização para mobilizar as pessoas mais próximas. Agenda válida até 5 de outubro de 2026.`}
+            {mandate ? "Compromissos do mandato, sem o limite de datas da campanha eleitoral." : `${calendars[calendarType].description} Use a localização para mobilizar as pessoas mais próximas. Agenda válida até 5 de outubro de 2026.`}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           {!selectedDate && <Select value={period} onValueChange={(value) => setPeriod((value ?? 'upcoming') as 'upcoming' | 'past')}>
-            <SelectTrigger className="h-10 w-full sm:w-56"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Período da agenda" className="h-10 w-full sm:w-56"><SelectValue>{period === 'past' ? 'Compromissos passados' : 'Próximos compromissos'}</SelectValue></SelectTrigger>
             <SelectContent>
               <SelectItem value="upcoming">Próximos compromissos</SelectItem>
               <SelectItem value="past">Compromissos passados</SelectItem>
@@ -914,7 +939,7 @@ export function AgendaView({
             <CalendarDays className="mx-auto size-10 text-muted-foreground" />
             <h3 className="mt-4 font-black">{selectedDate ? 'Nenhum compromisso nesta data' : period === 'past' ? 'Nenhum compromisso passado' : 'Nenhum próximo compromisso'}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              {period === 'past' ? 'Os compromissos encerrados aparecerão aqui.' : `Cadastre o próximo compromisso em ${mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendarDetails[calendarType].title}.`}
+              {period === 'past' ? 'Os compromissos encerrados aparecerão aqui.' : `Cadastre o próximo compromisso em ${mandate && calendarType === "ulissis" ? "Agenda do parlamentar" : calendars[calendarType].title}.`}
             </p>
             {canCreate && period === 'upcoming' && (
               <Button className="mt-5" onClick={() => setCreating(true)}>
@@ -926,6 +951,6 @@ export function AgendaView({
         )}
       </section>
       </>}
-    </>
+    </></PresentationScope>
   );
 }

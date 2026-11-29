@@ -1,4 +1,6 @@
 'use client';
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import './biblioteca-2.css';
 import {useEffect,useState} from 'react';
 import {httpsCallable} from 'firebase/functions';
 import {functions} from '@/lib/firebase';
@@ -44,7 +46,7 @@ export function ReimbursementsView({tenantId,clientName}:{tenantId:string;client
   const url=URL.createObjectURL(new Blob([bytes],{type:f.type})),a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
  }
  const shown=rows.filter(r=>filter==='all'||(filter==='active'?r.status!=='archived':r.status===filter));
- return <section className="space-y-5">
+ return <PresentationScope><section className="space-y-5">
   <div><p className="eyebrow">Gestão de mandato</p><h1 className="text-3xl font-black">Notas e reembolsos</h1><p>{clientName}</p></div>
   <article className="rounded-2xl border border-amber-400 bg-card p-5 space-y-2"><h2 className="font-bold">Envio ao Cotas Net: aguardando integração</h2><p>Você já pode cadastrar documentos e fazer a revisão interna. A aprovação aqui não protocola uma solicitação de reembolso na Câmara.</p><p className="text-sm">Para habilitar o envio, precisamos do acesso do gabinete e da documentação de integração fornecida pela Câmara. A API pública disponível permite consultar despesas já publicadas.</p><a href="https://www.camara.leg.br/internet/servicos-tic/cotas-ficha-cotasnet.htm" target="_blank" rel="noreferrer" className="underline">Serviço oficial Cotas Net e unidade gestora (Cogep)</a></article>
   {error&&<p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">{error}</p>}
@@ -85,5 +87,5 @@ export function ReimbursementsView({tenantId,clientName}:{tenantId:string;client
   <article className="rounded-2xl border bg-card p-5 space-y-3"><h2 className="font-bold">Despesas publicadas pela Câmara</h2><p className="text-sm">Consulta pública do parlamentar cadastrado. Esses dados não mostram a fila privada de solicitações do Cotas Net nem todas as notas emitidas para o CPF/CNPJ.</p><label>Ano<Input type="number" min={2008} max={new Date().getFullYear()} value={year} onChange={e=>{setYear(Number(e.target.value));setPublished(null);}} disabled={busy}/></label><Button disabled={busy} onClick={()=>run(async()=>setPublished(await api('public',{year,page:1})))}>Consultar publicações</Button>
    {published&&<><a href={published.url} target="_blank" rel="noreferrer" className="block underline">Fonte oficial · {published.year} · página {published.page}</a>{!published.rows.length&&<p>Nenhum registro retornado nesta consulta pública. Isso não confirma ausência de notas ou de solicitações pendentes no Cotas Net.</p>}{published.rows.map((r,i)=><div key={i} className="border-t py-2 text-sm"><strong>{String(r.nomeFornecedor||'Fornecedor não informado')} · documento {String(r.numDocumento||'não informado')}</strong><p>{String(r.tipoDespesa||'')} · {String(r.dataDocumento||'')}</p><p>Documento: {money(r.valorDocumento)} · Glosa: {money(r.valorGlosa)} · Débito na cota: {money(r.valorLiquido)}</p><p>Lote: {String(r.codLote||'não informado')} · Identificador de ressarcimento: {String(r.numRessarcimento||'não informado')}</p>{officialDocument(r.urlDocumento)&&<a href={officialDocument(r.urlDocumento)!} target="_blank" rel="noreferrer" className="underline">Documento publicado</a>}</div>)}<p className="text-xs">O valor líquido é o débito na cota parlamentar; não é uma confirmação de crédito bancário.</p><div className="flex gap-2"><Button variant="outline" disabled={busy||published.page===1} onClick={()=>run(async()=>setPublished(await api('public',{year:published.year,page:published.page-1})))}>Anterior</Button><Button variant="outline" disabled={busy||!published.hasMore} onClick={()=>run(async()=>setPublished(await api('public',{year:published.year,page:published.page+1})))}>Próxima</Button></div></>}
   </article>
- </section>;
+ </section></PresentationScope>;
 }

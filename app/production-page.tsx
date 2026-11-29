@@ -1,4 +1,9 @@
 'use client';
+import { useId as useVisualFieldId } from 'react';
+import './biblioteca-2.css';
+import { PresentationScope } from '@/components/ui/presentation-scope';
+import { Dashboard, RadialCampaignTree, type DashboardSummary } from './campaign-overview';
+import {AppShell,ShellSidebar,ShellMain,ShellHeader} from '@/components/patterns/app-shell';
 import {AmendmentNotificationButton} from './amendment-notification-button';
 import {AmendmentsNavigation} from './amendments-navigation';
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
@@ -242,7 +247,7 @@ function PublicCampaignArtwork({ branding = defaultPublicBranding }: { branding?
       {branding.backgroundImageUrl && <img src={branding.backgroundImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-45" />}
       <div className="absolute -left-24 -top-24 size-[420px] rounded-full border-[70px] border-white/[.04]" />
       <div className="absolute -bottom-32 right-[-5%] size-[560px] rounded-full border-[90px] border-white/[.04]" />
-      <div className="absolute right-[5%] top-[9%] z-10 max-w-[52%] text-right text-white">
+      <div className="absolute right-[5%] top-[9%] z-10 hidden max-w-[52%] text-right text-white sm:block">
         {branding.campaignLogoUrl ? <img src={branding.campaignLogoUrl} alt={branding.displayName} className="ml-auto max-h-40 max-w-full object-contain" /> : <><p className="text-xs font-black uppercase tracking-[.3em] text-white/55">Mandato Prime</p><h2 className="mt-4 text-4xl font-black uppercase leading-none sm:text-6xl">{branding.displayName}</h2>{branding.candidateNumber && <p className="mt-3 text-5xl font-black" style={{ color: accent }}>{branding.candidateNumber}</p>}</>}
       </div>
       {branding.candidatePhotoUrl ? <img src={branding.candidatePhotoUrl} alt={branding.displayName} className="absolute bottom-0 left-[3%] z-10 h-[88%] max-w-[48%] object-contain object-bottom drop-shadow-[0_28px_45px_rgba(0,0,0,.45)]" /> : <div className="absolute bottom-[8%] left-[5%] hidden max-w-sm rounded-[28px] border border-white/15 bg-white/[.06] p-7 text-white backdrop-blur-sm sm:block"><MandatoPrimeMark /><p className="mt-5 text-2xl font-black">Mandato Prime</p><p className="mt-2 text-sm leading-relaxed text-white/60">Identidade visual preparada para receber a foto e os elementos da campanha.</p></div>}
@@ -294,12 +299,12 @@ function EmptyState({
 
 function LoadingScreen() {
   return (
-    <main className="grid min-h-screen place-items-center bg-[#070b16] text-white">
+    <PresentationScope><main className="b2-loading grid min-h-screen place-items-center" role="status">
       <div className="text-center">
         <LoaderCircle className="mx-auto size-8 animate-spin text-[#a6c5ff]" />
         <p className="mt-4 text-sm font-bold">Carregando Mandato Prime…</p>
       </div>
-    </main>
+    </main></PresentationScope>
   );
 }
 
@@ -327,7 +332,7 @@ function LoginPage() {
     }
   }
   return (
-    <main className="prime-login relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:py-12">
+    <PresentationScope><main className="prime-login relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:py-12">
       <section className="prime-login-card relative w-full max-w-md rounded-2xl border p-7 shadow-2xl sm:p-9" aria-labelledby="prime-login-title">
         <header className="text-center">
           <a href={homeUrl} className="prime-login-brand inline-flex items-center gap-3" aria-label="Mandato Prime, página inicial">
@@ -367,7 +372,7 @@ function LoginPage() {
                 type="button"
                 aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
                 onClick={() => setShow(!show)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-muted-foreground"
               >
                 {show ? (
                   <EyeOff className="size-4" />
@@ -399,7 +404,7 @@ function LoginPage() {
           <a href={homeUrl} className="text-sm font-semibold">Conheça o Mandato Prime <span aria-hidden="true">↗</span></a>
         </footer>
       </section>
-    </main>
+    </main></PresentationScope>
   );
 }
 
@@ -517,12 +522,15 @@ function PublicInvite({ slug }: { slug: string }) {
     }
   }
   return (
-    <main className="referral-page h-screen overflow-hidden bg-[#062144] text-white">
+    <PresentationScope><main className="b2-public referral-page h-screen overflow-hidden bg-[#062144] text-white">
       <section className="invite-hero relative isolate flex h-full flex-col overflow-hidden bg-[#062144]">
         <header className="invite-brand relative z-30 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 sm:py-7">
-          <p className="text-xs font-black uppercase tracking-[.22em] text-white/90 sm:text-sm">
-            {info?.branding?.electionLabel || 'Campanha 2026'}
-          </p>
+          <div className="min-w-0 pr-3">
+            <p className="text-xs font-black uppercase tracking-[.22em] text-white/90 sm:text-sm">
+              {info?.branding?.electionLabel || 'Campanha 2026'}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-white sm:hidden">{info?.branding?.displayName || defaultPublicBranding.displayName}</p>
+          </div>
           <Badge className="border border-white/35 bg-[#071d3c]/35 text-white backdrop-blur-sm">
             Rede de apoio
           </Badge>
@@ -535,11 +543,11 @@ function PublicInvite({ slug }: { slug: string }) {
                 <Badge className="bg-[#0a2a72]/10 text-[#0a2a72]">
                   Convite pessoal
                 </Badge>
-                <h2 className="mt-3 text-2xl font-black">
+                <h1 className="mt-3 text-2xl font-black">
                   {info?.inviterName
                     ? `Convite de ${info.inviterName}`
                     : 'Você recebeu um convite'}
-                </h2>
+                </h1>
               </div>
               <div className="p-6">
                 {!info ? (
@@ -578,7 +586,7 @@ function PublicInvite({ slug }: { slug: string }) {
                     <RadioGroup
                       value={kind}
                       onValueChange={(v) => setKind(v as Participation)}
-                      className="grid grid-cols-2 gap-2"
+                      className="grid grid-cols-1 gap-2 sm:grid-cols-2"
                     >
                       <Label
                         htmlFor="vote"
@@ -654,7 +662,7 @@ function PublicInvite({ slug }: { slug: string }) {
         </div>
         <div className="invite-strip h-3 bg-[#ffd400]" />
       </section>
-    </main>
+    </main></PresentationScope>
   );
 }
 
@@ -688,20 +696,20 @@ function GroupRedirect({
     run();
   }, []);
   return (
-    <main className="grid min-h-screen place-items-center bg-[#061438] p-5 text-white">
-      <div className="max-w-md rounded-3xl border border-white/10 bg-white/5 p-8 text-center">
-        <MessageCircle className="mx-auto size-12 text-[#ffd817]" />
+    <PresentationScope><main className="b2-loading grid min-h-screen place-items-center p-5">
+      <div className="b2-surface max-w-md p-8 text-center">
+        <MessageCircle className="mx-auto size-12 text-primary" />
         <h1 className="mt-5 text-2xl font-black">
           {state === 'loading'
             ? 'Preparando seu grupo…'
             : state === 'pending'
               ? 'Seu grupo está sendo preparado'
-              : 'Link inválido'}
+              : 'Não foi possível abrir o grupo'}
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-blue-100/65">
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           {state === 'pending'
             ? 'Seu clique já foi registrado. Assim que a coordenação configurar o link do WhatsApp, este mesmo endereço levará você ao grupo.'
-            : 'Aguarde um instante.'}
+            : state === 'error' ? 'Confira o endereço com a equipe responsável.' : 'Aguarde um instante.'}
         </p>
         {state === 'pending' && (
           <Button className="mt-6" onClick={run}>
@@ -709,7 +717,7 @@ function GroupRedirect({
           </Button>
         )}
       </div>
-    </main>
+    </main></PresentationScope>
   );
 }
 
@@ -756,7 +764,7 @@ function SharedSupporterCompletionPage({ tenantId }: { tenantId: string }) {
 
   if (completeName)
     return (
-      <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#062144] p-4 text-[#10182b]">
+      <PresentationScope><main className="b2-public relative grid min-h-screen place-items-center overflow-hidden bg-[#062144] p-4 text-[#10182b]">
         <PublicCampaignArtwork branding={branding} />
         <div className="absolute inset-0 bg-[#03152d]/45" />
         <section className="relative z-10 w-full max-w-xl rounded-[28px] border border-white/30 bg-white p-6 text-center shadow-2xl sm:p-9">
@@ -766,11 +774,11 @@ function SharedSupporterCompletionPage({ tenantId }: { tenantId: string }) {
             {completeName}, seus dados já estão completos. Não é necessário preencher nenhuma informação.
           </p>
         </section>
-      </main>
+      </main></PresentationScope>
     );
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#062144] p-4 text-[#10182b]">
+    <PresentationScope><main className="b2-public relative grid min-h-screen place-items-center overflow-hidden bg-[#062144] p-4 text-[#10182b]">
       <PublicCampaignArtwork branding={branding} />
       <div className="absolute inset-0 bg-[#03152d]/45" />
       <section className="relative z-10 w-full max-w-xl rounded-[28px] border border-white/30 bg-white p-6 shadow-2xl sm:p-9">
@@ -815,7 +823,7 @@ function SharedSupporterCompletionPage({ tenantId }: { tenantId: string }) {
           </Button>
         </form>
       </section>
-    </main>
+    </main></PresentationScope>
   );
 }
 
@@ -860,7 +868,7 @@ function SupporterCompletionPage({ personId, token }: { personId: string; token:
 
   const finished = done || info?.completed;
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#062144] p-4 text-[#10182b]">
+    <PresentationScope><main className="b2-public relative grid min-h-screen place-items-center overflow-hidden bg-[#062144] p-4 text-[#10182b]">
       <PublicCampaignArtwork branding={info?.branding || defaultPublicBranding} />
       <div className="absolute inset-0 bg-[#03152d]/45" />
       <section className="relative z-10 w-full max-w-xl rounded-[28px] border border-white/30 bg-white p-6 shadow-2xl sm:p-9">
@@ -907,7 +915,7 @@ function SupporterCompletionPage({ personId, token }: { personId: string; token:
           </div>
         )}
       </section>
-    </main>
+    </main></PresentationScope>
   );
 }
 
@@ -922,6 +930,7 @@ function NewPersonDialog({
   sources: CampaignSource[];
   people: Person[];
 }) {
+  const visualFieldId = useVisualFieldId();
   const [kind, setKind] = useState<Participation>('voter');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -957,7 +966,7 @@ function NewPersonDialog({
     setKind('voter');
     onClose();
   }
-  return (
+  return (<PresentationScope>
     <Dialog open={open} onOpenChange={(v) => !v && close()}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl">
         {result ? (
@@ -1018,19 +1027,19 @@ function NewPersonDialog({
               </RadioGroup>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
-                  <Label>Nome completo</Label>
-                  <Input name="name" required />
+                  <Label htmlFor={`${visualFieldId}-field-1`}>Nome completo</Label>
+                  <Input name="name" required id={`${visualFieldId}-field-1`} />
                 </div>
                 <div className="space-y-2">
-                  <Label>WhatsApp</Label>
-                  <Input name="phone" required inputMode="tel" />
+                  <Label htmlFor={`${visualFieldId}-field-2`}>WhatsApp</Label>
+                  <Input name="phone" required inputMode="tel" id={`${visualFieldId}-field-2`} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Origem</Label>
+                  <Label htmlFor={`${visualFieldId}-field-3`}>Origem</Label>
                   <select
                     name="sourceId"
                     required
-                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" id={`${visualFieldId}-field-3`}
                   >
                     <option value="">Selecione</option>
                     {sources.map((s) => (
@@ -1047,10 +1056,10 @@ function NewPersonDialog({
                   </div>
                 )}
                 <div className="space-y-2 sm:col-span-2">
-                  <Label>Indicado diretamente por (opcional)</Label>
+                  <Label htmlFor={`${visualFieldId}-field-4`}>Indicado diretamente por (opcional)</Label>
                   <select
                     name="parentId"
-                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" id={`${visualFieldId}-field-4`}
                   >
                     <option value="">Sem indicador direto</option>
                     {people.map((p) => (
@@ -1078,7 +1087,7 @@ function NewPersonDialog({
         )}
       </DialogContent>
     </Dialog>
-  );
+  </PresentationScope>);
 }
 
 function CampaignDialog({
@@ -1092,6 +1101,7 @@ function CampaignDialog({
   mode: 'source' | 'staff';
   tenantId: string;
 }) {
+  const visualFieldId = useVisualFieldId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [role, setRole] = useState<'leader' | 'admin'>('leader');
@@ -1137,7 +1147,7 @@ function CampaignDialog({
       setBusy(false);
     }
   }
-  return (
+  return (<PresentationScope>
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <DialogHeader>
@@ -1154,8 +1164,8 @@ function CampaignDialog({
         </DialogHeader>
         <form className="grid gap-4" onSubmit={submit}>
           <div className="space-y-2">
-            <Label>Nome</Label>
-            <Input name="name" required />
+            <Label htmlFor={`${visualFieldId}-field-5`}>Nome</Label>
+            <Input name="name" required id={`${visualFieldId}-field-5`} />
           </div>
           {mode === 'staff' ? (
             <>
@@ -1183,36 +1193,36 @@ function CampaignDialog({
                 </RadioGroup>
               </div>
               <div className="space-y-2">
-                <Label>Email</Label>
-                <Input name="email" type="email" required />
+                <Label htmlFor={`${visualFieldId}-field-6`}>Email</Label>
+                <Input name="email" type="email" required id={`${visualFieldId}-field-6`} />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>CPF</Label>
-                  <Input name="cpf" inputMode="numeric" required />
+                  <Label htmlFor={`${visualFieldId}-field-7`}>CPF</Label>
+                  <Input name="cpf" inputMode="numeric" required id={`${visualFieldId}-field-7`} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Telefone</Label>
-                  <Input name="phone" inputMode="tel" required />
+                  <Label htmlFor={`${visualFieldId}-field-8`}>Telefone</Label>
+                  <Input name="phone" inputMode="tel" required id={`${visualFieldId}-field-8`} />
                 </div>
               </div>
               <div className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
                 <CatholicCommunityField />
               </div>
               <div className="space-y-2">
-                <Label>Senha temporária</Label>
-                <Input name="password" type="password" minLength={8} required />
+                <Label htmlFor={`${visualFieldId}-field-9`}>Senha temporária</Label>
+                <Input name="password" type="password" minLength={8} required id={`${visualFieldId}-field-9`} />
               </div>
             </>
           ) : (
             <>
               <div className="space-y-2">
-                <Label>Tipo</Label>
+                <Label htmlFor={`${visualFieldId}-field-10`}>Tipo</Label>
                 <Select
                   value={sourceType}
                   onValueChange={(v) => setSourceType(v as SourceType)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${visualFieldId}-field-10`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1229,8 +1239,8 @@ function CampaignDialog({
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Identificador do link</Label>
-                <Input name="slug" placeholder="instagram-ulissis" />
+                <Label htmlFor={`${visualFieldId}-field-11`}>Identificador do link</Label>
+                <Input name="slug" placeholder="instagram-ulissis" id={`${visualFieldId}-field-11`} />
                 <p className="text-xs text-muted-foreground">
                   Será usado em {appUrl}/a/identificador
                 </p>
@@ -1252,7 +1262,7 @@ function CampaignDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  </PresentationScope>);
 }
 
 function TreePerson({
@@ -1742,397 +1752,6 @@ function CompactNetworkTree({
   );
 }
 
-function RadialCampaignTree({ sources, people }: { sources: CampaignSource[]; people: Person[] }) {
-  type LayoutNode = { id: string; name: string; role: string; x: number; y: number; depth: number; parentId: string; branchId: string; count: number };
-  const [scale, setScale] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [focusedId, setFocusedId] = useState('candidate');
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const pinchDistance = useRef(0);
-  const center = 600;
-  const activePeople = useMemo(() => people.filter((person) => person.status === 'active'), [people]);
-  const activeSources = useMemo(() => {
-    const sourceIdsWithPeople = new Set(activePeople.map((person) => person.sourceId));
-    return sources
-      .filter((source) => source.active !== false && (source.type === 'leader' || sourceIdsWithPeople.has(source.id)))
-      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  }, [activePeople, sources]);
-  const personById = useMemo(() => new Map(activePeople.map((person) => [person.id, person])), [activePeople]);
-  const childMap = useMemo(() => {
-    const map = new Map<string, Person[]>();
-    activePeople.forEach((person) => {
-      const parentId = person.parentId || person.referrerPersonId;
-      if (!parentId || !personById.has(parentId)) return;
-      const list = map.get(parentId) || [];
-      list.push(person);
-      map.set(parentId, list);
-    });
-    map.forEach((list) => list.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
-    return map;
-  }, [activePeople, personById]);
-
-  const layout = useMemo(() => {
-    const nodes: LayoutNode[] = [];
-    const edges: Array<{ from: string; to: string; branchId: string; depth: number }> = [];
-    const blades: Array<{ id: string; path: string }> = [];
-    const positions = new Map<string, { x: number; y: number; angle: number; radius: number; t: number }>();
-    const branchCount = Math.max(activeSources.length, 1);
-    const sectorAngle = (Math.PI * 2) / branchCount;
-    // A curva permanece evidente mesmo com muitas lideranças: as hélices podem
-    // atravessar suavemente o setor vizinho, como as lâminas de um catavento.
-    const bladeSweep = Math.max(0.58, Math.min(0.9, sectorAngle * 1.25));
-    const innerRadius = 62;
-    const outerRadius = 520;
-
-    const pointOnBlade = (baseAngle: number, t: number) => {
-      const eased = t * t * (3 - 2 * t);
-      const angle = baseAngle - bladeSweep * 0.24 + bladeSweep * eased;
-      const radius = innerRadius + (outerRadius - innerRadius) * t;
-      return {
-        x: center + Math.cos(angle) * radius,
-        y: center + Math.sin(angle) * radius,
-        angle,
-        radius,
-        t,
-      };
-    };
-
-    activeSources.forEach((source, branchIndex) => {
-      const baseAngle = -Math.PI / 2 + (branchIndex * Math.PI * 2) / branchCount;
-      const bladePoints = Array.from({ length: 25 }, (_, index) => pointOnBlade(baseAngle, index / 24));
-      blades.push({
-        id: source.id,
-        path: bladePoints.map((point, index) => `${index ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' '),
-      });
-
-      const leaderId = `source-${source.id}`;
-      const leaderPosition = pointOnBlade(baseAngle, 0.2);
-      const branchPeople = activePeople.filter((person) => person.rootLeaderId === source.id || person.sourceId === source.id);
-      const roots = branchPeople.filter((person) => {
-        const parentId = person.parentId || person.referrerPersonId;
-        return !parentId || !personById.has(parentId);
-      });
-      nodes.push({ id: leaderId, name: source.name, role: source.type === 'leader' ? 'Líder' : 'Origem/campanha', x: leaderPosition.x, y: leaderPosition.y, depth: 1, parentId: 'candidate', branchId: source.id, count: branchPeople.length });
-      positions.set(leaderId, leaderPosition);
-
-      roots.forEach((person, rootIndex) => {
-        const rootT = roots.length === 1 ? 0.62 : 0.34 + (rootIndex / Math.max(roots.length - 1, 1)) * 0.62;
-        const rootPosition = pointOnBlade(baseAngle, rootT);
-        const id = `person-${person.id}`;
-        const descendantCount = activePeople.filter((candidate) => candidate.ancestorIds?.includes(person.id) || candidate.parentId === person.id || candidate.referrerPersonId === person.id).length;
-        nodes.push({ id, name: person.name, role: person.participation === 'supporter' ? 'Apoiador' : 'Eleitor', x: rootPosition.x, y: rootPosition.y, depth: 2, parentId: leaderId, branchId: source.id, count: descendantCount + 1 });
-        positions.set(id, rootPosition);
-
-        const addDescendants = (parent: Person, parentNodeId: string, depth: number) => {
-          const children = childMap.get(parent.id) || [];
-          const parentPosition = positions.get(parentNodeId)!;
-          children.forEach((child, childIndex) => {
-            const direction = childIndex % 2 === 0 ? 1 : -1;
-            const lane = Math.floor(childIndex / 2) + 1;
-            const childAngle = parentPosition.angle + direction * lane * Math.min(0.07, sectorAngle * 0.16);
-            const childRadius = Math.min(575, parentPosition.radius + 44 + Math.min(depth, 5) * 5);
-            const childId = `person-${child.id}`;
-            const childX = center + Math.cos(childAngle) * childRadius;
-            const childY = center + Math.sin(childAngle) * childRadius;
-            const descendants = activePeople.filter((candidate) => candidate.ancestorIds?.includes(child.id) || candidate.parentId === child.id || candidate.referrerPersonId === child.id).length;
-            nodes.push({ id: childId, name: child.name, role: child.participation === 'supporter' ? 'Apoiador' : 'Eleitor', x: childX, y: childY, depth, parentId: parentNodeId, branchId: source.id, count: descendants + 1 });
-            positions.set(childId, { x: childX, y: childY, angle: childAngle, radius: childRadius, t: Math.min(1, parentPosition.t + 0.1) });
-            edges.push({ from: parentNodeId, to: childId, branchId: source.id, depth });
-            if (depth < 8) addDescendants(child, childId, depth + 1);
-          });
-        };
-        addDescendants(person, id, 3);
-      });
-    });
-    return { nodes, edges, positions, blades };
-  }, [activePeople, activeSources, childMap, personById]);
-
-  const visibleDepth = scale >= 2.15 ? 8 : scale >= 1.45 ? 4 : 2;
-  const visibleNodes = layout.nodes.filter((node) => node.depth <= visibleDepth);
-  const visibleNodeIds = new Set(visibleNodes.map((node) => node.id));
-  const focused = focusedId === 'candidate' ? { name: 'Ulissis Lima', role: 'Candidato', count: activePeople.length } : layout.nodes.find((node) => node.id === focusedId);
-  const zoom = (next: number) => setScale(Math.max(0.65, Math.min(3.2, next)));
-  function pointerDown(event: React.PointerEvent<SVGSVGElement>) {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.current.size === 2) {
-      const [a, b] = [...pointers.current.values()];
-      pinchDistance.current = Math.hypot(a.x - b.x, a.y - b.y);
-    }
-  }
-  function pointerMove(event: React.PointerEvent<SVGSVGElement>) {
-    const previous = pointers.current.get(event.pointerId);
-    if (!previous) return;
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.current.size === 1) {
-      setPan((value) => ({ x: value.x + (event.clientX - previous.x) / scale, y: value.y + (event.clientY - previous.y) / scale }));
-    } else if (pointers.current.size === 2) {
-      const [a, b] = [...pointers.current.values()];
-      const distance = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinchDistance.current) zoom(scale * (distance / pinchDistance.current));
-      pinchDistance.current = distance;
-    }
-  }
-  function pointerUp(event: React.PointerEvent<SVGSVGElement>) {
-    pointers.current.delete(event.pointerId);
-    if (pointers.current.size < 2) pinchDistance.current = 0;
-  }
-
-  return <TooltipProvider delay={100}>
-    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div><h2 className="text-lg font-black">Árvore em catavento da campanha</h2><p className="mt-1 text-sm text-muted-foreground">Cada líder ocupa uma hélice fina do mesmo tamanho; seus indicados diretos seguem em uma única linha. Aproxime para revelar quem veio depois deles.</p></div>
-        <div className="flex gap-2"><Button type="button" size="icon" variant="outline" aria-label="Aproximar" onClick={() => zoom(scale + 0.25)}><Plus /></Button><Button type="button" size="icon" variant="outline" aria-label="Afastar" onClick={() => zoom(scale - 0.25)}>−</Button><Button type="button" variant="outline" onClick={() => { setScale(1); setPan({ x: 0, y: 0 }); }}>Recentralizar</Button></div>
-      </div>
-      <div className="relative mx-auto mt-4 aspect-square w-full max-w-[920px] overflow-hidden rounded-full bg-gradient-to-br from-blue-50/70 via-background to-blue-100/40 dark:from-blue-950/20 dark:to-background">
-        <svg viewBox="0 0 1200 1200" className="size-full cursor-grab touch-none active:cursor-grabbing" role="img" aria-label="Árvore radial de lideranças, apoiadores e eleitores" onWheel={(event) => { event.preventDefault(); zoom(scale * (event.deltaY < 0 ? 1.12 : 0.9)); }} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
-          <g transform={`translate(${center + pan.x} ${center + pan.y}) scale(${scale}) translate(${-center} ${-center})`}>
-            {layout.blades.map((blade) => <path key={blade.id} d={blade.path} fill="none" className="stroke-blue-300 dark:stroke-blue-800" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
-            {layout.edges.filter((edge) => edge.depth <= visibleDepth && (edge.from === 'candidate' || visibleNodeIds.has(edge.from)) && visibleNodeIds.has(edge.to)).map((edge) => {
-              const from = edge.from === 'candidate' ? { x: center, y: center } : layout.positions.get(edge.from)!;
-              const to = layout.positions.get(edge.to)!;
-              const middleX = (from.x + to.x) / 2 + (to.y - from.y) * 0.08;
-              const middleY = (from.y + to.y) / 2 - (to.x - from.x) * 0.08;
-              return <path key={`${edge.from}-${edge.to}`} d={`M ${from.x} ${from.y} Q ${middleX} ${middleY} ${to.x} ${to.y}`} fill="none" className="stroke-border" strokeWidth="1.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
-            })}
-            {visibleNodes.map((node) => {
-              const isLeader = node.depth === 1;
-              const radius = isLeader ? 24 : node.depth === 2 ? 9 : 8;
-              return <g key={node.id} transform={`translate(${node.x} ${node.y}) scale(${1 / scale})`} className="cursor-pointer" onMouseEnter={() => setFocusedId(node.id)} onClick={(event) => { event.stopPropagation(); setFocusedId(node.id); }} aria-label={`${node.name}, ${node.role}, ${node.count} na rede`}><title>{node.name} · {node.role} · {node.count} na rede</title><circle r={radius + (isLeader ? 10 : 5)} fill="var(--background)" fillOpacity=".94" /><circle r={radius} fill={isLeader ? '#facc15' : node.role === 'Eleitor' ? '#ede9fe' : '#dbeafe'} stroke={isLeader ? '#a16207' : node.role === 'Eleitor' ? '#8b5cf6' : '#2563eb'} strokeWidth={isLeader ? 4 : 2.5} /><text y="4" textAnchor="middle" fill={isLeader ? '#713f12' : '#172554'} className="pointer-events-none text-[11px] font-black">{node.count}</text></g>;
-            })}
-            <g transform={`translate(${center} ${center}) scale(${1 / scale})`} className="cursor-pointer" onMouseEnter={() => setFocusedId('candidate')}><circle r="58" className="fill-primary stroke-background" strokeWidth="8" /><text y="-3" textAnchor="middle" className="fill-primary-foreground text-[18px] font-black">ULISSIS</text><text y="21" textAnchor="middle" className="fill-primary-foreground text-[14px] font-bold">{activePeople.length}</text></g>
-          </g>
-        </svg>
-      </div>
-      <div className="mt-3 rounded-xl border bg-muted/30 px-4 py-3 text-sm" aria-live="polite">{focused ? <><b>{focused.name}</b><span className="text-muted-foreground"> · {focused.role} · {focused.count} pessoa(s) na rede</span></> : null}</div>
-      <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground"><Badge variant="outline">Amarelo: liderança/campanha</Badge><Badge variant="outline">Azul: apoiador</Badge><Badge variant="outline">Roxo: eleitor</Badge><span className="self-center">Zoom atual: {Math.round(scale * 100)}% · níveis visíveis: {visibleDepth}</span></div>
-    </section>
-  </TooltipProvider>;
-}
-
-type DashboardRankingEntry = {
-  id: string;
-  name: string;
-  leaderName: string;
-  kind: 'Líder' | 'Origem' | 'Apoiador';
-  directCount: number;
-  count: number;
-};
-
-type DashboardNetworkNode = {
-  id: string;
-  recordId: string;
-  parentId: string | null;
-  name: string;
-  kind: 'Líder' | 'Campanha/origem' | 'Apoiador' | 'Eleitor';
-  participation: 'supporter' | 'voter' | null;
-  directCount: number;
-  count: number;
-};
-
-type DashboardSummary = {
-  metrics: { supporters: number; voters: number; activeOrigins: number; groupClicks: number };
-  ranking: DashboardRankingEntry[];
-  network: DashboardNetworkNode[];
-};
-
-function localDashboardSummary(people: Person[], sources: CampaignSource[]): DashboardSummary {
-  const activePeople = people.filter((person) => person.status === 'active');
-  const descendantsOf = (personId: string) => activePeople.filter((candidate) =>
-    candidate.parentId === personId ||
-    candidate.referrerPersonId === personId ||
-    candidate.ancestorIds?.includes(personId),
-  );
-  const ranking: DashboardRankingEntry[] = [
-    ...sources.filter((source) => source.active).map((source) => {
-      const directCount = activePeople.filter((person) =>
-        person.sourceId === source.id && !person.parentId && !person.referrerPersonId,
-      ).length;
-      return {
-        id: `source-${source.id}`,
-        name: source.name,
-        leaderName: '',
-        kind: source.type === 'leader' ? 'Líder' as const : 'Origem' as const,
-        directCount,
-        count: activePeople.filter((person) =>
-          source.type === 'leader'
-            ? person.rootLeaderId === source.id || person.sourceId === source.id
-            : person.sourceId === source.id,
-        ).length,
-      };
-    }),
-    ...activePeople.filter((person) => person.participation === 'supporter').map((person) => ({
-      id: `person-${person.id}`,
-      name: person.name,
-      leaderName: person.sourceName,
-      kind: 'Apoiador' as const,
-      directCount: activePeople.filter((candidate) => candidate.parentId === person.id || candidate.referrerPersonId === person.id).length,
-      count: descendantsOf(person.id).length,
-    })),
-  ].filter((entry) => entry.count > 0)
-    .sort((a, b) => b.count - a.count || b.directCount - a.directCount || a.name.localeCompare(b.name, 'pt-BR'));
-  const supporters = activePeople.filter((person) => person.participation === 'supporter').length;
-  const activePersonIds = new Set(activePeople.map((person) => person.id));
-  const network: DashboardNetworkNode[] = [
-    ...sources.filter((source) => source.active).map((source) => ({
-      id: `source-${source.id}`,
-      recordId: source.id,
-      parentId: null,
-      name: source.name,
-      kind: source.type === 'leader' ? 'Líder' as const : 'Campanha/origem' as const,
-      participation: null,
-      directCount: activePeople.filter((person) => person.sourceId === source.id && !activePersonIds.has(person.parentId || person.referrerPersonId || '')).length,
-      count: activePeople.filter((person) => source.type === 'leader' ? person.rootLeaderId === source.id || person.sourceId === source.id : person.sourceId === source.id).length,
-    })),
-    ...activePeople.map((person) => {
-      const parentPersonId = person.parentId || person.referrerPersonId || '';
-      return {
-        id: `person-${person.id}`,
-        recordId: person.id,
-        parentId: activePersonIds.has(parentPersonId) ? `person-${parentPersonId}` : `source-${person.sourceId}`,
-        name: person.name,
-        kind: person.participation === 'supporter' ? 'Apoiador' as const : 'Eleitor' as const,
-        participation: person.participation,
-        directCount: activePeople.filter((candidate) => candidate.parentId === person.id || candidate.referrerPersonId === person.id).length,
-        count: descendantsOf(person.id).length + 1,
-      };
-    }),
-  ];
-  return {
-    metrics: {
-      supporters,
-      voters: activePeople.length - supporters,
-      activeOrigins: sources.filter((source) => source.active).length,
-      groupClicks: activePeople.filter((person) => person.groupClickedAt).length,
-    },
-    ranking,
-    network,
-  };
-}
-
-function PerformanceBubbles({ nodes }: { nodes: DashboardNetworkNode[] }) {
-  const [currentId, setCurrentId] = useState('');
-  const [focusedId, setFocusedId] = useState('');
-  const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const current = nodeById.get(currentId) || null;
-  const children = nodes
-    .filter((node) => current ? node.parentId === current.id : node.parentId === null)
-    .sort((a, b) => b.count - a.count || b.directCount - a.directCount || a.name.localeCompare(b.name, 'pt-BR'));
-  const available = current ? [current, ...children] : children;
-  const visible = available.slice(0, 36);
-  const maximum = Math.max(...visible.map((node) => node.count), 1);
-  const focused = visible.find((node) => node.id === focusedId) || current || visible[0];
-  const colors = ['bg-blue-100 text-blue-950', 'bg-blue-200 text-blue-950', 'bg-blue-400 text-white', 'bg-blue-600 text-white', 'bg-blue-800 text-white'];
-  return <article className="rounded-2xl border border-border bg-card p-5">
-    <div><h2 className="text-lg font-black">Quem trouxe quem</h2><p className="mt-1 text-sm text-muted-foreground">Começa com as campanhas e lideranças. Clique numa bolha para colocá-la no centro e abrir as pessoas que ela trouxe diretamente.</p></div>
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      <Button type="button" size="sm" variant={!current ? 'default' : 'outline'} onClick={() => { setCurrentId(''); setFocusedId(''); }}>Todas as origens</Button>
-      {current && <Button type="button" size="sm" variant="outline" onClick={() => { setCurrentId(current.parentId || ''); setFocusedId(''); }}>Voltar um nível</Button>}
-      {current && <span className="text-sm text-muted-foreground">Exibindo quem veio de <b className="text-foreground">{current.name}</b></span>}
-    </div>
-    {visible.length ? <>
-      <div className="relative mx-auto mt-5 h-[480px] w-full max-w-[720px] overflow-hidden rounded-full bg-gradient-to-br from-blue-50/80 via-background to-blue-100/50 dark:from-blue-950/30 dark:to-background sm:h-[540px]">
-        {visible.map((entry, index) => {
-          const ratio = entry.count / maximum;
-          const size = Math.round(34 + Math.sqrt(ratio) * 72);
-          const colorIndex = Math.min(colors.length - 1, Math.floor(ratio * colors.length));
-          let x = 50;
-          let y = 50;
-          if (index > 0) {
-            const rings = [{ capacity: 6, radiusX: 17, radiusY: 17 }, { capacity: 10, radiusX: 29, radiusY: 29 }, { capacity: 12, radiusX: 39, radiusY: 39 }, { capacity: 14, radiusX: 46, radiusY: 46 }];
-            let offset = index - 1;
-            let ringIndex = 0;
-            while (ringIndex < rings.length - 1 && offset >= rings[ringIndex].capacity) {
-              offset -= rings[ringIndex].capacity;
-              ringIndex += 1;
-            }
-            const ring = rings[ringIndex];
-            const angle = -Math.PI / 2 + (offset * Math.PI * 2) / ring.capacity + ringIndex * 0.22;
-            x += Math.cos(angle) * ring.radiusX;
-            y += Math.sin(angle) * ring.radiusY;
-          }
-          return <button
-            type="button"
-            key={entry.id}
-            onMouseEnter={() => setFocusedId(entry.id)}
-            onFocus={() => setFocusedId(entry.id)}
-            onClick={() => { setFocusedId(entry.id); if (entry.id !== current?.id) setCurrentId(entry.id); }}
-            aria-label={`${entry.name}: ${entry.count} pessoas na rede`}
-            className={`absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-4 border-white/90 font-black shadow-[0_8px_24px_rgba(30,64,175,.22)] ring-2 ring-blue-300 transition-all hover:z-20 hover:scale-110 focus:z-20 focus:scale-110 focus:outline-none focus:ring-4 ${focused?.id === entry.id ? 'z-10 scale-105' : ''} ${colors[colorIndex]}`}
-            style={{ left: `${x}%`, top: `${y}%`, width: size, height: size }}
-          ><span className="flex min-w-0 flex-col items-center leading-none"><span className={size > 96 ? 'text-2xl' : 'text-sm'}>{entry.count}</span>{size >= 62 && <span className="mt-1 max-w-[90%] truncate text-[10px] font-bold">{entry.name.split(/\s+/)[0]}</span>}</span></button>;
-        })}
-      </div>
-      <div className="mt-3 min-h-12 rounded-xl border bg-muted/40 px-4 py-3 text-sm">
-        {focused ? <><b>{focused.name}</b><span className="text-muted-foreground"> · {focused.kind} · {focused.count} na rede · {focused.directCount} diretos</span></> : 'Passe o mouse ou clique numa bolha para identificar a pessoa.'}
-      </div>
-      {available.length > visible.length && <p className="mt-2 text-xs text-muted-foreground">Mostrando os {visible.length} maiores desempenhos deste nível entre {available.length} registros.</p>}
-      {current && !children.length && <p className="mt-2 text-sm text-muted-foreground">Esta pessoa ainda não trouxe apoiadores ou eleitores diretamente.</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>Rede menor</span>{colors.map((color) => <span key={color} className={`size-5 rounded ${color}`} />)}<span>Rede maior</span></div>
-    </> : <p className="mt-5 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">As bolhas aparecerão quando houver indicações cadastradas.</p>}
-  </article>;
-}
-
-function PerformancePodium({ entries }: { entries: DashboardRankingEntry[] }) {
-  const top = entries.slice(0, 3);
-  const podiumOrder = [top[1], top[0], top[2]].filter(Boolean) as DashboardRankingEntry[];
-  const positionOf = (entry: DashboardRankingEntry) => top.findIndex((item) => item.id === entry.id) + 1;
-  return <article className="rounded-2xl border border-border bg-card p-5">
-    <h2 className="text-lg font-black">Pódio — quem está puxando gente</h2>
-    <p className="mt-1 text-sm text-muted-foreground">O total considera toda a rede formada; “diretos” mostra quem entrou imediatamente por aquela pessoa ou origem.</p>
-    {top.length ? <>
-      <div className="mt-10 grid gap-3 md:grid-cols-3 md:items-end">
-        {podiumOrder.map((entry) => {
-          const position = positionOf(entry);
-          const height = position === 1 ? 'md:min-h-48' : position === 2 ? 'md:min-h-40' : 'md:min-h-36';
-          const medal = position === 1 ? '🥇' : position === 2 ? '🥈' : '🥉';
-          return <div key={entry.id} className={`flex ${height} flex-col items-center justify-center rounded-2xl border-2 p-5 text-center shadow-sm ${position === 1 ? 'border-blue-700 bg-blue-50 dark:bg-blue-950/30' : 'border-blue-200 bg-blue-50/50 dark:bg-blue-950/15'}`}>
-            <span className="text-3xl" aria-label={`${position}º lugar`}>{medal}</span>
-            <b className="mt-2 line-clamp-2">{entry.name}</b>
-            <strong className="mt-2 text-4xl text-blue-700 dark:text-blue-300">{entry.count}</strong>
-            <span className="mt-1 text-xs text-muted-foreground">na rede · {entry.directCount} diretos</span>
-          </div>;
-        })}
-      </div>
-      <div className="mt-6 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b text-xs uppercase text-muted-foreground"><tr><th className="px-3 py-3">Posição e nome</th><th className="px-3 py-3">Perfil</th><th className="px-3 py-3 text-right">Diretos</th><th className="px-3 py-3 text-right">Total na rede</th></tr></thead>
-          <tbody className="divide-y">{entries.slice(0, 15).map((entry, index) => <tr key={entry.id}><td className="px-3 py-3"><b>{index + 1}º · {entry.name}</b>{entry.leaderName ? <p className="text-xs text-muted-foreground">{entry.leaderName}</p> : null}</td><td className="px-3 py-3">{entry.kind}</td><td className="px-3 py-3 text-right">{entry.directCount}</td><td className="px-3 py-3 text-right font-black text-primary">{entry.count}</td></tr>)}</tbody>
-        </table>
-      </div>
-    </> : <p className="mt-5 text-sm text-muted-foreground">O pódio aparecerá quando houver indicações cadastradas.</p>}
-  </article>;
-}
-
-function Dashboard({ people, sources, groups, profile, canCreate, onNew, campaignSummary, summaryLoading }: {
-  people: Person[];
-  sources: CampaignSource[];
-  groups: CampaignGroup[];
-  profile: UserProfile;
-  canCreate: boolean;
-  onNew: () => void;
-  campaignSummary?: DashboardSummary | null;
-  summaryLoading?: boolean;
-}) {
-  const localSummary = useMemo(() => localDashboardSummary(people, sources), [people, sources]);
-  const summary = campaignSummary || localSummary;
-  return <>
-    <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div><p className="eyebrow">Dados em tempo real</p><h1 className="mt-2 text-3xl font-black">Olá, {profile.name}.</h1><p className="mt-2 text-sm text-muted-foreground">Visão do desempenho geral da campanha. Em Apoiadores, cada líder continua vendo somente sua própria árvore.</p></div>
-      {canCreate && <Button onClick={onNew}><Plus />Novo cadastro</Button>}
-    </div>
-    {summaryLoading && <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Atualizando o desempenho geral…</p>}
-    <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {[[UsersRound, 'Apoiadores', summary.metrics.supporters], [Vote, 'Intenções de voto', summary.metrics.voters], [Network, 'Origens ativas', summary.metrics.activeOrigins], [MessageCircle, 'Cliques em grupos', summary.metrics.groupClicks]].map(([Icon, label, value]: any) => <article key={label} className="rounded-2xl border border-border bg-card p-5"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" /></span><p className="mt-5 text-3xl font-black">{value}</p><p className="mt-1 text-sm text-muted-foreground">{label}</p></article>)}
-    </section>
-    <section className="mt-5 space-y-5"><PerformancePodium entries={summary.ranking} /><PerformanceBubbles nodes={summary.network || []} /></section>
-    <article className="mt-5 rounded-2xl border border-border bg-card p-5">
-      <h2 className="font-black">Grupos da sua equipe</h2>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">{groups.length ? groups.slice(0, 6).map((group) => <div key={group.id} className="rounded-xl border p-3"><div className="flex justify-between text-sm"><b>{group.name}</b><span>{group.memberCount}/{group.capacity}</span></div><Progress className="mt-2" value={(group.memberCount / group.capacity) * 100} /></div>) : <p className="text-sm text-muted-foreground">Os grupos serão criados quando as pessoas clicarem no link personalizado.</p>}</div>
-    </article>
-  </>;
-}
-
 function normalizeManualWhatsApp(value: unknown) {
   let digits = String(value ?? '').replace(/\D/g, '');
   if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
@@ -2155,6 +1774,7 @@ function ManualOutreachDialog({
   recipients: Person[];
   tenantId: string;
 }) {
+  const visualFieldId = useVisualFieldId();
   const [text, setText] = useState('');
   const [link, setLink] = useState(`${appUrl}/completar?tenant=${encodeURIComponent(tenantId)}`);
   const [search, setSearch] = useState('');
@@ -2241,15 +1861,15 @@ function ManualOutreachDialog({
       setConfirmBulkSend(false);
     }
   }
-  return <>
+  return (<PresentationScope><>
   <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
     <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-4xl">
       <DialogHeader><DialogTitle>Comunicação manual da equipe musical</DialogTitle><DialogDescription>Prepare o conteúdo, confira a prévia e escolha entre abrir uma conversa ou enviar para todos os apoiadores filtrados.</DialogDescription></DialogHeader>
       <section className="grid gap-4 rounded-2xl border p-4 md:grid-cols-2">
-        <div className="space-y-2"><Label>Texto da mensagem</Label><Textarea value={text} onChange={(event) => setText(event.target.value)} rows={7} placeholder="Use {{nome}} para inserir o primeiro nome da pessoa." /><p className="text-xs text-muted-foreground">Use <b>{'{{nome}}'}</b> para inserir somente o primeiro nome de cada pessoa.</p></div>
+        <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-12`}>Texto da mensagem</Label><Textarea value={text} onChange={(event) => setText(event.target.value)} rows={7} placeholder="Use {{nome}} para inserir o primeiro nome da pessoa." id={`${visualFieldId}-field-12`} /><p className="text-xs text-muted-foreground">Use <b>{'{{nome}}'}</b> para inserir somente o primeiro nome de cada pessoa.</p></div>
         <div className="space-y-4">
-          <div className="space-y-2"><Label>Link</Label><Input value={link} onChange={(event) => setLink(event.target.value)} placeholder="https://..." /></div>
-          <div className="space-y-2"><Label>Foto para anexar manualmente</Label><Input type="file" accept="image/*" onChange={(event) => selectImage(event.target.files?.[0])} /></div>
+          <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-13`}>Link</Label><Input value={link} onChange={(event) => setLink(event.target.value)} placeholder="https://..." id={`${visualFieldId}-field-13`} /></div>
+          <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-14`}>Foto para anexar manualmente</Label><Input type="file" accept="image/*" onChange={(event) => selectImage(event.target.files?.[0])} id={`${visualFieldId}-field-14`} /></div>
           {imageData && <div className="flex items-center gap-3"><img src={imageData} alt="Prévia da foto" className="size-20 rounded-xl border object-cover" /><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => void copyImage()}><Copy /> Copiar foto</Button><Button type="button" size="sm" variant="outline" onClick={downloadImage}><FileUp /> Baixar foto</Button></div></div>}
           {imageMessage && <p className="text-xs font-semibold text-primary">{imageMessage}</p>}
         </div>
@@ -2304,7 +1924,7 @@ function ManualOutreachDialog({
       <AlertDialogFooter><AlertDialogCancel disabled={bulkSending}>Cancelar</AlertDialogCancel><AlertDialogAction disabled={bulkSending || !text.trim() || !validRecipients.length} onClick={() => void sendToAll()}>{bulkSending && <LoaderCircle className="animate-spin" />}Confirmar envio</AlertDialogAction></AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
-  </>;
+  </></PresentationScope>);
 }
 
 function PeopleView({
@@ -2318,6 +1938,7 @@ function PeopleView({
   canManage: boolean;
   tenantId: string;
 }) {
+  const visualFieldId = useVisualFieldId();
   const [search, setSearch] = useState('');
   const [participationFilter, setParticipationFilter] = useState<'all' | 'supporter' | 'voter'>('all');
   const [collaborationFilter, setCollaborationFilter] = useState<'all' | 'paid' | 'volunteer' | 'unconfirmed'>('all');
@@ -2465,7 +2086,7 @@ function PeopleView({
     if (collaborationFilter === 'all') return true;
     return (p.collaborationType ?? 'unconfirmed') === collaborationFilter;
   });
-  return (
+  return (<PresentationScope>
     <>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
@@ -2510,7 +2131,7 @@ function PeopleView({
       <div className="mt-6 flex max-w-6xl flex-col gap-3 xl:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar nome, ID ou WhatsApp" className="pl-10" />
+          <Input aria-label="Buscar apoiadores por nome, ID ou WhatsApp" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar nome, ID ou WhatsApp" className="pl-10" />
         </div>
         <Select value={participationFilter} onValueChange={(value) => {
           const next = (value ?? 'all') as 'all' | 'supporter' | 'voter';
@@ -2520,7 +2141,7 @@ function PeopleView({
             setCompletenessFilter('all');
           }
         }}>
-          <SelectTrigger className="w-full sm:w-48">
+          <SelectTrigger aria-label="Tipo de participação" className="w-full sm:w-48">
             <SelectValue>
               {participationFilter === 'supporter' ? 'Apoiadores' : participationFilter === 'voter' ? 'Eleitores' : 'Eleitores e apoiadores'}
             </SelectValue>
@@ -2536,7 +2157,7 @@ function PeopleView({
           setCollaborationFilter(next);
           if (next !== 'all') setParticipationFilter('supporter');
         }} disabled={participationFilter === 'voter'}>
-          <SelectTrigger className="w-full sm:w-52">
+          <SelectTrigger aria-label="Vínculo de colaboração" className="w-full sm:w-52">
             <SelectValue>
               {collaborationFilter === 'paid'
                 ? 'Pagos'
@@ -2559,7 +2180,7 @@ function PeopleView({
           setCompletenessFilter(next);
           if (next !== 'all') setParticipationFilter('supporter');
         }} disabled={participationFilter === 'voter'}>
-          <SelectTrigger className="w-full sm:w-64">
+          <SelectTrigger aria-label="Completude do cadastro" className="w-full sm:w-64">
             <SelectValue>
               {completenessFilter === 'complete'
                 ? 'Dados completos'
@@ -2763,21 +2384,21 @@ function PeopleView({
           </DialogHeader>
           {editingPerson && (
             <form className="grid gap-4" onSubmit={savePerson}>
-              <div className="space-y-2"><Label>Nome</Label><Input name="name" required defaultValue={editingPerson.name} /></div>
-              <div className="space-y-2"><Label>CPF</Label><Input name="cpf" defaultValue={editingPerson.cpf ?? editingPerson.cpfCnpj ?? ''} inputMode="numeric" placeholder="000.000.000-00" /></div>
-              <div className="space-y-2"><Label>Telefone</Label><Input name="phone" required defaultValue={editingPerson.phone} inputMode="tel" /></div>
+              <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-15`}>Nome</Label><Input name="name" required defaultValue={editingPerson.name} id={`${visualFieldId}-field-15`} /></div>
+              <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-16`}>CPF</Label><Input name="cpf" defaultValue={editingPerson.cpf ?? editingPerson.cpfCnpj ?? ''} inputMode="numeric" placeholder="000.000.000-00" id={`${visualFieldId}-field-16`} /></div>
+              <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-17`}>Telefone</Label><Input name="phone" required defaultValue={editingPerson.phone} inputMode="tel" id={`${visualFieldId}-field-17`} /></div>
               <div className="space-y-2">
-                <Label>Perfil</Label>
+                <Label htmlFor={`${visualFieldId}-field-18`}>Perfil</Label>
                 <Select value={editParticipation} onValueChange={(value) => setEditParticipation((value ?? 'supporter') as Participation)}>
-                  <SelectTrigger><SelectValue>{editParticipation === 'supporter' ? 'Apoiador' : 'Eleitor'}</SelectValue></SelectTrigger>
+                  <SelectTrigger id={`${visualFieldId}-field-18`}><SelectValue>{editParticipation === 'supporter' ? 'Apoiador' : 'Eleitor'}</SelectValue></SelectTrigger>
                   <SelectContent><SelectItem value="supporter">Apoiador</SelectItem><SelectItem value="voter">Eleitor</SelectItem></SelectContent>
                 </Select>
               </div>
               {editParticipation === 'supporter' && (
                 <>
                   <div className="space-y-2">
-                    <Label>Tipo de colaboração</Label>
-                    <select name="collaborationType" defaultValue={editingPerson.collaborationType ?? 'unconfirmed'} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">
+                    <Label htmlFor={`${visualFieldId}-field-19`}>Tipo de colaboração</Label>
+                    <select name="collaborationType" defaultValue={editingPerson.collaborationType ?? 'unconfirmed'} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" id={`${visualFieldId}-field-19`}>
                       <option value="paid">Pago</option><option value="volunteer">Voluntário</option><option value="unconfirmed">A confirmar</option>
                     </select>
                   </div>
@@ -2806,7 +2427,7 @@ function PeopleView({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
+  </PresentationScope>);
 }
 
 type CommunicationNotification = {
@@ -3010,6 +2631,7 @@ function SourcesView({
   onStaff: () => void;
   onImport: () => void;
 }) {
+  const visualFieldId = useVisualFieldId();
   const [copied, setCopied] = useState('');
   const [generating, setGenerating] = useState('');
   const [shareSource, setShareSource] = useState<CampaignSource | null>(null);
@@ -3212,7 +2834,7 @@ function SourcesView({
       setGenerating('');
     }
   }
-  return (
+  return (<PresentationScope>
     <>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
@@ -3223,7 +2845,7 @@ function SourcesView({
             rastreáveis.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={onImport}>
             <FileUp />
             Importar Mobiliza
@@ -3450,8 +3072,8 @@ function SourcesView({
           {selectedPeopleIds.length > 0 && (
             <div className="grid gap-3 rounded-2xl bg-muted/40 p-4 sm:grid-cols-[1fr_auto] sm:items-end">
               <div className="space-y-2">
-                <Label>Transferir {selectedPeopleIds.length} selecionado(s) para</Label>
-                <select value={targetLeaderId} onChange={(event) => setTargetLeaderId(event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">
+                <Label htmlFor={`${visualFieldId}-field-20`}>Transferir {selectedPeopleIds.length} selecionado(s) para</Label>
+                <select value={targetLeaderId} onChange={(event) => setTargetLeaderId(event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" id={`${visualFieldId}-field-20`}>
                   <option value="">Selecione a nova liderança</option>
                   {leaderSources.filter((leader) => leader.id !== peopleLeader?.id).map((leader) => <option key={leader.id} value={leader.id}>{leader.name}</option>)}
                 </select>
@@ -3518,8 +3140,8 @@ function SourcesView({
           </DialogHeader>
           <form className="grid gap-4" onSubmit={sendLeaderAccess}>
             <div className="space-y-2">
-              <Label>E-mail da liderança</Label>
-              <Input type="email" required value={accessEmail} onChange={(event) => setAccessEmail(event.target.value)} placeholder="nome@email.com" />
+              <Label htmlFor={`${visualFieldId}-field-21`}>E-mail da liderança</Label>
+              <Input type="email" required value={accessEmail} onChange={(event) => setAccessEmail(event.target.value)} placeholder="nome@email.com" id={`${visualFieldId}-field-21`} />
             </div>
             {accessMessage && (
               <p className={`rounded-xl p-3 text-sm font-semibold ${accessMessage.startsWith('Convite enviado') ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
@@ -3541,10 +3163,10 @@ function SourcesView({
           <DialogHeader><DialogTitle>Editar {editingLeader?.name}</DialogTitle><DialogDescription>Atualize os dados da liderança sem alterar sua equipe.</DialogDescription></DialogHeader>
           {editingLeader && (
             <form className="grid gap-4" onSubmit={saveLeader}>
-              <div className="space-y-2"><Label>Nome</Label><Input name="name" required defaultValue={editingLeader.name} /></div>
-              <div className="space-y-2"><Label>CPF</Label><Input name="cpf" defaultValue={editingLeader.cpf ?? editingLeader.cpfCnpj ?? ''} inputMode="numeric" placeholder="000.000.000-00" /></div>
-              <div className="space-y-2"><Label>Telefone</Label><Input name="phone" defaultValue={editingLeader.phone ?? ''} inputMode="tel" /></div>
-              <div className="space-y-2"><Label>E-mail</Label><Input name="email" type="email" defaultValue={staffForSource(editingLeader)?.email ?? editingLeader.email ?? ''} /></div>
+              <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-22`}>Nome</Label><Input name="name" required defaultValue={editingLeader.name} id={`${visualFieldId}-field-22`} /></div>
+              <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-23`}>CPF</Label><Input name="cpf" defaultValue={editingLeader.cpf ?? editingLeader.cpfCnpj ?? ''} inputMode="numeric" placeholder="000.000.000-00" id={`${visualFieldId}-field-23`} /></div>
+              <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-24`}>Telefone</Label><Input name="phone" defaultValue={editingLeader.phone ?? ''} inputMode="tel" id={`${visualFieldId}-field-24`} /></div>
+              <div className="space-y-2"><Label htmlFor={`${visualFieldId}-field-25`}>E-mail</Label><Input name="email" type="email" defaultValue={staffForSource(editingLeader)?.email ?? editingLeader.email ?? ''} id={`${visualFieldId}-field-25`} /></div>
               <CatholicCommunityField required={false} defaultCommunityId={editingLeader.churchCommunityId ?? ''} />
               {editLeaderError && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-600">{editLeaderError}</p>}
               <DialogFooter><Button type="button" variant="outline" onClick={() => setEditingLeader(null)}>Cancelar</Button><Button type="submit" disabled={editLeaderBusy}>{editLeaderBusy && <LoaderCircle className="animate-spin" />}Salvar alterações</Button></DialogFooter>
@@ -3567,7 +3189,7 @@ function SourcesView({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
+  </PresentationScope>);
 }
 
 function GroupDialog({
@@ -3579,6 +3201,7 @@ function GroupDialog({
   onClose: () => void;
   sources: CampaignSource[];
 }) {
+  const visualFieldId = useVisualFieldId();
   const [audience, setAudience] = useState<Participation>('supporter');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -3603,7 +3226,7 @@ function GroupDialog({
       setBusy(false);
     }
   }
-  return (
+  return (<PresentationScope>
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <DialogHeader>
@@ -3615,11 +3238,11 @@ function GroupDialog({
         </DialogHeader>
         <form className="grid gap-4" onSubmit={submit}>
           <div className="space-y-2">
-            <Label>Origem</Label>
+            <Label htmlFor={`${visualFieldId}-field-26`}>Origem</Label>
             <select
               name="sourceId"
               required
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" id={`${visualFieldId}-field-26`}
             >
               <option value="">Selecione</option>
               {sources.map((s) => (
@@ -3653,12 +3276,12 @@ function GroupDialog({
             </RadioGroup>
           </div>
           <div className="space-y-2">
-            <Label>Link do grupo</Label>
+            <Label htmlFor={`${visualFieldId}-field-27`}>Link do grupo</Label>
             <Input
-              name="joinUrl"
+              name="joinUrl" aria-label="Link de entrada do grupo"
               type="url"
               required
-              placeholder="https://chat.whatsapp.com/..."
+              placeholder="https://chat.whatsapp.com/..." id={`${visualFieldId}-field-27`}
             />
           </div>
           {error && (
@@ -3676,7 +3299,7 @@ function GroupDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  </PresentationScope>);
 }
 
 function GroupsView({
@@ -3692,6 +3315,7 @@ function GroupsView({
   profile: UserProfile;
   onNew: () => void;
 }) {
+  const visualFieldId = useVisualFieldId();
   const [selected, setSelected] = useState('');
   const ordered = [...groups].sort(
     (a, b) =>
@@ -3744,7 +3368,7 @@ function GroupsView({
         : g.status === 'standby'
           ? 'Reserva'
           : 'Aguardando link';
-  return (
+  return (<PresentationScope>
     <>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
@@ -3780,7 +3404,7 @@ function GroupsView({
             {ordered.map((g) => (
               <button
                 key={g.id}
-                onClick={() => setSelected(g.id)}
+                aria-pressed={group?.id === g.id} onClick={() => setSelected(g.id)}
                 className={`w-full rounded-2xl border p-4 text-left ${group?.id === g.id ? 'border-primary bg-primary/5' : 'bg-card'}`}
               >
                 <div className="flex justify-between gap-3">
@@ -3804,11 +3428,13 @@ function GroupsView({
                 <h2 className="font-black">{group.name}</h2>
                 <Badge variant="outline">{statusLabel(group)}</Badge>
               </div>
+              <Label className="mt-4" htmlFor={`${visualFieldId}-group-link`}>Link de entrada do grupo</Label>
               <form
                 onSubmit={(e) => saveLink(e, group)}
-                className="mt-4 flex gap-2"
+                className="mt-2 flex gap-2"
               >
                 <Input
+                  id={`${visualFieldId}-group-link`}
                   name="joinUrl"
                   type="url"
                   defaultValue={group.joinUrl || ''}
@@ -3886,7 +3512,7 @@ function GroupsView({
         </section>
       )}
     </>
-  );
+  </PresentationScope>);
 }
 
 export default function ProductionPage() {
@@ -3964,7 +3590,7 @@ export default function ProductionPage() {
             nextProfile.platformRole === 'platform_admin' ||
             u.email === 'gabrielols381@gmail.com';
           const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
-          const adminSections = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
+          const adminSections = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Conformidade', 'Configurações'];
           const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda'];
           const allowedSections = isPlatformAdmin
             ? ['Administração da plataforma']
@@ -4254,12 +3880,12 @@ export default function ProductionPage() {
           <p className="eyebrow">Rede por indicação e origem</p>
           <h1 className="mt-2 text-3xl font-black">Rede da campanha</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Árvore radial com Ulissis no centro e uma hélice equilibrada para cada liderança. Use o zoom para revelar os níveis mais profundos.
+            Árvore radial com o candidato no centro e uma hélice equilibrada para cada liderança. Use o zoom para revelar os níveis mais profundos.
           </p>
         </div>
         <div className="mt-7">
           {sources.length || (admin && staffUsers.length) ? (
-            <RadialCampaignTree sources={sources} people={people} />
+            <RadialCampaignTree sources={sources} people={people} candidateName={tenant?.branding?.shortName || tenant?.branding?.displayName || 'Campanha'} />
           ) : (
             <EmptyState
               title="A árvore ainda está vazia"
@@ -4297,6 +3923,7 @@ export default function ProductionPage() {
     content = (
       <AgendaView
         mandate={mandate}
+        candidateName={tenant?.branding?.shortName || tenant?.branding?.displayName}
         events={events}
         canCreate={admin || leandroMusicAccess}
         tenantId={currentTenantId}
@@ -4411,9 +4038,9 @@ export default function ProductionPage() {
         <InstagramAnalyticsSettings mode="connection" />
       </>
     );
-  if (tenant?.status === 'paused' && !platformAdmin) return <div className="grid min-h-screen place-items-center bg-background p-6 text-foreground"><div className="max-w-lg rounded-3xl border bg-card p-8 text-center"><PauseCircle className="mx-auto size-10 text-amber-500" /><h1 className="mt-4 text-2xl font-black">Acesso temporariamente pausado</h1><p className="mt-2 text-sm text-muted-foreground">Entre em contato com a administração da plataforma para regularizar o acesso.</p><Button className="mt-6" variant="outline" onClick={() => signOut(auth)}>Sair</Button></div></div>;
+  if (tenant?.status === 'paused' && !platformAdmin) return <div className="b2 b2-page grid min-h-screen place-items-center bg-background p-6 text-foreground"><div className="max-w-lg rounded-3xl border bg-card p-8 text-center"><PauseCircle className="mx-auto size-10 text-amber-500" /><h1 className="mt-4 text-2xl font-black">Acesso temporariamente pausado</h1><p className="mt-2 text-sm text-muted-foreground">Entre em contato com a administração da plataforma para regularizar o acesso.</p><Button className="mt-6" variant="outline" onClick={() => signOut(auth)}>Sair</Button></div></div>;
   return (
-    <div className={`min-h-screen bg-background text-foreground ${mandate ? 'mandate-shell' : ''}`}>
+    <AppShell compactSidebar={mandate}>
       <NewPersonDialog
         open={personOpen}
         onClose={() => setPersonOpen(false)}
@@ -4437,15 +4064,7 @@ export default function ProductionPage() {
           onClose={() => setCampaignMode(null)}
         />
       )}{' '}
-      {mobile && (
-        <button
-          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <aside
-        className={`campaign-sidebar fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-sidebar-border bg-sidebar p-4 transition-transform lg:translate-x-0 ${mandate ? 'mandate-sidebar' : ''} ${mobile ? 'translate-x-0' : '-translate-x-full'}`}
-      >
+      <ShellSidebar compact={mandate} open={mobile} onOpenChange={setMobile}>
         <div className="flex items-center gap-3 p-2">
           <MandatoPrimeMark compact />
           <div className={mandate ? 'mandate-sidebar-copy' : ''}>
@@ -4453,16 +4072,8 @@ export default function ProductionPage() {
             {!platformAdmin && <p className="text-xs font-semibold">{mandate ? tenant?.clientName : tenant?.branding?.displayName}</p>}
             <p className="text-xs text-muted-foreground">{platformAdmin ? 'Administração da plataforma' : mandate ? 'Gestão de mandato' : tenant?.branding?.electionLabel || 'Operação 2026'}</p>
           </div>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="ml-auto lg:hidden"
-            onClick={() => setMobile(false)}
-          >
-            <X />
-          </Button>
         </div>
-        <nav className="mt-6 space-y-1">
+        <nav aria-label="Navegação principal" className="mt-6 space-y-1">
           {nav.map(([label, Icon]) => label === 'Emendas' ? <AmendmentsNavigation key={currentTenantId} tenantId={currentTenantId} userId={user?.uid} active={active==='Emendas'} onNavigate={()=>setMobile(false)}/> : (
             <button
               key={label}
@@ -4472,6 +4083,7 @@ export default function ProductionPage() {
                 setMobile(false);
               }}
               aria-label={label}
+              aria-current={active === label ? 'page' : undefined}
               title={mandate ? label : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${active === label ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent'}`}
             >
@@ -4495,20 +4107,24 @@ export default function ProductionPage() {
               size="icon-sm"
               variant="ghost"
               className={`ml-auto ${mandate ? 'mandate-sidebar-exit' : ''}`}
+              aria-label="Sair da conta"
               onClick={() => signOut(auth)}
             >
               <LogOut />
             </Button>
           </div>
         </div>
-      </aside>
-      <main className={`min-h-screen ${mandate ? 'lg:pl-[72px]' : 'lg:pl-[272px]'}`}>
-        <header className={`sticky top-0 z-20 flex h-[72px] items-center border-b px-4 backdrop-blur-xl sm:px-7 ${active === 'Emendas' ? 'amendments-shell-header' : 'bg-background/88'}`}>
+      </ShellSidebar>
+      <ShellMain compactSidebar={mandate}>
+        <ShellHeader amendments={active === 'Emendas'}>
           <Button
             className="lg:hidden"
             size="icon"
             variant="outline"
             onClick={() => setMobile(true)}
+            aria-label="Abrir navegação"
+            aria-expanded={mobile}
+            aria-controls="primary-sidebar"
           >
             <Menu />
           </Button>
@@ -4522,17 +4138,18 @@ export default function ProductionPage() {
             size="icon"
             variant="outline"
             onClick={toggle}
+            aria-label={dark ? 'Ativar tema claro' : 'Ativar tema escuro'}
           >
             {dark ? <Sun /> : <Moon />}
           </Button>
-        </header>
-        <div className={active==='Emendas'&&!route.includes('alertas-programas')?'mx-auto max-w-[1640px]':'mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9'}>
-          <Suspense fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
-            {content}
+        </ShellHeader>
+        <div id="main-content" tabIndex={-1} className={active==='Emendas'&&!route.includes('alertas-programas')?'mx-auto max-w-[1640px]':'mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9'}>
+          <Suspense fallback={<div className="b2 grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
+            <PresentationScope>{content}</PresentationScope>
             {active==='Emendas'&&admin&&<AmendmentsBeneficiaryModal key={currentTenantId} tenantId={currentTenantId}/>}
           </Suspense>
         </div>
-      </main>
-    </div>
+      </ShellMain>
+    </AppShell>
   );
 }

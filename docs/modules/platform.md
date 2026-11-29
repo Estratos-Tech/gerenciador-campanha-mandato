@@ -36,6 +36,8 @@ Troca de modo, identidade oficial ou tenant de um usuário pode alterar grande p
 
 ## Implementação e testes
 
+Plataforma, configurações e fluxos públicos adotam o [sistema visual B2](../design-system.md). A camada visual mantém a identidade do cliente fornecida pelo domínio e não participa do provisionamento, da resolução de tenant ou da disponibilidade das operações privilegiadas.
+
 - Interface: `app/platform-admin-view.tsx` e áreas administrativas de `app/production-page.tsx`.
 - Backend: `bootstrapAdmin`, `bootstrapTenantIsolation`, `provisionTenantAdmin` e `createStaff` em `functions/src/index.ts`.
 - Regras: `firestore.rules`.

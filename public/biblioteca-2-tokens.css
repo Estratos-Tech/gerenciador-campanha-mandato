@@ -1,0 +1,59 @@
+/* Scoped production tokens derived from the approved Biblioteca 2 reference. */
+.b2,
+.b2-shell,
+.b2-pilot,
+.b2-pilot-sheet {
+  --b2-page: #e8eef5;
+  --b2-page-surface: radial-gradient(circle at 72% 12%, rgb(90 133 214 / .16), transparent 32rem), radial-gradient(circle at 18% 78%, rgb(116 84 188 / .1), transparent 28rem), linear-gradient(150deg, #f5f9fd, #e9f1f8);
+  --b2-parent: radial-gradient(circle at 84% 20%, rgb(57 128 191 / .18), transparent 26rem), linear-gradient(130deg, #fff 8%, #eaf4fb 100%);
+  --b2-child: linear-gradient(155deg, #f8fbff, #e8f0f7);
+  --b2-control: #f4f8fc;
+  --b2-inset: #e9f1f8;
+  --b2-ink: #142337;
+  --b2-helper: #415971;
+  --b2-link: #0757af;
+  --b2-action: #245d9a;
+  --b2-action-hover: #174d87;
+  --b2-action-ink: #fff;
+  --b2-line: #c6d1dd;
+  --b2-control-edge: #5b7389;
+  --b2-critical: #95253e;
+  --b2-success: #075f44;
+  --b2-warning: #765400;
+  --b2-shadow: 8px 8px 16px #b3c4d4, -8px -8px 16px #fff;
+  --b2-shadow-small: 4px 4px 8px rgb(92 120 148 / .22), -4px -4px 8px rgb(255 255 255 / .8);
+  --b2-shadow-inset: inset 3px 3px 6px rgb(92 120 148 / .2), inset -3px -3px 6px rgb(255 255 255 / .8);
+  --b2-focus: #075985;
+  --b2-radius: 20px;
+  --b2-glow: none;
+  font-family: Manrope, Arial, sans-serif;
+  color: var(--b2-ink);
+}
+
+html.dark .b2,
+html.dark .b2-shell,
+html.dark .b2-pilot,
+html.dark .b2-pilot-sheet {
+  --b2-page: #334453;
+  --b2-page-surface: radial-gradient(circle at 74% 12%, rgb(78 132 192 / .16), transparent 32rem), radial-gradient(circle at 14% 82%, rgb(105 87 166 / .08), transparent 28rem), linear-gradient(150deg, #35495c, #293d4f);
+  --b2-parent: radial-gradient(circle at 84% 20%, rgb(105 165 220 / .12), transparent 26rem), linear-gradient(135deg, #40576b, #2d4052);
+  --b2-child: linear-gradient(155deg, #3b5062, #314559);
+  --b2-control: #40586a;
+  --b2-inset: #24506d;
+  --b2-ink: #f4f8fb;
+  --b2-helper: #d5e4ef;
+  --b2-link: #74edff;
+  --b2-action: #a6c5ff;
+  --b2-action-hover: #c2d8ff;
+  --b2-action-ink: #09162e;
+  --b2-line: #61788a;
+  --b2-control-edge: #9fb9cd;
+  --b2-critical: #ffdde3;
+  --b2-success: #39ffc0;
+  --b2-warning: #ffeb57;
+  --b2-shadow: 8px 8px 16px rgb(0 0 0 / .58), -8px -8px 16px rgb(180 215 235 / .08);
+  --b2-shadow-small: 4px 4px 8px rgb(0 0 0 / .58), -4px -4px 8px rgb(180 215 235 / .08);
+  --b2-shadow-inset: inset 3px 3px 6px rgb(0 0 0 / .5), inset -3px -3px 6px rgb(180 215 235 / .08);
+  --b2-focus: #59e5ff;
+  --b2-glow: 0 0 8px rgb(69 229 255 / .35), 0 0 18px rgb(69 229 255 / .18);
+}

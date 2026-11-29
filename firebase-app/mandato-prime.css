@@ -1,3 +1,8 @@
+@import '../public/biblioteca-2-tokens.css';
+@font-face { font-family: Manrope; src: url('/fonts/mandato/mandato-2.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Manrope; src: url('/fonts/mandato/mandato-3.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: Manrope; src: url('/fonts/mandato/mandato-4.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Manrope; src: url('/fonts/mandato/mandato-5.ttf') format('truetype'); font-weight: 700; font-display: swap; }
 @font-face {
   font-family: Manrope;
   src: url('/fonts/mandato/mandato-6.ttf') format('truetype');
@@ -302,3 +307,32 @@ figcaption span { color: #92b6ff; margin-inline: 5px; }
   *, *::before, *::after { transition: none !important; }
   .button-solid:hover { transform: none; }
 }
+
+/* Public editorial composition; the demonstration keeps its own information
+   density while sharing the page, parent and child materials with the panel. */
+body.b2-landing { --bg: var(--b2-page); --surface: var(--b2-control); --ink: var(--b2-ink); --muted: var(--b2-helper); --accent: var(--b2-link); --line: var(--b2-line); --body: Manrope, Arial, sans-serif; background: var(--b2-page-surface); color-scheme: light; }
+html.dark body.b2-landing { color-scheme: dark; }
+.b2-landing :is(.site-header, .hero, .custom) { background: var(--b2-page-surface); border-color: var(--b2-line); }
+.b2-landing :is(.dashboard, .contact, .features article, .features article:first-child, .features article:last-child) { background: var(--b2-parent); color: var(--b2-ink); border-color: var(--b2-line); box-shadow: var(--b2-shadow); border-radius: 20px; }
+.b2-landing :is(.dash-chart, .dash-modules, .dash-row, .capability-bar, .feature-flow span, .feature-message, .source-tags li) { background: var(--b2-child); color: var(--b2-ink); border-color: var(--b2-line); }
+.b2-landing :is(.dash-brand, .dash-heading h2, .dash-row b, .dash-row strong) { color: var(--b2-ink); }
+.b2-landing :is(.dash-top > span, .dash-heading p, .demo-detail p, .demo-list small, .dash-chart span, .dash-row, .capability-bar span, .feature-top > span:last-child, .email) { color: var(--b2-helper); font-weight: 400; }
+.b2-landing :is(.dash-pill, .feature-icon) { background: var(--b2-inset); color: var(--b2-link); border-color: var(--b2-line); }
+.b2-landing .dash-modules button { min-height: 44px; color: var(--b2-ink); }
+.b2-landing .dash-modules button[aria-selected="true"] { background: var(--b2-action); color: var(--b2-action-ink); box-shadow: var(--b2-shadow-inset); }
+.b2-landing .button { min-height: 44px; border-radius: 14px; box-shadow: var(--b2-shadow-small); }
+.b2-landing :is(.figure-label, .figure-label span) { color: var(--b2-helper); }
+.b2-landing .demo-list li span { color: var(--b2-link); }
+.b2-landing :is(.dash-row small, .dash-tag, figcaption) { color: var(--b2-helper); font-weight: 400; }
+.b2-landing :is(figcaption span, .feature-message span, .process li > span) { color: var(--b2-link); }
+.b2-landing .dash-modules button:hover { background: var(--b2-inset); }
+.b2-landing .faq summary { min-height: 44px; }
+.b2-landing :is(.figure-label, .dash-brand, .dash-top > span, .dash-heading p, .dash-pill, .dash-chart > div, .dash-chart span, .dash-row strong, .dash-row small, .dash-tag, .capability-bar span, .feature-top > span:last-child, .demo-list small, figcaption) { font-size: 12px; }
+.b2-landing .button-solid { background: var(--b2-action); color: var(--b2-action-ink); }
+.b2-landing :is(.button-outline, .button-quiet) { background: var(--b2-control); color: var(--b2-ink); border-color: var(--b2-line); }
+.b2-landing .button:hover { transform: translateY(-1px); }
+.b2-landing .button:active { box-shadow: var(--b2-shadow-inset); }
+.b2-landing h1 em { background: none; -webkit-text-fill-color: currentColor; color: var(--b2-link); }
+.b2-landing :focus-visible { outline-color: var(--b2-focus); }
+.b2-landing :is(.nav-links a, .footer a) { display: inline-flex; align-items: center; min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .b2-landing .button:hover { transform: none; } }

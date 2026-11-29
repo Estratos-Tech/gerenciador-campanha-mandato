@@ -19,6 +19,8 @@ Somente administrador de tenant ativo com escopo financeiro pode consultar ou al
 
 ## Fronteira de confirmação
 
+Financeiro, Pagamentos, Reembolsos e configurações bancárias usam o [escopo de apresentação B2](../design-system.md). Os adaptadores de superfície, controles, tabelas e portais não alteram as transições abaixo, revisão, elegibilidade, idempotência ou comprovação.
+
 Os seguintes estados não são equivalentes:
 
 1. despesa cadastrada ou marcada como paga internamente;

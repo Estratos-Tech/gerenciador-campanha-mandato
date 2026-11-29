@@ -6,6 +6,8 @@ Os testes são parte da fonte de verdade porque protegem regras que não podem d
 
 ## Camadas
 
+A apresentação B2 possui prévia isolada por `npm run dev:biblioteca-2`; entradas e limites ficam no [sistema visual](design-system.md). `npm run check:frontend` verifica as fontes React/Vite, componentes e fixtures sem redirecionar os tipos Firebase. `app/layout.tsx`, legado de outra entrada e fora do build publicado, é excluído dessa configuração; não se instala Next.js para uma migração da SPA. `npx tsc -p tsconfig.biblioteca-2.json` continua como checagem menor do catálogo e de suas dependências.
+
 | Camada | Local | Finalidade |
 | --- | --- | --- |
 | Unidade frontend/compartilhada | `tests/` | períodos, estados, históricos, exportações e regras puras |
