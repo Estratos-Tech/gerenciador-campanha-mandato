@@ -8,7 +8,7 @@ export function publicSourceRequired(source:string){return ['transparencia','tra
 export function publicSourcesComplete(statuses:Record<string,string>){return ['transparencia','transferegov','parcerias'].every(s=>['ok','empty'].includes(statuses[s]));}
 export function sourceIsPartial(status:string){return !['ok','empty','not_configured','not_applicable'].includes(status);}
 const fingerprint=(row:AmendmentRow)=>{
-  const {sourcePublishedAt:_,firstObservedAt:__,...content}=row;
+  const {sourcePublishedAt:_,firstObservedAt:__,diagnosticProvenance:___,...content}=row;
   return createHash('sha256').update(JSON.stringify(Object.entries(content).sort(([a],[b])=>a.localeCompare(b)))).digest('hex');
 };
 /** Missing rows are not removals. Only a valid matching connector baseline yields alerts. */

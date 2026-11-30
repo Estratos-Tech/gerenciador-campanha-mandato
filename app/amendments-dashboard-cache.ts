@@ -1,12 +1,13 @@
 type CacheEntry<T> = { expiresAt: number; promise: Promise<T>; value?: T };
 const reads = new Map<string, CacheEntry<unknown>>();
 const defaultTtl = 5 * 60 * 1000;
-const sessionPrefix = "mandato-prime:amendments:v2:";
+const sessionPrefix = "mandato-prime:amendments:v7:";
 const sessionNamespaces = new Set([
   "context",
   "snapshot",
   "state",
   "collective",
+  "collective-read",
   "proposal-detail",
   "beneficiary-profile",
   "house-position",
@@ -15,6 +16,11 @@ const sessionNamespaces = new Set([
 const cacheKey = (namespace: string, scope: readonly unknown[]) =>
   JSON.stringify([namespace, ...scope]);
 
+export function compatibleMunicipalSnapshot(value:unknown){
+ const snapshot=value as {rows?:{stateFinancials?:{version?:number}[];municipalFinancials?:{version?:number}[];municipalIndications?:unknown[]}[];result?:{stateFinancialVersion?:number;municipalFinancialVersion?:number}};
+ return snapshot?.result?.stateFinancialVersion===1&&snapshot?.result?.municipalFinancialVersion===1&&Array.isArray(snapshot.rows)&&snapshot.rows.every(row=>Array.isArray(row.stateFinancials)&&row.stateFinancials.every(place=>place.version===1)&&Array.isArray(row.municipalIndications)&&Array.isArray(row.municipalFinancials)&&row.municipalFinancials.every(place=>place.version===1));
+}
+const compatible=(namespace:string,value:unknown)=>namespace==='context'?typeof (value as {identityKey?:unknown})?.identityKey==='string':namespace!=='snapshot'||compatibleMunicipalSnapshot(value);
 function sessionStorageFor(namespace: string) {
   if (!sessionNamespaces.has(namespace) || typeof window === "undefined") return null;
   try {
@@ -39,7 +45,7 @@ function restoreSessionEntry<T>(namespace: string, key: string) {
     const raw = storage.getItem(`${sessionPrefix}${key}`);
     if (!raw) return undefined;
     const saved = JSON.parse(raw) as { expiresAt?: number; value?: T };
-    if (typeof saved.expiresAt !== "number" || saved.expiresAt <= Date.now()) {
+    if (typeof saved.expiresAt !== "number" || saved.expiresAt <= Date.now() || !compatible(namespace,saved.value)) {
       storage.removeItem(`${sessionPrefix}${key}`);
       return undefined;
     }
@@ -98,7 +104,7 @@ export function cachedAmendmentsRead<T>(
     .then((value) => {
       if (reads.get(key) === entry) {
         entry.value = value;
-        if (options.keep && !options.keep(value)) {
+        if (!compatible(namespace,value)||options.keep && !options.keep(value)) {
           reads.delete(key);
           removeSessionEntry(namespace, key);
         } else {
@@ -122,6 +128,7 @@ export function writeAmendmentsCache<T>(
   ttl = defaultTtl,
 ) {
   const key = cacheKey(namespace, scope);
+  if(!compatible(namespace,value)){reads.delete(key);removeSessionEntry(namespace,key);return;}
   const entry: CacheEntry<T> = {
     expiresAt: Date.now() + ttl,
     promise: Promise.resolve(value),

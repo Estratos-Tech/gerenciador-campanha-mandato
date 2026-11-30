@@ -73,3 +73,5 @@
 - [Interface e histórico do mandato](mandato-layout.md)
 
   - [ADR 015 — Emendas com fontes públicas e complemento autenticado](adr/ADR-015-emendas-fontes-publicas.md)
+
+  - [ADR 019 — Diagnóstico dev de emendas](adr/ADR-019-diagnostico-dev-emendas.md)

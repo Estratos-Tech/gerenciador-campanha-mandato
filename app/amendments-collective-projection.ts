@@ -1,5 +1,6 @@
 import type { Unified, Row } from "./amendments-types";
 export type CollectiveObservation = {
+  normalizedRecord?:Row;
   id: string;
   amendment: string;
   type: string;
@@ -19,6 +20,9 @@ export type CollectiveObservation = {
 };
 export type CollectiveSnapshot = {
   rows: CollectiveObservation[];
+  snapshotVersion?:number;
+  cacheStatus?:string;
+  contentHash?:string|null;
   partial: boolean;
   checkedAt?: string;
   sources: { source: string; status: string; message: string }[];
@@ -54,7 +58,7 @@ export function collectiveCards(data: CollectiveSnapshot, year: number): Unified
       clientAttributionStatus: "Vínculo coletivo; sem atribuição pessoal",
     },
     rows: links.map(
-      (link): Row => ({
+      (link): Row => link.normalizedRecord?({...link.normalizedRecord,amount:null,payment:false}):({
         id: link.id,
         amendment,
         year,

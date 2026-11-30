@@ -1,7 +1,7 @@
 import type {Coverage,Unified} from './amendments-types';
 import {reportCnpj} from './amendment-report-projection';
-import {prototypeAmendment, proposalSummary} from './amendment-prototype-model';
-import {buildAmendmentMap, municipalityKey, publishedAmendmentLocation, summarizeMunicipalityIndicators} from './amendments-map-model';
+import {prototypeAmendment, proposalSummary, allAmendmentProposalSections} from './amendment-prototype-model';
+import {buildAmendmentMap, municipalityKey, publishedAmendmentLocation, summarizeMunicipalityIndicators, summarizeMunicipalityIndications, summarizeMunicipalityExecution} from './amendments-map-model';
 
 export const dashboardFields=[['budget','Dotação atual'],['committed','Empenhado'],['paid','Pago'],['withoutCommitment','Sem empenho']] as const;
 const uniqueAmendments=(rows:readonly Unified[])=>[...new Map(rows.map(row=>[row.amendment,row])).values()];
@@ -91,7 +91,7 @@ export function amendmentProposalSituations(rows:readonly Unified[],sources:read
   for(const row of unique){
     const financial=row.financial?{...row.financial,sourceCoverage:row.financial.sourceCoverage?.length?row.financial.sourceCoverage:sources.filter(source=>source.year===undefined||source.year===row.essential.year)}:undefined;
     if(financial?.metrics.proposals&&proposalSummary(row.rows,financial,row.essential?.budgetUnits||[]).coverageComplete)covered++;
-    const register=prototypeAmendment(row.financial?.metrics.proposals?row:{...row,financial:undefined}).proposalRegister.filter(proposal=>proposal.current);
+    const register=allAmendmentProposalSections(prototypeAmendment(row.financial?.metrics.proposals?row:{...row,financial:undefined})).filter(proposal=>proposal.current);
     const proposalAmount=confirmedAmount(row,'proposals');
     if(!register.length&&proposalAmount!==null&&proposalAmount>0)unrepresented++;
     for(const proposal of register){
@@ -126,7 +126,7 @@ export function amendmentTerritoryRanking(rows:readonly Unified[],limit=Number.M
   const items=map.states.flatMap(state=>state.municipalities.filter(item=>item.name!=='Município não publicado').map(item=>({
     uf:state.uf,name:item.name,amendments:item.amendments,
     beneficiaries:beneficiaries.get(`${state.uf}:${municipalityKey(item.name)}`)?.size||0,
-    metrics:summarizeMunicipalityIndicators(item.amendments,rows),
+    metrics:{...summarizeMunicipalityIndicators(item.amendments,rows),...summarizeMunicipalityExecution(state.uf,item.name,item.amendments,rows),municipalIndications:summarizeMunicipalityIndications(state.uf,item.name,item.amendments,rows)},
   }))).sort((a,b)=>b.amendments.length-a.amendments.length||b.beneficiaries-a.beneficiaries||a.name.localeCompare(b.name,'pt-BR'));
   return {items:items.slice(0,Math.max(0,limit)),places:items.length,mapped:map.mapped,total:map.total};
 }

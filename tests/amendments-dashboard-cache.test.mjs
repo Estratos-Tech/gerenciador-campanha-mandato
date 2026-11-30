@@ -90,13 +90,13 @@ test("retrato da sessão sobrevive ao reload e permanece isolado por usuário e 
   };
   try {
     writeAmendmentsCache("snapshot", ["usuario-a", "tenant-a", 2026], {
-      rows: [{ amendment: "202699990001" }],
+      rows: [{ amendment: "202699990001",stateFinancials:[],municipalFinancials:[],municipalIndications:[] }],result:{stateFinancialVersion:1,municipalFinancialVersion:1},
     });
     const reloaded = await server.ssrLoadModule(
       "/app/amendments-dashboard-cache.ts?session-reload=1",
     );
     assert.deepEqual(reloaded.peekAmendmentsCache("snapshot", ["usuario-a", "tenant-a", 2026]), {
-      rows: [{ amendment: "202699990001" }],
+      rows: [{ amendment: "202699990001",stateFinancials:[],municipalFinancials:[],municipalIndications:[] }],result:{stateFinancialVersion:1,municipalFinancialVersion:1},
     });
     assert.equal(
       reloaded.peekAmendmentsCache("snapshot", ["usuario-b", "tenant-a", 2026]),
@@ -109,4 +109,18 @@ test("retrato da sessão sobrevive ao reload e permanece isolado por usuário e 
   } finally {
     delete globalThis.window;
   }
+});
+
+test("resposta antiga sem DTO municipal não permanece no cache novo",async()=>{
+ const scope=['legacy-user','tenant',2026];
+ await cachedAmendmentsRead('snapshot',scope,async()=>({rows:[{amendment:'202699990001'}],result:{}}));
+ await Promise.resolve();assert.equal(peekAmendmentsCache('snapshot',scope),undefined);
+ writeAmendmentsCache('snapshot',scope,{rows:[],result:{stateFinancialVersion:1,municipalFinancialVersion:1}});
+ assert.ok(peekAmendmentsCache('snapshot',scope));
+});
+
+test('cache estadual recusa resposta municipal antiga sem contrato estadual',async()=>{
+ const scope=['legacy-state-user','tenant',2026];
+ await cachedAmendmentsRead('snapshot',scope,async()=>({rows:[{municipalFinancials:[],municipalIndications:[]}],result:{municipalFinancialVersion:1}}));
+ await Promise.resolve();assert.equal(peekAmendmentsCache('snapshot',scope),undefined);
 });

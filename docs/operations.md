@@ -172,3 +172,9 @@ Com o Firestore Emulator ativo e um seed local carregado, execute `node scripts/
 ## Mensagem de sessão recuperada em Emendas
 
 Depois de renovar a mesma conta CLI e recarregar Functions, uma leitura nova de estado bem-sucedida substitui somente a mensagem antiga de reautenticação por um aviso de conexão restabelecida. Os campos preenchidos são preservados e nenhuma operação anterior é repetida automaticamente. O usuário revisa os campos e aciona novamente o salvamento. Falhas de validação, chave de proteção e outros erros continuam visíveis; leitura de estado não comprova salvamento ou integração externa.
+
+### Diagnóstico local de valores de Emendas
+
+O painel de diagnóstico aparece somente em DEV; sua projeção local usa os dados autorizados já carregados. As leituras de operações, etapas e memória backend exigem Functions locais. Use o fluxo de identidade e Compose deste documento; o launcher host existente `node scripts/functions-local.mjs` também valida a conta selecionada e inicia somente Functions nas portas locais aprovadas. Não conecte Auth ou Firestore a um emulador para esta finalidade.
+
+Após alterar o backend, compile `npm --prefix functions run build` e reconstrua/reinicie somente o serviço Functions da sessão local correspondente. Abrir o painel ou iniciar o runtime não chama `sync`, não faz seed e não envia alertas. Se a identidade selecionada precisar de reautenticação, conclua o login padrão do Firebase CLI antes de repetir a inicialização; não altere permissões ou escolha outra conta automaticamente. Sem runtime saudável, o painel declara a indisponibilidade e não faz fallback de diagnóstico para Functions remotas. Ver [ADR 019](adr/ADR-019-diagnostico-dev-emendas.md).

@@ -27,3 +27,9 @@ test('telemetria do cache rejeita chave e estado que não sejam públicos',()=>{
   assert.equal(fields.refreshKey,'invalid');assert.equal(fields.refreshReason,'unknown');assert.equal(fields.sourceStatus,'unknown');
   assert.doesNotMatch(JSON.stringify(fields),/segredo|token-secret/);
 });
+
+
+test('endpoint não registra segmentos livres com nome ou token alfabético',()=>{
+  const endpoint=endpointKeyFromUrl('https://consultafns.saude.gov.br/recursos/JoaoSilva/segredoAlfabetico?token=synthetic');
+  assert.doesNotMatch(endpoint,/JoaoSilva|segredoAlfabetico|synthetic/);
+});
