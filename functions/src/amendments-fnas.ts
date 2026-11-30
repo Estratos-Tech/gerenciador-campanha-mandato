@@ -1,3 +1,4 @@
+import {observedFetch,observedTransport} from './observability';
 import {createHash} from 'node:crypto';
 import ExcelJS from 'exceljs';
 import WebSocket from 'ws';
@@ -137,17 +138,17 @@ export function selectFnasSnapshot(data:unknown,scope:string,year:number,amendme
   return {status:String(value.status||'unavailable'),message:String(value.message||'Cobertura FNAS não informada.'),rows,connectorRunId:typeof value.connectorRunId==='string'?value.connectorRunId:null};
 }
 
-async function exportFnasWorkbook(appId:string,objectId:string):Promise<{bytes:Buffer;url:string;reloadAt:string|null}>{
+async function exportFnasWorkbook(appId:string,objectId:string):Promise<{bytes:Buffer;url:string;reloadAt:string|null;response:Response}>{
   const ws=new WebSocket(`wss://paineis.mds.gov.br/public/app/${appId}`,{handshakeTimeout:15000});
   let cookies='';const pending=new Map<number,{resolve:(value:any)=>void;reject:(reason:Error)=>void}>();let nextId=0;
   ws.on('upgrade',response=>{cookies=(response.headers['set-cookie']||[]).map(value=>value.split(';')[0]).join('; ');});
   ws.on('message',message=>{let response:any;try{response=JSON.parse(String(message));}catch{return;}const item=pending.get(response.id);if(!item)return;pending.delete(response.id);if(response.error)item.reject(new Error(`Qlik FNAS recusou ${response.id}: ${response.error.code||'erro'}.`));else item.resolve(response.result);});
   ws.on('close',()=>{for(const item of pending.values())item.reject(new Error('Sessão Qlik FNAS encerrada durante a exportação.'));pending.clear();});
-  const call=(handle:number,method:string,params:unknown[])=>new Promise<any>((resolve,reject)=>{
+  const call=(handle:number,method:string,params:unknown[])=>observedTransport(`paineis.mds.gov.br/public/qlik/${method}`,()=>new Promise<any>((resolve,reject)=>{
     const id=++nextId,timer=setTimeout(()=>{pending.delete(id);reject(new Error(`Qlik FNAS excedeu o prazo em ${method}.`));ws.terminate();},60000);
     pending.set(id,{resolve:value=>{clearTimeout(timer);resolve(value);},reject:error=>{clearTimeout(timer);reject(error);}});
     ws.send(JSON.stringify({jsonrpc:'2.0',id,delta:false,handle,method,params}));
-  });
+  }));
   try{
     await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Timeout ao abrir Qlik FNAS.')),15000);ws.once('open',()=>{clearTimeout(timer);resolve();});ws.once('error',error=>{clearTimeout(timer);reject(error);});});
     const app=(await call(-1,'OpenDoc',[appId,'','','',false]))?.qReturn?.qHandle;
@@ -158,10 +159,10 @@ async function exportFnasWorkbook(appId:string,objectId:string):Promise<{bytes:B
     const path=(await call(object,'ExportData',['OOXML','/qHyperCubeDef','','P']))?.qUrl;
     if(typeof path!=='string'||!/^\/tempcontent\/[a-f\d-]+\/[a-f\d-]+\.xlsx\?serverNodeId=[a-z\d-]+$/i.test(path))throw new Error('Qlik FNAS retornou endereço de exportação inesperado.');
     const url=`https://paineis.mds.gov.br/public${path}`;
-    const response=await fetch(url,{headers:{Cookie:cookies},signal:AbortSignal.timeout(30000),redirect:'error'});
+    const response=await observedFetch(url,{headers:{Cookie:cookies},signal:AbortSignal.timeout(30000),redirect:'error'},{source:'fnas',provider:'fnas-public'});
     if(!response.ok)throw new Error(`Exportação FNAS respondeu HTTP ${response.status}.`);
     const bytes=Buffer.from(await response.arrayBuffer());
-    return {bytes,url,reloadAt};
+    return {bytes,url,reloadAt,response};
   }finally{if(ws.readyState===WebSocket.OPEN)ws.close();else ws.terminate();}
 }
 
@@ -170,7 +171,7 @@ export async function collectFnas(config:MonitorConfig,targetCodes:readonly stri
   const [workbook,programWorkbook]=await Promise.all([exportFnasWorkbook(APP,TABLE),exportFnasWorkbook(PROGRAM_APP,PROGRAM_TABLE)]);
   const [parsed,programs]=await Promise.all([parseFnasWorkbook(workbook.bytes),parseFnasProgramWorkbook(programWorkbook.bytes,config.year,targetCodes)]);
   const matched=reconcileFnasPublicPrograms(programs.rows,parsed.rows,config.year);
-  capturePublicSourcePayload(workbook.url,JSON.stringify({encoding:'base64-xlsx',sourcePage:FNAS_EXPORT_PAGE,sha256:digest(workbook.bytes),data:workbook.bytes.toString('base64')}));
-  capturePublicSourcePayload(programWorkbook.url,JSON.stringify({encoding:'base64-xlsx',sourcePage:FNAS_PROGRAM_PAGE,sha256:digest(programWorkbook.bytes),data:programWorkbook.bytes.toString('base64')}));
+  capturePublicSourcePayload(workbook.url,JSON.stringify({encoding:'base64-xlsx',sourcePage:FNAS_EXPORT_PAGE,sha256:digest(workbook.bytes),data:workbook.bytes.toString('base64')}),workbook.response);
+  capturePublicSourcePayload(programWorkbook.url,JSON.stringify({encoding:'base64-xlsx',sourcePage:FNAS_PROGRAM_PAGE,sha256:digest(programWorkbook.bytes),data:programWorkbook.bytes.toString('base64')}),programWorkbook.response);
   return {...matched,workbookHash:digest(workbook.bytes),publicationHash:digest(programWorkbook.bytes),exportRows:parsed.rowCount,programExportRows:programs.rowCount,linkedPrograms:matched.programmingCount,reloadAt:programWorkbook.reloadAt,repasseReloadAt:workbook.reloadAt};
 }

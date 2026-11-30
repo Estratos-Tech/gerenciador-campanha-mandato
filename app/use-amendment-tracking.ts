@@ -17,17 +17,19 @@ function trackingError(error:unknown):string {
 }
 
 export function useAmendmentTracking(tenantId:string){
-  const scope=useMemo(()=>[auth.currentUser?.uid||'anonymous',tenantId] as const,[tenantId]);
+  const userId=auth.currentUser?.uid||'anonymous';
+  const scope=useMemo(()=>[userId,tenantId] as const,[userId,tenantId]);
   const [data,setData]=useState<TrackedList|null>(()=>peekAmendmentsCache<TrackedList>('tracking-list',scope)||null);
+  const [dataScope,setDataScope]=useState(JSON.stringify(scope));
   const [loading,setLoading]=useState(!data),[error,setError]=useState(''),[mutating,setMutating]=useState('');
   const refresh=useCallback(async(force=false)=>{
     if(force)clearAmendmentsCache('tracking-list',scope);
     const value=await cachedAmendmentsRead('tracking-list',scope,async()=>(await requestAmendments<TrackedList>(tenantId,'trackedList')).data,{ttl:60_000});
-    setData(value);setError('');return value;
+    setData(value);setDataScope(JSON.stringify(scope));setError('');return value;
   },[tenantId,scope]);
-  useEffect(()=>{let active=true;const cached=peekAmendmentsCache<TrackedList>('tracking-list',scope);if(cached){setData(cached);setLoading(false);}else setLoading(true);
+  useEffect(()=>{let active=true;const cached=peekAmendmentsCache<TrackedList>('tracking-list',scope);if(cached){setData(cached);setDataScope(JSON.stringify(scope));setLoading(false);}else{setData(null);setLoading(true);}
     void cachedAmendmentsRead('tracking-list',scope,async()=>(await requestAmendments<TrackedList>(tenantId,'trackedList')).data,{ttl:60_000})
-      .then(value=>{if(active){setData(value);setError('');}})
+      .then(value=>{if(active){setData(value);setDataScope(JSON.stringify(scope));setError('');}})
       .catch(error=>{if(active)setError(trackingError(error));})
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
@@ -38,7 +40,7 @@ export function useAmendmentTracking(tenantId:string){
     catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o acompanhamento.');throw e;}
     finally{setMutating('');}
   },[tenantId,refresh]);
-  return {data,loading,error,mutating,refresh,
+  return {data:dataScope===JSON.stringify(scope)?data:null,ready:dataScope===JSON.stringify(scope)&&!!data&&!loading&&!error,loading,error,mutating,refresh,
     setTracked:(code:string,active:boolean)=>change('trackAmendment',code,{active}),
     update:(code:string,fields:{priority:TrackedAmendment['priority'];ownerLabel:string;nextReviewDate:string|null})=>change('updateTrackedAmendment',code,{fields}),
     move:(code:string,stage:TrackingStage)=>change('moveTrackedAmendment',code,{stage}),

@@ -1,5 +1,5 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {getFirestore, Timestamp} from 'firebase-admin/firestore';
 import {debug as loggerDebug,error as loggerError,info as loggerInfo,warn as loggerWarn} from 'firebase-functions/logger';
 import {callableAuditId} from './callable-audit';
@@ -16,6 +16,7 @@ export type OperationMetadata={
   actorId?:string;
   clientRequestId?:string;
   parentOperationId?:string;
+  year?:number;
 };
 
 export type HttpObservation={
@@ -49,6 +50,9 @@ type OperationContext=OperationMetadata&{
   startedAtMs:number;
   partial:boolean;
 };
+
+const httpObservations=new WeakMap<Response,{apiCallId:string;operationId:string}>();
+export function httpObservation(response:Response){return httpObservations.get(response);}
 
 const operationStorage=new AsyncLocalStorage<OperationContext>();
 const sensitiveKey=/authorization|cookie|token|secret|password|senha|cpf|cnpj|phone|email|payload|body/i;
@@ -101,7 +105,8 @@ function providerFromUrl(url:string){
 export function endpointKeyFromUrl(url:string){
   try{
     const parsed=new URL(url);
-    const path=parsed.pathname.split('/').map(part=>/^\d{4,}$/.test(part)||/^[0-9a-f-]{16,}$/i.test(part)?':id':part).join('/');
+    const routeParts=new Set(['api-de-dados','emendas','documentos','modulo','impositivo','itens','api','login','rest','recursos','proposta','obter-proposta','entidade','consultar','public','app','qlik','OpenDoc','GetAppLayout','GetObject','ExportData','parcerias','especiais','data-atualizacao','planos-acao-especiais','beneficiarios-especiais','proposta','parceria','distribuicao-recurso-proposta','PortalDaTransparencia','saida','emendas-parlamentares','emendas-parlamentares-documentos','EmendasParlamentares.zip','downloads','dadosgov','siconv_emenda.zip','v2','deputados','historico','situacoes','grupos']);
+    const path=parsed.pathname.split('/').map(part=>part&&!routeParts.has(part)?':id':part).join('/');
     return `${parsed.hostname}${path}`.slice(0,300);
   }catch{return 'invalid-url';}
 }
@@ -127,6 +132,7 @@ function baseFields(context:OperationContext){
     actorId:context.actorId,
     clientRequestId:context.clientRequestId,
     parentOperationId:context.parentOperationId,
+    year:context.year,
   });
 }
 
@@ -223,11 +229,14 @@ export async function observedFetch(url:string,init:RequestInit={},observation:H
   const context=operationStorage.getStore();
   if(!context)return fetch(url,init);
   const startedAt=Date.now(),provider=observation.provider||providerFromUrl(url),endpointKey=observation.endpointKey||endpointKeyFromUrl(url),method=String(init.method||'GET').toUpperCase();
-  const common={...baseFields(context),eventName:'api.request',kind:'api',provider,source:observation.source||provider,endpointKey,method,attempt:observation.attempt||1};
+  const apiCallId=randomUUID();
+  const common={...baseFields(context),apiCallId,eventName:'api.request',kind:'api',provider,source:observation.source||provider,endpointKey,method,attempt:observation.attempt||1};
   debug('api.request.started',{...common,stage:'started'});
   try{
-    const response=await fetch(url,init),durationMs=Date.now()-startedAt,resultClass=httpResultClass(response.status);
-    const fields={...common,stage:'completed',status:response.ok?'ok':'error',httpStatus:response.status,durationMs,resultClass,providerRequestId:response.headers?.get?.('x-request-id')||response.headers?.get?.('x-correlation-id')||undefined,createdAt:Timestamp.now()};
+    const response=await fetch(url,init);
+    httpObservations.set(response,{apiCallId,operationId:context.operationId});
+    const durationMs=Date.now()-startedAt,resultClass=httpResultClass(response.status);
+    const fields={...common,stage:'completed',status:response.ok?'ok':'error',httpStatus:response.status,durationMs,resultClass,providerRequestId:(()=>{const value=response.headers?.get?.('x-request-id')||response.headers?.get?.('x-correlation-id');return value?createHash('sha256').update(value).digest('hex'):undefined;})(),createdAt:Timestamp.now()};
     await writeStep(context,fields);
     (response.ok?info:warn)('api.request.completed',{...common,stage:'completed',status:response.ok?'ok':'error',httpStatus:response.status,durationMs,resultClass});
     return response;
@@ -238,4 +247,13 @@ export async function observedFetch(url:string,init:RequestInit={},observation:H
     logError('api.request.failed',{...common,stage:'failed',status:'error',durationMs,resultClass,errorCode:code});
     throw cause;
   }
+}
+
+/** Observe non-HTTP transports without recording request or response bodies. */
+export async function observedTransport<T>(endpointKey:string,task:()=>Promise<T>):Promise<T>{
+  const context=operationStorage.getStore();if(!context)return task();
+  const started=Date.now(),apiCallId=randomUUID();
+  const common={...baseFields(context),apiCallId,eventName:'api.request',kind:'api',provider:'fnas-public',source:'fnas',endpointKey,method:'WS',attempt:1};
+  try{const result=await task();await writeStep(context,{...common,status:'ok',stage:'completed',durationMs:Date.now()-started,createdAt:Timestamp.now()});return result;}
+  catch(error){await writeStep(context,{...common,status:'error',stage:'failed',errorCode:errorCode(error),durationMs:Date.now()-started,createdAt:Timestamp.now()});throw error;}
 }

@@ -1,3 +1,9 @@
+import {handleCollectiveSnapshot} from './amendment-collective-snapshot';
+import {projectStateFinancials,stateFinancialSummaries} from './amendment-state-financials';
+import {reconstructPortalDocuments,withReconstructedDocuments,documentReconstructionStatus} from './amendment-document-reconstruction';
+import {projectMunicipalityFinancials,municipalFinancialSummaries} from './amendment-municipality-financials';
+import {projectMunicipalityIndications,municipalIndicationSummaries} from './amendment-municipality-indications';
+import {handleAmendmentDiagnostics,semanticDiagnosticContent} from './amendment-diagnostics';
 import {collectDiscretionaryProposals} from './amendments-discricionarias';
 import {operationalParcerias,PARCERIAS_OPERATIONAL_VERSION} from './amendments-parcerias';
 import {projectAmendmentFinancials} from './amendment-financial-projection';
@@ -102,7 +108,7 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
     coverageBySource.set(source,{message:String(data.message||''),checkedAt:data.checkedAt?.toDate?.().toISOString()||null,successAt:data.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:data.sourcePublishedAt?.toDate?.().toISOString?.()||data.sourcePublishedAt||null,connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt?.toDate?.().toISOString()||null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[],deferredTargets:Array.isArray(data.deferredTargets)?data.deferredTargets:[]});
     const rows=Array.isArray(data.rows)?data.rows as AmendmentRow[]:[];
     allRows.push(...rows.map(row=>({...row,beneficiary:row.beneficiary||'',detail:row.detail||'',date:row.date||'',status:row.status||''})));
-    await scope.collection('sources').doc(source).set({normalizedRows:rows,checkedAt:data.checkedAt||null,successAt:data.successAt||null,status:sourceStatuses[source],contentHash:digest(rows),sourcePublishedAt:data.sourcePublishedAt||null,coverage:{message:data.message||'',targetCount:data.targetCount??null,succeededCount:data.succeededCount??null,failedCount:data.failedCount??null,deferredCount:data.deferredCount??null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[],deferredTargets:Array.isArray(data.deferredTargets)?data.deferredTargets:[],connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt||null}});
+    await scope.collection('sources').doc(source).set({normalizedRows:rows,checkedAt:data.checkedAt||null,successAt:data.successAt||null,status:sourceStatuses[source],contentHash:digest(semanticDiagnosticContent(rows)),sourcePublishedAt:data.sourcePublishedAt||null,coverage:{message:data.message||'',targetCount:data.targetCount??null,succeededCount:data.succeededCount??null,failedCount:data.failedCount??null,deferredCount:data.deferredCount??null,failedTargets:Array.isArray(data.failedTargets)?data.failedTargets:[],deferredTargets:Array.isArray(data.deferredTargets)?data.deferredTargets:[],connectorRunId:data.connectorRunId||null,operationId:data.operationId||null,retryAfterAt:data.retryAfterAt||null}});
   }
   for(const source of ['transferegov','transparencia','parcerias'])if(!sourceStatuses[source])sourceStatuses[source]='never_checked';
   const pattern=new RegExp(`^${config.year}${config.authorCode}\\d{4}$`);
@@ -110,13 +116,13 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   const merged=mergeAmendments(allRows.filter(row=>pattern.test(row.amendment)),config.year,config.authorCode,projectionCoverage);
   const now=Timestamp.now(),existing=await scope.collection('amendments').get();
   const previous=new Map(existing.docs.map(doc=>[doc.id,doc.data()]));
-  const changed=new Set<string>();
+  const changed=new Set<string>();let traceWrites=0;
   for(const row of merged){
     const dates=paymentDates(row.rows.filter(item=>item.source==='transparencia'&&item.documentCode).map(item=>({codigoDocumento:item.documentCode!,fase:item.status,data:item.date,especieTipo:item.detail.match(/espécie (.*?)\. Registro oficial/)?.[1]})));
     Object.assign(row,dates);
-    const hash=digest(row),old=previous.get(row.amendment),ref=scope.collection('amendments').doc(row.amendment);
+    const hash=digest(semanticDiagnosticContent(row)),old=previous.get(row.amendment),ref=scope.collection('amendments').doc(row.amendment);
     changed.add(row.amendment);
-    if(old?.contentHash===hash&&old?.active!==false)continue;
+    if(old?.contentHash===hash&&old?.active!==false){if(digest((old.row?.rows||[]).map((item:AmendmentRow)=>item.diagnosticProvenance||null))!==digest(row.rows.map(item=>item.diagnosticProvenance||null))){await ref.update({row});traceWrites++;}continue;}
     const document={amendment:row.amendment,rp:row.essential.rp,beneficiaries:row.essential.beneficiaries,committed:row.committed,settled:row.settled,paid:row.paid,lastPaymentDate:row.lastPaymentDate,paymentStatus:row.paymentStatus,contentHash:hash,freshnessBySource,partial:Object.values(sourceStatuses).some(sourceIsPartial),updatedAt:now,active:true,row};
     await ref.set(document);
     await ref.collection('versions').doc(hash).set({...document,updatedAt:now});
@@ -124,8 +130,8 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   const primaryComplete=publicSourcesComplete(sourceStatuses);
   if(primaryComplete)for(const doc of existing.docs)if(!changed.has(doc.id)&&doc.data().active!==false)await doc.ref.update({active:false,updatedAt:now});
   const before=(await scope.get()).data();
-  await scope.set({year:config.year,authorCode:config.authorCode,schemaVersion:AMENDMENT_CACHE_SCHEMA_VERSION,generatedAt:now,lastAttemptAt:now,lastSuccessAt:primaryComplete?now:before?.lastSuccessAt||null,nextScheduledRefreshAt:Timestamp.fromMillis(now.toMillis()+AMENDMENT_SOURCE_TTL_MS),cacheStatus:primaryComplete?'fresh':'partial',sourceStatuses,sourceConfigVersion,sourcePolicyVersion:PUBLIC_SOURCE_POLICY_VERSION,contentHash:digest(merged.map(row=>[row.amendment,digest(row)]))});
-  recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'monitor',refreshKey:scope.id,sourceStatus:primaryComplete?'fresh':'partial',recordsRead:allRows.length,recordsWritten:merged.filter(row=>previous.get(row.amendment)?.contentHash!==digest(row)).length,durationMs:Date.now()-startedAt});
+  await scope.set({year:config.year,authorCode:config.authorCode,schemaVersion:AMENDMENT_CACHE_SCHEMA_VERSION,generatedAt:now,lastAttemptAt:now,lastSuccessAt:primaryComplete?now:before?.lastSuccessAt||null,nextScheduledRefreshAt:Timestamp.fromMillis(now.toMillis()+AMENDMENT_SOURCE_TTL_MS),cacheStatus:primaryComplete?'fresh':'partial',sourceStatuses,sourceConfigVersion,sourcePolicyVersion:PUBLIC_SOURCE_POLICY_VERSION,contentHash:digest(merged.map(row=>[row.amendment,digest(semanticDiagnosticContent(row))]))});
+  recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'monitor',refreshKey:scope.id,sourceStatus:primaryComplete?'fresh':'partial',recordsRead:allRows.length,recordsWritten:traceWrites+merged.filter(row=>previous.get(row.amendment)?.contentHash!==digest(semanticDiagnosticContent(row))).length,durationMs:Date.now()-startedAt});
 }
 export async function readMaterializedAmendments(tenant:string,config:MonitorConfig,page:number,onlyPaid:boolean,refreshLockUntil?:number,programKey='all',programScope?:string){
   const startedAt=Date.now();
@@ -150,8 +156,10 @@ export async function readMaterializedAmendments(tenant:string,config:MonitorCon
   ]);
   const sourceInfo=new Map(sourceMetadata.docs.map(doc=>[doc.id,doc.data()]));
   const projectionCoverage=sourceMetadata.docs.map(doc=>({source:doc.id,status:String(doc.data().status||'unavailable'),message:doc.data().coverage?.message||'',successAt:doc.data().successAt?.toDate?.().toISOString()||null,checkedAt:doc.data().checkedAt?.toDate?.().toISOString()||null,sourcePublishedAt:doc.data().sourcePublishedAt?.toDate?.().toISOString?.()||doc.data().sourcePublishedAt||null}));
-  const rows=documents.docs.filter(doc=>doc.data().active!==false).map(doc=>{const row=doc.data().row as Unified;return {...row,financial:projectAmendmentFinancials(row.amendment,row.rows,coverageForAmendment(projectionCoverage,row.amendment,sourceInfo.get('investsus-fns')))};});
-  freshness.contentHash=digest([metadata.contentHash,rows]);
+  const reconstructed=await reconstructPortalDocuments(root(tenant),config,sourceInfo.get('transparencia'));
+  const allFnasRows=documents.docs.filter(doc=>doc.data().active!==false).flatMap(doc=>(doc.data().row?.rows||[]).filter((row:AmendmentRow)=>row.source==='fnas'));
+  const rows=documents.docs.filter(doc=>doc.data().active!==false).map(doc=>{const row=doc.data().row as Unified;const coverage=coverageForAmendment(projectionCoverage,row.amendment,sourceInfo.get('investsus-fns'));return {...row,financial:projectAmendmentFinancials(row.amendment,row.rows,coverage),stateFinancials:stateFinancialSummaries(projectStateFinancials(row.amendment,withReconstructedDocuments([...row.rows,...allFnasRows.filter((other:AmendmentRow)=>other.amendment!==row.amendment)],reconstructed),coverage)),municipalFinancials:municipalFinancialSummaries(projectMunicipalityFinancials(row.amendment,withReconstructedDocuments([...row.rows,...allFnasRows.filter((other:AmendmentRow)=>other.amendment!==row.amendment)],reconstructed),coverage)),municipalIndications:municipalIndicationSummaries(projectMunicipalityIndications(row.amendment,row.rows,coverage))};});
+  freshness.contentHash=digest([metadata.contentHash,semanticDiagnosticContent(rows)]);
   const programCatalogAvailable=typeof programScope==='string'&&programSource?.scope===programScope&&Array.isArray(programSource.rows);
   if(programKey.startsWith('transferegov')&&!programCatalogAvailable)throw new Error('Os vínculos dos programas de transferência estão indisponíveis. Tente novamente ou selecione Todos os programas.');
   const programs=programCatalogAvailable?programSource!.rows.map(repairTransferProgramText):[];
@@ -159,7 +167,7 @@ export async function readMaterializedAmendments(tenant:string,config:MonitorCon
   const {matchedRows,...selected}=amendmentProgramPage(ordered,programs,{programKey,page,onlyPaid});
   const conflicts=matchedRows.flatMap(row=>row.conflicts||[]);
   recordCacheObservation({cacheHit:true,cacheAgeMs:freshness.cacheAgeMs,staleServed:freshness.stale,refreshReason:freshness.cacheStatus,refreshKey:scope.id,sourceStatus:freshness.cacheStatus,recordsRead:documents.size,recordsWritten:0,durationMs:Date.now()-startedAt});
-  return {...selected,programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>{
+  return {...selected,stateFinancialVersion:1,municipalFinancialVersion:1,documentEvidence:documentReconstructionStatus(reconstructed),programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>{
     const snapshot=sourceInfo.get(source),coverage=snapshot?.coverage||{};
     return {source,status,checkedAt:snapshot?.checkedAt?.toDate?.().toISOString()||null,successAt:snapshot?.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:snapshot?.sourcePublishedAt||null,message:coverage.message||snapshot?.message||(status==='not_configured'?'Complemento não ativado; a consulta pública permanece disponível.':status==='not_connected'?'Fonte sem contrato de API de emendas confirmado.':status==='ok'?'Última coleta concluída.':source==='investsus-fns'&&status==='partial'?'Coleta pública com cobertura parcial; propostas anteriores podem estar preservadas.':'Último snapshot preservado; fonte não atualizada.'),failedTargets:Array.isArray(coverage.failedTargets)?coverage.failedTargets:[],deferredTargets:Array.isArray(coverage.deferredTargets)?coverage.deferredTargets:[],connectorRunId:coverage.connectorRunId||null,operationId:coverage.operationId||null,retryAfterAt:coverage.retryAfterAt?.toDate?.().toISOString?.()||coverage.retryAfterAt||null};
   }),conflictCount:conflicts.length,conflicts,...freshness,partial:freshness.partial||freshness.cacheStatus==='miss'};
@@ -171,7 +179,7 @@ async function persistRawPayloads(tenant:string,runId:string,payloads:readonly C
     const encoded=Buffer.from(p.payload,'utf8').toString('base64');
     const parts=encoded.match(/.{1,500000}/g)||[''];
     const ref=root(tenant).collection('rawPayloads').doc(`${runId}-${index}`);
-    writes.push({ref,data:{connectorRunId:runId,connector_run_id:runId,payloadHash:p.payloadHash,payload_hash:p.payloadHash,source:payloadSource(p.url),url:p.url,encoding:'base64-json-utf8',parts:parts.length,capturedAt:p.capturedAt?Timestamp.fromDate(new Date(p.capturedAt)):Timestamp.now()}});
+    writes.push({ref,data:{connectorRunId:runId,connector_run_id:runId,payloadHash:p.payloadHash,payload_hash:p.payloadHash,source:payloadSource(p.url),...(p.operationId?{operationId:p.operationId}:{}),...(p.apiCallId?{apiCallId:p.apiCallId}:{}),url:p.url,encoding:'base64-json-utf8',parts:parts.length,capturedAt:p.capturedAt?Timestamp.fromDate(new Date(p.capturedAt)):Timestamp.now()}});
     parts.forEach((part,i)=>writes.push({ref:ref.collection('parts').doc(String(i).padStart(6,'0')),data:{connectorRunId:runId,payloadHash:p.payloadHash,index:i,data:part}}));
   });
   for(let start=0;start<writes.length;start+=8){const batch=db.batch();for(const w of writes.slice(start,start+8))batch.create(w.ref,w.data);await batch.commit();}
@@ -472,9 +480,9 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
         });
         capturedPayloads.push(...captured.payloads);
         await persistRawPayloads(tenant,connectorRunId,captured.payloads);
-        await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,source,year:config.year,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status:captured.error?'error':'ok',createdAt:Timestamp.now()});
+        await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,source,year:config.year,operationId:currentOperation()?.operationId,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status:captured.error?'error':'ok',createdAt:Timestamp.now()});
         if(captured.error)throw captured.error;
-        const rows=captured.result!.map(publicRow);
+        const rows=captured.result!.map(row=>publicRow({...row,diagnosticProvenance:{...row.diagnosticProvenance,...(currentOperation()?{operationId:currentOperation()!.operationId}:{}),connectorRunId,evidence:row.diagnosticProvenance?.evidence||[]}}));
         if(Buffer.byteLength(JSON.stringify(rows))>650000)throw new Error('Volume acima do limite desta consulta. Restrinja o ano/parlamentar.');
         await db.runTransaction(async tx=>{
           const current=(await tx.get(r)).data(), before=(await tx.get(ref)).data();
@@ -494,7 +502,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
           const revision=(before?.revision||0)+(changed.length?1:0);
           const events=changed.map(row=>({row,eventId:publicEventId(scope,source,row,(previous||[]).find((old:AmendmentRow)=>old.id===row.id),revision)}));
           const existing=events.length?await tx.getAll(...events.map(e=>r.collection('notifications').doc(e.eventId))):[];
-          tx.set(ref,{scope,source,year:config.year,sourceConfigVersion:String(raw.version||''),failureCount:0,retryAfterAt:null,connectorVersion,revision,...publicMetadata,rows:partial?persisted:delta.rows,status:partial?'partial':'ok',message:source==='impedimentos-publicos'?`Relatório histórico publicado para a posição ${String(publicMetadata.sourcePublishedAt||'').slice(0,10)}; não representa o estado atual.`:partial?`${rows.length} registros consultados. Fontes incompletas em ${incompleteCodes.size} emenda(s); histórico anterior preservado. ${[...new Set(rows.filter(row=>row.coverageMessage).map(row=>row.coverageMessage))].join(' ')}`:rows.length?`${rows.length} registros consultados.`:'Nenhum registro encontrado para o filtro. Confira nome e código do autor.',checkedAt:now,...(!partial?{successAt:now}:before?.successAt?{successAt:before.successAt}:{})});
+          tx.set(ref,{scope,source,year:config.year,sourceConfigVersion:String(raw.version||''),operationId:currentOperation()?.operationId,failureCount:0,retryAfterAt:null,connectorVersion,revision,...publicMetadata,rows:partial?persisted:delta.rows,status:partial?'partial':'ok',message:source==='impedimentos-publicos'?`Relatório histórico publicado para a posição ${String(publicMetadata.sourcePublishedAt||'').slice(0,10)}; não representa o estado atual.`:partial?`${rows.length} registros consultados. Fontes incompletas em ${incompleteCodes.size} emenda(s); histórico anterior preservado. ${[...new Set(rows.filter(row=>row.coverageMessage).map(row=>row.coverageMessage))].join(' ')}`:rows.length?`${rows.length} registros consultados.`:'Nenhum registro encontrado para o filtro. Confira nome e código do autor.',checkedAt:now,...(!partial?{successAt:now}:before?.successAt?{successAt:before.successAt}:{})});
           for(const [i,{row,eventId}] of events.entries()) {
             if(existing[i]?.exists)continue;
             tx.create(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:row.payment?'Pagamento registrado na fonte oficial':'Atualização de emenda',note:'Não confirma crédito em conta. Consulte a fonte e o documento.'});
@@ -536,11 +544,11 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
           const result=captured.result!,now=Timestamp.now();
           await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,source:'fnas',year:config.year,amendment:null,amendments:[...new Set(result.rows.map(row=>row.amendment))],payloadHashes:provenance.map(item=>item.payloadHash),status:'partial',createdAt:now});
           const previous=before?.scope===scope&&Array.isArray(before.rows)?before.rows as AmendmentRow[]:[];
-          const rows=mergeFnasRows(result.rows,previous);
+          const rows=mergeFnasRows(result.rows.map(row=>({...row,diagnosticProvenance:{...(currentOperation()?{operationId:currentOperation()!.operationId}:{}),connectorRunId,evidence:[]}})),previous);
           await db.runTransaction(async tx=>{
             const current=(await tx.get(r)).data();
             if(current?.version!==raw.version||current?.run!==run)throw new Error('Configuração alterada durante a consulta FNAS. Execute novamente.');
-            tx.set(ref,{scope,source:'fnas',year:config.year,rows,status:'partial',message:`${result.transferCount} repasses com OB conciliados entre o painel EstruturaSUAS e a exportação FNAS; ${result.pendingCount} programações vinculadas à emenda sem OB publicada. Cobertura limitada à exportação pública atual.`,checkedAt:now,successAt:now,sourcePublishedAt:result.reloadAt,repasseSourcePublishedAt:result.repasseReloadAt,connectorVersion:FNAS_CONNECTOR_VERSION,connectorRunId,targetCount:targetsBySource.fnas.length,linkedProgramCount:result.linkedPrograms,exportRows:result.exportRows,programExportRows:result.programExportRows,workbookHash:result.workbookHash,publicationHash:result.publicationHash,unmatchedProgramming:result.unmatchedProgramming});
+            tx.set(ref,{scope,source:'fnas',year:config.year,operationId:currentOperation()?.operationId,rows,status:'partial',message:`${result.transferCount} repasses com OB conciliados entre o painel EstruturaSUAS e a exportação FNAS; ${result.pendingCount} programações vinculadas à emenda sem OB publicada. Cobertura limitada à exportação pública atual.`,checkedAt:now,successAt:now,sourcePublishedAt:result.reloadAt,repasseSourcePublishedAt:result.repasseReloadAt,connectorVersion:FNAS_CONNECTOR_VERSION,connectorRunId,targetCount:targetsBySource.fnas.length,linkedProgramCount:result.linkedPrograms,exportRows:result.exportRows,programExportRows:result.programExportRows,workbookHash:result.workbookHash,publicationHash:result.publicationHash,unmatchedProgramming:result.unmatchedProgramming});
           });
           await recordLineageStep({name:'amendments.fnas.persisted',sourceSystems:['fnas'],transformation:'exact-programming-gnd-municipality-join',transformationVersion:FNAS_CONNECTOR_VERSION,outputRefs:[ref.path],recordsRead:result.exportRows,recordsWritten:rows.length,status:'ok',warnings:1});
         }catch(e){
@@ -626,6 +634,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
           // Public discovery has limited historical coverage; do not alert as a full comparison.
           if(result.coveragePartial)changed.splice(0);
           if(changed.length>400)throw new Error('Mais de 400 alterações setoriais nesta consulta. Revisão necessária.');
+          result.rows=result.rows.map(row=>({...row,diagnosticProvenance:{...row.diagnosticProvenance,...(operationId?{operationId}:{}),connectorRunId,evidence:row.diagnosticProvenance?.evidence||[]}}));
           const effectiveRows=result.coveragePartial&&result.succeededCodes.length?mergeFnsSnapshot(beforeRows,result.rows,result.succeededCodes):status==='ok'?result.rows:status==='partial'?[...result.rows,...beforeRows.filter(row=>failed.has(row.amendment))]:beforeRows;
           financialRows=effectiveRows;
           const deferredMessage=deferredTargets.length===1?'1 emenda teve a coleta adiada pelo orçamento interno e continuará na próxima execução; snapshot anterior preservado.':`${deferredTargets.length} emendas tiveram a coleta adiada pelo orçamento interno e continuarão na próxima execução; snapshot anterior preservado.`;
@@ -662,10 +671,12 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
  });
 }
 export async function handleAmendments(req:CallableRequest) {
+  if(req.data?.action==='collectiveSnapshot')return handleCollectiveSnapshot(req);
+  if(req.data?.action==='diagnostics')return handleAmendmentDiagnostics(req);
   const tenant=await authorize(req), action=req.data?.action;
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
-  return runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId},async()=>{
-  if(action==='context'){try{return await mandateContext(tenant);}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
+  return runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId,year:Number.isInteger(Number(req.data?.year||req.data?.filter?.year))?Number(req.data?.year||req.data?.filter?.year):undefined},async()=>{
+  if(action==='context'){try{const owner=await identity(tenant);return {...await mandateContext(tenant),identityKey:digest([owner.source,owner.id,owner.budgetAuthorCode||''])};}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
   if(action==='trackedList'){
     const owner=await identity(tenant),mandates=await mandateContext(tenant);
     const resolved=await Promise.allSettled(mandates.years.map(async year=>[year,(await scopedAuthor(tenant,year)).authorCode] as const));

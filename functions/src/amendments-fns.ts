@@ -1,7 +1,7 @@
 import {verifiedIndicationDocuments} from './amendment-public-policy';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {createHash} from 'node:crypto';
-import {AmendmentRow,capturePublicSourcePayload,money} from './amendments-core';
+import {AmendmentRow,capturePublicSourcePayload,registerSourceEvidence,sourceRecordEvidence,money} from './amendments-core';
 import {observedFetch} from './observability';
 
 // Linked by https://portalfns.saude.gov.br/consultas/ (#/detalhada and #/proposta).
@@ -90,7 +90,8 @@ async function read(path:string,params:Record<string,string>):Promise<RecordValu
   const body=Buffer.concat(chunks).toString('utf8');
   const result=parseBody(body);
   // Also retain valid JSON error envelopes, without logging the body.
-  capturePublicSourcePayload(url,body);
+  const captured=capturePublicSourcePayload(url,body,response);
+  registerSourceEvidence(result,{payloadHash:captured.payloadHash,...(captured.apiCallId?{apiCallId:captured.apiCallId}:{}),association:'record'});
   await state.checkpoint?.write(url,body);
   state.responses.set(url,result);return result;
 }
@@ -133,7 +134,7 @@ export function normalizeFnsProposal(proposal:RecordValue,code:string,year:numbe
   const values=[...new Set(linked.map((p:RecordValue)=>money(p.vlIndObjeto)))];
   if(values.length>1)throw new Error('Proposta pública FNS com valores de indicação divergentes para a mesma emenda.');
   // Proposal totals/OBs may combine several amendments. Never allocate them to one.
-  return [{id:`fns-proposta-${hash([cnpj,proposal.nuProposta,code])}`,source:'investsus-fns',amendment:code,year,proposalId:String(proposal.nuProposta),beneficiary:reference?.entityName||'',beneficiaryDocument:cnpj,beneficiaryRole:'proposal_recipient',...(reference?{...(reference.municipality?{municipality:reference.municipality}:{}),municipalityIbge:reference.ibge,uf:reference.uf}:{}),status:String(proposal.situacao?.descricaoSituacaoproposta||'Situação da proposta não informada'),date:date(proposal.situacao?.dataSituacaoProjeto),dateKind:'status_transition',operationKind:'proposal',proposalNumber:String(proposal.nuProposta),proposalPublishedPaid:money(proposal.vlPago),proposalPublishedCommitted:money(proposal.vlEmpenhado),amount:values[0]??null,amendmentAttributedAmount:values[0]??null,payment:false,...(proposal.coTipoProposta?{object:proposal.coTipoProposta}:{}),...(/^\d+$/.test(String(proposal.nuPortaria||''))?{ordinanceNumber:String(proposal.nuPortaria)}:{}),objectStage:'proposal',coverageStatus:'partial',coverageMessage:'Propostas FAF do exercício consultado e município do beneficiário; não cobre todo o histórico nem todos os repasses FNS.',detail:`Proposta FAF ${proposal.nuProposta}; beneficiário identificado pelo CNPJ consultado${reference?.entityName?' e razão social publicada no cadastro de entidades':', sem nome publicado neste contrato'}.${reference?` Município: ${reference.municipality||'nome não publicado'}; UF: ${reference.uf}; código IBGE: ${reference.ibge}.`:''} Valor atribuído por esta emenda. Empenho, pago agregado e ordens bancárias da proposta constam da evidência bruta e não são atribuídos como pagamento desta emenda. Fonte: ${FNS_PORTAL}/#/proposta; coleta pública sem token institucional.`}];
+  return [{diagnosticProvenance:{evidence:sourceRecordEvidence(proposal)},id:`fns-proposta-${hash([cnpj,proposal.nuProposta,code])}`,source:'investsus-fns',amendment:code,year,proposalId:String(proposal.nuProposta),beneficiary:reference?.entityName||'',beneficiaryDocument:cnpj,beneficiaryRole:'proposal_recipient',...(reference?{...(reference.municipality?{municipality:reference.municipality}:{}),municipalityIbge:reference.ibge,uf:reference.uf}:{}),status:String(proposal.situacao?.descricaoSituacaoproposta||'Situação da proposta não informada'),date:date(proposal.situacao?.dataSituacaoProjeto),dateKind:'status_transition',operationKind:'proposal',proposalNumber:String(proposal.nuProposta),proposalPublishedPaid:money(proposal.vlPago),proposalPublishedCommitted:money(proposal.vlEmpenhado),amount:values[0]??null,amendmentAttributedAmount:values[0]??null,payment:false,...(proposal.coTipoProposta?{object:proposal.coTipoProposta}:{}),...(/^\d+$/.test(String(proposal.nuPortaria||''))?{ordinanceNumber:String(proposal.nuPortaria)}:{}),objectStage:'proposal',coverageStatus:'partial',coverageMessage:'Propostas FAF do exercício consultado e município do beneficiário; não cobre todo o histórico nem todos os repasses FNS.',detail:`Proposta FAF ${proposal.nuProposta}; beneficiário identificado pelo CNPJ consultado${reference?.entityName?' e razão social publicada no cadastro de entidades':', sem nome publicado neste contrato'}.${reference?` Município: ${reference.municipality||'nome não publicado'}; UF: ${reference.uf}; código IBGE: ${reference.ibge}.`:''} Valor atribuído por esta emenda. Empenho, pago agregado e ordens bancárias da proposta constam da evidência bruta e não são atribuídos como pagamento desta emenda. Fonte: ${FNS_PORTAL}/#/proposta; coleta pública sem token institucional.`}];
 }
 
 export async function fnsForAmendment(code:string,year:number,siopRows:readonly AmendmentRow[]):Promise<AmendmentRow[]>{

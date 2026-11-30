@@ -3,14 +3,15 @@ import {isPaymentDocument} from './amendment-payments';
 // Read-only government adapters. Never treat an issued bank order as a credited deposit.
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {createHash} from 'node:crypto';
-import {observedFetch} from './observability';
+import {observedFetch,httpObservation,currentOperation} from './observability';
 export type SectorSource='investsus-fns'|'estruturasuas'|'simec-fnde'|'fnas'|'fnde';
 export type SectorAccess={token:string;endpoint:string;authMode:'bearer'|'api-key';headerName:string};
 export type Source = 'transparencia' | 'transferegov' | 'siop' | 'coletivas' | 'discricionarias' | 'parcerias' | 'impedimentos-publicos' | 'obrasgov' | SectorSource;
 export type MonitorConfig = { name: string; year: number; authorCode: string; portalKey?: string; siopToken?: string; siopCpf?: string; siopPassword?: string; sectorAccess?:Partial<Record<SectorSource,SectorAccess>>; enabled: boolean; monitorAllYears?: boolean };
-export type AmendmentRow = { id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; sourcePublishedAt?:string; firstObservedAt?:string; beneficiaryDocument?:string; beneficiaryRole?:'indication'|'execution'|'proposal_recipient'|'instrument_recipient'|'plan_beneficiary'|'direct_executor'|'fund_recipient'|'programmed_entity'; municipality?:string; municipalityIbge?:string; uf?:string; officialClassification?:boolean; budgetProgramCode?:string; budgetProgramName?:string; budgetProgrammingCode?:string; budgetClassificationCode?:string; transferProgramId?:string; proposalId?:string; proposalNumber?:string; instrumentId?:string; ordinanceNumber?:string; workPlanStatus?:string; workPlanStatusDate?:string; dateKind?:'status_transition'|'opinion'|'published_update'|'submission'|'signature'|'bank_order'; operationKind?:'proposal'|'action_plan'|'direct_application'|'fund_transfer'|'fund_programming'; proposalPublishedPaid?:number|null; proposalPublishedCommitted?:number|null; amendmentAttributedAmount?:number|null; rp?:string; budgetUnit?:string; budgetUnitName?:string; actionCode?:string; actionName?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number; budgetAmount?:number|null; beneficiaryAmount?:number|null; committed?:number|null; settled?:number|null; paid?:number|null; remainsPaid?:number|null; coverageStatus?:'partial'; coverageMessage?:string; attributionType?:string };
+export type DiagnosticEvidence={payloadHash:string;apiCallId?:string;association:'record'|'source-batch'};
+export type AmendmentRow = { diagnosticProvenance?:{operationId?:string;connectorRunId?:string;evidence:DiagnosticEvidence[]}; id: string; source: Source; amendment: string; beneficiary: string; status: string; date: string; amount: number | null; payment: boolean; detail: string; year?:number; sourcePublishedAt?:string; firstObservedAt?:string; beneficiaryDocument?:string; beneficiaryRole?:'indication'|'execution'|'proposal_recipient'|'instrument_recipient'|'plan_beneficiary'|'direct_executor'|'fund_recipient'|'programmed_entity'; municipality?:string; municipalityIbge?:string; uf?:string; officialClassification?:boolean; budgetProgramCode?:string; budgetProgramName?:string; budgetProgrammingCode?:string; budgetClassificationCode?:string; transferProgramId?:string; proposalId?:string; proposalNumber?:string; instrumentId?:string; ordinanceNumber?:string; workPlanStatus?:string; workPlanStatusDate?:string; dateKind?:'status_transition'|'opinion'|'published_update'|'submission'|'signature'|'bank_order'; operationKind?:'proposal'|'action_plan'|'direct_application'|'fund_transfer'|'fund_programming'; proposalPublishedPaid?:number|null; proposalPublishedCommitted?:number|null; amendmentAttributedAmount?:number|null; rp?:string; budgetUnit?:string; budgetUnitName?:string; actionCode?:string; actionName?:string; applicationMode?:string; expenseGroup?:string; object?:string; objectStage?:'indication'|'proposal'|'instrument'; documentExpenseElement?:string; documentBudgetPlan?:string; documentBudgetLocator?:string; documentManagementUnit?:string; documentManagement?:string; documentFiscalYear?:number; documentCommitted?:number|null; documentPaid?:number|null; documentGrain?:'document'; documentAttribution?:'membership_only'|'exclusive_parcel'; applicationMunicipality?:string; applicationMunicipalityIbge?:string; applicationUf?:string; beneficiaryMunicipality?:string; beneficiaryUf?:string; documentCode?:string; projectId?:string; projectName?:string; physicalPercent?:number; budgetAmount?:number|null; beneficiaryAmount?:number|null; committed?:number|null; settled?:number|null; paid?:number|null; remainsPaid?:number|null; coverageStatus?:'partial'; coverageMessage?:string; attributionType?:string };
 type Obj = Record<string, any>;
-export type CapturedPayload={url:string;payload:string;payloadHash:string;capturedAt?:string};
+export type CapturedPayload={url:string;payload:string;payloadHash:string;capturedAt?:string;apiCallId?:string;operationId?:string};
 export function validAmendmentRawId(value:string):boolean{
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:-\d{4}-[a-z][a-z0-9-]*)?-\d+$/.test(value);
 }
@@ -24,10 +25,17 @@ export function siopPayloadIncludesAmendment(payload:string,code:string):boolean
     });
   }catch{return false;}
 }
+const objectEvidence=new WeakMap<object,DiagnosticEvidence>();
+export function sourceRecordEvidence(value:unknown):DiagnosticEvidence[]{const evidence=value&&typeof value==='object'?objectEvidence.get(value):undefined;return evidence?[evidence]:[];}
+export function registerSourceEvidence(value:unknown,evidence:DiagnosticEvidence){
+  const seen=new WeakSet<object>();let count=0;
+  const visit=(item:unknown)=>{if(!item||typeof item!=='object'||seen.has(item)||++count>50000)return;seen.add(item);objectEvidence.set(item,evidence);for(const child of Object.values(item))visit(child);};visit(value);
+}
 const rawCapture=new AsyncLocalStorage<CapturedPayload[]>();
 // Public portal collectors preserve the response body before normalization too.
-export function capturePublicSourcePayload(url:string,payload:string){
-  rawCapture.getStore()?.push({url,payload,payloadHash:createHash('sha256').update(payload).digest('hex'),capturedAt:new Date().toISOString()});
+export function capturePublicSourcePayload(url:string,payload:string,response?:Response){
+  const captured={url,payload,payloadHash:createHash('sha256').update(payload).digest('hex'),capturedAt:new Date().toISOString(),...(response?httpObservation(response):{}),...(currentOperation()?{operationId:currentOperation()!.operationId}:{})};
+  rawCapture.getStore()?.push(captured);return captured;
 }
 // Legacy JSON captures were hashed after JSON.stringify; public captures keep bytes.
 export function sourcePayloadHashMatches(payload:string,expected:string){
@@ -38,7 +46,7 @@ export function sourcePayloadHashMatches(payload:string,expected:string){
 export function isCapturingSourcePayloads(){return rawCapture.getStore()!==undefined;}
 export async function captureSourcePayloads<T>(task:()=>Promise<T>):Promise<{result?:T;error?:unknown;payloads:CapturedPayload[]}>{
   const payloads:CapturedPayload[]=[];
-  return rawCapture.run(payloads,async()=>{try{return {result:await task(),payloads};}catch(error){return {error,payloads};}});
+  return rawCapture.run(payloads,async()=>{try{const result=await task();if(Array.isArray(result))for(const row of result){if(row&&typeof row==='object'&&'amendment' in row&&'source' in row){const own=(row as AmendmentRow).diagnosticProvenance;const evidence=own?.evidence?.length?own.evidence:[];(row as AmendmentRow).diagnosticProvenance={...(currentOperation()?{operationId:currentOperation()!.operationId}:{}),...own,evidence};}}return {result,payloads};}catch(error){return {error,payloads};}});
 }
 export const normalize = (s: unknown) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Search names differ across official catalogs; identity is still enforced by budget code.
@@ -87,7 +95,7 @@ export async function json(url: string, init: RequestInit = {}): Promise<any> {
         payload=JSON.parse(body);
       }else payload=await response.json();
       const captures=rawCapture.getStore();
-      if(captures){const raw=JSON.stringify(payload);captures.push({url,payload:raw,payloadHash:createHash('sha256').update(raw).digest('hex')});}
+      if(captures){const captured=capturePublicSourcePayload(url,JSON.stringify(payload),response);registerSourceEvidence(payload,{payloadHash:captured.payloadHash,...(captured.apiCallId?{apiCallId:captured.apiCallId}:{}),association:'record'});}
       return payload;
     } catch(e) { if(e instanceof SyntaxError)throw new Error('A fonte não retornou JSON válido.');throw e; }
   }

@@ -1,5 +1,5 @@
 import {publicRow} from './amendment-public-policy';
-import {AmendmentRow,MonitorConfig,json,money,normalize} from './amendments-core';
+import {AmendmentRow,sourceRecordEvidence,MonitorConfig,json,money,normalize} from './amendments-core';
 
 type Item=Record<string,any>;
 export const PUBLIC_TRANSFER_VERSION='public-transfers-workplan-v2';
@@ -21,7 +21,7 @@ export function publicBeneficiaryRows(records:Item[],c:MonitorConfig):AmendmentR
     const digits=String(r.nr_emenda||'').replace(/\D/g,''),code=digits.length===8?`${c.year}${digits}`:digits;
     if(Number(r.aa_emenda)!==c.year||String(r.cd_parlamentar)!==c.authorCode||!new RegExp(`^${c.year}${c.authorCode}\\d{4}$`).test(code))throw new Error('Beneficiário fora do autor/exercício autorizado.');
     const document=String(r.nr_cnpj_beneficiario_emenda||'').replace(/\D/g,'');
-    return {id:`public-beneficiary-${r.id_beneficiario_emenda_parlamentar_programa}`,source:'parcerias',amendment:code,year:c.year,beneficiary:String(r.nm_beneficiario_emenda||''),beneficiaryDocument:/^\d{14}$/.test(document)?document:undefined,beneficiaryRole:'indication',status:'Beneficiário vinculado à emenda e ao programa',date:'',amount:money(r.vl_total_emenda),payment:false,beneficiaryAmount:money(r.vl_total_emenda),objectStage:'indication',rp:normalize(r.in_tipo_emenda_parlamentar).includes('individual')?'RP6':undefined,transferProgramId:String(r.id_programa||''),detail:`Vínculo público ${r.id_beneficiario_emenda_parlamentar_programa}; programa ${r.id_programa}. Valor destinado ao beneficiário, não pagamento. Município: ${r.nm_municipio_beneficiario_emenda||'não informado'}; UF: ${r.sg_uf_beneficiario_emenda||'não informada'}.`};
+    return {diagnosticProvenance:{evidence:sourceRecordEvidence(r)},id:`public-beneficiary-${r.id_beneficiario_emenda_parlamentar_programa}`,source:'parcerias',amendment:code,year:c.year,beneficiary:String(r.nm_beneficiario_emenda||''),beneficiaryDocument:/^\d{14}$/.test(document)?document:undefined,beneficiaryRole:'indication',status:'Beneficiário vinculado à emenda e ao programa',date:'',amount:money(r.vl_total_emenda),payment:false,beneficiaryAmount:money(r.vl_total_emenda),objectStage:'indication',rp:normalize(r.in_tipo_emenda_parlamentar).includes('individual')?'RP6':undefined,transferProgramId:String(r.id_programa||''),detail:`Vínculo público ${r.id_beneficiario_emenda_parlamentar_programa}; programa ${r.id_programa}. Valor destinado ao beneficiário, não pagamento. Município: ${r.nm_municipio_beneficiario_emenda||'não informado'}; UF: ${r.sg_uf_beneficiario_emenda||'não informada'}.`};
   }).map(row=>publicRow(row as AmendmentRow));
 }
 export async function publicBeneficiaries(c:MonitorConfig){

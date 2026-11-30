@@ -104,3 +104,7 @@ O [ADR 015](adr/ADR-015-emendas-fontes-publicas.md) mantém a arquitetura existe
 ## Execução local da branch FNS
 
 O frontend Vite e o mesmo backend Callable rodam em containers Compose iniciados por `npm run dev`, com UI do emulador e identidade temporária. Auth/Firestore/Storage continuam HML remotos; o frontend preserva validação DEV/loopback. O [ADR 016](adr/ADR-016-compose-functions-fns.md) registra esta composição. Procedimento em [Operação](operations.md#desenvolvimento-com-docker-compose).
+
+## Diagnóstico de valores em desenvolvimento
+
+O painel de Emendas combina memória financeira, snapshots e operações registradas por uma leitura administrativa da Callable, limitada ao Functions Emulator. Não há acesso direto do navegador a `operationRuns`. A projeção reutiliza `projectAmendmentFinancials` e a composição territorial reutiliza `summarizeMunicipalityIndicators`; referências históricas inexistentes permanecem ausentes. Contrato, proteção e limites: [ADR 019](adr/ADR-019-diagnostico-dev-emendas.md).

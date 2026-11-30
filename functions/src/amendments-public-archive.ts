@@ -12,7 +12,7 @@ export const discretionaryArchiveUrl="https://api-publica.transferegov.gestao.go
 function archiveUrl(url:string){const p=new URL(url);if(url===discretionaryArchiveUrl)return p;if(p.protocol!=='https:'||p.hostname!==allowedHost||p.port||p.username||p.password||!/^\/PortalDaTransparencia\/saida\/emendas-parlamentares(?:-documentos)?\/[A-Za-z0-9_.-]+\.zip$/.test(p.pathname)||p.search||p.hash)throw new Error('Arquivo fora da origem oficial permitida.');return p;}
 async function response(url:string,init:RequestInit={}){
   archiveUrl(url);
-  const r=await observedFetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(90000)});
+  const r=await observedFetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(90000)},{source:url===discretionaryArchiveUrl?'discricionarias':'transparencia'});
   if(!r.ok){const error=new Error(`Arquivo público do Portal respondeu HTTP ${r.status}; resultado anterior preservado.`);if(r.status===429)Object.assign(error,{retryAfterAt:sourceRetryAfter(r.headers.get('retry-after'))});throw error;}
   return r;
 }

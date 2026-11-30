@@ -29,4 +29,6 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 - [ADR 017 — Leitura individual de alertas](ADR-017-leitura-individual-de-alertas.md)
 - [ADR 018 — Preferências e entregas de alertas](ADR-018-preferencias-e-entregas-de-alertas.md)
 
+- [ADR 019 — Diagnóstico de valores de emendas em desenvolvimento](ADR-019-diagnostico-dev-emendas.md)
+
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.

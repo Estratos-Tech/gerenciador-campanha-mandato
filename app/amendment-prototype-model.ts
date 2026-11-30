@@ -594,7 +594,8 @@ export function proposalSummary(
   if (!parts.length && missing && !sufficient) parts.push("Indicações com cobertura de propostas incompleta");
   const instruments=count(records.filter(r=>r.objectStage==='instrument'));
   if(!parts.length&&instruments)parts.push(`${instruments} ${instruments===1?'instrumento':'instrumentos'}`);
-  return {proposalCount,planCount,directCount,transferCount,withoutProposalCount,unresolvedCount:sufficient?0:missing,missingCount:missing,fundTransferOnly,coverageComplete:Boolean(sufficient),limitedSources:requiredSources.filter(source=>!proposalSources.some(s=>s.source===source && (['parcerias','transferegov'].includes(source)?['ok','not_applicable']:['ok']).includes(s.status))).map(source=>({source,status:proposalSources.find(s=>s.source===source)?.status||'sem estado publicado'})),label:`${parts.length?parts.join(' e '):'Registros publicados'} · ver detalhes`};
+  const badgeKeys=[...(fundCount?['kind:fund-paid']:[]),...(transferCount?['kind:bank-order']:[]),...(programmingCount?['kind:fnas-programming']:[]),...(separateProposalCount?['kind:proposal']:[]),...(planCount?['kind:action-plan']:[]),...(count(impededPlans)?['kind:impeded-plan']:[]),...(directCount?['kind:direct']:[]),...(withoutProposalCount?['kind:without-proposal-confirmed']:[]),...(!sufficient&&missing?['kind:proposal-not-located']:[]),...(!parts.length&&instruments?['kind:instrument']:[])];
+  return {badgeKeys,proposalCount,planCount,directCount,transferCount,withoutProposalCount,unresolvedCount:sufficient?0:missing,missingCount:missing,fundTransferOnly,coverageComplete:Boolean(sufficient),limitedSources:requiredSources.filter(source=>!proposalSources.some(s=>s.source===source && (['parcerias','transferegov'].includes(source)?['ok','not_applicable']:['ok']).includes(s.status))).map(source=>({source,status:proposalSources.find(s=>s.source===source)?.status||'sem estado publicado'})),label:`${parts.length?parts.join(' e '):'Registros publicados'} · ver detalhes`};
 }
 
 function statusBadges(records: readonly ReportObservation[], now: Date) {
@@ -630,28 +631,28 @@ function statusBadges(records: readonly ReportObservation[], now: Date) {
       ...(complementation
         ? [
             {
-              tone: "attention" as const,
+              id:"op:complementation",tone: "attention" as const,
               label: `${complementation} em complementação`,
             },
           ]
         : []),
-      ...(count("attention") ? [{tone: "attention" as const, label: `${count("attention")} ${count("attention") === 1 ? "atrasada" : "atrasadas"}`}] : []),
+      ...(count("attention") ? [{id:"op:overdue",tone: "attention" as const, label: `${count("attention")} ${count("attention") === 1 ? "atrasada" : "atrasadas"}`}] : []),
       ...(critical > complementation
         ? [
             {
-              tone: "critical" as const,
+              id:"op:critical",tone: "critical" as const,
               label: `⚠ ${critical - complementation} ${critical - complementation === 1 ? "situação crítica" : "situações críticas"}`,
             },
           ]
         : []),
       ...(financial
-        ? [{ tone: "financial" as const, label: `⏳ ${financial} aguardando pagamento` }]
+        ? [{id:"op:awaiting-payment", tone: "financial" as const, label: `⏳ ${financial} aguardando pagamento` }]
         : []),
-      ...(formalization ? [{tone: "ministry" as const, label: `${formalization} aguardando formalização`}] : []),
+      ...(formalization ? [{id:"op:formalization",tone: "ministry" as const, label: `${formalization} aguardando formalização`}] : []),
       ...(ministry
         ? [
             {
-              tone: "ministry" as const,
+              id:"op:analysis",tone: "ministry" as const,
               label: `${ministry} em análise`,
             },
           ]
@@ -1069,6 +1070,11 @@ function operationalSummary(
 }
 
 /** Data adapter only; presentation follows the supplied amendment report. */
+/** Published LOA 2026 relationship already used by the amendment heading. No prefix inference. */
+export function officialMinistryForBudgetUnit(year:number,unit:string){
+ return year===2026&&unit==='36901'?{code:'36000',name:'Ministério da Saúde'}:null;
+}
+
 export function prototypeAmendment(
   row: Unified,
   programs: readonly TransferProgram[] = [],
@@ -1126,9 +1132,7 @@ export function prototypeAmendment(
   const publishedMinistries = [...new Set(identities.map(identity => identity.ministry?.trim()).filter((name): name is string => Boolean(name)))];
   const officialUnits = [...new Set(classification.map(record => record.budgetUnit?.trim()).filter((code): code is string => Boolean(code)))];
   // LOA 2026: a UO 36901 (Fundo Nacional de Saúde) integra o órgão 36000.
-  const budgetMinistry = year === 2026 && officialUnits.length === 1 && officialUnits[0] === "36901"
-    ? "36000 Ministério da Saúde"
-    : "";
+  const budgetMinistry = officialUnits.length===1?(()=>{const ministry=officialMinistryForBudgetUnit(year,officialUnits[0]);return ministry?`${ministry.code} ${ministry.name}`:"";})():"";
   const financial = row.financial;
   const fields = [
     { key: "budget", label: "Dotação atual" },
@@ -1341,6 +1345,7 @@ export function prototypeAmendment(
     summaryFacts: narrative.facts,
     kicker: (publishedMinistries.length === 1 ? publishedMinistries[0] : "") || budgetMinistry || (units[0] ? `Órgão / unidade ${units[0]}` : "") || `Emendas ${row.essential?.rp || "· RP não informado"}`,
     title: actionNames.join(" / ") || "Nome da ação não publicado",
+    coverageCode:fullyConfirmed?'confirmed':metrics.some(metric=>metric.coverage==='conflict')?'conflict':'partial',
     coverage: fullyConfirmed
       ? "Cobertura confirmada"
       : metrics.some((metric) => metric.coverage === "conflict")
@@ -1363,4 +1368,12 @@ export function withDetailedProposals(row: Unified, details: AmendmentDetails | 
   ] as Row[];
   const financial = row.financial;
   return { ...row, rows, financial };
+}
+
+/** Proposals remain proposals when visually grouped under an FNAS programming. */
+export function allAmendmentProposalSections(view:ReturnType<typeof prototypeAmendment>){
+  return [...new Map([
+    ...view.proposalRegister,
+    ...[...view.fundSections.values()].flatMap(groups=>groups.flatMap(group=>group.proposals)),
+  ].map(proposal=>[proposal.key,proposal])).values()];
 }

@@ -24,10 +24,10 @@ test('nova mudança cria um alerta e versão; reentrega não duplica e falha man
  app.control.publicRows=[{...app.control.publicRows[0],paid:20}];await app.module.syncAmendments(app.tenant);
  const notices=()=>[...store.records.keys()].filter(k=>k.startsWith(app.root+'/notifications/'));assert.equal(notices().length,1);
  const previous=structuredClone(store.records.get(source).rows);await app.module.syncAmendments(app.tenant);assert.equal(notices().length,1);
- assert.deepEqual(store.records.get(source).rows,previous);
+ assert.deepEqual(JSON.parse(JSON.stringify(store.records.get(source).rows)),JSON.parse(JSON.stringify(previous)));
  const publicRow=[...store.records.values()].find(v=>v.row?.amendment===app.code);assert.equal(publicRow.row.paid,20);
  const successAt=store.records.get(source).successAt.toMillis();store.records.get(source).checkedAt=Timestamp.fromMillis(1);app.control.publicFailure=true;
- await app.module.syncAmendments(app.tenant);assert.equal(store.records.get(source).status,'error');assert.deepEqual(store.records.get(source).rows,previous);assert.equal(store.records.get(source).successAt.toMillis(),successAt);assert.equal(notices().length,1);
+ await app.module.syncAmendments(app.tenant);assert.equal(store.records.get(source).status,'error');assert.deepEqual(JSON.parse(JSON.stringify(store.records.get(source).rows)),JSON.parse(JSON.stringify(previous)));assert.equal(store.records.get(source).successAt.toMillis(),successAt);assert.equal(notices().length,1);
 });
 test('Callable de outro tenant não inicia coleta pública nem grava monitor',async()=>{
  const {store,app}=publicInstance(),before=store.writes.length;

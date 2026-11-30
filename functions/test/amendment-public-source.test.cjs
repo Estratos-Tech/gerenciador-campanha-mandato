@@ -95,7 +95,7 @@ test('arquivo ZIP/CSV valida versão, CRC, colunas, escopo e codificação antes
 });
 test('mesma versão publicada reutiliza o snapshot autorizado sem baixar novamente o CSV',async()=>{
  let calls=0;global.fetch=async(url,init)=>{calls++;assert.equal(init.method,'HEAD');return new Response(null,{headers:{etag:'"same"'}});};
- const previous={connectorVersion:'portal-public-csv-v2-action-unit-names',sourceVersions:{documents:'"same"',summary:'"same"'},rows:normalizePublicSummary([summary()],c,null)};
+ const previous={connectorVersion:require('../lib/amendments-public-portal').PUBLIC_PORTAL_VERSION,sourceVersions:{documents:'"same"',summary:'"same"'},rows:normalizePublicSummary([summary()],c,null)};
  const result=await collectPublicPortal(c,previous);assert.equal(result.unchanged,true);assert.equal(calls,2);assert.deepEqual(result.rows,previous.rows);
  global.fetch=async()=>{throw Error('Unexpected network');};
 });

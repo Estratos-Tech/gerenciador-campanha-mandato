@@ -169,19 +169,19 @@ try {
   assert.match(await page.locator(".amendments-map-panel").innerText(), /30\/30 com localização/);
   assert.match(await page.locator(".map-ranking").innerText(), /RO[\s\S]*30 emendas/);
   await page.getByRole("button", { name: /RO: 30 emendas/ }).click();
-  await page.locator(".municipality-indicator-totals").waitFor();
   assert.match(
     await page.locator(".map-ranking").innerText(),
     /Cidade Á[\s\S]*10 emendas[\s\S]*Valor municipal não atribuído/i,
   );
   await page.getByRole('button',{name:/Cidade Á.*10 emendas/}).click();
+  await page.locator(".municipality-indicator-totals").waitFor();
   assert.match(
     await page.locator(".municipality-indicator-totals").innerText(),
-    /Dotação[\s\S]*R\$\s*1\.000,00[\s\S]*Indicações[\s\S]*R\$\s*800,00[\s\S]*Propostas[\s\S]*R\$\s*702,00[\s\S]*Empenhado[\s\S]*R\$\s*200,00[\s\S]*Pago[\s\S]*R\$\s*100,00[\s\S]*Sem empenho[\s\S]*R\$\s*800,00[\s\S]*Indicado acima da dotação[\s\S]*R\$\s*0,00[\s\S]*Indicado ainda não empenhado[\s\S]*R\$\s*600,00/i,
+    /Empenhado[\s\S]*Não informado[\s\S]*Pago[\s\S]*Não informado[\s\S]*Sem empenho[\s\S]*Não informado/i,
   );
   const municipalIndicators = page.locator(".municipality-indicator");
-  assert.equal(await municipalIndicators.count(), 8);
-  for (let index = 0; index < 8; index++) {
+  assert.equal(await municipalIndicators.count(), 4);
+  for (let index = 0; index < 4; index++) {
     const indicator = municipalIndicators.nth(index);
     await indicator.locator("summary").click();
     assert.match(await indicator.innerText(), /Para que serve:[\s\S]*Cálculo:/);
@@ -191,7 +191,7 @@ try {
     .locator(".amendments-map-panel")
     .screenshot({ path: path.join(out, "map-desktop.png") });
   const indicatedGap = municipalIndicators.filter({
-    hasText: "Indicado ainda não empenhado",
+    hasText: "Sem empenho",
   });
   await indicatedGap.locator("summary").click();
   await indicatedGap.screenshot({
@@ -204,16 +204,35 @@ try {
   await municipalitySearch.fill("cidade b");
   assert.equal(await page.locator(".map-ranking ol button").count(), 1);
   await page.getByRole("button", { name: /Cidade B.*10/ }).click();
+  assert.equal(await page.locator("[data-amendment-card]").count(),30);
+  await page.getByRole("checkbox", {name:"Selecionar município Cidade B RO",exact:true}).check();
   assert.match(await page.locator(".map-scope").innerText(), /Cidade B · RO[\s\S]*Ver Brasil/);
   assert.match(
     await page.locator(".municipality-budget").innerText(),
-    /Cidade B[\s\S]*202699990011/,
+    /Cidade B[\s\S]*Detalhes do município em foco/,
   );
-  await page.getByRole("button", { name: "Ver Brasil" }).click();
+  assert.equal(await page.locator(".municipality-amendments").count(), 0);
+  assert.equal(await page.locator(".municipality-budget [data-amendment-card]").count(), 0);
+  assert.equal(await page.locator(".municipality-indicator-totals .municipality-indicator").count(), 4);
+  assert.equal(await page.locator("[data-amendment-card]").count(), 10);
+  assert.doesNotMatch(await page.locator(".municipality-budget").innerText(), /Indicações totais das emendas/);
+  assert.match(await municipalIndicators.first().innerText(), /Dotação[\s\S]*Valor indicado/);
+  await page.getByRole("button", { name:"Voltar",exact:true }).click();
+  assert.equal(await municipalitySearch.inputValue(), "");
+  assert.equal(await page.locator(".municipality-budget:not(.state-budget)").count(), 0);
+  assert.equal(await page.locator("[data-amendment-card]").count(), 10);
+  await page.getByRole("button", { name:"Voltar",exact:true }).click();
+  assert.equal(await page.getByRole("button", {name:"Voltar",exact:true}).isDisabled(),true);
+  assert.equal(await page.locator("[data-amendment-card]").count(),10);
+  await page.getByRole("button",{name:"Limpar marcações",exact:true}).click();
+  assert.equal(await page.locator("[data-amendment-card]").count(),30);
+
   await municipalitySearch.fill("");
   await page.getByRole("button", { name: /RO: 30 emendas/ }).press("Enter");
-  await page.getByRole("button", { name: "Ver principal" }).click();
+  await page.getByRole("button", { name: "Voltar", exact:true }).click();
   const kpis = await page.locator(".kpis").innerText();
+  assert.equal(await page.locator(".kpis .kpi").count(),4);
+  assert.doesNotMatch(kpis,/Indicações publicadas/);
   const firstCard = () => page.locator("[data-amendment-card]").first();
   const openFirstBeneficiary = async () => {
     if (!(await firstCard().locator(".amendment-details").evaluate(element => element.open))) await firstCard().locator(".amendment-details > summary .details-call").click();

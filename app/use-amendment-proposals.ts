@@ -8,6 +8,7 @@ export type AmendmentProposalCache = { scope: readonly unknown[] };
 function validateDetails(data: AmendmentDetails, amendment: string, year: number) {
   if (
     (data.financial && data.financial.amendment !== amendment) ||
+    (data.row && data.row.amendment !== amendment) ||
     data.rows.some(
       (record) =>
         record.amendment !== amendment || (record.year !== undefined && record.year !== year),
@@ -77,4 +78,11 @@ export function useAmendmentProposals(
     };
   }, [tenantId, year, amendment, expanded, detailScope, retry]);
   return { details, loading, error, retry: () => setRetry((value) => value + 1) };
+}
+
+/** Reuses only resolved, scoped details already opened by the user. Never requests new evidence. */
+export function cachedAmendmentProposals(row:Unified,cache:AmendmentProposalCache){
+ const details=peekAmendmentsCache<AmendmentDetails>('proposal-detail',[...cache.scope,row.essential.year,row.amendment]);
+ if(!details?.rows?.length)return null;
+ try{return validateDetails(details,row.amendment,row.essential.year);}catch{return null;}
 }

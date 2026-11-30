@@ -1,3 +1,6 @@
+import type {StateFinancialSummary} from './amendment-state-financials';
+import type {MunicipalFinancialSummary} from './amendment-municipality-financials';
+import type {MunicipalIndicationSummary} from './amendment-municipality-indications';
 import {classifySectorMonitorFailure} from './amendments-sector';
 import {publicImpediments} from './amendments-public-impediments';
 import {hasSiopAccess} from './amendment-public-policy';
@@ -19,7 +22,7 @@ import {sectorForAmendment} from './amendments-sector';
 import type {FnasMaterializedSnapshot} from './amendments-fnas';
 export type Evidence = AmendmentRow & { paid?:number|null; remainsPaid?:number|null; committed?:number|null; settled?:number|null };
 export type EssentialFields={rp:string|null;year:number;amendment:string;budgetUnits:string[];beneficiaries:string[];commitments:string[];liquidations:string[];payments:string[];totalPaid:number|null;clientAttributedPaid:number|null;clientAttributionStatus:string};
-export type Unified = Partial<PaymentDates> & {id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;financial:AmendmentFinancialProjection;essential:EssentialFields;conflicts:ReconciliationConflict[]};
+export type Unified = Partial<PaymentDates> & {stateFinancials?:StateFinancialSummary[];municipalFinancials?:MunicipalFinancialSummary[];municipalIndications?:MunicipalIndicationSummary[];id:string;amendment:string;rows:Evidence[];paymentStatus:string;reallocations?:Reallocation[];budgetSituation?:BudgetSituation;paid:number|null;committed:number|null;settled:number|null;financial:AmendmentFinancialProjection;essential:EssentialFields;conflicts:ReconciliationConflict[]};
 export function mergeAmendments(rows:Evidence[],year:number,clientAuthorCode='',sourceCoverage:readonly FinancialSourceCoverage[]=[]):Unified[]{
  const map=new Map<string,Evidence[]>();
  for(const row of rows){

@@ -8,26 +8,20 @@ import {
   amendmentTerritoryRanking,insightMetricKeys,proposalSituationLabels,
 } from './amendments-dashboard-model';
 
-const metricLabels={budget:'Dotação',indications:'Indicações',proposals:'Propostas',committed:'Empenhado',paid:'Pago'};
+const metricLabels={budget:'Dotação',indications:'Indicações',proposals:'Propostas',committed:'Empenhado',paid:'Pago',municipalIndications:'Dotação municipal'};
 const comparisonKeys=['budget','committed','paid'] as const;
-type ComparisonKey=typeof comparisonKeys[number];
+const territoryKeys=['municipalIndications','committed','paid'] as const;
+type TerritoryKey=typeof territoryKeys[number];
 const situationOrder=['complementation','overdue','analysis','formalization','approved','awaitingPayment','paid','other'] as const;
 const coverageLabels:Record<string,string>={confirmed:'Confirmado',partial:'Parcial',conflict:'Conflito',unavailable:'Indisponível',not_available:'Indisponível',not_applicable:'Não se aplica'};
 
 export function AmendmentsInsightCharts({rows,sources,loading,onSelectAmendment}:{rows:readonly Unified[];sources:readonly Coverage[];loading:boolean;onSelectAmendment:(amendment:string)=>void}){
-  const [territoryMetric,setTerritoryMetric]=useState<ComparisonKey>('budget');
   const situations=useMemo(()=>amendmentProposalSituations(rows,sources),[rows,sources]);
   const matrix=useMemo(()=>amendmentCoverageMatrix(rows),[rows]);
   const execution=useMemo(()=>amendmentExecutionComparison(rows),[rows]);
-  const territory=useMemo(()=>amendmentTerritoryRanking(rows),[rows]);
   const situationMax=Math.max(1,...Object.values(situations.counts));
   const executionMax=Math.max(1,...execution.flatMap(item=>comparisonKeys.map(key=>item[key]||0)));
   const contexts=useMemo(()=>new Map(matrix.map(item=>[item.amendment,item])),[matrix]);
-  const rankedTerritories=territory.items.filter(item=>{
-    const metric=item.metrics[territoryMetric];
-    return metric.confirmed>0&&metric.amount!==null;
-  }).sort((a,b)=>b.metrics[territoryMetric].amount!-a.metrics[territoryMetric].amount!||a.name.localeCompare(b.name,'pt-BR'));
-  const territoryMax=Math.max(1,...rankedTerritories.map(item=>item.metrics[territoryMetric].amount||0));
   const pending=loading&&!rows.length;
   const empty=pending?<div className="insight-loading" role="status"><span className="sr-only">Carregando gráfico…</span><span className="loading-skeleton line"/><span className="loading-skeleton line"/><span className="loading-skeleton line"/></div>:<p className="chart-empty">Informação indisponível neste retrato.</p>;
   return <section className="insight-grid insight-grid-more" aria-label="Análises complementares das emendas">
@@ -46,11 +40,28 @@ export function AmendmentsInsightCharts({rows,sources,loading,onSelectAmendment}
       {execution.length?<><div className="comparison-legend" aria-label="Legenda do gráfico">{comparisonKeys.map(key=><span className={`comparison-${key}`} key={key}><i aria-hidden="true"/>{metricLabels[key]}</span>)}<small>Escala até {reportMoney(executionMax)}</small></div><div className="comparison-plot" role="group" aria-label="Comparação financeira das emendas">{execution.map(item=><div className="comparison-row" key={item.amendment}><AmendmentNumberLink context={contexts.get(item.amendment)!} onClick={()=>onSelectAmendment(item.amendment)}/><div className="comparison-series">{comparisonKeys.map(key=><div className={`comparison-line comparison-${key}`} key={key} title={`${metricLabels[key]}: ${item[key]===null?'Não informado':reportMoney(item[key])}`}><span className="comparison-key">{metricLabels[key]}</span><span className="comparison-track" aria-hidden="true"><i style={{width:`${item[key]===null?0:item[key]!/executionMax*100}%`}}/></span><strong>{item[key]===null?'—':reportMoney(item[key])}</strong></div>)}</div></div>)}</div></>:empty}
       {!pending&&<p className="chart-method">As três barras de cada emenda compartilham a mesma escala. Elas representam etapas independentes e não devem ser somadas. “—” indica informação indisponível.</p>}
     </article>
-    <article className="card panel" aria-labelledby="territory-ranking-title">
-      <header className="panel-head"><div><p className="eyebrow">Leitura territorial</p><h2 id="territory-ranking-title">Ranking de municípios</h2><p>Valores confirmados disponíveis das emendas vinculadas</p></div></header>
-      <div className="territory-metric-tabs" role="group" aria-label="Indicador do ranking municipal">{comparisonKeys.map(key=><button type="button" key={key} aria-pressed={territoryMetric===key} onClick={()=>setTerritoryMetric(key)}>{metricLabels[key]}</button>)}</div>
-      {rankedTerritories.length?<ol className="insight-territory-list">{rankedTerritories.slice(0,8).map((item,index)=>{const metric=item.metrics[territoryMetric];return <li key={`${item.uf}:${item.name}`}><div><strong><small>{String(index+1).padStart(2,'0')}</small> {item.name} · {item.uf}</strong><span>{reportMoney(metric.amount)}</span></div><div className="insight-track" aria-hidden="true"><i style={{width:`${metric.amount!/territoryMax*100}%`}}/></div><small>{item.amendments.length} {item.amendments.length===1?'emenda vinculada':'emendas vinculadas'} · {metric.confirmed}/{metric.total} confirmadas{metric.confirmed<metric.total?' · cobertura parcial':''}</small></li>})}</ol>:pending?empty:<p className="chart-empty">Nenhum valor confirmado de {metricLabels[territoryMetric].toLowerCase()} para municípios neste retrato.</p>}
-      {!pending&&<p className="chart-method">{rankedTerritories.length}/{territory.places} municípios com ao menos uma emenda confirmada. A ordenação usa somente valores confirmados disponíveis; com cobertura parcial, não representa o total final do município. Cada emenda entra uma vez por município vinculado, sem rateio ou atribuição da execução ao município. {rankedTerritories.length<territory.places&&<a href={amendmentsQueryLimitsHref}>Ver limites da consulta</a>}</p>}
-    </article>
+
   </section>;
+}
+
+
+/** Preserves the ranking projection and authorized snapshot; only its presentation location changes. */
+export function AmendmentsMunicipalityRanking({rows,loading}:{rows:readonly Unified[];loading:boolean}){
+  const [territoryMetric,setTerritoryMetric]=useState<TerritoryKey>('municipalIndications');
+  const territory=useMemo(()=>amendmentTerritoryRanking(rows),[rows]);
+  const rankedTerritories=territory.items.filter(item=>{
+    const metric=item.metrics[territoryMetric];
+    return metric.amount!==null;
+  }).sort((a,b)=>b.metrics[territoryMetric].amount!-a.metrics[territoryMetric].amount!||a.name.localeCompare(b.name,'pt-BR'));
+  const territoryMax=Math.max(1,...rankedTerritories.map(item=>item.metrics[territoryMetric].amount||0));
+  const pending=loading&&!rows.length;
+  const empty=<div className="insight-loading" role="status"><span className="sr-only">Carregando ranking…</span><span className="loading-skeleton line"/><span className="loading-skeleton line"/></div>;
+  return (
+    <details className="card panel municipality-ranking-panel map-disclosure" aria-labelledby="territory-ranking-title">
+      <summary><span><small>Leitura territorial</small><strong id="territory-ranking-title">Ranking de municípios</strong></span><small>Parcelas municipais conhecidas</small></summary><div className="municipality-ranking-content">
+      <div className="territory-metric-tabs" role="group" aria-label="Indicador do ranking municipal">{territoryKeys.map(key=><button type="button" key={key} aria-pressed={territoryMetric===key} onClick={()=>setTerritoryMetric(key)}>{metricLabels[key]}</button>)}</div>
+      {rankedTerritories.length?<ol className="insight-territory-list">{rankedTerritories.slice(0,8).map((item,index)=>{const metric=item.metrics[territoryMetric];return <li key={`${item.uf}:${item.name}`}><div><strong><small>{String(index+1).padStart(2,'0')}</small> {item.name} · {item.uf}</strong><span>{reportMoney(metric.amount)}</span></div><div className="insight-track" aria-hidden="true"><i style={{width:`${Math.max(0,metric.amount!/territoryMax*100)}%`}}/></div><small>{item.amendments.length} {item.amendments.length===1?'emenda vinculada':'emendas vinculadas'} · {metric.confirmed}/{metric.total} confirmadas{('coverage' in metric?metric.coverage!=='confirmed':metric.confirmed<metric.total)?' · cobertura parcial':''}</small></li>})}</ol>:pending?empty:<p className="chart-empty">Nenhum valor conhecido de {metricLabels[territoryMetric].toLowerCase()} para municípios neste retrato.</p>}
+      {!pending&&<p className="chart-method">{territoryMetric==='municipalIndications'?'Indicado ao município soma somente parcelas de indicação com vínculo territorial seguro; valores conhecidos podem ter cobertura parcial. Propostas, programações e repasses não são adicionados como indicação.':'Empenhado e pago usam somente parcelas municipais comprovadas pelo backend. Valores conhecidos podem ser parciais; fontes alternativas não são somadas. Pago ou repasse publicado não confirma crédito em conta.'}</p>}
+    </div></details>
+  );
 }

@@ -72,6 +72,7 @@ const { sourcePublication } = await server.ssrLoadModule(
 );
 const { readAmendmentsSnapshot, summarizeAmendments } =
   await server.ssrLoadModule("/app/amendments-snapshot.ts");
+const { AmendmentsMap } = await server.ssrLoadModule("/app/amendments-map.tsx");
 const { AmendmentsDashboard } = await server.ssrLoadModule(
   "/app/amendments-dashboard.tsx",
 );
@@ -216,7 +217,7 @@ test("novos gráficos preservam cobertura, deduplicação e vínculo territorial
   assert.equal(territory.items[0].name,'Porto Velho');
   assert.equal(territory.items[0].amendments.length,1);
   assert.equal(territory.items[0].beneficiaries,1);
-  assert.deepEqual([territory.items[0].metrics.budget.amount,territory.items[0].metrics.budget.confirmed,territory.items[0].metrics.paid.amount],[1000,1,0]);
+  assert.deepEqual([territory.items[0].metrics.budget.amount,territory.items[0].metrics.budget.confirmed,territory.items[0].metrics.paid.amount],[1000,1,null]);
   const situations=amendmentProposalSituations(data);
   assert.equal(situations.proposals,1);
   assert.equal(situations.counts.analysis,1);
@@ -1122,7 +1123,8 @@ test("dashboard reserva dados ausentes sem exibir funcionalidades fora do escopo
   assert.doesNotMatch(html, /Radar de atenção|Maiores saldos sem empenho/);
   assert.match(html, /Etapa financeira por emenda/);
   assert.match(html, /Indicações que pedem atenção/);
-  assert.match(html, /Distribuição das emendas no mapa/);
+  assert.doesNotMatch(html, /Distribuição das emendas no mapa|Mapa territorial/);
+  assert.match(html,/Detalhamento territorial/);
   assert.match(html, /id="amendments-alerts"[\s\S]*role="tablist" aria-label="Tipo de alerta"/);
   assert.match(html,/data-alert-source="amendments"/);
   assert.match(html,/data-alert-source="programs"/);
@@ -1131,14 +1133,14 @@ test("dashboard reserva dados ausentes sem exibir funcionalidades fora do escopo
   assert.match(html, /id="amendments-query-limits"/);
   assert.match(html, /Limites da consulta/);
   assert.doesNotMatch(html, /Regras permanentes desta leitura/);
-  assert.match(html, /data-loading-skeleton="map"/);
+  assert.match(html,/Carregando detalhamento territorial/);
   assert.doesNotMatch(
     html,
     /Pesquisa de beneficiários|Alertas de emendas|Ficha completa/,
   );
 });
 
-test("alertas de cobertura levam aos limites consolidados no final da página", () => {
+test("dashboard aguarda revalidação do parlamentar antes de exibir cache legado", () => {
   const tenantId = "limits";
   const financial = {
     metrics: {
@@ -1160,7 +1162,7 @@ test("alertas de cobertura levam aos limites consolidados no final da página", 
   writeAmendmentsCache("snapshot", ["preview", tenantId, 2026], {
     rows: [
       {
-        ...row,
+        ...row,stateFinancials:[],municipalFinancials:[],municipalIndications:[],
         financial,
         rows: [
           {
@@ -1197,6 +1199,7 @@ test("alertas de cobertura levam aos limites consolidados no final da página", 
     ],
     result: {
       rows: [],
+      stateFinancialVersion:1,municipalFinancialVersion:1,
       cacheStatus: "partial",
       partial: true,
       stale: false,
@@ -1215,20 +1218,10 @@ test("alertas de cobertura levam aos limites consolidados no final da página", 
       defaultName: "Parlamentar",
     }),
   );
-  assert.match(
-    html,
-    /href="#amendments-query-limits"[^>]*>Cobertura parcial ou desatualizada/,
-  );
-  assert.match(html, /href="#amendments-query-limits"[^>]*>Parcial/);
-  assert.doesNotMatch(html, /Cobertura incompleta: propostas/);
-  assert.match(html, /1 indicação com proposta ainda não localizada/);
-  assert.match(html, /Uma proposta permaneceu pendente de consulta/);
-  assert.match(html, /A fonte cobre somente propostas FAF do exercício/);
-  assert.match(html, /class="query-limit-details"/);
-  assert.match(html, /<b>Indicado acima da dotação:<\/b>/);
-  assert.match(html, /Comparações das indicações/);
-  assert.match(html, /Valores sem confirmação não entram no gráfico nem são tratados como zero/);
-  assert.ok(html.lastIndexOf("Limites da consulta") > html.lastIndexOf("Radar de atenção"));
+  assert.match(html,/Carregando retrato/);
+  assert.doesNotMatch(html,/Uma proposta permaneceu pendente de consulta/);
+  assert.doesNotMatch(html,/A fonte cobre somente propostas FAF do exercício/);
+  assert.match(html,/Limites da consulta/);
 });
 
 test("proposta não localizada segue a cobertura da integração aplicável e aparece nos limites", () => {
@@ -1929,6 +1922,7 @@ test("um fundo com duas OBs tem uma linha e a parceria da programação permanec
   assert.equal(groups[0].total,300);
   assert.equal(groups[0].proposals.length,1);
   assert.equal(view.proposalRegister.length,0);
+  assert.equal(amendmentProposalSituations([{...row,rows:[...transfers,partnership]}]).proposals,1);
   assert.match(view.proposal.label,/1 fundo pago e 2 ordens bancárias/);
   assert.match(view.summary,/1 fundo tem repasses publicados em 2 ordens bancárias FNAS; esses registros não comprovam crédito em conta/);
   assert.deepEqual(view.summaryFacts.find(fact=>fact.kind==='composition').evidence,[
@@ -1976,4 +1970,54 @@ test("indicação oficial de Discricionárias sem ID de proposta aparece na cham
   assert.match(html,/15\.862\.741\/0001-59/);
   assert.match(html,/Indicação sem ID de proposta no arquivo oficial/);
   assert.match(html,/200\.000,00/);
+});
+
+
+test("panorama tem quatro cards sem total agregado de indicações",()=>{
+  const html=renderToStaticMarkup(React.createElement(AmendmentsDashboard,{tenantId:"aggregate-display-test",defaultName:"Parlamentar fictício"}));
+  const kpis=html.slice(html.indexOf('<section class="kpis"'),html.indexOf('</section>',html.indexOf('<section class="kpis"')));
+  assert.equal((kpis.match(/class="card kpi flow-kpi"/g)||[]).length,4);
+  assert.equal((kpis.match(/class="flow-arrow"/g)||[]).length,3);
+  assert.doesNotMatch(kpis,/Indicações publicadas|Indicações totais/);assert.match(kpis,/Dotação/);
+});
+test("dotação municipal mantém parcela indicada e não mostra card agregado de indicações",()=>{
+  const located={...row,rows:[{id:"geo",source:"parcerias",amendment:row.amendment,year:2026,municipality:"Cidade A",uf:"RO",detail:""}],financial:{metrics:{budget:financialMetric(9999),indications:financialMetric(600)}},municipalIndications:[{uf:"RO",municipality:"Cidade A",amount:120.5,confirmedAmount:100,coverage:"partial",unlocatedIndications:1}]};
+  const html=renderToStaticMarkup(React.createElement(AmendmentsMap,{rows:[located],selection:{uf:"RO",municipality:"Cidade A"},onSelectionChange:()=>{},loading:false}));
+  assert.match(html,/<span>Dotação<\/span>/);assert.match(html,/Valor indicado/);assert.doesNotMatch(html,/Dotação do município| · município<\/span>/);assert.equal((html.match(/class="municipality-indicator"/g)||[]).length,4);assert.match(html,/class="municipality-indicator-totals"[\s\S]*<span>Dotação<\/span>[\s\S]*<span>Empenhado<\/span>[\s\S]*<span>Pago \/ repasse publicado<\/span>[\s\S]*<span>Sem empenho<\/span>/);assert.match(html,/R\$\s*120,50/);assert.match(html,/cobertura parcial/);
+  const cardSummaries=[...html.matchAll(/<details class="municipality-indicator"><summary>([\s\S]*?)<\/summary>/g)].map(match=>match[1]);
+  assert.equal(cardSummaries.length,4);for(const summary of cardSummaries)assert.doesNotMatch(summary,/cobertura|parcial|confirmad|indisponível/i);
+  assert.match(cardSummaries.join(' '),/Não informado/);assert.match(html,/<b>Cobertura:<\/b>/);
+  assert.doesNotMatch(html,/Indicações totais das emendas|9\.999,00|Ver principal/);assert.match(html,/title="Voltar para RO"/);
+  const country=renderToStaticMarkup(React.createElement(AmendmentsMap,{rows:[located],selection:{uf:"",municipality:""},onSelectionChange:()=>{},loading:false}));
+  assert.match(country,/<button[^>]*disabled=""[^>]*title="Você está no país"[^>]*>Voltar<\/button>/);
+});
+
+
+test("filtros ficam após banner e ranking territorial fica somente nas análises",async()=>{
+ const {AmendmentsInsightCharts}=await server.ssrLoadModule('/app/amendments-insight-charts.tsx');
+ const analyses=renderToStaticMarkup(React.createElement(AmendmentsInsightCharts,{rows:[],sources:[],loading:false,onSelectAmendment:()=>{}}));
+ assert.match(analyses,/Situação das propostas/);assert.match(analyses,/Cobertura por emenda/);assert.match(analyses,/Dotação, empenhado e pago/);
+ const dashboard=renderToStaticMarkup(React.createElement(AmendmentsDashboard,{tenantId:'filters-location-test',defaultName:'Parlamentar fictício'}));
+ assert.doesNotMatch(dashboard,/Distribuição das emendas no mapa|Mapa territorial|amendments-year-picker/);
+ assert.equal((dashboard.match(/id="territory-ranking-title"/g)||[]).length,1);
+ assert.ok(dashboard.indexOf('id="amendments-section-analyses-content"')<dashboard.indexOf('id="territory-ranking-title"'));
+ assert.ok(dashboard.indexOf('id="territory-ranking-title"')<dashboard.indexOf('id="amendments-section-consultation"'));
+ assert.doesNotMatch(dashboard,/<details[^>]*class="[^"]*municipality-ranking-panel[^>]* open/);
+ assert.equal((dashboard.match(/Filtragem avançada/g)||[]).length,1);
+ assert.ok(dashboard.indexOf('class="hero"')<dashboard.indexOf('Filtragem avançada'));
+ assert.ok(dashboard.indexOf('Filtragem avançada')<dashboard.indexOf('class="topbar"'));
+ assert.equal((dashboard.match(/role="combobox"/g)||[]).length,7);
+});
+
+test('detalhamento estadual não inventa contagem zero quando DTO ainda não chegou',()=>{
+ const located={...row,rows:[{id:'geo',source:'parcerias',amendment:row.amendment,year:2026,municipality:'Cidade A',uf:'RO',detail:''}]};
+ const html=renderToStaticMarkup(React.createElement(AmendmentsMap,{rows:[located],selection:{uf:'RO',municipality:''},onSelectionChange:()=>{},loading:false}));
+ assert.match(html,/Detalhamento estadual · RO/);assert.match(html,/Parcelas municipais identificadas no estado/);assert.match(html,/Não informado<!-- --> municípios identificados|Não informado municípios identificados/);assert.doesNotMatch(html,/0 municípios identificados|0 registros publicados somente/);
+});
+
+test('detalhamento usa seletor de foco qualificado por UF sem geometria ou filtros duplicados',()=>{
+ const located={...row,rows:[{id:'ro',source:'parcerias',amendment:row.amendment,year:2026,municipality:'Cidade',uf:'RO',detail:''},{id:'sc',source:'parcerias',amendment:row.amendment,year:2026,municipality:'Cidade',uf:'SC',detail:''}]};
+ const html=renderToStaticMarkup(React.createElement(AmendmentsMap,{rows:[located],selection:{uf:'RO',municipality:''},onSelectionChange:()=>{},loading:false}));
+ assert.match(html,/aria-label="Território em foco"/);assert.match(html,/Cidade · RO/);assert.match(html,/Cidade · SC/);assert.match(html,/Detalhamento estadual · RO/);
+ assert.doesNotMatch(html,/<svg|GeometryMap|Mapa territorial|Distribuição das emendas no mapa|type="checkbox"/);
 });
