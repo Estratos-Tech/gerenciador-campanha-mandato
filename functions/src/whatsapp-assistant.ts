@@ -417,7 +417,7 @@ export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,
  }
  return queued;
 }
-export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contactId:string,kind:'amendments'|'programs'|'official'|'news',clientName:string){
+export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contactId:string,kind:'amendments'|'programs'|'official'|'news',clientName:string,scenarioLabel?:string,detail?:string){
  const snapshot=await contacts.doc(contactId).get();
  const stored=snapshot.data() as Contact|undefined;
  if(!stored||stored.tenantId!==tenantId||stored.userId!==userId)throw Error('Selecione um WhatsApp vinculado ao seu login.');
@@ -435,8 +435,8 @@ export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contac
  if(!template)throw Error('Template WhatsApp desta origem não configurado.');
  const label={amendments:'Emenda',programs:'Programa',official:'Comunicação oficial',news:'Notícia'}[kind];
  const parameters=isMandate
-  ?[clientName,label,`Alerta de teste · ${label}`,`Painel de alertas · ${today}`,'Abra o painel para conferir o teste']
-  :[clientName,`${label} de teste`,'Painel de alertas','Envio de teste',today];
+  ?[clientName,label,`Alerta de teste · ${scenarioLabel||label}`,`Painel de alertas · ${today}`,'Abra o painel para conferir o teste']
+  :[clientName,`${label} de teste`,detail||'Painel de alertas',scenarioLabel||'Envio de teste',today];
  const response=await fetch(`https://graph.facebook.com/v23.0/${configNow.phoneNumberId}/messages`,{
   method:'POST',headers:{Authorization:`Bearer ${configNow.metaToken}`,'Content-Type':'application/json'},
   body:JSON.stringify({messaging_product:'whatsapp',to:contact.phone,type:'template',template:{name:template,language:{code:'pt_BR'},components:[{type:'body',parameters:parameters.map(value=>({type:'text',text:value}))}]}}),

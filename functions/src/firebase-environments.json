@@ -1,6 +1,7 @@
 {
   "homologacao": {
     "projectId": "campanha-ulissis-lima-hml",
+    "alertEmailFrom": "contato@mandatoprime.com.br",
     "projectNumber": "110983028593",
     "hostingSites": [
       "campanha-ulissis-lima-hml",
@@ -10,6 +11,7 @@
   },
   "producao": {
     "projectId": "campanha-ulissis-lima",
+    "alertEmailFrom": "contato@mandatoprime.com.br",
     "projectNumber": "682289196715",
     "hostingSites": [
       "campanha-ulissis-lima",

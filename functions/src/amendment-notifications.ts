@@ -9,9 +9,10 @@ const missingIndex=(error:unknown)=>{
   const code=(error as {code?:unknown})?.code;
   return code===9||code==='failed-precondition';
 };
-export async function markAllNotificationsRead(root:FirebaseFirestore.DocumentReference,uid:string,scopes:NotificationScope){
+export async function markAllNotificationsRead(root:FirebaseFirestore.DocumentReference,uid:string,scopes:NotificationScope,selectedKind?:'amendments'|'programs'){
   let updated=0;
   for(const kind of ['amendments','programs'] as const){
+    if(selectedKind&&kind!==selectedKind)continue;
     const collection=root.collection(collectionFor(kind));
     updated+=await markAllIndividualRead(root.firestore,root.id,uid,kind,collection,scopes[kind]);
   }

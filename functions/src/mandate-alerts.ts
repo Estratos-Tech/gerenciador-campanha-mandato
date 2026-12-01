@@ -5,6 +5,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { integrationCredentialParam, integrationSecretBindings, integrationSecretValue } from './integration-credentials';
+import {hostingerSender,sendHostingerEmail} from './hostinger-email';
 import { communicationQuery } from './mandate-communication';
 import { cachedWebNewsQuery } from './mandate-web-news-cache';
 import { alertHash, alertTitle, canManageMandateAlerts, historyAgainstDailyJob, historyBackfillRange, MANDATE_ALERT_SOURCES, monitorEventId, monitorIdentity, monitorPeriod, publicationRange, type MandateAlertSource } from './mandate-alert-model';
@@ -19,7 +20,7 @@ const monitorRoots = db.collection('mandateAlertTenants');
 const jobs = db.collection('mandateAlertJobs');
 const outbox = db.collection('mandateAlertOutbox');
 const emailJobs = db.collection('mandateAlertEmailJobs');
-const emailKey = integrationCredentialParam('MANDATE_ALERT_RESEND_API_KEY');
+const emailPassword = integrationCredentialParam('MANDATE_ALERT_SMTP_PASSWORD');
 const protectionKey = defineSecret('BB_BANK_CONFIG_KEY');
 const options = {
   region: 'southamerica-east1',
@@ -323,7 +324,6 @@ export const queueMandateAlertDeliveries = onSchedule({ ...options, secrets: int
   }
 });
 
-const emailFrom = () => String(process.env.MANDATE_ALERT_EMAIL_FROM || '').trim();
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
 async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
@@ -351,47 +351,37 @@ async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
     await ref.update({ status: 'cancelled', processedAt: Timestamp.now() }); return;
   }
   const to = String(profile.email || '');
-  const from = emailFrom();
-  let key = '';
-  try { key = await integrationSecretValue(emailKey); } catch { /* Missing configuration is visible in job status. */ }
-  if (!key || !from || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-    await ref.update({ status: 'blocked_configuration', error: 'Configure o remetente e a chave Resend; confira o e-mail do destinatário.' }); return;
+  const sender = hostingerSender();
+  let password = '';
+  try { password = await integrationSecretValue(emailPassword); } catch { /* Missing configuration is visible in job status. */ }
+  if (!password || !sender || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    await ref.update({ status: 'blocked_configuration', error: 'Configure a caixa remetente, a senha SMTP da Hostinger e o destinatário.' }); return;
   }
   const category = job.category === 'news' ? 'Notícia encontrada pelo nome' : 'Comunicação oficial';
   const title = String(alert.title || '').slice(0, 240);
   const source = sourceLabel[alert.source as MandateAlertSource] || 'Fonte oficial';
   const body = `<main style="font:16px/1.5 system-ui;color:#17304a;max-width:640px;margin:auto"><h1 style="color:#195f9e">${escapeHtml(category)}</h1><p><strong>${escapeHtml(title)}</strong></p><p>Fonte: ${escapeHtml(source)} · Publicação: ${escapeHtml(String(alert.publishedAt || '').slice(0, 10))}</p><p>${escapeHtml(String(alert.relation || ''))}</p><p>${escapeHtml(String(alert.evidence || ''))}</p><p><a href="${escapeHtml(String(alert.url || ''))}">Abrir na fonte</a></p></main>`;
   try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': ref.id },
-      body: JSON.stringify({ from, to: [to], subject: `${category} · ${title}`.slice(0, 240), html: body }),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) {
-      const attempts = Number(job.attempts || 0) + 1;
-      await ref.update({ status: attempts < 3 && (response.status === 429 || response.status >= 500) ? 'queued' : 'failed',
-        attempts, readyAt: Timestamp.fromMillis(Date.now() + attempts * 10 * 60_000),
-        error: `Resend HTTP ${response.status}`, processedAt: Timestamp.now() });
-      return;
-    }
-    const result = await response.json() as { id?: string };
-    await ref.update({ status: 'accepted', providerId: String(result.id || ''), processedAt: Timestamp.now(), error: '' });
-  } catch {
-    // A timeout can happen after acceptance. Never send a second unconfirmed request.
-    await ref.update({ status: 'delivery_unknown', error: 'Resposta do provedor indisponível; confira o envio antes de repetir.', processedAt: Timestamp.now() });
+    const messageId=await sendHostingerEmail({from:sender.from,to,subject:`${category} · ${title}`.slice(0,240),html:body,password});
+    await ref.update({ status: 'accepted', providerId:messageId, processedAt: Timestamp.now(), error: '' });
+  } catch(error) {
+    const code=(error as {code?:string})?.code;
+    // SMTP has no provider idempotency key. An ambiguous result must never be resent.
+    await ref.update({ status:code==='EAUTH'||code==='EENVELOPE'?'failed':'delivery_unknown',
+      error:code==='EAUTH'?'A Hostinger recusou a autenticação SMTP.':code==='EENVELOPE'?'A Hostinger recusou o destinatário.':'Resultado SMTP incerto; confira o envio antes de repetir.',processedAt:Timestamp.now() });
   }
 }
 
-export const sendMandateAlertEmails = onSchedule({ ...options, secrets: integrationSecretBindings([emailKey, protectionKey]), schedule: 'every 2 minutes', retryCount: 0 }, async () => {
+export const sendMandateAlertEmails = onSchedule({ ...options, secrets: integrationSecretBindings([emailPassword, protectionKey]), schedule: 'every 2 minutes', retryCount: 0 }, async () => {
   const uncertain = await emailJobs.where('status', '==', 'sending').where('leaseUntil', '<=', Timestamp.now()).orderBy('leaseUntil').limit(20).get();
   for (const doc of uncertain.docs)
     await doc.ref.update({ status: 'delivery_unknown', error: 'Processamento interrompido após iniciar o envio; confira no provedor.' });
   const pending = await emailJobs.where('status', '==', 'queued').where('readyAt', '<=', Timestamp.now()).orderBy('readyAt').limit(20).get();
   await Promise.all(pending.docs.map(doc => sendEmailJob(doc.ref)));
   // A configuration change may unblock previous deliveries without recreating alerts.
-  if (emailFrom()) {
-    let key = ''; try { key = await integrationSecretValue(emailKey); } catch { /* see status */ }
-    if (key) {
+  if (hostingerSender()) {
+    let password = ''; try { password = await integrationSecretValue(emailPassword); } catch { /* see status */ }
+    if (password) {
       const blocked = await emailJobs.where('status', '==', 'blocked_configuration').limit(20).get();
       for (const doc of blocked.docs) await doc.ref.update({ status: 'queued', readyAt: Timestamp.now(), error: '' });
     }

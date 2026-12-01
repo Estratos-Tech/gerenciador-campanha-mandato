@@ -113,7 +113,7 @@ Integração opcional do [Módulo Mandato](modules/mandate.md#notícias-na-web--
 
 ## Entrega de alertas de Comunicação
 
-A entrega por e-mail usa `POST https://api.resend.com/emails` com `Authorization: Bearer` e `Idempotency-Key` por evento/destinatário. A chave `MANDATE_ALERT_RESEND_API_KEY` segue a origem de credenciais do ambiente: Firestore protegido em HML e Secret Manager nos demais. `MANDATE_ALERT_EMAIL_FROM` deve conter um remetente de domínio verificado, configurado na infraestrutura da Function. Nenhum valor de credencial é enviado à SPA ou salvo em alertas. Respostas HTTP 429/5xx são tentadas novamente até três vezes com a mesma chave; timeout após iniciar envio vira `delivery_unknown` e exige conciliação antes de repetir. A entrega WhatsApp usa a integração Meta existente, com template separado e autorização por contato. A rotina de monitoramento não envia mensagem durante a primeira leitura de uma fonte.
+A entrega por e-mail usa SMTP autenticado do **Hostinger Email** em `smtp.hostinger.com:465` com TLS implícito. O remetente dos projetos HML e produção é `contato@mandatoprime.com.br`, registrado em `functions/src/firebase-environments.json`; `MANDATE_ALERT_EMAIL_FROM` pode substituí-lo no ambiente da Function. O endereço completo dessa caixa autentica o SMTP. `MANDATE_ALERT_SMTP_PASSWORD` é a senha da **caixa de e-mail**, não a senha da conta hPanel, seguindo a origem protegida do ambiente: Firestore cifrado em HML e Secret Manager nos demais. O administrador deve criar a caixa em Hostinger → Emails, conferir os dados em **Connect Apps & Devices**, configurar a senha na origem protegida e ativar a preferência de e-mail para os destinatários administradores. Se o plano usa Titan, os servidores são diferentes e esta configuração não se aplica. A SPA recebe apenas o endereço remetente, nunca a senha. A conexão tem limites de tempo de 20 segundos. Aceite do servidor SMTP não comprova leitura nem entrega na caixa final; falhas de autenticação ou destinatário são marcadas como falha, e resultados incertos ficam em `delivery_unknown` sem repetição automática, pois SMTP não oferece a chave de idempotência do provedor anterior. Jobs já criados conservam seus IDs e estados. A entrega WhatsApp usa a integração Meta existente, com template separado e autorização por contato. A rotina de monitoramento não envia mensagem durante a primeira leitura de uma fonte. [Parâmetros oficiais da Hostinger](https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/).
 
 ## Fonte normativa por área
 
@@ -133,7 +133,7 @@ Para os tokens globais que antes existiam somente no Secret Manager, o contrato 
 
 | Campo | Contrato |
 | --- | --- |
-| ID `NAME` | Um dos nomes permitidos: `BB_WEBHOOK_EDGE_KEY`, `CAMPAIGN_ANALYTICS_OPENAI_API_KEY`, `CAMPAIGN_INSTAGRAM_APP_ID`, `CAMPAIGN_INSTAGRAM_APP_SECRET`, `FINANCE_SYNC_TOKEN`, `META_ACCESS_TOKEN`, `META_IG_USER_ID`, `META_INSTAGRAM_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `OPENAI_API_KEY` |
+| ID `NAME` | Um dos nomes permitidos: `BB_WEBHOOK_EDGE_KEY`, `CAMPAIGN_ANALYTICS_OPENAI_API_KEY`, `CAMPAIGN_INSTAGRAM_APP_ID`, `CAMPAIGN_INSTAGRAM_APP_SECRET`, `FINANCE_SYNC_TOKEN`, `MANDATE_ALERT_SMTP_PASSWORD`, `META_ACCESS_TOKEN`, `META_IG_USER_ID`, `META_INSTAGRAM_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `OPENAI_API_KEY` |
 | `projectId` | Exatamente `campanha-ulissis-lima-hml` |
 | `scope` | Exatamente `platform`; `tenantId` não é permitido neste registro global |
 | `enabled` | `true` para uso |

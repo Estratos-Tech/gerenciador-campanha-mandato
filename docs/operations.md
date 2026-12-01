@@ -33,6 +33,16 @@ O Firebase CLI já é dependência local: use `pnpm run firebase:login` (ou `npm
 
 O projeto Compose `campanha-fns-fontes-publicas` é independente do Compose da pasta principal. Functions/UI e os serviços auxiliares usam loopback pela rede do host Linux. O frontend espera o preflight HTTP das Functions e monta os diretórios de interface somente para leitura, com HMR por polling para contornar o limite de watchers do host. O cache fica nas dependências da imagem. Dependências e backend são compilados na imagem; após mudar Functions, locks ou configuração, encerre com Ctrl+C e execute `npm run dev` novamente para reconstruir.
 
+Para criar ou atualizar **qualquer segredo no Secret Manager** pela linha de comando, informe seu nome e selecione explicitamente um ambiente cadastrado ou o ID de outro projeto:
+
+```bash
+npm run secret:set -- MANDATE_ALERT_SMTP_PASSWORD --env producao
+npm run secret:set -- NOME_DO_SEGREDO --env homologacao
+npm run secret:set -- NOME_DO_SEGREDO --project id-do-outro-projeto
+```
+
+O Firebase CLI solicita o valor sem incluí-lo nos argumentos ou no histórico do shell. O comando não publica Functions; após alterar um segredo usado por uma Function implantada, ela precisa ser publicada novamente para receber a nova versão. Em HML, o comando grava no Secret Manager desse projeto, mas as **credenciais de integração deste app** são resolvidas do [Firestore protegido](integrations.md#credenciais-no-firestore-remoto-de-homologação), não desse segredo. O script exige um destino explícito e não assume produção.
+
 ```bash
 docker logs -f campanha-fns-fontes-publicas-frontend-1
 docker logs -f campanha-fns-fontes-publicas-functions-1

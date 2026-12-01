@@ -3,8 +3,7 @@ const assert=require('node:assert/strict');
 if(!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||''))throw Error('Somente emulador.');
 process.env.GCLOUD_PROJECT='demo-campanha-bb';
 const {getFirestore,Timestamp}=require('firebase-admin/firestore');
-const {manageMandateAlerts}=require('../lib/mandate-alerts');
-const {queueMandateAlertDeliveries}=require('../lib/mandate-alerts');
+const {manageMandateAlerts,queueMandateAlertDeliveries,sendMandateAlertEmails}=require('../lib/mandate-alerts');
 const {monitorIdentity}=require('../lib/mandate-alert-model');
 const {alertDeliveryRef,deliveryIntent,emailPreference,emailPreferenceRef,whatsappPreference}=require('../lib/alert-delivery');
 const db=getFirestore(),tenant='delivery-'+Date.now(),uid=tenant+'-user';
@@ -55,4 +54,42 @@ test('outbox compartilhada cria e-mail uma vez e respeita a data de adesão',asy
  assert.equal(jobs.docs[0].data().eventId,first);
  assert.equal((await alertDeliveryRef(db,tenant,'mandate',first).get()).data().status,'complete');
  assert.equal((await alertDeliveryRef(db,tenant,'mandate',old).get()).data().status,'complete');
+});
+
+test('envio automático usa o SMTP da Hostinger e registra o aceite sem repetir',async()=>{
+ const {getAuth}=require('firebase-admin/auth');
+ const nodemailer=require('nodemailer');
+ const auth=getAuth(),originalGetUser=auth.getUser,originalTransport=nodemailer.createTransport;
+ const previousFrom=process.env.MANDATE_ALERT_EMAIL_FROM,previousPassword=process.env.MANDATE_ALERT_SMTP_PASSWORD;
+ process.env.MANDATE_ALERT_EMAIL_FROM='Alertas <alertas@example.test>';
+ process.env.MANDATE_ALERT_SMTP_PASSWORD='test-app-password';
+ auth.getUser=async()=>({uid,email:'teste@example.test',disabled:false});
+ let sends=0;
+ nodemailer.createTransport=options=>{
+  assert.equal(options.host,'smtp.hostinger.com');
+  assert.equal(options.port,465);
+  assert.equal(options.secure,true);
+  assert.deepEqual(options.auth,{user:'alertas@example.test',pass:'test-app-password'});
+  return {sendMail:async mail=>{
+   assert.equal(mail.from,'Alertas <alertas@example.test>');
+   assert.equal(mail.to,'teste@example.test');
+   assert.match(mail.subject,/Comunicação oficial/);
+   sends++;
+   return {accepted:['teste@example.test'],messageId:'hostinger-message-id'};
+  },close(){}};
+ };
+ try{
+  await sendMandateAlertEmails.run({});
+  await sendMandateAlertEmails.run({});
+  const jobs=await db.collection('mandateAlertEmailJobs').where('tenantId','==',tenant).get();
+  assert.equal(jobs.size,1);
+  assert.equal(jobs.docs[0].data().status,'accepted');
+  assert.equal(jobs.docs[0].data().providerId,'hostinger-message-id');
+  assert.equal(sends,1);
+ }finally{
+  auth.getUser=originalGetUser;
+  nodemailer.createTransport=originalTransport;
+  if(previousFrom===undefined)delete process.env.MANDATE_ALERT_EMAIL_FROM;else process.env.MANDATE_ALERT_EMAIL_FROM=previousFrom;
+  if(previousPassword===undefined)delete process.env.MANDATE_ALERT_SMTP_PASSWORD;else process.env.MANDATE_ALERT_SMTP_PASSWORD=previousPassword;
+ }
 });

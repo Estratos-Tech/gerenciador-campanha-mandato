@@ -38,6 +38,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { siopCredentials, siop, transferegov, transparencia, MonitorConfig, AmendmentRow, Source, normalize, captureSourcePayloads, CapturedPayload, sourcePayloadHashMatches, siopPayloadIncludesAmendment, validAmendmentRawId } from './amendments-core';
 import { addExplicitProgramMatches, containsTransferProgram, failedProgramSnapshot, matchTransferPrograms, openProgramBaselineChanges, previousProgramBaseline, programsInPeriod, repairTransferProgramText, searchTransferPrograms, transferProgramDetails, transferPrograms } from './transfer-programs';
+import {amendmentAlertReason} from './amendment-alert-change';
 import { canonicalizeFinancialFacts, CanonicalFinancialFact } from './amendment-financial-facts';
 import {classifySectorMonitorFailure,collectSectorMonitor,sectorForAmendment,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
 import {FNS_CONNECTOR_VERSION,mergeFnsSnapshot,shouldSkipFreshFnsSnapshot,withFnsCollection,type FnsResponseCheckpoint} from './amendments-fns';
@@ -500,12 +501,12 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
           if(changed.length>400)throw new Error('Mais de 400 alterações nesta consulta. Revisão necessária.');
           const now=Timestamp.now();
           const revision=(before?.revision||0)+(changed.length?1:0);
-          const events=changed.map(row=>({row,eventId:publicEventId(scope,source,row,(previous||[]).find((old:AmendmentRow)=>old.id===row.id),revision)}));
+          const events=changed.map(row=>{const prior=(previous||[]).find((old:AmendmentRow)=>old.id===row.id);return {row,eventId:publicEventId(scope,source,row,prior,revision),reason:amendmentAlertReason(prior,row)};});
           const existing=events.length?await tx.getAll(...events.map(e=>r.collection('notifications').doc(e.eventId))):[];
           tx.set(ref,{scope,source,year:config.year,sourceConfigVersion:String(raw.version||''),operationId:currentOperation()?.operationId,failureCount:0,retryAfterAt:null,connectorVersion,revision,...publicMetadata,rows:partial?persisted:delta.rows,status:partial?'partial':'ok',message:source==='impedimentos-publicos'?`Relatório histórico publicado para a posição ${String(publicMetadata.sourcePublishedAt||'').slice(0,10)}; não representa o estado atual.`:partial?`${rows.length} registros consultados. Fontes incompletas em ${incompleteCodes.size} emenda(s); histórico anterior preservado. ${[...new Set(rows.filter(row=>row.coverageMessage).map(row=>row.coverageMessage))].join(' ')}`:rows.length?`${rows.length} registros consultados.`:'Nenhum registro encontrado para o filtro. Confira nome e código do autor.',checkedAt:now,...(!partial?{successAt:now}:before?.successAt?{successAt:before.successAt}:{})});
-          for(const [i,{row,eventId}] of events.entries()) {
+          for(const [i,{row,eventId,reason}] of events.entries()) {
             if(existing[i]?.exists)continue;
-            tx.create(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:row.payment?'Pagamento registrado na fonte oficial':'Atualização de emenda',note:'Não confirma crédito em conta. Consulte a fonte e o documento.'});
+            tx.create(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:reason.title,reason,note:'Não confirma crédito em conta. Consulte a fonte e o documento.'});
           }
         });
         await recordLineageStep({name:'amendments.source.persisted',sourceSystems:[source],transformation:'normalize-amendment-source',transformationVersion:'v1',outputRefs:[ref.path],recordsRead:rows.length,recordsWritten:rows.length,status:'ok'});
@@ -643,7 +644,8 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
           tx.set(ref,{scope,source,year:config.year,rows:effectiveRows,status,message:result.retryAfterAt?`${message} Limite HTTP 429: novas consultas após ${new Date(result.retryAfterAt).toISOString()}.`:message,baselineCodes,retryAfterAt:result.retryAfterAt?Timestamp.fromMillis(result.retryAfterAt):null,connectorVersion:FNS_CONNECTOR_VERSION,connectorRunId,operationId,targetCount:targets.length,succeededCount:completedTargetCount,failedCount:failedTargets.length,deferredCount:deferredTargets.length,failedTargets,deferredTargets,checkedAt:now,...((status==='ok'||result.failures.length===0)?{successAt:now}:{...(before?.successAt?{successAt:before.successAt}:{})})});
           for(const row of changed){
             const eventId=digest([scope,source,row.id,row.status,row.date,row.amount]);
-            tx.set(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:'Atualização setorial da emenda',note:'Registro operacional da fonte setorial. Não confirma pagamento nem crédito em conta.'});
+            const reason=amendmentAlertReason(beforeRows.find((old:AmendmentRow)=>old.id===row.id),row);
+            tx.set(r.collection('notifications').doc(eventId),{scope,source,createdAt:now,read:false,row,title:reason.title,reason,note:'Registro operacional da fonte setorial. Não confirma pagamento nem crédito em conta.'});
           }
         });
         collected.push(...financialRows);
@@ -919,9 +921,11 @@ export async function handleAmendments(req:CallableRequest) {
     catch(error){if(!(error instanceof HttpsError&&error.code==='aborted'&&/Já existe uma consulta em andamento/.test(error.message)))throw error;}
   }
   else if(action==='readAll') {
+    const selectedKind=req.data?.kind;
+    if(selectedKind!==undefined&&selectedKind!=='amendments'&&selectedKind!=='programs')throw new HttpsError('invalid-argument','Categoria de alerta inválida.');
     const [snapshot,owner]=await Promise.all([root(tenant).get(),identity(tenant)]);
     const raw=snapshot.data(),config=await monitorConfig(tenant,raw);
-    await markAllNotificationsRead(root(tenant),req.auth!.uid,notificationScopes(raw,owner,config));
+    await markAllNotificationsRead(root(tenant),req.auth!.uid,notificationScopes(raw,owner,config),selectedKind);
   }
   else if(action==='readProgram') {
     const id=String(req.data.id||'');if(!/^[a-f0-9]{64}$/.test(id))throw new HttpsError('invalid-argument','Alerta inválido.');
