@@ -13,7 +13,8 @@ test('resolve rotas declaradas, barra final e subrotas de estratégia',()=>{
   assert.equal(sectionFromPath('/emendas/rota-inexistente'),null);
   assert.equal(sectionFromPath('/estrategias/plano-2026'),'Estratégias');
   assert.equal(sectionFromPath('/rota-inexistente'),null);
-  assert.deepEqual(amendmentNavigation.map(item=>item.path),['/emendas','/emendas/acompanhamento','/emendas/beneficiarios']);
+  assert.equal(sectionFromPath('/emendas/programas/'),'Emendas');
+  assert.deepEqual(amendmentNavigation.map(item=>item.path),['/emendas','/emendas/acompanhamento','/emendas/beneficiarios','/emendas/programas']);
 });
 
 test('reconhece somente as rotas públicas previstas',()=>{

@@ -4340,6 +4340,8 @@ export default function ProductionPage() {
     content = <AmendmentsBeneficiariesPage key={currentTenantId} tenantId={currentTenantId}/>;
   else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/acompanhamento')
     content = <AmendmentsTrackingPage key={currentTenantId} tenantId={currentTenantId}/>;
+  else if (active === 'Emendas' && admin && route.replace(/\/$/,'')==='/emendas/programas')
+    content = <AmendmentsAlertsPage key={`${user?.uid}:${currentTenantId}:programs`} tenantId={currentTenantId} cacheUserId={user?.uid} kind="programs" programView="programs" embedded/>;
   else if (active === 'Emendas' && admin)
     content = tenant?.clientName ? <AmendmentsView key={currentTenantId} tenantId={currentTenantId} defaultName={tenant.parliamentarian?.name || tenant.clientName} defaultAuthorCode={tenant.parliamentarian?.budgetAuthorCode || ''} cacheUserId={user?.uid} /> : <p>Carregando cliente…</p>;
   else if (active === 'Resultado Eleições 2026')
@@ -4516,7 +4518,7 @@ export default function ProductionPage() {
             <span className="mr-2 size-2 rounded-full bg-emerald-500" />
             Dados Firebase
           </Badge>
-          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} userId={user?.uid} onOpen={()=>navigate('/alertas')}/>}
+          {admin&&!territoryAgendaOnly&&<AmendmentNotificationButton tenantId={currentTenantId} userId={user?.uid} onOpen={target=>navigate(target?`/alertas?origem=${target.source}&alerta=${encodeURIComponent(target.id)}`:'/alertas')}/>}
           <Button
             className="ml-2"
             size="icon"

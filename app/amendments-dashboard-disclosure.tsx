@@ -1,14 +1,12 @@
 import type {ReactNode} from 'react';
 import { AmendmentsSectionContainer } from './amendments-dashboard-layout';
 
-export type DashboardSection='panorama'|'analyses'|'alerts'|'consultation'|'programs'|'limits'|'sources';
+export type DashboardSection='panorama'|'analyses'|'consultation'|'limits'|'sources';
 
 export const dashboardSections:{key:DashboardSection;title:string}[]=[
   {key:'panorama',title:'Panorama'},
   {key:'analyses',title:'Análises'},
   {key:'consultation',title:'Consulta de emendas'},
-  {key:'programs',title:'Consulta de programas'},
-  {key:'alerts',title:'Alertas'},
   {key:'limits',title:'Limites da consulta'},
   {key:'sources',title:'Saúde das fontes'},
 ];

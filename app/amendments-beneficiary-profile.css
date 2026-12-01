@@ -1,5 +1,5 @@
 .amendments-beneficiaries-page {
-  --beneficiary-control-height: 46px;
+  --beneficiary-control-height: var(--control-height);
   --beneficiary-radius: 16px;
   --beneficiary-card-space: clamp(18px, 2.2vw, 24px);
   display: grid;
@@ -108,7 +108,8 @@
   font-weight: 800;
   line-height: 1.35;
 }
-.beneficiary-years-picker summary {
+.beneficiary-years-picker summary,
+.beneficiary-years-unavailable {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -127,6 +128,7 @@
 .beneficiary-years-picker summary::-webkit-details-marker { display: none; }
 .beneficiary-years-picker summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .beneficiary-years-picker summary::after { content: '⌄'; font-size: 1.15rem; line-height: 1; }
+.beneficiary-years-unavailable { color: var(--neural-muted); cursor: not-allowed; }
 .beneficiary-years-picker[open] summary::after { transform: rotate(180deg); }
 .beneficiary-years-options {
   position: absolute;
@@ -394,13 +396,19 @@
   line-height: 1.5;
 }
 
-.amendments-beneficiary-modal {
-  max-width: min(900px, calc(100vw - 22px));
-  max-height: 90vh;
+.amendments-beneficiary-full-modal {
+  width: min(900px, calc(100vw - 22px));
+  max-width: none;
+  max-height: 90dvh;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
 }
 .amendments-beneficiary-modal-scroll {
-  max-height: calc(90vh - 125px);
-  overflow: auto;
+  min-height: 0;
+  max-height: calc(90dvh - 125px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 4px;
 }
 .amendments-beneficiary-error {

@@ -113,6 +113,9 @@ test("consulta de programas usa seu próprio estado de carregamento", () => {
     React.createElement(AmendmentsAlertsPage,{tenantId:"tenant-test",kind:"programs",programView:"programs",embedded:true})));
   assert.doesNotMatch(html,/Carregando alertas…/);
   assert.match(html,/Programas disponíveis no período/);
+  assert.match(html,/Filtros avançados de programas/);
+  assert.match(html,/Situação do prazo/);
+  assert.doesNotMatch(html,/Leitura dos alertas/);
 });
 
 test('publicação da fonte distingue data, horário e ausência de informação', () => {
@@ -127,6 +130,9 @@ test('alerta de programa exibe publicação do alerta e data da fonte separadas'
   const html=renderToStaticMarkup(React.createElement(TransferProgramsView,{tenantId:'tenant-test',uf:'RO',monitor:null,programs:[],notifications:[{id:'n1',title:'Programa publicado',note:'Novo programa',read:false,createdAt:'2026-11-25T15:30:00Z',program}],loading:false,markingRead:false,mode:'alerts',onRead:()=>{},onPeriodChange:()=>{}}));
   assert.match(html,/Alerta publicado em /);
   assert.match(html,/Publicação na fonte: 24\/11\/2026 \(horário não informado\)/);
+  assert.match(html,/Filtros de programas e alertas/);
+  assert.match(html,/<section aria-label="Alertas de prazos e programas"/);
+  assert.doesNotMatch(html,/<summary[^>]*>Alertas de prazos e programas/);
 });
 
 test("submenu de alertas reapresenta a página em cache somente ao mesmo usuário e tenant", () => {
@@ -420,6 +426,12 @@ test("rodapé permanece acessível com detalhes fechados e Saúde exibe o órgã
   assert.match(html, /Info sobre programa e objetos.*Linha do tempo.*Votações/);
   const mixed={...health,rows:[...health.rows,{...health.rows[0],id:'outra-unidade',budgetUnit:'55901'}]};
   assert.notEqual(prototypeAmendment(mixed).kicker,'36000 Ministério da Saúde');
+});
+
+test("acesso direto à emenda abre o card e os detalhes completos", () => {
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row,collapsible:true,initiallyExpanded:true}));
+  assert.match(html, /<details id="amendment-[^"]+"[^>]* open=""/);
+  assert.match(html, /<details class="amendment-details" open=""/);
 });
 
 test("card oferece descrição do programa em modal e tipo FNS em coluna própria", () => {
@@ -1124,16 +1136,11 @@ test("dashboard reserva dados ausentes sem exibir funcionalidades fora do escopo
   assert.match(html, /Etapa financeira por emenda/);
   assert.match(html, /Indicações que pedem atenção/);
   assert.doesNotMatch(html, /Distribuição das emendas no mapa|Mapa territorial/);
-  assert.match(html,/Detalhamento territorial/);
-  assert.match(html, /id="amendments-alerts"[\s\S]*role="tablist" aria-label="Tipo de alerta"/);
-  assert.match(html,/data-alert-source="amendments"/);
-  assert.match(html,/data-alert-source="programs"/);
-  assert.ok(html.indexOf('id="consultation-title"') < html.indexOf('id="amendments-section-programs"'));
-  assert.ok(html.indexOf('id="amendments-section-programs"') < html.indexOf('id="amendments-alerts"'));
+  assert.doesNotMatch(html,/Detalhamento territorial|id="amendments-alerts"|id="amendments-section-programs"|data-alert-source=/);
   assert.match(html, /id="amendments-query-limits"/);
   assert.match(html, /Limites da consulta/);
   assert.doesNotMatch(html, /Regras permanentes desta leitura/);
-  assert.match(html,/Carregando detalhamento territorial/);
+  assert.doesNotMatch(html,/Carregando detalhamento territorial/);
   assert.doesNotMatch(
     html,
     /Pesquisa de beneficiários|Alertas de emendas|Ficha completa/,

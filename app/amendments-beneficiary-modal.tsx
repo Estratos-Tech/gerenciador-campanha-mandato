@@ -30,7 +30,7 @@ export function AmendmentsBeneficiaryModal({tenantId}:{tenantId:string}){
   const company=profileReady?profile.company:null;
   const published=profileReady?profile.amendments.flatMap(item=>item.records).find(record=>record.name&&!/^Nome não publicado/i.test(record.name)):null;
   const fullProfileUrl=target?`/emendas/beneficiarios?${new URLSearchParams({cnpj:target.cnpj,exercicio:String(target.year)})}`:"";
-  return <Dialog open={!!target} onOpenChange={open=>{if(!open)setTarget(null);}}><DialogContent className="amendments-beneficiary-modal amendments-neural">
+  return <Dialog open={!!target} onOpenChange={open=>{if(!open)setTarget(null);}}><DialogContent className="amendments-beneficiary-modal amendments-beneficiary-compact-modal amendments-neural">
     <DialogHeader><DialogTitle>Perfil do CNPJ {target&&formatCnpj(target.cnpj)}</DialogTitle><DialogDescription>Dados básicos do cadastro empresarial.</DialogDescription></DialogHeader>
     {profileReady?<div className="amendments-beneficiary-modal-content">
       <h3>{company?.legalName||published?.name||"Nome não disponível"}</h3>
