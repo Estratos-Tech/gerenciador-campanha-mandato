@@ -44,6 +44,9 @@ test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',after:id(999)})),{code:'invalid-argument'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'bad'})),{code:'invalid-argument'});
  await assert.rejects(handleAmendments(req({action:'notificationPage',kind:'amendments',tenantId:b})),{code:'permission-denied'});
+ const programRead=await handleAmendments(req({action:'readAll',kind:'programs'}));
+ assert.deepEqual(programRead.unreadCounts,{amendments:82,programs:0,total:82});
+ await assert.rejects(handleAmendments(req({action:'readAll',kind:'invalid'})),{code:'invalid-argument'});
  const allRead=await handleAmendments(req({action:'readAll'}));
  assert.deepEqual(allRead.unreadCounts,{amendments:0,programs:0,total:0});
  assert.deepEqual((await handleAmendments(otherReq({action:'state'}))).unreadCounts,{amendments:83,programs:32,total:115});

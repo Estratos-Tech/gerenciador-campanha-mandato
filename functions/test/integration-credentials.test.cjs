@@ -102,8 +102,8 @@ test('encryption root stays separate and unavailable roots never become new keys
 test('HML bindings skip Secret Manager discovery, including parameters read from Firestore', () => {
   const old = process.env.GCLOUD_PROJECT; process.env.GCLOUD_PROJECT = projectId;
   try {
-    const param=integrationCredentialParam('MANDATE_ALERT_RESEND_API_KEY');
-    assert.equal(param.name,'MANDATE_ALERT_RESEND_API_KEY');
+    const param=integrationCredentialParam('MANDATE_ALERT_SMTP_PASSWORD');
+    assert.equal(param.name,'MANDATE_ALERT_SMTP_PASSWORD');
     assert.throws(()=>param.value(),{code:'failed-precondition'});
     assert.deepEqual(integrationSecretBindings([param]),[]);
   }

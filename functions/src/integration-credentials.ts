@@ -13,7 +13,7 @@ const names = new Set([
   'CAMPAIGN_INSTAGRAM_APP_ID', 'CAMPAIGN_INSTAGRAM_APP_SECRET', 'FINANCE_SYNC_TOKEN',
   'META_ACCESS_TOKEN', 'META_IG_USER_ID', 'META_INSTAGRAM_ACCESS_TOKEN',
   'META_PHONE_NUMBER_ID', 'OPENAI_API_KEY',
-  'MANDATE_ALERT_RESEND_API_KEY',
+  'MANDATE_ALERT_SMTP_PASSWORD',
 ]);
 const failure = (message: string) => new HttpsError('failed-precondition', message);
 type CredentialFailureReason = 'credential-read-unavailable' | 'credential-not-configured' |
