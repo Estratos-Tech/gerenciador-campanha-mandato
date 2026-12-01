@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {useLocation} from 'react-router-dom';
 import {httpsCallable} from 'firebase/functions';
 import {functions,useFunctionsEmulator} from '@/lib/firebase';
 import {requestAmendments} from './amendments-client';
@@ -10,6 +11,8 @@ import {MandateAlerts} from './mandate-alerts';
 import {AlertTestPanel} from './alert-test-panel';
 import {Button} from '@/components/ui/button';
 import {notificationCounts} from '@/lib/amendment-notifications-store';
+import {AmendmentsDashboardBanner} from './amendments-dashboard-layout';
+import {alertTestChanged,useAlertTestNotifications} from './use-alert-test-notifications';
 
 type Source='amendments'|'programs'|'publications'|'tests';
 const choices:readonly {id:Source;label:string}[]=[
@@ -18,16 +21,50 @@ const choices:readonly {id:Source;label:string}[]=[
   {id:'publications',label:'Comunicação e notícias'},
   ...(import.meta.env.DEV&&useFunctionsEmulator?[{id:'tests' as const,label:'Testes de entrega'}]:[]),
 ];
+const sectionDescriptions:Record<Source,string>={
+  amendments:'Alterações publicadas nas emendas do escopo atual.',
+  programs:'Prazos e atualizações dos programas monitorados.',
+  publications:'Publicações oficiais e notícias monitoradas.',
+  tests:'Disparos diagnósticos disponíveis somente no desenvolvimento local.',
+};
+const sourceFromSearch=(search:string):Source=>{
+  const value=new URLSearchParams(search).get('origem');
+  return choices.some(choice=>choice.id===value)?value as Source:'amendments';
+};
 
 export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
+  const location=useLocation();
   const amendmentAlerts=useAmendmentNotifications(tenantId,userId);
-  const [source,setSource]=useState<Source>('amendments');
-  const [visited,setVisited]=useState<Source[]>(['amendments']);
+  const testAlerts=useAlertTestNotifications(tenantId);
+  const [source,setSource]=useState<Source>(()=>sourceFromSearch(location.search));
+  const [visited,setVisited]=useState<Source[]>(()=>[sourceFromSearch(location.search)]);
   const [revision,setRevision]=useState(0);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [publicationsUnread,setPublicationsUnread]=useState<number|null>(null);
-  const [testsUnread,setTestsUnread]=useState<number|null>(null);
+  useEffect(()=>{
+    const selected=sourceFromSearch(location.search);
+    setSource(selected);
+    setVisited(current=>current.includes(selected)?current:[...current,selected]);
+  },[location.search]);
+  useEffect(()=>{
+    const params=new URLSearchParams(location.search),id=params.get('alerta');
+    if(!id||!/^[a-f0-9-]{36,64}$/i.test(id)||source!==sourceFromSearch(location.search))return;
+    const targetId=`${source}-${id}`;
+    let highlighted:HTMLElement|null=null;
+    const locate=()=>{
+      const element=document.getElementById(targetId);
+      if(!element)return;
+      observer.disconnect();
+      highlighted=element;
+      element.classList.add('alert-target');
+      requestAnimationFrame(()=>element.scrollIntoView({block:'center',behavior:'smooth'}));
+    };
+    const observer=new MutationObserver(locate);
+    observer.observe(document.body,{childList:true,subtree:true});
+    locate();
+    return()=>{observer.disconnect();highlighted?.classList.remove('alert-target');};
+  },[location.key,location.search,source]);
   useEffect(()=>{
     let active=true;
     void httpsCallable<Record<string,unknown>,{unread:number}>(functions,'manageMandateAlerts')({tenantId,action:'state'})
@@ -47,33 +84,55 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
     }
     if(results[0].status==='fulfilled')amendmentAlerts.accept(results[0].value.data);
     if(results[1].status==='fulfilled')setPublicationsUnread(0);
-    if(results[2]?.status==='fulfilled')setTestsUnread(0);
+    if(results[2]?.status==='fulfilled')alertTestChanged();
     clearAmendmentsCachePrefix('notification-page',[userId,tenantId]);
     clearAmendmentsCachePrefix('program-alerts',[userId,tenantId]);
     setRevision(value=>value+1);
     setBusy(false);
   }
-  return <section className="space-y-5">
-    <header className="rounded-2xl border bg-card p-5 sm:p-7">
-      <p className="eyebrow">Monitoramento do mandato</p>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-3xl font-black">Alertas</h1><p className="mt-2 text-sm text-muted-foreground">Emendas, programas, publicações oficiais e notícias em um só lugar. A leitura pertence apenas à sua conta.</p></div>
-        <Button variant="outline" disabled={busy} onClick={()=>void markAll()}>{busy?'Marcando…':'Marcar todos como lidos'}</Button>
-      </div>
-    </header>
+  async function markSource(){
+    const selected=source;
+    setBusy(true);setError('');
+    const calls=selected==='amendments'?[
+      requestAmendments<State>(tenantId,'readAll',{kind:'amendments'}),
+      ...(import.meta.env.DEV&&useFunctionsEmulator?[httpsCallable<Record<string,unknown>,unknown>(functions,'manageAlertDeliveryTest')({tenantId,action:'readAll',kind:'amendments'})]:[]),
+    ]:selected==='programs'?[requestAmendments<State>(tenantId,'readAll',{kind:'programs'})]:selected==='publications'?
+      [httpsCallable<Record<string,unknown>,unknown>(functions,'manageMandateAlerts')({tenantId,action:'readAll'})]:
+      [httpsCallable<Record<string,unknown>,unknown>(functions,'manageAlertDeliveryTest')({tenantId,action:'readAll'})];
+    const results=await Promise.allSettled(calls);
+    if(results.some(result=>result.status==='rejected'))setError('Não foi possível confirmar todas as leituras desta seção. Atualize os alertas e tente novamente.');
+    if(selected==='amendments'||selected==='programs'){
+      if(results[0].status==='fulfilled')amendmentAlerts.accept(results[0].value.data as State);
+      clearAmendmentsCachePrefix('notification-page',[userId,tenantId]);
+      if(selected==='programs')clearAmendmentsCachePrefix('program-alerts',[userId,tenantId]);
+    }
+    if(selected==='publications'&&results[0].status==='fulfilled')setPublicationsUnread(0);
+    if(selected==='tests'||selected==='amendments'&&results[1]?.status==='fulfilled'){
+      alertTestChanged();
+    }
+    setRevision(value=>value+1);setBusy(false);
+  }
+  return <section className="amendments-prototype alert-center-page">
+    <AmendmentsDashboardBanner titleId="alert-center-title" eyebrow="Monitoramento do mandato" title="Alertas" description="Emendas, programas, publicações oficiais e notícias em um só lugar. A leitura pertence apenas à sua conta." status={<>
+        <Button variant="outline" disabled={busy} onClick={()=>void markAll()}>{busy?'Marcando…':'Marcar alertas de todas as origens como lidos'}</Button>
+    </>}/>
     {error&&<p role="alert" className="rounded-xl border border-destructive p-4 text-sm text-destructive">{error}</p>}
-    <nav aria-label="Origem dos alertas" className="flex flex-wrap gap-2">
+    <nav aria-label="Origem dos alertas" className="alert-center-navigation flex flex-wrap gap-2">
       {choices.map(choice=>{
         const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;
-        const count=choice.id==='amendments'?amendmentCounts?.amendments:choice.id==='programs'?amendmentCounts?.programs:choice.id==='tests'?testsUnread:publicationsUnread;
-        return <Button key={choice.id} type="button" variant={source===choice.id?'default':'outline'} aria-current={source===choice.id?'page':undefined} onClick={()=>{setSource(choice.id);setVisited(current=>current.includes(choice.id)?current:[...current,choice.id]);}}>{choice.label}{typeof count==='number'&&count>0?<span className="ml-2 rounded-full bg-current/10 px-2 py-0.5 text-xs" aria-label={`${count} não lidos`}>{count>99?'99+':count}</span>:null}</Button>;
+        const count=choice.id==='amendments'?(amendmentCounts?.amendments||0)+testAlerts.events.filter(event=>event.kind==='amendments'&&!event.readAt).length:choice.id==='programs'?amendmentCounts?.programs:choice.id==='tests'?testAlerts.events.filter(event=>!event.readAt).length:publicationsUnread;
+        return <Button key={choice.id} type="button" variant="outline" aria-current={source===choice.id?'page':undefined} onClick={()=>{setSource(choice.id);setVisited(current=>current.includes(choice.id)?current:[...current,choice.id]);}}>{choice.label}{typeof count==='number'&&count>0?<span className="alert-unread-count" aria-label={`${count} não lidos`}>{count>99?'99+':count}</span>:null}</Button>;
       })}
     </nav>
-    <div className="rounded-2xl border bg-card p-4 sm:p-6">
+    <div className="alert-center-panel amendments-standard-card p-4 sm:p-6">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+        <div><p className="eyebrow">Origem dos alertas</p><h2 className="text-xl font-black">{choices.find(choice=>choice.id===source)?.label}</h2><p className="mt-1 text-sm text-muted-foreground">{sectionDescriptions[source]}</p></div>
+        <Button type="button" variant="outline" disabled={busy} onClick={()=>void markSource()}>{busy?'Marcando…':'Marcar todos'}</Button>
+      </header>
       <div hidden={source!=='amendments'}><AmendmentsAlertsPage key={`amendments:${revision}`} tenantId={tenantId} cacheUserId={userId} kind="amendments" embedded/></div>
       {visited.includes('programs')&&<div hidden={source!=='programs'}><AmendmentsAlertsPage key={`programs:${revision}`} tenantId={tenantId} cacheUserId={userId} kind="programs" programView="alerts" embedded/></div>}
       {visited.includes('publications')&&<div hidden={source!=='publications'}><MandateAlerts key={`publications:${revision}`} tenantId={tenantId} initiallyExpanded embedded onUnreadChange={setPublicationsUnread}/></div>}
-      {import.meta.env.DEV&&useFunctionsEmulator&&visited.includes('tests')&&<div hidden={source!=='tests'}><AlertTestPanel tenantId={tenantId} onUnreadChange={setTestsUnread}/></div>}
+      {import.meta.env.DEV&&useFunctionsEmulator&&visited.includes('tests')&&<div hidden={source!=='tests'}><AlertTestPanel tenantId={tenantId}/></div>}
     </div>
   </section>;
 }

@@ -34,6 +34,7 @@ export const amendmentNavigation = [
   {path: '/emendas', label: 'Dashboard de emendas'},
   {path: '/emendas/acompanhamento', label: 'Acompanhamento'},
   {path: '/emendas/beneficiarios', label: 'Consulta de beneficiários'},
+  {path: '/emendas/programas', label: 'Consulta de programas'},
 ] as const;
 
 export function isPublicAppPath(pathname: string) {

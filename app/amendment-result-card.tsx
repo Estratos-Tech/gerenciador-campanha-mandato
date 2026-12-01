@@ -80,8 +80,11 @@ export function AmendmentResultCard({
   programsLoading?: boolean;
 }) {
   const [activeMetric, setActiveMetric] = useState<string | null>(null);
-  const [cardOpen, setCardOpen] = useState(!collapsible);
+  const [cardOpen, setCardOpen] = useState(!collapsible || initiallyExpanded);
   const [expanded, setExpanded] = useState(initiallyExpanded);
+  useEffect(() => {
+    if (initiallyExpanded) { setCardOpen(true); setExpanded(true); }
+  }, [initiallyExpanded]);
   const [votesOpen, setVotesOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [timelineVisited, setTimelineVisited] = useState(false);

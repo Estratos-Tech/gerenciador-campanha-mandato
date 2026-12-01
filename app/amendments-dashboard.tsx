@@ -12,16 +12,12 @@ import { AmendmentResultCard } from "./amendment-result-card";
 import { reportMoney, reportSources } from "./amendment-report-projection";
 import { collectiveCards, type CollectiveSnapshot } from "./amendments-collective-projection";
 import { AmendmentsSiopSettings, siopActivationLabel } from "./amendments-siop-settings";
-import { AmendmentsTerritoryDetails } from "./amendments-map";
 import { focusAfterTerritoryFilterChange,matchesAmendmentTerritory, hasTerritoryFilter, territoryFilterLabel, type AmendmentTerritoryFilter, type AmendmentTerritorySelection } from "./amendments-map-model";
 import { AmendmentsInsightCharts,AmendmentsMunicipalityRanking } from "./amendments-insight-charts";
-import { AmendmentsAlertsPage } from "./amendments-alerts-page";
 import {buildAmendmentsPdfHtml,type AmendmentPdfOptions,type AmendmentPdfInput} from "./amendments-pdf-report";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
 import {Button} from "@/components/ui/button";
-import { useAmendmentNotifications } from "./use-amendment-notifications";
 import {useAmendmentTracking} from './use-amendment-tracking';
-import { notificationCounts } from "@/lib/amendment-notifications-store";
 import { DashboardDisclosure, dashboardSections, type DashboardSection } from "./amendments-dashboard-disclosure";
 import { amendmentLimitId, amendmentLimits, amendmentsQueryLimitsHref, amendmentsQueryLimitsId } from "./amendments-query-limits";
 import { fnasAwaitingCollection, fnasAwaitingCollectionMessage } from "./amendment-fnas-coverage";
@@ -161,9 +157,7 @@ export function AmendmentsDashboard({
   cacheUserId?: string;
 }) {
   const cacheOwner = cacheUserId || "preview";
-  const notificationStore = useAmendmentNotifications(tenantId);
   const tracking=useAmendmentTracking(tenantId);
-  const alertCounts = notificationStore.data ? notificationCounts(notificationStore.data) : null;
   const tenantCacheScope = [cacheOwner, tenantId] as const;
   const cachedContext = undefined as Context|undefined; // Revalidate ownership before reusing financial snapshots.
   const deepLink = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
@@ -232,7 +226,6 @@ export function AmendmentsDashboard({
   const [sourcesRefreshing, setSourcesRefreshing] = useState(false),
     [sourceRefreshMessage, setSourceRefreshMessage] = useState(""),
     [sourceRefreshError, setSourceRefreshError] = useState("");
-  const [alertsTab, setAlertsTab] = useState<"amendments" | "programs">("amendments");
   const [pdfOpen,setPdfOpen]=useState(false);
   const [pdfPreview,setPdfPreview]=useState<string|null>(null);
   const [pdfReport,setPdfReport]=useState<AmendmentPdfInput|null>(null);
@@ -251,14 +244,10 @@ export function AmendmentsDashboard({
   const [openSection,setOpenSection]=useState<DashboardSection|null>(()=>{
     if(typeof window==="undefined")return "panorama";
     if(window.location.hash.startsWith("#amendments-limit"))return "limits";
-    if(window.location.hash.startsWith("#amendments-alerts"))return "alerts";
     if(new URLSearchParams(window.location.search).has("emenda"))return "consultation";
     return "panorama";
   });
   const sectionNav=useRef<HTMLDetailsElement>(null);
-  const [alertsRevision,setAlertsRevision]=useState(0);
-  const [markingAllAlerts,setMarkingAllAlerts]=useState(false);
-  const [markAllMessage,setMarkAllMessage]=useState("");
   const filters = useRef<HTMLDivElement>(null);
   const contextRequestScope=JSON.stringify([cacheOwner,tenantId,defaultName,revision]);
   const [validatedContextScope,setValidatedContextScope]=useState('');
@@ -408,19 +397,6 @@ export function AmendmentsDashboard({
     if(failed.length)setSourceRefreshError(`Não foi possível atualizar ${failed.join(', ')}. O último retrato permanece disponível.${failureMessages.length?` Motivo: ${failureMessages.join(' · ')}`:''}`);
     setSourcesRefreshing(false);
   }
-  async function markAllAlertsRead(){
-    if(markingAllAlerts)return;
-    setMarkingAllAlerts(true);setMarkAllMessage("");
-    try{
-      const {data}=await requestAmendments<State>(tenantId,"readAll");
-      notificationStore.accept(data);
-      clearAmendmentsCachePrefix("notification-page",[cacheOwner,tenantId]);
-      clearAmendmentsCachePrefix("program-alerts",[cacheOwner,tenantId]);
-      setAlertsRevision(value=>value+1);
-      setMarkAllMessage("Todos os alertas autorizados foram marcados como lidos.");
-    }catch(reason){setMarkAllMessage(reason instanceof Error?reason.message:"Não foi possível marcar todos os alertas como lidos.");}
-    finally{setMarkingAllAlerts(false);}
-  }
   function openDashboardSection(section:DashboardSection){
     setOpenSection(section);
     sectionNav.current?.removeAttribute("open");
@@ -429,24 +405,6 @@ export function AmendmentsDashboard({
   const ready = !!snapshot && !loading && !error && snapshot.result.cacheStatus !== "miss";
   const housePosition = housePositionYear && housePositionState?.year === housePositionYear ? housePositionState.data : null;
   const housePositionAvailable = housePosition?.status === "available" && housePosition.coverage === "confirmed";
-  useEffect(() => {
-    if (!ready || !window.location.hash.startsWith("#amendments-alerts")) return;
-    setAlertsTab(window.location.hash.endsWith("programs") ? "programs" : "amendments");
-    setOpenSection("alerts");
-    const frame = requestAnimationFrame(() => document.getElementById("amendments-alerts")?.scrollIntoView({ block: "start" }));
-    return () => cancelAnimationFrame(frame);
-  }, [ready]);
-  useEffect(() => {
-    const focus = (event: Event) => {
-      const kind=(event as CustomEvent<{kind:"amendments"|"programs"}>).detail?.kind;
-      if(kind!=="amendments"&&kind!=="programs")return;
-      setAlertsTab(kind);
-      setOpenSection("alerts");
-      requestAnimationFrame(() => document.getElementById("amendments-alerts")?.scrollIntoView({block:"start"}));
-    };
-    window.addEventListener("amendments-alerts-navigate",focus);
-    return () => window.removeEventListener("amendments-alerts-navigate",focus);
-  }, []);
   useEffect(()=>{
     const focus=()=>{
       if(!window.location.hash.startsWith("#amendments-limit"))return;
@@ -825,7 +783,7 @@ export function AmendmentsDashboard({
       />
       <AmendmentsMunicipalityRanking rows={snapshot?.rows||[]} loading={loading}/>
       </DashboardDisclosure>
-      <DashboardDisclosure section="consultation" title="Consulta de emendas" subtitle="Detalhamento territorial e registros por emenda" open={openSection==="consultation"} onToggle={()=>setOpenSection(current=>current==="consultation"?null:"consultation")}>
+      <DashboardDisclosure section="consultation" title="Consulta de emendas" subtitle="Registros por emenda" open={openSection==="consultation"} onToggle={()=>setOpenSection(current=>current==="consultation"?null:"consultation")}>
       <section className="card consultation" aria-labelledby="consultation-title">
         <header className="consultation-head">
           <div>
@@ -850,7 +808,6 @@ export function AmendmentsDashboard({
         <button type="button" className="ghost-button" disabled={loading||!selectedYears.length} onClick={()=>{clearAmendmentsCachePrefix('snapshot',[cacheOwner,tenantId]);clearAmendmentsCachePrefix('collective',[cacheOwner,tenantId]);clearAmendmentsCachePrefix('collective-read',[cacheOwner,tenantId]);setRevision(value=>value+1);}}>Atualizar retrato</button>
         {hasTerritoryFilter(territoryFilter)&&<p role="status">Filtro territorial: {territoryFilterLabel(territoryFilter)} · {visible.length} emendas <button type="button" className="ghost-button" onClick={()=>setTerritoryFilter({states:[],municipalities:[]})}>Limpar seleção territorial</button></p>}
         {selectedTypes.some(value=>value!=='RP6')&&<div><p>A consulta automática lê somente retratos já salvos. A ação abaixo consulta fontes externas coletivas.</p><button type="button" className="ghost-button" disabled={collectiveBusy||!identityKey||!selectedYears.length} onClick={async()=>{const requestScope=scope;setCollectiveBusy(true);setCollectiveError('');try{const values=await Promise.all(selectedYears.map(async selectedYear=>{const {data}=await requestAmendments<CollectiveSnapshot>(tenantId,'collectiveSearch',{filter:{year:selectedYear}});return {year:selectedYear,data};}));if(readScopeRef.current!==requestScope)return;for(const item of values)writeAmendmentsCache('collective',[cacheOwner,tenantId,identityKey,item.year,'full'],item.data);clearAmendmentsCachePrefix('collective-read',[cacheOwner,tenantId,identityKey]);setCollectiveYears(values);}catch{if(readScopeRef.current===requestScope)setCollectiveError('Consulta externa coletiva indisponível. O retrato anterior permanece identificado.');}finally{if(readScopeRef.current===requestScope)setCollectiveBusy(false);}}}>Consultar fontes coletivas</button></div>}
-        <AmendmentsTerritoryDetails selection={territory} onSelectionChange={setTerritory} rows={territorialOptions} loading={loading || collectiveBusy} />
         {(loading || collectiveBusy) && (
           <p className="sr-only" role="status">
             {collectiveBusy
@@ -891,7 +848,7 @@ export function AmendmentsDashboard({
               {import.meta.env.DEV&&row.essential.rp==='RP6'&&<button className="ghost-button" type="button" onClick={()=>{setDiagnosticSelection(row.amendment);window.scrollTo({top:0,behavior:'smooth'});}}>Rastrear valores da emenda {row.amendment} · dev</button>}
               <AmendmentResultCard
                 row={row}
-                initiallyExpanded={false}
+                initiallyExpanded={query===row.amendment}
                 collapsible
                 tenantId={row.essential.rp === "RP6" ? tenantId : undefined}
                 proposalCache={proposalCache}
@@ -910,35 +867,6 @@ export function AmendmentsDashboard({
               {queryResult.unknownCount?'A classificação depende de acompanhamento indisponível. Nenhuma ausência foi confirmada.':collectiveMissingYears.length&&selectedTypes.some(value=>value!=='RP6')||snapshot?.missingYears.length?'Nenhuma emenda identificada nos retratos disponíveis para o recorte. Exercícios e fontes ausentes não equivalem a zero.':'Nenhuma emenda encontrada neste retrato para os filtros selecionados.'}
             </p>
           )}
-      </section>
-      </DashboardDisclosure>
-      <DashboardDisclosure section="programs" title="Consulta de programas" subtitle="Programas disponíveis e seus prazos" open={openSection==="programs"} onToggle={()=>setOpenSection(current=>current==="programs"?null:"programs")}>
-        <section className="card panel amendments-programs-panel" aria-label="Programas disponíveis">
-          {openSection==="programs"&&<AmendmentsAlertsPage tenantId={tenantId} kind="programs" programView="programs" embedded cacheUserId={cacheOwner}/>}
-        </section>
-      </DashboardDisclosure>
-      <DashboardDisclosure section="alerts" title="Alertas" subtitle="Movimentações e programas monitorados" meta={<span className="dashboard-alert-counts" aria-label="Alertas não lidos por origem">
-        <span className="dashboard-alert-count source-amendments" data-alert-source="amendments" title={alertCounts?`${alertCounts.amendments} alertas de emendas não lidos ${alertCounts.global?"no escopo do tenant":"no retrato disponível"}`:"Contagem de alertas de emendas indisponível"}>Emendas <b>{alertCounts?alertCounts.amendments:"—"}</b></span>
-        <span className="dashboard-alert-count source-programs" data-alert-source="programs" title={alertCounts?`${alertCounts.programs} alertas de programas não lidos ${alertCounts.global?"no escopo do tenant":"no retrato disponível"}`:"Contagem de alertas de programas indisponível"}>Programas <b>{alertCounts?alertCounts.programs:"—"}</b></span>
-      </span>} open={openSection==="alerts"} onToggle={()=>setOpenSection(current=>current==="alerts"?null:"alerts")}>
-      <section className="card panel amendments-alerts-panel" id="amendments-alerts" aria-labelledby="amendments-alerts-title">
-        <header className="panel-head">
-          <div><p className="eyebrow">Monitoramento</p><h2 id="amendments-alerts-title">Alertas</h2><p>Movimentações publicadas e alterações de programas do tenant.</p></div>
-          <div className="amendments-alerts-actions"><button type="button" className="ghost-button" disabled={markingAllAlerts} onClick={()=>void markAllAlertsRead()}>{markingAllAlerts?"Marcando todos…":"Marcar todas como lidas"}</button><div className="amendments-alerts-tabs" role="tablist" aria-label="Tipo de alerta">
-            <button type="button" role="tab" aria-selected={alertsTab==="amendments"} aria-controls="amendments-alerts-content" onClick={()=>{setAlertsTab("amendments");window.location.hash="amendments-alerts-amendments";}}>Emendas</button>
-            <button type="button" role="tab" aria-selected={alertsTab==="programs"} aria-controls="amendments-alerts-content" onClick={()=>{setAlertsTab("programs");window.location.hash="amendments-alerts-programs";}}>Programas</button>
-          </div>
-          </div>
-        </header>
-        {markAllMessage&&<p className="amendments-alerts-feedback" role="status">{markAllMessage}</p>}
-        <div id="amendments-alerts-content" role="tabpanel">
-          <AmendmentsAlertsPage key={`${alertsTab}:${alertsRevision}`} tenantId={tenantId} kind={alertsTab} embedded programView={alertsTab==="programs"?"alerts":"all"} cacheUserId={cacheOwner} amendmentContexts={amendmentContexts} onSelectAmendment={(amendment,rp)=>{
-            const targetYear=Number(amendment.slice(0,4));
-            if(context?.years.includes(targetYear))setSelectedYears([targetYear]);
-            setType(/^(RP3|RP5|RP7|RP8|RP9)$/.test(rp||"")?rp!:"RP6");
-            setOpenSection("consultation");setTerritory({uf: "", municipality: ""});setTerritoryFilter({states:[],municipalities:[]});setQuery(amendment);
-          }}/>
-        </div>
       </section>
       </DashboardDisclosure>
       <DashboardDisclosure section="limits" title="Limites da consulta" subtitle="Cobertura parcial e regras de interpretação" open={openSection==="limits"} onToggle={()=>setOpenSection(current=>current==="limits"?null:"limits")}>

@@ -11,7 +11,7 @@ await mkdir(out,{recursive:true});
 await build({configFile:false,root,publicDir:false,plugins:[react(),{
   name:'alerts-test-transport',resolveId(id){if(id.startsWith('virtual:alerts-'))return '\0'+id;},
   load(id){
-    if(id==='\0virtual:alerts-firebase')return 'export const functions={};';
+    if(id==='\0virtual:alerts-firebase')return 'export const functions={};export const useFunctionsEmulator=false;';
     if(id==='\0virtual:alerts-functions')return `import {invoke} from '${join(root,'tests/fixtures/amendments-alerts-mocks.ts')}';export const httpsCallable=()=>invoke;`;
   },
 }],resolve:{alias:[{find:'@/lib/firebase',replacement:'virtual:alerts-firebase'},{find:'firebase/functions',replacement:'virtual:alerts-functions'},{find:'@',replacement:root}]},css:{postcss:{plugins:[tailwindcss()]}},build:{outDir:out,emptyOutDir:true,rolldownOptions:{input:resolve('tests/fixtures/amendments-alerts.tsx'),output:{entryFileNames:'fixture.js'}}}});
@@ -59,6 +59,12 @@ try{
   assert.equal(await page.getByRole('heading',{name:/Situação 124/}).count(),0);
   await page.getByRole('button',{name:'Anterior',exact:true}).click();
   await page.locator('.amendment-alert-item[data-read="true"] .amendment-alert-state').first().getByText('✓ Lido').waitFor();
+  await bell().click();
+  await page.getByLabel('Notificações recentes').locator('ul button').first().click();
+  const clickedId=(124).toString(16).padStart(64,'0');
+  assert.deepEqual(await page.evaluate(()=>window.__alertsReview.opened),{source:'amendments',id:clickedId},'item do sino informa a origem e o ID do alerta clicado');
+  await page.locator(`#amendments-${clickedId}.alert-target`).waitFor();
+  assert.match(await page.evaluate(()=>window.__alertsReview.location),new RegExp(`origem=amendments&alerta=${clickedId}`));
   assert.deepEqual(errors,[]);
   console.log('PASS: store compartilhado, badge global, leitura, paginação e sidebar recolhida em React StrictMode');
 }finally{await browser.close();}

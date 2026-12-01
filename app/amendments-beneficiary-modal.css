@@ -1,8 +1,9 @@
-.amendments-beneficiary-modal {
+.amendments-beneficiary-compact-modal {
   --beneficiary-radius: 16px;
   width: min(520px, calc(100vw - 22px));
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .amendments-beneficiary-modal-content { display: grid; gap: 14px; min-width: 0; }
 .amendments-beneficiary-modal-content h3 {
