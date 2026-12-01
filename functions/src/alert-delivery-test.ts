@@ -5,6 +5,7 @@ import {defineSecret} from 'firebase-functions/params';
 import {HttpsError,onCall} from 'firebase-functions/v2/https';
 import {integrationCredentialParam,integrationSecretBindings,integrationSecretValue} from './integration-credentials';
 import {hostingerMailbox,hostingerSender,sendHostingerEmail} from './hostinger-email';
+import {renderAlertEmail} from './alert-email-template';
 import {canManageMandateAlerts} from './mandate-alert-model';
 import {sendAlertTestWhatsApp} from './whatsapp-assistant';
 
@@ -57,7 +58,6 @@ const exampleFor=(scenario:typeof alertTestScenarios[number])=>scenario.kind==='
  amendmentCode:amendmentExampleCode,previousValue:amendmentExampleValues[scenario.id][0],currentValue:amendmentExampleValues[scenario.id][1],
 }:{amendmentCode:'',previousValue:'',currentValue:''};
 const text=(error:unknown)=>error instanceof Error?error.message.slice(0,180):'Falha no envio.';
-const escape=(value:string)=>value.replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]!));
 const root=(tenantId:string,uid:string)=>db.collection('alertDeliveryTenants').doc(tenantId).collection('testUsers').doc(uid).collection('events');
 
 export function alertTestAvailable(env:NodeJS.ProcessEnv=process.env){return env.FUNCTIONS_EMULATOR==='true';}
@@ -76,14 +76,18 @@ export function alertTestInput(data:any){
 const uncertainDelivery=(error:unknown)=>!(error as {beforeSmtp?:boolean})?.beforeSmtp&&
  !['EAUTH','EENVELOPE','EINVAL'].includes(String((error as {code?:string})?.code||''));
 
-async function sendEmail(from:string,to:string,kind:Kind,label?:string,detail?:string){
+async function sendEmail(from:string,to:string,kind:Kind,label?:string,detail?:string,amendmentCode?:string,previousValue?:string,currentValue?:string){
  const sender=hostingerSender();
  if(!sender||hostingerMailbox(from)!==sender.mailbox)throw Object.assign(new Error('O remetente deve ser a caixa configurada da Hostinger.'),{code:'EINVAL'});
  let password='';
  try{password=await integrationSecretValue(emailPassword);if(!password)throw new Error('Senha SMTP da Hostinger não configurada.');}
  catch(error){throw Object.assign(new Error(text(error)),{beforeSmtp:true});}
  const title=`Alerta de teste · ${label||labels[kind]}`;
- return sendHostingerEmail({from:sender.from,to,subject:title,html:`<main style="font:16px/1.5 system-ui;color:#17304a;max-width:640px;margin:auto"><h1 style="color:#195f9e">${escape(title)}</h1>${detail?`<p>${escape(detail)}</p>`:''}<p>Esta é uma mensagem de teste do painel de alertas. Não representa uma publicação ou movimentação real.</p></main>`,password});
+ const html=renderAlertEmail({category:kind==='amendments'?'Inteligência pública · Emendas':labels[kind],
+  title:amendmentCode?`Emenda ${amendmentCode}`:label||labels[kind],description:label||labels[kind],badge:'TESTE DE ENTREGA',
+  fields:amendmentCode?[{label:'Antes',value:previousValue||'Não informado'},{label:'Depois',value:currentValue||'Não informado',accent:true}]:[],
+  detail:amendmentCode?'':detail,test:true});
+ return sendHostingerEmail({from:sender.from,to,subject:title,html,password});
 }
 
 export const manageAlertDeliveryTest=onCall({region:'southamerica-east1',cors:true,invoker:'private',memory:'512MiB',timeoutSeconds:120,
@@ -150,7 +154,7 @@ export const manageAlertDeliveryTest=onCall({region:'southamerica-east1',cors:tr
   createdAt,panelEnabled:input.panel,readAt:input.panel?null:createdAt,email:{status:input.email?'sending':'skipped'},whatsapp:{status:input.whatsapp?'sending':'skipped'}});}
  catch(error:any){if(error.code===6||error.code==='already-exists')return {id:ref.id,duplicate:true};throw error;}
  const results=await Promise.allSettled([
-  input.email?sendEmail(input.from,input.to,input.kind,input.scenario?.label,detail):Promise.resolve(null),
+  input.email?sendEmail(input.from,input.to,input.kind,input.scenario?.label,detail,input.amendmentCode,input.previousValue,input.currentValue):Promise.resolve(null),
   input.whatsapp?sendAlertTestWhatsApp(tenantId,uid,input.contactId,input.kind,String(tenant.clientName||tenant.name||'Cliente'),input.scenario?.label,detail):Promise.resolve(null),
  ]);
  const email=!input.email?{status:'skipped'}:results[0].status==='fulfilled'?{status:'accepted',providerId:results[0].value}:{status:uncertainDelivery(results[0].reason)?'unknown':'failed',message:text(results[0].reason)};

@@ -144,7 +144,9 @@ export function integrationCredentialParam(name: string): SecretParam {
 
 /** HML does not ask the emulator to resolve integration secrets through Secret Manager. */
 export function integrationSecretBindings(secrets: SecretParam[]): SecretParam[] {
-  return integrationCredentialMode() === 'firestore' ? [] : secrets;
+  return integrationCredentialMode() === 'firestore'
+    ? secrets.length ? [encryptionSecret] : []
+    : secrets;
 }
 
 /** Older branches have only a fixed production contract-sync URL. */

@@ -99,13 +99,14 @@ test('encryption root stays separate and unavailable roots never become new keys
   assert.throws(() => configurationEncryptionKey({value: () => { throw Error(value); }}),
     error => error.code === 'failed-precondition' && !JSON.stringify(error).includes(value));
 });
-test('HML bindings skip Secret Manager discovery, including parameters read from Firestore', () => {
+test('HML bindings provide only the protection key for integration consumers', () => {
   const old = process.env.GCLOUD_PROJECT; process.env.GCLOUD_PROJECT = projectId;
   try {
     const param=integrationCredentialParam('MANDATE_ALERT_SMTP_PASSWORD');
     assert.equal(param.name,'MANDATE_ALERT_SMTP_PASSWORD');
     assert.throws(()=>param.value(),{code:'failed-precondition'});
-    assert.deepEqual(integrationSecretBindings([param]),[]);
+    assert.deepEqual(integrationSecretBindings([param]).map(item=>item.name),['BB_BANK_CONFIG_KEY']);
+    assert.deepEqual(integrationSecretBindings([]),[]);
   }
   finally {if(old === undefined) delete process.env.GCLOUD_PROJECT; else process.env.GCLOUD_PROJECT = old;}
 });

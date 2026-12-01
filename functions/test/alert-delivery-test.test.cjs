@@ -64,7 +64,14 @@ test('cria notificação de teste, aceita e-mail, evita reenvio e permite leitur
   assert.equal(options.port,465);
   assert.equal(options.secure,true);
   assert.deepEqual(options.auth,{user:'alertas@example.test',pass:'test-app-password'});
-  return {sendMail:async body=>{assert.equal(body.from,'alertas@example.test');assert.equal(body.to,'admin@example.test');emails++;return {accepted:['admin@example.test'],messageId:'email-test-id'};},close(){}};
+  return {sendMail:async body=>{assert.equal(body.from,'alertas@example.test');assert.equal(body.to,'admin@example.test');
+   assert.ok(body.html.includes('MANDATO PRIME'));
+   assert.ok(body.html.includes('Mensagem de teste'));
+   if(body.subject.includes('Novo registro da emenda')){
+    assert.ok(body.html.includes('Emenda 202699990001'));
+    assert.ok(body.html.includes('Registro publicado'));
+   }
+   emails++;return {accepted:['admin@example.test'],messageId:'email-test-id'};},close(){}};
  };
  const id=randomUUID(),input={action:'send',id,kind:'official',from:'alertas@example.test',to:'admin@example.test',contactId:''};
  try{

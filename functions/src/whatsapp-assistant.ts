@@ -425,7 +425,9 @@ export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contac
  const module:Module=kind==='official'||kind==='news'?'comunicacao':'emendas';
  if(!contact||!authorized(contact,tenantId,module))throw Error('Contato sem consentimento ou acesso à origem selecionada.');
  const configNow=await config();
- if(!configNow.enabled||!configNow.phoneNumberId||!configNow.metaToken)throw Error('Integração WhatsApp indisponível.');
+ if(!configNow.enabled)throw Error('Integração WhatsApp desativada ou número real não validado. Peça ao administrador geral para revisar Conexão da plataforma no Assistente WhatsApp.');
+ if(!configNow.phoneNumberId)throw Error('Meta Phone Number ID não cadastrado em Conexão da plataforma no Assistente WhatsApp.');
+ if(!configNow.metaToken)throw Error('Meta token não cadastrado em Conexão da plataforma no Assistente WhatsApp.');
  const saved=(await whatsappPreferenceRef(db,tenantId,contactId).get()).data();
  const preference=whatsappPreference(saved,stored,kind==='news'?'news':kind==='official'?'official':'amendment_payment');
  if(!preference.enabled)throw Error('Ative os alertas desta origem para o contato antes do teste.');
