@@ -20,4 +20,4 @@ O usuário solicitou iniciar a branch FNS com Docker Compose incluindo o emulado
 
 ## Consequências
 
-O modo requer Linux/Docker Engine, Node.js 22 e conta CLI autorizada. As portas desta variante são separadas das demais: frontend 5175, Functions 5011 e UI 4011. Alterações no backend exigem reconstrução. Ações locais podem gravar no HML; inicialização não executa sincronização, seed, scheduler ou deploy. Operação e limites estão em [Operação](../operations.md#desenvolvimento-com-docker-compose).
+O modo requer Linux/Docker Engine, Node.js 22 e conta CLI autorizada. As portas locais são: frontend 5173, Functions 5011 e UI 4011. Alterações no backend exigem reconstrução. Ações locais podem gravar no HML; inicialização não executa sincronização, seed, scheduler ou deploy. Operação e limites estão em [Operação](../operations.md#desenvolvimento-com-docker-compose).

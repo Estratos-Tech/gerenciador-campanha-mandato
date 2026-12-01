@@ -16,7 +16,7 @@ export async function launchCompose(env=process.env,dependencies={}){
     localFunctionsCommand(env);
     const config=dependencies.config||parseEnv(readFileSync(resolve(root,'.env.homologacao'),'utf8'));
     const selected={...config,...env};
-    const port=selected.DEV_PORT||'5175';
+    const port=selected.DEV_PORT||'5173';
     if(!/^\d+$/.test(port)||Number(port)<1024||Number(port)>65535)throw Error('DEV_PORT deve estar entre 1024 e 65535.');
     resolveFirebaseConfig({VITE_DEPLOY_ENVIRONMENT:'homologacao',VITE_FIREBASE_CONFIG:selected.HOMOLOG_FIREBASE_WEB_CONFIG,DEV:true});
     const backendFile=selected.FUNCTIONS_LOCAL_ENV_FILE;
