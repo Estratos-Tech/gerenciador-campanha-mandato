@@ -33,6 +33,8 @@
     "snapshot:dev:import": "node scripts/firebase-prod-snapshot.mjs import --snapshot=.local/firebase-prod-sanitized",
     "firebase:login": "firebase login",
     "secret:set": "node scripts/firebase-secret-set.mjs",
+    "smtp:provision:hml": "node scripts/provision-smtp-hml.mjs",
+    "workers-ai:provision:hml": "node scripts/provision-workers-ai-hml.mjs",
     "test:unit": "npm --prefix functions run build && node scripts/test-unit.mjs",
     "test:integration": "npm --prefix functions run build && firebase emulators:exec --only firestore --config firebase.test.json --project demo-campanha-bb \"node --require ./functions/test/helpers/integration-network.cjs --test functions/test/alert-delivery.test.cjs functions/test/alert-delivery-test.test.cjs functions/test/bb-pix-handler.test.cjs functions/test/tenant-rules.test.cjs functions/test/whatsapp-assistant-handler.test.cjs functions/test/legislative-research-handler.test.cjs functions/test/amendments-auth-handler.test.cjs functions/test/amendments-tracking-handler.test.cjs functions/test/amendments-fnas-firestore.test.cjs\"",
     "test:ci-config": "node --test scripts/prepare-deploy.test.mjs",

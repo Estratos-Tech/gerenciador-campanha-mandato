@@ -6,6 +6,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { integrationCredentialParam, integrationSecretBindings, integrationSecretValue } from './integration-credentials';
 import {hostingerSender,sendHostingerEmail} from './hostinger-email';
+import {renderAlertEmail} from './alert-email-template';
 import { communicationQuery } from './mandate-communication';
 import { cachedWebNewsQuery } from './mandate-web-news-cache';
 import { alertHash, alertTitle, canManageMandateAlerts, historyAgainstDailyJob, historyBackfillRange, MANDATE_ALERT_SOURCES, monitorEventId, monitorIdentity, monitorPeriod, publicationRange, type MandateAlertSource } from './mandate-alert-model';
@@ -324,8 +325,6 @@ export const queueMandateAlertDeliveries = onSchedule({ ...options, secrets: int
   }
 });
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-
 async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
   const job = await db.runTransaction(async tx => {
     const doc = await tx.get(ref), data = doc.data();
@@ -360,7 +359,9 @@ async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
   const category = job.category === 'news' ? 'Notícia encontrada pelo nome' : 'Comunicação oficial';
   const title = String(alert.title || '').slice(0, 240);
   const source = sourceLabel[alert.source as MandateAlertSource] || 'Fonte oficial';
-  const body = `<main style="font:16px/1.5 system-ui;color:#17304a;max-width:640px;margin:auto"><h1 style="color:#195f9e">${escapeHtml(category)}</h1><p><strong>${escapeHtml(title)}</strong></p><p>Fonte: ${escapeHtml(source)} · Publicação: ${escapeHtml(String(alert.publishedAt || '').slice(0, 10))}</p><p>${escapeHtml(String(alert.relation || ''))}</p><p>${escapeHtml(String(alert.evidence || ''))}</p><p><a href="${escapeHtml(String(alert.url || ''))}">Abrir na fonte</a></p></main>`;
+  const body = renderAlertEmail({category,title,fields:[{label:'Fonte',value:source},{label:'Publicação',value:String(alert.publishedAt||'').slice(0,10)}],
+    detail:[String(alert.relation||''),String(alert.evidence||'')].filter(Boolean).join('\n'),
+    link:{label:'Abrir na fonte',url:String(alert.url||'')}});
   try {
     const messageId=await sendHostingerEmail({from:sender.from,to,subject:`${category} · ${title}`.slice(0,240),html:body,password});
     await ref.update({ status: 'accepted', providerId:messageId, processedAt: Timestamp.now(), error: '' });

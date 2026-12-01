@@ -4,6 +4,12 @@
 
 Consolidar evidências oficiais sobre emendas do parlamentar vinculado ao tenant, monitorar atualizações e permitir pesquisa legislativa sem afirmar mais do que as fontes comprovam.
 
+Na pesquisa legislativa, a busca em Câmara e Senado funciona sem IA. A análise exige conta e token Workers AI cadastrados na integração global em Configurações; falta de configuração, credencial recusada e limite de uso produzem mensagens distintas. Respostas da IA só são exibidas quando cada ideia cita identificadores presentes nas evidências da pesquisa. Se a geração falhar ou não passar nessa validação, a busca e suas fontes permanecem disponíveis, sem publicar uma análise sem referências verificadas.
+
+Em HML, o administrador geral pode gravar essa integração pelo painel ou pelo [provisionador de linha de comando](../operations.md). O token é parte do cadastro cifrado `whatsappAssistantPrivate/integration`, mesmo com o WhatsApp desativado; um segredo de nome semelhante no Secret Manager não alimenta automaticamente esse cadastro.
+
+O limite de 10 segundos é independente para novas buscas e novas análises por tenant. Uma pesquisa recém-concluída pode ser analisada imediatamente; repetir a mesma operação dentro da janela retorna `resource-exhausted`. Histórico e leitura de pesquisa salva não consomem essa janela.
+
 ## Identidade e autorização
 
 O módulo é destinado a administradores autorizados do tenant. O backend resolve a identidade parlamentar e o código orçamentário do cliente. Um nome ou código enviado pelo navegador não autoriza consulta de outro parlamentar.
@@ -188,7 +194,7 @@ O serviço escuta somente `127.0.0.1:5174` e não requer mudanças em Compose, c
 
 ## Monitor e alertas
 
-O monitor consulta o exercício mais recente a cada hora e preenche/revalida progressivamente os anteriores, conforme o [ADR 015](../adr/ADR-015-emendas-fontes-publicas.md). O usuário não escolhe um ano monitorado nem pode desativar esse agendamento na configuração de acessos. O exercício mais recente disponível é mantido apenas como referência interna da configuração. A primeira coleta completa de cada fonte e exercício forma linha de base e não deve disparar alertas históricos. Notificações usam chave de deduplicação e respeitam ativação do tenant, identidade e contato.
+O monitor consulta o exercício mais recente a cada hora e preenche/revalida progressivamente os anteriores, conforme o [ADR 015](../adr/ADR-015-emendas-fontes-publicas.md). A rotina agendada reserva 1 GiB de memória após uma execução de HML atingir o limite anterior de 512 MiB; isso não substitui a verificação de conclusão de cada coleta. O usuário não escolhe um ano monitorado nem pode desativar esse agendamento na configuração de acessos. O exercício mais recente disponível é mantido apenas como referência interna da configuração. A primeira coleta completa de cada fonte e exercício forma linha de base e não deve disparar alertas históricos. Notificações usam chave de deduplicação e respeitam ativação do tenant, identidade e contato.
 
 Depois das fontes orçamentárias e de transferências, o monitor deriva a rota setorial exclusivamente de códigos oficiais completos e das unidades orçamentárias publicadas por fonte oficial. O FNS é consultado no portal público sem credencial institucional; as demais fontes conservam sua política própria. Uma rota ambígua não é promovida para setor. Falhas parciais preservam o último snapshot dos códigos afetados, registram cobertura parcial e não transformam indisponibilidade em ausência de proposta ou execução. A coleta FNS tem cobertura parcial e não gera alertas de comparação completa. Situação, valores e documentos agregados da proposta permanecem distintos do pagamento da emenda e do crédito em conta; limites e compatibilidade de snapshots estão em [Integrações — FNS](../integrations.md#fns-coleta-do-portal-público).
 

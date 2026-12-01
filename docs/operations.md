@@ -43,6 +43,20 @@ npm run secret:set -- NOME_DO_SEGREDO --project id-do-outro-projeto
 
 O Firebase CLI solicita o valor sem incluí-lo nos argumentos ou no histórico do shell. O comando não publica Functions; após alterar um segredo usado por uma Function implantada, ela precisa ser publicada novamente para receber a nova versão. Em HML, o comando grava no Secret Manager desse projeto, mas as **credenciais de integração deste app** são resolvidas do [Firestore protegido](integrations.md#credenciais-no-firestore-remoto-de-homologação), não desse segredo. O script exige um destino explícito e não assume produção.
 
+Para cadastrar **Cloudflare Account ID** e **Workers AI token** no cadastro que a pesquisa legislativa lê em HML, use `npm run workers-ai:provision:hml` em um terminal interativo. O comando solicita a conta e o token sem colocá-los na linha de comando; o token não aparece na tela. Exige o mesmo login Firebase CLI e acesso a `BB_BANK_CONFIG_KEY` descritos abaixo. Grava no documento `whatsappAssistantPrivate/integration` com o envelope cifrado existente, preserva os campos e o estado do WhatsApp, e protege a gravação pela revisão observada. Se o documento não existir, cria-o com o WhatsApp desativado. Não publica Functions. O destino é exclusivamente HML; não use `secret:set` para esse cadastro.
+
+Para cadastrar a senha SMTP da Hostinger no **Firestore protegido de HML**, use o provisionador administrativo (não `secret:set`):
+
+```bash
+npm ci
+npm --prefix functions ci
+npm run smtp:provision:hml
+# Para substituir uma credencial já cadastrada:
+npm run smtp:provision:hml -- --rotate
+```
+
+Antes de executar, autentique o Firebase CLI (`npm run firebase:login`) com uma identidade que possa ler o segredo `BB_BANK_CONFIG_KEY` e gravar documentos no Firestore do projeto `campanha-ulissis-lima-hml`. O script usa esse mesmo login para ambos os serviços; não exige Application Default Credentials. Ele fixa o destino HML, recusa emulador e variáveis de projeto divergentes, consulta a chave de proteção existente pelo Firebase CLI sem imprimi-la, solicita a senha da **caixa de e-mail** em um terminal interativo sem eco e grava somente um envelope cifrado em `integrationCredentials/MANDATE_ALERT_SMTP_PASSWORD`. Não passe senhas como argumentos, variáveis de ambiente ou arquivos. Uma gravação existente só pode ser substituída com `--rotate`, sob pré-condição de revisão; o comando mostra apenas caminho e UUID da nova revisão. O provisionamento não publica Functions; a versão implantada precisa vincular `BB_BANK_CONFIG_KEY` às Functions consumidoras. Após publicação, confirme o estado no painel de saúde e faça um teste de entrega.
+
 ```bash
 docker logs -f campanha-fns-fontes-publicas-frontend-1
 docker logs -f campanha-fns-fontes-publicas-functions-1

@@ -31,21 +31,26 @@ export async function analyzeLegislativeResearch(
    stage='validação';
    return {...parseAnalysis(raw,batch),analyzedAt:new Date().toISOString(),evidenceCount:batch.length,model:'@cf/meta/llama-3.3-70b-instruct-fp8-fast'};
   }catch(error){
+   if(error instanceof HttpsError)throw error;
    const code=error instanceof Error?error.message.match(/^Cloudflare HTTP (\d{3})$/)?.[1]:undefined;
-   console.warn('Pesquisa legislativa: tentativa de análise falhou.',{stage,code});
+   const reason=stage==='validação'?'invalid-analysis':code?'provider-http':'provider-response';
+   console.warn('Pesquisa legislativa: tentativa de análise falhou.',{stage,reason,code});
+   if(code==='401'||code==='403')throw new HttpsError('failed-precondition','O Workers AI recusou as credenciais. Revise a conta e o token em Configurações.');
+   if(code==='429')throw new HttpsError('resource-exhausted','O Workers AI atingiu o limite de uso. Aguarde e tente novamente.');
   }
  }
  throw new HttpsError('unavailable','Não foi possível obter análise com referências válidas. Tente novamente.');
 }
-export async function handleLegislativeResearch(req:CallableRequest){
+export async function handleLegislativeResearch(req:CallableRequest,infer=legislativeAI){
  const {tenantId,uid}=await assistantAdmin(req),collection=db.collection('legislativeResearchClients').doc(tenantId).collection('searches');
  if(req.data.researchAction==='history'){const q=await collection.orderBy('createdAt','desc').limit(15).get();return {history:q.docs.map(d=>({id:d.id,topic:d.data().topic,checkedAt:d.data().checkedAt,analyzed:!!d.data().analysis}))};}
  if(req.data.researchAction==='get'){const id=String(req.data.searchId||'');if(!/^[\w-]{1,100}$/.test(id))throw new HttpsError('invalid-argument','Pesquisa inválida.');const d=await collection.doc(id).get();if(!d.exists)throw new HttpsError('not-found','Pesquisa não encontrada neste cliente.');const {createdAt,...data}=d.data()!;return {id:d.id,...data};}
  const rate=db.collection('legislativeResearchClients').doc(tenantId);
- await db.runTransaction(async tx=>{const old=(await tx.get(rate)).data();if(Date.now()-(old?.lastRequest||0)<10000)throw new HttpsError('resource-exhausted','Aguarde 10 segundos entre operações.');tx.set(rate,{lastRequest:Date.now()},{merge:true});});
- if(req.data.researchAction==='search'){let topic;try{topic=topicInput(req.data.topic);}catch(e){throw new HttpsError('invalid-argument',(e as Error).message);}const result=await researchTopic(topic);if(result.sources.slice(0,2).every(s=>s.status==='error'))throw new HttpsError('unavailable','Câmara e Senado indisponíveis. Tente novamente.');const ref=collection.doc();await ref.set({...result,createdAt:Timestamp.now(),createdBy:uid});return {id:ref.id,...result};}
+ async function reserve(key:'lastRequest'|'lastAnalysisRequest',message:string){await db.runTransaction(async tx=>{const old=(await tx.get(rate)).data();const now=Date.now();if(now-(old?.[key]||0)<10000)throw new HttpsError('resource-exhausted',message);tx.set(rate,{[key]:now},{merge:true});});}
+ if(req.data.researchAction==='search'){let topic;try{topic=topicInput(req.data.topic);}catch(e){throw new HttpsError('invalid-argument',(e as Error).message);}await reserve('lastRequest','Aguarde 10 segundos entre pesquisas.');const result=await researchTopic(topic);if(result.sources.slice(0,2).every(s=>s.status==='error'))throw new HttpsError('unavailable','Câmara e Senado indisponíveis. Tente novamente.');const ref=collection.doc();await ref.set({...result,createdAt:Timestamp.now(),createdBy:uid});return {id:ref.id,...result};}
  if(req.data.researchAction==='analyze'){const id=String(req.data.searchId||'');if(!/^[\w-]{1,100}$/.test(id))throw new HttpsError('invalid-argument','Pesquisa inválida.');const ref=collection.doc(id),d=(await ref.get()).data();if(!d)throw new HttpsError('not-found','Pesquisa não encontrada neste cliente.');if(!d.rows?.length)throw new HttpsError('failed-precondition','Sem documentos para fundamentar a análise.');
- const analysis=await analyzeLegislativeResearch(d as Awaited<ReturnType<typeof researchTopic>>);
+ await reserve('lastAnalysisRequest','Aguarde 10 segundos entre análises.');
+ const analysis=await analyzeLegislativeResearch(d as Awaited<ReturnType<typeof researchTopic>>,infer);
  await assistantAdmin(req);await ref.update({analysis});const {createdAt,...data}=d;return {id,...data,analysis};}
  throw new HttpsError('invalid-argument','Operação desconhecida.');
 }

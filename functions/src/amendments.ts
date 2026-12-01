@@ -943,7 +943,7 @@ export async function handleAmendments(req:CallableRequest) {
   });
 }
 export const manageAmendments=onCall({...options,cors:true,invoker:'private'},handleAmendments);
-export const pollAmendments=onSchedule({...options,schedule:'every 60 minutes',timeZone:'America/Sao_Paulo',retryCount:0},async()=>{
+export const pollAmendments=onSchedule({...options,memory:'1GiB',schedule:'every 60 minutes',timeZone:'America/Sao_Paulo',retryCount:0},async()=>{
   assertCredentialFirestoreProject(db);
   const monitors=await db.collection('amendmentMonitors').get();
   for(const doc of monitors.docs){
