@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {amendmentNavigation,dataScopesForSection,isPublicAppPath,sectionFromPath,sectionRoutes} from '../lib/app-routes.ts';
 
 test('resolve rotas declaradas, barra final e subrotas de estratégia',()=>{
@@ -36,4 +37,9 @@ test('carrega listeners apenas para a área ativa',()=>{
   assert.equal(groups.groups,true);
   assert.equal(groups.engagements,true);
   assert.equal(groups.sources,true);
+});
+
+test('reinicia o boundary de conteúdo quando a rota muda',()=>{
+  const source=readFileSync(new URL('../app/production-page.tsx',import.meta.url),'utf8');
+  assert.match(source,/<Suspense key=\{route\} fallback=/);
 });

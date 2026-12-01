@@ -4527,7 +4527,7 @@ export default function ProductionPage() {
           </Button>
         </header>
         <div className={active==='Emendas'&&!route.includes('alertas-programas')?'mx-auto max-w-[1640px]':'mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9'}>
-          <Suspense fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
+          <Suspense key={route} fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
             {content}
             {active==='Emendas'&&admin&&<AmendmentsBeneficiaryModal key={currentTenantId} tenantId={currentTenantId}/>}
           </Suspense>

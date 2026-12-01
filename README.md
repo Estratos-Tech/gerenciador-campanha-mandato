@@ -15,7 +15,7 @@ cp .env.homologacao.example .env.homologacao
 npm run dev
 ```
 
-`npm run dev` constrói e inicia frontend, Functions e Emulator UI juntos no Compose. Abra http://127.0.0.1:5175/emendas e http://127.0.0.1:4011. As Functions usam a porta 5011. Auth, Firestore e Storage permanecem remotos na homologação. Configuração, identidade, parada e reconstrução: [Operação](docs/operations.md).
+`npm run dev` constrói e inicia frontend, Functions e Emulator UI juntos no Compose. Abra http://127.0.0.1:5173/emendas e http://127.0.0.1:4011. As Functions usam a porta 5011. Auth, Firestore e Storage permanecem remotos na homologação. Configuração, identidade, parada e reconstrução: [Operação](docs/operations.md).
 
 ## Ordem de precedência
 

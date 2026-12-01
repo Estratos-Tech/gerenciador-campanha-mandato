@@ -12,7 +12,7 @@ services:
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "750"
     ports:
-      - "127.0.0.1:${DEV_PORT:-5175}:5173"
+      - "127.0.0.1:${DEV_PORT:-5173}:5173"
     volumes:
       - ./app:/workspace/app:ro
       - ./components:/workspace/components:ro

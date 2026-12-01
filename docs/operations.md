@@ -19,7 +19,7 @@ npm run dev
 - `HOMOLOG_FIREBASE_WEB_CONFIG`: JSON público real do app web HML. Não contém credencial administrativa.
 - `FUNCTIONS_LOCAL_ACCOUNT_ID`: referência estável da conta existente listada pelo comando `accounts`.
 - `FUNCTIONS_LOCAL_ENV_FILE`: caminho absoluto para o arquivo de ambiente backend HML existente. É montado somente para leitura; não copiar tokens ou trocar a chave de proteção entre branches. A origem das integrações permanece no [contrato de credenciais](integrations.md#credenciais-no-firestore-remoto-de-homologação).
-- `DEV_PORT`: porta do frontend no host, padrão 5175.
+- `DEV_PORT`: porta do frontend no host, padrão 5173.
 
 O launcher valida configuração e projeto, confirma acesso da identidade ao Firestore HML e cria uma credencial temporária privada fora do repositório. O diretório é montado somente para leitura no container Functions e removido ao encerrar. Use `npm run dev`, mantendo o launcher ativo; não inicie esse Compose em detached ou forneça uma credencial persistente.
 
@@ -27,7 +27,7 @@ O Firebase CLI já é dependência local: use `pnpm run firebase:login` (ou `npm
 
 | Serviço | Endereço padrão |
 | --- | --- |
-| Frontend Vite | http://127.0.0.1:5175/emendas |
+| Frontend Vite | http://127.0.0.1:5173/emendas |
 | Functions HML, região southamerica-east1 | http://127.0.0.1:5011 |
 | Emulator UI | http://127.0.0.1:4011 |
 
