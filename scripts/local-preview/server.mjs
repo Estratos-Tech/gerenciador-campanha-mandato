@@ -19,6 +19,7 @@ const csp = `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 
 const server = await createServer({
   logLevel: 'warn', clearScreen: false,
   configFile: false, envFile: false, root: resolve(root, 'scripts/local-preview'),
+  cacheDir: resolve(root, 'node_modules/.cache/mandato-monitor-vite'),
   css: { postcss: { plugins: [tailwindcss()] } },
   resolve: { alias: [
     { find: '@', replacement: root },

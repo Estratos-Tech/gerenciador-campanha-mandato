@@ -165,6 +165,8 @@ A prévia permite recarregar o backend de leitura por uma operação técnica re
 
 Para testar dentro do site completo, com a configuração pública real de homologação do frontend, execute `npm run preview:site` e abra `http://127.0.0.1:5174/pesquisa-legislativa`. Entre com uma conta existente de administrador do próprio cliente ativo em HML. O frontend é o mesmo SPA do produto; somente a pesquisa é encaminhada ao backend local por uma flag exclusiva de desenvolvimento. Em produção continua usando a Callable. Não há deploy ou criação de usuário/tenant nessa preparação.
 
+As prévias do site e do monitor usam diretórios distintos de cache de compilação Vite, separados também do `npm run dev`. Esse cache contém módulos de código, não documentos ou resultados das fontes. Compartilhar o cache entre configurações diferentes causou HTTP504 nos módulos Firebase e tela em branco no ensaio real.
+
 O backend integrado valida o ID token no Firebase Auth de HML e lê perfil e tenant pela API REST do Firestore com a identidade do usuário e suas regras. Não usa credencial Admin nem escreve no banco. Reautoriza antes de entregar resultados, vincula cursores a tenant/UID e mantém as fontes em RAM. As outras rotas técnicas da prévia isolada não ficam disponíveis nessa porta. As demais telas do site conservam seus serviços de homologação; o teste autorizado restringe-se ao login e à pesquisa. `site-research-auth.test.mjs`, `site-research-client.test.mjs` e `official-preview-api.test.mjs` protegem autenticação, autorização, revalidação, transporte local e separação de produção. O fluxo visual autenticado exige a entrada manual do usuário; testes simulados não o comprovam.
 
 ## Evidência e atualização

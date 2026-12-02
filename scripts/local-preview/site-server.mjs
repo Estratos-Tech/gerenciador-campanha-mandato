@@ -19,6 +19,7 @@ process.env.VITE_LOCAL_RESEARCH = 'true';
 const api = createLocalApi(await buildReadOnlyBackend(root), { origin, authorizeResearch, credentials: createProtectedInlabsCredentials() });
 const server = await createServer({
   configFile: fileURLToPath(new URL('../../vite.firebase.config.ts', import.meta.url)),
+  cacheDir: fileURLToPath(new URL('../../node_modules/.cache/mandato-site-vite', import.meta.url)),
   logLevel: 'warn', clearScreen: false,
   plugins: [{ name: 'authenticated-local-research', configureServer(server) {
     server.middlewares.use((req, res, next) => {

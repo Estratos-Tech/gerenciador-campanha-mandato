@@ -12,6 +12,8 @@ A área do candidato já monta Pesquisa legislativa. Foi acrescentada a prévia 
 
 O fluxo visual depois do login permanece dependente da entrada manual do solicitante com uma conta existente do próprio cliente em HML. Não foi declarado aprovado. As limitações reais de cobertura DF/SP/DOU abaixo continuam aplicáveis; publicação em branch de validação não as transforma em cobertura integral.
 
+Após o primeiro envio da branch, o navegador revelou tela em branco: o cache compartilhado das duas configurações Vite fazia os módulos Firebase retornaremHTTP504. As prévias passaram a usar caches de código separados. Reiniciar e recarregar mostrou a tela “Acesse seu gabinete”, com e-mail, senha e botão Entrar; console sem erros. Essa correção é do ambiente de prévia e não certifica login nem pesquisa autenticada. O teste após a entrada manual continua pendente.
+
 ## 02/12/2026 — autenticação automática e ciclo de consulta
 
 Escopo: [ADR 013](adr/ADR-013-ciclo-efemero-e-acesso-tecnico.md), branch local `codex/monitor-fontes-reais-20261126`, HEAD `582f62f2983335680c963e01af355ecbe0c45e00`. A main local `ea5dd3feb87a815cf2b856a7d348ab0ce76a82ba` é ancestral do checkout. Não houve commit, merge, publicação, escrita remota ou e-mail. Documentos e resultados reais foram processados exclusivamente em RAM; logs técnicos locais usam fixtures fictícias ou resumos sem conteúdo documental.
