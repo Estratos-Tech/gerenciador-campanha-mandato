@@ -32,6 +32,8 @@ Cobertura pode ser parcial por paginação, transcrição ainda indisponível ou
 
 #### Notícias na web — cache e cooldown (passos 1 a 4)
 
+> Contrato anterior, substituído pelo [ADR 012](../adr/ADR-012-consultas-tematicas-efemeras.md). A interface atual usa notícias por tema, com leitura nova por solicitação e sem cache persistente. A action legada também passou a consultar diretamente o leitor. Os detalhes abaixo registram a implementação histórica, não um cooldown ativo.
+
 Modo separado na Comunicação, fora de `Todas as fontes` e de `sourceFilter`. O formulário usa o parlamentar cadastrado e período de até 32 dias inclusivos, sem localidade ou nome editável. A action `webNews` da callable `mandatePublicData` resolve a identidade no tenant autorizado; não aceita a identidade livre enviada pelo navegador. As permissões estão no [Modelo de segurança](../security-model.md).
 
 O backend retorna metadados estruturados do Google News RSS (título em texto, data de publicação, link RSS e veículo), período, consulta e instante de coleta. A UI preserva carregamento, erro, vazio e instante de consulta e lista **somente título, data de publicação e link obrigatório para a matéria**. Não exibe veículo, resumo ou corpo. Títulos são renderizados como texto pelo React; datas usam `pt-BR` e UTC explícito para não deslocar o dia, inclusive quando recebidas somente como data. Links intermediários do Google News RSS são aceitos e abrem em nova aba com `rel="noopener noreferrer"`, sem visita ou decodificação automática do artigo.

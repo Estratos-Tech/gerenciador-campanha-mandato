@@ -7,6 +7,12 @@ import {
 } from "./legislative-monitor-core";
 import { boundedSourceFetch, readSourceBytes } from "./legislative-monitor-recovery";
 import { extractDouPageActs, readDouPageLayout } from "./legislative-monitor-dou-pdf";
+import {
+  advanceDouActContinuation,
+  beginDouActContinuation,
+  isPendingDouActContinuation,
+  type PendingDouActContinuation,
+} from "./legislative-monitor-dou-continuity";
 
 const ORIGIN = "https://pesquisa.in.gov.br";
 const START = `${ORIGIN}/imprensa/core/start.action`;
@@ -29,6 +35,7 @@ type Recovery = {
   lastEdition?: string;
   lastCatalogDay?: string;
   actExtractionVersion?: 1;
+  continuations?: PendingDouActContinuation[];
 };
 type Input = { now: string; days: string[]; checkpoint?: string };
 const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -203,6 +210,10 @@ export async function collectDouCertifiedEvidence(
             !Array.isArray(e.retries) ||
             e.retries.some((p) => !Number.isSafeInteger(p) || p < 1 || p > e.pages),
         )
+        || (saved.continuations !== undefined &&
+          (!Array.isArray(saved.continuations) ||
+            saved.continuations.length > 32 ||
+            !saved.continuations.every(isPendingDouActContinuation)))
       )
         throw new Error();
       if (saved.actExtractionVersion !== undefined && saved.actExtractionVersion !== 1)
@@ -232,6 +243,13 @@ export async function collectDouCertifiedEvidence(
   const request = boundedSourceFetch(fetcher, 120, 120_000),
     documents: MonitorSourceDocument[] = [],
     events: MonitorEvent[] = [],
+    pageResults: Array<{
+      edition: Edition;
+      page: number;
+      url: string;
+      sourceDocument: MonitorSourceDocument;
+      parsed: ReturnType<typeof extractDouPageActs>;
+    }> = [],
     warnings = new Set<string>();
   if (!recovery.actExtractionVersion) {
     // Earlier local checkpoints archived PDFs without extracting acts. Revisit without discarding editions.
@@ -421,39 +439,137 @@ export async function collectDouCertifiedEvidence(
           ...(!parsed.complete ? [page] : []),
         ]),
       ];
-      for (const act of parsed.acts)
-        events.push({
-          sourceEventId: act.identity.id,
-          subjectId: act.identity.id,
-          kind: "publication",
-          title: act.title,
-          summary: act.summary,
-          body: act.body,
-          url: url.href,
-          occurredOn: edition.date,
-          rawPayload: {
-            identity: act.identity,
-            documentId: sourceDocument.id,
-            journalCode: edition.code,
-            page,
-            bounds: act.bounds,
-            complete: act.complete,
-            hierarchyList: act.hierarchy,
-          },
-          evidence: {
-            sourceUrl: url.href,
-            capturedAt: input.now,
-            contentSha256: sourceDocument.contentSha256,
-            contentType: "application/pdf",
-          },
-          ...(act.warnings.length ? { coverageWarnings: act.warnings } : {}),
-        });
+      pageResults.push({ edition, page, url: url.href, sourceDocument, parsed });
       for (const warning of parsed.warnings) warnings.add(warning);
     } catch (error) {
       edition.retries.push(page);
       warnings.add((error as Error).message);
     }
   });
+  const eventByIdentity = new Map<string, MonitorEvent>();
+  const upsertEvent = (event: MonitorEvent) => {
+    const current = eventByIdentity.get(event.sourceEventId);
+    const currentPayload = current?.rawPayload as { complete?: boolean } | undefined;
+    const nextPayload = event.rawPayload as { complete?: boolean } | undefined;
+    if (
+      !current ||
+      (currentPayload?.complete !== true &&
+        (nextPayload?.complete === true || (event.body?.length || 0) > (current.body?.length || 0)))
+    )
+      eventByIdentity.set(event.sourceEventId, event);
+  };
+  const pendingContinuations = [...(recovery.continuations || [])];
+  const removePending = (pending: PendingDouActContinuation) => {
+    const index = pendingContinuations.findIndex(
+      (item) =>
+        item.event.sourceEventId === pending.event.sourceEventId &&
+        item.date === pending.date &&
+        item.edition === pending.edition &&
+        item.page === pending.page &&
+        item.columnIndex === pending.columnIndex,
+    );
+    if (index >= 0) pendingContinuations.splice(index, 1);
+  };
+  pageResults.sort(
+    (a, b) =>
+      key(a.edition).localeCompare(key(b.edition)) || a.page - b.page,
+  );
+  for (const pageResult of pageResults) {
+    const { edition, page, url, sourceDocument, parsed } = pageResult;
+    const waiting = pendingContinuations.filter(
+      (item) =>
+        item.date === edition.date &&
+        item.edition === edition.edition &&
+        item.journalCode === edition.code &&
+        item.section === edition.section &&
+        item.page + 1 === page,
+    );
+    for (const pending of waiting) {
+      const leading = parsed.continuations.find((item) => item.columnIndex === 0);
+      const result = advanceDouActContinuation(pending, {
+        date: edition.date,
+        edition: edition.edition,
+        section: edition.section,
+        journalCode: edition.code,
+        page,
+        columnIndex: 0,
+        columnCount: parsed.continuations.length,
+        pageHeight: parsed.pageHeight,
+        printedPageVerified: true,
+        documentId: sourceDocument.id,
+        contentSha256: sourceDocument.contentSha256,
+        sourceUrl: url,
+        ...(leading ? { leading } : {}),
+      });
+      if (result.status === "unlinked") {
+        warnings.add("Continuação do DOU sem fronteira e contexto suficientes; ato mantido parcial.");
+        removePending(pending);
+        upsertEvent(pending.event);
+        continue;
+      }
+      removePending(pending);
+      if (result.status === "closed") upsertEvent(result.event);
+      else {
+        upsertEvent(result.pending.event);
+        pendingContinuations.push(result.pending);
+      }
+    }
+    for (const act of parsed.acts) {
+      const event: MonitorEvent = {
+        sourceEventId: act.identity.id,
+        subjectId: act.identity.id,
+        kind: "publication",
+        title: act.title,
+        summary: act.summary,
+        body: act.body,
+        url,
+        occurredOn: edition.date,
+        rawPayload: {
+          identity: act.identity,
+          documentId: sourceDocument.id,
+          journalCode: edition.code,
+          page,
+          columnIndex: act.columnIndex,
+          columnCount: act.columnCount,
+          bounds: act.bounds,
+          complete: act.complete,
+          hierarchyList: act.hierarchy,
+        },
+        evidence: {
+          sourceUrl: url,
+          capturedAt: input.now,
+          contentSha256: sourceDocument.contentSha256,
+          contentType: "application/pdf",
+        },
+        ...(act.warnings.length ? { coverageWarnings: act.warnings } : {}),
+      };
+      upsertEvent(event);
+      if (!act.complete) {
+        const candidate = beginDouActContinuation(event, {
+          date: edition.date,
+          edition: edition.edition,
+          section: edition.section,
+          journalCode: edition.code,
+          page,
+          columnIndex: act.columnIndex,
+          columnCount: act.columnCount,
+          pageHeight: parsed.pageHeight,
+          printedPageVerified: true,
+          documentId: sourceDocument.id,
+          contentSha256: sourceDocument.contentSha256,
+          sourceUrl: url,
+        });
+        if (candidate && !pendingContinuations.some((item) => item.page === page && item.columnIndex === act.columnIndex && item.edition === edition.edition && item.date === edition.date))
+          pendingContinuations.push(candidate);
+      }
+    }
+  }
+  for (const pending of pendingContinuations) upsertEvent(pending.event);
+  const boundedContinuations = pendingContinuations.slice(0, 32);
+  if (boundedContinuations.length !== pendingContinuations.length)
+    warnings.add("Limite de 32 continuidades pendentes atingido; segmentos excedentes permanecem parciais.");
+  recovery.continuations = boundedContinuations;
+  events.push(...eventByIdentity.values());
   const remainingPages = recovery.editions.reduce(
     (sum, e) => sum + Math.max(0, e.pages - e.nextPage + 1) + e.retries.length,
     0,

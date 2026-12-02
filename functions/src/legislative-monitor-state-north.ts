@@ -9,6 +9,7 @@ import {
 } from "./legislative-monitor-core";
 import {
   boundedSourceFetch,
+  collectionWindowEnd,
   finishSourceRecovery,
   openSourceRecovery,
   readSourceBytes,
@@ -30,7 +31,7 @@ const itemLimit = (limits: Limits) => Math.max(1, Math.floor(limits.maxItems ?? 
 const pageLimit = (limits: Limits) => Math.max(1, Math.floor(limits.maxPages ?? 5));
 
 function year(input: Input): string {
-  const now = new Date(input.now);
+  const now = new Date(collectionWindowEnd(input));
   if (!Number.isFinite(now.getTime())) throw Error("Relógio de coleta inválido.");
   return new Intl.DateTimeFormat("en", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(
     now,

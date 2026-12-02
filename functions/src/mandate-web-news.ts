@@ -68,7 +68,7 @@ export function prepareWebNewsQuery(data: WebNewsInput) {
   return { query, url };
 }
 
-// Called only after the callable resolves the registered identity from the authorized tenant.
+// Called after authorization: registered tenant identity or an explicitly selected research topic.
 export async function webNewsQuery(data: WebNewsInput) {
   const { query, url } = prepareWebNewsQuery(data);
   let xml: string;

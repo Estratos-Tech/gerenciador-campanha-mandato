@@ -57,13 +57,15 @@ Os estados financeiros têm significados distintos. Situação da despesa, situa
 
 ## Mandato e fontes públicas
 
-O tenant contém a identidade parlamentar ou eleitoral que limita consultas. Resultados históricos públicos ficam em arquivos estáticos sob `public/data/mandate-history/` e são carregados por ano e território. Emendas e pesquisa legislativa usam coleções privadas, entre elas `amendmentMonitors` e `legislativeResearchClients` com subcoleções próprias. O monitor de emendas mantém também snapshots de programas do Transferegov e alertas deduplicados em `programNotifications`, sempre limitados à UF resolvida no cadastro do tenant. A baseline de programas é criada e renovada automaticamente ao acessar o painel, sem exigir configuração de credenciais, e contém todos os registros com prazo aberto ou próximo do encerramento; registros futuros e encerrados não fazem parte da baseline corrente. Snapshots de fontes setoriais registram os códigos que já estabeleceram baseline, cobertura parcial e motivos normalizados de falha por emenda; o último resultado conhecido é preservado quando apenas parte da fonte pode ser atualizada.
+O tenant contém a identidade parlamentar ou eleitoral que limita consultas. Resultados históricos públicos ficam em arquivos estáticos sob `public/data/mandate-history/` e são carregados por ano e território. Emendas usam coleções privadas como `amendmentMonitors`. A pesquisa temática atual usa sessões em RAM; `legislativeResearchClients` é uma estrutura histórica, sem novas gravações pelas consultas da área do candidato/mandato (ADR 012). O monitor de emendas mantém também snapshots de programas do Transferegov e alertas deduplicados em `programNotifications`, sempre limitados à UF resolvida no cadastro do tenant. A baseline de programas é criada e renovada automaticamente ao acessar o painel, sem exigir configuração de credenciais, e contém todos os registros com prazo aberto ou próximo do encerramento; registros futuros e encerrados não fazem parte da baseline corrente. Snapshots de fontes setoriais registram os códigos que já estabeleceram baseline, cobertura parcial e motivos normalizados de falha por emenda; o último resultado conhecido é preservado quando apenas parte da fonte pode ser atualizada.
 
 Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries` como histórico imutável e em `complianceCnpjLatest` como último retrato por tenant/CNPJ. Ambos preservam resultado normalizado, payload da fonte, autor e proveniência; credenciais nunca são persistidas.
 
 A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém subcoleções `amendments` (uma emenda por documento, com versões por hash) e `sources` (cobertura e linhas normalizadas). O hash usa versão do esquema, ano e código oficial do autor; o tenant está no caminho. O navegador acessa a visão somente pela callable autorizada, conforme o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
 ### Cache de notícias na web
+
+> Estrutura legada, sem leitura ou escrita pelas consultas atuais. O [ADR 012](adr/ADR-012-consultas-tematicas-efemeras.md) substitui a reutilização persistente deste fluxo. Os detalhes abaixo são histórico técnico.
 
 `mandateWebNewsCache/{tenantId}/queries/{queryHash}` é privado do backend, acessível somente pela callable autorizada. O SHA-256 usa versão do esquema, tenant, nome normalizado (NFC, espaços consolidados e minúsculas), identificador oficial `id`, `source`, datas inclusivas e consulta normalizada. Datas e identidade são validadas antes de calcular a chave ou acessar documentos. Campos:
 
@@ -75,6 +77,8 @@ A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém s
 Não existe TTL de exclusão nem limpeza agendada nesta etapa. Expiração de frescor não apaga o último sucesso: ele pode permanecer para nova tentativa, mas não é servido como atual. Novas pesquisas/identidades geram documentos distintos, sem migração ou reaproveitamento cruzado. O resultado tem orçamento máximo de 800.000 bytes UTF-8 serializados, reservando margem para estrutura Firestore; exceder gera erro sem truncar nem renovar sucesso anterior. Política de reutilização, leases e falhas: [Módulo Mandato](modules/mandate.md#notícias-na-web--cache-e-cooldown-passos-1-a-4).
 
 ### Monitor legislativo e boletins
+
+> Histórico de estruturas legadas: substituídas no fluxo temático pelo [ADR 012](adr/ADR-012-consultas-tematicas-efemeras.md). As consultas atuais não escrevem nessas coleções nem executam monitor ou boletins. Os dados históricos existentes não foram removidos.
 
 | Caminho | Conteúdo |
 | --- | --- |
@@ -98,6 +102,12 @@ Documentos-fonte preservam URL, captura, tipo, SHA-256, tamanho e metadados de e
 
 O instante de captura exige data civil válida e fuso explícito, com precisão até milissegundos; formatos ISO equivalentes são normalizados para UTC. Essa normalização não atribui hora de publicação ao ato. Arquivos ligados a uma proposição podem ter metadados próprios de anexação, sem virarem novas ocorrências: seu texto complementa o evento original com referências às respectivas provas.
 
+
+## Sessões interativas de pesquisa por tema
+
+`official-source-search.ts` mantém apenas consultas ativas por tenant e usuário, com filtros escolhidos pelo político, cursor opaco, resultados deduplicados e expiração. Ao encerrar ou cancelar, descarta os dados do servidor; a tela mantém os lotes recebidos somente em RAM até limpar ou sair, conforme o [ADR 013](adr/ADR-013-ciclo-efemero-e-acesso-tecnico.md). Não cria coleção de pesquisa ou alteração no monitor persistente. Limites e contrato: [Integrações](integrations.md#consulta-interativa-de-fontes-na-área-do-candidato).
+
+`OfficialSourceDocument` representa um trecho com publicação e páginas verificáveis, sem comprovação suficiente para ser ato individual. Circula somente em `documentExcerpts` e em linhas de consulta `document-excerpt`. A identidade é documental e derivada; a data é a da publicação, sem criar uma data do ato. Não é `MonitorEvent`, ocorrência, entrega ou documento de evidência persistível do monitor legado.
 
 ## Comunicação e mobilização especializada
 

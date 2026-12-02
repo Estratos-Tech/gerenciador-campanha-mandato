@@ -1,6 +1,36 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
+test('consulta delimitada conserva o catálogo concluído e a janela original enquanto recupera documentos', () => {
+  const { openSourceRecovery } = require('../lib/legislative-monitor-recovery');
+  const query = { now: '2026-12-02T15:00:00Z', queryFromDay: '2026-11-23', queryThroughDay: '2026-11-26' };
+  const saved = { ...openSourceRecovery('sp', query), listingComplete: true, seen: ['synthetic-completed'], pending: [{ id: 'synthetic-pending', seed: {}, progress: {} }] };
+  const resumed = openSourceRecovery('sp', { ...query, state: { sourceCheckpoint: JSON.stringify(saved) } });
+  assert.equal(resumed.from, '2026-11-23'); assert.equal(resumed.through, '2026-11-26');
+  assert.equal(resumed.listingComplete, true); assert.deepEqual(resumed.seen, ['synthetic-completed']);
+  assert.equal(resumed.pending.length, 1);
+});
+
+test('consulta de um dia não cria pendência no domingo anterior à data inicial', () => {
+  const { openSourceDays } = require('../lib/legislative-monitor-recovery');
+  const plan = openSourceDays('dou', { now: '2026-12-01T20:00:00Z', queryFromDay: '2026-11-23', queryThroughDay: '2026-11-23', state: { baselineAt: '2026-11-23T02:59:59.999Z' } });
+  assert.equal(plan.recovery.from, '2026-11-23');
+  assert.deepEqual(plan.days, ['2026-11-23']);
+});
+
+test('janela interativa termina no dia solicitado, preservando captura atual e calendário de São Paulo', () => {
+  const { collectionWindowEnd, openSourceDays } = require('../lib/legislative-monitor-recovery');
+  const now = '2026-12-01T16:00:00Z';
+  assert.equal(collectionWindowEnd({ now }), now);
+  assert.equal(collectionWindowEnd({ now, queryThroughDay: '2026-12-01' }), now);
+  const end = collectionWindowEnd({ now, queryThroughDay: '2026-11-26' });
+  assert.equal(end, '2026-11-27T02:59:59.999Z');
+  assert.throws(() => collectionWindowEnd({ now, queryThroughDay: '2026-02-31' }));
+  assert.throws(() => collectionWindowEnd({ now, queryThroughDay: '2026-12-02' }));
+  const planned = openSourceDays('diario-teste', { now, queryThroughDay: '2026-11-26', state: { baselineAt: '2026-11-24T00:00:00-03:00' } });
+  assert.equal(planned.recovery.through, '2026-11-26'); assert.ok(planned.days.every(day => day <= '2026-11-26'));
+});
+
 test('dias de diário recuperam o intervalo e alternam falhas sem bloquear hoje',()=>{
  const {openSourceDays}=require('../lib/legislative-monitor-recovery');
  const first=openSourceDays('diario-teste',{now:'2026-11-26T15:00:00Z',state:{baselineAt:'2026-11-20T12:00:00Z'}});

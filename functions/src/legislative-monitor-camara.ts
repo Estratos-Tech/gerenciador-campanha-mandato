@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
+import { collectionWindowEnd } from './legislative-monitor-recovery';
 import { mapLimit, type MonitorEvent, type MonitorSourceResponse, type MonitorSourceState } from './legislative-monitor-core';
 
 type FetchLike = typeof fetch;
-type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string };
+type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string; queryFromDay?: string; queryThroughDay?: string };
 type PageResult = { items: any[]; warnings: string[]; error?: string; retryableFailure?: boolean; nextUrl?: string; visitedPageHashes: string[] };
 type RetryProposal = { id: string; start: string; end: string; movementNextUrl?: string; movementVisitedPageHashes?: string[] };
 type ListingWindow = { start: string; end: string; nextUrl: string | null; queue: string[]; visitedPageHashes: string[] };
@@ -48,8 +49,9 @@ function sourceDateFields(value: unknown): Pick<MonitorEvent, 'occurredAt' | 'oc
 }
 
 function collectionStart(input: CollectionInput, completedThrough?: string): Date {
+  if (input.queryFromDay) return new Date(`${input.queryFromDay}T12:00:00Z`);
   const checkpoint = completedThrough || input.state?.lastSuccessAt || input.state?.baselineAt;
-  const fallback = new Date(Date.parse(input.now) - 24 * 60 * 60 * 1000);
+  const fallback = new Date(Date.parse(collectionWindowEnd(input)) - 24 * 60 * 60 * 1000);
   const base = checkpoint ? new Date(checkpoint) : fallback;
   if (!Number.isFinite(base.getTime())) return fallback;
   base.setUTCDate(base.getUTCDate() - 1);
@@ -60,6 +62,7 @@ function eventIsAfterBaseline(value: unknown, input: CollectionInput): boolean {
   if (!input.state?.baselineAt) return true;
   const day = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
   if (day) {
+    if (input.queryFromDay) return day >= input.queryFromDay;
     const baselineDay = dateOnly(new Date(input.state.baselineAt));
     return day > baselineDay;
   }
@@ -440,12 +443,12 @@ export async function collectCamaraSource(input: CollectionInput, fetcher: Fetch
   checkpoint.retry = retryQueue;
 
   if (checkpoint.window && checkpoint.window.queue.length === 0 && checkpoint.window.nextUrl === null) {
-    checkpoint.completedThrough = input.now;
+    checkpoint.completedThrough = collectionWindowEnd(input);
     checkpoint.window = undefined;
   }
   if (!checkpoint.window) {
     const start = dateOnly(collectionStart(input, checkpoint.completedThrough));
-    const end = dateOnly(new Date(input.now));
+    const end = dateOnly(new Date(collectionWindowEnd(input)));
     const listUrl = new URL(CAMARA_API + '/proposicoes');
     listUrl.search = new URLSearchParams({
       dataInicio: start,
@@ -502,7 +505,7 @@ export async function collectCamaraSource(input: CollectionInput, fetcher: Fetch
 
   checkpoint.retry = [...new Map(checkpoint.retry.map(item => [item.id + ':' + item.start + ':' + item.end, item])).values()];
   if (window.queue.length === 0 && window.nextUrl === null) {
-    checkpoint.completedThrough = input.now;
+    checkpoint.completedThrough = collectionWindowEnd(input);
     checkpoint.window = undefined;
   }
   if (checkpoint.retry.length) warnings.push('Uma ou mais proposições ficaram pendentes para nova tentativa.');
@@ -513,7 +516,7 @@ export async function collectCamaraSource(input: CollectionInput, fetcher: Fetch
   return {
     status: partial ? 'partial' : 'ok',
     events,
-    ...(partial ? { sourceCheckpoint: JSON.stringify(checkpoint) } : { nextCursor: input.now, sourceCheckpoint: '' }),
+    ...(partial ? { sourceCheckpoint: JSON.stringify(checkpoint) } : { nextCursor: collectionWindowEnd(input), sourceCheckpoint: '' }),
     ...(partial ? { warning: [...new Set(warnings)].slice(0, 8).join(' ') || 'A coleta da Câmara continuará na próxima execução.' } : {}),
   };
 }

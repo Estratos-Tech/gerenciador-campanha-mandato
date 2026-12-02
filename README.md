@@ -45,6 +45,7 @@ O Compose de produção constrói um bundle próprio e o serve com Nginx na port
 
 ```bash
 npm run lint
+npm run check:types
 npm run check:docs
 npm run check:build
 npm run test:unit

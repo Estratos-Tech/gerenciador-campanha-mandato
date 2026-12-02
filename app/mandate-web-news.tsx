@@ -32,8 +32,8 @@ function day(delta = 0) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export function MandateWebNews({ name, tenantId, publicQuery }: {
-  name: string; tenantId?: string; publicQuery: MandatePublicQuery;
+export function MandateWebNews({ name, tenantId, publicQuery, freshOnly = false }: {
+  name: string; tenantId?: string; publicQuery: MandatePublicQuery; freshOnly?: boolean;
 }) {
   const [start, setStart] = useState(day(-30));
   const [end, setEnd] = useState(day());
@@ -85,18 +85,18 @@ export function MandateWebNews({ name, tenantId, publicQuery }: {
   }
   return <div className="space-y-6" aria-busy={loading}>
     <header>
-      <p className="eyebrow">Voz do mandato</p>
+      <p className="eyebrow">{freshOnly ? 'Temas escolhidos por você' : 'Voz do mandato'}</p>
       <h1 className="mt-2">Notícias na web</h1>
-      <p className="mt-3">Notícias sobre <strong>{name || 'parlamentar não cadastrado'}</strong> no Google News RSS, separadas das fontes oficiais.</p>
+      <p className="mt-3">Notícias sobre <strong>{name || (freshOnly ? 'tema não informado' : 'parlamentar não cadastrado')}</strong> no Google News RSS, separadas das fontes oficiais.</p>
     </header>
     <article className="rounded-2xl border bg-card p-6 space-y-4">
       <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void search(); }}>
-        <label>De<input required disabled={loading} aria-label="Notícias na web: data inicial" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" value={start} onChange={e => { setStart(e.target.value); reset(); }} /></label>
-        <label>Até<input required disabled={loading} aria-label="Notícias na web: data final" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" min={start} value={end} onChange={e => { setEnd(e.target.value); reset(); }} /></label>
-        <button disabled={loading || !name || !start || !end} className="rounded-full border bg-primary px-5 py-3 font-bold text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="submit">Buscar notícias / carregar cache</button>
+        <label>De<input required disabled={loading} aria-label="Notícias na web: data inicial" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" value={start} onInput={e => { setStart(e.currentTarget.value); reset(); }} onChange={e => { setStart(e.target.value); reset(); }} /></label>
+        <label>Até<input required disabled={loading} aria-label="Notícias na web: data final" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" min={start} value={end} onInput={e => { setEnd(e.currentTarget.value); reset(); }} onChange={e => { setEnd(e.target.value); reset(); }} /></label>
+        <button disabled={loading || !name || !start || !end} className="rounded-full border bg-primary px-5 py-3 font-bold text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="submit">{freshOnly ? 'Pesquisar notícias sobre o tema' : 'Buscar notícias / carregar cache'}</button>
       </form>
       <p className="text-sm text-muted-foreground">Até 32 dias por consulta, incluindo a data final. Somente título, data e link do Google News RSS, sem acesso ao conteúdo dos artigos. Cobertura limitada e sujeita a homônimos; não confirma menções no conteúdo.</p>
-      <p className="text-sm text-muted-foreground">A mesma pesquisa usa cache por 30 minutos após o sucesso; recarregar a página não reinicia o prazo. Outro período permite nova pesquisa. A identidade é confirmada pelo cadastro do cliente no servidor; o link pode ser intermediário do RSS.</p>
+      <p className="text-sm text-muted-foreground">{freshOnly ? 'Cada solicitação consulta o RSS pelo tema escolhido, sem cache persistente. Nenhuma notícia é enviada por e-mail e o link pode ser intermediário do RSS.' : 'A mesma pesquisa usa cache por 30 minutos após o sucesso; recarregar a página não reinicia o prazo. Outro período permite nova pesquisa. A identidade é confirmada pelo cadastro do cliente no servidor; o link pode ser intermediário do RSS.'}</p>
     </article>
     {loading && <p role="status">Consultando Google News RSS…</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}

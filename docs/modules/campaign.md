@@ -31,6 +31,10 @@ Organizar aquisição, rede de lideranças, apoiadores, agenda, grupos, engajame
 - Atualizações não podem trocar `tenantId` ou reatribuir árvore sem operação autorizada.
 - Exclusão ou inativação deve preservar a rastreabilidade necessária; não usar remoção para esconder inconsistências.
 
+## Pesquisa na área do candidato
+
+Administradores ativos do próprio cliente acessam **Pesquisa legislativa → Temas e fontes oficiais** e **Notícias por tema**. Os temas são escolhidos pelo usuário, sem uma lista fixa de assuntos. As novas abas consultam fontes em modo de leitura e não criam pesquisas salvas, configurações de monitor ou entregas. A aba de pesquisa/ideias mantém o fluxo anterior. Escopo, autorização, limites e distinção entre notícias e publicações oficiais: [especificação](../specs/emendas-e-pesquisa-legislativa.md#consulta-ativa-na-área-do-candidato-e-do-mandato--decisão-de-01122026) e [integrações](../integrations.md#consulta-interativa-de-fontes-na-área-do-candidato).
+
 ## Falhas e limites
 
 - Emuladores não possuem dados iniciais.

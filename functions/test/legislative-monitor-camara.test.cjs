@@ -35,6 +35,29 @@ function routeId(path, pattern) {
   return path.match(pattern)?.[1];
 }
 
+test('consulta inclusiva conserva proposta com data civil no primeiro dia escolhido', async () => {
+  const result = await collectCamaraSource({ now: '2026-12-01T20:00:00Z', queryFromDay: '2026-11-23', queryThroughDay: '2026-11-23', state: { baselineAt: '2026-11-23T02:59:59.999Z' } }, async input => {
+    const url = new URL(input);
+    if (url.pathname === '/api/v2/proposicoes') {
+      assert.equal(url.searchParams.get('dataInicio'), '2026-11-23');
+      return list([{ id: 1 }]);
+    }
+    if (url.pathname === '/api/v2/proposicoes/1') return response({ dados: proposal(1, '2026-11-23') });
+    if (url.pathname === '/api/v2/proposicoes/1/tramitacoes') return list([]);
+    throw Error('Rota sintética inesperada');
+  });
+  assert.ok(result.events.some(event => event.kind === 'proposal' && event.occurredOn === '2026-11-23'));
+});
+
+test('consulta histórica limita a busca à data escolhida sem usar o relógio como cursor', async () => {
+  const calls = [];
+  const result = await collectCamaraSource({ state: BASELINE, now: '2026-12-01T18:00:00Z', queryThroughDay: '2026-11-26' }, async url => {
+    calls.push(new URL(url)); return list([]);
+  });
+  assert.equal(calls[0].searchParams.get('dataFim'), '2026-11-26');
+  assert.equal(result.nextCursor, '2026-11-27T02:59:59.999Z');
+});
+
 test('coleta movimentos recentes de proposição antiga e preserva duas ocorrências distintas e o inteiro teor', async () => {
   const calls = [];
   const fetcher = async url => {

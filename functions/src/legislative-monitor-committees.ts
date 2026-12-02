@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { mapLimit, normalizeMatchText, type MonitorEvent, type MonitorSourceResponse, type MonitorSourceState } from './legislative-monitor-core';
+import { collectionWindowEnd, readSourceBytes } from './legislative-monitor-recovery';
 
-type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string };
+type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string; queryThroughDay?: string };
 type FetchLike = typeof fetch;
 type SourceRow = Record<string, any>;
-type SourceWindow = { start: string; end: string; warning?: string };
+type SourceWindow = { start: string; end: string; through: string; warning?: string };
 type DocumentText = {
   text: string;
   evidence?: NonNullable<MonitorEvent['evidence']>;
@@ -22,7 +23,7 @@ const MAX_CAMARA_PAGES = 50;
 const CAMARA_PAGE_SIZE = 100;
 const MAX_SENADO_MEETINGS = 250;
 const MAX_SENADO_DOCUMENTS = 80;
-const MAX_DOCUMENT_TEXT_CHARS = 80_000;
+const MAX_DOCUMENT_TEXT_CHARS = 2_000_000;
 const MAX_INLINE_EVIDENCE_BYTES = 350_000;
 const LOOKBACK_DAYS = 60;
 const LOOKAHEAD_DAYS = 30;
@@ -49,11 +50,11 @@ function shiftDay(day: string, amount: number): string {
 }
 
 function collectionWindow(input: CollectionInput): SourceWindow {
-  const now = new Date(input.now);
-  if (!Number.isFinite(now.getTime())) throw new Error('Relógio de coleta inválido.');
-  const today = officialDay(now);
+  const through = new Date(collectionWindowEnd(input)).toISOString();
+  const boundary = new Date(through);
+  const today = officialDay(boundary);
   const checkpoint = input.state?.sourceCheckpoint || input.state?.lastSuccessAt || input.state?.baselineAt;
-  const parsedCheckpoint = checkpoint ? new Date(checkpoint) : new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const parsedCheckpoint = checkpoint ? new Date(checkpoint) : new Date(boundary.getTime() - 24 * 60 * 60 * 1000);
   if (!Number.isFinite(parsedCheckpoint.getTime())) throw new Error('Checkpoint da coleta inválido.');
   let start = shiftDay(officialDay(parsedCheckpoint), -1);
   const oldest = shiftDay(today, -LOOKBACK_DAYS);
@@ -62,7 +63,7 @@ function collectionWindow(input: CollectionInput): SourceWindow {
     start = oldest;
     warning = `A janela foi limitada aos últimos ${LOOKBACK_DAYS} dias; o período anterior não foi consultado.`;
   }
-  return { start, end: shiftDay(today, LOOKAHEAD_DAYS), ...(warning ? { warning } : {}) };
+  return { start, end: input.queryThroughDay ? today : shiftDay(today, LOOKAHEAD_DAYS), through, ...(warning ? { warning } : {}) };
 }
 
 function retryCheckpoint(input: CollectionInput): string {
@@ -117,8 +118,7 @@ async function readResponse(url: string | URL, fetcher: FetchLike, accept = 'app
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.byteLength > MAX_RESPONSE_BYTES) throw new Error('Resposta excede o limite da coleta.');
+  const bytes = await readSourceBytes(response, MAX_RESPONSE_BYTES);
   return { response, bytes };
 }
 
@@ -363,11 +363,10 @@ export async function collectCamaraCommitteeSource(input: CollectionInput, fetch
   });
   const events = eventResults.flat();
   const warning = boundedWarning(warnings);
-  const capturedAt = new Date(input.now).toISOString();
   return {
     status: warning ? 'partial' : 'ok',
     events,
-    ...(retryableFailure ? { sourceCheckpoint: retryCheckpoint(input) } : { sourceCheckpoint: capturedAt }),
+    ...(retryableFailure ? { sourceCheckpoint: retryCheckpoint(input) } : { sourceCheckpoint: window.through }),
     ...(warning ? { warning } : {}),
   };
 }
@@ -384,17 +383,22 @@ function safeSenadoAgendaDocument(value: unknown): URL | undefined {
   }
 }
 
-function truncateText(value: string): { text: string; truncated: boolean } {
-  if (value.length <= MAX_DOCUMENT_TEXT_CHARS) return { text: value, truncated: false };
-  return { text: value.slice(0, MAX_DOCUMENT_TEXT_CHARS), truncated: true };
-}
-
 async function readSenadoAgendaDocument(value: unknown, fetcher: FetchLike, capturedAt: string): Promise<DocumentText> {
   const url = safeSenadoAgendaDocument(value);
-  if (!url) return { text: '', warning: 'URL do documento da reunião fora da rota oficial de documentos do Senado.' };
+  if (!url) return { text: '', warning: 'URL do documento da reunião fora da rota oficial de documentos do Senado.', retryable: true };
+  let evidence: NonNullable<MonitorEvent['evidence']> | undefined;
   try {
     const { response, bytes } = await readResponse(url, fetcher, 'application/pdf,text/html;q=0.9,text/plain;q=0.8');
     const contentType = response.headers.get('content-type') || 'application/octet-stream';
+    evidence = {
+      sourceUrl: url.href,
+      contentSha256: createHash('sha256').update(bytes).digest('hex'),
+      capturedAt,
+      contentType,
+    };
+    const warnings: string[] = [];
+    if (bytes.byteLength <= MAX_INLINE_EVIDENCE_BYTES) evidence.rawContentBase64 = bytes.toString('base64');
+    else warnings.push('Documento acima do limite de evidência bruta inline; URL e hash oficiais foram preservados.');
     let extracted: string;
     if (/pdf/i.test(contentType) || bytes.subarray(0, 5).toString('ascii') === '%PDF-') {
       const { PDFParse } = await import('pdf-parse');
@@ -411,23 +415,15 @@ async function readSenadoAgendaDocument(value: unknown, fetcher: FetchLike, capt
     } else if (/text\//i.test(contentType)) {
       extracted = bytes.toString('utf8').trim();
     } else {
-      return { text: '', warning: 'Documento oficial da reunião obtido, mas o formato não tem extração textual comprovada.' };
+      return { text: '', evidence, warning: [...warnings, 'Documento oficial da reunião obtido, mas o formato não tem extração textual comprovada.'].join(' '), retryable: true };
     }
-    const limited = truncateText(extracted);
-    const evidence: NonNullable<MonitorEvent['evidence']> = {
-      sourceUrl: url.href,
-      contentSha256: createHash('sha256').update(bytes).digest('hex'),
-      capturedAt,
-      contentType,
-    };
-    const warnings: string[] = [];
-    if (bytes.byteLength <= MAX_INLINE_EVIDENCE_BYTES) evidence.rawContentBase64 = bytes.toString('base64');
-    else warnings.push('Documento acima do limite de evidência bruta inline; URL e hash oficiais foram preservados.');
-    if (limited.truncated) warnings.push(`Texto do documento truncado em ${MAX_DOCUMENT_TEXT_CHARS} caracteres.`);
-    if (!limited.text) warnings.push('Documento oficial sem texto extraível.');
-    return { text: limited.text, evidence, ...(warnings.length ? { warning: warnings.join(' ') } : {}) };
+    if (extracted.length > MAX_DOCUMENT_TEXT_CHARS) {
+      return { text: '', evidence, warning: [...warnings, 'Texto do documento oficial excede o limite de 2.000.000 caracteres; leitura integral pendente.'].join(' '), retryable: true };
+    }
+    if (!extracted) warnings.push('Documento oficial sem texto extraível.');
+    return { text: extracted, evidence, ...(warnings.length ? { warning: warnings.join(' ') } : {}), ...(!extracted ? { retryable: true } : {}) };
   } catch {
-    return { text: '', warning: 'Falha ao obter ou extrair documento oficial da reunião do Senado.', retryable: true };
+    return { text: '', ...(evidence ? { evidence } : {}), warning: 'Falha ao obter ou extrair documento oficial da reunião do Senado.', retryable: true };
   }
 }
 
@@ -649,7 +645,7 @@ export async function collectSenadoCommitteeSource(input: CollectionInput, fetch
   return {
     status: 'partial',
     events,
-    sourceCheckpoint: retryableFailure ? retryCheckpoint(input) : new Date(input.now).toISOString(),
+    sourceCheckpoint: retryableFailure ? retryCheckpoint(input) : window.through,
     ...(warning ? { warning } : {}),
   };
 }

@@ -9,6 +9,7 @@ import {
 } from "./legislative-monitor-core";
 import {
   boundedSourceFetch,
+  collectionWindowEnd,
   decodeSourceCheckpoint,
   encodeSourceCheckpoint,
   finishSourceRecovery,
@@ -18,7 +19,7 @@ import {
   type SourceRecoveryTask,
 } from "./legislative-monitor-recovery";
 
-type Input = { state?: MonitorSourceState; cursor?: string; now: string };
+type Input = { state?: MonitorSourceState; cursor?: string; now: string; queryThroughDay?: string };
 type FetchLike = typeof fetch;
 type Capture = { bytes: Buffer; url: string; contentType: string };
 type Candidate = {
@@ -424,7 +425,7 @@ export async function collectRjSource(
     recovery = openSourceRecovery("rj", { ...input, state }) as RjRecovery;
     nowDate = new Date(input.now);
     if (!Number.isFinite(nowDate.getTime())) throw new Error("Relógio de coleta inválido.");
-    today = saoPauloDay(nowDate);
+    today = saoPauloDay(new Date(collectionWindowEnd(input)));
     if (recovery.page > 99_999_999)
       throw new Error("Start de retomada da ALERJ excede o limite oficial observado.");
   } catch (error) {

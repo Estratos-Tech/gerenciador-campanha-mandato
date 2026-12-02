@@ -65,6 +65,11 @@ function senateFetch({ failLists = false, failDetail = false, failDocument = fal
   return { calls, fetcher };
 }
 
+function withDocument(response) {
+  const original = senateFetch().fetcher;
+  return (url, options) => new URL(url).href === documentUrl ? response() : original(url, options);
+}
+
 const input = {
   now: '2026-11-25T15:00:00-03:00',
   state: {
@@ -219,4 +224,64 @@ test('Senado recupera informes posteriores ao baseline quando o texto chega apó
   }, senateFetch().fetcher);
   assert.ok(result.events.some(event => event.sourceEventId === 'movement:2330874'));
   assert.ok(result.events.some(event => event.sourceEventId === 'movement:' + reportId));
+});
+
+test('Senado pesquisa expressão após 80 mil caracteres do inteiro teor sem corte', async () => {
+  const marker = 'expressao literal somente depois do antigo limite';
+  const html = `<html><body>${'x'.repeat(2_000_000 - marker.length - 1)} ${marker}</body></html>`;
+  const result = await collectSenadoSource(input, withDocument(() => new Response(html, { headers: { 'content-type': 'text/html' } })));
+  const proposal = result.events.find(event => event.kind === 'proposal');
+  assert.ok(proposal.body.includes(marker));
+  assert.equal(result.sourceCheckpoint, new Date(input.now).toISOString());
+  assert.doesNotMatch(result.warning, /truncado/i);
+});
+
+test('Senado marca inteiro teor acima de 2 milhões de caracteres como pendente', async () => {
+  const html = `<html><body>${'x'.repeat(2_000_001)}</body></html>`;
+  const result = await collectSenadoSource(input, withDocument(() => new Response(html, { headers: { 'content-type': 'text/html' } })));
+  const proposal = result.events.find(event => event.kind === 'proposal');
+  assert.equal(proposal.body, ementa);
+  assert.match(result.warning, /excede.*2.000.000|2.000.000.*excede/i);
+  assert.equal(result.sourceCheckpoint, new Date(input.state.lastAttemptAt).toISOString());
+  assert.match(proposal.evidence.contentSha256, /^[a-f0-9]{64}$/);
+});
+
+test('Senado interrompe leitura acima do limite de bytes e conserva retomada', async () => {
+  let pulls = 0;
+  let arrayBufferCalled = false;
+  const response = new Response(new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      if (pulls === 1) controller.enqueue(new Uint8Array(15_000_000));
+      else if (pulls === 2) controller.enqueue(new Uint8Array(1));
+      else controller.close();
+    },
+  }), { headers: { 'content-type': 'text/plain' } });
+  response.arrayBuffer = async () => { arrayBufferCalled = true; return new ArrayBuffer(0); };
+  const result = await collectSenadoSource(input, withDocument(() => response));
+  assert.equal(arrayBufferCalled, false);
+  assert.ok(pulls >= 2);
+  assert.equal(result.sourceCheckpoint, new Date(input.state.lastAttemptAt).toISOString());
+  assert.match(result.warning, /inteiro teor|documento/i);
+  assert.equal(result.events.find(event => event.kind === 'proposal').evidence, undefined);
+});
+
+test('consulta histórica do Senado limita apresentação e atualização ao dia final', async () => {
+  const historical = { ...input, state: { baselineAt: input.state.baselineAt }, now: '2026-12-01T15:00:00-03:00', queryThroughDay: '2026-11-25' };
+  const calls = [];
+  const fetcher = async url => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    if (parsed.pathname === '/dadosabertos/processo') return jsonResponse(parsed.searchParams.has('numdias')
+      ? [{ ...listingItem, dataUltimaAtualizacao: '2026-11-26T10:00:00-03:00' }]
+      : []);
+    throw new Error(`Detalhe fora do recorte: ${parsed.href}`);
+  };
+  const result = await collectSenadoSource(historical, fetcher);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].searchParams.get('dataInicioApresentacao'), '2026-11-23');
+  assert.equal(calls[0].searchParams.get('dataFimApresentacao'), '2026-11-25');
+  assert.deepEqual(result.events, []);
+  assert.equal(result.sourceCheckpoint, '2026-11-26T02:59:59.999Z');
+  assert.match(result.warning, /30 dias|históric/i);
 });

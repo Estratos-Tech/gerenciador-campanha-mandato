@@ -14,10 +14,28 @@ test('PDF separa ato confirmado do seguinte e usa a mesma identidade dos campos 
  assert.match(act.body,/SUS/);assert.doesNotMatch(act.body,/saúde mental|12\.516/);
  assert.equal(act.page,149);assert.equal(act.identity.method,'derived-official-fields-v1');
 });
-test('termos de outro ato ou de outra coluna não contaminam o corpo',()=>{
- const result=extractDouPageActs({width:600,height:800,items:[...header,...first.map(x=>({...x,width:210})),item('PORTARIA GM/MS Nº 12.516, DE 19 DE NOVEMBRO DE 2026',100,330,210),item('Altera critérios sobre saúde mental no SUS.',120,330,210),footer]},meta);
- assert.equal(result.acts.length,0,'layout de colunas sem atribuição inequívoca deve ser retido');
- assert.match(result.warnings.join(' '),/coluna|layout/i);
+test('atos em duas colunas são segmentados sem cruzar ementas e corpos',()=>{
+ const right=[
+  item('PORTARIA GM/MS Nº 12.516, DE 19 DE NOVEMBRO DE 2026',100,330,210),
+  item('Altera critérios de outra ação do SUS.',120,330,210),
+  item('O MINISTRO DE ESTADO DA SAÚDE resolve:',140,330,210),
+  item('Art. 1º Aplicam-se critérios distintos.',160,330,210),
+ ];
+ const result=extractDouPageActs({width:600,height:800,items:[...header,...first.map(x=>({...x,width:210})),...right,footer]},meta);
+ assert.equal(result.acts.length,2);
+ const leftAct=result.acts.find(a=>a.identity.number==='12515'),rightAct=result.acts.find(a=>a.identity.number==='12516');
+ assert.ok(leftAct);assert.ok(rightAct);
+ assert.match(leftAct.body,/SUS aplica estes critérios/);assert.doesNotMatch(leftAct.body,/critérios distintos|outra ação/);
+ assert.match(rightAct.body,/critérios distintos/);assert.doesNotMatch(rightAct.body,/SUS aplica estes critérios/);
+ assert.notEqual(leftAct.identity.id,rightAct.identity.id);
+ assert.equal(leftAct.complete,false);assert.equal(rightAct.complete,false,'a outra coluna não fecha uma continuação');
+});
+test('uma continuação sem título na coluna vizinha não é anexada ao ato identificado',()=>{
+ const right=[item('Trecho independente de outra matéria.',170,330,210),item('Outro parágrafo separado.',190,330,210),item('Conteúdo alheio continua.',210,330,210),item('Fecho de outra matéria.',230,330,210)];
+ const result=extractDouPageActs({width:600,height:800,items:[...header,...first.map(x=>({...x,width:210})),...right,footer]},meta);
+ assert.equal(result.acts.length,1);
+ assert.doesNotMatch(result.acts[0].body,/outra matéria|outra coluna/);
+ assert.equal(result.acts[0].complete,false);
 });
 test('sem órgão oficial, ementa normativa ou número válido não inventa ato elegível',()=>{
  for(const items of [first,[...header,item('PORTARIA GM/MS Nº 12515',100),...first.slice(1)],[item('Empresa particular',60),...first]]) assert.equal(extractDouPageActs({width:600,height:800,items:[...items,footer]},meta).acts.length,0);

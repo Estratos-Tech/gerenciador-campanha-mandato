@@ -22,10 +22,29 @@ export type DouArchiveRecord = {
   title: string;
   summary: string;
   body: string;
+  hierarchy?: string[];
   officialUrl: string;
   originalOfficialUrl: string;
   xmlSha256: string;
   scope?: DouFederalScope | null;
+  parentContext?: {
+    id: string;
+    title: string;
+    summary: string;
+    hierarchy: string[];
+    officialUrl: string;
+    xmlSha256: string;
+    scope?: DouFederalScope | null;
+  };
+};
+
+export type InlabsIndexSection = { zip: boolean; pdf: boolean };
+export type InlabsIndexCatalog = {
+  complete: boolean;
+  date: string;
+  fileCount: number;
+  sections: Record<'DO1' | 'DO1E', InlabsIndexSection>;
+  issues: string[];
 };
 
 function plain(value: unknown): string {
@@ -33,6 +52,92 @@ function plain(value: unknown): string {
   const document = load(value);
   document('script,style').remove();
   return document.text().replace(/\s+/g, ' ').trim();
+}
+
+/** Parses only the observed public INLABS listing shape; unknown rows or pagination keep absence unproven. */
+export function parseInlabsIndex(bytes: Uint8Array, expectedDay: string): InlabsIndexCatalog {
+  if (!validDay(expectedDay)) throw new Error('Data inválida para o índice do INLABS.');
+  const issues = new Set<string>();
+  const seenNames = new Set<string>();
+  const sections: InlabsIndexCatalog['sections'] = {
+    DO1: { zip: false, pdf: false },
+    DO1E: { zip: false, pdf: false },
+  };
+  let fileCount = 0;
+  let complete = false;
+  try {
+    const $ = load(Buffer.from(bytes).toString('utf8'));
+    const tables = $('#main-table');
+    if (tables.length !== 1 || !tables.hasClass('table') || !tables.hasClass('table-bordered') ||
+        !tables.hasClass('table-hover') || !tables.hasClass('table-sm') || !tables.hasClass('bg-white')) {
+      issues.add('index-table-contract-unknown');
+      return { complete, date: expectedDay, fileCount, sections, issues: [...issues] };
+    }
+    const table = tables.first();
+    const heads = table.find('thead tr');
+    const bodies = table.find('tbody');
+    if (heads.length !== 1 || heads.first().children('th').map((_, node) => $(node).text().trim()).get().join('|') !== 'Nome|Tamanho|Modificado' ||
+        bodies.length !== 1 || table.find('tfoot').length ||
+        $('[rel="next"], .pagination, [data-next-page]').length ||
+        $('a').toArray().some(node => /\b(?:próxima|proxima|next|mais)\b/i.test($(node).text()))) {
+      issues.add('index-pagination-or-header-unknown');
+      return { complete, date: expectedDay, fileCount, sections, issues: [...issues] };
+    }
+    const rows = bodies.first().children('tr').toArray();
+    let infoRows = 0;
+    for (const row of rows) {
+      const cells = $(row).children('td');
+      const anchors = $(row).find('a[href]').toArray();
+      if (cells.length === 4 && cells.toArray().every(cell => $(cell).hasClass('border-0')) && anchors.length === 1) {
+        const href = $(anchors[0]).attr('href') || '';
+        let target: URL;
+        try { target = new URL(href, 'https://inlabs.in.gov.br'); } catch { issues.add('index-info-row-invalid'); continue; }
+        if (target.origin !== 'https://inlabs.in.gov.br' || target.pathname !== '/' ||
+            target.searchParams.get('p') !== '' || target.searchParams.has('dl') ||
+            [...target.searchParams.keys()].some(key => key !== 'p') || $(anchors[0]).text().trim() !== '..') issues.add('index-info-row-invalid');
+        else infoRows++;
+        continue;
+      }
+      if (cells.length !== 3 || anchors.length !== 1) { issues.add('index-file-row-unknown'); continue; }
+      const href = $(anchors[0]).attr('href') || '';
+      let target: URL;
+      try { target = new URL(href, 'https://inlabs.in.gov.br'); } catch { issues.add('index-file-link-invalid'); continue; }
+      const name = target.searchParams.get('dl') || '';
+      if (target.origin !== 'https://inlabs.in.gov.br' || target.pathname !== '/' ||
+          target.searchParams.get('p') !== expectedDay ||
+          [...target.searchParams.keys()].some(key => !['p', 'dl'].includes(key)) || !name) {
+        issues.add('index-file-link-invalid');
+        continue;
+      }
+      if (seenNames.has(name)) { issues.add('index-duplicate-file'); continue; }
+      seenNames.add(name);
+      let section: 'DO1' | 'DO1E' | undefined;
+      let format: 'zip' | 'pdf' | undefined;
+      const zip = name.match(/^(\d{4}-\d{2}-\d{2})-(DO1E|DO1)\.zip$/i);
+      const pdf = name.match(/^(\d{4})_(\d{2})_(\d{2})_ASSINADO_do1(?:_extra_([A-Z]))?\.pdf$/i);
+      if (zip && zip[1] === expectedDay) { section = zip[2].toUpperCase() as 'DO1' | 'DO1E'; format = 'zip'; }
+      else if (pdf && `${pdf[1]}-${pdf[2]}-${pdf[3]}` === expectedDay) { section = pdf[4] ? 'DO1E' : 'DO1'; format = 'pdf'; }
+      else {
+        // Other DOU sections are valid entries, but they must still follow a recognizable date/name contract.
+        const otherZip = name.match(/^(\d{4}-\d{2}-\d{2})-(DO[23]E?)\.zip$/i);
+        const otherPdf = name.match(/^(\d{4})_(\d{2})_(\d{2})_ASSINADO_do[23](?:_extra_[A-Z])?\.pdf$/i);
+        if ((otherZip && otherZip[1] === expectedDay) || (otherPdf && `${otherPdf[1]}-${otherPdf[2]}-${otherPdf[3]}` === expectedDay)) {
+          fileCount++;
+          continue;
+        }
+        issues.add('index-filename-unknown');
+        continue;
+      }
+      if (format === 'zip' && sections[section].zip) issues.add('index-duplicate-section-zip');
+      sections[section][format] = true;
+      fileCount++;
+    }
+    if (!rows.length || infoRows !== 1 || fileCount < 1) issues.add('index-catalog-not-enumerable');
+    complete = issues.size === 0;
+  } catch {
+    issues.add('index-html-invalid');
+  }
+  return { complete, date: expectedDay, fileCount, sections, issues: [...issues] };
 }
 
 function readRecord(bytes: Uint8Array, expectedDay: string): DouArchiveRecord {
@@ -75,7 +180,7 @@ function readRecord(bytes: Uint8Array, expectedDay: string): DouArchiveRecord {
   const idMateria = article['@_idmateria'];
   if (idMateria !== undefined && (typeof idMateria !== 'string' || !/^\d{1,40}$/.test(idMateria))) throw new Error('invalid-official-metadata');
   return { id, section, edition, page, occurredOn: expectedDay, title, summary, body,
-    ...(idMateria !== undefined ? { idMateria } : {}), originalOfficialUrl,
+    ...(hierarchy?.length ? { hierarchy } : {}), ...(idMateria !== undefined ? { idMateria } : {}), originalOfficialUrl,
     officialUrl: officialUrl.href, xmlSha256: sha256(bytes),
     scope: !title ? undefined : candidate && confirmsFederalScope(candidate, summary, body) ? candidate : null };
 }
@@ -116,7 +221,6 @@ export function auditDouXmlArchive(input: { bytes: Uint8Array; date: string }) {
     try {
       if (bytes.byteLength > MAX_XML_BYTES) throw new Error('xml-size-exceeded');
       const record = readRecord(bytes, input.date);
-      if (!record.title) warnings.add('document-needs-parent-context');
       const key = `${record.section}:${record.edition}:${record.id}`;
       const previous = records.get(key);
       if (previous && previous.xmlSha256 !== record.xmlSha256) throw new Error('conflicting-official-id');
@@ -125,6 +229,30 @@ export function auditDouXmlArchive(input: { bytes: Uint8Array; date: string }) {
       rejectedFiles++;
       const code = error instanceof Error ? error.message : 'invalid-document';
       warnings.add(/^[a-z-]+$/.test(code) ? code : 'invalid-document');
+    }
+  }
+  const values = [...records.values()];
+  for (const record of values) {
+    if (record.title) continue;
+    const parents = record.idMateria ? values.filter((candidate) =>
+      candidate.id !== record.id && candidate.title && candidate.idMateria === record.idMateria &&
+      candidate.section === record.section && candidate.edition === record.edition &&
+      candidate.occurredOn === record.occurredOn &&
+      JSON.stringify(candidate.hierarchy || []) === JSON.stringify(record.hierarchy || [])) : [];
+    if (parents.length === 1) {
+      const parent = parents[0];
+      record.parentContext = {
+        id: parent.id,
+        title: parent.title,
+        summary: parent.summary,
+        hierarchy: [...(parent.hierarchy || [])],
+        officialUrl: parent.officialUrl,
+        xmlSha256: parent.xmlSha256,
+        scope: parent.scope,
+      };
+      record.scope = parent.scope;
+    } else {
+      warnings.add('document-needs-parent-context');
     }
   }
   return { coverage: 'unverified' as const, date: input.date, archiveSha256: sha256(input.bytes),

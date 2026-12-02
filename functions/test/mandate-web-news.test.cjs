@@ -84,7 +84,8 @@ function handlerFixture(profile, tenant) {
       const data = collection === 'users' ? profile : tenant;
       return { exists: !!data, data: () => data };
     } }) }) }) };
-    if (id === './mandate-web-news-cache') return { cachedWebNewsQuery: async data => { queries.push(data); return { count: 0 }; } };
+    if (id === './mandate-web-news-cache') return { cachedWebNewsQuery: async () => { throw Error('Cache persistente proibido na consulta sob demanda.'); } };
+    if (id === './mandate-web-news') return { webNewsQuery: async data => { queries.push(data); return { count: 0 }; } };
     return localRequire(id);
   } });
   return { handler: exports.mandatePublicData, reads, queries };
@@ -100,8 +101,8 @@ test('handler resolve identidade exclusivamente no tenant autorizado', async () 
   assert.equal(fixture.queries.length, 1);
   assert.equal(fixture.queries[0].identity, tenant.parliamentarian);
   assert.equal(fixture.queries[0].name, undefined);
-  assert.equal(fixture.queries[0].tenantId, 'tenant-a');
-  assert.deepEqual(Object.keys(fixture.queries[0]).sort(), ['end', 'identity', 'start', 'tenantId']);
+  assert.equal(fixture.queries[0].tenantId, undefined);
+  assert.deepEqual(Object.keys(fixture.queries[0]).sort(), ['end', 'identity', 'start']);
 });
 
 test('handler nega anônimo, perfil ausente/inativo, outro tenant, papel e escopo incorretos', async () => {
@@ -506,7 +507,8 @@ test('UI web envia apenas action, tenant e datas; modo separado não altera Toda
   assert.equal(find(tree, n => n.type === 'a'), undefined);
   const { MandateCommunication } = renderModule('../../app/mandate-content.tsx');
   const official = MandateCommunication({ name: 'Nome visual' });
-  assert.ok(find(official, n => n.type === 'button' && n.props.children === 'Notícias na web'));
+  assert.ok(find(official, n => n.type === 'button' && n.props.children === 'Notícias por tema'));
+  assert.equal(find(official, n => n.type === 'button' && n.props.children === 'Termos e boletins'), undefined);
   const select = find(official, n => n.type === 'select' && n.props['aria-label'] === 'Fonte da comunicação');
   assert.deepEqual(Array.from(select.props.children, n => n.props.children), ['Todas as fontes', 'Câmara', 'Senado', 'STF']);
   const web = renderModule('../../app/mandate-content.tsx', { official: 'web' }).MandateCommunication({ name: 'Nome visual' });

@@ -137,12 +137,14 @@ Firebase Authentication é a fonte de identidade de sessão. O perfil de autoriz
 | `operationRuns/{operationId}` + `steps/*` | instrumentação do backend; inicialmente, chamadas e sincronizações de emendas | resumo de status/duração, APIs consultadas e etapas de transformação/persistência; backend-only, retenção prevista de 90 dias |
 | `complianceCnpjQueries/{query}` | histórico integral de cada consulta, isolado por `tenantId` | auditoria e evolução da conformidade do beneficiário |
 | `complianceCnpjLatest/{tenantCnpjHash}` | último retrato integral por tenant e CNPJ | consulta rápida do estado mais recente |
-| `legislativeResearchClients/{tenant}` | rate limit/metadados | controle da pesquisa legislativa |
-| `legislativeResearchClients/{tenant}/searches/{id}` | busca Câmara/Senado e análise | histórico/detalhe na pesquisa e consulta pelo assistente |
+| `legislativeResearchClients/{tenant}` | estrutura histórica de rate limit/metadados | sem novas gravações pelas consultas atuais (ADR 012) |
+| `legislativeResearchClients/{tenant}/searches/{id}` | pesquisas históricas legadas | consultas atuais da área do candidato/mandato não salvam novos documentos; dados históricos não foram removidos |
 | `reimbursementClients/{tenant}/invoices/{hash}` | formulário de reembolso | lista/revisão em `reimbursements-view` |
 | subcoleções `attachment/{chunk}` e `audit/{version}` | upload base64 e transições | reconstrução/verificação do anexo e trilha de estado |
 
 #### Monitor legislativo e boletins
+
+> Histórico de estruturas legadas: substituídas no fluxo temático pelo [ADR 012](adr/ADR-012-consultas-tematicas-efemeras.md). As consultas atuais não escrevem nessas coleções nem executam monitor ou boletins. Os dados históricos existentes não foram removidos.
 
 O cadastro em `app/mandate-interests.tsx` chama `manageLegislativeMonitor`. O agendamento `pollLegislativeMonitor` consulta os adaptadores de Câmara, Senado, comissões, DOU e casas selecionadas, aplica a comparação em `legislative-monitor-core.ts` e persiste observações, ocorrências e fila por gabinete. Os caminhos ficam no [modelo de domínio](domain-model.md#monitor-legislativo-e-boletins).
 
@@ -252,7 +254,7 @@ O agendamento dos boletins usa `mandate-bulletins.ts` para consumir a fila e `ma
 | Financeiro | Formulários + catálogos locais + contratos → coleções financeiras → claims/lotes BB → API/webhook BB → conferência/resultado → telas e workbook. |
 | Mandato | TSE/Câmara/Senado/STF/IBGE + snapshots locais → `mandatePublicData` ou fetch direto → agenda, mapa, histórico, comunicação, propostas e retratos. |
 | Emendas | Identidade do tenant + Portal/SIOP/Transferegov/Câmara + fonte setorial resolvida pelo SIOP → normalização/cruzamento → resposta ao vivo e `amendmentMonitors` → telas, notificações e WhatsApp. |
-| Pesquisa legislativa | Tema humano → Câmara/Senado → evidências normalizadas → análise limitada → `legislativeResearchClients/.../searches` → histórico/tela/assistente. |
+| Pesquisa legislativa | Tema escolhido → fonte oficial/RSS → leitura em RAM durante a consulta → lotes na memória da tela. O servidor descarta dados ao encerrar/cancelar/expirar; não há cache entre consultas. Ciclo e configuração técnica: [ADR 013](adr/ADR-013-ciclo-efemero-e-acesso-tecnico.md). |
 | Comunicação | Contato/configuração → webhook/job → consulta allowlisted no Firestore → Cloudflare AI → Meta WhatsApp → status/notificação. |
 | Estratégia | Tenant + despesas + TSE/RA + Instagram + contexto humano → agregados → OpenAI → chats/estratégias → telas de estratégia/analytics. |
 | Música/missas | Catálogo local + Arquidiocese/Lírio/Meta → `music_venues`/posts → OpenAI → candidatos → decisão humana → `events`/agendas/mobilizações. |
@@ -272,6 +274,10 @@ O agendamento dos boletins usa `mandate-bulletins.ts` para consumir a fila e `ma
 | Remanejamento confirmado | histórico SIOP + saldo + autoria/ano | `amendment-reallocation.ts` | explicação de emenda |
 | Evento musical candidato | post Meta + catálogo de local + OpenAI | `music-monitor.ts` | fila de decisão |
 | Matriz de conformidade | Receita + classificação local + flags de configuração | `compliance-core.ts`/`index.ts` | conformidade |
+
+## Consulta interativa por tema
+
+As consultas interativas por tema na área do candidato/mandato leem o catálogo fechado dos coletores oficiais ou RSS de notícias e entregam resultados na sessão volátil do usuário. O assunto vem da escolha do político; autenticação e tenant vêm do perfil persistido. Não há materialização de consultas, cache, ocorrências ou entregas nesse fluxo. A data final delimita a janela de consulta sem substituir o instante real de captura. Proveniência, limites e diferenças entre notícia e publicação oficial estão em [Integrações](integrations.md#consulta-interativa-de-fontes-na-área-do-candidato).
 
 ## 8. Links presentes que não alimentam dados
 

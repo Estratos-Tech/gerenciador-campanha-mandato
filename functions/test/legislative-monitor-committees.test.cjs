@@ -189,6 +189,11 @@ function senateFetch({ unavailable = false, empty = false } = {}) {
   return { calls, fetcher };
 }
 
+function withAgendaDocument(response) {
+  const original = senateFetch().fetcher;
+  return (url, options) => new URL(url).href === documentUrl ? response() : original(url, options);
+}
+
 test('Câmara coleta reuniões de comissão e pauta deliberativa com paginação e IDs oficiais', async () => {
   const { calls, fetcher } = camaraFetch();
   const result = await collectCamaraCommitteeSource(input, fetcher);
@@ -276,4 +281,63 @@ test('Senado distingue agenda vazia consultada de indisponibilidade da fonte', a
     assert.deepEqual(result.events, []);
     assert.match(result.error, /Senado|agenda/i);
   });
+});
+
+test('comissão do Senado pesquisa expressão após 80 mil caracteres do documento', async () => {
+  const marker = 'expressao literal no fim do parecer de comissao';
+  const html = `<html><body>${'x'.repeat(80_100)} ${marker}</body></html>`;
+  const result = await collectSenadoCommitteeSource(input, withAgendaDocument(() => new Response(html, { headers: { 'content-type': 'text/html' } })));
+  const item = result.events.find(event => event.subjectId === '113293');
+  assert.ok(item.body.includes(marker));
+  assert.equal(result.sourceCheckpoint, new Date(input.now).toISOString());
+  assert.doesNotMatch(result.warning, /truncado/i);
+});
+
+test('comissão do Senado mantém documento acima de 2 milhões de caracteres pendente', async () => {
+  const html = `<html><body>${'x'.repeat(2_000_001)}</body></html>`;
+  const result = await collectSenadoCommitteeSource(input, withAgendaDocument(() => new Response(html, { headers: { 'content-type': 'text/html' } })));
+  const item = result.events.find(event => event.subjectId === '113293');
+  assert.equal(item.body.includes('x'.repeat(80_000)), false);
+  assert.match(result.warning, /excede.*2.000.000|2.000.000.*excede/i);
+  assert.equal(result.sourceCheckpoint, new Date(input.state.lastSuccessAt).toISOString());
+  assert.match(item.evidence.contentSha256, /^[a-f0-9]{64}$/);
+});
+
+test('comissão do Senado mantém documento ilegível pendente', async () => {
+  const result = await collectSenadoCommitteeSource(input, withAgendaDocument(() => new Response('<html><body><script>oculto</script></body></html>', { headers: { 'content-type': 'text/html' } })));
+  assert.equal(result.sourceCheckpoint, new Date(input.state.lastSuccessAt).toISOString());
+  assert.match(result.warning, /sem texto extraível/i);
+});
+
+test('comissão do Senado interrompe stream acima do limite de bytes', async () => {
+  let pulls = 0;
+  let arrayBufferCalled = false;
+  const response = new Response(new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      if (pulls === 1) controller.enqueue(new Uint8Array(15_000_000));
+      else if (pulls === 2) controller.enqueue(new Uint8Array(1));
+      else controller.close();
+    },
+  }), { headers: { 'content-type': 'text/plain' } });
+  response.arrayBuffer = async () => { arrayBufferCalled = true; return new ArrayBuffer(0); };
+  const result = await collectSenadoCommitteeSource(input, withAgendaDocument(() => response));
+  assert.equal(arrayBufferCalled, false);
+  assert.ok(pulls >= 2);
+  assert.equal(result.sourceCheckpoint, new Date(input.state.lastSuccessAt).toISOString());
+  assert.equal(result.events.find(event => event.subjectId === '113293').evidence, undefined);
+});
+
+test('consulta interativa de comissões encerra ambas as agendas no dia solicitado', async () => {
+  const historical = { ...input, now: '2026-12-01T15:00:00-03:00', queryThroughDay: '2026-11-25' };
+  const camara = camaraFetch();
+  const senate = senateFetch({ empty: true });
+  const camaraResult = await collectCamaraCommitteeSource(historical, camara.fetcher);
+  const senateResult = await collectSenadoCommitteeSource(historical, senate.fetcher);
+  const camaraQuery = camara.calls.find(call => call.url.pathname === '/api/v2/eventos').url;
+  assert.equal(camaraQuery.searchParams.get('dataInicio'), '2026-11-23');
+  assert.equal(camaraQuery.searchParams.get('dataFim'), '2026-11-25');
+  assert.ok(senate.calls.some(call => call.url.pathname === '/dadosabertos/comissao/agenda/20261123/20261125'));
+  assert.equal(camaraResult.sourceCheckpoint, '2026-11-26T02:59:59.999Z');
+  assert.equal(senateResult.sourceCheckpoint, '2026-11-26T02:59:59.999Z');
 });

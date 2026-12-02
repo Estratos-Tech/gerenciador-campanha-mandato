@@ -20,6 +20,7 @@ Requisitos locais: Node.js 22.13+ da linha 22, npm e OpenSSL no `PATH` para os t
 
 ```bash
 npm run lint
+npm run check:types
 npm run check:build
 npm run check:docs
 npm run test:unit
@@ -46,7 +47,7 @@ Os adaptadores de coletivas, Câmara e Transferegov nos testes de emendas usam m
 
 `check:deploy` verifica somente compilação; não é um gate de liberação. `tests/release-gate.test.mjs` testa o comando manual e a entrada de publicação do Actions com GitHub/Git/Firebase simulados. Casos positivos exigem evidência completa do SHA/branch/workflow e aprovação independente de produção. Casos negativos comprovam zero chamadas ao executor Firebase ou ao dispatcher: árvore suja, API indisponível, CI ausente/pendente/falho/parcial, checks de outro workflow/commit, etapas puladas, alteração do workflow, revisão inválida e divergência dos arquivos gerados. Fixtures de arquivos verificam hashes de compilados, regras, configuração e ambiente; não iniciam Firebase, emuladores ou seed.
 
-Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`. O build Vite não substitui uma checagem TypeScript independente do frontend.
+Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`. O build Vite não substitui uma checagem TypeScript independente do frontend. `check:types` verifica o programa frontend/prévia pelo `tsconfig.json` da raiz e depois compila todo o backend pelo `functions/tsconfig.json`; as Functions não são enumeradas como fontes do programa frontend, mas imports reais continuam sendo verificados. Isso preserva os contratos de cada runtime, sem excluir a compilação do backend.
 
 Consulte [CI/CD](ci-cd.md) para o fluxo de branches e ambientes e [Registro de validações](validation-log.md) para o resultado efetivamente obtido. A validação local de 2026-11-09 encontrou bloqueios nos testes de certificado legado e sincronização de emendas; eles não foram ignorados pelo workflow.
 
@@ -139,6 +140,32 @@ O processo executa de um a três ciclos por fonte, conservando checkpoints em me
 O workflow `monitor-fontes-reais.yml` prepara essa mesma consulta no GitHub Actions, com permissões de leitura e acionamento exclusivamente manual, sem segredos, autenticação Firebase, deploy, banco ou e-mail. Guarda somente o resumo agregado por três dias. Não há gatilho de push/PR/agendamento. Conforme a [documentação oficial do GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow), um workflow novo precisa existir na branch padrão para aceitar `workflow_dispatch`; publicar apenas esta branch não torna automaticamente disponível o botão de execução. Até essa incorporação ser aprovada, o comando acima pode ser executado pelo responsável em um checkout da nova branch, inclusive em terminal GitHub Codespaces autorizado. Nenhuma incorporação à branch padrão é autorizada por esse roteiro.
 
 Esta rotina e o workflow foram **preparados sem execução** a pedido do solicitante. Não substituem os testes isolados de regressão nem comprovam agora as pendências reais de cobertura descritas em [Integrações](integrations.md) e no [registro de validações](validation-log.md).
+
+## Prévia local com consultas reais
+
+Com Node.js 22 e dependências instaladas, execute `npm run preview:monitor -- --port 4176` e abra `http://127.0.0.1:4176/`. A prévia compila código de leitura em cache local de build; isso não é armazenamento de documentos ou resultados. Firebase e persistência ficam bloqueados. A área do candidato monta `LegislativeResearchView`, com fontes oficiais e notícias por tema. Temas são livres; não há configuração de boletins ou histórico.
+
+Para o DOU, a prévia usa automaticamente a configuração protegida do INLABS, cifrada por DPAPI fora do repositório Windows, ou o ambiente técnico protegido. Não há login no formulário do candidato. A manutenção opcional fica em `http://127.0.0.1:4176/__preview/operator`. Nunca forneça credenciais em comandos, logs ou arquivos de texto. `tests/local-protected-inlabs.test.mjs` valida o contrato com cifra sintética; `tests/local-inlabs-dpapi.windows.integration.mjs` verifica a proteção nativa com dados fictícios. Um teste real exige leitura oficial autenticada e não é comprovado por essas fixtures.
+
+Testes reais devem receber e processar os documentos somente em RAM. Registre apenas contagens e erros sanitizados, sem salvar payloads, textos ou credenciais. Testes sintéticos de credenciais, sessões, regras e isolamento podem gerar logs técnicos locais. O [ADR 012](adr/ADR-012-consultas-tematicas-efemeras.md) define o comportamento vigente; ensaios horários e testes de fila existentes são regressões legadas, sem ativar o produto antigo.
+
+As regressões de consulta abrangem termos livres, OU, acentos, SUS como palavra inteira, cursores vinculados ao usuário/tenant, lotes incrementais, paginação local, descarte ao concluir, expiração ativa, concorrência, cancelamento inclusive antes da primeira resposta, falhas parciais e ausência de escrita. O runner do navegador é verificado em `tests/official-query-runner.test.mjs`, incluindo fontes sequenciais e respostas tardias após cancelar. `official-source-runtime.test.cjs` valida o registro INLABS com ZIP sintético; `inlabs-client.test.cjs` valida autenticação/renovação e segurança de transporte. Os ensaios em Firestore efêmero usam apenas fixtures fictícias, com rede externa bloqueada. Não persistir neles resultados de leituras reais.
+
+O fallback OCR de SP é exclusivo das consultas interativas, ativado pelo runtime; o coletor legado mantém o padrão sem OCR. `official-pdf-ocr.test.cjs` usa PDF escaneado fictício em RAM e verifica modelo local, pixels, cancelamento, deadline e fila global. Os testes SP cobrem retomada de três páginas em dois lotes, preservação do texto nativo, PDF acima de 10 MB sem cópia Base64 e ausência de espera horária por orçamento esgotado, inclusive sem HTML. Regressões independentes verificam a última página diária após conclusão do histórico e cancelamento de corpos HTTP/MIME recusados. Não há busca dinâmica do modelo ou envio do documento a outro serviço. Provas sintéticas não certificam a leitura de anexos reais nem cobertura integral; ensaios públicos separados ficam no [registro de validações](validation-log.md).
+
+`official-pdf-reader.test.cjs` verifica texto, localizadores, inventário e renderização em processo filho, com dados fictícios. Inclui prazo, cancelamento durante a reserva/fila/leitura e liberação para um novo PDF. A regressão SP de cinco páginas em três lotes impede restaurar somente as duas primeiras páginas já reconhecidas. A leitura de PDF real é ensaio separado; timeouts e falta de cobertura não devem ser tratados como ausência de atos.
+
+Regressões adicionais verificam o inventário parcial de imagens, sete páginas OCR em um lote com orçamento interativo de oito, corpo acima de dois milhões de caracteres sem truncamento e recuperação de limite interno de400requisições sem adiar por uma hora ou contornar falha HTTP. A consulta delimitada conserva a janela e o catálogo concluído enquanto há documentos para recuperar; o teste legado de mudança de período permanece separado.
+
+Duas regressões SP reproduzem falha do inventário com renderização ainda utilizável e OCR vazio na primeira página de um PDF com texto legível nas páginas seguintes. Verificam a reabertura do leitor, o aviso, a retomada sem perder páginas posteriores e a preservação da página vazia como não verificada.
+
+`tests/official-issuer-view.test.mjs` renderiza a interface com dados fictícios para verificar a separação do grupo “Órgão ainda não confirmado”, seus links e a ausência de atribuição de Executivo confirmado. A integração autenticada mantém essa distinção e bloqueia outro tenant.
+
+A prévia permite recarregar o backend de leitura por uma operação técnica restrita a loopback e à origem exata (`POST /__preview/reload-backend`, JSON). A configuração protegida do operador é preservada; leituras anteriores são abortadas e seus resultados e cursores descartados na recarga. O diagnóstico local `/__preview/inlabs-index` retorna somente metadados de arquivos e estrutura do índice, sem HTML, credenciais ou cookie. Essas operações não existem na Callable pública. O transporte da prévia comporta até 500 requisições/150 segundos por chamada, cobrindo o orçamento do conector SP sem transformar um corte externo em falha da fonte.
+
+Para testar dentro do site completo, com a configuração pública real de homologação do frontend, execute `npm run preview:site` e abra `http://127.0.0.1:5174/pesquisa-legislativa`. Entre com uma conta existente de administrador do próprio cliente ativo em HML. O frontend é o mesmo SPA do produto; somente a pesquisa é encaminhada ao backend local por uma flag exclusiva de desenvolvimento. Em produção continua usando a Callable. Não há deploy ou criação de usuário/tenant nessa preparação.
+
+O backend integrado valida o ID token no Firebase Auth de HML e lê perfil e tenant pela API REST do Firestore com a identidade do usuário e suas regras. Não usa credencial Admin nem escreve no banco. Reautoriza antes de entregar resultados, vincula cursores a tenant/UID e mantém as fontes em RAM. As outras rotas técnicas da prévia isolada não ficam disponíveis nessa porta. As demais telas do site conservam seus serviços de homologação; o teste autorizado restringe-se ao login e à pesquisa. `site-research-auth.test.mjs`, `site-research-client.test.mjs` e `official-preview-api.test.mjs` protegem autenticação, autorização, revalidação, transporte local e separação de produção. O fluxo visual autenticado exige a entrada manual do usuário; testes simulados não o comprovam.
 
 ## Evidência e atualização
 

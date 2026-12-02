@@ -13,6 +13,7 @@ import {
 } from "./legislative-monitor-dou-identity";
 import {
   boundedSourceFetch,
+  collectionWindowEnd,
   finishSourceRecovery,
   openSourceRecovery,
   type SourceRecovery,
@@ -54,7 +55,7 @@ import {
 } from "./legislative-monitor-core";
 
 type FetchLike = typeof fetch;
-type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string };
+type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string; queryThroughDay?: string };
 const DOU_ORIGIN = "https://www.in.gov.br";
 const SAPL_UFS = new Set(["AC", "AL", "AM", "PB", "PI", "RO", "RR", "TO"]);
 const SAPL_HOST = (uf: string) => `https://sapl.al.${uf.toLowerCase()}.leg.br`;
@@ -91,9 +92,9 @@ function collectionStart(input: CollectionInput): Date {
   const checkpoint = input.state?.lastSuccessAt || input.state?.baselineAt;
   const base = checkpoint
     ? new Date(checkpoint)
-    : new Date(Date.parse(input.now) - 24 * 60 * 60 * 1000);
+    : new Date(Date.parse(collectionWindowEnd(input)) - 24 * 60 * 60 * 1000);
   if (!Number.isFinite(base.getTime()))
-    return new Date(Date.parse(input.now) - 24 * 60 * 60 * 1000);
+    return new Date(Date.parse(collectionWindowEnd(input)) - 24 * 60 * 60 * 1000);
   base.setUTCDate(base.getUTCDate() - 1);
   return base;
 }
@@ -312,7 +313,7 @@ export async function collectDouSource(
       error: "Checkpoint DOU inválido; progresso anterior preservado.",
     };
   }
-  const today = dateOnly(new Date(input.now));
+  const today = dateOnly(new Date(collectionWindowEnd(input)));
   const recoveryWindow = douRecoveryWindow(input, today);
   const { days } = recoveryWindow;
   const absences = douExtraAbsences(
@@ -739,15 +740,19 @@ export async function collectSaplSource(
   movementUrl.searchParams.set("data_tramitacao__gte", start);
   const proposalUrl = new URL("/api/materia/materialegislativa/", base);
   proposalUrl.searchParams.set("data_apresentacao__gte", start);
+  if (input.queryThroughDay) {
+    movementUrl.searchParams.set("data_tramitacao__lte", input.queryThroughDay);
+    proposalUrl.searchParams.set("data_apresentacao__lte", input.queryThroughDay);
+  }
   const currentMovements = new Map<string, any>(),
     currentProposals = new Map<string, any>(),
     currentWarnings: string[] = [];
   if (
     recovery.lists.movements.next ||
     recovery.lists.proposals.next ||
-    recovery.through < dateOnly(new Date(input.now))
+    recovery.through < dateOnly(new Date(collectionWindowEnd(input)))
   ) {
-    const today = dateOnly(new Date(input.now));
+    const today = dateOnly(new Date(collectionWindowEnd(input)));
     if (
       !recovery.daily ||
       recovery.daily.day !== today ||
@@ -896,7 +901,7 @@ export async function collectSaplSource(
   const sourceCheckpoint = finishSourceRecovery(recovery, true);
   return warnings.size
     ? { status: "partial", events, sourceCheckpoint, warning: [...warnings].join(" ") }
-    : { status: "ok", events, sourceCheckpoint, nextCursor: input.now };
+    : { status: "ok", events, sourceCheckpoint, nextCursor: collectionWindowEnd(input) };
 }
 
 const federalSources: MonitorSource[] = [

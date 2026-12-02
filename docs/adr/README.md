@@ -24,4 +24,7 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 
 - [ADR 011 — Ambientes Firebase remotos explícitos](ADR-011-ambientes-firebase-remotos.md)
 
+- [ADR 012 — Consultas temáticas efêmeras](ADR-012-consultas-tematicas-efemeras.md)
+- [ADR 013 — Ciclo efêmero e acesso técnico](ADR-013-ciclo-efemero-e-acesso-tecnico.md)
+
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.

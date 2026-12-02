@@ -69,6 +69,9 @@ const aiCallableOptions = {
 };
 const financeSyncToken = defineSecret('FINANCE_SYNC_TOKEN');
 const whatsappPhoneNumberId = defineSecret('META_PHONE_NUMBER_ID');
+// Bind provider secrets only after the operator explicitly enables this integration.
+const inlabsResearchSecrets = process.env.INLABS_ENABLED === 'true'
+  ? [defineSecret('INLABS_EMAIL'), defineSecret('INLABS_PASSWORD')] : [];
 const whatsappTemplateName = 'confirmacao_dados_equipe_musical';
 const whatsappTemplateLanguage = 'pt_BR';
 const profileCompletionMessagePreview =
@@ -1632,18 +1635,18 @@ export const getInvitation = onCall(callableOptions, async (request) => {
 export const createPerson = onCall(
   {
     ...callableOptions,
-    secrets: [...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY')],
+    secrets: [...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY'), ...inlabsResearchSecrets],
     timeoutSeconds: 540,
     memory: '1GiB',
   },
   async (request) => {
+    if (request.data?.action === 'legislativeResearch') return handleLegislativeResearch(request);
     const profile = await currentProfile(request.auth?.uid);
     if (request.data?.action === 'compliance') return runComplianceCheck(profile, request.data);
     if (request.data?.action === 'parliamentarianCatalog') {
       if(profile.role !== 'admin') throw new HttpsError('permission-denied','Acesso restrito ao administrador.');
       try { return await parliamentarianCatalog(String(request.data.source)); } catch(e) { throw new HttpsError('unavailable',e instanceof Error?e.message:'Fonte indisponível.'); }
     }
-    if (request.data?.action === 'legislativeResearch') return handleLegislativeResearch(request);
     if (request.data?.action === 'whatsappAssistant') return handleWhatsAppAssistant(request);
     if (request.data?.action === 'reimbursements') return handleReimbursements(request);
     if (request.data?.action === 'amendments') return handleAmendments({...request, data:{...request.data,action:request.data.amendmentsAction}});
@@ -6281,12 +6284,7 @@ export { manageAmendments, pollAmendments } from "./amendments";
 
 export { manageBbBankSettings } from "./bb-settings-callable";
 
-import { listPendingOccurrences, recordOccurrenceDeliveryResult } from "./legislative-monitor";
-import { createMandateBulletinSchedule, createStep4OccurrenceSource } from "./mandate-bulletins";
-
-export { manageLegislativeMonitor, pollLegislativeMonitor } from "./legislative-monitor";
-export const sendMandateBulletins = createMandateBulletinSchedule(
-  createStep4OccurrenceSource({ listPendingOccurrences, recordOccurrenceDeliveryResult }),
-);
+import { rejectRetiredResearch } from './on-demand-research-policy';
+export const manageLegislativeMonitor = onCall(callableOptions, rejectRetiredResearch);
 
 export {mandatePublicData} from "./mandate-public";

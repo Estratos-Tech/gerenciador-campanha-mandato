@@ -63,7 +63,7 @@ O monitor de emendas alimenta uma visão de leitura por tenant, exercício e có
 
 ### Monitor legislativo e boletins
 
-O monitor temático e os boletins são módulos do backend Firebase. A Callable `manageLegislativeMonitor` administra interesses do gabinete. `pollLegislativeMonitor` executa os adaptadores por agenda e materializa a fila no Firestore, com evidência no Storage. O agendamento dos boletins consome essa fila por destinatário e solicita envio pelo Gmail. As identidades persistidas e as transações protegem o reprocessamento, conforme o [ADR 007](adr/ADR-007-processamento-assincrono-e-idempotencia.md). O [modelo de domínio](domain-model.md#monitor-legislativo-e-boletins) documenta os caminhos.
+Substituídos por consultas sob demanda no [ADR 012](adr/ADR-012-consultas-tematicas-efemeras.md). O backend local não exporta os agendamentos temáticos; a Callable de configuração antiga recusa operações. Não há escrita de resultados, documentos ou histórico desse fluxo. Eventuais funções já implantadas não foram alteradas por este trabalho local.
 
 ### Observabilidade
 
@@ -71,7 +71,7 @@ Operações instrumentadas recebem um `operationId` no backend e podem receber u
 
 ## Fronteiras arquiteturais
 
-O monitor de fontes oficiais permanece no monólito modular das Functions. Os adaptadores recuperam listagens e documentos em lotes com checkpoint interno; o núcleo decide elegibilidade, deduplicação e cobertura por gabinete. O codec de checkpoint e os pilotos estaduais reutilizam as coleções e a evidência privada existentes, sem serviço de coleta paralelo, novo banco ou mudança da fronteira de tenant. Contratos e limites estão em [Integrações](integrations.md#fontes-do-monitor-legislativo).
+Os adaptadores de fontes oficiais permanecem no monólito modular das Functions. Checkpoints e resultados vivem somente na RAM da consulta ativa; o servidor os descarta ao encerrar, cancelar ou expirar. O frontend acumula lotes e pagina na memória da tela, sem cache entre consultas. O acesso técnico automático do INLABS é exclusivo do backend, separado dos dados pesquisados, conforme o [ADR 013](adr/ADR-013-ciclo-efemero-e-acesso-tecnico.md). Limites e retomada estão em [Integrações](integrations.md#fontes-do-monitor-legislativo).
 
 - `tenantId` é a fronteira primária de dados do cliente.
 - O navegador não recebe credenciais de integrações nem chaves de criptografia.
@@ -85,6 +85,16 @@ O monitor de fontes oficiais permanece no monólito modular das Functions. Os ad
 O [ADR 011](adr/ADR-011-ambientes-firebase-remotos.md) determina desenvolvimento com frontend local e Firebase de homologação remoto, sem emuladores/seed de aplicação e sem fallback para produção. O registro público compartilhado `functions/src/firebase-environments.json`, exposto ao frontend por `lib/firebase-environments.mjs`, e `lib/firebase-config.mjs` concentram identidade e validação de Auth, Firestore, Functions e Storage. O Vite rejeita configuração ausente antes de iniciar; o navegador também recusa produção em loopback.
 
 `compose.yaml` executa somente Vite com HMR; `compose.producao.yaml` constrói e serve um bundle de produção com Nginx. As Functions continuam gerenciadas pelo Firebase e resolvem conta/URLs no próprio projeto por `functions/src/runtime-environment.ts`. Integração com Firestore efêmero é somente ferramenta de testes do CI. Operação e publicação são definidas em [Operação](operations.md) e [CI/CD](ci-cd.md).
+
+## Pesquisa de fontes para candidato e mandato
+
+A área autenticada reutiliza `/pesquisa-legislativa` e a Callable existente `createPerson`, no namespace de pesquisa. O frontend separa fontes oficiais e notícias por tema. As novas ações de leitura passam por `official-source-handler.ts`, que autoriza o próprio tenant e delega aos serviços de fonte sem gravação remota. `official-source-search.ts` mantém sessões interativas efêmeras por tenant/usuário, sem recuperação durável ou boletins. Não há alteração de plataforma, fronteira multi-tenant ou arquitetura SPA/Callable.
+
+Trechos documentais aprovados no ADR 013 usam o canal `documentExcerpts`, separado de `MonitorEvent` e dos documentos de evidência do monitor legado. A busca valida publicação, páginas, origem e hash, aplica os temas e entrega linhas `document-excerpt`; a tela agrupa essas linhas separadamente de atos confirmados ou de órgão incerto. Elas não alimentam ocorrências ou persistência do monitor.
+
+O processamento PDF interativo de SP usa processos locais separados em `official-pdf-reader.ts`, com canal privado em RAM, cancelamento e prazo por operação. Não recebem credenciais, URL de documento ou caminho de saída e não fazem consultas de rede. A separação permite encerrar trabalho de CPU; não é uma sandbox de permissões do sistema operacional. O processo é encerrado ao terminar, cancelar ou esgotar o prazo, evitando que uma leitura PDF prolongada impeça o retorno parcial da consulta. O OCR continua local, sem mudança de plataforma ou serviço externo.
+
+`scripts/local-preview/` é ferramenta de teste de componentes e consultas públicas, restrita a loopback, com configuração/env Firebase desativados e APIs de persistência bloqueadas. Não substitui o desenvolvimento autenticado em homologação do ADR 011 nem integra o bundle publicado. O fluxo de publicação abaixo permanece sujeito à autorização e aos gates vigentes.
 
 ## Implantação
 

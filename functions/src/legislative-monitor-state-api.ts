@@ -9,6 +9,7 @@ import {
 import {
   boundedSourceFetch,
   finishSourceRecovery,
+  collectionWindowEnd,
   openSourceRecovery,
   readSourceBytes,
   type SourceRecovery,
@@ -19,6 +20,7 @@ type CollectionInput = {
   state?: MonitorSourceState;
   cursor?: string;
   now: string;
+  queryThroughDay?: string;
 };
 
 type SourceResponse = MonitorSourceResponse;
@@ -76,8 +78,17 @@ type ApiRecovery = SourceRecovery & {
   recentWindow?: ListingCursor;
   deferredWindows?: ListingCursor[];
   lastRecentDay?: string;
+  movementWatch?: AlmgMovementWatch[];
+  movementWatchCursor?: number;
+  movementWatchTruncated?: boolean;
 };
-type TaskResult = { events: MonitorEvent[]; warnings: string[]; retry: boolean };
+type AlmgMovementWatch = {
+  id: string;
+  row: Record<string, unknown>;
+  movementIds: string[];
+  baselineReady: boolean;
+};
+type TaskResult = { events: MonitorEvent[]; warnings: string[]; retry: boolean; movementHistoryAvailable?: boolean };
 type PageReader = (cursor: ListingCursor, pageIndex: number) => Promise<PageResult>;
 
 const valueText = (value: unknown): string =>
@@ -248,11 +259,11 @@ function validListingCursor(value: any): value is ListingCursor {
 function openApiRecovery(source: string, input: CollectionInput): ApiRecovery {
   const checkpoint = input.state?.sourceCheckpoint || input.state?.cursor || input.cursor;
   const state = checkpoint ? { ...input.state, sourceCheckpoint: checkpoint } : input.state;
-  const recovery = openSourceRecovery(source, { state, now: input.now }) as ApiRecovery;
+  const recovery = openSourceRecovery(source, { state, now: input.now, queryThroughDay: input.queryThroughDay }) as ApiRecovery;
   if (!validListingCursor(recovery))
     throw new Error("Checkpoint de paginação inválido; progresso anterior preservado.");
   if (!checkpoint && !input.state?.lastSuccessAt && !input.state?.baselineAt) {
-    const today = localDate(new Date(input.now));
+    const today = localDate(new Date(collectionWindowEnd(input)));
     recovery.from = shiftDay(today, -1);
     recovery.through = today;
   }
@@ -271,6 +282,15 @@ function openApiRecovery(source: string, input: CollectionInput): ApiRecovery {
   ) {
     throw new Error("Checkpoint das janelas recentes inválido; progresso anterior preservado.");
   }
+  if (recovery.movementWatch !== undefined && (!Array.isArray(recovery.movementWatch) || recovery.movementWatch.length > 1_000 || !recovery.movementWatch.every(item => item && typeof item.id === "string" && item.id.length <= 200 && item.row && typeof item.row === "object" && Array.isArray(item.movementIds) && item.movementIds.length <= 500 && item.movementIds.every(id => typeof id === "string" && id.length <= 200) && typeof item.baselineReady === "boolean" && (() => { const key = almgKey(item.row); return key && item.id === `${key.type}-${key.number}-${key.year}`; })()))) {
+    throw new Error("Checkpoint da revisão rotativa de tramitações inválido; progresso anterior preservado.");
+  }
+  if (recovery.movementWatchCursor !== undefined && (!Number.isSafeInteger(recovery.movementWatchCursor) || recovery.movementWatchCursor < 0)) {
+    throw new Error("Cursor da revisão rotativa de tramitações inválido; progresso anterior preservado.");
+  }
+  if (recovery.movementWatchTruncated !== undefined && typeof recovery.movementWatchTruncated !== "boolean") {
+    throw new Error("Indicador do limite da revisão rotativa inválido; progresso anterior preservado.");
+  }
   return recovery;
 }
 
@@ -285,6 +305,8 @@ function enqueueRows(
   const pending = new Map(recovery.pending.map((task) => [task.id, task]));
   const additions: SourceRecoveryTask[] = [];
   const additionIds = new Set<string>();
+  const watchAdditions: AlmgMovementWatch[] = [];
+  const movementWatch = recovery.movementWatch || [];
   for (const row of rows) {
     if (!identify(row)) {
       warnings.push(
@@ -292,25 +314,41 @@ function enqueueRows(
       );
       continue;
     }
+    if (source === "ALMG") {
+      const key = almgKey(row);
+      const watchId = key ? `${key.type}-${key.number}-${key.year}` : "";
+      if (watchId && !movementWatch.some(item => item.id === watchId) && !watchAdditions.some(item => item.id === watchId)) {
+        watchAdditions.push({ id: watchId, row: { siglaTipoProjeto: key!.type, numero: key!.number, ano: key!.year, dataPublicacao: row.dataPublicacao, ementa: row.ementa }, movementIds: [], baselineReady: false });
+      }
+    }
     const id = `row:${hash(JSON.stringify(row))}`;
     if (cursor.seen.includes(id) || pending.has(id) || additionIds.has(id)) continue;
     additionIds.add(id);
     additions.push({ id, seed: { row }, progress: {} });
   }
-  if (!additions.length) return true;
+  if (!additions.length && !watchAdditions.length) return true;
   const nextPending = [...pending.values(), ...additions];
   const nextSeen = [...cursor.seen, ...additions.map((task) => task.id)];
+  const nextMovementWatch = [...movementWatch];
+  let movementWatchTruncated = recovery.movementWatchTruncated;
+  for (const item of watchAdditions) {
+    const candidateWatch = [...nextMovementWatch, item];
+    if (candidateWatch.length > 1_000 || Buffer.byteLength(JSON.stringify(candidateWatch), "utf8") > 8_000_000) movementWatchTruncated = true;
+    else nextMovementWatch.push(item);
+  }
   const candidate =
     cursor === recovery
-      ? { ...recovery, pending: nextPending, seen: nextSeen }
+      ? { ...recovery, pending: nextPending, seen: nextSeen, ...(nextMovementWatch.length ? { movementWatch: nextMovementWatch } : {}), ...(movementWatchTruncated ? { movementWatchTruncated } : {}) }
       : cursor === recovery.recentWindow
-        ? { ...recovery, pending: nextPending, recentWindow: { ...cursor, seen: nextSeen } }
+        ? { ...recovery, pending: nextPending, recentWindow: { ...cursor, seen: nextSeen }, ...(nextMovementWatch.length ? { movementWatch: nextMovementWatch } : {}), ...(movementWatchTruncated ? { movementWatchTruncated } : {}) }
         : {
             ...recovery,
             pending: nextPending,
             deferredWindows: (recovery.deferredWindows || []).map((window) =>
               window === cursor ? { ...cursor, seen: nextSeen } : window,
             ),
+            ...(nextMovementWatch.length ? { movementWatch: nextMovementWatch } : {}),
+            ...(movementWatchTruncated ? { movementWatchTruncated } : {}),
           };
   if (
     nextPending.length > MAX_RECOVERY_TASKS ||
@@ -319,6 +357,8 @@ function enqueueRows(
     return false;
   }
   recovery.pending = nextPending;
+  if (nextMovementWatch.length) recovery.movementWatch = nextMovementWatch;
+  if (movementWatchTruncated) recovery.movementWatchTruncated = true;
   cursor.seen = nextSeen;
   return true;
 }
@@ -352,11 +392,78 @@ async function processPending(
     }
   });
   const events: MonitorEvent[] = [];
+  const processedWatchIds = new Set<string>();
   for (const { task, result } of results) {
     events.push(...result.events);
     warnings.push(...result.warnings);
     if (result.retry) pending.set(task.id, task);
+    const key = almgKey(task.seed.row);
+    const watchId = key ? `${key.type}-${key.number}-${key.year}` : "";
+    if (watchId) {
+      processedWatchIds.add(watchId);
+      const watch = recovery.movementWatch?.find(item => item.id === watchId);
+      const movementIds = result.events.filter(event => event.kind === "movement").map(event => event.sourceEventId);
+      if (watch && result.movementHistoryAvailable) {
+        if (movementIds.length > 500) {
+          recovery.movementWatch = recovery.movementWatch?.filter(item => item.id !== watchId);
+          recovery.movementWatchTruncated = true;
+          warnings.push(`ALMG ${watchId}: histórico excede 500 identidades e foi removido da revisão rotativa.`);
+        } else {
+          watch.movementIds = [...new Set(movementIds)];
+          watch.baselineReady = true;
+        }
+      }
+    }
   }
+
+  const movementWatch = recovery.movementWatch || [];
+  const watchBatchSize = Math.min(25, movementWatch.length);
+  const watchCursor = movementWatch.length ? (recovery.movementWatchCursor || 0) % movementWatch.length : 0;
+  const watchBatch = Array.from({ length: watchBatchSize }, (_, index) => movementWatch[(watchCursor + index) % movementWatch.length]).filter(item => !processedWatchIds.has(item.id));
+  if (movementWatch.length) recovery.movementWatchCursor = (watchCursor + watchBatchSize) % movementWatch.length;
+  const emitted = new Set(events.map(event => `${event.subjectId}\n${event.sourceEventId}`));
+  const watchResults = await mapLimit(watchBatch, 4, async watch => {
+    const task: SourceRecoveryTask = { id: `watch:${watch.id}`, seed: { row: watch.row, watchOnly: true }, progress: {} };
+    try {
+      return { watch, result: await process(task) };
+    } catch {
+      return { watch, result: { events: [], warnings: ["Falha ao revisar histórico de tramitação; a identidade permanece na fila rotativa."], retry: true } as TaskResult };
+    }
+  });
+  for (const { watch, result } of watchResults) {
+    warnings.push(...result.warnings);
+    if (!result.movementHistoryAvailable) {
+      warnings.push(`ALMG ${watch.id}: histórico não confirmado nesta revisão; baseline preservado.`);
+      continue;
+    }
+    const movementEvents = result.events.filter(event => event.kind === "movement");
+    if (movementEvents.length > 500) {
+      recovery.movementWatch = recovery.movementWatch?.filter(item => item.id !== watch.id);
+      recovery.movementWatchTruncated = true;
+      warnings.push(`ALMG ${watch.id}: histórico excede 500 identidades e foi removido da revisão rotativa.`);
+      continue;
+    }
+    const currentIds = movementEvents.map(event => event.sourceEventId);
+    if (!watch.baselineReady) {
+      watch.movementIds = [...new Set(currentIds)];
+      watch.baselineReady = true;
+      continue;
+    }
+    const known = new Set(watch.movementIds);
+    for (const event of movementEvents) {
+      const identity = `${event.subjectId}\n${event.sourceEventId}`;
+      if (known.has(event.sourceEventId) || emitted.has(identity)) continue;
+      events.push(event);
+      emitted.add(identity);
+    }
+    const updatedIds = [...new Set([...watch.movementIds, ...currentIds])];
+    if (updatedIds.length > 500) {
+      recovery.movementWatch = recovery.movementWatch?.filter(item => item.id !== watch.id);
+      recovery.movementWatchTruncated = true;
+      warnings.push(`ALMG ${watch.id}: baseline excedeu 500 identidades; revisão encerrada para preservar consistência.`);
+    } else watch.movementIds = updatedIds;
+  }
+  if (recovery.movementWatchTruncated) warnings.push("ALMG: fila rotativa atingiu um limite de quantidade ou tamanho; parte do histórico permanece sem revisão.");
   recovery.pending = [...pending.values()];
   if (recovery.pending.length)
     warnings.push(
@@ -422,9 +529,9 @@ function freshListingCursor(from: string, through: string): ListingCursor {
 
 function prepareListingWindows(
   recovery: ApiRecovery,
-  now: string,
+  input: CollectionInput,
 ): { recent: ListingCursor; deferred: ListingCursor[]; historical: ListingCursor | undefined } {
-  const today = localDate(new Date(now));
+  const today = localDate(new Date(collectionWindowEnd(input)));
   const yesterday = shiftDay(today, -1);
   const previousRecentDay = recovery.lastRecentDay || recovery.recentWindow?.through;
   recovery.deferredWindows ||= [];
@@ -723,7 +830,7 @@ async function collectAlesFamilySource(
   const warnings = [
     `O filtro ${house.label} por data cobre a data do protocolo; movimentos de proposições protocoladas antes do intervalo não são descobertos.`,
   ];
-  const windows = prepareListingWindows(recovery, input.now);
+  const windows = prepareListingWindows(recovery, input);
   const fetchPage: PageReader = async (cursor, pageIndex) => {
     const url = new URL("/api/publico/proposicao/", house.origin);
     url.search = new URLSearchParams({
@@ -960,8 +1067,9 @@ export async function collectAlmgSource(
   const size = pageSize(options.pageSize, PAGE_SIZES.almg);
   const warnings = [
     "O filtro ALMG ini/fim cobre data de publicação, não movimentos de proposições já publicadas.",
+    "ALMG revisita até 25 proposições conhecidas por coleta; a fila limitada não comprova cobertura integral do catálogo histórico.",
   ];
-  const windows = prepareListingWindows(recovery, input.now);
+  const windows = prepareListingWindows(recovery, input);
   const fetchPage: PageReader = async (cursor, pageIndex) => {
     const url = new URL("/api/v2/proposicoes/pesquisa/direcionada", ALMG_ORIGIN);
     url.search = new URLSearchParams({
@@ -1020,6 +1128,7 @@ export async function collectAlmgSource(
 
   const events = await processPending(recovery, warnings, async (task) => {
     const row = task.seed.row;
+    const watchOnly = task.seed.watchOnly === true;
     const key = almgKey(row);
     if (!key)
       return {
@@ -1039,6 +1148,7 @@ export async function collectAlmgSource(
     let bodyText = "";
     let textWarning = "";
     let retry = false;
+    let movementHistoryAvailable = false;
     try {
       const detailPayload = await json(detailUrl, fetcher);
       detail = detailPayload?.resultado?.listaItem?.[0];
@@ -1051,24 +1161,27 @@ export async function collectAlmgSource(
       ) {
         throw new Error("Detalhe não corresponde à proposição consultada.");
       }
+      movementHistoryAvailable = Array.isArray(detail.listaHistoricoTramitacoes);
     } catch {
       detail = row;
       textWarning = "Detalhe oficial da proposição indisponível.";
       retry = true;
     }
-    try {
-      const textPayload = await json(textUrl, fetcher);
-      originalText = textPayload?.textos?.textoOriginal;
-      const rawText = valueText(originalText?.texto);
-      bodyText = rawText ? load(rawText)("body").text().replace(/\s+/g, " ").trim() : "";
-      if (!bodyText)
-        textWarning = joinText(
-          textWarning,
-          "Texto integral oficial não publicado para a proposição.",
-        );
-    } catch {
-      textWarning = joinText(textWarning, "Falha ao obter o texto integral oficial da proposição.");
-      retry = true;
+    if (!watchOnly) {
+      try {
+        const textPayload = await json(textUrl, fetcher);
+        originalText = textPayload?.textos?.textoOriginal;
+        const rawText = valueText(originalText?.texto);
+        bodyText = rawText ? load(rawText)("body").text().replace(/\s+/g, " ").trim() : "";
+        if (!bodyText)
+          textWarning = joinText(
+            textWarning,
+            "Texto integral oficial não publicado para a proposição.",
+          );
+      } catch {
+        textWarning = joinText(textWarning, "Falha ao obter o texto integral oficial da proposição.");
+        retry = true;
+      }
     }
     const itemWarnings: string[] = [];
     if (
@@ -1091,7 +1204,8 @@ export async function collectAlmgSource(
         textWarning,
       }),
       warnings: itemWarnings,
-      retry,
+      retry: watchOnly ? !movementHistoryAvailable : retry,
+      movementHistoryAvailable,
     };
   });
   const firstFailure = failures.find(Boolean);
@@ -1153,9 +1267,9 @@ export async function collectClDfSource(
   const listingRequest = boundedSourceFetch(fetcher, 150);
   const size = pageSize(options.pageSize, PAGE_SIZES.cldf);
   const warnings = [
-    "CLDF: a lista por data é consultável, mas o recorte verificado não fornece detalhe com texto integral nem histórico de tramitação.",
+    "CLDF: a documentação pública lista rotas de detalhe, tramitações e documentos; resposta e conteúdo são confirmados por registro, com cobertura parcial enquanto houver falhas ou formatos não verificados.",
   ];
-  const windows = prepareListingWindows(recovery, input.now);
+  const windows = prepareListingWindows(recovery, input);
   const fetchPage: PageReader = async (cursor, pageIndex) => {
     const url = new URL(`${CLDF_API}/proposicao/filter`);
     url.search = new URLSearchParams({

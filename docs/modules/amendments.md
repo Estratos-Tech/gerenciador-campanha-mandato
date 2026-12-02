@@ -83,6 +83,8 @@ O monitor consulta o catálogo público de Transferências Discricionárias e Le
 
 ## Pesquisa legislativa
 
+A pesquisa temática da área do candidato e mandato é sob demanda e mantém resultados/checkpoints apenas em RAM, conforme o [ADR 012](../adr/ADR-012-consultas-tematicas-efemeras.md). Não há monitor horário, boletins ou histórico persistido desse fluxo; o monitor de emendas descrito acima continua com seu contrato próprio.
+
 Consultas possuem limites de fonte e paginação. Análise automatizada deve citar somente IDs presentes no conjunto validado. O resultado não confirma ineditismo, vigência, constitucionalidade ou viabilidade jurídica.
 
 ## Configuração sensível

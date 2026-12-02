@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { mapLimit, type MonitorEvent, type MonitorSourceResponse, type MonitorSourceState } from './legislative-monitor-core';
+import { collectionWindowEnd, readSourceBytes } from './legislative-monitor-recovery';
 
-type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string };
+type CollectionInput = { state?: MonitorSourceState; cursor?: string; now: string; queryThroughDay?: string };
 
 type FetchLike = typeof fetch;
 type SenadorProcess = Record<string, any>;
@@ -19,7 +20,7 @@ const DOCUMENT_HOST = 'legis.senado.gov.br';
 const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_RESPONSE_BYTES = 15_000_000;
 const MAX_PROCESSES = 100;
-const MAX_DOCUMENT_TEXT_CHARS = 80_000;
+const MAX_DOCUMENT_TEXT_CHARS = 2_000_000;
 const MAX_INLINE_EVIDENCE_BYTES = 350_000;
 const LIST_LIMITATION = 'A OpenAPI oficial (https://legis.senado.leg.br/dadosabertos/v3/api-docs) não documenta paginação nem total na operação https://legis.senado.leg.br/dadosabertos/processo; a lista não comprova cobertura completa.';
 const AGENDA_LIMITATION = 'Neste adaptador, comissões aparecem nos informes dos processos; agendas e pautas são coletadas por fontes independentes. Endpoint de informes https://legis.senado.leg.br/dadosabertos/processo/{id}.';
@@ -58,11 +59,10 @@ function dateInSaoPaulo(value: Date): string {
 }
 
 function presentationWindow(input: CollectionInput): { start: string; end: string; warning?: string } {
-  const now = new Date(input.now);
-  if (!Number.isFinite(now.getTime())) throw new Error('Relógio de coleta inválido.');
-  const end = dateInSaoPaulo(now);
+  const through = new Date(collectionWindowEnd(input));
+  const end = dateInSaoPaulo(through);
   const checkpoint = checkpointTime(input);
-  const startBase = checkpoint ? new Date(checkpoint) : new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const startBase = checkpoint ? new Date(checkpoint) : new Date(through.getTime() - 24 * 60 * 60 * 1000);
   if (!Number.isFinite(startBase.getTime())) throw new Error('Checkpoint do Senado inválido.');
   startBase.setUTCDate(startBase.getUTCDate() - 1);
   let start = dateInSaoPaulo(startBase);
@@ -109,8 +109,7 @@ async function readResponse(url: string | URL, fetcher: FetchLike, accept: strin
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.byteLength > MAX_RESPONSE_BYTES) throw new Error('Resposta excede o limite da coleta.');
+  const bytes = await readSourceBytes(response, MAX_RESPONSE_BYTES);
   return { response, bytes };
 }
 
@@ -131,17 +130,22 @@ function safeDocumentUrl(value: unknown): URL | undefined {
   }
 }
 
-function truncateText(value: string): { text: string; truncated: boolean } {
-  if (value.length <= MAX_DOCUMENT_TEXT_CHARS) return { text: value, truncated: false };
-  return { text: value.slice(0, MAX_DOCUMENT_TEXT_CHARS), truncated: true };
-}
-
 async function readDocument(value: unknown, fetcher: FetchLike, capturedAt: string): Promise<DocumentResult> {
   const url = safeDocumentUrl(value);
   if (!url) return { text: '', warning: value ? 'URL do inteiro teor fora da rota oficial de documentos do Senado.' : 'Inteiro teor não informado no detalhe oficial.' };
+  let evidence: NonNullable<MonitorEvent['evidence']> | undefined;
   try {
     const { response, bytes } = await readResponse(url, fetcher, 'application/pdf,text/html;q=0.9,text/plain;q=0.8');
     const contentType = response.headers.get('content-type') || 'application/octet-stream';
+    evidence = {
+      sourceUrl: url.href,
+      contentSha256: createHash('sha256').update(bytes).digest('hex'),
+      capturedAt,
+      contentType,
+    };
+    const warnings: string[] = [];
+    if (bytes.byteLength <= MAX_INLINE_EVIDENCE_BYTES) evidence.rawContentBase64 = bytes.toString('base64');
+    else warnings.push('Documento acima do limite de evidência bruta inline; URL e hash oficiais foram preservados.');
     let extracted: string;
     if (/pdf/i.test(contentType) || bytes.subarray(0, 5).toString('ascii') === '%PDF-') {
       const { PDFParse } = await import('pdf-parse');
@@ -158,23 +162,15 @@ async function readDocument(value: unknown, fetcher: FetchLike, capturedAt: stri
     } else if (/text\//i.test(contentType)) {
       extracted = bytes.toString('utf8').trim();
     } else {
-      return { text: '', warning: 'O inteiro teor foi obtido, mas o formato não tem extração de texto comprovada.' };
+      return { text: '', evidence, warning: [...warnings, 'O inteiro teor foi obtido, mas o formato não tem extração de texto comprovada.'].join(' ') };
     }
-    const limited = truncateText(extracted);
-    const evidence: NonNullable<MonitorEvent['evidence']> = {
-      sourceUrl: url.href,
-      contentSha256: createHash('sha256').update(bytes).digest('hex'),
-      capturedAt,
-      contentType,
-    };
-    let warning: string | undefined;
-    if (bytes.byteLength <= MAX_INLINE_EVIDENCE_BYTES) evidence.rawContentBase64 = bytes.toString('base64');
-    else warning = 'Documento acima do limite de evidência bruta inline; URL e hash oficiais foram preservados.';
-    if (limited.truncated) warning = [warning, `Texto do inteiro teor truncado em ${MAX_DOCUMENT_TEXT_CHARS} caracteres.`].filter(Boolean).join(' ');
-    if (!limited.text) warning = [warning, 'O inteiro teor oficial não retornou texto extraível.'].filter(Boolean).join(' ');
-    return { text: limited.text, evidence, ...(warning ? { warning } : {}) };
+    if (extracted.length > MAX_DOCUMENT_TEXT_CHARS) {
+      return { text: '', evidence, warning: [...warnings, 'O inteiro teor oficial excede o limite de 2.000.000 caracteres; leitura integral pendente.'].join(' ') };
+    }
+    if (!extracted) warnings.push('O inteiro teor oficial não retornou texto extraível.');
+    return { text: extracted, evidence, ...(warnings.length ? { warning: warnings.join(' ') } : {}) };
   } catch {
-    return { text: '', warning: 'Falha ao obter ou extrair o inteiro teor oficial do Senado.' };
+    return { text: '', ...(evidence ? { evidence } : {}), warning: 'Falha ao obter ou extrair o inteiro teor oficial do Senado.' };
   }
 }
 
@@ -196,13 +192,18 @@ export async function collectSenadoSource(input: CollectionInput, fetcher: Fetch
   let resume: BatchCheckpoint | undefined;
   let updateCheckpoint: string;
   let updateCheckpointAt: number;
+  let queryEndTime: string;
   let window: ReturnType<typeof presentationWindow>;
   try {
     resume = readBatchCheckpoint(input.state?.sourceCheckpoint);
     updateCheckpoint = checkpointTime(input) || input.now;
     updateCheckpointAt = Date.parse(updateCheckpoint);
+    queryEndTime = new Date(collectionWindowEnd(input)).toISOString();
     window = presentationWindow(input);
     if (window.warning) addUnique(warnings, window.warning);
+    if (input.queryThroughDay && input.queryThroughDay < dateInSaoPaulo(new Date(input.now))) {
+      addUnique(warnings, 'A lista de atualizações usa numdias=30 relativo ao dia da coleta; a consulta histórica não comprova todas as atualizações do período. Detalhes e documentos refletem a leitura atual da fonte.');
+    }
   } catch (error) {
     return { status: 'error', events: [], error: error instanceof Error ? error.message : 'Janela de coleta inválida.' };
   }
@@ -229,6 +230,12 @@ export async function collectSenadoSource(input: CollectionInput, fetcher: Fetch
         if (listing.kind === 'update') {
           const updatedAt = parseSourceDate(row.dataUltimaAtualizacao);
           if (updatedAt && Number.isFinite(updateCheckpointAt) && Date.parse(updatedAt) <= updateCheckpointAt) continue;
+          if (input.queryThroughDay && updatedAt && Date.parse(updatedAt) > Date.parse(queryEndTime)) continue;
+          if (input.queryThroughDay && !updatedAt) {
+            retryableFailure = true;
+            addUnique(warnings, `Processo ${id} sem dataUltimaAtualizacao legível; não é possível situar a atualização até ${window.end}.`);
+            continue;
+          }
           if (!updatedAt) addUnique(warnings, `Processo ${id} sem dataUltimaAtualizacao legível na lista de processos atualizados; a atualização não pôde ser filtrada incrementalmente.`);
         }
         const candidate = candidates.get(id) || { id };
@@ -311,6 +318,7 @@ export async function collectSenadoSource(input: CollectionInput, fetcher: Fetch
       for (const [reportId, report] of movementMap) {
         const occurredAt = parseSourceDate(report.data);
         const occurrenceTime = occurredAt ? Date.parse(occurredAt) : Number.NaN;
+        if (input.queryThroughDay && ((Number.isFinite(occurrenceTime) && occurrenceTime > Date.parse(queryEndTime)) || (sourceDay(report.data) || '') > window.end)) continue;
         if (Number.isFinite(checkpointAt) && Number.isFinite(occurrenceTime) && occurrenceTime <= checkpointAt) continue;
         const committee = clean(report.colegiado?.nome);
         const committeeCode = clean(report.colegiado?.sigla);
@@ -367,11 +375,11 @@ export async function collectSenadoSource(input: CollectionInput, fetcher: Fetch
   const retryCheckpoint = Number.isFinite(parsedPriorCheckpoint)
     ? new Date(parsedPriorCheckpoint).toISOString()
     : new Date(Date.parse(input.now) - 24 * 60 * 60 * 1000).toISOString();
-  let sourceCheckpoint = retryableFailure ? retryCheckpoint : resume?.through || new Date(input.now).toISOString();
+  let sourceCheckpoint = retryableFailure ? retryCheckpoint : resume?.through || queryEndTime;
   if (resume || candidates.size > MAX_PROCESSES) {
     const pending = [...candidates.values()].filter(candidate => completed.get(candidate.id) !== candidateRevision(candidate));
     if (pending.length || retryableFailure) {
-      sourceCheckpoint = JSON.stringify({ since: retryCheckpoint, through: resume?.through || new Date(input.now).toISOString(),
+      sourceCheckpoint = JSON.stringify({ since: retryCheckpoint, through: resume?.through || queryEndTime,
         pending: pending.map(candidate => ({ id: candidate.id, kind: `${candidate.presentation ? 'p' : ''}${candidate.update ? 'u' : ''}`, revision: candidateRevision(candidate) })),
         completed: [...completed].map(([id, revision]) => ({ id, revision })),
       });

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
+import { collectionWindowEnd } from './legislative-monitor-recovery';
 import { mapLimit, normalizeMatchText, type MonitorEvent, type MonitorSource, type MonitorSourceResponse } from './legislative-monitor-core';
 import { boundedSourceFetch, decodeSourceCheckpoint, encodeSourceCheckpoint, finishSourceRecovery, openSourceRecovery, readSourceBytes, type SourceRecovery, type SourceRecoveryTask } from './legislative-monitor-recovery';
 
@@ -201,7 +202,7 @@ export async function collectPaSource(input: Input, fetcher: typeof fetch = fetc
     const sourceCheckpoint = input.state?.sourceCheckpoint;
     const state = sourceCheckpoint ? { ...input.state, sourceCheckpoint: decodeSourceCheckpoint(sourceCheckpoint) } : input.state;
     recovery = openSourceRecovery('pa', { ...input, state }) as PaRecovery;
-    today = localDay(input.now);
+    today = localDay(collectionWindowEnd(input));
   } catch (error) { return { status: 'error', events: [], error: error instanceof Error ? error.message : 'Checkpoint PA inválido.' }; }
   if (!recovery.pending.every(validRecoveryTask)) return { status: 'error', events: [], error: 'Tarefa pendente PA fora do contrato; checkpoint anterior preservado.' };
   if (!recovery.today || recovery.today.day !== today) recovery.today = { day: today, page: 0, seen: [], complete: false };

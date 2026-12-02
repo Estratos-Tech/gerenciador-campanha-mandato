@@ -1,6 +1,13 @@
 import type { MonitorSourceState } from "./legislative-monitor-core";
 import { gzipSync, gunzipSync } from "node:zlib";
 
+export class SourceReadBudgetError extends Error {
+  constructor() {
+    super("Orçamento desta execução atingido; trabalho permanece na retomada.");
+    this.name = "SourceReadBudgetError";
+  }
+}
+
 export type SourceRecoveryTask = {
   id: string;
   seed: Record<string, any>;
@@ -36,13 +43,34 @@ function dayOf(value?: string): string | undefined {
   return Number.isFinite(time) ? dayFormat.format(new Date(time)) : undefined;
 }
 
+/** A query boundary, never a publication or capture timestamp. Background collection is unchanged. */
+export function collectionWindowEnd(input: { now: string; queryThroughDay?: string }): string {
+  const today = dayOf(input.now);
+  if (!today) throw Error('Relógio da coleta inválido.');
+  const target = input.queryThroughDay;
+  if (target === undefined) return input.now;
+  if (!validDay(target) || target > today) throw Error('Data final da consulta inválida.');
+  if (target === today) return input.now;
+  // Locate the end of the civil day through Intl; do not assume a historical UTC offset.
+  let lower = Date.parse(`${target}T00:00:00Z`) - 18 * 3_600_000;
+  let upper = lower + 72 * 3_600_000;
+  while (upper - lower > 1) {
+    const middle = Math.floor((lower + upper) / 2);
+    if (dayFormat.format(new Date(middle)) <= target) lower = middle;
+    else upper = middle;
+  }
+  if (dayFormat.format(new Date(lower)) !== target) throw Error('Data final fora do calendário suportado.');
+  return new Date(lower).toISOString();
+}
+
 /** Internal, versioned work queue. A failed document never controls the listing watermark. */
 export function openSourceRecovery(
   source: string,
-  input: { state?: MonitorSourceState; now: string },
+  input: { state?: MonitorSourceState; now: string; queryFromDay?: string; queryThroughDay?: string },
 ): SourceRecovery {
-  const today = dayOf(input.now);
+  const today = dayOf(collectionWindowEnd(input));
   if (!today) throw new Error("Relógio da coleta inválido.");
+  if (input.queryFromDay !== undefined && (!validDay(input.queryFromDay) || input.queryFromDay > today)) throw new Error('Data inicial da consulta inválida.');
   const checkpoint = input.state?.sourceCheckpoint;
   if (checkpoint?.trim().startsWith("{")) {
     try {
@@ -75,7 +103,9 @@ export function openSourceRecovery(
         )
       )
         throw new Error();
-      if (saved.listingComplete) {
+      const sameBoundedWindow = input.queryFromDay !== undefined && input.queryThroughDay !== undefined &&
+        saved.from === input.queryFromDay && saved.through === today;
+      if (saved.listingComplete && !sameBoundedWindow) {
         saved.from = saved.through;
         saved.through = today;
         saved.page = 0;
@@ -91,7 +121,7 @@ export function openSourceRecovery(
   }
   if (checkpoint && !dayOf(checkpoint))
     throw new Error("Checkpoint legado inválido; progresso anterior preservado.");
-  const from =
+  const from = input.queryFromDay ||
     dayOf(checkpoint) ||
     dayOf(input.state?.lastSuccessAt) ||
     dayOf(input.state?.baselineAt) ||
@@ -122,10 +152,10 @@ export function finishSourceRecovery(state: SourceRecovery, preserveMetadata = f
 }
 
 /** A small historical batch plus current days; failed catalogs never erase the date interval. */
-export function openSourceDays(source: string, input: { state?: MonitorSourceState; now: string }) {
+export function openSourceDays(source: string, input: { state?: MonitorSourceState; now: string; queryFromDay?: string; queryThroughDay?: string }) {
   type Calendar = { nextDay: string; failedDays: string[]; lastRetryDay?: string };
   const recovery = openSourceRecovery(source, input) as SourceRecovery & { calendar?: Calendar };
-  const today = dayOf(input.now)!,
+  const today = dayOf(collectionWindowEnd(input))!,
     shift = (day: string, n: number) =>
       new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10);
   const calendar = recovery.calendar || { nextDay: recovery.from, failedDays: [] };
@@ -206,7 +236,7 @@ export function boundedSourceFetch(
     const remaining = deadline - Date.now();
     if (rateLimited) throw new Error("HTTP429: demais requisições aguardam o próximo ciclo.");
     if (requests >= maxRequests || remaining <= 0)
-      throw new Error("Orçamento desta execução atingido; trabalho permanece na retomada.");
+      throw new SourceReadBudgetError();
     requests++;
     const signals = [AbortSignal.timeout(remaining)];
     if (init.signal) signals.push(init.signal);

@@ -19,6 +19,15 @@ function response(data, contentType = 'application/json') {
   });
 }
 
+test('SAPL aplica o teto histórico nas listas de proposições e tramitações', async () => {
+  const calls = [];
+  await collectSaplSource('AC', { now: '2026-12-01T18:00:00Z', queryThroughDay: '2026-11-26', state: { baselineAt: '2026-11-24T00:00:00-03:00' } }, async url => {
+    calls.push(new URL(url)); return response({ count: 0, next: null, results: [] });
+  });
+  assert.ok(calls.some(url => url.searchParams.get('data_tramitacao__lte') === '2026-11-26'));
+  assert.ok(calls.some(url => url.searchParams.get('data_apresentacao__lte') === '2026-11-26'));
+});
+
 test('Câmara preserva inteiro teor e duas ocorrências distintas por proposição', async () => {
   const calls = [];
   const fakeFetch = async url => {

@@ -2,6 +2,22 @@ import { createHash } from 'node:crypto';
 
 export type MonitorEventKind = 'proposal' | 'movement' | 'publication';
 export type MonitorSourceStatus = 'ok' | 'partial' | 'error';
+export const UNCONFIRMED_ISSUER_WARNING = 'Órgão ainda não confirmado; este ato não comprova vínculo com o Executivo.';
+
+/** Query-only excerpt; never an individually validated act or notifiable event. */
+export type OfficialSourceDocument = {
+  sourceDocumentId: string;
+  title: string;
+  publishedOn: string;
+  url: string;
+  text: string;
+  contentSha256: string;
+  pages: number[];
+  pageKind: 'printed' | 'physical';
+  capturedAt: string;
+  issuerConfirmation?: 'unconfirmed';
+  warnings: string[];
+};
 
 /** Evidence of a source document, never an act or a notifiable occurrence. */
 export type MonitorSourceDocument = {
@@ -19,6 +35,8 @@ export type MonitorEvent = {
   sourceEventId: string;
   subjectId: string;
   kind: MonitorEventKind;
+  /** Official publication whose issuing institution has not been verified. Never implies Executive scope. */
+  issuerConfirmation?: 'unconfirmed';
   title: string;
   url: string;
   summary?: string;
@@ -45,6 +63,7 @@ export type MonitorSourceResponse = {
   status: MonitorSourceStatus;
   events: MonitorEvent[];
   documents?: MonitorSourceDocument[];
+  documentExcerpts?: OfficialSourceDocument[];
   nextCursor?: string;
   sourceCheckpoint?: string;
   warning?: string;
@@ -80,7 +99,7 @@ export type SourceEvaluation = {
 
 export type MonitorSource = {
   id: string;
-  collect(input: { state?: MonitorSourceState; cursor?: string; now: string }): Promise<MonitorSourceResponse>;
+  collect(input: { state?: MonitorSourceState; cursor?: string; now: string; queryFromDay?: string; queryThroughDay?: string; signal?: AbortSignal }): Promise<MonitorSourceResponse>;
 };
 
 export type MonitorStore = {

@@ -88,6 +88,28 @@ test('ato individual em PDF oficial usa identidade derivada, com evidência de p
  assert.ok(JSON.parse(result.checkpoint).editions[0].actPendingPages.includes(1));
 });
 
+test('continuação adjacente conserva identidade e páginas de prova sem absorver o ato seguinte',async()=>{
+ const calls=[];
+ const pageLines={
+  1:[[60,'Ministerio da Saude'],[80,'GABINETE DO MINISTRO'],[100,'PORTARIA GM/MS N. 12515, DE 19 DE NOVEMBRO DE 2026'],[120,'Altera criterios do Sistema Unico de Saude e o financiamento federal.'],[140,'O MINISTRO DE ESTADO DA SAUDE resolve:'],[160,'Art. 1 O SUS aplica os criterios desta portaria.'],[770,'Documento assinado digitalmente. codigo 05152026112400001']],
+  2:[[60,'Ministerio da Saude'],[80,'GABINETE DO MINISTRO'],[100,'Art. 2 A execucao observara o financiamento federal do SUS.'],[120,'Art. 3 O acompanhamento cabe a unidade competente.'],[150,'PORTARIA GM/MS N. 12516, DE 19 DE NOVEMBRO DE 2026'],[170,'Altera criterios de habilitacao de unidades do SUS.'],[190,'O MINISTRO DE ESTADO DA SAUDE resolve:'],[210,'Art. 1 O SUS aplica regra distinta de habilitacao.'],[770,'Documento assinado digitalmente. codigo 05152026112400002']],
+ };
+ const fetcher=async(input,init={})=>{const u=new URL(input);calls.push(u.pathname+u.search);if(u.pathname.endsWith('start.action'))return html(form);if(u.pathname.endsWith('jornalList.action'))return html('<table>'+entry(515,2)+'</table>');const page=Number(u.searchParams.get('pagina')),code='051520261124'+String(page).padStart(5,'0');return new Response(pdf(code,pageLines[page]),{headers:{'content-type':'application/pdf'}})};
+ const firstBatch=await collectDouCertifiedEvidence({now,days:[date]},fetcher,{maxPages:1});
+ assert.equal(firstBatch.events.length,1);assert.equal(firstBatch.events[0].rawPayload.complete,false);
+ assert.equal(JSON.parse(firstBatch.checkpoint).continuations.length,1);
+ const corrupt=JSON.parse(firstBatch.checkpoint);corrupt.continuations[0].page++;
+ const callCount=calls.length;await assert.rejects(collectDouCertifiedEvidence({now,days:[date],checkpoint:JSON.stringify(corrupt)},fetcher),/checkpoint/i);assert.equal(calls.length,callCount);
+ const result=await collectDouCertifiedEvidence({now,days:[date],checkpoint:firstBatch.checkpoint},fetcher,{maxPages:1});
+ const first=result.events.find(x=>x.rawPayload.identity.number==='12515'),second=result.events.find(x=>x.rawPayload.identity.number==='12516');
+ assert.ok(first,result.warning);assert.ok(second,result.warning);assert.notEqual(first.sourceEventId,second.sourceEventId);
+ assert.match(first.body,/Art\. 2/);assert.match(first.body,/Art\. 3/);assert.doesNotMatch(first.body,/12516|habilitacao/);
+ assert.equal(first.rawPayload.complete,true);assert.deepEqual(first.rawPayload.continuationPages.map(x=>x.page),[1,2]);
+ assert.equal(first.rawPayload.identity.number,'12515');assert.equal(first.rawPayload.hierarchyList[0],'Ministerio da Saude');
+ assert.ok(firstBatch.documents.some(d=>d.metadata.page===1));assert.ok(result.documents.some(d=>d.metadata.page===2));
+ assert.ok(calls.some(x=>x.includes('pagina=1'))&&calls.some(x=>x.includes('pagina=2')));
+});
+
 test('checkpoint de páginas arquivadas antes da identidade aprovada é relido uma vez para extrair atos',async()=>{
  const checkpoint=JSON.stringify({version:1,pendingCatalogDays:[],editions:[{date,code:'515',edition:'220',section:'do1',pages:3,nextPage:4,retries:[]}]});
  const r=await collectDouCertifiedEvidence({now,days:[],checkpoint},fixture().fetcher,{maxPages:1});

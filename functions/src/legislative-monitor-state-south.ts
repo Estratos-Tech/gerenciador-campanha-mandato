@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
+import { collectionWindowEnd } from './legislative-monitor-recovery';
 import { mapLimit } from './legislative-monitor-core';
 import type { MonitorEvent, MonitorSource, MonitorSourceResponse } from './legislative-monitor-core';
 import { openSourceRecovery, finishSourceRecovery, boundedSourceFetch, readSourceBytes } from './legislative-monitor-recovery';
@@ -389,7 +390,7 @@ export async function collectSpSource(
     delete spRecovery.movementCursor;
     spRecovery.proposalListingComplete = false;
   }
-  const today = spDayFormat.format(new Date(now));
+  const today = spDayFormat.format(new Date(collectionWindowEnd(input)));
   const baselineTime = Date.parse(input.state?.baselineAt || '');
   const baselineDay = Number.isFinite(baselineTime) ? spDayFormat.format(new Date(baselineTime)) : recovery.from;
   if ((spRecovery.pendingMovementDays !== undefined && (!Array.isArray(spRecovery.pendingMovementDays) || !spRecovery.pendingMovementDays.every(day => officialDay(day) === day))) ||
@@ -1032,11 +1033,17 @@ export async function collectScSource(input: Input, fetcher: typeof fetch = fetc
   let recovery: ReturnType<typeof openSourceRecovery>;
   try { recovery = openSourceRecovery('sc', input); }
   catch { return { status: 'error', events: [], error: 'Checkpoint ALESC inválido; progresso anterior preservado.' }; }
+  type MovementWatch = { id: string; title: string; movementIds: string[] };
+  type ScRecovery = typeof recovery & { movementWatch?: MovementWatch[]; movementWatchCursor?: number; movementWatchTruncated?: boolean };
+  const watched = recovery as ScRecovery;
+  if (watched.movementWatch !== undefined && (!Array.isArray(watched.movementWatch) || watched.movementWatch.length > 2_000 || !watched.movementWatch.every(item => item && /^[A-Za-z0-9]{5}$/.test(item.id) && typeof item.title === 'string' && item.title.length <= 300 && Array.isArray(item.movementIds) && item.movementIds.length <= 500 && item.movementIds.every(id => typeof id === 'string' && id.length <= 200)))) return { status: 'error', events: [], error: 'Fila rotativa ALESC inválida; progresso anterior preservado.' };
+  if (watched.movementWatchCursor !== undefined && (!Number.isSafeInteger(watched.movementWatchCursor) || watched.movementWatchCursor < 0)) return { status: 'error', events: [], error: 'Cursor da fila rotativa ALESC inválido; progresso anterior preservado.' };
   fetcher = boundedSourceFetch(fetcher, options.maxRequests);
   const startDay = recovery.from, endDay = recovery.through;
   const warnings = new Set<string>([
     'A ALESC foi consultada por HTML oficial; não foi confirmada API pública de proposições nesta integração.',
     'A listagem por Entrada descobre proposições no intervalo, mas não acompanha movimentações de proposições antigas fora da janela.',
+    'ALESC revisita até 25 proposições antigas por coleta, em rotação; a cobertura permanece parcial e limitada às movimentações publicadas após o baseline individual.',
     'A paginação e os documentos são retomados por lotes; movimentos sem ID oficial usam chave derivada de data e conteúdo.',
     'A busca no inteiro teor depende de camada textual extraível do PDF; documentos digitalizados podem ficar sem cobertura.',
   ]);
@@ -1158,7 +1165,7 @@ export async function collectScSource(input: Input, fetcher: typeof fetch = fetc
       rawPayload: { listingSourceUrl: listed.response.sourceUrl, proposalId: listed.id, movement: event.rawPayload, documents: docs.map(({ id, label, url, sha256 }) => ({ id, label, url, sha256 })) },
       coverageWarnings: [...itemWarnings],
     }));
-    return { task, events: [proposal, ...movementEvents], warnings: [...itemWarnings], retryableFailure };
+    return { task, events: [proposal, ...movementEvents], warnings: [...itemWarnings], retryableFailure, watchBaseline: history ? movementData.events.map(event => event.sourceEventId) : undefined };
   });
 
   const events = itemResults.flatMap(result => result.events);
@@ -1166,14 +1173,54 @@ export async function collectScSource(input: Input, fetcher: typeof fetch = fetc
     result.warnings.forEach(warning => warnings.add(warning));
     pending.delete(result.task.id);
     if (result.retryableFailure) pending.set(result.task.id, result.task);
+    watched.movementWatch ||= [];
+    if (result.watchBaseline && !watched.movementWatch.some(item => item.id === result.task.id)) {
+      const candidate = { id: result.task.id, title: String(result.task.seed.title || '').slice(0, 300), movementIds: result.watchBaseline };
+      const exceedsCheckpointBudget = Buffer.byteLength(JSON.stringify([...watched.movementWatch, candidate]), 'utf8') > 8_000_000;
+      if (result.watchBaseline.length > 500 || watched.movementWatch.length >= 2_000 || exceedsCheckpointBudget) watched.movementWatchTruncated = true;
+      else watched.movementWatch.push(candidate);
+    }
   }
+  const watchList = watched.movementWatch || [];
+  const watchBatchSize = Math.min(25, watchList.length);
+  const cursor = watchList.length ? (watched.movementWatchCursor || 0) % watchList.length : 0;
+  const watchBatch = Array.from({ length: watchBatchSize }, (_, index) => watchList[(cursor + index) % watchList.length]);
+  watched.movementWatchCursor = watchList.length ? (cursor + watchBatchSize) % watchList.length : 0;
+  const eventIdentity = (event: MonitorEvent) => `${event.subjectId}\n${event.sourceEventId}`;
+  const eventIds = new Set(events.map(eventIdentity));
+  for (const item of watchBatch) {
+    try {
+      const history = await readScHtml(`${SC_PORTAL}/proposicoes/${item.id}/tramitacoes`, fetcher);
+      if (!scPageMatchesProposal(history, item.title)) throw new Error('Título divergente');
+      const parsed = parseScMovements(history, item.id, input.now);
+      const known = new Set(item.movementIds);
+      const newlyObserved = parsed.events.filter(event => !known.has(event.sourceEventId));
+      const updatedIds = [...new Set([...item.movementIds, ...parsed.events.map(event => event.sourceEventId)])];
+      if (updatedIds.length > 500) {
+        watched.movementWatchTruncated = true;
+        warnings.add(`Histórico ALESC ${item.id} excedeu 500 identidades; revisão suspensa para não perder o baseline.`);
+        continue;
+      }
+      item.movementIds = updatedIds;
+      for (const event of newlyObserved) {
+        const identity = eventIdentity(event);
+        if (eventIds.has(identity)) continue;
+        eventIds.add(identity);
+        events.push({ ...event, title: `${item.title} — tramitação`, url: `${SC_PORTAL}/proposicoes/${item.id}/tramitacoes`, rawPayload: { ...event.rawPayload as object, proposalId: item.id, watch: true } });
+      }
+      parsed.warnings.forEach(warning => warnings.add(warning));
+    } catch {
+      warnings.add(`Revisão rotativa ALESC falhou para ${item.id}; o item permanece na fila para próxima passagem.`);
+    }
+  }
+  if (watched.movementWatchTruncated) warnings.add('Fila rotativa ALESC atingiu um limite de quantidade ou tamanho; alguns históricos ficam fora da revisão e a cobertura é parcial.');
   recovery.pending = [...pending.values()];
   if (recovery.pending.length || !recovery.listingComplete) warnings.add(`Retomada ALESC: ${recovery.pending.length} proposição(ões) pendente(s); próxima página ${recovery.page + 1}.`);
   return {
     status: 'partial',
     events,
     warning: [...warnings].join(' '),
-    sourceCheckpoint: finishSourceRecovery(recovery),
+    sourceCheckpoint: finishSourceRecovery(recovery, Boolean(watched.movementWatch?.length || watched.movementWatchTruncated)),
   };
 }
 

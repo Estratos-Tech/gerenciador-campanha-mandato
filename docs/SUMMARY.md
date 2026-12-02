@@ -56,6 +56,8 @@
   - [ADR 009 — Observabilidade estruturada e rastreável](adr/ADR-009-observabilidade-rastreavel.md)
   - [ADR 010 — Visão materializada de emendas por tenant](adr/ADR-010-visao-materializada-emendas.md)
   - [ADR 011 — Ambientes Firebase remotos explícitos](adr/ADR-011-ambientes-firebase-remotos.md)
+  - [ADR 012 — Consultas temáticas efêmeras](adr/ADR-012-consultas-tematicas-efemeras.md)
+  - [ADR 013 — Ciclo efêmero e acesso técnico](adr/ADR-013-ciclo-efemero-e-acesso-tecnico.md)
 - [Constituição e guardrails](constitution.md)
 - [Plano de ação da auditoria](plano-de-acao.md)
 - [Registro de validações](validation-log.md)

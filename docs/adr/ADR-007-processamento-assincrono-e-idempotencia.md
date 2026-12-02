@@ -2,6 +2,8 @@
 
 **Status:** Aceito
 
+Substituído parcialmente pelo [ADR 012](ADR-012-consultas-tematicas-efemeras.md) no monitor temático e seus boletins. As demais operações assíncronas conservam esta decisão.
+
 ## Contexto
 
 O produto recebe webhooks do Banco do Brasil e WhatsApp, executa monitores agendados e processa auditorias em tarefas. Provedores podem repetir eventos, responder após timeout ou entregar resultados parciais. Em pagamentos, mensagens e alertas, repetição pode gerar efeitos externos indesejados.

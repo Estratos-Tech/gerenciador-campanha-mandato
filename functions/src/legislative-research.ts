@@ -1,8 +1,8 @@
-import {getFirestore,Timestamp} from 'firebase-admin/firestore';
 import {CallableRequest,HttpsError} from 'firebase-functions/v2/https';
-import {assistantAdmin,legislativeAI} from './whatsapp-assistant';
-import {Evidence,lawReferences,officialUrl,parseAnalysis,topicInput} from './legislative-research-core';
-const db=getFirestore();
+import {legislativeAI} from './whatsapp-assistant';
+import {Evidence,lawReferences,officialUrl,parseAnalysis} from './legislative-research-core';
+import {handleOfficialSourceResearch,isOfficialSourceResearch} from './official-source-handler';
+import {rejectRetiredResearch} from './on-demand-research-policy';
 async function json(url:string){const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error(`Fonte respondeu HTTP ${r.status}`);return r.json() as Promise<any>;}
 export async function researchTopic(topic:string){
  const sources:{source:string;status:string;message:string;url:string}[]=[];const rows:Evidence[]=[];
@@ -38,14 +38,6 @@ export async function analyzeLegislativeResearch(
  throw new HttpsError('unavailable','Não foi possível obter análise com referências válidas. Tente novamente.');
 }
 export async function handleLegislativeResearch(req:CallableRequest){
- const {tenantId,uid}=await assistantAdmin(req),collection=db.collection('legislativeResearchClients').doc(tenantId).collection('searches');
- if(req.data.researchAction==='history'){const q=await collection.orderBy('createdAt','desc').limit(15).get();return {history:q.docs.map(d=>({id:d.id,topic:d.data().topic,checkedAt:d.data().checkedAt,analyzed:!!d.data().analysis}))};}
- if(req.data.researchAction==='get'){const id=String(req.data.searchId||'');if(!/^[\w-]{1,100}$/.test(id))throw new HttpsError('invalid-argument','Pesquisa inválida.');const d=await collection.doc(id).get();if(!d.exists)throw new HttpsError('not-found','Pesquisa não encontrada neste cliente.');const {createdAt,...data}=d.data()!;return {id:d.id,...data};}
- const rate=db.collection('legislativeResearchClients').doc(tenantId);
- await db.runTransaction(async tx=>{const old=(await tx.get(rate)).data();if(Date.now()-(old?.lastRequest||0)<10000)throw new HttpsError('resource-exhausted','Aguarde 10 segundos entre operações.');tx.set(rate,{lastRequest:Date.now()},{merge:true});});
- if(req.data.researchAction==='search'){let topic;try{topic=topicInput(req.data.topic);}catch(e){throw new HttpsError('invalid-argument',(e as Error).message);}const result=await researchTopic(topic);if(result.sources.slice(0,2).every(s=>s.status==='error'))throw new HttpsError('unavailable','Câmara e Senado indisponíveis. Tente novamente.');const ref=collection.doc();await ref.set({...result,createdAt:Timestamp.now(),createdBy:uid});return {id:ref.id,...result};}
- if(req.data.researchAction==='analyze'){const id=String(req.data.searchId||'');if(!/^[\w-]{1,100}$/.test(id))throw new HttpsError('invalid-argument','Pesquisa inválida.');const ref=collection.doc(id),d=(await ref.get()).data();if(!d)throw new HttpsError('not-found','Pesquisa não encontrada neste cliente.');if(!d.rows?.length)throw new HttpsError('failed-precondition','Sem documentos para fundamentar a análise.');
- const analysis=await analyzeLegislativeResearch(d as Awaited<ReturnType<typeof researchTopic>>);
- await assistantAdmin(req);await ref.update({analysis});const {createdAt,...data}=d;return {id,...data,analysis};}
- throw new HttpsError('invalid-argument','Operação desconhecida.');
+ if(isOfficialSourceResearch(req.data?.researchAction))return handleOfficialSourceResearch(req);
+ return rejectRetiredResearch(req);
 }

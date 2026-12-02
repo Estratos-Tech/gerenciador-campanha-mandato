@@ -6,6 +6,27 @@ const stateApi = process.env.LEGISLATIVE_MONITOR_BUILD_DIR
   : require('../lib/legislative-monitor-state-api');
 const { collectAlesEsSource, collectAlmgSource, collectClDfSource } = stateApi;
 
+test('queryThroughDay limita todas as datas da listagem sem alterar o horário de captura', async () => {
+  const now = '2026-11-28T13:45:12.000Z';
+  const requests = [];
+  const fetcher = async url => {
+    const parsed = new URL(url);
+    requests.push(parsed);
+    if (parsed.pathname.includes('/api/publico/')) {
+      const through = parsed.searchParams.get('dataFinal');
+      return through === '2026-11-26'
+        ? json({ total: 1, Data: [alesRow(888, { data: '26/11/2026', texto: 'Texto oficial inline.' })] })
+        : json({ total: 0, Data: [] });
+    }
+    throw new Error(`Rota inesperada ${parsed.href}`);
+  };
+  const result = await collectAlesEsSource({ now, queryThroughDay: '2026-11-26' }, fetcher);
+  assert.ok(requests.length > 0);
+  assert.ok(requests.every(url => url.searchParams.get('dataFinal') <= '2026-11-26'));
+  assert.equal(JSON.parse(result.sourceCheckpoint).recentWindow.through, '2026-11-26');
+  assert.equal(result.events.find(event => event.kind === 'proposal').evidence.capturedAt, now);
+});
+
 test('família estadual não usa tentativa falha para cortar o intervalo ainda não recuperado', async () => {
   let start;
   await collectAlesEsSource({ now: '2026-11-26T15:00:00Z', state: { baselineAt: '2026-11-23T12:00:00Z', lastAttemptAt: '2026-11-26T12:00:00Z', status: 'error' } }, async input => {
@@ -433,6 +454,50 @@ test('ALMG pagina por ini/fim de publicação, retorna texto integral e moviment
   assert.ok(result.events.some(event => event.kind === 'proposal' && /Inteiro teor com termo vacinação/.test(event.body)));
   assert.ok(requests.some(url => url.pathname === '/api/v2/proposicoes/RQC/24048/2026'));
   assert.ok(requests.some(url => url.pathname === '/api/v2/proposicoes/RQC/24048/2026/textos'));
+});
+
+test('ALMG revisita proposição publicada antes da janela e emite somente movimentos posteriores ao baseline', async () => {
+  const requests = [];
+  const row = { siglaTipoProjeto: 'PL', numero: '5868', ano: '2026', dataPublicacao: '2026-11-24', ementa: 'Institui programa de atendimento.' };
+  let movementHistory = [{ passo: 1, data: '2026-11-24', local: 'Comissão A', historico: 'Recebida para análise.' }];
+  let listed = true;
+  const fetcher = async url => {
+    const parsed = new URL(url);
+    requests.push(parsed);
+    if (parsed.pathname.endsWith('/pesquisa/direcionada')) return json({ resultado: {
+      erro: false, noOcorrencias: listed ? 1 : 0, tamanhoPagina: 20,
+      numPagina: Number(parsed.searchParams.get('p')),
+      listaItem: listed && parsed.searchParams.get('ini') === '20261124' ? [row] : [],
+    } });
+    if (parsed.pathname === '/api/v2/proposicoes/PL/5868/2026') return json({ resultado: { listaItem: [{
+      ...row, codigo: 'PL.5868/2026', listaHistoricoTramitacoes: movementHistory,
+    }] } });
+    if (parsed.pathname === '/api/v2/proposicoes/PL/5868/2026/textos') return json({ textos: null });
+    throw new Error(`Rota inesperada ${parsed.href}`);
+  };
+  const first = await collectAlmgSource({ now: '2026-11-25T13:00:00.000Z' }, fetcher);
+  assert.ok(first.events.some(event => event.sourceEventId === 'movement:1:2026-11-24'));
+  listed = false;
+  const unavailableFetcher = async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith('/pesquisa/direcionada')) return json({ resultado: { erro: false, noOcorrencias: 0, tamanhoPagina: 20, numPagina: Number(parsed.searchParams.get('p')), listaItem: [] } });
+    if (parsed.pathname === '/api/v2/proposicoes/PL/5868/2026') throw new Error('Fonte temporariamente indisponível');
+    throw new Error(`Rota inesperada ${parsed.href}`);
+  };
+  const unavailable = await collectAlmgSource({ now: '2026-11-26T13:00:00.000Z', state: { sourceCheckpoint: first.sourceCheckpoint } }, unavailableFetcher);
+  assert.match(unavailable.warning, /baseline preservado/i);
+  movementHistory = [
+    ...movementHistory,
+    { passo: 2, data: '2026-11-26', local: 'Comissão B', historico: 'Parecer recebido.' },
+    { passo: 3, data: '2026-11-27', local: 'Comissão C', historico: 'Parecer aprovado.' },
+  ];
+  const second = await collectAlmgSource({ now: '2026-11-28T13:00:00.000Z', state: { sourceCheckpoint: unavailable.sourceCheckpoint } }, fetcher);
+  assert.ok(requests.some(url => url.pathname === '/api/v2/proposicoes/PL/5868/2026'));
+  assert.deepEqual(second.events.map(event => event.sourceEventId), ['movement:2:2026-11-26', 'movement:3:2026-11-27']);
+  assert.deepEqual(second.events.map(event => event.subjectId), ['PL.5868/2026', 'PL.5868/2026']);
+  assert.deepEqual(second.events.map(event => event.occurredOn), ['2026-11-26', '2026-11-27']);
+  const quiet = await collectAlmgSource({ now: '2026-11-29T13:00:00.000Z', state: { sourceCheckpoint: second.sourceCheckpoint } }, fetcher);
+  assert.deepEqual(quiet.events, []);
 });
 
 test('ALMG reproduz PL 5868/2026 e mantém datas históricas sem horário inventado', async () => {

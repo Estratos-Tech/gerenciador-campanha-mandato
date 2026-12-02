@@ -9,6 +9,7 @@ import {
 } from "./legislative-monitor-core";
 import {
   boundedSourceFetch,
+  collectionWindowEnd,
   finishSourceRecovery,
   openSourceRecovery,
   readSourceBytes,
@@ -46,7 +47,7 @@ const limit = (value: number | undefined, fallback: number) =>
   Number.isFinite(value) ? Math.max(1, Math.floor(value!)) : fallback;
 
 function annualYear(input: Input): string {
-  const now = new Date(input.now);
+  const now = new Date(collectionWindowEnd(input));
   if (!Number.isFinite(now.getTime())) throw Error("Relógio de coleta RN inválido.");
   return new Intl.DateTimeFormat("en", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(
     now,

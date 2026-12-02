@@ -246,7 +246,7 @@ test('ALESC filtra por intervalo, extrai o PDF original e preserva movimentos co
   const result = await collectScSource({ now: '2026-11-25T13:00:00.000Z', state: { sourceCheckpoint: '2026-11-24' } }, fetcher);
 
   assert.equal(result.status, 'partial');
-  assert.equal(result.sourceCheckpoint, '2026-11-25');
+  assert.equal(JSON.parse(result.sourceCheckpoint).through, '2026-11-25');
   assert.match(result.warning, /movimenta.{0,40}antigas/i);
   const listRequest = requests.find(url => url.pathname === '/proposicoes/processo-legislativo');
   assert.ok(listRequest);
@@ -272,6 +272,65 @@ test('ALESC filtra por intervalo, extrai o PDF original e preserva movimentos co
   assert.equal(movementEvents[3].occurredOn, '2026-11-24');
   assert.match(movementEvents[3].sourceEventId, /^movement:57rJm:/);
   assert.match(movementEvents[3].coverageWarnings.join(' '), /identificador oficial/i);
+});
+
+test('ALESC revê proposições antigas em lote rotativo e emite apenas tramitação não observada no baseline', async () => {
+  const movement = (id, title) => `<li class="timeline-item" data-movement-id="${id}"><div class="card-body"><p class="mb-1 fw-bold">${title}</p></div><p class="mb-1 text-muted"><small>25/11/2026</small></p><p class="mb-1 bg-light"><small>Diretoria Legislativa</small><span>→</span><small>Comissão</small></p></li>`;
+  const listing = `<div class="card card-alesc"><div class="card-body"><h4 class="card-title"><a href="/proposicoes/57rJm">PL./0738/2026</a></h4><p class="mb-1 fst-italic">Ementa antiga.</p><div class="row"><div>Entrada</div><div>24/11/2026</div></div></div></div><div>Exibindo 1 - 1 de 1</div>`;
+  const page = (items) => `<!doctype html><html><head><meta name="title" content="Tramitações / PL./0738/2026 / Proposições / e-Legis / ALESC"></head><body><ul>${items.join('')}</ul></body></html>`;
+  const firstFetcher = async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname === '/proposicoes/processo-legislativo') return new Response(listing, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (parsed.pathname === '/proposicoes/57rJm/tramitacoes') return new Response(page([movement('m1', 'Movimento de baseline')]), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (parsed.pathname === '/proposicoes/57rJm/documentos') return new Response('<html><head><meta name="title" content="Documentos / PL./0738/2026 / Proposições / e-Legis / ALESC"></head></html>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    throw new Error(`Rota inesperada ${parsed.href}`);
+  };
+  const first = await collectScSource({ now: '2026-11-25T13:00:00.000Z', state: { sourceCheckpoint: '2026-11-24' } }, firstFetcher);
+  assert.ok(first.sourceCheckpoint);
+
+  const unavailableFetcher = async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname === '/proposicoes/processo-legislativo') return new Response('<div>Exibindo 0 - 0 de 0</div>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (parsed.pathname === '/proposicoes/57rJm/tramitacoes') throw new Error('Fonte temporariamente indisponível');
+    throw new Error(`Rota inesperada ${parsed.href}`);
+  };
+  const unavailable = await collectScSource({ now: '2026-11-26T13:00:00.000Z', state: { sourceCheckpoint: first.sourceCheckpoint } }, unavailableFetcher);
+  assert.match(unavailable.warning, /revisão rotativa ALESC falhou/i);
+
+  const requests = [];
+  const secondFetcher = async url => {
+    const parsed = new URL(url);
+    requests.push(parsed.pathname);
+    if (parsed.pathname === '/proposicoes/processo-legislativo') return new Response('<div>Exibindo 0 - 0 de 0</div>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (parsed.pathname === '/proposicoes/57rJm/tramitacoes') return new Response(page([
+      movement('m1', 'Movimento de baseline'),
+      movement('m2', 'Movimento novo em proposição antiga'),
+    ]), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    throw new Error(`Rota inesperada ${parsed.href}`);
+  };
+  const second = await collectScSource({ now: '2026-11-27T13:00:00.000Z', state: { sourceCheckpoint: unavailable.sourceCheckpoint } }, secondFetcher);
+  assert.ok(requests.includes('/proposicoes/57rJm/tramitacoes'));
+  assert.deepEqual(second.events.map(event => event.sourceEventId), ['movement:m2']);
+  assert.match(second.warning, /rotação.*cobertura permanece parcial/i);
+
+  const quiet = await collectScSource({ now: '2026-11-28T13:00:00.000Z', state: { sourceCheckpoint: second.sourceCheckpoint } }, secondFetcher);
+  assert.equal(quiet.status, 'partial');
+  assert.deepEqual(quiet.events, []);
+});
+
+test('ALESC preserva movimentos de duas proposições mesmo quando o ID local se repete', async () => {
+  const { openSourceRecovery } = require(path.join(monitorLib, 'legislative-monitor-recovery'));
+  const now = '2026-11-26T13:00:00Z';
+  const checkpoint = openSourceRecovery('sc', { now });
+  checkpoint.listingComplete = true;
+  checkpoint.movementWatch = [{ id: '57rJm', title: 'PL./0738/2026', movementIds: [] }, { id: '57rJn', title: 'PL./0739/2026', movementIds: [] }];
+  const result = await collectScSource({ now, state: { sourceCheckpoint: JSON.stringify(checkpoint) } }, async input => {
+    const url = new URL(input);
+    if (url.pathname === '/proposicoes/processo-legislativo') return new Response('<div>Exibindo 0 - 0 de 0</div>', { headers: { 'content-type': 'text/html' } });
+    const title = url.pathname.includes('57rJm') ? 'PL./0738/2026' : 'PL./0739/2026';
+    return new Response(`<html><head><meta name="title" content="Tramitações / ${title}"></head><body><li class="timeline-item" data-movement-id="m2"><p class="mb-1 fw-bold">Movimento confirmado</p><p class="text-muted"><small>26/11/2026</small></p></li></body></html>`, { headers: { 'content-type': 'text/html' } });
+  });
+  assert.deepEqual(result.events.map(event => event.subjectId).sort(), ['57rJm', '57rJn']);
 });
 
 test('ALESC diferencia intervalo válido sem proposições de falha de consulta', async () => {

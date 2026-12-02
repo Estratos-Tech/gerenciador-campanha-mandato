@@ -6,8 +6,8 @@ import {
 } from "@/lib/mandate-public-client";
 import { StatePicker } from "./mandate-geography";
 import { MandatePortrait } from "./mandate-portrait";
-import { MandateWebNews } from "./mandate-web-news";
-import { MandateInterests } from "./mandate-interests";
+import { TopicNewsSearch } from "./topic-news-search";
+import { OfficialSourceSearch } from "./official-source-search";
 import { BRAZIL_STATES, TSE_OFFICES, candidatePhotoUrl } from "@/lib/tse-results";
 const input = "rounded-xl border bg-white px-4 py-3 text-black";
 const button = "rounded-full border px-5 py-3 font-bold disabled:opacity-50";
@@ -98,7 +98,7 @@ export function MandateCommunication({
     [sourceFilter, setSourceFilter] = useState("Todas as fontes");
   const [mode, setMode] = useState('official');
   const modePicker = <nav aria-label="Modo de comunicação" className="flex flex-wrap gap-3">
-    {[['official', 'Comunicação oficial'], ['web', 'Notícias na web'], ['interests', 'Termos e boletins']].map(([value, label]) =>
+    {[['official', 'Comunicação oficial'], ['web', 'Notícias por tema'], ['themes', 'Fontes oficiais por tema']].map(([value, label]) =>
       <button key={value} type="button" className={button + " focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary " + (mode === value ? "bg-white text-black" : "bg-transparent text-foreground")} aria-pressed={mode === value} onClick={() => {
         if (mode === value) return;
         run.current++; setLoading(false); setResult(null); setError(''); setMode(value);
@@ -149,13 +149,13 @@ export function MandateCommunication({
   if (error) issues.push({source:'Consulta', reason:error});
   const failedDocuments = issues.filter(item => item.kind !== 'source' && item.url).length;
   const readCount = Math.max(0, (result?.scanned || 0) - failedDocuments);
-  if (mode === 'interests') return <section className="space-y-6">
+  if (mode === 'themes') return <section className="space-y-6">
     {modePicker}
-    <MandateInterests />
+    {tenantId ? <OfficialSourceSearch tenantId={tenantId} /> : <p>Selecione o cliente para pesquisar.</p>}
   </section>;
   if (mode === 'web') return <section className="space-y-6">
     {modePicker}
-    <MandateWebNews name={name} tenantId={tenantId} publicQuery={publicQuery} />
+    {tenantId ? <TopicNewsSearch tenantId={tenantId} /> : <p>Selecione o cliente para pesquisar.</p>}
   </section>;
   return (
     <section className="space-y-6">
