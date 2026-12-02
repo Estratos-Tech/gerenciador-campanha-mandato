@@ -1,5 +1,9 @@
 # Registro de validações
 
+## 02/12/2026 — contraste local da pesquisa temática
+
+Após o login manual, o solicitante reportou texto ilegível sobre o fundo branco fixo do campo no tema escuro. Os campos de temas, notícias por tema e datas passaram a usar as cores semânticas de fundo, texto e placeholder. Na tela autenticada real, a medição DOM do campo de temas mostrou contraste texto/fundo de18,19:1 e placeholder/fundo de10,15:1 no escuro; no claro,21:1 para ambos. Texto de teste foi removido e a preferência escura restaurada. O campo de notícias apresentou a mesma combinação legível no escuro. A verificação foi local, sem escrita em banco remoto. Depois, o solicitante autorizou incluir a correção na branch `codex/pesquisa-candidato-integracao-20261202`. Essa conferência visual não comprova a pesquisa real após o login.
+
 ## 02/12/2026 — preparação da branch e pesquisa no site completo
 
 Por solicitação explícita, a publicação foi preparada exclusivamente na nova branch `codex/pesquisa-candidato-integracao-20261202`, a partir da revisão local `582f62f2983335680c963e01af355ecbe0c45e00`. A autorização não inclui merge, alteração da main ou deploy. Alterações locais alheias em workflow/AGENTS e o artefato não identificado `-H` ficam fora desse conjunto.

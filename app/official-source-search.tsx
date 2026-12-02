@@ -11,7 +11,7 @@ type Row = OfficialSourceRow;
 type Report = { sourceId: string; status: 'ok' | 'partial' | 'error'; observationsRead?: number; documentsRead?: number; checkedAt?: string; warning?: string; error?: string; canContinue: boolean };
 type Result = { rows: Row[]; reports: Report[]; batches: number; warning: string; cancelled: boolean; currentSource?: string };
 const day = (delta = 0) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date(Date.now() + delta * 86400000));
-const field = 'min-h-11 w-full rounded-xl border bg-white px-3 py-2';
+const field = 'min-h-11 w-full rounded-xl border bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground dark:[color-scheme:dark]';
 const button = 'min-h-11 rounded-full border px-5 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50';
 
 export function OfficialSourceSearch({ tenantId }: { tenantId: string }) {
