@@ -1,5 +1,29 @@
 /* Mandato Prime foundations. Higher root specificity bridges legacy styles
    while keeping Campaign and public pages outside this migration. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/mandate-soft-premium/PlusJakartaSans.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/mandate-soft-premium/Inter.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/mandate-soft-premium/SourceCodePro.ttf') format('truetype');
+}
+
 html:root[data-system-mode="mandate"],
 html:root[data-system-mode="mandate"] .mandate-shell {
   --mp-background: #edf3f8;
@@ -30,10 +54,10 @@ html:root[data-system-mode="mandate"] .mandate-shell {
   --mp-duration-menu: 200ms;
   --mp-duration-surface: 280ms;
   --mp-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  /* Keep locally hosted fonts until the new families are packaged. */
-  --mp-font-body: Manrope, Arial, sans-serif;
-  --mp-font-heading: Manrope, Arial, sans-serif;
-  --mp-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --mp-font-body: "Inter", Manrope, Arial, sans-serif;
+  --mp-font-heading: "Plus Jakarta Sans", Manrope, Arial, sans-serif;
+  --mp-font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-manrope: var(--mp-font-body);
   --mp-shadow: 0 1px 2px rgb(15 23 42 / 0.08),
     0 6px 12px rgb(15 23 42 / 0.05), 0 18px 36px rgb(15 23 42 / 0.03);
   --mp-edge: inset 0 1px rgb(255 255 255 / 0.6);
@@ -91,6 +115,33 @@ html:root.dark[data-system-mode="mandate"] .mandate-shell {
 html:root[data-system-mode="mandate"] body,
 html:root[data-system-mode="mandate"] .mandate-shell {
   font-family: var(--mp-font-body);
+  font-optical-sizing: auto;
+}
+
+html:root[data-system-mode="mandate"] :is(h1, h2, h3, h4, h5, h6, [data-slot="card-title"], [data-slot="dialog-title"]) {
+  font-family: var(--mp-font-heading);
+}
+
+html:root[data-system-mode="mandate"] :is(button, input, select, textarea) {
+  font-family: var(--mp-font-body);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  code, kbd, samp, pre, .amendments-cnpj-link,
+  .amendment-number-link, .beneficiary-amendment-year
+) {
+  font-family: var(--mp-font-mono);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(
+  code, kbd, samp, pre, .amendments-cnpj-link,
+  .amendment-number-link, .beneficiary-amendment-year
+) {
+  font-family: var(--mp-font-mono);
+}
+
+html:root[data-system-mode="mandate"] :is(table, .kpi-value, .mandate-result-stat, .result-metrics) {
+  font-variant-numeric: tabular-nums;
 }
 
 /* data-slot selectors also reach Base UI portals mounted under body. */

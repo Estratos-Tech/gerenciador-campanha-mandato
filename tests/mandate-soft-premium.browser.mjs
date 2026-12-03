@@ -26,7 +26,7 @@ try {
     await page.route('https://mandate-design.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
       for (const target of [path.join(bundle, name), path.join(root, 'public', name)]) {
-        try { return await route.fulfill({ body: await readFile(target), contentType: name.endsWith('.js') ? 'application/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html' }); } catch {}
+        try { return await route.fulfill({ body: await readFile(target), contentType: name.endsWith('.js') ? 'application/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.ttf') ? 'font/ttf' : 'text/html' }); } catch {}
       }
       return route.fulfill({ status: 404, body: '' });
     });
@@ -58,6 +58,14 @@ try {
     assert.equal(mandate.surface, theme === 'dark' ? 'rgb(13, 23, 43)' : 'rgb(255, 255, 255)');
     assert.equal(mandate.color, theme === 'dark' ? 'rgb(243, 246, 255)' : 'rgb(11, 21, 41)');
     assert.equal(mandate.input, mandate.surface);
+    await page.evaluate(() => Promise.all([
+      document.fonts.load('500 14px Inter'),
+      document.fonts.load('700 18px "Plus Jakarta Sans"'),
+      document.fonts.load('500 14px "Source Code Pro"'),
+    ]));
+    assert.equal(await page.locator('main').evaluate(node => getComputedStyle(node).fontFamily.startsWith('Inter')), true);
+    assert.equal(await page.getByText('Componentes do Mandato').evaluate(node => getComputedStyle(node).fontFamily.startsWith('"Plus Jakarta Sans"')), true);
+    assert.equal(await page.locator('code').evaluate(node => getComputedStyle(node).fontFamily.startsWith('"Source Code Pro"')), true);
     assert.equal(await page.getByRole('button', { name: 'Limpar filtros' }).getAttribute('data-variant'), 'outline');
     assert.equal(await page.getByRole('button', { name: 'Limpar filtros' }).evaluate(node => getComputedStyle(node).backgroundColor), mandate.surface);
     assert.equal(await page.locator('[aria-invalid="true"]').evaluate(node => getComputedStyle(node).borderTopColor), theme === 'dark' ? 'rgb(255, 113, 137)' : 'rgb(220, 38, 38)');
