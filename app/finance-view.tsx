@@ -31,7 +31,6 @@ import {
   Settings2,
   UsersRound,
   WalletCards,
-  XCircle,
 } from "lucide-react";
 import { db, functions } from "@/lib/firebase";
 import type {
@@ -1584,9 +1583,11 @@ export function FinanceView({
           ["pix", "Pagamentos", FlaskConical],
         ].map(([value, label, Icon]: any) => (
           <button
+            type="button"
             key={value}
+            aria-pressed={tab === value}
             onClick={() => setTab(value)}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold ${tab === value ? "bg-primary text-primary-foreground" : "border bg-card"}`}
+            className={`mandate-action flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold ${tab === value ? "bg-primary text-primary-foreground" : "border bg-card"}`}
           >
             <Icon className="size-4" />
             {label}
@@ -1597,7 +1598,7 @@ export function FinanceView({
       {tab === "overview" && (
         <div className="mt-6 space-y-6">
           {duplicateReviews.length > 0 && (
-            <section className="rounded-2xl border border-amber-400/60 bg-amber-50 p-5 text-amber-950">
+            <section className="mandate-source-warning rounded-2xl border border-amber-400/60 bg-amber-50 p-5 text-amber-950">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="mt-0.5 size-5" />
                 <div>
@@ -1607,7 +1608,7 @@ export function FinanceView({
               </div>
               <div className="mt-4 space-y-3">
                 {duplicateReviews.map((item) => (
-                  <article key={item.id} className="rounded-xl border border-amber-300 bg-white p-4">
+                  <article key={item.id} className="mandate-surface rounded-xl border border-amber-300 bg-white p-4">
                     <p className="font-bold">Novo contrato: {item.incomingName}</p>
                     <p className="text-sm">Já existe: {item.possibleName} · semelhança de {Math.round(item.similarity * 100)}%</p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -2076,9 +2077,9 @@ export function FinanceView({
       )}
       {tab === "expenses" && (
         <div className="mt-6">
-          <div className="mb-4 grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
-            <label className="text-sm font-semibold">Período das despesas<select className="block w-full rounded border bg-background p-2" value={periodMode} onChange={e=>setPeriodMode(e.target.value as typeof periodMode)}><option value="all">Todo o período</option><option value="month">Mês completo</option><option value="custom">Período personalizado</option></select></label>
-            <label className="text-sm font-semibold">Filtrar pela data de<select className="block w-full rounded border bg-background p-2" value={dateBasis} onChange={e=>setDateBasis(e.target.value as typeof dateBasis)}><option value="dueDate">Vencimento</option><option value="paymentDate">Pagamento</option></select></label>
+          <div className="mandate-surface mb-4 grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
+            <label className="text-sm font-semibold">Período das despesas<select className="mandate-control block w-full rounded border bg-background p-2" value={periodMode} onChange={e=>setPeriodMode(e.target.value as typeof periodMode)}><option value="all">Todo o período</option><option value="month">Mês completo</option><option value="custom">Período personalizado</option></select></label>
+            <label className="text-sm font-semibold">Filtrar pela data de<select className="mandate-control block w-full rounded border bg-background p-2" value={dateBasis} onChange={e=>setDateBasis(e.target.value as typeof dateBasis)}><option value="dueDate">Vencimento</option><option value="paymentDate">Pagamento</option></select></label>
             {periodMode==='month'&&<label className="text-sm font-semibold">Mês<Input type="month" value={periodMonth} onChange={e=>setPeriodMonth(e.target.value)}/></label>}
             {periodMode==='custom'&&<><label className="text-sm font-semibold">Data inicial<Input type="date" value={periodStart} onChange={e=>setPeriodStart(e.target.value)}/></label><label className="text-sm font-semibold">Data final<Input type="date" value={periodEnd} onChange={e=>setPeriodEnd(e.target.value)}/></label></>}
             {periodInvalid?<p role="alert" className="text-sm text-destructive sm:col-span-3">Informe um período válido, com a data final igual ou posterior à inicial.</p>:period&&<p className="text-sm sm:col-span-3">De {period.start.split('-').reverse().join('/')} até {period.end.split('-').reverse().join('/')} — inclui os dois dias. Despesas sem a data escolhida não entram neste período.</p>}
@@ -2089,6 +2090,7 @@ export function FinanceView({
               <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
               <Input
                 className="pl-9"
+                aria-label="Buscar despesa, fornecedor ou categoria"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar despesa, fornecedor ou categoria"
@@ -2098,7 +2100,7 @@ export function FinanceView({
               value={statusFilter}
               onValueChange={(v) => setStatusFilter(v || "all")}
             >
-              <SelectTrigger className="sm:w-48">
+              <SelectTrigger aria-label="Filtrar despesas por situação" className="sm:w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2114,7 +2116,7 @@ export function FinanceView({
           <p className="mt-4 text-sm font-semibold">{filtered.length} despesas exibidas · Total sem canceladas: {money(filtered.filter(i=>i.status!=='canceled').reduce((sum,i)=>sum+Number(i.totalValue||0),0))}</p>
           <div className="mt-4 space-y-3">
             {filtered.map((item) => (
-              <article key={item.id} className="rounded-2xl border bg-card p-4">
+              <article key={item.id} className="mandate-surface rounded-2xl border bg-card p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -2162,7 +2164,7 @@ export function FinanceView({
               </article>
             ))}
             {!filtered.length && (
-              <p className="rounded-2xl border p-8 text-center text-sm text-muted-foreground">
+              <p role="status" className="mandate-surface rounded-2xl border p-8 text-center text-sm text-muted-foreground">
                 Nenhuma despesa encontrada.
               </p>
             )}

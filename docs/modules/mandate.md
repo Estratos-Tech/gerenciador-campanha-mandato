@@ -36,6 +36,8 @@ Em Notas e reembolsos, painéis, filtro de situação e caixa de quitação info
 
 As notas internas exibem a situação em um selo textual; a aprovação interna usa azul, sem sugerir pagamento ou protocolo externo. Registros públicos da Câmara e estados vazios usam superfícies neutras, mantendo a fonte e a ressalva de que débito na cota não confirma crédito bancário.
 
+No Financeiro compartilhado, a camada de Mandato estiliza as abas, os filtros de período, os cartões da lista de despesas e o aviso de possíveis duplicidades. As abas expõem a seleção por `aria-pressed`, e a busca e o filtro de situação recebem nomes acessíveis. A camada não altera os estados de pagamento, os limites, os totais nem a aparência do modo Campanha.
+
 ## Áreas
 
 ### Resultado e território
