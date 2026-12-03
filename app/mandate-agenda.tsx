@@ -7,6 +7,15 @@ import {
 import { MandateLegislativeActivity } from "./mandate-content";
 import { AgendaView } from "./agenda-view";
 import type { CampaignEvent } from "@/lib/campaign-types";
+import { officialEventHeading, officialEventText } from "@/lib/mandate-agenda-display.mjs";
+
+const calendarDateFormat = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
 export function MandateAgenda({
   events,
   canCreate,
@@ -35,6 +44,7 @@ export function MandateAgenda({
     setLoading(true);
     setRows([]);
     setError("");
+    setScope("");
     setWarnings([]);
     publicQuery({ action: "agenda", source, date, days: rangeDays })
       .then((r: any) => {
@@ -61,6 +71,10 @@ export function MandateAgenda({
     0,
   ).getDate();
   const monthPrefix = date.slice(0, 7);
+  const monthLabel = monthDate.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
   function moveMonth(delta: number) {
     const d = new Date(
       monthDate.getFullYear(),
@@ -111,11 +125,8 @@ export function MandateAgenda({
           >
             ←
           </button>
-          <h2 className="text-xl font-black capitalize">
-            {monthDate.toLocaleDateString("pt-BR", {
-              month: "long",
-              year: "numeric",
-            })}
+          <h2 className="text-xl font-black">
+            {monthLabel.charAt(0).toLocaleUpperCase("pt-BR") + monthLabel.slice(1)}
           </h2>
           <button
             aria-label="Próximo mês"
@@ -125,7 +136,7 @@ export function MandateAgenda({
             →
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-2">
+        <div className="mandate-agenda-calendar grid grid-cols-7 gap-2">
           {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d) => (
             <span
               key={d}
@@ -148,6 +159,7 @@ export function MandateAgenda({
           )}
           {Array.from({ length: days }, (_, i) => {
             const day = `${monthPrefix}-${String(i + 1).padStart(2, "0")}`;
+            const dayLabel = calendarDateFormat.format(new Date(monthDate.getFullYear(), monthDate.getMonth(), i + 1, 12));
             const count = source === "politico"
               ? events.filter((e) => {
                   const d = e.startsAt.toDate();
@@ -161,14 +173,14 @@ export function MandateAgenda({
             return (
               <button
                 key={day}
-                aria-label={`${day}, ${count} ${source === "politico" ? "compromissos" : "itens oficiais"}`}
+                aria-label={`${dayLabel}, ${count} ${source === "politico" ? (count === 1 ? "compromisso" : "compromissos") : (count === 1 ? "item oficial" : "itens oficiais")}`}
                 aria-pressed={date === day}
                 onClick={() => setDate(day)}
-                className={`mandate-action relative min-h-12 rounded-xl border p-2 font-bold ${date === day ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                className={`mandate-action relative min-h-12 min-w-0 rounded-xl border p-2 font-bold ${date === day ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
               >
                 {i + 1}
                 {count > 0 && (
-                  <span className="ml-2 rounded-full bg-muted px-1 text-xs text-foreground">
+                  <span className="mandate-agenda-day-count ml-2 rounded-full bg-muted px-1 text-xs text-foreground">
                     {count}
                   </span>
                 )}
@@ -216,7 +228,7 @@ export function MandateAgenda({
             />
           </label>
           <p className="text-sm text-muted-foreground">
-            {scope} · Horário de Brasília. Eventos públicos não são compromissos
+            {scope ? `${scope} · ` : ""}Horário de Brasília. Eventos públicos não são compromissos
             confirmados do seu parlamentar.
           </p>
           {!loading && !error && (
@@ -246,10 +258,13 @@ export function MandateAgenda({
             </article>
           ) : (
             <div className="grid gap-4">
-              {rows.map((r) => (
+              {rows.map((r) => {
+                const fullTitle = officialEventText(r.title);
+                const heading = officialEventHeading(fullTitle);
+                return (
                 <article
                   key={r.id}
-                  className="mandate-surface flex gap-6 rounded-2xl border bg-card p-6"
+                  className="mandate-agenda-public-event mandate-surface flex gap-6 rounded-2xl border bg-card p-6"
                 >
                   <div className="text-3xl font-black text-primary">
                     <span className="block text-sm">
@@ -261,10 +276,16 @@ export function MandateAgenda({
                     <p className="eyebrow">
                       {r.source} · {r.status}
                     </p>
-                    <h2 className="my-2 text-xl font-bold">{r.title}</h2>
+                    <h2 className="my-2 text-xl font-bold">{heading}</h2>
                     <p className="text-sm text-muted-foreground">{r.place}</p>
                     {r.relator && <p className="mt-2 text-sm"><strong>Relator:</strong> {r.relator}</p>}
                     {r.detail && <p className="mt-2 text-sm text-muted-foreground">{r.detail}</p>}
+                    {fullTitle && fullTitle !== heading && (
+                      <details className="mt-3">
+                        <summary className="mandate-action inline-block cursor-pointer rounded-xl border px-3 py-2 text-sm font-semibold">Ver texto completo retornado pela fonte</summary>
+                        <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-sm text-muted-foreground">{fullTitle}</p>
+                      </details>
+                    )}
                     <a
                       href={r.url}
                       target="_blank"
@@ -275,7 +296,8 @@ export function MandateAgenda({
                     </a>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </>

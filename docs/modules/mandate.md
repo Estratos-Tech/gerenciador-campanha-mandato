@@ -24,6 +24,12 @@ Em Atividade legislativa e Propostas, controles nativos legados usam as classes 
 
 Território e Agenda usam essas classes nos filtros e seletores, além de `mandate-surface` nos cards. A seleção de território, cargo, fonte e data continua expressa por `aria-pressed`; avisos de fontes públicas não são convertidos em estados vazios.
 
+Na Agenda, o calendário mantém sete colunas em telas estreitas, nomeia cada dia por extenso para leitores de tela e distingue singular e plural nas contagens. A nova consulta pública limpa o escopo anterior antes de carregar; falha de fonte não conserva um escopo de resposta antiga.
+
+Eventos oficiais cujo título vier vazio da fonte exibem “Título não informado pela fonte”, preservando data, situação e link quando fornecidos. Quando o campo de título inclui uma descrição extensa ou marcação HTML, o card usa a primeira linha legível como cabeçalho e oferece o texto completo, sem executar a marcação, em um painel expansível.
+
+Em telas estreitas, os cards de eventos oficiais empilham data e detalhes e quebram textos longos da fonte para evitar rolagem lateral da página.
+
 Notícias na web e Alertas de Comunicação usam as mesmas superfícies e ações. As datas de Notícias preservam a exceção vigente: fundo branco e texto preto nos dois temas. Cobertura, cache, leitura individual e falhas de fonte continuam descritos em texto; a camada visual não altera as consultas, a marcação de leitura nem as preferências de entrega.
 
 Em Meu Resultado, os filtros de cargo, estado, cidade e partido, o link oficial do TSE e o painel de consulta usam os tokens da camada de Mandato. O seletor visual de estados mantém `aria-pressed` e ganha foco visível de teclado. A apresentação não muda a identidade do candidato, o significado dos dados eleitorais ou o destino do link oficial.
