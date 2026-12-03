@@ -342,7 +342,7 @@ export function ElectionResultsView({
           </p>
         </div>
         <a
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-semibold hover:bg-muted"
+          className="mandate-action inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-semibold hover:bg-muted"
           href={officialResultUrl(turn)}
           target="_blank"
           rel="noreferrer"
@@ -354,12 +354,12 @@ export function ElectionResultsView({
       {mandate && !personalized && <StatePicker value={uf} onChange={value=>{setMunicipalityCode('');setUf(value)}}/>}
       {hasRunoff&&<div className="flex gap-2" aria-label="Turno da eleição">{([1,2] as const).map(t=><Button key={t} aria-pressed={turn===t} variant={turn===t?'default':'outline'} onClick={()=>{if(t===turn)return;requestVersion.current++;setResult(null);setTurn(t);setTerritoryCandidate(null);setCityResults([]);}}>{t}º turno</Button>)}</div>}
       {!personalized && (
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <label className="grid gap-2 text-sm font-bold">
             Cargo
             <select
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={officeCode}
               onChange={(event) => setOfficeCode(event.target.value)}
             >
@@ -373,7 +373,7 @@ export function ElectionResultsView({
           <label className="grid gap-2 text-sm font-bold">
             Estado
             <select
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={uf}
               onChange={(event) => setUf(event.target.value)}
             >
@@ -390,7 +390,7 @@ export function ElectionResultsView({
           <label className="grid gap-2 text-sm font-bold">
             Cidade / local de votação
             <select
-              className="h-10 rounded-md border bg-background px-3 disabled:opacity-50"
+              className="mandate-control h-10 rounded-md border bg-background px-3 disabled:opacity-50"
               value={municipalityCode}
               onChange={(event) => setMunicipalityCode(event.target.value)}
               disabled={uf === 'br'}
@@ -406,7 +406,7 @@ export function ElectionResultsView({
           <label className="grid gap-2 text-sm font-bold">
             Partido
             <select
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={party}
               onChange={(event) => setParty(event.target.value)}
             >

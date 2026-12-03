@@ -204,6 +204,23 @@ html:root[data-system-mode="mandate"] .mandate-action:hover:not(:disabled) {
   border-color: var(--mp-primary);
 }
 
+html:root[data-system-mode="mandate"] .mandate-state-picker > button {
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .mandate-state-picker > button:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+}
+
+html:root[data-system-mode="mandate"] .mandate-state-picker > button[aria-pressed="true"] {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-color: var(--mp-primary);
+}
+
 html:root[data-system-mode="mandate"] .mandate-source-warning {
   color: var(--mp-formalized);
   background: var(--mp-formalized-container);

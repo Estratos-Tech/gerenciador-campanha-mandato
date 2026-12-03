@@ -26,6 +26,8 @@ Território e Agenda usam essas classes nos filtros e seletores, além de `manda
 
 Notícias na web e Alertas de Comunicação usam as mesmas superfícies e ações. As datas de Notícias preservam a exceção vigente: fundo branco e texto preto nos dois temas. Cobertura, cache, leitura individual e falhas de fonte continuam descritos em texto; a camada visual não altera as consultas, a marcação de leitura nem as preferências de entrega.
 
+Em Meu Resultado, os filtros de cargo, estado, cidade e partido, o link oficial do TSE e o painel de consulta usam os tokens da camada de Mandato. O seletor visual de estados mantém `aria-pressed` e ganha foco visível de teclado. A apresentação não muda a identidade do candidato, o significado dos dados eleitorais ou o destino do link oficial.
+
 ## Áreas
 
 ### Resultado e território

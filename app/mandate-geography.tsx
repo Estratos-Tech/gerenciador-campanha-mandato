@@ -276,6 +276,7 @@ export function StatePicker({
     <div className="mandate-state-picker" aria-label="Escolha um estado">
       {BRAZIL_STATES.filter(([uf]) => !allowed || allowed.includes(uf)).map(([uf, name]) => (
         <button
+          type="button"
           key={uf}
           aria-pressed={value === uf}
           onClick={() => onChange(uf)}
