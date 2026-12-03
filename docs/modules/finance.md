@@ -31,6 +31,10 @@ Os seguintes estados não são equivalentes:
 
 A interface e os relatórios devem preservar estados individuais, rejeições, cancelamentos e comprovantes. Nunca promover automaticamente um estado intermediário para “pago”.
 
+## Previsões cadastradas
+
+Na aba Previsão de custos, `Cadastrar previsão` abre o cadastro existente com estado `Previsto` e origem de recursos editável. O formulário inicial de uma previsão oculta campos de Pix, pagamento e comprovante; ao alterar o estado, esses campos aparecem. O formulário mostra a quantidade × valor unitário e a soma das fases antes de salvar, sinalizando divergência conforme a validação existente. Simulações continuam separadas dos lançamentos persistidos, e salvar uma previsão não registra pagamento nem envia remessa bancária.
+
 ## Regras de lote
 
 - Não reenviar despesa paga ou vinculada a remessa ativa.

@@ -332,6 +332,20 @@ html:root[data-system-mode="mandate"] .mandate-result-table button:focus-visible
   border-radius: 2px;
 }
 
+html:root[data-system-mode="mandate"] .mandate-forecast-check {
+  background: var(--mp-surface-soft);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] .mandate-forecast-check[data-mismatch="true"] {
+  background: var(--mp-danger-container);
+  color: var(--mp-danger);
+  border-color: color-mix(in srgb, var(--mp-danger) 30%, var(--mp-line));
+}
+
 /* The Web News period has an explicit white field in both themes. */
 html:root[data-system-mode="mandate"] .mandate-news-date {
   background: #ffffff;

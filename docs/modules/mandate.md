@@ -38,6 +38,8 @@ As notas internas exibem a situação em um selo textual; a aprovação interna 
 
 No Financeiro compartilhado, a camada de Mandato estiliza as abas, os filtros de período, os cartões da lista de despesas e o aviso de possíveis duplicidades. As abas expõem a seleção por `aria-pressed`, e a busca e o filtro de situação recebem nomes acessíveis. A camada não altera os estados de pagamento, os limites, os totais nem a aparência do modo Campanha.
 
+A aba Previsão de custos oferece cadastro direto na seção de previsões; o fluxo e a diferença para a simulação estão descritos no [Módulo Financeiro](finance.md).
+
 ## Áreas
 
 ### Resultado e território

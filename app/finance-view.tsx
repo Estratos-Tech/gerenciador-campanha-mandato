@@ -785,7 +785,11 @@ export function FinanceView({
     budgetTotal,
   ]);
 
-  function openExpense(item?: CampaignExpense) {
+  const draftExpectedTotal = (numberValue(draft.quantity) || 1) * numberValue(draft.unitValue);
+  const draftPhaseTotal = numberValue(draft.phase1Value) + numberValue(draft.phase2Value);
+  const draftPhaseMismatch = draftExpectedTotal > 0 && Math.abs(draftExpectedTotal - draftPhaseTotal) > 0.01;
+
+  function openExpense(item?: CampaignExpense, initialStatus: CampaignExpense["status"] = blankExpense.status) {
     setEditing(item || null);
     setMessage("");
     setDraft(
@@ -815,7 +819,7 @@ export function FinanceView({
             receiptUrl: item.receiptUrl || "",
             notes: item.notes || "",
           }
-        : blankExpense,
+        : { ...blankExpense, status: initialStatus },
     );
     setExpenseOpen(true);
   }
@@ -1869,9 +1873,10 @@ export function FinanceView({
                   Parcelas ainda não pagas, separando o que sai dos recursos da campanha do que será pago por fora.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">Previsão: {money(campaignForecastTotal)}</Badge>
                 <Badge variant="destructive">Fora da campanha: {money(outsideCampaignForecastTotal)}</Badge>
+                <Button onClick={() => openExpense(undefined, "planned")}><Plus /> Cadastrar previsão</Button>
               </div>
             </div>
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -2328,15 +2333,18 @@ export function FinanceView({
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
-              {editing ? "Editar despesa" : "Nova despesa"}
+              {editing ? "Editar despesa" : draft.status === "planned" ? "Cadastrar previsão" : "Nova despesa"}
             </DialogTitle>
             <DialogDescription>
-              Os saldos e limites são recalculados assim que você salvar.
+              {draft.status === "planned"
+                ? "Esta previsão registra uma estimativa no planejamento. Salvar não registra pagamento nem envia uma remessa ao banco."
+                : "Os saldos e limites são recalculados assim que você salvar."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Descrição *" wide>
               <Input
+                aria-label="Descrição da previsão ou despesa"
                 value={draft.description}
                 onChange={(e) =>
                   setDraft({ ...draft, description: e.target.value })
@@ -2350,8 +2358,8 @@ export function FinanceView({
                   setDraft({ ...draft, category: v || "Outros" })
                 }
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger aria-label="Categoria da despesa">
+                  <SelectValue>{draft.category}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((item) => (
@@ -2362,6 +2370,25 @@ export function FinanceView({
                 </SelectContent>
               </Select>
             </Field>
+            <Field label="Origem da previsão">
+              <Select
+                value={draft.forecastFunding}
+                onValueChange={(v) =>
+                  setDraft({
+                    ...draft,
+                    forecastFunding: (v || "campaign") as NonNullable<CampaignExpense["forecastFunding"]>,
+                  })
+                }
+              >
+                <SelectTrigger aria-label="Origem da previsão">
+                  <SelectValue>{draft.forecastFunding === "outside_campaign" ? "Previsão fora da campanha" : "Previsão da campanha"}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="campaign">Previsão da campanha</SelectItem>
+                  <SelectItem value="outside_campaign">Previsão fora da campanha</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Tipo">
               <Select
                 value={draft.partyType}
@@ -2369,8 +2396,8 @@ export function FinanceView({
                   setDraft({ ...draft, partyType: (v || "PF") as "PF" | "PJ" })
                 }
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger aria-label="Tipo de fornecedor">
+                  <SelectValue>{draft.partyType === "PJ" ? "Pessoa jurídica" : "Pessoa física"}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="PF">Pessoa física</SelectItem>
@@ -2380,6 +2407,7 @@ export function FinanceView({
             </Field>
             <Field label="Fornecedor/beneficiário">
               <Input
+                aria-label="Fornecedor ou beneficiário"
                 value={draft.supplier}
                 onChange={(e) =>
                   setDraft({ ...draft, supplier: e.target.value })
@@ -2388,13 +2416,14 @@ export function FinanceView({
             </Field>
             <Field label="CPF/CNPJ">
               <Input
+                aria-label="CPF ou CNPJ"
                 value={draft.cpfCnpj}
                 onChange={(e) =>
                   setDraft({ ...draft, cpfCnpj: e.target.value })
                 }
               />
             </Field>
-            <Field label="Tipo de chave Pix">
+            {(draft.status !== "planned" || editing) && <><Field label="Tipo de chave Pix">
               <select className="w-full rounded-md border bg-background p-2" value={draft.pixKeyType} onChange={(e) => setDraft({ ...draft, pixKeyType: e.target.value, pixKey: "" })}>
                 <option value="">Sem chave cadastrada</option>
                 <option value="cpfCnpj">CPF/CNPJ</option>
@@ -2406,9 +2435,10 @@ export function FinanceView({
             <Field label="Chave Pix do beneficiário">
               <Input value={draft.pixKey} disabled={!draft.pixKeyType} maxLength={77} autoComplete="off" onChange={(e) => setDraft({ ...draft, pixKey: e.target.value })} />
               <p className="mt-1 text-xs text-muted-foreground">Confira a titularidade antes do envio ao BB. Cadastrar a chave não envia o pagamento.</p>
-            </Field>
+            </Field></>}
             <Field label="Quantidade">
               <Input
+                aria-label="Quantidade"
                 type="number"
                 min="0"
                 step="1"
@@ -2418,8 +2448,9 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Valor unitário">
+            <Field label="Valor unitário (R$)">
               <Input
+                aria-label="Valor unitário em reais"
                 type="number"
                 min="0"
                 step="0.01"
@@ -2429,8 +2460,9 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Valor na 1ª fase">
+            <Field label="Valor na 1ª fase (R$)">
               <Input
+                aria-label="Valor na primeira fase em reais"
                 type="number"
                 min="0"
                 step="0.01"
@@ -2440,8 +2472,9 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Valor na 2ª fase">
+            <Field label="Valor na 2ª fase (R$)">
               <Input
+                aria-label="Valor na segunda fase em reais"
                 type="number"
                 min="0"
                 step="0.01"
@@ -2504,6 +2537,10 @@ export function FinanceView({
                 Dividir 50/50
               </Button>
             </div>
+            <div className="mandate-forecast-check rounded-xl border p-3 text-sm sm:col-span-2" data-mismatch={draftPhaseMismatch}>
+              <p>Quantidade × valor unitário: <strong>{draftExpectedTotal > 0 ? money(draftExpectedTotal) : "Não informado"}</strong> · Soma das fases: <strong>{money(draftPhaseTotal)}</strong></p>
+              {draftPhaseMismatch && <p role="alert" className="mt-1 font-semibold">A soma das fases precisa ser igual ao valor calculado.</p>}
+            </div>
             <Field label="Parte de locação de veículo">
               <Input
                 type="number"
@@ -2536,8 +2573,8 @@ export function FinanceView({
                   })
                 }
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger aria-label="Status da despesa">
+                  <SelectValue>{statusLabel(draft.status)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="planned">Previsto</SelectItem>
@@ -2547,32 +2584,13 @@ export function FinanceView({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Origem da previsão">
-              <Select
-                value={draft.forecastFunding}
-                onValueChange={(v) =>
-                  setDraft({
-                    ...draft,
-                    forecastFunding: (v || "campaign") as NonNullable<CampaignExpense["forecastFunding"]>,
-                  })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="campaign">Previsão da campanha</SelectItem>
-                  <SelectItem value="outside_campaign">Previsão fora da campanha</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
             <Field label="Vencimento">
               <DateFields
                 value={draft.dueDate}
                 onChange={(dueDate) => setDraft({ ...draft, dueDate })}
               />
             </Field>
-            <Field label="Data do pagamento">
+            {(draft.status !== "planned" || editing) && <><Field label="Data do pagamento">
               <DateFields
                 value={draft.paymentDate}
                 onChange={(paymentDate) =>
@@ -2627,7 +2645,7 @@ export function FinanceView({
                 />
                 2ª fase paga
               </label>
-            </div>
+            </div></>}
             <Field label="Observações" wide>
               <Textarea
                 value={draft.notes}
@@ -2641,7 +2659,7 @@ export function FinanceView({
               Cancelar
             </Button>
             <Button onClick={saveExpense} disabled={busy}>
-              {busy && <LoaderCircle className="animate-spin" />}Salvar despesa
+              {busy && <LoaderCircle className="animate-spin" />}{draft.status === "planned" ? "Salvar previsão" : "Salvar despesa"}
             </Button>
           </DialogFooter>
         </DialogContent>
