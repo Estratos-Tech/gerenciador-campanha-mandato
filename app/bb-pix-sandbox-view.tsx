@@ -629,11 +629,11 @@ export function BbPixSandboxView({
           </Button>
         </div>
       </article>
-      {!real&&<details className="rounded-2xl border p-5">
+      {!real&&<details className="mandate-surface rounded-2xl border bg-card p-5">
         <summary className="cursor-pointer font-bold">
           Teste avulso com dados fictícios
         </summary>
-        <article className="mt-4">
+        <div className="mt-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="font-black">Novo lote de teste</h2>
@@ -760,7 +760,7 @@ export function BbPixSandboxView({
               </Button>
             </div>
           </div>
-        </article>
+        </div>
       </details>}
       <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
