@@ -1,6 +1,6 @@
 "use client";
 
-import { monthBounds, dateInPeriod, validDate } from '@/lib/finance-period';
+import { monthBounds, dateInPeriod, validDate, validOptionalDateRange } from '@/lib/finance-period';
 import { useEffect, useMemo, useState } from "react";
 import {
   addDoc,
@@ -465,6 +465,19 @@ const blankExpense: ExpenseDraft = {
   notes: "",
 };
 
+const blankVehicleDraft = {
+  plate: "",
+  model: "",
+  owner: "",
+  link: "Cedido",
+  contractNumber: "",
+  startDate: "",
+  endDate: "",
+  driver: "",
+  rentalValue: "",
+  notes: "",
+};
+
 export function FinanceView({
   expenses,
   fuelEntries,
@@ -550,18 +563,8 @@ export function FinanceView({
     receiptUrl: "",
     notes: "",
   });
-  const [vehicleDraft, setVehicleDraft] = useState({
-    plate: "",
-    model: "",
-    owner: "",
-    link: "Cedido",
-    contractNumber: "",
-    startDate: "",
-    endDate: "",
-    driver: "",
-    rentalValue: "",
-    notes: "",
-  });
+  const [vehicleDraft, setVehicleDraft] = useState(blankVehicleDraft);
+  const vehicleDateInvalid = !validOptionalDateRange(vehicleDraft.startDate, vehicleDraft.endDate);
   const [forecast, setForecast] = useState({
     people: "",
     costPerPerson: "",
@@ -1020,6 +1023,8 @@ export function FinanceView({
       !vehicleDraft.owner.trim()
     )
       return setMessage("Informe placa, modelo e proprietário do veículo.");
+    if (vehicleDateInvalid)
+      return setMessage("Informe datas válidas e um fim igual ou posterior ao início.");
     setBusy(true);
     setMessage("");
     try {
@@ -2285,6 +2290,7 @@ export function FinanceView({
             <Button
               onClick={() => {
                 setMessage("");
+                setVehicleDraft({ ...blankVehicleDraft });
                 setVehicleOpen(true);
               }}
             >
@@ -2995,25 +3001,31 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Início">
-              <DateFields
-                value={vehicleDraft.startDate}
-                onChange={(startDate) =>
-                  setVehicleDraft({
-                    ...vehicleDraft,
-                    startDate,
-                  })
-                }
-              />
-            </Field>
-            <Field label="Fim">
-              <DateFields
-                value={vehicleDraft.endDate}
-                onChange={(endDate) =>
-                  setVehicleDraft({ ...vehicleDraft, endDate })
-                }
-              />
-            </Field>
+            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+              <Field label="Início do vínculo">
+                <Input
+                  className="mandate-vehicle-date"
+                  aria-label="Início do vínculo do veículo"
+                  type="date"
+                  value={vehicleDraft.startDate}
+                  aria-invalid={vehicleDateInvalid}
+                  onChange={(event) => setVehicleDraft({ ...vehicleDraft, startDate: event.target.value })}
+                />
+              </Field>
+              <Field label="Fim do vínculo">
+                <Input
+                  className="mandate-vehicle-date"
+                  aria-label="Fim do vínculo do veículo"
+                  type="date"
+                  min={vehicleDraft.startDate || undefined}
+                  value={vehicleDraft.endDate}
+                  aria-invalid={vehicleDateInvalid}
+                  onChange={(event) => setVehicleDraft({ ...vehicleDraft, endDate: event.target.value })}
+                />
+              </Field>
+              <p className="text-xs text-muted-foreground sm:col-span-2">Datas opcionais. Se informar as duas, o fim deve ser igual ou posterior ao início.</p>
+              {vehicleDateInvalid && <p role="alert" className="text-sm text-destructive sm:col-span-2">Informe datas válidas e um fim igual ou posterior ao início.</p>}
+            </div>
             <Field label="Valor de locação">
               <Input
                 type="number"

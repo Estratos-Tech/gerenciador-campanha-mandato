@@ -188,6 +188,14 @@ html:root[data-system-mode="mandate"] .mandate-native-checkbox:focus-visible {
   outline-offset: 3px;
 }
 
+html:root[data-system-mode="mandate"] .mandate-vehicle-date {
+  color-scheme: light;
+}
+
+html:root.dark[data-system-mode="mandate"] .mandate-vehicle-date {
+  color-scheme: dark;
+}
+
 html:root[data-system-mode="mandate"] :is(
   .mandate-reimbursement-row, .mandate-public-expense, .mandate-reimbursement-empty
 ) {

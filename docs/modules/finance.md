@@ -17,6 +17,8 @@ Somente administrador de tenant ativo com escopo financeiro pode consultar ou al
 - Banco: `bbBankConfigurations`, lotes, claims, conferências e relatórios de resultado.
 - Implementação: `app/finance-view.tsx`, `app/bb-pix-sandbox-view.tsx`, `app/bb-bank-settings.tsx`, `functions/src/bb-*.ts`.
 
+No cadastro de veículo, início e fim do vínculo são datas opcionais escolhidas em campos de calendário. Quando ambas são informadas, o fim deve ser igual ou posterior ao início; o formulário mostra o erro e impede o salvamento de intervalo invertido. Abrir um novo cadastro limpa os valores anteriores.
+
 ## Fronteira de confirmação
 
 Os seguintes estados não são equivalentes:
