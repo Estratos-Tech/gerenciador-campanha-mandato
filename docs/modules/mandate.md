@@ -48,6 +48,8 @@ Na revisão do lote, cada lançamento aparece como item separado, com favorecido
 
 No histórico, lotes e lançamentos recebem superfícies neutras, estados vazios são anunciados e o resumo que abre os detalhes tem foco de teclado visível. Ocorrências e falhas mantêm seus textos e avisos; nenhum estado intermediário recebe aparência de pagamento concluído.
 
+Os diálogos de ocorrências e conferência usam grupos neutros, tabela com rolagem horizontal em telas estreitas e foco visível nos resumos expansíveis. As ressalvas e os resultados individuais retornados pelo BB permanecem explícitos.
+
 ## Áreas
 
 ### Resultado e território

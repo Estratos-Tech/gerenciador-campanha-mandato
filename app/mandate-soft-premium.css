@@ -406,6 +406,30 @@ html:root[data-system-mode="mandate"] .mandate-payment-review-item {
   overflow-wrap: anywhere;
 }
 
+html:root[data-system-mode="mandate"] :is(
+  .mandate-payment-report-empty, .mandate-payment-report-item,
+  .mandate-payment-report-group
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  overflow-wrap: anywhere;
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-report-table thead {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-report-table tbody tr {
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-report-summary:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+  border-radius: var(--mp-radius-control);
+}
+
 html:root[data-system-mode="mandate"] .mandate-payment-summary:focus-visible {
   outline: 2px solid var(--mp-primary);
   outline-offset: 3px;

@@ -29,7 +29,7 @@ import {
 function LazyDetails({summary,children,className,initialOpen=false}: {summary:React.ReactNode;children:()=>React.ReactNode;className?:string;initialOpen?:boolean}) {
   const [open,setOpen]=useState(initialOpen);
   return <details className={className} open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer text-sm font-semibold">{summary}</summary>
+    <summary className="mandate-payment-report-summary cursor-pointer text-sm font-semibold">{summary}</summary>
     {open ? children() : null}
   </details>;
 }
@@ -949,9 +949,9 @@ export function BbPixSandboxView({
         <DialogContent className="flex max-h-[85vh] min-w-0 flex-col overflow-y-auto sm:max-w-6xl">
           <DialogHeader><DialogTitle>Relatório {outcome?.final ? 'final' : 'parcial'} de erros e cancelamentos · {outcome?.requestNumber}</DialogTitle><DialogDescription>Ocorrências retornadas pelo BB. Cancelamentos permanecem no histórico e não voltam automaticamente à fila de pagamentos.</DialogDescription></DialogHeader>
           {outcome && <><p>{outcome.total} lançamentos · {outcome.paid} pagos · {outcome.pending} pendentes ou com situação ainda não conclusiva. Atualizado em {new Date(outcome.generatedAtIso).toLocaleString('pt-BR')}.</p>
-          <div className="flex gap-2"><Button disabled={busy} onClick={()=>outcomeBatch && void openOutcome(outcomeBatch,true)}>Atualizar relatório</Button><Button variant="outline" onClick={()=>void downloadOutcome(outcome)}>Baixar XLSX</Button></div>
-          {!outcome.rows.length && <p>Nenhum erro ou cancelamento retornado nesta consulta.{!outcome.final && ' Ainda há pagamentos aguardando conclusão.'}</p>}
-          {outcome.rows.map(row=><div key={row.paymentId} className="rounded border p-3"><strong>{row.name}</strong><p>CPF/CNPJ: {row.cpf} · {money(row.amountCents)} · {row.bankState}</p><p><strong>Motivo:</strong> {row.reason}</p><small>Lançamento BB: {row.paymentId}</small></div>)}</>}
+          <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>outcomeBatch && void openOutcome(outcomeBatch,true)}>Atualizar relatório</Button><Button variant="outline" onClick={()=>void downloadOutcome(outcome)}>Baixar XLSX</Button></div>
+          {!outcome.rows.length && <p role="status" className="mandate-payment-report-empty rounded-xl border p-3 text-sm">Nenhum erro ou cancelamento retornado nesta consulta.{!outcome.final && ' Ainda há pagamentos aguardando conclusão.'}</p>}
+          {outcome.rows.map(row=><div key={row.paymentId} className="mandate-payment-report-item rounded-xl border p-3 text-sm"><strong>{row.name}</strong><p>CPF/CNPJ: {row.cpf} · {money(row.amountCents)} · {row.bankState}</p><p><strong>Motivo:</strong> {row.reason}</p><small>Lançamento BB: {row.paymentId}</small></div>)}</>}
         </DialogContent>
       </Dialog>
       <Dialog open={!!conference} onOpenChange={open=>{if(!open)setConference(null);}}>
@@ -960,8 +960,8 @@ export function BbPixSandboxView({
           {conference && <>
             <p className="text-sm">{conference.counts.exact} correspondências exatas · {conference.counts.similar} nomes semelhantes/cortados · {conference.counts.attention} casos de atenção. Salva em {new Date(conference.generatedAtIso).toLocaleString('pt-BR')}.</p>
             <Button onClick={()=>void downloadConference(conference).catch(error=>setMessage(messageOf(error)))}><FileText/>Baixar relatório Excel</Button>
-            {(['attention','similar','exact'] as const).map(category=><LazyDetails key={category} initialOpen={category==='attention'} className="rounded-lg border p-3" summary={<>{category==='attention'?'Precisam de atenção':category==='similar'?'Nomes semelhantes / cortados':'Nome e documento correspondem'} ({conference.counts[category]})</>}>{()=>(
-              <div className="overflow-x-auto"><table className="mt-3 w-full text-left text-sm"><thead><tr><th className="p-2">Despesa</th><th className="p-2">Nome BB</th><th className="p-2">CPF/CNPJ (despesa / BB)</th><th className="p-2">Situação / observação</th></tr></thead><tbody>{conference.rows.filter(r=>r.category===category).map(r=><tr key={r.paymentId} className="border-t"><td className="p-2">{r.expectedName}<div className="text-xs">{money(r.amountCents)} · ordem {r.order}</div></td><td className="p-2">{r.bankName||'Não informado'}</td><td className="p-2">{r.expectedCpf||'Sem referência'}<br/>{r.bankCpf||'Não informado'}</td><td className="p-2">{r.bankState}<p>{r.reason}</p></td></tr>)}</tbody></table></div>
+            {(['attention','similar','exact'] as const).map(category=><LazyDetails key={category} initialOpen={category==='attention'} className="mandate-payment-report-group rounded-xl border p-3" summary={<>{category==='attention'?'Precisam de atenção':category==='similar'?'Nomes semelhantes / cortados':'Nome e documento correspondem'} ({conference.counts[category]})</>}>{()=>(
+              <div className="overflow-x-auto"><table className="mandate-payment-report-table mt-3 w-full min-w-[640px] text-left text-sm"><thead><tr><th className="p-2">Despesa</th><th className="p-2">Nome BB</th><th className="p-2">CPF/CNPJ (despesa / BB)</th><th className="p-2">Situação / observação</th></tr></thead><tbody>{conference.rows.filter(r=>r.category===category).map(r=><tr key={r.paymentId} className="border-t"><td className="p-2">{r.expectedName}<div className="text-xs">{money(r.amountCents)} · ordem {r.order}</div></td><td className="p-2">{r.bankName||'Não informado'}</td><td className="p-2">{r.expectedCpf||'Sem referência'}<br/>{r.bankCpf||'Não informado'}</td><td className="p-2">{r.bankState}<p>{r.reason}</p></td></tr>)}</tbody></table></div>
             )}</LazyDetails>)}
           </>}
         </DialogContent>
