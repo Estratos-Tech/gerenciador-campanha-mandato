@@ -28,6 +28,8 @@ Notícias na web e Alertas de Comunicação usam as mesmas superfícies e açõe
 
 Em Meu Resultado, os filtros de cargo, estado, cidade e partido, o link oficial do TSE e o painel de consulta usam os tokens da camada de Mandato. O seletor visual de estados mantém `aria-pressed` e ganha foco visível de teclado. A apresentação não muda a identidade do candidato, o significado dos dados eleitorais ou o destino do link oficial.
 
+Os cartões de indicadores e território e os estados de carregamento e ausência de vínculo usam as superfícies da mesma camada. Erros são anunciados como alerta e o carregamento recebe nome acessível; lacunas de distribuição por RA ou município continuam explícitas, sem inferir ausência de votos.
+
 ## Áreas
 
 ### Resultado e território

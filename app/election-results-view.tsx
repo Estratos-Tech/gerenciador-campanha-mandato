@@ -442,16 +442,16 @@ export function ElectionResultsView({
       )}
 
       {error && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+        <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
           {error}
         </div>
       )}
       {loading && (
-        <div className="grid min-h-40 place-items-center rounded-2xl border bg-card">
+        <div role="status" aria-label="Carregando resultado eleitoral" className="mandate-result-panel grid min-h-40 place-items-center rounded-2xl border bg-card">
           <LoaderCircle className="animate-spin text-primary" />
         </div>
       )}
-      {!loading && !error && personalized && !selected && <p role="status" className="rounded-xl border p-5">Nenhum candidato desta eleição foi vinculado a este cliente. Selecione o parlamentar no cadastro; nenhum resultado de outra pessoa será exibido.</p>}
+      {!loading && !error && personalized && !selected && <p role="status" className="mandate-result-panel rounded-xl border p-5">Nenhum candidato desta eleição foi vinculado a este cliente. Selecione o parlamentar no cadastro; nenhum resultado de outra pessoa será exibido.</p>}
       {!loading && result && personalized && selected && (
         <>
           <article className="result-hero rounded-2xl border bg-card p-5">
@@ -533,8 +533,8 @@ export function ElectionResultsView({
             </article>
           </div>
 
-          {mandate && (displayedRaResults.length > 0 || cityResults.length > 0) && <article className="rounded-2xl border bg-card p-6"><p className="eyebrow">Presença no território</p><h2 className="my-3 text-2xl font-black">Onde seu voto tem mais força</h2><div className="mandate-bars">{(uf==='df'?displayedRaResults.map(r=>({name:r.ra,votes:r.votes})):cityResults.map(r=>({name:r.city,votes:r.votes}))).sort((a,b)=>b.votes-a.votes).slice(0,8).map(r=><div key={r.name}><div className="flex justify-between text-sm"><strong>{r.name}</strong><span>{numberFormat.format(r.votes)} votos</span></div><div role="meter" aria-valuemin={0} aria-valuemax={Math.max(1,selected.votes)} aria-valuenow={r.votes} aria-label={`${r.name}: ${r.votes} votos`} className="mt-2 h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:`${Math.min(100,100*r.votes/Math.max(1,selected.votes))}%`}}/></div></div>)}</div></article>}
-          <article className="rounded-2xl border bg-card p-5">
+          {mandate && (displayedRaResults.length > 0 || cityResults.length > 0) && <article className="mandate-result-panel rounded-2xl border bg-card p-6"><p className="eyebrow">Presença no território</p><h2 className="my-3 text-2xl font-black">Onde seu voto tem mais força</h2><div className="mandate-bars">{(uf==='df'?displayedRaResults.map(r=>({name:r.ra,votes:r.votes})):cityResults.map(r=>({name:r.city,votes:r.votes}))).sort((a,b)=>b.votes-a.votes).slice(0,8).map(r=><div key={r.name}><div className="flex justify-between text-sm"><strong>{r.name}</strong><span>{numberFormat.format(r.votes)} votos</span></div><div role="meter" aria-valuemin={0} aria-valuemax={Math.max(1,selected.votes)} aria-valuenow={r.votes} aria-label={`${r.name}: ${r.votes} votos`} className="mt-2 h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:`${Math.min(100,100*r.votes/Math.max(1,selected.votes))}%`}}/></div></div>)}</div></article>}
+          <article className="mandate-result-panel rounded-2xl border bg-card p-5">
             <div className="flex items-center gap-3">
               <MapPinned className="text-primary" />
               <div>
@@ -573,7 +573,7 @@ export function ElectionResultsView({
               </p>
             )}
             {uf === 'df' && !displayedRaResults.length && (
-              <div className="mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+              <div className="mandate-result-empty mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
                 A distribuição por RA aparecerá assim que o cruzamento oficial
                 das seções eleitorais estiver concluído.
               </div>
@@ -607,7 +607,7 @@ export function ElectionResultsView({
               !cityResultsLoading &&
               !cityResultsError &&
               !cityResults.length && (
-                <div className="mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+                <div className="mandate-result-empty mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
                   Nenhum voto por cidade foi localizado para o candidato
                   vinculado.
                 </div>

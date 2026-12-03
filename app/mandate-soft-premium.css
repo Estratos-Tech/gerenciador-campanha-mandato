@@ -236,6 +236,26 @@ html:root[data-system-mode="mandate"] .mandate-surface {
   box-shadow: var(--mp-shadow), var(--mp-edge);
 }
 
+html:root[data-system-mode="mandate"] .mandate-shell :is(
+  .result-metrics > article, .mandate-result-panel
+) {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .mandate-shell .result-metrics > article {
+  border-top-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-empty {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
 /* The Web News period has an explicit white field in both themes. */
 html:root[data-system-mode="mandate"] .mandate-news-date {
   background: #ffffff;
