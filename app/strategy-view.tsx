@@ -288,13 +288,12 @@ export function StrategyView() {
     if (!text || busy) return;
     const strategy = await saveStrategy(false);
     if (!strategy) return;
-    setMessage('');
-    setMessages((items) => [...items, { role: 'user', content: text }]);
     setBusy('chat');
     setNotice('');
     try {
       const response: any = await call({ action: 'strategyChat', strategyId: strategy.id, message: text });
-      setMessages((items) => [...items, { role: 'assistant', content: response.data.answer }]);
+      setMessages((items) => [...items, { role: 'user', content: text }, { role: 'assistant', content: response.data.answer }]);
+      if (!forcedMessage) setMessage('');
     } catch (error: any) {
       setNotice(strategyErrorMessage(error, 'A IA não conseguiu responder agora.'));
     } finally {
@@ -305,13 +304,12 @@ export function StrategyView() {
   async function sendOverviewMessage(forcedMessage?: string) {
     const text = (forcedMessage || overviewMessage).trim();
     if (!text || busy) return;
-    setOverviewMessage('');
-    setOverviewMessages((items) => [...items, { role: 'user', content: text }]);
     setBusy('overview');
     setNotice('');
     try {
       const response: any = await call({ action: 'strategyOverviewChat', message: text });
-      setOverviewMessages((items) => [...items, { role: 'assistant', content: response.data.answer }]);
+      setOverviewMessages((items) => [...items, { role: 'user', content: text }, { role: 'assistant', content: response.data.answer }]);
+      if (!forcedMessage) setOverviewMessage('');
     } catch (error: any) {
       setNotice(strategyErrorMessage(error, 'A IA geral não conseguiu analisar as estratégias agora.'));
     } finally {
@@ -355,17 +353,13 @@ export function StrategyView() {
 
   async function researchContent() {
     if (busy) return;
-    let strategy = current;
-    const saved = await saveStrategy(false);
-    if (!saved) return;
-    strategy = saved;
-    const userText = 'Pesquisar vídeos, notícias e comentários públicos recentes relacionados a esta estratégia.';
-    setMessages((items) => [...items, { role: 'user', content: userText }]);
+    const strategy = await saveStrategy(false);
+    if (!strategy) return;
     setBusy('research');
     setNotice('');
     try {
       const response: any = await call({ action: 'researchStrategyContent', strategyId: strategy.id });
-      setMessages((items) => [...items, { role: 'assistant', content: response.data.answer }]);
+      setMessages((items) => [...items, { role: 'user', content: 'Pesquisar vídeos, notícias e comentários públicos recentes relacionados a esta estratégia.' }, { role: 'assistant', content: response.data.answer }]);
     } catch (error: any) {
       setNotice(strategyErrorMessage(error, 'A pesquisa de conteúdos recentes não pôde ser concluída agora.'));
     } finally {
@@ -592,7 +586,7 @@ export function StrategyView() {
               {messages.map((item, index) => (
                 <div key={item.id || index} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl p-3 text-sm leading-relaxed ${item.role === 'user' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted'}`}><MessageContent content={item.content} /></div>
               ))}
-              {!messages.length && busy !== 'messages' && (current.id && !messagesLoaded ? <div className="mandate-strategy-empty rounded-2xl border p-4 text-center text-sm text-muted-foreground"><p role="alert">Não foi possível carregar a conversa desta estratégia.</p><Button variant="outline" className="mt-3" disabled={Boolean(busy)} onClick={() => void selectStrategy(current)}>Tentar carregar conversa</Button></div> : <p role="status" className="py-8 text-center text-sm text-muted-foreground">{current.id ? 'Ainda não há mensagens nesta estratégia. Peça uma análise ou faça uma pergunta.' : 'Salve a estratégia e peça uma análise ou faça uma pergunta.'}</p>)}
+              {!messages.length && busy !== 'messages' && busy !== 'chat' && busy !== 'research' && (current.id && !messagesLoaded ? <div className="mandate-strategy-empty rounded-2xl border p-4 text-center text-sm text-muted-foreground"><p role="alert">Não foi possível carregar a conversa desta estratégia.</p><Button variant="outline" className="mt-3" disabled={Boolean(busy)} onClick={() => void selectStrategy(current)}>Tentar carregar conversa</Button></div> : <p role="status" className="py-8 text-center text-sm text-muted-foreground">{current.id ? 'Ainda não há mensagens nesta estratégia. Peça uma análise ou faça uma pergunta.' : 'Salve a estratégia e peça uma análise ou faça uma pergunta.'}</p>)}
               {(busy === 'chat' || busy === 'research' || busy === 'messages') && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{busy === 'research' ? 'A IA está pesquisando vídeos, notícias e comentários públicos recentes...' : busy === 'chat' ? 'A IA está analisando...' : 'Carregando conversa...'}</p>}
             </div>
             <div className="mt-3 flex gap-2">

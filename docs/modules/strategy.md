@@ -36,6 +36,7 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 - Se a carga inicial falhar, a visão geral oferece nova tentativa e mantém indisponíveis as ações de salvar perfil, criar estratégia ou consultar a IA até os dados serem carregados.
 - Para uma estratégia existente, falha ao buscar o histórico da conversa aparece separada de uma conversa vazia, com nova tentativa; análise e envio de mensagens aguardam a leitura do histórico. Uma estratégia recém-criada começa com histórico vazio válido.
 - A análise individual salva o contexto editado antes de consultar a IA. Se o salvamento falhar, a consulta não é enviada e a mensagem digitada permanece disponível para nova tentativa.
+- A interface adiciona pergunta e resposta ao histórico visível somente após o retorno bem-sucedido da operação de conversa ou pesquisa. Em falha, não mostra pergunta isolada como histórico concluído e preserva o texto digitado para nova tentativa.
 - Dados eleitorais, financeiros e sociais mantêm sua origem; agregação não transforma estimativa em fato.
 - A IA não recebe autoridade para alterar dados, publicar conteúdo ou consultar outro tenant.
 - Links e IDs citados pela IA devem ser validados contra o contexto permitido quando usados como evidência.
