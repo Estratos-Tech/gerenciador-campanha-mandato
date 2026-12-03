@@ -44,6 +44,7 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [publicationsUnread,setPublicationsUnread]=useState<number|null>(null);
+  const sourceLabel=choices.find(choice=>choice.id===source)?.label||source;
   const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;
   const unreadBySource:Record<Source,number|null>={
     amendments:amendmentCounts?amendmentCounts.amendments+testAlerts.events.filter(event=>event.kind==='amendments'&&!event.readAt).length:null,
@@ -139,8 +140,8 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
     </nav>
     <div className="alert-center-panel amendments-standard-card p-4 sm:p-6">
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-        <div><p className="eyebrow">Origem dos alertas</p><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-black">{choices.find(choice=>choice.id===source)?.label}</h2>{typeof unreadBySource[source]==='number'&&<Badge variant={unreadBySource[source]?'secondary':'outline'}>{unreadBySource[source]} não lidos</Badge>}</div><p className="mt-1 text-sm text-muted-foreground">{sectionDescriptions[source]}</p></div>
-        <Button type="button" variant="outline" disabled={busy} onClick={()=>void markSource()}>{busy?'Marcando…':'Marcar todos'}</Button>
+        <div><p className="eyebrow">Origem dos alertas</p><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-black">{sourceLabel}</h2>{typeof unreadBySource[source]==='number'&&<Badge variant={unreadBySource[source]?'secondary':'outline'}>{unreadBySource[source]} não lidos</Badge>}</div><p className="mt-1 text-sm text-muted-foreground">{sectionDescriptions[source]}</p></div>
+        <Button type="button" variant="outline" aria-label={`Marcar todos os alertas de ${sourceLabel} como lidos`} title={`Marcar todos os alertas de ${sourceLabel} como lidos`} disabled={busy} onClick={()=>void markSource()}>{busy?'Marcando…':'Marcar todos'}</Button>
       </header>
       <div hidden={source!=='amendments'}><AmendmentsAlertsPage key={`amendments:${revision}`} tenantId={tenantId} cacheUserId={userId} kind="amendments" embedded/></div>
       {visited.includes('programs')&&<div hidden={source!=='programs'}><AmendmentsAlertsPage key={`programs:${revision}`} tenantId={tenantId} cacheUserId={userId} kind="programs" programView="alerts" embedded/></div>}
