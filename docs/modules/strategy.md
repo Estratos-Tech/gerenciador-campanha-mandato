@@ -32,6 +32,7 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 - Métricas devem exibir período, limitações e indisponibilidades da API.
 - Na visão geral, a falha no carregamento ou a ausência de um indicador mostra “—”; zero aparece somente quando o valor zero foi recebido ou calculado de dados disponíveis. Listas não carregadas mostram falha de consulta, distinta de uma lista vazia confirmada. A legenda de origem não afirma conexão com o Instagram nem carregamento do TSE quando esses dados faltam.
 - Na estratégia individual, a lista de posts distingue consulta falha de ausência confirmada de posts e oferece nova tentativa de leitura. A seleção continua limitada a 100 posts e expõe o estado escolhido no controle.
+- Erros internos genéricos da integração recebem uma orientação da operação na interface; mensagens específicas e úteis devolvidas pelo serviço permanecem visíveis.
 - Dados eleitorais, financeiros e sociais mantêm sua origem; agregação não transforma estimativa em fato.
 - A IA não recebe autoridade para alterar dados, publicar conteúdo ou consultar outro tenant.
 - Links e IDs citados pela IA devem ser validados contra o contexto permitido quando usados como evidência.

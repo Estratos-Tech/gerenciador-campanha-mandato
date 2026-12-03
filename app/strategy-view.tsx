@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { functions } from '@/lib/firebase';
+import { strategyErrorMessage } from '@/lib/strategy-error-message.mjs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -169,7 +170,7 @@ export function StrategyView() {
         }
       }
     } catch (error: any) {
-      setNotice(error?.message || 'Não foi possível carregar as estratégias.');
+      setNotice(strategyErrorMessage(error, 'Não foi possível carregar as estratégias. Atualize a página e tente novamente.'));
     } finally {
       setBusy('');
     }
@@ -183,7 +184,7 @@ export function StrategyView() {
       setProfile((value) => value ? { ...value, context: candidateContext } : value);
       setNotice('Perfil estratégico do candidato salvo. Ele será usado nas conversas com a IA.');
     } catch (error: any) {
-      setNotice(error?.message || 'Não foi possível salvar o perfil do candidato.');
+      setNotice(strategyErrorMessage(error, 'Não foi possível salvar o perfil do candidato.'));
     } finally {
       setBusy('');
     }
@@ -209,7 +210,7 @@ export function StrategyView() {
       setPostsLoaded(true);
       setMessages(response.data.messages || []);
     } catch (error: any) {
-      setNotice(error?.message || 'Não foi possível abrir o histórico desta estratégia.');
+      setNotice(strategyErrorMessage(error, 'Não foi possível abrir o histórico desta estratégia.'));
     } finally {
       setBusy('');
     }
@@ -224,7 +225,7 @@ export function StrategyView() {
       setPosts(response.data.posts || []);
       setPostsLoaded(true);
     } catch (error: any) {
-      setNotice(error?.message || 'Não foi possível carregar os posts para vinculação.');
+      setNotice(strategyErrorMessage(error, 'Não foi possível carregar os posts para vinculação.'));
     } finally {
       setBusy('');
     }
@@ -254,7 +255,7 @@ export function StrategyView() {
       if (showNotice) setNotice('Estratégia salva com o contexto e os posts selecionados.');
       return saved;
     } catch (error: any) {
-      setNotice(error?.message || 'Não foi possível salvar a estratégia.');
+      setNotice(strategyErrorMessage(error, 'Não foi possível salvar a estratégia.'));
       return null;
     } finally {
       setBusy('');
@@ -293,7 +294,7 @@ export function StrategyView() {
       const response: any = await call({ action: 'strategyChat', strategyId: strategy.id, message: text });
       setMessages((items) => [...items, { role: 'assistant', content: response.data.answer }]);
     } catch (error: any) {
-      setNotice(error?.message || 'A IA não conseguiu responder agora.');
+      setNotice(strategyErrorMessage(error, 'A IA não conseguiu responder agora.'));
     } finally {
       setBusy('');
     }
@@ -310,7 +311,7 @@ export function StrategyView() {
       const response: any = await call({ action: 'strategyOverviewChat', message: text });
       setOverviewMessages((items) => [...items, { role: 'assistant', content: response.data.answer }]);
     } catch (error: any) {
-      setNotice(error?.message || 'A IA geral não conseguiu analisar as estratégias agora.');
+      setNotice(strategyErrorMessage(error, 'A IA geral não conseguiu analisar as estratégias agora.'));
     } finally {
       setBusy('');
     }
@@ -327,7 +328,7 @@ export function StrategyView() {
       setOverviewMessage('');
       setNotice('Histórico da IA geral apagado. A próxima conversa começará sem o contexto antigo.');
     } catch (error: any) {
-      setNotice(error?.message || 'Não foi possível apagar o histórico da IA geral.');
+      setNotice(strategyErrorMessage(error, 'Não foi possível apagar o histórico da IA geral.'));
     } finally {
       setBusy('');
     }
@@ -344,7 +345,7 @@ export function StrategyView() {
       setMessage('');
       setNotice('Histórico desta estratégia apagado. A próxima conversa começará sem as mensagens antigas.');
     } catch (error: any) {
-      setNotice(error?.message || 'Não foi possível apagar o histórico desta estratégia.');
+      setNotice(strategyErrorMessage(error, 'Não foi possível apagar o histórico desta estratégia.'));
     } finally {
       setBusy('');
     }
@@ -364,7 +365,7 @@ export function StrategyView() {
       const response: any = await call({ action: 'researchStrategyContent', strategyId: strategy.id });
       setMessages((items) => [...items, { role: 'assistant', content: response.data.answer }]);
     } catch (error: any) {
-      setNotice(error?.message || 'A pesquisa de conteúdos recentes não pôde ser concluída agora.');
+      setNotice(strategyErrorMessage(error, 'A pesquisa de conteúdos recentes não pôde ser concluída agora.'));
     } finally {
       setBusy('');
     }
