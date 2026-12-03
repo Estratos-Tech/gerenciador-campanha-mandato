@@ -779,7 +779,7 @@ export function BbPixSandboxView({
             Atualizar histórico
           </Button>
         </div>
-        {real && <div className="mt-4 rounded-xl border p-4">
+        {real && <div className="mandate-payment-conference mt-4 rounded-xl border p-4">
           <h3 className="font-bold">Conferência dos lotes enviados</h3>
           <p className="my-2 text-sm text-muted-foreground">{pendingConferences.length ? 'Último lote aguardando conferência. O relatório fica salvo por lote; divergências permanecem sinalizadas.' : 'Nenhuma conferência pendente para o último lote. Um novo envio terá sua própria conferência.'}</p>
           {pendingConferences[0] && <Button disabled={busy} onClick={()=>void openConference(pendingConferences[0])}><FileText/>Conferir último lote · {pendingConferences[0].requestNumber}</Button>}
@@ -790,13 +790,13 @@ export function BbPixSandboxView({
           <Button aria-pressed={showPaid} variant={showPaid ? 'default' : 'outline'} onClick={() => setShowPaid(true)}>Pagos e comprovantes</Button>
         </div>}
         {!displayedBatches.length && (
-          <p className="mt-4 text-sm text-muted-foreground">
+          <p role="status" className="mandate-payment-empty mt-4 rounded-xl border p-4 text-sm text-muted-foreground">
             {real ? (showPaid ? 'Nenhum lote pago neste ambiente.' : 'Nenhum lote pendente de conclusão. Os pagamentos concluídos ficam em Pagos e comprovantes.') : 'Nenhum lote registrado neste ambiente.'}
           </p>
         )}
         <div className="mt-4 space-y-4">
           {displayedBatches.map((summary) => { const batch=batchDetails[summary.id] ? {...batchDetails[summary.id],...summary,bankResponse:batchDetails[summary.id].bankResponse,expenseSources:batchDetails[summary.id].expenseSources} : summary; return (
-            <div key={batch.id} className="rounded-xl border p-4">
+            <div key={batch.id} className="mandate-payment-batch rounded-xl border p-4">
               <div className="flex flex-wrap justify-between gap-3">
                 <div>
                   <p className="font-black">
@@ -860,15 +860,15 @@ export function BbPixSandboxView({
                 </div>
               </div>
               <details className="mt-3" open={!!openBatches[batch.id]} onToggle={event=>void expandBatch(summary,event.currentTarget.open)}>
-              <summary className="cursor-pointer text-sm font-semibold">Ver pessoas, situação e comprovantes ({batch.paymentCount ?? batch.payments.length})</summary>
+              <summary className="mandate-payment-summary cursor-pointer text-sm font-semibold">Ver pessoas, situação e comprovantes ({batch.paymentCount ?? batch.payments.length})</summary>
               {openBatches[batch.id] && <>
               {loadingBatches[batch.id] && <p role="status">Carregando pessoas e comprovantes…</p>}
-              {batchErrors[batch.id] && <p role="alert">{batchErrors[batch.id]} <button onClick={()=>void expandBatch(summary,true)}>Tentar novamente</button></p>}
+              {batchErrors[batch.id] && <p role="alert" className="mt-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{batchErrors[batch.id]} <button type="button" className="mandate-action ml-2 rounded-md border px-2 py-1" onClick={()=>void expandBatch(summary,true)}>Tentar novamente</button></p>}
               {batch.status === 'released' && (
                 <p className="mt-2 text-sm text-muted-foreground">Liberação solicitada ao BB. Aguarde o processamento e consulte a situação de cada pagamento. O comprovante depende da disponibilização pelo banco.</p>
               )}
               {batch.lastError && (
-                <p className="mt-2 text-sm text-amber-600">
+                <p className="mandate-source-warning mt-2 rounded-xl border p-3 text-sm text-amber-600">
                   Última ocorrência: {batch.lastError}
                 </p>
               )}
@@ -877,7 +877,7 @@ export function BbPixSandboxView({
                   (payment, index) => (
                     <div
                       key={payment.identificadorPagamento || index}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-3 text-sm"
+                      className="mandate-payment-entry flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-3 text-sm"
                     >
                       <div>
                         <p className="font-bold">{(() => {

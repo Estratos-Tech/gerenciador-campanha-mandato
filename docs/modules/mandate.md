@@ -44,6 +44,8 @@ O card de Previsões cadastradas e suas seções internas usam superfície neutr
 
 Em Pagamentos, aviso de ambiente, filtros nativos, tabela de despesas elegíveis e histórico usam os tokens de Mandato. A seleção da tabela e o filtro entre lotes em acompanhamento e pagos ficam visíveis e acessíveis; o estado bancário e as condições de confirmação permanecem definidos no [Módulo Financeiro](finance.md).
 
+No histórico, lotes e lançamentos recebem superfícies neutras, estados vazios são anunciados e o resumo que abre os detalhes tem foco de teclado visível. Ocorrências e falhas mantêm seus textos e avisos; nenhum estado intermediário recebe aparência de pagamento concluído.
+
 ## Áreas
 
 ### Resultado e território

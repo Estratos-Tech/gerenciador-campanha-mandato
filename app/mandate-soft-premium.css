@@ -380,6 +380,31 @@ html:root[data-system-mode="mandate"] .mandate-payments-table tbody tr[data-sele
   background: var(--mp-primary-container);
 }
 
+html:root[data-system-mode="mandate"] :is(
+  .mandate-payment-conference, .mandate-payment-batch,
+  .mandate-payment-entry, .mandate-payment-empty
+) {
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-payment-conference, .mandate-payment-batch, .mandate-payment-empty
+) {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-entry {
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-summary:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+  border-radius: var(--mp-radius-control);
+}
+
 /* The Web News period has an explicit white field in both themes. */
 html:root[data-system-mode="mandate"] .mandate-news-date {
   background: #ffffff;
