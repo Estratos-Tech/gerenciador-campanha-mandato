@@ -285,6 +285,14 @@ html:root[data-system-mode="mandate"] .mandate-surface {
   box-shadow: var(--mp-shadow), var(--mp-edge);
 }
 
+html:root[data-system-mode="mandate"] :is(
+  .mandate-forecast-panel, .mandate-forecast-item, .mandate-forecast-empty
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
 html:root[data-system-mode="mandate"] .mandate-shell :is(
   .result-metrics > article, .mandate-result-panel
 ) {

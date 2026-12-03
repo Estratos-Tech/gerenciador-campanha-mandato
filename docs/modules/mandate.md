@@ -40,6 +40,8 @@ No Financeiro compartilhado, a camada de Mandato estiliza as abas, os filtros de
 
 A aba Previsão de custos oferece cadastro direto na seção de previsões; o fluxo e a diferença para a simulação estão descritos no [Módulo Financeiro](finance.md).
 
+O card de Previsões cadastradas e suas seções internas usam superfície neutra: branca no tema claro e escura no tema escuro. Os títulos e selos continuam diferenciando previsão da campanha e previsão fora da campanha sem tingir os fundos.
+
 ## Áreas
 
 ### Resultado e território

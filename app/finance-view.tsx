@@ -1870,7 +1870,7 @@ export function FinanceView({
       )}
       {tab === "forecast" && (
         <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_1.1fr]">
-          <section className="rounded-2xl border border-primary/25 bg-primary/5 p-5 xl:col-span-2">
+          <section className="mandate-surface rounded-2xl border border-primary/25 bg-primary/5 p-5 xl:col-span-2">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-xl font-black">Previsões cadastradas</h2>
@@ -1889,11 +1889,11 @@ export function FinanceView({
                 ["Previsão", campaignPlannedExpenses, "border-amber-400/60 bg-amber-50/40", "text-amber-700"],
                 ["Previsão fora da campanha", outsideCampaignExpenses, "border-destructive/50 bg-destructive/5", "text-destructive"],
               ] as const).map(([title, items, panelClass, titleClass]) => (
-                <div key={title} className={`rounded-2xl border p-4 ${panelClass}`}>
+                <div key={title} className={`mandate-forecast-panel rounded-2xl border p-4 ${panelClass}`}>
                   <h3 className={`font-black ${titleClass}`}>{title}</h3>
                   <div className="mt-3 space-y-3">
                     {items.map((item) => (
-                      <article key={item.id} className="rounded-xl border bg-card p-4">
+                      <article key={item.id} className="mandate-forecast-item rounded-xl border bg-card p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="font-black">{item.supplier || item.description}</p>
@@ -1914,7 +1914,7 @@ export function FinanceView({
                       </article>
                     ))}
                     {!items.length && (
-                      <p className="rounded-xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">Nenhuma despesa nesta categoria.</p>
+                      <p className="mandate-forecast-empty rounded-xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">Nenhuma despesa nesta categoria.</p>
                     )}
                   </div>
                 </div>
