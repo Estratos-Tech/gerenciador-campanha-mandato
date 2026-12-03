@@ -24,6 +24,8 @@ Em Atividade legislativa e Propostas, controles nativos legados usam as classes 
 
 Território e Agenda usam essas classes nos filtros e seletores, além de `mandate-surface` nos cards. A seleção de território, cargo, fonte e data continua expressa por `aria-pressed`; avisos de fontes públicas não são convertidos em estados vazios.
 
+Notícias na web e Alertas de Comunicação usam as mesmas superfícies e ações. As datas de Notícias preservam a exceção vigente: fundo branco e texto preto nos dois temas. Cobertura, cache, leitura individual e falhas de fonte continuam descritos em texto; a camada visual não altera as consultas, a marcação de leitura nem as preferências de entrega.
+
 ## Áreas
 
 ### Resultado e território

@@ -194,6 +194,12 @@ html:root[data-system-mode="mandate"] .mandate-action:is(.bg-primary, [aria-pres
   border-color: var(--mp-primary);
 }
 
+html:root[data-system-mode="mandate"] .publication-alert-filters .mandate-action.publication-apply-button {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-color: var(--mp-primary);
+}
+
 html:root[data-system-mode="mandate"] .mandate-action:hover:not(:disabled) {
   border-color: var(--mp-primary);
 }
@@ -211,6 +217,31 @@ html:root[data-system-mode="mandate"] .mandate-surface {
   border-color: var(--mp-line);
   border-radius: var(--mp-radius-card);
   box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+/* The Web News period has an explicit white field in both themes. */
+html:root[data-system-mode="mandate"] .mandate-news-date {
+  background: #ffffff;
+  color: #000000;
+  border-color: #5a6b89;
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .mandate-news-date:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+}
+
+html:root[data-system-mode="mandate"] .publication-alert-state.is-read {
+  color: var(--mp-primary);
+  background: var(--mp-primary-container);
+  border-color: color-mix(in srgb, var(--mp-primary) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .publication-alert-state.is-unread {
+  color: var(--mp-formalized);
+  background: var(--mp-formalized-container);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
 }
 
 html:root[data-system-mode="mandate"] :is(
