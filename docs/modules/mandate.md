@@ -42,6 +42,8 @@ A aba Previsão de custos oferece cadastro direto na seção de previsões; o fl
 
 O card de Previsões cadastradas e suas seções internas usam superfície neutra: branca no tema claro e escura no tema escuro. Os títulos e selos continuam diferenciando previsão da campanha e previsão fora da campanha sem tingir os fundos.
 
+Em Pagamentos, aviso de ambiente, filtros nativos, tabela de despesas elegíveis e histórico usam os tokens de Mandato. A seleção da tabela e o filtro entre lotes em acompanhamento e pagos ficam visíveis e acessíveis; o estado bancário e as condições de confirmação permanecem definidos no [Módulo Financeiro](finance.md).
+
 ## Áreas
 
 ### Resultado e território

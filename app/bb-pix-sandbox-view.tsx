@@ -431,7 +431,7 @@ export function BbPixSandboxView({
 
   return (
     <section className="mt-6 space-y-6">
-      <div className="rounded-2xl border border-amber-400/50 bg-amber-400/10 p-5">
+      <div className="mandate-source-warning rounded-2xl border border-amber-400/50 bg-amber-400/10 p-5">
         <div className="flex items-center gap-2 font-black">
           <FlaskConical className="size-5" /> Pix em lote BB — {real?'Produção':'Sandbox'}
         </div>
@@ -443,11 +443,11 @@ export function BbPixSandboxView({
         </p>
       </div>
       {message && (
-        <output className="block rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap">
+        <output className="mandate-surface block rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap">
           {message}
         </output>
       )}
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-black">Conexão com o Banco do Brasil</h2>
@@ -468,7 +468,7 @@ export function BbPixSandboxView({
           </Button>
         </div>
       </article>
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="flex flex-wrap justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black">Pagamentos</h1>
@@ -490,7 +490,7 @@ export function BbPixSandboxView({
             Categoria
             <select
               aria-label="Filtrar pagamentos por categoria"
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={category}
               onChange={(event) => {
                 setCategory(event.target.value);
@@ -551,8 +551,8 @@ export function BbPixSandboxView({
           <Button variant="outline" disabled={busy || !selected.length} onClick={() => {setSelected([]); setRequestId(crypto.randomUUID());}}>Limpar seleção</Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">A seleção usa os primeiros pagamentos de todo o filtro, na ordem cadastrada, mesmo que só 10 estejam visíveis. Selecionar não envia ao banco. Limite: {real?250:7}.</p>
-        <label className="mt-4 flex items-center gap-2 text-sm">Exibir por página<select aria-label="Pagamentos por página" className="h-10 rounded-md border bg-background px-3" value={pageSize} onChange={event=>{setPageSize(Number(event.target.value));setPage(0);}}>{[10,25,50,100,250].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
-        <div className="mt-4 overflow-x-auto">
+        <label className="mt-4 flex items-center gap-2 text-sm">Exibir por página<select aria-label="Pagamentos por página" className="mandate-control h-10 rounded-md border bg-background px-3" value={pageSize} onChange={event=>{setPageSize(Number(event.target.value));setPage(0);}}>{[10,25,50,100,250].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
+        <div className="mandate-payments-table mt-4 overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b">
@@ -565,9 +565,10 @@ export function BbPixSandboxView({
             </thead>
             <tbody>
               {pagePayables.map((item) => (
-                <tr key={item.id} className="border-b">
+                <tr key={item.id} className="border-b" data-selected={selected.includes(item.id)}>
                   <td className="p-2">
                     <input
+                      className="mandate-native-checkbox"
                       type="checkbox"
                       aria-label={`Selecionar ${item.description}`}
                       checked={selected.includes(item.id)}
@@ -628,7 +629,7 @@ export function BbPixSandboxView({
           </Button>
         </div>
       </article>
-      {!real&&<details className="rounded-2xl border bg-card p-5">
+      {!real&&<details className="mandate-surface rounded-2xl border bg-card p-5">
         <summary className="cursor-pointer font-bold">
           Teste avulso com dados fictícios
         </summary>
@@ -667,7 +668,7 @@ export function BbPixSandboxView({
                 <label className="grid min-w-0 gap-1 text-sm font-bold">
                   Beneficiário fictício {index + 1}
                   <select
-                    className="h-10 max-w-full rounded-md border bg-background px-3 text-sm"
+                    className="mandate-control h-10 max-w-full rounded-md border bg-background px-3 text-sm"
                     value={row.keyIndex}
                     onChange={(event) => {
                       setRows(
@@ -761,7 +762,7 @@ export function BbPixSandboxView({
           </div>
         </article>
       </details>}
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-black">Histórico de {real?'pagamentos':'testes'}</h2>
           <Button
@@ -785,8 +786,8 @@ export function BbPixSandboxView({
           <p className="mt-2 text-xs text-muted-foreground">A conferência consulta dados do BB e não libera pagamentos nem comprova chave Pix ativa.</p>
         </div>}
         {real && <div className="mt-4 flex gap-2">
-          <Button variant={showPaid ? 'outline' : 'default'} onClick={() => setShowPaid(false)}>Em acompanhamento</Button>
-          <Button variant={showPaid ? 'default' : 'outline'} onClick={() => setShowPaid(true)}>Pagos e comprovantes</Button>
+          <Button aria-pressed={!showPaid} variant={showPaid ? 'outline' : 'default'} onClick={() => setShowPaid(false)}>Em acompanhamento</Button>
+          <Button aria-pressed={showPaid} variant={showPaid ? 'default' : 'outline'} onClick={() => setShowPaid(true)}>Pagos e comprovantes</Button>
         </div>}
         {!displayedBatches.length && (
           <p className="mt-4 text-sm text-muted-foreground">
