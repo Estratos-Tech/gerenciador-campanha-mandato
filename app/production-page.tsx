@@ -1,4 +1,6 @@
 'use client';
+import { FirebaseLoginGate } from './login/firebase-login-gate';
+import type { MandatoAccessContext } from '@/lib/mandato-access-contract';
 import {AmendmentNotificationButton} from './amendment-notification-button';
 import {AmendmentsNavigation} from './amendments-navigation';
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
@@ -34,18 +36,14 @@ const PrivacyPolicyPage = lazy(() => import('./legal-pages').then(m => ({default
 const DataDeletionPage = lazy(() => import('./legal-pages').then(m => ({default:m.DataDeletionPage})));
 import {
   EmailAuthProvider,
-  onAuthStateChanged,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signOut,
   type User,
 } from 'firebase/auth';
 import {
   addDoc,
   collection,
   doc,
-  getDoc,
   onSnapshot,
   query,
   serverTimestamp,
@@ -70,7 +68,6 @@ import {
   Crown,
   ExternalLink,
   Eye,
-  EyeOff,
   FileUp,
   HandCoins,
   Link2,
@@ -299,106 +296,6 @@ function LoadingScreen() {
         <LoaderCircle className="mx-auto size-8 animate-spin text-[#a6c5ff]" />
         <p className="mt-4 text-sm font-bold">Carregando Mandato Prime…</p>
       </div>
-    </main>
-  );
-}
-
-function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const loginHost = window.location.hostname;
-  const homeUrl = loginHost === 'login.mandatoprime.com.br'
-    ? 'https://mandatoprime.com.br/'
-    : ['localhost', '127.0.0.1'].includes(loginHost)
-      ? '/'
-      : 'https://mandato-prime-public.web.app/';
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
-    } catch {
-      setError('Email ou senha inválidos.');
-      setBusy(false);
-    }
-  }
-  return (
-    <main className="prime-login relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:py-12">
-      <section className="prime-login-card relative w-full max-w-md rounded-2xl border p-7 shadow-2xl sm:p-9" aria-labelledby="prime-login-title">
-        <header className="text-center">
-          <a href={homeUrl} className="prime-login-brand inline-flex items-center gap-3" aria-label="Mandato Prime, página inicial">
-            <MandatoPrimeMark />
-            <span>MANDATO <strong>PRIME</strong></span>
-          </a>
-          <p className="prime-login-kicker mt-6">Área do gabinete</p>
-          <h1 id="prime-login-title" className="mt-2 text-3xl font-black tracking-tight">Acesse seu gabinete</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Entre com o e-mail e a senha cadastrados pela sua equipe.</p>
-        </header>
-        <form className="mt-7 grid gap-4" onSubmit={submit}>
-          <div className="space-y-2">
-            <Label htmlFor="login-email">Email</Label>
-            <Input
-              id="login-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="username"
-              className="h-11"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="login-password">Senha</Label>
-            <div className="relative">
-              <Input
-                id="login-password"
-                type={show ? 'text' : 'password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                className="h-11 pr-11"
-              />
-              <button
-                type="button"
-                aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
-                onClick={() => setShow(!show)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              >
-                {show ? (
-                  <EyeOff className="size-4" />
-                ) : (
-                  <Eye className="size-4" />
-                )}
-              </button>
-            </div>
-          </div>
-          {error && (
-            <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm font-semibold text-red-200">
-              {error}
-            </p>
-          )}
-          <Button
-            type="submit"
-            disabled={busy}
-            className="prime-login-submit mt-2 h-12"
-          >
-            {busy ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <ShieldCheck />
-            )}
-            Entrar
-          </Button>
-        </form>
-        <footer className="prime-login-footer mt-7 border-t pt-5 text-center">
-          <a href={homeUrl} className="text-sm font-semibold">Conheça o Mandato Prime <span aria-hidden="true">↗</span></a>
-        </footer>
-      </section>
     </main>
   );
 }
@@ -3890,14 +3787,33 @@ function GroupsView({
 }
 
 export default function ProductionPage() {
+  const route = useLocation().pathname;
+  if (route === '/politica-de-privacidade' || route === '/politica-de-privacidade/')
+    return <Suspense fallback={<LoadingScreen />}><PrivacyPolicyPage /></Suspense>;
+  if (route === '/exclusao-de-dados' || route === '/exclusao-de-dados/')
+    return <Suspense fallback={<LoadingScreen />}><DataDeletionPage /></Suspense>;
+  if (route.startsWith('/a/'))
+    return <PublicInvite slug={decodeURIComponent(route.slice(3))} />;
+  if (route.startsWith('/grupo/')) {
+    const parts = route.split('/');
+    return <GroupRedirect personId={parts[2] || ''} token={parts[3] || ''} />;
+  }
+  if (route === '/completar' || route === '/completar/')
+    return <SharedSupporterCompletionPage tenantId={typeof window === 'undefined' ? 'ulissis-lima-2026' : new URLSearchParams(window.location.search).get('tenant') || 'ulissis-lima-2026'} />;
+  if (route.startsWith('/completar/')) {
+    const parts = route.split('/');
+    return <SupporterCompletionPage personId={parts[2] || ''} token={parts[3] || ''} />;
+  }
+  return <FirebaseLoginGate>{(user, profile, access, onSignOut) => <AuthorizedProductionPage key={user.uid} user={user} profile={profile} access={access} onSignOut={onSignOut} />}</FirebaseLoginGate>;
+}
+
+function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: User; profile: UserProfile; access: MandatoAccessContext; onSignOut: () => void }) {
+
   const location = useLocation();
   const navigate = useNavigate();
   const route = location.pathname;
   const active = sectionFromPath(route) || 'Visão geral';
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [authReady, setAuthReady] = useState(false);
   const [dark, setDark] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [sources, setSources] = useState<CampaignSource[]>([]);
@@ -3947,57 +3863,10 @@ export default function ProductionPage() {
     const d = saved ? saved === 'dark' : false;
     setDark(d);
     document.documentElement.classList.toggle('dark', d);
-    const stopAuth = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      if (u) {
-        let snap = await getDoc(doc(db, 'users', u.uid));
-        if (!snap.exists() && u.email === 'gabrielols381@gmail.com') {
-          try {
-            await httpsCallable(functions, 'bootstrapAdmin')({});
-            snap = await getDoc(doc(db, 'users', u.uid));
-          } catch {}
-        }
-        if (snap.exists()) {
-          const nextProfile = { id: snap.id, ...snap.data() } as UserProfile;
-          setProfile(nextProfile);
-          const isPlatformAdmin =
-            nextProfile.platformRole === 'platform_admin' ||
-            u.email === 'gabrielols381@gmail.com';
-          const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
-          const adminSections = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Conformidade', 'Configurações'];
-          const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda'];
-          const allowedSections = isPlatformAdmin
-            ? ['Administração da plataforma']
-            : nextProfile.accessScope === 'territory_agenda'
-              ? territorySections
-              : nextProfile.role === 'admin'
-                ? [...basicSections, ...adminSections]
-                : basicSections;
-          const requestedSection = sectionFromPath(window.location.pathname);
-          if (!isPublicAppPath(window.location.pathname)) {
-            const fallbackSection = isPlatformAdmin
-              ? 'Administração da plataforma'
-              : 'Visão geral';
-            const nextSection = requestedSection && allowedSections.includes(requestedSection) ? requestedSection : fallbackSection;
-            if (!requestedSection || !allowedSections.includes(requestedSection)) {
-              navigate(sectionRoutes[nextSection], {replace:true});
-            }
-          }
-        }
-        else setProfile(null);
-      } else setProfile(null);
-      setAuthReady(true);
-    });
-    return () => {
-      stopAuth();
-    };
-  }, [navigate]);
+  }, []);
   useEffect(() => {
     if (!profile) { setTenant(null); return; }
-    const isPlatformAdmin =
-      profile.platformRole === 'platform_admin' ||
-      user?.email?.trim().toLocaleLowerCase('pt-BR') ===
-        'gabrielols381@gmail.com';
+    const isPlatformAdmin = access.platformAdmin;
     if (isPlatformAdmin) { setTenant(null); return; }
     const currentTenantId = tenantIdFor(profile);
     return onSnapshot(doc(db, 'tenants', currentTenantId), (snapshot) => setTenant(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() }) as Tenant : null));
@@ -4010,7 +3879,7 @@ export default function ProductionPage() {
     };
     if (!profile) { resetAll(); return; }
     if (isPublicAppPath(route)) { resetAll(); return; }
-    const isPlatformAdmin = profile.platformRole === 'platform_admin' || user?.email?.trim().toLocaleLowerCase('pt-BR') === 'gabrielols381@gmail.com';
+    const isPlatformAdmin = access.platformAdmin;
     if (isPlatformAdmin) { resetAll(); return; }
     const currentTenantId = tenantIdFor(profile),scopes=dataScopesForSection(active);
     const tenantScoped = (name: string) => query(collection(db, name), where('tenantId', '==', currentTenantId));
@@ -4110,27 +3979,8 @@ export default function ProductionPage() {
     const timer = window.setInterval(loadSummary, 60_000);
     return () => { activeRequest = false; window.clearInterval(timer); };
   }, [profile?.id, profile?.role, active]);
-  if (route === '/politica-de-privacidade' || route === '/politica-de-privacidade/')
-    return <Suspense fallback={<LoadingScreen />}><PrivacyPolicyPage /></Suspense>;
-  if (route === '/exclusao-de-dados' || route === '/exclusao-de-dados/')
-    return <Suspense fallback={<LoadingScreen />}><DataDeletionPage /></Suspense>;
-  if (route.startsWith('/a/'))
-    return <PublicInvite slug={decodeURIComponent(route.slice(3))} />;
-  if (route.startsWith('/grupo/')) {
-    const parts = route.split('/');
-    return <GroupRedirect personId={parts[2] || ''} token={parts[3] || ''} />;
-  }
-  if (route === '/completar' || route === '/completar/')
-    return <SharedSupporterCompletionPage tenantId={typeof window === 'undefined' ? 'ulissis-lima-2026' : new URLSearchParams(window.location.search).get('tenant') || 'ulissis-lima-2026'} />;
-  if (route.startsWith('/completar/')) {
-    const parts = route.split('/');
-    return <SupporterCompletionPage personId={parts[2] || ''} token={parts[3] || ''} />;
-  }
-  if (!authReady) return <LoadingScreen />;
-  if (!user || !profile) return <LoginPage />;
   const admin = profile.role === 'admin';
-  const masterAdmin = admin && user.email?.trim().toLocaleLowerCase('pt-BR') === 'gabrielols381@gmail.com';
-  const platformAdmin = admin && (profile.platformRole === 'platform_admin' || masterAdmin);
+  const platformAdmin = access.platformAdmin;
   const currentTenantId = tenantIdFor(profile);
   const leandroMusicAccess = hasLeandroMusicAccess(profile);
   const territoryAgendaOnly = profile.accessScope === 'territory_agenda';
@@ -4413,7 +4263,7 @@ export default function ProductionPage() {
         <InstagramAnalyticsSettings mode="connection" />
       </>
     );
-  if (tenant?.status === 'paused' && !platformAdmin) return <div className="grid min-h-screen place-items-center bg-background p-6 text-foreground"><div className="max-w-lg rounded-3xl border bg-card p-8 text-center"><PauseCircle className="mx-auto size-10 text-amber-500" /><h1 className="mt-4 text-2xl font-black">Acesso temporariamente pausado</h1><p className="mt-2 text-sm text-muted-foreground">Entre em contato com a administração da plataforma para regularizar o acesso.</p><Button className="mt-6" variant="outline" onClick={() => signOut(auth)}>Sair</Button></div></div>;
+  if (tenant?.status === 'paused' && !platformAdmin) return <div className="grid min-h-screen place-items-center bg-background p-6 text-foreground"><div className="max-w-lg rounded-3xl border bg-card p-8 text-center"><PauseCircle className="mx-auto size-10 text-amber-500" /><h1 className="mt-4 text-2xl font-black">Acesso temporariamente pausado</h1><p className="mt-2 text-sm text-muted-foreground">Entre em contato com a administração da plataforma para regularizar o acesso.</p><Button className="mt-6" variant="outline" onClick={onSignOut}>Sair</Button></div></div>;
   return (
     <div className={`min-h-screen bg-background text-foreground ${mandate ? 'mandate-shell' : ''}`}>
       <NewPersonDialog
@@ -4497,7 +4347,7 @@ export default function ProductionPage() {
               size="icon-sm"
               variant="ghost"
               className={`ml-auto ${mandate ? 'mandate-sidebar-exit' : ''}`}
-              onClick={() => signOut(auth)}
+              onClick={onSignOut}
             >
               <LogOut />
             </Button>

@@ -1,0 +1,44 @@
+/* Maré foundations. All new surfaces consume these semantic tokens, scoped per template. */
+.mp-theme {
+  --mp-font: 'Manrope', Arial, sans-serif;
+  --mp-text-xs: .75rem; --mp-text-sm: .875rem; --mp-text-base: 1rem; --mp-text-title: 1.875rem;
+  --mp-space-1: .25rem; --mp-space-2: .5rem; --mp-space-3: .75rem; --mp-space-4: 1rem; --mp-space-5: 1.25rem; --mp-space-6: 1.5rem; --mp-space-8: 2rem; --mp-space-10: 2.5rem; --mp-space-12: 3rem;
+  --mp-radius-control: .875rem; --mp-radius-card: 2rem; --mp-radius-pill: 999px;
+  --mp-duration: 180ms; --mp-ease-enter: cubic-bezier(.16,1,.3,1); --mp-ease-exit: cubic-bezier(.7,0,.84,0); --mp-ease-move: cubic-bezier(.45,0,.55,1); --mp-easing: var(--mp-ease-move); --mp-glass-blur: 24px;
+  --mp-ink: #164e55; --mp-muted: #3f6f74; --mp-accent: #137d86;
+  --mp-border: #ffffffef; --mp-control-border: #4f8e8d; --mp-glass: linear-gradient(130deg,#ffffffb8,#ffffff6b); --mp-solid: #f0fcf8;
+  --mp-control: #ffffff80; --mp-selected: #ffffffd9; --mp-line: #1d7f8026;
+  --mp-shadow: 0 24px 80px #1d7f8012, inset 0 1px 0 #ffffff;
+  --mp-button: linear-gradient(145deg,#218f90,#137d86); --mp-button-ink: #fff; --mp-button-shadow: 0 6px 20px #1d7f8020, inset 0 1px 0 #ffffff30;
+  --mp-focus: #08636d; --mp-error: #923431; --mp-error-bg: #fff1ed; --mp-error-border: #c16f66;
+  --mp-focus-border: #137d86; --mp-focus-glow: 0 0 10px #137d8655, inset 0 0 4px #137d8626;
+  --mp-selection-glow: 0 0 8px #137d8633, inset 0 0 3px #137d861a;
+  --mp-background: radial-gradient(ellipse at 100% 0%,#ffffff 0%,#f6ffedee 11%,#effff7bb 24%,#d9fbf044 43%,transparent 64%),linear-gradient(225deg,#f1fff5 0%,#e3f8f2 45%,#d2eeeb 100%);
+  --mp-orb: radial-gradient(circle at 32% 24%,#f2fffd,#a1fffa 17%,#4dd1c8 47%,#25b5ae 74%,#1d7f80);
+  --mp-orb-shadow: inset -12px -16px 30px #027a9026,inset 4px 4px 20px #ffffff8c,0 24px 50px #25b5ae26;
+  --mp-ring: #ffffffdb; --mp-orbit-glow: #25b5ae15;
+  /* Adapt the existing global control foundation inside this scoped theme. */
+  --form-font: var(--mp-font); --form-surface: var(--mp-control); --form-ink: var(--mp-ink);
+  --form-outline: var(--mp-control-border); --form-primary: var(--mp-focus);
+  --form-placeholder: var(--mp-muted); --form-disabled: var(--mp-control);
+  --mp-success: #126d60; --mp-success-bg: #d8f2e7; --mp-warning: #805510; --mp-warning-bg: #fcf0d5;
+  --mp-quiet-bg: #e0eeec; --mp-dialog: linear-gradient(140deg,#f4fffb,#e2f4f0);
+  color-scheme: light;
+}
+.mp-theme[data-mp-theme='dark'] {
+  --mp-ink: #e5efff; --mp-muted: #acc2de; --mp-accent: #9acaff;
+  --mp-border: #b1d5ff38; --mp-control-border: #7294bb; --mp-glass: linear-gradient(130deg,#b1d5ff0d,#b1d5ff04); --mp-solid: #12263d;
+  --mp-control: #07142665; --mp-selected: #87bcff22; --mp-line: #b1d5ff26;
+  --mp-shadow: 0 24px 80px #00000020, inset 0 1px 0 #b1d5ff15;
+  --mp-button: linear-gradient(145deg,#77b3ff,#477ed3); --mp-button-ink: #07162d; --mp-button-shadow: 0 6px 22px #4289fa1a,inset 0 1px 0 #ffffff30;
+  --mp-focus: #c5e6ff; --mp-error: #ffd3c9; --mp-error-bg: #392c38; --mp-error-border: #ba817d;
+  --mp-focus-border: #9acaff; --mp-focus-glow: 0 0 10px #9acaff55, inset 0 0 4px #9acaff26;
+  --mp-selection-glow: 0 0 8px #9acaff44, inset 0 0 3px #9acaff22;
+  --mp-background: radial-gradient(ellipse at 100% 0%,#a9d8ff80 0%,#75b1df66 11%,#4a8abb44 24%,#28598422 43%,transparent 64%),linear-gradient(225deg,#224a6d 0%,#102b46 45%,#060e1c 100%);
+  --mp-orb: radial-gradient(circle at 32% 24%,#e5f4ff,#9bceff 17%,#4e8bcf 47%,#25558b 74%,#0b284b);
+  --mp-orb-shadow: inset -12px -16px 30px #06162c66,inset 4px 4px 20px #cce8ff66,0 24px 50px #478fff20;
+  --mp-ring: #b1d5ff7d; --mp-orbit-glow: #478fff12;
+  --mp-success: #b6ead8; --mp-success-bg: #1c403e; --mp-warning: #f4d59a; --mp-warning-bg: #3d3e3c;
+  --mp-quiet-bg: #243f5a; --mp-dialog: linear-gradient(140deg,#193650,#0e2036);
+  color-scheme: dark;
+}
