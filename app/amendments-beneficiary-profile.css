@@ -253,7 +253,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.beneficiary-summary-card .amendment-metric-coverage[data-coverage="confirmed"] { color: var(--success); }
+.beneficiary-summary-card[data-metric-tone="primary"] .amendment-metric-coverage[data-coverage="confirmed"] { color: var(--primary); }
+.beneficiary-summary-card[data-metric-tone="success"] .amendment-metric-coverage[data-coverage="confirmed"] { color: var(--success); }
 .beneficiary-summary-card .amendment-metric-coverage[data-coverage="partial"] { color: var(--warning); }
 .beneficiary-summary-card .kpi-explanation { margin-top: 8px; }
 .amendments-beneficiary-company,

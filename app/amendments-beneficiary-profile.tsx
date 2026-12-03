@@ -116,11 +116,11 @@ function Profile({profile,onNavigate}:{profile:BeneficiaryProfile|MultiYearBenef
   return <div className="amendments-beneficiary-profile">
     <section className="amendments-beneficiary-summary" aria-labelledby="beneficiary-summary-title">
       <header className="amendments-beneficiary-summary-head"><div><p className="eyebrow">Leitura financeira</p><h2 id="beneficiary-summary-title">Valores vinculados ao beneficiário</h2><p>Somente fatos publicados para este CNPJ {multi?`nos exercícios ${profile.selectedYears.join(', ')}`:`no exercício ${profile.year}`}. Cada indicador considera apenas sua própria etapa financeira. Etapas e fontes diferentes não são somadas entre si.</p></div></header>
-      <div className="beneficiary-summary-grid">{indicators.map(([label,metric],index)=><article className="card kpi beneficiary-summary-card" key={label} style={{"--tone":index>=4?"var(--success)":"var(--primary)"} as CSSProperties}>
-        <div className="kpi-label"><span>{label}</span><span>—</span></div>
+      <div className="beneficiary-summary-grid">{indicators.map(([label,metric],index)=><article className="card kpi beneficiary-summary-card" key={label} data-metric-tone={index>=4?"success":"primary"} style={{"--tone":index>=4?"var(--success)":"var(--primary)"} as CSSProperties}>
+        <div className="kpi-label"><span>{label}</span><span aria-hidden="true">—</span></div>
         <p className={`kpi-value${metric.amount===null?" unavailable":""}`}>{beneficiaryMoney(metric.amount)}</p>
         <span className="amendment-metric-coverage" data-coverage={metric.coverage}>{coverageLabel(metric.coverage)}</span>
-        <details className="kpi-explanation"><summary>Entenda o indicador</summary><p>{metric.note}</p></details>
+        <details className="kpi-explanation"><summary aria-label={`Entenda o indicador ${label}`}>Entenda o indicador</summary><p>{metric.note}</p></details>
       </article>)}</div>
     </section>
     <section className="amendments-beneficiary-company">
