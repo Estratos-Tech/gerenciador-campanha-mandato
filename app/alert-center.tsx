@@ -10,6 +10,7 @@ import {AmendmentsAlertsPage} from './amendments-alerts-page';
 import {MandateAlerts} from './mandate-alerts';
 import {AlertTestPanel} from './alert-test-panel';
 import {Button} from '@/components/ui/button';
+import {Badge} from '@/components/ui/badge';
 import {notificationCounts} from '@/lib/amendment-notifications-store';
 import {AmendmentsDashboardBanner} from './amendments-dashboard-layout';
 import {alertTestChanged,useAlertTestNotifications} from './use-alert-test-notifications';
@@ -43,6 +44,13 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [publicationsUnread,setPublicationsUnread]=useState<number|null>(null);
+  const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;
+  const unreadBySource:Record<Source,number|null>={
+    amendments:amendmentCounts?amendmentCounts.amendments+testAlerts.events.filter(event=>event.kind==='amendments'&&!event.readAt).length:null,
+    programs:amendmentCounts?.programs??null,
+    publications:publicationsUnread,
+    tests:testAlerts.events.filter(event=>!event.readAt).length,
+  };
   useEffect(()=>{
     setVisited(current=>current.includes(source)?current:[...current,source]);
   },[source]);
@@ -125,14 +133,13 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
     {error&&<p role="alert" className="rounded-xl border border-destructive p-4 text-sm text-destructive">{error}</p>}
     <nav aria-label="Origem dos alertas" className="alert-center-navigation flex flex-wrap gap-2">
       {choices.map(choice=>{
-        const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;
-        const count=choice.id==='amendments'?(amendmentCounts?.amendments||0)+testAlerts.events.filter(event=>event.kind==='amendments'&&!event.readAt).length:choice.id==='programs'?amendmentCounts?.programs:choice.id==='tests'?testAlerts.events.filter(event=>!event.readAt).length:publicationsUnread;
+        const count=unreadBySource[choice.id];
         return <Button key={choice.id} type="button" variant="outline" aria-current={source===choice.id?'page':undefined} onClick={()=>openSource(choice.id)}>{choice.label}{typeof count==='number'&&count>0?<span className="alert-unread-count" aria-label={`${count} não lidos`}>{count>99?'99+':count}</span>:null}</Button>;
       })}
     </nav>
     <div className="alert-center-panel amendments-standard-card p-4 sm:p-6">
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-        <div><p className="eyebrow">Origem dos alertas</p><h2 className="text-xl font-black">{choices.find(choice=>choice.id===source)?.label}</h2><p className="mt-1 text-sm text-muted-foreground">{sectionDescriptions[source]}</p></div>
+        <div><p className="eyebrow">Origem dos alertas</p><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-black">{choices.find(choice=>choice.id===source)?.label}</h2>{typeof unreadBySource[source]==='number'&&<Badge variant={unreadBySource[source]?'secondary':'outline'}>{unreadBySource[source]} não lidos</Badge>}</div><p className="mt-1 text-sm text-muted-foreground">{sectionDescriptions[source]}</p></div>
         <Button type="button" variant="outline" disabled={busy} onClick={()=>void markSource()}>{busy?'Marcando…':'Marcar todos'}</Button>
       </header>
       <div hidden={source!=='amendments'}><AmendmentsAlertsPage key={`amendments:${revision}`} tenantId={tenantId} cacheUserId={userId} kind="amendments" embedded/></div>

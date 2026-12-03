@@ -33,6 +33,7 @@ Em telas estreitas, os cards de eventos oficiais empilham data e detalhes e queb
 Notícias na web e Alertas de Comunicação usam as mesmas superfícies e ações. As datas de Notícias preservam a exceção vigente: fundo branco e texto preto nos dois temas. Cobertura, cache, leitura individual e falhas de fonte continuam descritos em texto; a camada visual não altera as consultas, a marcação de leitura nem as preferências de entrega.
 
 Na central de Alertas, a origem selecionada acompanha o parâmetro `origem` da URL para permitir atualização e navegação pelo histórico do navegador. Trocar de origem remove o parâmetro `alerta`, que identifica um item específico da origem anterior.
+O cabeçalho da origem ativa repete sua contagem de não lidos quando ela foi carregada; contagem indisponível não é apresentada como zero.
 
 Em Meu Resultado, os filtros de cargo, estado, cidade e partido, o link oficial do TSE e o painel de consulta usam os tokens da camada de Mandato. O seletor visual de estados mantém `aria-pressed` e ganha foco visível de teclado. A apresentação não muda a identidade do candidato, o significado dos dados eleitorais ou o destino do link oficial.
 
