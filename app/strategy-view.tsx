@@ -102,6 +102,7 @@ export function StrategyView() {
   const [postsLoaded, setPostsLoaded] = useState(false);
   const [current, setCurrent] = useState<Strategy>(emptyStrategy());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
   const [message, setMessage] = useState('');
   const [overviewMessages, setOverviewMessages] = useState<ChatMessage[]>([]);
   const [overviewMessage, setOverviewMessage] = useState('');
@@ -198,6 +199,7 @@ export function StrategyView() {
     setPosts([]);
     setPostsLoaded(false);
     setMessages([]);
+    setMessagesLoaded(false);
     if (!strategy.id) return;
     setBusy('messages');
     try {
@@ -212,6 +214,7 @@ export function StrategyView() {
       setPosts(recentPosts);
       setPostsLoaded(true);
       setMessages(response.data.messages || []);
+      setMessagesLoaded(true);
     } catch (error: any) {
       setNotice(strategyErrorMessage(error, 'Não foi possível abrir o histórico desta estratégia.'));
     } finally {
@@ -254,7 +257,10 @@ export function StrategyView() {
       const saved = response.data.strategy as Strategy;
       setCurrent(saved);
       setStrategies((items) => [saved, ...items.filter((item) => item.id !== saved.id)]);
-      if (!current.id) window.history.replaceState({}, '', `/estrategias/${encodeURIComponent(saved.id)}`);
+      if (!current.id) {
+        setMessagesLoaded(true);
+        window.history.replaceState({}, '', `/estrategias/${encodeURIComponent(saved.id)}`);
+      }
       if (showNotice) setNotice('Estratégia salva com o contexto e os posts selecionados.');
       return saved;
     } catch (error: any) {
@@ -385,6 +391,7 @@ export function StrategyView() {
     window.history.pushState({}, '', '/estrategias/nova');
     setCurrent(emptyStrategy());
     setMessages([]);
+    setMessagesLoaded(false);
     void loadStrategyPosts();
     setDetailMode(true);
     setNotice('');
@@ -400,6 +407,7 @@ export function StrategyView() {
   }
 
   const selectedIds = useMemo(() => new Set(current.selectedPosts.map((item) => item.id)), [current.selectedPosts]);
+  const canUseStrategyChat = overviewLoaded && (!current.id || messagesLoaded);
   const linkedPosts = useMemo(() => current.selectedPosts.map((selected) => posts.find((post) => post.id === selected.id) || selected), [current.selectedPosts, posts]);
   const overviewStats = useMemo(() => {
     const linked = new Map<string, Post>();
@@ -585,18 +593,18 @@ export function StrategyView() {
           <section className="mandate-strategy-panel rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h2 className="flex items-center gap-2 text-xl font-black"><Sparkles className="text-primary" />IA desta estratégia</h2><p className="mt-1 text-sm text-muted-foreground">Cada estratégia tem sua própria conversa e memória. A IA recebe automaticamente o perfil geral do candidato, o contexto, todos os roteiros e os posts vinculados aqui.</p></div>
-              <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={clearStrategyConversation} disabled={Boolean(busy) || !messages.length}>{busy === 'clear-chat' ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Limpar só esta conversa</Button><Button variant="outline" onClick={() => void researchContent()} disabled={Boolean(busy) || !current.title.trim()}>{busy === 'research' ? <LoaderCircle className="animate-spin" /> : <Search />} Pesquisar conteúdos recentes</Button><Button variant="outline" onClick={() => void sendMessage('Analise esta estratégia, identifique pontos fortes, riscos, lacunas e proponha os próximos três testes mensuráveis.')} disabled={Boolean(busy) || !current.title.trim()}><Sparkles /> Analisar estratégia</Button></div>
+              <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={clearStrategyConversation} disabled={Boolean(busy) || !messages.length}>{busy === 'clear-chat' ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Limpar só esta conversa</Button><Button variant="outline" onClick={() => void researchContent()} disabled={!canUseStrategyChat || Boolean(busy) || !current.title.trim()}>{busy === 'research' ? <LoaderCircle className="animate-spin" /> : <Search />} Pesquisar conteúdos recentes</Button><Button variant="outline" onClick={() => void sendMessage('Analise esta estratégia, identifique pontos fortes, riscos, lacunas e proponha os próximos três testes mensuráveis.')} disabled={!canUseStrategyChat || Boolean(busy) || !current.title.trim()}><Sparkles /> Analisar estratégia</Button></div>
             </div>
             <div className="mandate-strategy-chat mt-5 max-h-[520px] space-y-3 overflow-y-auto rounded-2xl border bg-background p-4">
               {messages.map((item, index) => (
                 <div key={item.id || index} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl p-3 text-sm leading-relaxed ${item.role === 'user' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted'}`}><MessageContent content={item.content} /></div>
               ))}
-              {!messages.length && busy !== 'messages' && <p className="py-8 text-center text-sm text-muted-foreground">Salve a estratégia e peça uma análise ou faça uma pergunta.</p>}
+              {!messages.length && busy !== 'messages' && (current.id && !messagesLoaded ? <div className="mandate-strategy-empty rounded-2xl border p-4 text-center text-sm text-muted-foreground"><p role="alert">Não foi possível carregar a conversa desta estratégia.</p><Button variant="outline" className="mt-3" disabled={Boolean(busy)} onClick={() => void selectStrategy(current)}>Tentar carregar conversa</Button></div> : <p role="status" className="py-8 text-center text-sm text-muted-foreground">{current.id ? 'Ainda não há mensagens nesta estratégia. Peça uma análise ou faça uma pergunta.' : 'Salve a estratégia e peça uma análise ou faça uma pergunta.'}</p>)}
               {(busy === 'chat' || busy === 'research' || busy === 'messages') && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{busy === 'research' ? 'A IA está pesquisando vídeos, notícias e comentários públicos recentes...' : busy === 'chat' ? 'A IA está analisando...' : 'Carregando conversa...'}</p>}
             </div>
             <div className="mt-3 flex gap-2">
-              <Textarea className="min-h-20" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Pergunte, conteste uma recomendação ou acrescente novo contexto..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} />
-              <Button className="self-stretch px-5" onClick={() => void sendMessage()} disabled={Boolean(busy) || !message.trim()} aria-label="Enviar mensagem"><Send /></Button>
+              <Textarea className="min-h-20" disabled={!canUseStrategyChat || Boolean(busy)} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Pergunte, conteste uma recomendação ou acrescente novo contexto..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} />
+              <Button className="self-stretch px-5" onClick={() => void sendMessage()} disabled={!canUseStrategyChat || Boolean(busy) || !message.trim()} aria-label="Enviar mensagem"><Send /></Button>
             </div>
           </section>
         </main>
