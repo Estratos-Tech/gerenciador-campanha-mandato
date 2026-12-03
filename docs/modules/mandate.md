@@ -20,6 +20,8 @@ A migração segue por catálogo dos componentes, consolidação dos filtros/car
 
 Na consulta de beneficiários, filtros, cards e painéis seguem os mesmos tokens. A cor verde identifica somente os indicadores de valor pago atribuído e recebido em conta; os demais indicadores usam azul. Os nomes, a cobertura e as notas de cada indicador permanecem visíveis para não sugerir equivalência entre etapas financeiras.
 
+Em Atividade legislativa e Propostas, controles nativos legados usam as classes `mandate-control` e `mandate-action`. Elas seguem cores, foco e estados dos componentes compartilhados sem alterar a semântica de seleção nem as consultas. Avisos de fonte usam o mesmo tom de alerta nos dois temas.
+
 ## Áreas
 
 ### Resultado e território

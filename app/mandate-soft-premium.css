@@ -158,6 +158,53 @@ html:root[data-system-mode="mandate"] [data-slot="badge"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* Native controls in the older Mandato views keep their behavior and gain
+   the same visual states as the shared Base UI controls. */
+html:root[data-system-mode="mandate"] .mandate-control {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-input);
+  border-radius: var(--mp-radius-control);
+  font-family: var(--mp-font-body);
+}
+
+html:root[data-system-mode="mandate"] .mandate-control:focus-visible,
+html:root[data-system-mode="mandate"] .mandate-action:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+}
+
+html:root[data-system-mode="mandate"] .mandate-control:disabled {
+  background: var(--mp-surface-soft);
+  color: var(--mp-muted);
+}
+
+html:root[data-system-mode="mandate"] .mandate-action {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-control);
+  transition: background-color var(--mp-duration-state) var(--mp-ease),
+    border-color var(--mp-duration-state) var(--mp-ease);
+}
+
+html:root[data-system-mode="mandate"] .mandate-action:is(.bg-primary, [aria-pressed="true"]) {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-action:hover:not(:disabled) {
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-source-warning {
+  color: var(--mp-formalized);
+  background: var(--mp-formalized-container);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
+  border-radius: var(--mp-radius-panel);
+}
+
 html:root[data-system-mode="mandate"] :is(
   [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
 ) {
