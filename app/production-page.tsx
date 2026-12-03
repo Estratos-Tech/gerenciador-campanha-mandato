@@ -4363,7 +4363,7 @@ export default function ProductionPage() {
           <h1 className="mt-2 text-3xl font-black">Configurações</h1>
         </div>
         <section className="mt-7 grid gap-4 md:grid-cols-2">
-          <article className="rounded-2xl border bg-card p-5">
+          <article className="mandate-surface rounded-2xl border bg-card p-5">
             <UserCog className="text-primary" />
             <h2 className="mt-4 font-black">Acessos</h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -4373,7 +4373,7 @@ export default function ProductionPage() {
               Gerenciar acessos
             </Button>
           </article>
-          <article className="rounded-2xl border bg-card p-5">
+          <article className="mandate-surface rounded-2xl border bg-card p-5">
             <ShieldCheck className="text-primary" />
             <h2 className="mt-4 font-black">Segurança</h2>
             <p className="mt-2 text-sm text-muted-foreground">

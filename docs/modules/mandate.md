@@ -39,6 +39,8 @@ O cabeçalho da origem ativa repete sua contagem de não lidos quando ela foi ca
 Em Meu Resultado, os filtros de cargo, estado, cidade e partido, o link oficial do TSE e o painel de consulta usam os tokens da camada de Mandato. O seletor visual de estados mantém `aria-pressed` e ganha foco visível de teclado. A apresentação não muda a identidade do candidato, o significado dos dados eleitorais ou o destino do link oficial.
 O painel do Instagram usa a mesma superfície. A conversa de IA sobre o candidato e os estados de erro ou período anterior das métricas seguem as regras do [Módulo Estratégia e Analytics](strategy.md).
 
+Em Configurações, os cartões de acesso e segurança, o painel bancário e o assistente de WhatsApp usam as superfícies do Mandato. Seletores e caixas nativos adotam foco e cores dos controles compartilhados; os fluxos de credenciais e permissões seguem os módulos [Financeiro](finance.md) e [Comunicação](communications.md).
+
 Os cartões de indicadores e território e os estados de carregamento e ausência de vínculo usam as superfícies da mesma camada. Erros são anunciados como alerta e o carregamento recebe nome acessível; lacunas de distribuição por RA ou município continuam explícitas, sem inferir ausência de votos.
 
 Na consulta geral, os totais de brancos e nulos, a tabela de candidatos e o acesso à distribuição por RA seguem a mesma camada. A busca e a tabela têm nomes acessíveis; cada botão de candidato expõe a seleção, recebe foco visível e a busca sem correspondências informa o resultado vazio.

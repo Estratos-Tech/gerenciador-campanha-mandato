@@ -60,4 +60,6 @@ Tokens Meta, app secret, verify token, IDs de número e credenciais de IA ficam 
 - Interface: `app/whatsapp-assistant-settings.tsx`, `app/amendment-notification-button.tsx`.
 - Testes: `functions/test/whatsapp-*.test.cjs`.
 
+Na tela de Configurações, o assistente só apresenta vínculos, edição e histórico após carregar o estado autorizado. Falha na leitura inicial mostra nova tentativa sem representar a integração como desativada; mensagens genéricas da Callable recebem descrição da operação.
+
 A origem das credenciais de integração em HML segue o [contrato do Firestore remoto](../integrations.md#credenciais-no-firestore-remoto-de-homologação). Configurações por cliente mantêm criptografia e autorização existentes; valores não são devolvidos ao navegador.
