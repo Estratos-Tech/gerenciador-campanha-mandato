@@ -38,6 +38,8 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 - Para uma estratégia existente, falha ao buscar o histórico da conversa aparece separada de uma conversa vazia, com nova tentativa; análise e envio de mensagens aguardam a leitura do histórico. Uma estratégia recém-criada começa com histórico vazio válido.
 - A análise individual salva o contexto editado antes de consultar a IA. Se o salvamento falhar, a consulta não é enviada e a mensagem digitada permanece disponível para nova tentativa.
 - A interface adiciona pergunta e resposta ao histórico visível somente após o retorno bem-sucedido da operação de conversa ou pesquisa. Em falha, não mostra pergunta isolada como histórico concluído e preserva o texto digitado para nova tentativa.
+- Em Meu Resultado, a conversa sobre o candidato pode ser carregada sem métricas ou conexão ativa do Instagram. Falha na leitura do histórico oferece nova tentativa e bloqueia o envio até a leitura concluir; falha no envio preserva o texto digitado e não cria uma pergunta isolada na interface. O contexto da IA inclui métricas do Instagram somente quando disponíveis.
+- Falhas genéricas das operações de Instagram recebem mensagens específicas da ação e estado de erro acessível. Se a consulta de outro período falhar, as últimas métricas carregadas permanecem identificadas pelo período original; a ausência de uma primeira consulta bem-sucedida oferece nova tentativa.
 - Dados eleitorais, financeiros e sociais mantêm sua origem; agregação não transforma estimativa em fato.
 - A IA não recebe autoridade para alterar dados, publicar conteúdo ou consultar outro tenant.
 - Links e IDs citados pela IA devem ser validados contra o contexto permitido quando usados como evidência.
