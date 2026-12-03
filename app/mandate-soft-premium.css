@@ -256,6 +256,41 @@ html:root[data-system-mode="mandate"] .mandate-result-empty {
   border-radius: var(--mp-radius-panel);
 }
 
+html:root[data-system-mode="mandate"] .mandate-result-stat {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table thead {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table tbody tr {
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table tbody tr:hover {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table tbody tr[data-selected="true"] {
+  background: var(--mp-primary-container);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table button:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 /* The Web News period has an explicit white field in both themes. */
 html:root[data-system-mode="mandate"] .mandate-news-date {
   background: #ffffff;

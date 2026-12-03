@@ -30,6 +30,8 @@ Em Meu Resultado, os filtros de cargo, estado, cidade e partido, o link oficial 
 
 Os cartões de indicadores e território e os estados de carregamento e ausência de vínculo usam as superfícies da mesma camada. Erros são anunciados como alerta e o carregamento recebe nome acessível; lacunas de distribuição por RA ou município continuam explícitas, sem inferir ausência de votos.
 
+Na consulta geral, os totais de brancos e nulos, a tabela de candidatos e o acesso à distribuição por RA seguem a mesma camada. A busca e a tabela têm nomes acessíveis; cada botão de candidato expõe a seleção, recebe foco visível e a busca sem correspondências informa o resultado vazio.
+
 ## Áreas
 
 ### Resultado e território

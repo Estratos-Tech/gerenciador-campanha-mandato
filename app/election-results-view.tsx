@@ -674,7 +674,7 @@ export function ElectionResultsView({
             </article>
           </div>
 
-          <article className="rounded-2xl border bg-card p-5">
+          <article className="mandate-result-panel rounded-2xl border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-black">Brancos e nulos — {office.label}</h2>
@@ -697,20 +697,21 @@ export function ElectionResultsView({
             </div>
           </article>
 
-          <article className="rounded-2xl border bg-card p-5">
+          <article className="mandate-result-panel rounded-2xl border bg-card p-5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative min-w-64 flex-1">
                 <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
                 <Input
                   className="pl-9"
+                  aria-label="Buscar candidato, nome ou número"
                   placeholder="Buscar candidato, nome ou número"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
             </div>
-            <div className="mt-4 max-h-[540px] overflow-auto rounded-xl border">
-              <table className="w-full text-left text-sm">
+            <div className="mandate-result-table mt-4 max-h-[540px] overflow-auto rounded-xl border">
+              <table aria-label="Resultados dos candidatos" className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-muted">
                   <tr>
                     <th className="p-3">Candidato</th>
@@ -728,13 +729,16 @@ export function ElectionResultsView({
                       onSelect={() => { setSelectedNumber(candidate.number); setTerritoryCandidate(candidate); }}
                     />
                   ))}
+                  {filtered.length === 0 && (
+                    <tr><td colSpan={4} className="p-5 text-center text-muted-foreground">Nenhum candidato corresponde à busca.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
           </article>
 
           {uf === 'df' && selected && (
-            <article className="rounded-2xl border bg-card p-5">
+            <article className="mandate-result-panel rounded-2xl border bg-card p-5">
               <div className="flex items-center gap-3">
                 <MapPinned className="text-primary" />
                 <div>
@@ -749,7 +753,7 @@ export function ElectionResultsView({
               </div>
               <button
                 type="button"
-                className="mt-4 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground"
+                className="mandate-action mt-4 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground"
                 onClick={() => setTerritoryCandidate(selected)}
               >
                 Ver votos de {selected.ballotName} por RA
@@ -764,7 +768,7 @@ export function ElectionResultsView({
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border bg-muted/30 p-4">
+    <div className="mandate-result-stat rounded-xl border bg-muted/30 p-4">
       <p className="text-xs font-bold uppercase text-muted-foreground">
         {label}
       </p>
@@ -848,11 +852,12 @@ function CandidateRow({
 }) {
   return (
     <tr
-      className={`cursor-pointer border-t hover:bg-muted/60 ${selected ? 'bg-primary/10' : ''}`}
+      className="cursor-pointer border-t"
+      data-selected={selected}
       onClick={onSelect}
     >
       <td className="p-3">
-        <div className="font-bold"><button className="text-left underline underline-offset-4" onClick={e => { e.stopPropagation(); onSelect(); }}>{candidate.ballotName}</button></div>
+        <div className="font-bold"><button type="button" aria-pressed={selected} className="text-left underline underline-offset-4" onClick={e => { e.stopPropagation(); onSelect(); }}>{candidate.ballotName}</button></div>
         <div className="text-xs text-muted-foreground">
           {candidate.number} • {candidate.status || 'Resultado oficial'}
         </div>
