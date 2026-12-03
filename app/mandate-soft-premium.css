@@ -241,14 +241,6 @@ html:root[data-system-mode="mandate"] :is(form input, form select, form textarea
 html:root[data-system-mode="mandate"] :is(input[type="date"], input[type="number"], [data-slot="money-field"] input) {
   font-variant-numeric: tabular-nums;
 }
-html:root[data-system-mode="mandate"] [data-slot="money-field"] :is(.mandate-money-prefix, .mandate-money-suffix) {
-  display: block;
-  color: var(--mp-muted);
-  font-family: var(--mp-font-mono);
-}
-html:root[data-system-mode="mandate"] [data-slot="money-field"] .mandate-money-input {
-  padding-inline: 2.5rem 2.75rem;
-}
 html:root[data-system-mode="mandate"] [data-slot="file-upload"] {
   position: relative;
   border: 2px dashed var(--mp-line);

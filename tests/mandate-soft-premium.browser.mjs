@@ -48,7 +48,13 @@ try {
     });
     await settle();
     const campaign = await styles();
-    assert.equal(await page.locator('.mandate-money-prefix').evaluate(node => getComputedStyle(node).display), 'none');
+    assert.equal(await page.getByPlaceholder('Campo nativo').evaluate(node => getComputedStyle(node).borderRadius), '10px');
+    assert.equal(await page.getByPlaceholder('Escreva uma nota').evaluate(node => getComputedStyle(node).borderRadius), '10px');
+    assert.equal(await page.locator('[data-slot="input-group"]').evaluate(node => getComputedStyle(node).borderRadius), '10px');
+    assert.equal(await page.getByPlaceholder('Busca combinada').evaluate(node => getComputedStyle(node).borderTopWidth), '0px');
+    assert.equal(await page.getByLabel('Data nativa').evaluate(node => getComputedStyle(node).colorScheme), theme);
+    assert.equal(await page.locator('.form-money-prefix').evaluate(node => getComputedStyle(node).display), 'block');
+    assert.equal(await page.locator('[data-slot="money-field"] input').evaluate(node => getComputedStyle(node).paddingLeft), '40px');
     await page.evaluate(() => {
       document.documentElement.dataset.systemMode = 'mandate';
       document.querySelector('main').classList.add('mandate-shell');
@@ -58,8 +64,9 @@ try {
     assert.equal(mandate.radius, '18px');
     assert.equal(mandate.surface, theme === 'dark' ? 'rgb(13, 23, 43)' : 'rgb(255, 255, 255)');
     assert.equal(mandate.color, theme === 'dark' ? 'rgb(243, 246, 255)' : 'rgb(11, 21, 41)');
-    assert.equal(mandate.input, mandate.surface);
-    assert.equal(await page.locator('.mandate-money-prefix').evaluate(node => getComputedStyle(node).display), 'block');
+    assert.equal(mandate.input, theme === 'dark' ? 'rgb(21, 35, 61)' : mandate.surface);
+    assert.equal(await page.locator('input[type="checkbox"]').evaluate(node => getComputedStyle(node).accentColor), theme === 'dark' ? 'rgb(166, 197, 255)' : 'rgb(10, 42, 114)');
+    assert.equal(await page.locator('.form-money-prefix').evaluate(node => getComputedStyle(node).display), 'block');
     assert.equal(await page.locator('[data-slot="money-field"] input').evaluate(node => getComputedStyle(node).paddingLeft), '40px');
     await page.evaluate(() => Promise.all([
       document.fonts.load('500 14px Inter'),

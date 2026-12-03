@@ -18,6 +18,7 @@ import { db, functions } from '@/lib/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { MoneyInput } from '@/components/ui/money-input';
 import {
   Dialog,
   DialogContent,
@@ -700,7 +701,7 @@ export function BbPixSandboxView({
                   className="grid gap-1 text-sm font-bold"
                 >
                   Valor (R$)
-                  <Input
+                  <MoneyInput
                     id={`bb-amount-${index}`}
                     type="number"
                     min="0.01"

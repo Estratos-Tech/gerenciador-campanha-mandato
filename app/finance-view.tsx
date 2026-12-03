@@ -1940,7 +1940,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Custo por pessoa">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1951,7 +1951,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Material gráfico">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1962,7 +1962,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Serviços e impulsionamento">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1973,7 +1973,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Nova locação de veículos">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1984,7 +1984,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Combustível previsto">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -2685,7 +2685,7 @@ export function FinanceView({
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Recursos da 1ª fase">
-              <Input
+              <MoneyInput
                 type="number"
                 value={settingsDraft.phase1Budget}
                 onChange={(e) =>
@@ -2697,7 +2697,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Recursos da 2ª fase">
-              <Input
+              <MoneyInput
                 type="number"
                 value={settingsDraft.phase2Budget}
                 onChange={(e) =>
@@ -2733,7 +2733,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Limite de combustível">
-              <Input
+              <MoneyInput
                 type="number"
                 value={settingsDraft.fuelLimit}
                 onChange={(e) =>
@@ -2874,7 +2874,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Valor por litro">
-              <Input
+              <MoneyInput
                 type="number"
                 step="0.001"
                 value={fuelDraft.valuePerLiter}
@@ -2884,7 +2884,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Valor total">
-              <Input
+              <MoneyInput
                 type="number"
                 step="0.01"
                 value={fuelDraft.totalValue}
@@ -3032,7 +3032,7 @@ export function FinanceView({
               {vehicleDateInvalid && <p role="alert" className="text-sm text-destructive sm:col-span-2">Informe datas válidas e um fim igual ou posterior ao início.</p>}
             </div>
             <Field label="Valor de locação">
-              <Input
+              <MoneyInput
                 type="number"
                 step="0.01"
                 value={vehicleDraft.rentalValue}

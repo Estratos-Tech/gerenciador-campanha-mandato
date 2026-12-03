@@ -16,6 +16,8 @@ Somente `platform_admin` pode listar e administrar todos os tenants. Administrad
 
 ## Ciclo do tenant
 
+Os formulários de administração e de acesso usam a mesma apresentação dos controles Soft Premium definida em `app/globals.css`, com estados de foco, erro e desabilitado. A identidade visual não muda as operações privilegiadas nem a validação do backend.
+
 1. Cadastro em `onboarding` com identidade de campanha ou mandato.
 2. Provisionamento do administrador inicial pelo backend.
 3. Ativação após configuração e validação.

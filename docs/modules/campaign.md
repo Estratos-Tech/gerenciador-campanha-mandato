@@ -17,6 +17,8 @@ Organizar aquisição, rede de lideranças, apoiadores, agenda, grupos, engajame
 
 ## Fluxos principais
 
+Os formulários usam os controles Soft Premium compartilhados de `app/globals.css`: inputs, seletores, datas, áreas de texto, seleção, anexos e estados de foco, erro e desabilitado. A camada altera apenas a apresentação; a validação, o vínculo à origem e o isolamento por cliente permanecem definidos pelos fluxos e regras existentes.
+
 1. Uma origem/liderança é criada por usuário autorizado.
 2. Pessoas entram por fluxo público ou administrativo e recebem origem, tenant e árvore.
 3. Grupos organizam públicos e capacidade.
