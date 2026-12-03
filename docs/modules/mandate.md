@@ -19,6 +19,7 @@ A interface permanece em português. Azul identifica ações e empenhos; o indic
 A migração segue por catálogo dos componentes, consolidação dos filtros/cards/estados da consulta de Emendas e expansão às demais áreas. Estilos específicos ainda não migrados permanecem nos arquivos das respectivas telas. A verificação visual deve cobrir ambos os temas, portais, teclado, movimento reduzido e mobile; `tests/mandate-soft-premium.browser.mjs` verifica os componentes básicos e a restauração do tema Campanha após troca de modo.
 
 Na consulta de beneficiários, filtros, cards e painéis seguem os mesmos tokens. A cor verde identifica somente os indicadores de valor pago atribuído e recebido em conta; os demais indicadores usam azul. Os nomes, a cobertura e as notas de cada indicador permanecem visíveis para não sugerir equivalência entre etapas financeiras.
+O resumo identifica também o exercício quando a consulta cobre um único ano. Se a lista de exercícios autorizados falhar, o formulário bloqueia a consulta e oferece nova tentativa, sem apresentar a falha como ausência de exercícios. O link com CNPJ e exercício mantém a busca automática após recarregar a página, inclusive com os efeitos de desenvolvimento executados duas vezes.
 
 Em Atividade legislativa e Propostas, controles nativos legados usam as classes `mandate-control` e `mandate-action`. Elas seguem cores, foco e estados dos componentes compartilhados sem alterar a semântica de seleção nem as consultas. Avisos de fonte usam o mesmo tom de alerta nos dois temas.
 
