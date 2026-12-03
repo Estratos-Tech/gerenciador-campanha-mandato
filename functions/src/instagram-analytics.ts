@@ -361,19 +361,15 @@ function publicPost(item: any) {
 }
 
 async function recentPosts(tenantId: string) {
-  try {
-    const connection = await connectionFor(tenantId);
-    const end = new Date();
-    const since = new Date(end);
-    since.setUTCDate(since.getUTCDate() - 89);
-    const media = await listMedia(connection, since, end);
-    return media
-      .map(publicPost)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      .slice(0, 100);
-  } catch {
-    return [];
-  }
+  const connection = await connectionFor(tenantId);
+  const end = new Date();
+  const since = new Date(end);
+  since.setUTCDate(since.getUTCDate() - 89);
+  const media = await listMedia(connection, since, end);
+  return media
+    .map(publicPost)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 100);
 }
 
 async function candidateIdentity(tenantId: string) {
@@ -723,11 +719,14 @@ export async function handleCampaignStrategy(request: any) {
     const snapshot = await reference.get();
     if (!snapshot.exists || snapshot.data()?.tenantId !== auth.tenantId)
       throw new HttpsError('not-found', 'Estratégia não encontrada nesta campanha.');
-    const [messages, posts] = await Promise.all([
+    const [messages, postsResult] = await Promise.all([
       listMessages(reference.collection('messages'), 40),
-      recentPosts(auth.tenantId),
+      recentPosts(auth.tenantId).then(
+        (posts) => ({ posts, postsAvailable: true }),
+        () => ({ posts: [], postsAvailable: false }),
+      ),
     ]);
-    return { messages, posts };
+    return { messages, ...postsResult };
   }
 
   if (action === 'clearStrategyMessages') {

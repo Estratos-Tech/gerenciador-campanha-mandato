@@ -212,7 +212,7 @@ export function StrategyView() {
       setCurrent(refreshed);
       setStrategies((items) => items.map((item) => item.id === refreshed.id ? refreshed : item));
       setPosts(recentPosts);
-      setPostsLoaded(true);
+      setPostsLoaded(response.data.postsAvailable !== false);
       setMessages(response.data.messages || []);
       setMessagesLoaded(true);
     } catch (error: any) {
