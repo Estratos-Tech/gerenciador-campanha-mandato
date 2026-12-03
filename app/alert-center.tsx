@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {useLocation} from 'react-router-dom';
+import {useLocation,useNavigate} from 'react-router-dom';
 import {httpsCallable} from 'firebase/functions';
 import {functions,useFunctionsEmulator} from '@/lib/firebase';
 import {requestAmendments} from './amendments-client';
@@ -34,22 +34,21 @@ const sourceFromSearch=(search:string):Source=>{
 
 export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
   const location=useLocation();
+  const navigate=useNavigate();
   const amendmentAlerts=useAmendmentNotifications(tenantId,userId);
   const testAlerts=useAlertTestNotifications(tenantId);
-  const [source,setSource]=useState<Source>(()=>sourceFromSearch(location.search));
+  const source=sourceFromSearch(location.search);
   const [visited,setVisited]=useState<Source[]>(()=>[sourceFromSearch(location.search)]);
   const [revision,setRevision]=useState(0);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [publicationsUnread,setPublicationsUnread]=useState<number|null>(null);
   useEffect(()=>{
-    const selected=sourceFromSearch(location.search);
-    setSource(selected);
-    setVisited(current=>current.includes(selected)?current:[...current,selected]);
-  },[location.search]);
+    setVisited(current=>current.includes(source)?current:[...current,source]);
+  },[source]);
   useEffect(()=>{
     const params=new URLSearchParams(location.search),id=params.get('alerta');
-    if(!id||!/^[a-f0-9-]{36,64}$/i.test(id)||source!==sourceFromSearch(location.search))return;
+    if(!id||!/^[a-f0-9-]{36,64}$/i.test(id))return;
     const targetId=`${source}-${id}`;
     let highlighted:HTMLElement|null=null;
     const locate=()=>{
@@ -112,6 +111,13 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
     }
     setRevision(value=>value+1);setBusy(false);
   }
+  function openSource(selected:Source){
+    setVisited(current=>current.includes(selected)?current:[...current,selected]);
+    const params=new URLSearchParams(location.search);
+    params.set('origem',selected);
+    params.delete('alerta');
+    navigate({pathname:location.pathname,search:`?${params.toString()}`});
+  }
   return <section className="amendments-prototype alert-center-page">
     <AmendmentsDashboardBanner titleId="alert-center-title" eyebrow="Monitoramento do mandato" title="Alertas" description="Emendas, programas, publicações oficiais e notícias em um só lugar. A leitura pertence apenas à sua conta." status={<>
         <Button variant="outline" disabled={busy} onClick={()=>void markAll()}>{busy?'Marcando…':'Marcar alertas de todas as origens como lidos'}</Button>
@@ -121,7 +127,7 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
       {choices.map(choice=>{
         const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;
         const count=choice.id==='amendments'?(amendmentCounts?.amendments||0)+testAlerts.events.filter(event=>event.kind==='amendments'&&!event.readAt).length:choice.id==='programs'?amendmentCounts?.programs:choice.id==='tests'?testAlerts.events.filter(event=>!event.readAt).length:publicationsUnread;
-        return <Button key={choice.id} type="button" variant="outline" aria-current={source===choice.id?'page':undefined} onClick={()=>{setSource(choice.id);setVisited(current=>current.includes(choice.id)?current:[...current,choice.id]);}}>{choice.label}{typeof count==='number'&&count>0?<span className="alert-unread-count" aria-label={`${count} não lidos`}>{count>99?'99+':count}</span>:null}</Button>;
+        return <Button key={choice.id} type="button" variant="outline" aria-current={source===choice.id?'page':undefined} onClick={()=>openSource(choice.id)}>{choice.label}{typeof count==='number'&&count>0?<span className="alert-unread-count" aria-label={`${count} não lidos`}>{count>99?'99+':count}</span>:null}</Button>;
       })}
     </nav>
     <div className="alert-center-panel amendments-standard-card p-4 sm:p-6">
