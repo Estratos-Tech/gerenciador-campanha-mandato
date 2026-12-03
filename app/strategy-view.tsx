@@ -286,15 +286,8 @@ export function StrategyView() {
   async function sendMessage(forcedMessage?: string) {
     const text = (forcedMessage || message).trim();
     if (!text || busy) return;
-    let strategy = current;
-    if (!strategy.id) {
-      const saved = await saveStrategy(false);
-      if (!saved) return;
-      strategy = saved;
-    } else {
-      const saved = await saveStrategy(false);
-      if (saved) strategy = saved;
-    }
+    const strategy = await saveStrategy(false);
+    if (!strategy) return;
     setMessage('');
     setMessages((items) => [...items, { role: 'user', content: text }]);
     setBusy('chat');
