@@ -56,6 +56,8 @@ Os diálogos de ocorrências e conferência usam grupos neutros, tabela com rola
 
 O diálogo de situação e comprovante apresenta o texto retornado pelo banco em uma área legível e com rolagem, preservando quebras de linha e identificadores longos.
 
+Na visão geral de Estratégias, perfil, análise da IA, indicadores e lista usam as superfícies de Mandato. Valores ausentes permanecem distintos de zero, conforme o [Módulo Estratégia e Analytics](strategy.md).
+
 ## Áreas
 
 ### Resultado e território

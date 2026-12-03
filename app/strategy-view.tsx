@@ -72,6 +72,10 @@ type CampaignIntelligence = {
 
 const numberFormat = new Intl.NumberFormat('pt-BR');
 const moneyFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const knownNumber = (value: number | null | undefined) =>
+  value == null || !Number.isFinite(Number(value)) ? '—' : numberFormat.format(Number(value));
+const knownMoney = (value: number | null | undefined) =>
+  value == null || !Number.isFinite(Number(value)) ? '—' : moneyFormat.format(Number(value));
 
 function emptyStrategy(): Strategy {
   return { id: '', title: '', objective: '', context: '', scripts: '', status: 'active', selectedPosts: [] };
@@ -100,6 +104,7 @@ export function StrategyView() {
   const [overviewMessages, setOverviewMessages] = useState<ChatMessage[]>([]);
   const [overviewMessage, setOverviewMessage] = useState('');
   const [intelligence, setIntelligence] = useState<CampaignIntelligence | null>(null);
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
   const [detailMode, setDetailMode] = useState(() => Boolean(routeStrategyId()));
   const [busy, setBusy] = useState<'load' | 'profile' | 'save' | 'chat' | 'research' | 'overview' | 'messages' | 'posts' | 'clear-overview' | 'clear-chat' | ''>('load');
   const [notice, setNotice] = useState('');
@@ -145,6 +150,7 @@ export function StrategyView() {
       setStrategies(response.data.strategies || []);
       setOverviewMessages(response.data.overviewMessages || []);
       setIntelligence(response.data.intelligence || null);
+      setOverviewLoaded(true);
       const requestedId = routeStrategyId();
       if (requestedId === 'nova') {
         setCurrent(emptyStrategy());
@@ -393,7 +399,9 @@ export function StrategyView() {
     return {
       strategies: strategies.length,
       posts: uniquePosts.length,
-      interactions: uniquePosts.reduce((sum, post) => sum + Number(post.interactions || 0), 0),
+      interactions: uniquePosts.every((post) => post.interactions != null && Number.isFinite(Number(post.interactions)))
+        ? uniquePosts.reduce((sum, post) => sum + Number(post.interactions), 0)
+        : null,
     };
   }, [strategies]);
 
@@ -409,12 +417,12 @@ export function StrategyView() {
         </p>
       </div>
 
-      {notice && <p className="rounded-2xl border bg-muted/40 p-4 text-sm">{notice}</p>}
+      {notice && <p role="status" className="mandate-strategy-notice rounded-2xl border bg-muted/40 p-4 text-sm">{notice}</p>}
 
       {detailMode && <div className="flex flex-wrap items-center justify-between gap-3"><Button variant="outline" onClick={backToOverview}><ArrowLeft /> Voltar para todas as estratégias</Button>{profile && <Badge variant="outline">Perfil compartilhado: {profile.name}{profile.candidateNumber ? ` · ${profile.candidateNumber}` : ''}</Badge>}</div>}
 
       {!detailMode && <>
-      <section className="rounded-3xl border bg-card p-5 sm:p-6">
+      <section className="mandate-strategy-panel rounded-3xl border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 text-xl font-black"><Target className="text-primary" />Perfil estratégico do candidato</h2>
@@ -437,7 +445,7 @@ export function StrategyView() {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
+      <section className="mandate-strategy-panel rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 text-xl font-black"><Sparkles className="text-primary" />IA geral das estratégias</h2>
@@ -452,24 +460,24 @@ export function StrategyView() {
             </Button>
           </div>
         </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Estratégias</p><p className="mt-1 text-2xl font-black">{numberFormat.format(overviewStats.strategies)}</p></div>
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Posts vinculados</p><p className="mt-1 text-2xl font-black">{numberFormat.format(overviewStats.posts)}</p></div>
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Interações observadas</p><p className="mt-1 text-2xl font-black">{numberFormat.format(overviewStats.interactions)}</p></div>
+        <div className="mandate-strategy-stats mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Estratégias</p><p className="mt-1 text-2xl font-black">{overviewLoaded ? numberFormat.format(overviewStats.strategies) : '—'}</p></div>
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Posts vinculados</p><p className="mt-1 text-2xl font-black">{overviewLoaded ? numberFormat.format(overviewStats.posts) : '—'}</p></div>
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Interações observadas</p><p className="mt-1 text-2xl font-black">{overviewLoaded ? knownNumber(overviewStats.interactions) : '—'}</p></div>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Votos recebidos</p><p className="mt-1 text-2xl font-black">{numberFormat.format(Number(intelligence?.election?.candidate?.votes || 0))}</p><p className="mt-1 text-xs text-muted-foreground">{intelligence?.election?.candidate?.status || 'Situação eleitoral carregada do TSE'}</p></div>
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Valor da campanha</p><p className="mt-1 text-2xl font-black">{moneyFormat.format(Number(intelligence?.finance?.campaignCost || 0))}</p><p className="mt-1 text-xs text-muted-foreground">Mesma base financeira de Meu Resultado</p></div>
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Custo por voto</p><p className="mt-1 text-2xl font-black">{intelligence?.finance?.costPerVote == null ? '—' : moneyFormat.format(Number(intelligence.finance.costPerVote))}</p><p className="mt-1 text-xs text-muted-foreground">Valor da campanha ÷ votos</p></div>
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Seguidores</p><p className="mt-1 text-2xl font-black">{numberFormat.format(Number(intelligence?.instagram?.account?.followers || 0))}</p><p className="mt-1 text-xs text-muted-foreground">Instagram conectado</p></div>
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Ganhos no período</p><p className="mt-1 text-2xl font-black">{intelligence?.instagram?.account?.followersGained == null ? '—' : numberFormat.format(Number(intelligence.instagram.account.followersGained))}</p><p className="mt-1 text-xs text-muted-foreground">Período atual do Instagram</p></div>
-          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Interações no Instagram</p><p className="mt-1 text-2xl font-black">{numberFormat.format(Number(intelligence?.instagram?.totals?.likes || 0) + Number(intelligence?.instagram?.totals?.comments || 0))}</p><p className="mt-1 text-xs text-muted-foreground">Curtidas + comentários</p></div>
+        <div className="mandate-strategy-stats mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Votos recebidos</p><p className="mt-1 text-2xl font-black">{knownNumber(intelligence?.election?.candidate?.votes)}</p><p className="mt-1 text-xs text-muted-foreground">{intelligence?.election?.candidate?.status || (intelligence?.election?.candidate ? 'Situação eleitoral não informada' : 'Dados eleitorais indisponíveis')}</p></div>
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Valor da campanha</p><p className="mt-1 text-2xl font-black">{knownMoney(intelligence?.finance?.campaignCost)}</p><p className="mt-1 text-xs text-muted-foreground">Mesma base financeira de Meu Resultado</p></div>
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Custo por voto</p><p className="mt-1 text-2xl font-black">{knownMoney(intelligence?.finance?.costPerVote)}</p><p className="mt-1 text-xs text-muted-foreground">Valor da campanha ÷ votos</p></div>
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Seguidores</p><p className="mt-1 text-2xl font-black">{knownNumber(intelligence?.instagram?.account?.followers)}</p><p className="mt-1 text-xs text-muted-foreground">{intelligence?.instagram?.account ? 'Conta do Instagram conectada' : 'Dados do Instagram indisponíveis'}</p></div>
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Ganhos no período</p><p className="mt-1 text-2xl font-black">{knownNumber(intelligence?.instagram?.account?.followersGained)}</p><p className="mt-1 text-xs text-muted-foreground">Período atual do Instagram</p></div>
+          <div className="rounded-2xl border bg-background/80 p-4"><p className="text-xs font-bold uppercase text-muted-foreground">Interações no Instagram</p><p className="mt-1 text-2xl font-black">{intelligence?.instagram?.totals?.likes != null && intelligence.instagram.totals.comments != null ? knownNumber(Number(intelligence.instagram.totals.likes) + Number(intelligence.instagram.totals.comments)) : '—'}</p><p className="mt-1 text-xs text-muted-foreground">Curtidas + comentários</p></div>
         </div>
-        <div className="mt-4 max-h-[440px] space-y-3 overflow-y-auto rounded-2xl border bg-background p-4">
+        <div className="mandate-strategy-chat mt-4 max-h-[440px] space-y-3 overflow-y-auto rounded-2xl border bg-background p-4">
           {overviewMessages.map((item, index) => (
             <div key={item.id || index} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl p-3 text-sm leading-relaxed ${item.role === 'user' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted'}`}><MessageContent content={item.content} /></div>
           ))}
-          {!overviewMessages.length && busy !== 'overview' && <p className="py-7 text-center text-sm text-muted-foreground">Crie estratégias e vincule posts. A IA geral poderá compará-las e acompanhar seus resultados em conjunto.</p>}
+          {!overviewMessages.length && busy !== 'overview' && busy !== 'load' && <p role="status" className="py-7 text-center text-sm text-muted-foreground">{overviewLoaded ? 'Crie estratégias e vincule posts. A IA geral poderá compará-las e acompanhar seus resultados em conjunto.' : 'Não foi possível carregar a conversa geral.'}</p>}
           {busy === 'overview' && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />A IA está comparando todas as estratégias...</p>}
         </div>
         <div className="mt-3 flex gap-2">
@@ -480,7 +488,7 @@ export function StrategyView() {
       </>}
 
       <div className={detailMode ? 'space-y-6' : ''}>
-        <aside className={detailMode ? 'hidden' : 'rounded-3xl border bg-card p-5 sm:p-6'}>
+        <aside className={detailMode ? 'hidden' : 'mandate-strategy-panel rounded-3xl border bg-card p-5 sm:p-6'}>
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">Estratégias criadas</h2><p className="mt-1 text-sm text-muted-foreground">Clique em uma estratégia para abrir sua página própria.</p></div><Button onClick={newStrategy}>
             <Plus /> Nova estratégia
           </Button></div>
@@ -496,7 +504,7 @@ export function StrategyView() {
                 <p className="mt-2 text-[11px] text-muted-foreground">{strategy.selectedPosts.length} post(s) vinculado(s){strategy.scripts ? ' · roteiro cadastrado' : ''}</p>
               </button>
             ))}
-            {!strategies.length && busy !== 'load' && <p className="p-3 text-center text-sm text-muted-foreground">Nenhuma estratégia criada.</p>}
+            {!strategies.length && busy !== 'load' && <p role="status" className="p-3 text-center text-sm text-muted-foreground">{overviewLoaded ? 'Nenhuma estratégia criada.' : 'Não foi possível carregar as estratégias.'}</p>}
             {busy === 'load' && <p className="flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Carregando...</p>}
           </div>
         </aside>
