@@ -430,6 +430,14 @@ html:root[data-system-mode="mandate"] .mandate-payment-report-summary:focus-visi
   border-radius: var(--mp-radius-control);
 }
 
+html:root[data-system-mode="mandate"] .mandate-payment-detail {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  color: var(--mp-ink);
+  border-radius: var(--mp-radius-panel);
+  overflow-wrap: anywhere;
+}
+
 html:root[data-system-mode="mandate"] .mandate-payment-summary:focus-visible {
   outline: 2px solid var(--mp-primary);
   outline-offset: 3px;

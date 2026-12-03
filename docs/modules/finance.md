@@ -33,6 +33,8 @@ Os seguintes estados não são equivalentes:
 
 A interface e os relatórios devem preservar estados individuais, rejeições, cancelamentos e comprovantes. Nunca promover automaticamente um estado intermediário para “pago”.
 
+Quando o BB disponibiliza as linhas de um comprovante, o arquivo TXT baixado identifica o ambiente: a simulação declara ausência de validade financeira; a produção identifica o conteúdo como retorno do Banco do Brasil. O download não muda o estado do pagamento.
+
 ## Previsões cadastradas
 
 Na aba Previsão de custos, `Cadastrar previsão` abre o cadastro existente com estado `Previsto` e origem de recursos editável. O formulário inicial de uma previsão oculta campos de Pix, pagamento e comprovante; ao alterar o estado, esses campos aparecem. O formulário mostra a quantidade × valor unitário e a soma das fases antes de salvar, sinalizando divergência conforme a validação existente. Simulações continuam separadas dos lançamentos persistidos, e salvar uma previsão não registra pagamento nem envia remessa bancária.

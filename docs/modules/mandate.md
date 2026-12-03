@@ -50,6 +50,8 @@ No histórico, lotes e lançamentos recebem superfícies neutras, estados vazios
 
 Os diálogos de ocorrências e conferência usam grupos neutros, tabela com rolagem horizontal em telas estreitas e foco visível nos resumos expansíveis. As ressalvas e os resultados individuais retornados pelo BB permanecem explícitos.
 
+O diálogo de situação e comprovante apresenta o texto retornado pelo banco em uma área legível e com rolagem, preservando quebras de linha e identificadores longos.
+
 ## Áreas
 
 ### Resultado e território

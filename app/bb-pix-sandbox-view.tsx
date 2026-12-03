@@ -1051,11 +1051,12 @@ export function BbPixSandboxView({
               Retorno do Banco do Brasil — {real?'produção':'teste'}.
             </DialogDescription>
           </DialogHeader>
-          <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-all rounded-xl bg-muted p-4 text-xs">
+          <pre className="mandate-payment-detail max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-xl border p-4 text-sm leading-relaxed">
             {detail?.body}
           </pre>
           {detail?.downloadable && <Button onClick={() => {
-            const url = URL.createObjectURL(new Blob(['COMPROVANTE DE TESTE — SEM VALIDADE FINANCEIRA\n\n' + detail.body], { type: 'text/plain;charset=utf-8' }));
+            const heading = real ? 'COMPROVANTE RETORNADO PELO BANCO DO BRASIL' : 'COMPROVANTE DE TESTE — SEM VALIDADE FINANCEIRA';
+            const url = URL.createObjectURL(new Blob([heading + '\n\n' + detail.body], { type: 'text/plain;charset=utf-8' }));
             const link = document.createElement('a'); link.href = url; link.download = real?'comprovante-bb.txt':'comprovante-bb-sandbox.txt'; link.click(); URL.revokeObjectURL(url);
           }}>Baixar comprovante (.txt)</Button>}
         </DialogContent>
