@@ -1,0 +1,92 @@
+import { build } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/postcss';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const root = process.cwd();
+const stage = path.join(root, '.local/mandate-soft-premium');
+const bundle = path.join(stage, 'bundle');
+await mkdir(stage, { recursive: true });
+await writeFile(path.join(stage, 'index.html'), '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="../../tests/fixtures/mandate-soft-premium.tsx"></script></html>');
+await build({
+  configFile: false, root: stage, publicDir: false, plugins: [react()],
+  resolve: { alias: { '@': root } },
+  css: { postcss: { plugins: [tailwindcss()] } },
+  build: { outDir: bundle, emptyOutDir: true },
+});
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '/home/eu/Downloads/keycloak-oidc-lab/node_modules/playwright/index.mjs');
+const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/opt/google/chrome/chrome', headless: true, args: ['--no-sandbox'] });
+try {
+  for (const theme of ['light', 'dark']) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('https://mandate-design.test/**', async route => {
+      const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
+      for (const target of [path.join(bundle, name), path.join(root, 'public', name)]) {
+        try { return await route.fulfill({ body: await readFile(target), contentType: name.endsWith('.js') ? 'application/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html' }); } catch {}
+      }
+      return route.fulfill({ status: 404, body: '' });
+    });
+    await page.goto('https://mandate-design.test/');
+    await page.getByRole('button', { name: 'Ver detalhes' }).waitFor();
+    await page.evaluate(theme => {
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      document.documentElement.dataset.systemMode = 'campaign';
+      document.querySelector('main').classList.remove('mandate-shell');
+    }, theme);
+    const styles = () => page.evaluate(() => {
+      const card = getComputedStyle(document.querySelector('[data-slot="card"]'));
+      const input = getComputedStyle(document.querySelector('input'));
+      return { radius: card.borderRadius, surface: card.backgroundColor, color: card.color, input: input.backgroundColor };
+    });
+    const settle = () => page.evaluate(async () => {
+      void document.body.offsetHeight;
+      await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})));
+    });
+    await settle();
+    const campaign = await styles();
+    await page.evaluate(() => {
+      document.documentElement.dataset.systemMode = 'mandate';
+      document.querySelector('main').classList.add('mandate-shell');
+    });
+    await settle();
+    const mandate = await styles();
+    assert.equal(mandate.radius, '18px');
+    assert.equal(mandate.surface, theme === 'dark' ? 'rgb(13, 23, 43)' : 'rgb(255, 255, 255)');
+    assert.equal(mandate.color, theme === 'dark' ? 'rgb(243, 246, 255)' : 'rgb(11, 21, 41)');
+    assert.equal(mandate.input, mandate.surface);
+    await page.getByPlaceholder('Número ou município').focus();
+    assert.equal(await page.getByPlaceholder('Número ou município').evaluate(node => node.matches(':focus-visible')), true);
+    assert.equal(await page.getByRole('button', { name: 'Atualizando…' }).isDisabled(), true);
+    assert.equal(await page.locator('[aria-invalid="true"]').count(), 1);
+    await page.getByRole('button', { name: 'Ver detalhes' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    assert.equal(await dialog.evaluate(node => getComputedStyle(node).borderRadius), '18px');
+    assert.equal(await dialog.evaluate(node => getComputedStyle(node).backgroundColor), mandate.surface);
+    assert.equal(await dialog.evaluate(node => node.contains(document.activeElement)), true);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Ver detalhes' }).evaluate(node => {
+      if (document.activeElement !== node) throw new Error('O foco não retornou ao acionador');
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await page.getByPlaceholder('Número ou município').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.screenshot({ path: path.join(stage, `${theme}-mobile.png`), fullPage: true });
+    await page.evaluate(() => {
+      document.documentElement.dataset.systemMode = 'campaign';
+      document.querySelector('main').classList.remove('mandate-shell');
+    });
+    await settle();
+    assert.deepEqual(await styles(), campaign, 'Trocar para Campanha deve restaurar seus estilos');
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log('Soft Premium: temas, portais, foco, estados, movimento reduzido, mobile e retorno à Campanha aprovados.');
+} finally {
+  await browser.close();
+}

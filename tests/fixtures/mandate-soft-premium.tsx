@@ -1,0 +1,31 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../components/ui/dialog';
+import '../../app/globals.css';
+
+createRoot(document.getElementById('root')!).render(
+  <main className="mandate-shell" style={{ padding: 24, maxWidth: 720, margin: 'auto' }}>
+    <Card>
+      <CardHeader><CardTitle>Componentes do Mandato</CardTitle></CardHeader>
+      <CardContent className="grid gap-4">
+        <label>Pesquisar emendas<Input placeholder="Número ou município" /></label>
+        <label>Identificador oficial<Input value="202600000001" readOnly /></label>
+        <label>Campo indisponível<Input disabled value="Indisponível" readOnly /></label>
+        <label>Documento inválido<Input aria-invalid="true" aria-describedby="document-error" /></label>
+        <p id="document-error">Confira o documento informado.</p>
+        <Button disabled>Atualizando…</Button>
+        <Dialog>
+          <DialogTrigger render={<Button />}>Ver detalhes</DialogTrigger>
+          <DialogContent>
+            <DialogTitle>Fonte oficial</DialogTitle>
+            <p>Consulta com cobertura parcial. Pagamento não confirmado.</p>
+            <Input aria-label="Anotação interna" />
+          </DialogContent>
+        </Dialog>
+      </CardContent>
+    </Card>
+  </main>,
+);

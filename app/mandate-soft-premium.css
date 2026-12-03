@@ -1,0 +1,215 @@
+/* Mandato Prime foundations. Higher root specificity bridges legacy styles
+   while keeping Campaign and public pages outside this migration. */
+html:root[data-system-mode="mandate"],
+html:root[data-system-mode="mandate"] .mandate-shell {
+  --mp-background: #edf3f8;
+  --mp-surface: #ffffff;
+  --mp-surface-soft: #eef3fb;
+  --mp-ink: #0b1529;
+  --mp-muted: #3e4e6c;
+  --mp-primary: #0a2a72;
+  --mp-on-primary: #ffffff;
+  --mp-primary-container: #e4edff;
+  --mp-line: #dce4f3;
+  --mp-input: #5a6b89;
+  --mp-paid: #047857;
+  --mp-paid-container: #d1fae5;
+  --mp-formalized: #78350f;
+  --mp-formalized-container: #fef3c7;
+  --mp-danger: #dc2626;
+  --mp-danger-container: #fee2e2;
+  --mp-radius-control: 10px;
+  --mp-radius-panel: 14px;
+  --mp-radius-card: 18px;
+  --mp-space-1: 4px;
+  --mp-space-2: 8px;
+  --mp-space-4: 16px;
+  --mp-space-6: 24px;
+  --mp-space-8: 32px;
+  --mp-duration-state: 120ms;
+  --mp-duration-menu: 200ms;
+  --mp-duration-surface: 280ms;
+  --mp-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Keep locally hosted fonts until the new families are packaged. */
+  --mp-font-body: Manrope, Arial, sans-serif;
+  --mp-font-heading: Manrope, Arial, sans-serif;
+  --mp-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --mp-shadow: 0 1px 2px rgb(15 23 42 / 0.08),
+    0 6px 12px rgb(15 23 42 / 0.05), 0 18px 36px rgb(15 23 42 / 0.03);
+  --mp-edge: inset 0 1px rgb(255 255 255 / 0.6);
+  --background: var(--mp-background);
+  --foreground: var(--mp-ink);
+  --card: var(--mp-surface);
+  --card-foreground: var(--mp-ink);
+  --popover: var(--mp-surface);
+  --popover-foreground: var(--mp-ink);
+  --primary: var(--mp-primary);
+  --primary-foreground: var(--mp-on-primary);
+  --secondary: var(--mp-surface-soft);
+  --secondary-foreground: var(--mp-ink);
+  --muted: var(--mp-surface-soft);
+  --muted-foreground: var(--mp-muted);
+  --accent: var(--mp-primary-container);
+  --accent-foreground: var(--mp-primary);
+  --border: var(--mp-line);
+  --input: var(--mp-input);
+  --ring: var(--mp-primary);
+  --destructive: var(--mp-danger);
+  --sidebar: var(--mp-surface);
+  --sidebar-foreground: var(--mp-ink);
+  --sidebar-primary: var(--mp-primary);
+  --sidebar-primary-foreground: var(--mp-on-primary);
+  --sidebar-accent: var(--mp-surface-soft);
+  --sidebar-accent-foreground: var(--mp-ink);
+  --sidebar-border: var(--mp-line);
+  --sidebar-ring: var(--mp-primary);
+}
+
+html:root.dark[data-system-mode="mandate"],
+html:root.dark[data-system-mode="mandate"] .mandate-shell {
+  --mp-background: #070b16;
+  --mp-surface: #0d172b;
+  --mp-surface-soft: #15233d;
+  --mp-ink: #f3f6ff;
+  --mp-muted: #aebbd3;
+  --mp-primary: #a6c5ff;
+  --mp-on-primary: #09162e;
+  --mp-primary-container: #1e355b;
+  --mp-line: #253451;
+  --mp-input: #5b7399;
+  --mp-paid: #38d6a2;
+  --mp-paid-container: #0d3b2e;
+  --mp-formalized: #ffd817;
+  --mp-formalized-container: #524100;
+  --mp-danger: #ff7189;
+  --mp-danger-container: #7f1d1d;
+  --mp-shadow: 0 1px 2px rgb(5 5 6 / 0.3),
+    0 6px 12px rgb(5 5 6 / 0.2), 0 18px 36px rgb(5 5 6 / 0.12);
+  --mp-edge: inset 0 1px rgb(255 255 255 / 0.08);
+}
+
+html:root[data-system-mode="mandate"] body,
+html:root[data-system-mode="mandate"] .mandate-shell {
+  font-family: var(--mp-font-body);
+}
+
+/* data-slot selectors also reach Base UI portals mounted under body. */
+html:root[data-system-mode="mandate"] [data-slot="card"] {
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="button"], [data-slot="input"], [data-slot="textarea"],
+  [data-slot="select-trigger"], [data-slot="native-select"]
+) {
+  border-radius: var(--mp-radius-control);
+  transition-duration: var(--mp-duration-state);
+  transition-timing-function: var(--mp-ease);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+) {
+  background-color: var(--mp-surface);
+  color: var(--mp-ink);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+):is(:disabled, [data-disabled]) {
+  background-color: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="dialog-content"], [data-slot="sheet-content"],
+  [data-slot="select-content"], [data-slot="dropdown-menu-content"]
+) {
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+/* Pilot: reuse the current dashboard and consultation DOM and contracts. */
+html:root[data-system-mode="mandate"] :is(.amendments-prototype, .amendments-neural) {
+  --background: var(--mp-background);
+  --surface: var(--mp-surface);
+  --surface-strong: var(--mp-surface);
+  --surface-soft: var(--mp-surface-soft);
+  --text: var(--mp-ink);
+  --muted: var(--mp-muted);
+  --line: var(--mp-line);
+  --primary: var(--mp-primary);
+  --primary-strong: var(--mp-primary);
+  --success: var(--mp-paid);
+  --warning: var(--mp-formalized);
+  --danger: var(--mp-danger);
+  --radius: var(--mp-radius-card);
+  --neural-ink: var(--mp-ink);
+  --neural-accent: var(--mp-primary);
+  --neural-line: var(--mp-line);
+  --neural-surface: var(--mp-surface);
+  --neural-raised: var(--mp-surface-soft);
+  --neural-muted: var(--mp-muted);
+  --amendment-warning: var(--mp-formalized);
+  --amendment-success: var(--mp-paid);
+  font-family: var(--mp-font-body);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype {
+  background: var(--mp-background);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype::before {
+  display: none;
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(.card, .topbar),
+html:root[data-system-mode="mandate"] .amendments-search-panel {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(.filter, .ghost-button) {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-input);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(.filter, .ghost-button):focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype .kpi-value {
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype .chip.warning {
+  color: var(--mp-formalized);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
+  background: var(--mp-formalized-container);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype .chip.success {
+  color: var(--mp-paid);
+  border-color: color-mix(in srgb, var(--mp-paid) 30%, var(--mp-line));
+  background: var(--mp-paid-container);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-system-mode="mandate"],
+  html:root[data-system-mode="mandate"] .mandate-shell {
+    --mp-duration-state: 0ms;
+    --mp-duration-menu: 0ms;
+    --mp-duration-surface: 0ms;
+  }
+  html:root[data-system-mode="mandate"] *,
+  html:root[data-system-mode="mandate"] *::before,
+  html:root[data-system-mode="mandate"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

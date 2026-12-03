@@ -654,14 +654,14 @@ export function AmendmentsDashboard({
         </article>
       </section>
       <section className="kpis" aria-label="Indicadores dos exercícios selecionados">
-        {(["budget", "proposals", "committed", "paid"] as const).map((key, index) => {
+        {(["budget", "proposals", "committed", "paid"] as const).map((key) => {
           const item = metric(key);
           return (
           <div className="flow-step" key={item.key}>
           <article
             key={item.key}
             className="card kpi flow-kpi"
-            style={tone(["primary", "primary", "success", "warning"][index])}
+            style={tone(key === "paid" ? "success" : "primary")}
           >
             <div className="kpi-label">
               <span>{key === "proposals" ? "Propostas vigentes" : item.label}</span>

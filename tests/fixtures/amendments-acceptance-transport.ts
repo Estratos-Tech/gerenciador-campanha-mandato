@@ -1,9 +1,10 @@
 export const functions={};
+export const useFunctionsEmulator=false;
 export const auth={currentUser:null};
 export const httpsCallable=()=>async (request:any)=>{
  const seed=(window as any).__acceptance;
  seed.calls.push(request.action);
- if(request.action==='context')return {data:{name:'Revisão local',years:seed.years||[2026]}};
+ if(request.action==='context')return {data:{name:'Revisão local',identityKey:'fixture-parliamentarian',years:seed.years||[2026]}};
  if(request.action==='state')return {data:{settings:{sourceMode:'public',version:'review'},sources:[],programsUf:'RO',programMonitor:seed.programMonitor||null,notifications:seed.alerts||[],programNotifications:seed.programAlerts||[],unreadCounts:{amendments:(seed.alerts||[]).filter((item:any)=>!item.read).length,programs:(seed.programAlerts||[]).filter((item:any)=>!item.read).length,total:[...(seed.alerts||[]),...(seed.programAlerts||[])].filter((item:any)=>!item.read).length}}};
  if(request.action==='readAll'){for(const item of [...(seed.alerts||[]),...(seed.programAlerts||[])])item.read=true;return {data:{settings:{sourceMode:'public',version:'review'},sources:[],programsUf:'RO',programMonitor:seed.programMonitor||null,notifications:seed.alerts||[],programNotifications:seed.programAlerts||[],unreadCounts:{amendments:0,programs:0,total:0}}};}
  if(request.action==='notificationPage')return {data:{items:request.kind==='programs'?seed.programAlerts||[]:seed.alerts||[],hasMore:false,nextCursor:null}};

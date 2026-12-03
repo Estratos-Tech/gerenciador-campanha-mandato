@@ -7,6 +7,7 @@ import {AmendmentsBeneficiaryModal} from "../../app/amendments-beneficiary-modal
 import "../../app/globals.css";
 
 const seed=(window as typeof window&{__acceptance:{page?:string}}).__acceptance;
+document.documentElement.dataset.systemMode = 'mandate';
 function AuditFixture(){
   return <main style={{maxWidth:1540,margin:"0 auto",padding:16}}>
     {seed.page==="beneficiaries"

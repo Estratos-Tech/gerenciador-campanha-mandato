@@ -8,6 +8,16 @@ Oferecer visão de resultado eleitoral, território, agenda, propostas, atividad
 
 O backend resolve candidato ou parlamentar a partir do tenant autenticado. Nome, UF, cargo ou identificador enviados pelo navegador são filtros auxiliares e não podem substituir essa identidade.
 
+## Interface — migração Soft Premium
+
+Os fundamentos visuais de Mandato ficam em `app/mandate-soft-premium.css`, importado por `app/globals.css`. A aplicação depende de `html[data-system-mode="mandate"]`, inclusive para componentes Base UI renderizados em portais. Campanha e páginas públicas não ativam essa camada.
+
+Esta primeira etapa centraliza a paleta clara/escura, superfícies, bordas, raios de 10/14/18 px, espaçamento, sombras e tempos de movimento. Os componentes existentes de botão, campos, cards e superfícies flutuantes consomem essa camada; a consulta e o dashboard de Emendas recebem aliases para seus tokens legados. Os controles mantêm seus tamanhos e contratos atuais. Fontes locais Manrope e monospace do sistema permanecem durante a transição; Plus Jakarta Sans, Inter e Source Code Pro ainda precisam ser empacotadas e validadas antes da adoção.
+
+A interface permanece em português. Azul identifica ações e empenhos; o indicador de total pago usa verde, sempre acompanhado da etapa textual e da evidência existente. Liquidado e pago continuam distintos. O texto de formalização no tema claro usa marrom sobre amarelo suave para legibilidade. A biblioteca visual não cria novas ações de pagamento, previsões ou recursos de IA.
+
+A migração segue por catálogo dos componentes, consolidação dos filtros/cards/estados da consulta de Emendas e expansão às demais áreas. Estilos específicos ainda não migrados permanecem nos arquivos das respectivas telas. A verificação visual deve cobrir ambos os temas, portais, teclado, movimento reduzido e mobile; `tests/mandate-soft-premium.browser.mjs` verifica os componentes básicos e a restauração do tema Campanha após troca de modo.
+
 ## Áreas
 
 ### Resultado e território
