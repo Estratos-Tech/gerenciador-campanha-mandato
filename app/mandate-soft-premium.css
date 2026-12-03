@@ -188,6 +188,38 @@ html:root[data-system-mode="mandate"] .mandate-native-checkbox:focus-visible {
   outline-offset: 3px;
 }
 
+html:root[data-system-mode="mandate"] :is(
+  .mandate-reimbursement-row, .mandate-public-expense, .mandate-reimbursement-empty
+) {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status {
+  background: var(--mp-surface);
+  color: var(--mp-muted);
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status[data-status="review"] {
+  background: var(--mp-formalized-container);
+  color: var(--mp-formalized);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status[data-status="approved"] {
+  background: var(--mp-primary-container);
+  color: var(--mp-primary);
+  border-color: color-mix(in srgb, var(--mp-primary) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status[data-status="rejected"] {
+  background: var(--mp-danger-container);
+  color: var(--mp-danger);
+  border-color: color-mix(in srgb, var(--mp-danger) 30%, var(--mp-line));
+}
+
 html:root[data-system-mode="mandate"] .mandate-action {
   background: var(--mp-surface);
   color: var(--mp-ink);

@@ -34,6 +34,8 @@ Na consulta geral, os totais de brancos e nulos, a tabela de candidatos e o aces
 
 Em Notas e reembolsos, painéis, filtro de situação e caixa de quitação informada usam os tokens do Mandato. Os avisos de integração indisponível e de consulta limitada recebem o tom de advertência; aprovação interna, envio ao Cotas Net e quitação informada continuam estados distintos.
 
+As notas internas exibem a situação em um selo textual; a aprovação interna usa azul, sem sugerir pagamento ou protocolo externo. Registros públicos da Câmara e estados vazios usam superfícies neutras, mantendo a fonte e a ressalva de que débito na cota não confirma crédito bancário.
+
 ## Áreas
 
 ### Resultado e território
