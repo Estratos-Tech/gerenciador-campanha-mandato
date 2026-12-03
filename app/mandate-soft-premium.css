@@ -199,6 +199,83 @@ html:root[data-system-mode="mandate"] [data-slot="checkbox"] {
   border-radius: 6px;
 }
 
+/* Form controls share the catalogue's surface, atomic edge and clear states.
+   Native inputs are scoped to forms so legacy data displays keep their layout. */
+html:root[data-system-mode="mandate"] :where(
+  [data-slot="input"]:not([type="file"]), [data-slot="textarea"],
+  [data-slot="select-trigger"], [data-slot="native-select"],
+  .mandate-control, form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  form select, form textarea
+) {
+  border-color: var(--mp-line);
+  background-color: var(--mp-surface);
+  color: var(--mp-ink);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  transition: border-color var(--mp-duration-state) var(--mp-ease),
+    box-shadow var(--mp-duration-state) var(--mp-ease),
+    background-color var(--mp-duration-state) var(--mp-ease);
+}
+
+html:root.dark[data-system-mode="mandate"] :where(
+  [data-slot="input"]:not([type="file"]), [data-slot="textarea"],
+  [data-slot="select-trigger"], [data-slot="native-select"],
+  .mandate-control, form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  form select, form textarea
+) { background-color: var(--mp-surface-soft); }
+
+html:root[data-system-mode="mandate"] :is(input, textarea)::placeholder { color: var(--mp-input); opacity: 1; }
+html:root[data-system-mode="mandate"] :is(input, select, textarea):disabled {
+  background-color: var(--mp-surface-soft);
+  color: var(--mp-muted);
+  box-shadow: none;
+}
+html:root[data-system-mode="mandate"] :is(form input, form select, form textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible {
+  border-color: var(--mp-primary);
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 2px;
+}
+html:root[data-system-mode="mandate"] :is(form input, form select, form textarea)[aria-invalid="true"] {
+  border-color: var(--mp-danger);
+  box-shadow: 0 0 0 2px var(--mp-danger-container);
+}
+html:root[data-system-mode="mandate"] :is(input[type="date"], input[type="number"], [data-slot="money-field"] input) {
+  font-variant-numeric: tabular-nums;
+}
+html:root[data-system-mode="mandate"] [data-slot="money-field"] :is(.mandate-money-prefix, .mandate-money-suffix) {
+  display: block;
+  color: var(--mp-muted);
+  font-family: var(--mp-font-mono);
+}
+html:root[data-system-mode="mandate"] [data-slot="money-field"] .mandate-money-input {
+  padding-inline: 2.5rem 2.75rem;
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"] {
+  position: relative;
+  border: 2px dashed var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  background: var(--mp-surface);
+  box-shadow: var(--mp-shadow);
+  transition: border-color var(--mp-duration-state) var(--mp-ease);
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"] input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"]:is(:hover, :focus-within) {
+  border-color: var(--mp-primary);
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"]:focus-within {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 2px;
+}
+
 html:root[data-system-mode="mandate"] [data-slot="skeleton"] {
   background-color: var(--mp-surface-soft);
   border-radius: var(--mp-radius-control);

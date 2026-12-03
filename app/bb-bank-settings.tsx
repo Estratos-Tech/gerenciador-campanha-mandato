@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UploadCloud } from 'lucide-react';
 import { strategyErrorMessage } from '@/lib/strategy-error-message.mjs';
 
 type Summary = { certificateFileName?: string; version: string | null; configurationState: 'not_configured' | 'configured'; ready: boolean; stored: Record<string, boolean>; account: Record<string, string> };
@@ -61,7 +62,7 @@ function EnvironmentSettings({ tenantId, environment }: { tenantId: string; envi
     {summary && <><fieldset disabled={busy} className="grid gap-4 md:grid-cols-2">
       {fields.map(([name, label]) => <label key={name} className="text-sm font-medium">{label}<Input type="password" autoComplete="new-password" value={values[name] || ''} onChange={e => setValues(v => ({ ...v, [name]: e.target.value }))} placeholder={summary?.stored[name] && !(name === 'passphrase' && values.pfxBase64) ? 'Já cadastrado · preencha para substituir' : 'Ainda não cadastrado'} className="mt-1" /></label>)}
       <div className="md:col-span-2 text-sm" role="status">{summary?.stored.pfxBase64 ? <><p>Certificado anexado e salvo no servidor: {summary.certificateFileName || 'Certificado A1'}. Não é necessário anexar novamente.</p><Button type="button" variant="outline" onClick={removeCertificate}>Excluir certificado e senha</Button></> : <p>Nenhum certificado anexado. Envie o A1 deste cliente e informe a senha correspondente.</p>}</div>
-      <label className="text-sm font-medium">Certificado A1 (.pfx ou .p12) {summary?.stored.pfxBase64 && '· cadastrado'}<Input key={fileKey} className="mt-1" type="file" accept=".pfx,.p12" onChange={async e => {
+      <label data-slot="file-upload" className="flex cursor-pointer flex-col items-center gap-2 p-5 text-center text-sm font-medium"><UploadCloud aria-hidden="true" className="size-6 text-primary"/><span>Certificado A1 (.pfx ou .p12) {summary?.stored.pfxBase64 && '· cadastrado'}</span><span className="text-xs text-muted-foreground">Clique para selecionar um arquivo de até 500 KB</span>{values.certificateFileName && <span className="text-xs">Selecionado: {values.certificateFileName}</span>}<Input key={fileKey} className="sr-only" type="file" accept=".pfx,.p12" onChange={async e => {
         const file = e.target.files?.[0];
         if (!file) { setValues(v => { const next = { ...v }; delete next.pfxBase64; delete next.certificateFileName; delete next.passphrase; return next; }); return; }
         if (file.size > 500000) { setMessageIsError(true); setMessage('O certificado deve ter até 500 KB.'); e.target.value = ''; return; }

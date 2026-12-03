@@ -48,6 +48,7 @@ try {
     });
     await settle();
     const campaign = await styles();
+    assert.equal(await page.locator('.mandate-money-prefix').evaluate(node => getComputedStyle(node).display), 'none');
     await page.evaluate(() => {
       document.documentElement.dataset.systemMode = 'mandate';
       document.querySelector('main').classList.add('mandate-shell');
@@ -58,6 +59,8 @@ try {
     assert.equal(mandate.surface, theme === 'dark' ? 'rgb(13, 23, 43)' : 'rgb(255, 255, 255)');
     assert.equal(mandate.color, theme === 'dark' ? 'rgb(243, 246, 255)' : 'rgb(11, 21, 41)');
     assert.equal(mandate.input, mandate.surface);
+    assert.equal(await page.locator('.mandate-money-prefix').evaluate(node => getComputedStyle(node).display), 'block');
+    assert.equal(await page.locator('[data-slot="money-field"] input').evaluate(node => getComputedStyle(node).paddingLeft), '40px');
     await page.evaluate(() => Promise.all([
       document.fonts.load('500 14px Inter'),
       document.fonts.load('700 18px "Plus Jakarta Sans"'),

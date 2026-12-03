@@ -4,7 +4,9 @@ import {httpsCallable} from 'firebase/functions';
 import {functions} from '@/lib/firebase';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
+import {MoneyInput} from '@/components/ui/money-input';
 import {Textarea} from '@/components/ui/textarea';
+import {UploadCloud} from 'lucide-react';
 type Invoice={id:string;version:string;supplier:string;supplierDocument:string;number:string;issuedAt:string;amountCents:number;category:string;description:string;paid:boolean;status:string;reviewReason:string;updatedAt:string;attachment:{name:string;type:string;size:number}|null};
 const statuses:Record<string,string>={draft:'Rascunho',review:'Aguardando revisão',approved:'Aprovada internamente',rejected:'Recusada internamente',archived:'Arquivada'};
 const actions:Record<string,string>={submit:'Solicitar revisão',approve:'Aprovar internamente',reject:'Recusar',reopen:'Reabrir rascunho',archive:'Arquivar'};
@@ -71,11 +73,11 @@ export function ReimbursementsView({tenantId,clientName}:{tenantId:string;client
     <label>CPF/CNPJ do fornecedor<Input required disabled={!!editing} value={form.supplierDocument} onChange={e=>setForm({...form,supplierDocument:e.target.value})}/></label>
     <label>Número da nota<Input required disabled={!!editing} value={form.number} onChange={e=>setForm({...form,number:e.target.value})}/></label>
     <label>Data de emissão<Input required type="date" disabled={!!editing} value={form.issuedAt} onChange={e=>setForm({...form,issuedAt:e.target.value})}/></label>
-    <label>Valor do documento (R$)<Input required inputMode="decimal" placeholder="850,00" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></label>
+    <label>Valor do documento (R$)<MoneyInput required placeholder="850,00" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></label>
     <label>Categoria interna<Input required maxLength={120} placeholder="Ex.: hospedagem" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}/></label>
    </div>
    <label className="block">Descrição da despesa<Textarea required maxLength={2000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>
-   <label className="block">Documento fiscal — PDF, PNG ou JPEG, até 2 MB<Input key={fileKey} type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e=>setFile(e.target.files?.[0]||null)}/>{editing?.attachment&&<span className="text-xs">Anexo atual: {editing.attachment.name}. Deixe sem selecionar para manter.</span>}</label>
+   <label data-slot="file-upload" className="flex cursor-pointer flex-col items-center gap-2 p-5 text-center"><UploadCloud aria-hidden="true" className="size-6 text-primary"/><span className="font-semibold">Documento fiscal</span><span className="text-sm text-muted-foreground">PDF, PNG ou JPEG, até 2 MB · clique para selecionar</span><Input key={fileKey} className="sr-only" type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e=>setFile(e.target.files?.[0]||null)}/>{file&&<span className="text-sm font-medium">Selecionado: {file.name}</span>}{editing?.attachment&&<span className="text-xs">Anexo atual: {editing.attachment.name}. Deixe sem selecionar para manter.</span>}</label>
    <label className="flex gap-2"><input className="mandate-native-checkbox" type="checkbox" checked={form.paid} onChange={e=>setForm({...form,paid:e.target.checked})}/> Confirmo que a despesa está quitada.</label>
    <p className="text-xs text-muted-foreground">O anexo fica restrito aos administradores autorizados deste cliente. A categoria e a revisão são internas e não representam aprovação da Câmara.</p>
    <div className="flex gap-2"><Button disabled={busy} type="submit">Salvar rascunho</Button><Button disabled={busy} type="button" variant="outline" onClick={()=>setFormOpen(false)}>Cancelar</Button></div>

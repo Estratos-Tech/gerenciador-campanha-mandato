@@ -56,6 +56,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -2455,7 +2456,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Valor unitário (R$)">
-              <Input
+              <MoneyInput
                 aria-label="Valor unitário em reais"
                 type="number"
                 min="0"
@@ -2467,8 +2468,10 @@ export function FinanceView({
               />
             </Field>
             <Field label="Valor na 1ª fase (R$)">
-              <Input
+              <MoneyInput
                 aria-label="Valor na primeira fase em reais"
+                aria-invalid={draftPhaseMismatch}
+                aria-describedby={draftPhaseMismatch ? "forecast-phase-mismatch" : undefined}
                 type="number"
                 min="0"
                 step="0.01"
@@ -2479,8 +2482,10 @@ export function FinanceView({
               />
             </Field>
             <Field label="Valor na 2ª fase (R$)">
-              <Input
+              <MoneyInput
                 aria-label="Valor na segunda fase em reais"
+                aria-invalid={draftPhaseMismatch}
+                aria-describedby={draftPhaseMismatch ? "forecast-phase-mismatch" : undefined}
                 type="number"
                 min="0"
                 step="0.01"
@@ -2545,10 +2550,10 @@ export function FinanceView({
             </div>
             <div className="mandate-forecast-check rounded-xl border p-3 text-sm sm:col-span-2" data-mismatch={draftPhaseMismatch}>
               <p>Quantidade × valor unitário: <strong>{draftExpectedTotal > 0 ? money(draftExpectedTotal) : "Não informado"}</strong> · Soma das fases: <strong>{money(draftPhaseTotal)}</strong></p>
-              {draftPhaseMismatch && <p role="alert" className="mt-1 font-semibold">A soma das fases precisa ser igual ao valor calculado.</p>}
+              {draftPhaseMismatch && <p id="forecast-phase-mismatch" role="alert" className="mt-1 font-semibold">A soma das fases precisa ser igual ao valor calculado.</p>}
             </div>
             <Field label="Parte de locação de veículo">
-              <Input
+              <MoneyInput
                 type="number"
                 min="0"
                 step="0.01"
