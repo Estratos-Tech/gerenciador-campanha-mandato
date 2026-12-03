@@ -45,6 +45,7 @@ Na aba Previsão de custos, `Cadastrar previsão` abre o cadastro existente com 
 - Usar claims/idempotência para impedir concorrência e duplicidade.
 - Preservar resultado por item em lote parcialmente aceito.
 - Limite operacional atual da interface: 250 itens por lote.
+- No sandbox, a seleção por quantidade inicia no limite de 7 testes; em produção, inicia em 250. Mudar de ambiente redefine esse valor inicial, e a validação continua impedindo quantidades fora do limite correspondente.
 - Nome retornado em consulta Pix não é prova suficiente de titularidade.
 - O sistema prepara e acompanha lotes; a liberação de produção permanece no fluxo autorizado do BB PJ.
 

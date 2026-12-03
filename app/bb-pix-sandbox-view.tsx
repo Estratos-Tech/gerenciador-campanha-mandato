@@ -189,7 +189,7 @@ export function BbPixSandboxView({
   const [search, setSearch] = useState('');
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(0);
-  const [selectionCount, setSelectionCount] = useState('250');
+  const [selectionCount, setSelectionCount] = useState('7');
   const visiblePayables = payables.filter(
     (item) =>
       (category === 'all' || item.category === category) &&
@@ -200,6 +200,11 @@ export function BbPixSandboxView({
 
   const [status, setStatus] = useState<Status | null>(null);
   const real=status?.environment==='production';
+  useEffect(() => {
+    if (status?.environment) {
+      setSelectionCount(status.environment === 'production' ? '250' : '7');
+    }
+  }, [status?.environment]);
   const pageCount=Math.max(1,Math.ceil(visiblePayables.length/pageSize));
   const currentPage=Math.min(page,pageCount-1);
   const pagePayables=visiblePayables.slice(currentPage*pageSize,(currentPage+1)*pageSize);
@@ -630,7 +635,7 @@ export function BbPixSandboxView({
         </div>
       </article>
       {!real&&<details className="mandate-surface rounded-2xl border bg-card p-5">
-        <summary className="cursor-pointer font-bold">
+        <summary className="mandate-payment-summary cursor-pointer font-bold">
           Teste avulso com dados fictícios
         </summary>
         <div className="mt-4">
@@ -663,7 +668,7 @@ export function BbPixSandboxView({
             {rows.map((row, index) => (
               <div
                 key={index}
-                className="grid items-end gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_160px_auto]"
+                className="mandate-payment-test-row grid items-end gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_160px_auto]"
               >
                 <label className="grid min-w-0 gap-1 text-sm font-bold">
                   Beneficiário fictício {index + 1}

@@ -406,6 +406,12 @@ html:root[data-system-mode="mandate"] .mandate-payment-review-item {
   overflow-wrap: anywhere;
 }
 
+html:root[data-system-mode="mandate"] .mandate-payment-test-row {
+  background: transparent;
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
 html:root[data-system-mode="mandate"] :is(
   .mandate-payment-report-empty, .mandate-payment-report-item,
   .mandate-payment-report-group

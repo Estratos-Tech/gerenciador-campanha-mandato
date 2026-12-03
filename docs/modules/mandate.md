@@ -46,6 +46,8 @@ Em Pagamentos, aviso de ambiente, filtros nativos, tabela de despesas elegíveis
 
 Na revisão do lote, cada lançamento aparece como item separado, com favorecido e valor legíveis antes da confirmação; a apresentação não altera o envio nem a liberação bancária.
 
+O teste avulso mantém o card neutro e a área interna transparente; as linhas de beneficiário seguem a borda do tema e o resumo expansível oferece foco visível.
+
 No histórico, lotes e lançamentos recebem superfícies neutras, estados vazios são anunciados e o resumo que abre os detalhes tem foco de teclado visível. Ocorrências e falhas mantêm seus textos e avisos; nenhum estado intermediário recebe aparência de pagamento concluído.
 
 Os diálogos de ocorrências e conferência usam grupos neutros, tabela com rolagem horizontal em telas estreitas e foco visível nos resumos expansíveis. As ressalvas e os resultados individuais retornados pelo BB permanecem explícitos.
