@@ -44,7 +44,7 @@ try {
     });
     const settle = () => page.evaluate(async () => {
       void document.body.offsetHeight;
-      await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})));
+      await Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
     });
     await settle();
     const campaign = await styles();
@@ -58,6 +58,10 @@ try {
     assert.equal(mandate.surface, theme === 'dark' ? 'rgb(13, 23, 43)' : 'rgb(255, 255, 255)');
     assert.equal(mandate.color, theme === 'dark' ? 'rgb(243, 246, 255)' : 'rgb(11, 21, 41)');
     assert.equal(mandate.input, mandate.surface);
+    assert.equal(await page.getByRole('button', { name: 'Limpar filtros' }).getAttribute('data-variant'), 'outline');
+    assert.equal(await page.getByRole('button', { name: 'Limpar filtros' }).evaluate(node => getComputedStyle(node).backgroundColor), mandate.surface);
+    assert.equal(await page.locator('[aria-invalid="true"]').evaluate(node => getComputedStyle(node).borderTopColor), theme === 'dark' ? 'rgb(255, 113, 137)' : 'rgb(220, 38, 38)');
+    assert.equal(await page.getByLabel('Carregando dados').evaluate(node => getComputedStyle(node).borderRadius), '10px');
     await page.getByPlaceholder('Número ou município').focus();
     assert.equal(await page.getByPlaceholder('Número ou município').evaluate(node => node.matches(':focus-visible')), true);
     assert.equal(await page.getByRole('button', { name: 'Atualizando…' }).isDisabled(), true);

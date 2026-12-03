@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../components/ui/dialog';
+import { Skeleton } from '../../components/ui/skeleton';
 import '../../app/globals.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -17,6 +18,8 @@ createRoot(document.getElementById('root')!).render(
         <label>Documento inválido<Input aria-invalid="true" aria-describedby="document-error" /></label>
         <p id="document-error">Confira o documento informado.</p>
         <Button disabled>Atualizando…</Button>
+        <Button variant="outline">Limpar filtros</Button>
+        <Skeleton aria-label="Carregando dados" className="h-5 w-full" />
         <Dialog>
           <DialogTrigger render={<Button />}>Ver detalhes</DialogTrigger>
           <DialogContent>

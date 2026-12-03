@@ -108,6 +108,56 @@ html:root[data-system-mode="mandate"] :is(
   transition-timing-function: var(--mp-ease);
 }
 
+html:root[data-system-mode="mandate"] [data-slot="button"][data-variant="default"] {
+  background: linear-gradient(125deg, #071e52, #0a2a72);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12), 0 5px 12px rgb(15 23 42 / 0.1);
+}
+
+html:root.dark[data-system-mode="mandate"] [data-slot="button"][data-variant="default"] {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="button"][data-variant="outline"] {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="button"]:is(:disabled, [data-disabled]) {
+  box-shadow: none;
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+):is(:focus-visible, [data-popup-open]) {
+  border-color: var(--mp-primary);
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 2px;
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+)[aria-invalid="true"] {
+  border-color: var(--mp-danger);
+  box-shadow: 0 0 0 2px var(--mp-danger-container);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="checkbox"] {
+  border-radius: 6px;
+}
+
+html:root[data-system-mode="mandate"] [data-slot="skeleton"] {
+  background-color: var(--mp-surface-soft);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="badge"] {
+  border-radius: 9999px;
+  font-variant-numeric: tabular-nums;
+}
+
 html:root[data-system-mode="mandate"] :is(
   [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
 ) {
