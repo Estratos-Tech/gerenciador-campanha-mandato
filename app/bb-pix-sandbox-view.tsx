@@ -557,15 +557,15 @@ export function BbPixSandboxView({
         </div>
         <p className="mt-2 text-xs text-muted-foreground">A seleção usa os primeiros pagamentos de todo o filtro, na ordem cadastrada, mesmo que só 10 estejam visíveis. Selecionar não envia ao banco. Limite: {real?250:7}.</p>
         <label className="mt-4 flex items-center gap-2 text-sm">Exibir por página<select aria-label="Pagamentos por página" className="mandate-control h-10 rounded-md border bg-background px-3" value={pageSize} onChange={event=>{setPageSize(Number(event.target.value));setPage(0);}}>{[10,25,50,100,250].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
-        <div className="mandate-payments-table mt-4 overflow-x-auto rounded-xl border">
-          <table className="w-full text-left text-sm">
+        <div className="mandate-payments-table mt-4 overflow-x-auto rounded-xl border" role="region" aria-label="Despesas disponíveis para pagamento" tabIndex={0}>
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="border-b">
-                <th className="p-2">Selecionar</th>
-                <th className="p-2">Despesa / favorecido</th>
-                <th className="p-2">Categoria</th>
-                <th className="p-2">Vencimento</th>
-                <th className="p-2">Saldo</th>
+                <th scope="col" className="p-2">Selecionar</th>
+                <th scope="col" className="p-2">Despesa / favorecido</th>
+                <th scope="col" className="p-2">Categoria</th>
+                <th scope="col" className="p-2">Vencimento</th>
+                <th scope="col" className="p-2">Saldo</th>
               </tr>
             </thead>
             <tbody>
@@ -602,15 +602,17 @@ export function BbPixSandboxView({
                   </td>
                 </tr>
               ))}
+              {!pagePayables.length && (
+                <tr>
+                  <td colSpan={5} className="p-6 text-center text-muted-foreground">
+                    <span role="status">Nenhuma despesa disponível neste filtro.</span>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         {visiblePayables.length>0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><p>Exibindo {currentPage*pageSize+1}–{Math.min((currentPage+1)*pageSize,visiblePayables.length)} de {visiblePayables.length} · Página {currentPage+1} de {pageCount}</p><div className="flex gap-2"><Button variant="outline" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Anterior</Button><Button variant="outline" disabled={currentPage+1>=pageCount} onClick={()=>setPage(currentPage+1)}>Próxima</Button></div></div>}
-        {!visiblePayables.length && (
-          <p className="py-6 text-sm text-muted-foreground">
-            Nenhuma despesa disponível neste filtro.
-          </p>
-        )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="font-bold">
             {selected.length} selecionada(s) ·{' '}

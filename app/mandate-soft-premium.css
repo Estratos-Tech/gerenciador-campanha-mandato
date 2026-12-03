@@ -368,6 +368,11 @@ html:root[data-system-mode="mandate"] .mandate-payments-table {
   border-radius: var(--mp-radius-panel);
 }
 
+html:root[data-system-mode="mandate"] .mandate-payments-table:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+}
+
 html:root[data-system-mode="mandate"] .mandate-payments-table thead {
   background: var(--mp-surface-soft);
 }
