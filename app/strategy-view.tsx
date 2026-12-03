@@ -107,6 +107,7 @@ export function StrategyView() {
   const [overviewMessage, setOverviewMessage] = useState('');
   const [intelligence, setIntelligence] = useState<CampaignIntelligence | null>(null);
   const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [detailMode, setDetailMode] = useState(() => Boolean(routeStrategyId()));
   const [busy, setBusy] = useState<'load' | 'profile' | 'save' | 'chat' | 'research' | 'overview' | 'messages' | 'posts' | 'clear-overview' | 'clear-chat' | ''>('load');
   const [notice, setNotice] = useState('');
@@ -145,6 +146,7 @@ export function StrategyView() {
   async function load() {
     setBusy('load');
     setNotice('');
+    setLoadFailed(false);
     try {
       const response: any = await call({ action: 'bootstrap' });
       setProfile(response.data.profile);
@@ -170,6 +172,7 @@ export function StrategyView() {
         }
       }
     } catch (error: any) {
+      setLoadFailed(true);
       setNotice(strategyErrorMessage(error, 'Não foi possível carregar as estratégias. Atualize a página e tente novamente.'));
     } finally {
       setBusy('');
@@ -423,7 +426,7 @@ export function StrategyView() {
         </p>
       </div>
 
-      {notice && <p role="status" className="mandate-strategy-notice rounded-2xl border bg-muted/40 p-4 text-sm">{notice}</p>}
+      {notice && <div className="mandate-strategy-notice flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-muted/40 p-4 text-sm"><p role={loadFailed ? 'alert' : 'status'}>{notice}</p>{loadFailed && <Button variant="outline" disabled={Boolean(busy)} onClick={() => void load()}>Tentar carregar novamente</Button>}</div>}
 
       {detailMode && <div className="flex flex-wrap items-center justify-between gap-3"><Button variant="outline" onClick={backToOverview}><ArrowLeft /> Voltar para todas as estratégias</Button>{profile && <Badge variant="outline">Perfil compartilhado: {profile.name}{profile.candidateNumber ? ` · ${profile.candidateNumber}` : ''}</Badge>}</div>}
 
@@ -440,12 +443,13 @@ export function StrategyView() {
         </div>
         <Textarea
           className="mt-4 min-h-32"
+          disabled={!overviewLoaded || Boolean(busy)}
           value={candidateContext}
           onChange={(event) => setCandidateContext(event.target.value)}
           placeholder="Biografia, valores, bandeiras, público prioritário, tom de voz, diferenciais, limitações e objetivos do candidato..."
         />
         <div className="mt-3 flex justify-end">
-          <Button onClick={saveCandidateContext} disabled={Boolean(busy)}>
+          <Button onClick={saveCandidateContext} disabled={!overviewLoaded || Boolean(busy)}>
             {busy === 'profile' ? <LoaderCircle className="animate-spin" /> : <Save />} Salvar perfil do candidato
           </Button>
         </div>
@@ -461,7 +465,7 @@ export function StrategyView() {
             <Button variant="outline" onClick={clearOverviewConversation} disabled={Boolean(busy) || !overviewMessages.length}>
               {busy === 'clear-overview' ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Limpar só esta conversa
             </Button>
-            <Button variant="outline" onClick={() => void sendOverviewMessage('Analise todas as estratégias atuais, compare seus resultados, identifique o que está funcionando, o que deve ser corrigido e proponha as três prioridades gerais da campanha.')} disabled={Boolean(busy)}>
+            <Button variant="outline" onClick={() => void sendOverviewMessage('Analise todas as estratégias atuais, compare seus resultados, identifique o que está funcionando, o que deve ser corrigido e proponha as três prioridades gerais da campanha.')} disabled={!overviewLoaded || Boolean(busy)}>
               <BarChart3 /> Analisar todas
             </Button>
           </div>
@@ -487,15 +491,15 @@ export function StrategyView() {
           {busy === 'overview' && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />A IA está comparando todas as estratégias...</p>}
         </div>
         <div className="mt-3 flex gap-2">
-          <Textarea className="min-h-20" value={overviewMessage} onChange={(event) => setOverviewMessage(event.target.value)} placeholder="Pergunte sobre o conjunto das estratégias, prioridades, resultados ou padrões..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendOverviewMessage(); } }} />
-          <Button className="self-stretch px-5" onClick={() => void sendOverviewMessage()} disabled={Boolean(busy) || !overviewMessage.trim()} aria-label="Enviar mensagem para a IA geral"><Send /></Button>
+          <Textarea className="min-h-20" disabled={!overviewLoaded || Boolean(busy)} value={overviewMessage} onChange={(event) => setOverviewMessage(event.target.value)} placeholder="Pergunte sobre o conjunto das estratégias, prioridades, resultados ou padrões..." onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendOverviewMessage(); } }} />
+          <Button className="self-stretch px-5" onClick={() => void sendOverviewMessage()} disabled={!overviewLoaded || Boolean(busy) || !overviewMessage.trim()} aria-label="Enviar mensagem para a IA geral"><Send /></Button>
         </div>
       </section>
       </>}
 
       <div className={detailMode ? 'space-y-6' : ''}>
         <aside className={detailMode ? 'hidden' : 'mandate-strategy-panel rounded-3xl border bg-card p-5 sm:p-6'}>
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">Estratégias criadas</h2><p className="mt-1 text-sm text-muted-foreground">Clique em uma estratégia para abrir sua página própria.</p></div><Button onClick={newStrategy}>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">Estratégias criadas</h2><p className="mt-1 text-sm text-muted-foreground">Clique em uma estratégia para abrir sua página própria.</p></div><Button onClick={newStrategy} disabled={!overviewLoaded || Boolean(busy)}>
             <Plus /> Nova estratégia
           </Button></div>
           <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
