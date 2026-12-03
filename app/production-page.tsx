@@ -3964,7 +3964,7 @@ export default function ProductionPage() {
             nextProfile.platformRole === 'platform_admin' ||
             u.email === 'gabrielols381@gmail.com';
           const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
-          const adminSections = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
+          const adminSections = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Conformidade', 'Configurações'];
           const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda'];
           const allowedSections = isPlatformAdmin
             ? ['Administração da plataforma']
