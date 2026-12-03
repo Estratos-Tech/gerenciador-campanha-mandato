@@ -464,7 +464,8 @@ html:root[data-system-mode="mandate"] .mandate-strategy-panel {
 
 html:root[data-system-mode="mandate"] .mandate-strategy-stats > div,
 html:root[data-system-mode="mandate"] .mandate-strategy-chat,
-html:root[data-system-mode="mandate"] .mandate-strategy-notice {
+html:root[data-system-mode="mandate"] .mandate-strategy-notice,
+html:root[data-system-mode="mandate"] .mandate-strategy-empty {
   background: var(--mp-surface-soft);
   border-color: var(--mp-line);
   border-radius: var(--mp-radius-panel);
@@ -472,6 +473,33 @@ html:root[data-system-mode="mandate"] .mandate-strategy-notice {
 
 html:root[data-system-mode="mandate"] .mandate-strategy-stats > div {
   font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-strategy-card, .mandate-strategy-post
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-strategy-card, .mandate-strategy-post
+):hover {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-strategy-post[aria-pressed="true"] {
+  background: var(--mp-primary-container);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-strategy-card, .mandate-strategy-post
+):focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
 }
 
 /* The Web News period has an explicit white field in both themes. */

@@ -98,6 +98,7 @@ export function StrategyView() {
   const [candidateContext, setCandidateContext] = useState('');
   const [strategies, setStrategies] = useState<Strategy[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [postsLoaded, setPostsLoaded] = useState(false);
   const [current, setCurrent] = useState<Strategy>(emptyStrategy());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [message, setMessage] = useState('');
@@ -191,6 +192,7 @@ export function StrategyView() {
   async function selectStrategy(strategy: Strategy) {
     setCurrent(strategy);
     setPosts([]);
+    setPostsLoaded(false);
     setMessages([]);
     if (!strategy.id) return;
     setBusy('messages');
@@ -204,6 +206,7 @@ export function StrategyView() {
       setCurrent(refreshed);
       setStrategies((items) => items.map((item) => item.id === refreshed.id ? refreshed : item));
       setPosts(recentPosts);
+      setPostsLoaded(true);
       setMessages(response.data.messages || []);
     } catch (error: any) {
       setNotice(error?.message || 'Não foi possível abrir o histórico desta estratégia.');
@@ -214,10 +217,12 @@ export function StrategyView() {
 
   async function loadStrategyPosts() {
     setPosts([]);
+    setPostsLoaded(false);
     setBusy('posts');
     try {
       const response: any = await call({ action: 'strategyPosts' });
       setPosts(response.data.posts || []);
+      setPostsLoaded(true);
     } catch (error: any) {
       setNotice(error?.message || 'Não foi possível carregar os posts para vinculação.');
     } finally {
@@ -497,20 +502,20 @@ export function StrategyView() {
               <button
                 key={strategy.id}
                 onClick={() => void openStrategy(strategy)}
-                className="w-full rounded-2xl border p-4 text-left transition hover:border-primary hover:bg-primary/5"
+                className="mandate-strategy-card w-full rounded-2xl border p-4 text-left transition hover:border-primary hover:bg-primary/5"
               >
                 <p className="font-bold">{strategy.title}</p>
                 <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{strategy.objective || 'Sem objetivo informado'}</p>
                 <p className="mt-2 text-[11px] text-muted-foreground">{strategy.selectedPosts.length} post(s) vinculado(s){strategy.scripts ? ' · roteiro cadastrado' : ''}</p>
               </button>
             ))}
-            {!strategies.length && busy !== 'load' && <p role="status" className="p-3 text-center text-sm text-muted-foreground">{overviewLoaded ? 'Nenhuma estratégia criada.' : 'Não foi possível carregar as estratégias.'}</p>}
-            {busy === 'load' && <p className="flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Carregando...</p>}
+            {!strategies.length && busy !== 'load' && <p role="status" className="mandate-strategy-empty col-span-full rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">{overviewLoaded ? 'Nenhuma estratégia criada.' : 'Não foi possível carregar as estratégias.'}</p>}
+            {busy === 'load' && <p role="status" className="mandate-strategy-empty col-span-full flex items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Carregando...</p>}
           </div>
         </aside>
 
         <main className={detailMode ? 'space-y-6' : 'hidden'}>
-          <section className="rounded-3xl border bg-card p-5 sm:p-6">
+          <section className="mandate-strategy-panel rounded-3xl border bg-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="text-xl font-black">Contexto da estratégia</h2><p className="text-sm text-muted-foreground">Quanto mais concreto o contexto, mais útil será a análise.</p></div>
               <Button onClick={() => void saveStrategy()} disabled={Boolean(busy)} variant="outline">
@@ -525,14 +530,14 @@ export function StrategyView() {
             </div>
           </section>
 
-          {linkedPosts.length > 0 && <section className="rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+          {linkedPosts.length > 0 && <section className="mandate-strategy-panel rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
             <div>
               <h2 className="flex items-center gap-2 text-xl font-black"><BarChart3 className="text-primary" />Resultados dos posts desta estratégia</h2>
               <p className="mt-1 text-sm text-muted-foreground">Somente os posts vinculados aqui aparecem neste resumo.</p>
             </div>
             <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {linkedPosts.map((post) => (
-                <a key={post.id} href={post.permalink} target="_blank" rel="noreferrer" className="overflow-hidden rounded-2xl border bg-background transition hover:border-primary">
+                <a key={post.id} href={post.permalink} target="_blank" rel="noreferrer" className="mandate-strategy-card overflow-hidden rounded-2xl border bg-background transition hover:border-primary">
                   {post.thumbnailUrl ? <img src={post.thumbnailUrl} alt={post.caption || 'Post vinculado'} className="aspect-video w-full object-cover" /> : <span className="grid aspect-video w-full place-items-center bg-muted"><Lightbulb className="size-8 text-muted-foreground" /></span>}
                   <span className="block p-4">
                     <span className="flex items-center justify-between gap-2"><Badge variant="outline">{post.type}</Badge><ExternalLink className="size-4 text-muted-foreground" /></span>
@@ -548,7 +553,7 @@ export function StrategyView() {
             </div>
           </section>}
 
-          <section className="rounded-3xl border bg-card p-5 sm:p-6">
+          <section className="mandate-strategy-panel rounded-3xl border bg-card p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h2 className="flex items-center gap-2 text-xl font-black"><BarChart3 className="text-primary" />Vincular posts à estratégia</h2><p className="mt-1 text-sm text-muted-foreground">Esta lista só é carregada dentro da estratégia. Selecione os conteúdos cujos resultados devem fazer parte dela.</p></div>
               <Badge>{current.selectedPosts.length} selecionado(s)</Badge>
@@ -557,7 +562,7 @@ export function StrategyView() {
               {posts.map((post) => {
                 const selected = selectedIds.has(post.id);
                 return (
-                  <button key={post.id} onClick={() => togglePost(post)} className={`flex gap-3 rounded-2xl border p-3 text-left transition ${selected ? 'border-primary bg-primary/10' : 'hover:bg-muted/40'}`}>
+                  <button key={post.id} aria-pressed={selected} onClick={() => togglePost(post)} className={`mandate-strategy-post flex gap-3 rounded-2xl border p-3 text-left transition ${selected ? 'border-primary bg-primary/10' : 'hover:bg-muted/40'}`}>
                     {post.thumbnailUrl ? <img src={post.thumbnailUrl} alt="" className="size-20 shrink-0 rounded-xl object-cover" /> : <span className="grid size-20 shrink-0 place-items-center rounded-xl bg-muted"><Lightbulb /></span>}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2"><Badge variant="outline">{post.type}</Badge>{selected && <Check className="size-4 text-primary" />}</span>
@@ -567,17 +572,17 @@ export function StrategyView() {
                   </button>
                 );
               })}
-              {!posts.length && busy !== 'load' && busy !== 'posts' && busy !== 'messages' && <p className="col-span-full rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">Conecte o Instagram em Configurações para vincular posts e métricas.</p>}
-              {(busy === 'posts' || busy === 'messages') && <p className="col-span-full flex items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Carregando posts desta estratégia...</p>}
+              {!posts.length && busy !== 'load' && busy !== 'posts' && busy !== 'messages' && <div className="mandate-strategy-empty col-span-full rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">{postsLoaded ? <p role="status">Nenhum post disponível para vincular. Verifique a conexão do Instagram em Configurações.</p> : <><p role="alert">Não foi possível carregar os posts desta estratégia.</p><Button variant="outline" className="mt-3" disabled={Boolean(busy)} onClick={() => void loadStrategyPosts()}>Tentar novamente</Button></>}</div>}
+              {(busy === 'posts' || busy === 'messages') && <p role="status" className="mandate-strategy-empty col-span-full flex items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Carregando posts desta estratégia...</p>}
             </div>
           </section>
 
-          <section className="rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+          <section className="mandate-strategy-panel rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h2 className="flex items-center gap-2 text-xl font-black"><Sparkles className="text-primary" />IA desta estratégia</h2><p className="mt-1 text-sm text-muted-foreground">Cada estratégia tem sua própria conversa e memória. A IA recebe automaticamente o perfil geral do candidato, o contexto, todos os roteiros e os posts vinculados aqui.</p></div>
               <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={clearStrategyConversation} disabled={Boolean(busy) || !messages.length}>{busy === 'clear-chat' ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Limpar só esta conversa</Button><Button variant="outline" onClick={() => void researchContent()} disabled={Boolean(busy) || !current.title.trim()}>{busy === 'research' ? <LoaderCircle className="animate-spin" /> : <Search />} Pesquisar conteúdos recentes</Button><Button variant="outline" onClick={() => void sendMessage('Analise esta estratégia, identifique pontos fortes, riscos, lacunas e proponha os próximos três testes mensuráveis.')} disabled={Boolean(busy) || !current.title.trim()}><Sparkles /> Analisar estratégia</Button></div>
             </div>
-            <div className="mt-5 max-h-[520px] space-y-3 overflow-y-auto rounded-2xl border bg-background p-4">
+            <div className="mandate-strategy-chat mt-5 max-h-[520px] space-y-3 overflow-y-auto rounded-2xl border bg-background p-4">
               {messages.map((item, index) => (
                 <div key={item.id || index} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl p-3 text-sm leading-relaxed ${item.role === 'user' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted'}`}><MessageContent content={item.content} /></div>
               ))}
