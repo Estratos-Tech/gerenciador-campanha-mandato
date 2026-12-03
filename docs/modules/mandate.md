@@ -32,6 +32,8 @@ Os cartões de indicadores e território e os estados de carregamento e ausênci
 
 Na consulta geral, os totais de brancos e nulos, a tabela de candidatos e o acesso à distribuição por RA seguem a mesma camada. A busca e a tabela têm nomes acessíveis; cada botão de candidato expõe a seleção, recebe foco visível e a busca sem correspondências informa o resultado vazio.
 
+Em Notas e reembolsos, painéis, filtro de situação e caixa de quitação informada usam os tokens do Mandato. Os avisos de integração indisponível e de consulta limitada recebem o tom de advertência; aprovação interna, envio ao Cotas Net e quitação informada continuam estados distintos.
+
 ## Áreas
 
 ### Resultado e território

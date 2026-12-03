@@ -179,6 +179,15 @@ html:root[data-system-mode="mandate"] .mandate-control:disabled {
   color: var(--mp-muted);
 }
 
+html:root[data-system-mode="mandate"] .mandate-native-checkbox {
+  accent-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-native-checkbox:focus-visible {
+  outline: 2px solid var(--mp-primary);
+  outline-offset: 3px;
+}
+
 html:root[data-system-mode="mandate"] .mandate-action {
   background: var(--mp-surface);
   color: var(--mp-ink);
