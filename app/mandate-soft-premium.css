@@ -221,6 +221,42 @@ html:root[data-system-mode="mandate"] .amendments-search-panel {
   box-shadow: var(--mp-shadow), var(--mp-edge);
 }
 
+html:root[data-system-mode="mandate"] .amendments-prototype :is(
+  .panel, .consultation-filters, .amendments-beneficiary-company,
+  .amendments-beneficiary-links, .amendments-beneficiary-search
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(
+  .consultation-filters, .amendments-beneficiary-search,
+  .amendments-beneficiary-company, .amendments-beneficiary-links
+) {
+  border-left-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .amendments-beneficiary-search :is(
+  input, select, .beneficiary-years-picker summary
+) {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-input);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .amendments-beneficiary-search button[type="submit"] {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .amendments-beneficiary-search button[type="submit"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mp-primary) 86%, var(--mp-ink));
+}
+
 html:root[data-system-mode="mandate"] .amendments-prototype :is(.filter, .ghost-button) {
   background: var(--mp-surface);
   color: var(--mp-ink);

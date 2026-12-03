@@ -654,7 +654,7 @@ export function AmendmentsDashboard({
         </article>
       </section>
       <section className="kpis" aria-label="Indicadores dos exercícios selecionados">
-        {(["budget", "proposals", "committed", "paid"] as const).map((key) => {
+        {(["budget", "proposals", "committed", "paid"] as const).map((key, index) => {
           const item = metric(key);
           return (
           <div className="flow-step" key={item.key}>

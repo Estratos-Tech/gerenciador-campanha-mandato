@@ -18,6 +18,8 @@ A interface permanece em português. Azul identifica ações e empenhos; o indic
 
 A migração segue por catálogo dos componentes, consolidação dos filtros/cards/estados da consulta de Emendas e expansão às demais áreas. Estilos específicos ainda não migrados permanecem nos arquivos das respectivas telas. A verificação visual deve cobrir ambos os temas, portais, teclado, movimento reduzido e mobile; `tests/mandate-soft-premium.browser.mjs` verifica os componentes básicos e a restauração do tema Campanha após troca de modo.
 
+Na consulta de beneficiários, filtros, cards e painéis seguem os mesmos tokens. A cor verde identifica somente os indicadores de valor pago atribuído e recebido em conta; os demais indicadores usam azul. Os nomes, a cobertura e as notas de cada indicador permanecem visíveis para não sugerir equivalência entre etapas financeiras.
+
 ## Áreas
 
 ### Resultado e território
