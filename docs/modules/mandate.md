@@ -22,6 +22,8 @@ Na consulta de beneficiários, filtros, cards e painéis seguem os mesmos tokens
 
 Em Atividade legislativa e Propostas, controles nativos legados usam as classes `mandate-control` e `mandate-action`. Elas seguem cores, foco e estados dos componentes compartilhados sem alterar a semântica de seleção nem as consultas. Avisos de fonte usam o mesmo tom de alerta nos dois temas.
 
+Território e Agenda usam essas classes nos filtros e seletores, além de `mandate-surface` nos cards. A seleção de território, cargo, fonte e data continua expressa por `aria-pressed`; avisos de fontes públicas não são convertidos em estados vazios.
+
 ## Áreas
 
 ### Resultado e território

@@ -157,7 +157,7 @@ export function MandateTerritory({
       <div className="flex flex-wrap items-center gap-3">
         <button
           onClick={() => state('')}
-          className="rounded-full border bg-card px-4 py-2 font-bold"
+          className="mandate-action rounded-xl border bg-card px-4 py-2 font-bold"
         >
           Brasil
         </button>
@@ -170,7 +170,7 @@ export function MandateTerritory({
                 setRa('');
                 setOffice('');
               }}
-              className="rounded-full border bg-card px-4 py-2 font-bold"
+              className="mandate-action rounded-xl border bg-card px-4 py-2 font-bold"
             >
               {stateName}
             </button>
@@ -184,7 +184,7 @@ export function MandateTerritory({
         )}
         <select
           aria-label="Estado"
-          className="ml-auto rounded-xl border bg-card p-3"
+          className="mandate-control ml-auto rounded-xl border bg-card p-3"
           value={uf}
           onChange={(e) => state(e.target.value)}
         >
@@ -197,7 +197,7 @@ export function MandateTerritory({
         </select>
       </div>
       <div className="grid gap-6 xl:grid-cols-[1.15fr_1fr]">
-        <article className="rounded-3xl border bg-card p-4">
+        <article className="mandate-surface rounded-3xl border bg-card p-4">
           <div className="relative min-h-64">
             {features.length ? (
               <GeometryMap
@@ -234,7 +234,7 @@ export function MandateTerritory({
             <>
               <input
                 aria-label="Buscar território"
-                className="my-4 w-full rounded-xl border bg-background p-3"
+                className="mandate-control my-4 w-full rounded-xl border bg-background p-3"
                 placeholder={
                   uf === 'df'
                     ? 'Buscar região administrativa'
@@ -255,7 +255,7 @@ export function MandateTerritory({
                       aria-pressed={(city || ra) === p.id}
                       key={p.id}
                       onClick={() => select(p.id)}
-                      className={`rounded-full border px-3 py-2 text-sm ${(city || ra) === p.id ? 'bg-primary text-primary-foreground' : ''}`}
+                      className={`mandate-action rounded-xl border px-3 py-2 text-sm ${(city || ra) === p.id ? 'bg-primary text-primary-foreground' : ''}`}
                     >
                       {p.name}
                     </button>
@@ -284,7 +284,7 @@ export function MandateTerritory({
                 Ano da eleição{' '}
                 <select
                   aria-label="Ano da eleição"
-                  className="ml-2 rounded-xl border bg-card p-2"
+                  className="mandate-control ml-2 rounded-xl border bg-card p-2"
                   value={period}
                   onChange={(e) => {
                     setPeriod(e.target.value);
@@ -319,7 +319,7 @@ export function MandateTerritory({
                         )
                       }
                       aria-pressed={office === officeName}
-                      className={`rounded-full border px-3 py-2 text-xs font-bold ${office === officeName ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}
+                      className={`mandate-action rounded-xl border px-3 py-2 text-xs font-bold ${office === officeName ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}
                     >
                       {officeName} ·{' '}
                       {rows.filter((r) => r.office === officeName).length}
@@ -348,7 +348,7 @@ export function MandateTerritory({
                     .map((r, i) => (
                       <article
                         key={`${period}-${uf}-${city}-${r.id}-${i}`}
-                        className="rounded-2xl border bg-card p-4"
+                        className="mandate-surface rounded-2xl border bg-card p-4"
                       >
                         <div className="mb-3 flex flex-wrap items-center gap-2">
                           {(() => {
@@ -434,7 +434,7 @@ export function MandateTerritory({
             {warnings.map((w) => (
               <p
                 key={w}
-                className="mt-3 rounded-xl border border-amber-400 p-3 text-sm"
+                className="mandate-source-warning mt-3 border p-3 text-sm"
               >
                 {w}
               </p>

@@ -205,6 +205,14 @@ html:root[data-system-mode="mandate"] .mandate-source-warning {
   border-radius: var(--mp-radius-panel);
 }
 
+html:root[data-system-mode="mandate"] .mandate-surface {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
 html:root[data-system-mode="mandate"] :is(
   [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
 ) {

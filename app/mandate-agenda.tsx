@@ -93,7 +93,7 @@ export function MandateAgenda({
           ["stf", "Supremo Tribunal Federal"],
         ].map(([id, label]) => (
           <button
-            className={`rounded-full border px-5 py-3 font-bold ${source === id ? "bg-primary text-primary-foreground" : "bg-card"}`}
+            className={`mandate-action rounded-xl border px-5 py-3 font-bold ${source === id ? "bg-primary text-primary-foreground" : "bg-card"}`}
             key={id}
             aria-pressed={source === id}
             onClick={() => setSource(id)}
@@ -102,12 +102,12 @@ export function MandateAgenda({
           </button>
         ))}
       </div>
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="mb-4 flex items-center justify-between">
           <button
             aria-label="Mês anterior"
             onClick={() => moveMonth(-1)}
-            className="rounded-full border px-4 py-2"
+            className="mandate-action rounded-xl border px-4 py-2"
           >
             ←
           </button>
@@ -120,7 +120,7 @@ export function MandateAgenda({
           <button
             aria-label="Próximo mês"
             onClick={() => moveMonth(1)}
-            className="rounded-full border px-4 py-2"
+            className="mandate-action rounded-xl border px-4 py-2"
           >
             →
           </button>
@@ -164,7 +164,7 @@ export function MandateAgenda({
                 aria-label={`${day}, ${count} ${source === "politico" ? "compromissos" : "itens oficiais"}`}
                 aria-pressed={date === day}
                 onClick={() => setDate(day)}
-                className={`relative min-h-12 rounded-xl border p-2 font-bold ${date === day ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                className={`mandate-action relative min-h-12 rounded-xl border p-2 font-bold ${date === day ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
               >
                 {i + 1}
                 {count > 0 && (
@@ -196,7 +196,7 @@ export function MandateAgenda({
           <label className="flex items-center gap-3 font-bold">
             Período
             <select
-              className="rounded-xl border p-3"
+              className="mandate-control rounded-xl border p-3"
               value={rangeDays}
               onChange={(e) => setDays(Number(e.target.value))}
             >
@@ -208,7 +208,7 @@ export function MandateAgenda({
             Data
             <input
               type="date"
-              className="rounded-xl border bg-card p-3"
+              className="mandate-control rounded-xl border p-3"
               value={date}
               onChange={(e) => {
                 if (e.target.value) setDate(e.target.value);
@@ -220,12 +220,12 @@ export function MandateAgenda({
             confirmados do seu parlamentar.
           </p>
           {!loading && !error && (
-            <p className="rounded-2xl border bg-card p-4 font-semibold">
+            <p className="mandate-surface rounded-2xl border bg-card p-4 font-semibold">
               {rows.length} item(ns) oficial(is) retornado(s) para o período selecionado.
             </p>
           )}
           {warnings.map((w) => (
-            <p key={w} role="status" className="text-amber-700">
+            <p key={w} role="status" className="mandate-source-warning border p-3">
               {w}
             </p>
           ))}
@@ -239,7 +239,7 @@ export function MandateAgenda({
               {error}
             </p>
           ) : !rows.length ? (
-            <article className="rounded-2xl border bg-card p-8">
+            <article className="mandate-surface rounded-2xl border bg-card p-8">
               Nenhum evento retornado pela fonte para o período selecionado.
               Experimente outra data; isso não comprova ausência de atividade
               legislativa.
@@ -249,7 +249,7 @@ export function MandateAgenda({
               {rows.map((r) => (
                 <article
                   key={r.id}
-                  className="flex gap-6 rounded-2xl border bg-card p-6"
+                  className="mandate-surface flex gap-6 rounded-2xl border bg-card p-6"
                 >
                   <div className="text-3xl font-black text-primary">
                     <span className="block text-sm">
