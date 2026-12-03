@@ -629,7 +629,7 @@ export function BbPixSandboxView({
           </Button>
         </div>
       </article>
-      {!real&&<details className="mandate-surface rounded-2xl border bg-card p-5">
+      {!real&&<details className="rounded-2xl border p-5">
         <summary className="cursor-pointer font-bold">
           Teste avulso com dados fictícios
         </summary>
