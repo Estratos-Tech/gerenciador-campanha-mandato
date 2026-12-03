@@ -399,6 +399,13 @@ html:root[data-system-mode="mandate"] .mandate-payment-entry {
   border: 1px solid var(--mp-line);
 }
 
+html:root[data-system-mode="mandate"] .mandate-payment-review-item {
+  background: transparent;
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  overflow-wrap: anywhere;
+}
+
 html:root[data-system-mode="mandate"] .mandate-payment-summary:focus-visible {
   outline: 2px solid var(--mp-primary);
   outline-offset: 3px;

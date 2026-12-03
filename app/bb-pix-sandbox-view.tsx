@@ -991,11 +991,11 @@ export function BbPixSandboxView({
             {money((review || releaseBatch)?.totalCents || 0)} ·{' '}
             {(review || releaseBatch)?.date}
           </p>
-          <div className="max-h-56 space-y-2 overflow-auto">
+          <ul className="max-h-56 space-y-2 overflow-auto">
             {(review || releaseBatch)?.payments.map((payment, index) => (
-              <p
+              <li
                 key={index}
-                className="break-all rounded-lg bg-muted p-3 text-sm"
+                className="mandate-payment-review-item rounded-lg border p-3 text-sm"
               >
                 {(review || releaseBatch)?.expenseSources?.[index] && (
                   <span className="mb-1 block font-bold">
@@ -1007,11 +1007,11 @@ export function BbPixSandboxView({
                     {(review || releaseBatch)?.expenseSources?.[index].category}
                   </span>
                 )}
-                {real?'Chave Pix do favorecido':'Favorecido fictício'}: {payment.keyType === 'account' ? 'BB · agência 4267 · conta 1704959-8' : payment.key} ·{' '}
-                {money(payment.amountCents)}
-              </p>
+                <span className="block break-words">{real?'Chave Pix do favorecido':'Favorecido fictício'}: {payment.keyType === 'account' ? 'BB · agência 4267 · conta 1704959-8' : payment.key}</span>
+                <strong className="mt-1 block tabular-nums">{money(payment.amountCents)}</strong>
+              </li>
             ))}
-          </div>
+          </ul>
           <label className="grid gap-2 text-sm font-bold">
             Digite {releaseBatch ? 'LIBERAR TESTE' : sendConfirmation} para
             confirmar
