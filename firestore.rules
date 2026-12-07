@@ -3,11 +3,13 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    function admin() { return signedIn() && profile().data.active == true && profile().data.role == 'admin'; }
+    function legacyCabinet(id) { return (id == '' || !exists(/databases/$(database)/documents/tenants/$(id)) || get(/databases/$(database)/documents/tenants/$(id)).data.get('platformBillingVersion', 0) == 0) && (id == '' || !exists(/databases/$(database)/documents/mandatoGovernance/$(id)) || get(/databases/$(database)/documents/mandatoGovernance/$(id)).data.get('policyVersion', 1) == 1); }
+    function legacyClient() { return signedIn() && profile().data.get('onboardingOnly', false) == false && profile().data.get('policyVersion', 1) == 1 && legacyCabinet(profile().data.get('tenantId', '')); }
+    function admin() { return legacyClient() && profile().data.active == true && profile().data.role == 'admin'; }
     function platformAdmin() { return admin() && (profile().data.platformRole == 'platform_admin' || request.auth.token.email == 'gabrielols381@gmail.com'); }
     function masterAdmin() { return platformAdmin(); }
-    function leader() { return signedIn() && profile().data.active == true && profile().data.role == 'leader'; }
-    function territoryAccess() { return signedIn() && profile().data.active == true && profile().data.accessScope == 'territory_agenda'; }
+    function leader() { return legacyClient() && profile().data.active == true && profile().data.role == 'leader'; }
+    function territoryAccess() { return legacyClient() && profile().data.active == true && profile().data.accessScope == 'territory_agenda'; }
     function leandroMusicAccess() { return leader() && profile().data.name == 'Leandro de Oliveira Araújo'; }
     function leaderId() { return profile().data.leaderId; }
     function belongsToLeader(data) { return leader() && data.rootLeaderId == leaderId(); }
@@ -17,14 +19,21 @@ service cloud.firestore {
       return platformAdmin() || (
         signedIn() &&
         exists(/databases/$(database)/documents/tenants/$(tenantId())) &&
-        get(/databases/$(database)/documents/tenants/$(tenantId())).data.status != 'paused'
+        get(/databases/$(database)/documents/tenants/$(tenantId())).data.status == 'active'
       );
     }
     function tenantAdmin() { return admin() && tenantActive(); }
     function financeAdmin() { return tenantAdmin() && profile().data.get("accessScope", "full") != "territory_agenda"; }
 
-    match /tenants/{id} { allow read: if platformAdmin() || (signedIn() && id == tenantId()); allow write: if platformAdmin(); }
-    match /users/{uid} { allow read: if platformAdmin() || (tenantAdmin() && sameTenant(resource.data)) || (signedIn() && request.auth.uid == uid); allow write: if false; }
+    match /tenants/{id} {
+      allow read: if (platformAdmin() && legacyCabinet(id)) || (signedIn() && id == tenantId());
+      allow create: if request.resource.data.get('platformBillingVersion', 0) == 0 && platformAdmin() && legacyCabinet(id) && request.resource.data.get('status', 'onboarding') != 'cancelled';
+      allow update: if request.resource.data.get('platformBillingVersion', 0) == 0 && platformAdmin() && legacyCabinet(id) &&
+        resource.data.get('status', 'onboarding') != 'cancelled' &&
+        request.resource.data.get('status', 'onboarding') == resource.data.get('status', 'onboarding');
+      allow delete: if platformAdmin() && legacyCabinet(id) && resource.data.get('status', 'onboarding') != 'cancelled';
+    }
+    match /users/{uid} { allow read: if ((platformAdmin() || (tenantAdmin() && sameTenant(resource.data))) && resource.data.get('policyVersion', 1) == 1 && legacyCabinet(resource.data.get('tenantId', ''))) || (signedIn() && request.auth.uid == uid); allow write: if false; }
     match /sources/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || (leader() && resource.data.rootLeaderId == leaderId())); allow create: if tenantAdmin() && sameTenant(request.resource.data); allow update: if tenantAdmin() && sameTenant(resource.data) && sameTenant(request.resource.data); allow delete: if tenantAdmin() && sameTenant(resource.data); }
     match /people/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || belongsToLeader(resource.data)); allow write: if false; }
     match /groups/{id} { allow read: if tenantActive() && sameTenant(resource.data) && (admin() || belongsToLeader(resource.data)); allow update: if tenantActive() && sameTenant(resource.data) && sameTenant(request.resource.data) && (admin() || belongsToLeader(resource.data)); allow create: if tenantAdmin() && sameTenant(request.resource.data); allow delete: if tenantAdmin() && sameTenant(resource.data); }
@@ -81,6 +90,33 @@ service cloud.firestore {
     match /alertDeliveryTenants/{document=**} { allow read, write: if false; }
     match /bbBankConfigurations/{document=**} { allow read, write: if false; }
     match /integrationCredentials/{document=**} { allow read, write: if false; }
+    match /mandatoLegislativeJobs/{document=**} { allow read, write: if false; }
+    match /mandatoPolitical/{document=**} { allow read, write: if false; }
+    match /mandatoIntakeInvites/{document=**} { allow read, write: if false; }
+    match /mandatoIntakeCapabilities/{document=**} { allow read, write: if false; }
+    match /mandatoSelf/{document=**} { allow read, write: if false; }
+    match /mandatoEvents/{document=**} { allow read, write: if false; }
+    match /mandatoBriefs/{document=**} { allow read, write: if false; }
+    match /mandatoBriefExportJobs/{document=**} { allow read, write: if false; }
+    match /mandatoEventInvites/{document=**} { allow read, write: if false; }
+    match /mandatoRegistrationCapabilities/{document=**} { allow read, write: if false; }
+    match /mandatoFeedback/{document=**} { allow read, write: if false; }
+    match /mandatoFeedbackLinks/{document=**} { allow read, write: if false; }
+    match /mandatoFeedbackWithdrawals/{document=**} { allow read, write: if false; }
+    match /mandatoSurveyInvites/{document=**} { allow read, write: if false; }
+    match /mandatoSurveyCapabilities/{document=**} { allow read, write: if false; }
+    match /mandatoLegislative/{document=**} { allow read, write: if false; }
+    match /mandatoMembershipTokens/{document=**} { allow read, write: if false; }
+    match /mandatoMembershipOperators/{document=**} { allow read, write: if false; }
+    match /mandatoGovernance/{document=**} { allow read, write: if false; }
+    match /mandatoActivation/{document=**} { allow read, write: if false; }
+    match /mandatoPlans/{document=**} { allow read, write: if false; }
+    match /mandatoBillingAgreements/{document=**} { allow read, write: if false; }
+    match /mandatoBillingCharges/{document=**} { allow read, write: if false; }
+    match /mandatoBillingOperations/{document=**} { allow read, write: if false; }
+    match /mandatoBillingAudit/{document=**} { allow read, write: if false; }
+    match /mandatoDeploymentTokens/{document=**} { allow read, write: if false; }
+    match /platformBootstrap/{document=**} { allow read, write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }

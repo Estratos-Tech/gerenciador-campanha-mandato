@@ -7,6 +7,7 @@ export default defineConfig({
   publicDir: import.meta.dirname + '/public',
   server: { host: '127.0.0.1', port: 5178, strictPort: true, fs: { allow: [import.meta.dirname] } },
   plugins: [react()],
+  resolve: { alias: [{ find: '@/lib/firebase', replacement: import.meta.dirname + '/firebase-app/stitch-test-firebase.ts' }, { find: '@', replacement: import.meta.dirname }] },
   define: { __STITCH_BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   css: { postcss: { plugins: [tailwindcss()] } },
   build: {

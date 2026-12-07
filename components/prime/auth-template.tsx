@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ArrowUpRight, Moon, Sun } from "lucide-react";
 import { usePrimeTheme } from "./use-prime-theme";
-import "./tokens.css";
 import "./auth.css";
 import "./focus.css";
 import "./motion.css";

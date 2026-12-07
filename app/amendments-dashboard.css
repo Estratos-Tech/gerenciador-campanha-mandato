@@ -307,6 +307,27 @@ html:not(.dark) .amendments-shell-header {
 .amendments-prototype .source-refresh-status.error-state {
   color: var(--warning);
 }
+.amendments-prototype .source-refresh-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 6px 16px;
+  max-width: 760px;
+  color: var(--text-soft);
+  font-size: 0.72rem;
+}
+.amendments-prototype .source-refresh-progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--success);
+}
+.amendments-prototype .source-refresh-progress progress::-webkit-progress-bar { background: rgb(166 197 255 / 0.14); }
+.amendments-prototype .source-refresh-progress progress::-webkit-progress-value { border-radius: 999px; background: var(--success); transition: width .25s ease; }
 
 .amendments-prototype .hero {
   position: relative;

@@ -26,25 +26,38 @@
 
 html:root[data-system-mode="mandate"],
 html:root[data-system-mode="mandate"] .mandate-shell {
-  --mp-background: #edf3f8;
-  --mp-surface: #ffffff;
-  --mp-surface-soft: #eef3fb;
-  --mp-ink: #0b1529;
-  --mp-muted: #3e4e6c;
-  --mp-primary: #0a2a72;
-  --mp-on-primary: #ffffff;
-  --mp-primary-container: #e4edff;
-  --mp-line: #dce4f3;
-  --mp-input: #5a6b89;
-  --mp-paid: #047857;
-  --mp-paid-container: #d1fae5;
-  --mp-formalized: #78350f;
-  --mp-formalized-container: #fef3c7;
-  --mp-danger: #dc2626;
-  --mp-danger-container: #fee2e2;
-  --mp-radius-control: 10px;
-  --mp-radius-panel: 14px;
-  --mp-radius-card: 18px;
+  --mp-background: var(--mp-palette-light-background);
+  --mp-surface: var(--mp-palette-light-surface);
+  --mp-surface-soft: var(--mp-palette-light-surface-soft);
+  --mp-ink: var(--mp-palette-light-ink);
+  --mp-muted: var(--mp-palette-light-muted);
+  --mp-primary: var(--mp-palette-light-primary);
+  --mp-on-primary: var(--mp-palette-light-on-primary);
+  --mp-primary-container: var(--mp-palette-light-primary-container);
+  --mp-line: var(--mp-palette-light-line);
+  --mp-input: var(--mp-palette-light-input);
+  --mp-paid: var(--mp-palette-light-paid);
+  --mp-paid-container: var(--mp-palette-light-paid-container);
+  --mp-formalized: var(--mp-palette-light-formalized);
+  --mp-formalized-container: var(--mp-palette-light-formalized-container);
+  --mp-danger: var(--mp-palette-light-danger);
+  --mp-danger-container: var(--mp-palette-light-danger-container);
+  --mp-success: var(--mp-paid);
+  --mp-success-bg: var(--mp-paid-container);
+  --mp-warning: var(--mp-formalized);
+  --mp-warning-bg: var(--mp-formalized-container);
+  --mp-error: var(--mp-danger);
+  --mp-error-bg: var(--mp-danger-container);
+  --mp-error-border: var(--mp-danger);
+  --mp-focus-border: var(--mp-primary);
+  --mp-focus-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 38%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 22%, transparent);
+  --mp-selection-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 24%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 12%, transparent);
+  --mp-text-confirmed: var(--mp-success);
+  --mp-text-attention: var(--mp-warning);
+  --mp-text-conflict: var(--mp-error);
+  --mp-text-neutral: var(--mp-muted);
+  --mp-text-information: var(--mp-primary);
+  --mp-text-simulation: #654493;
   --mp-space-1: 4px;
   --mp-space-2: 8px;
   --mp-space-4: 16px;
@@ -91,22 +104,38 @@ html:root[data-system-mode="mandate"] .mandate-shell {
 
 html:root.dark[data-system-mode="mandate"],
 html:root.dark[data-system-mode="mandate"] .mandate-shell {
-  --mp-background: #070b16;
-  --mp-surface: #0d172b;
-  --mp-surface-soft: #15233d;
-  --mp-ink: #f3f6ff;
-  --mp-muted: #aebbd3;
-  --mp-primary: #a6c5ff;
-  --mp-on-primary: #09162e;
-  --mp-primary-container: #1e355b;
-  --mp-line: #253451;
-  --mp-input: #5b7399;
-  --mp-paid: #38d6a2;
-  --mp-paid-container: #0d3b2e;
-  --mp-formalized: #ffd817;
-  --mp-formalized-container: #524100;
-  --mp-danger: #ff7189;
-  --mp-danger-container: #7f1d1d;
+  --mp-background: var(--mp-palette-dark-background);
+  --mp-surface: var(--mp-palette-dark-surface);
+  --mp-surface-soft: var(--mp-palette-dark-surface-soft);
+  --mp-ink: var(--mp-palette-dark-ink);
+  --mp-muted: var(--mp-palette-dark-muted);
+  --mp-primary: var(--mp-palette-dark-primary);
+  --mp-on-primary: var(--mp-palette-dark-on-primary);
+  --mp-primary-container: var(--mp-palette-dark-primary-container);
+  --mp-line: var(--mp-palette-dark-line);
+  --mp-input: var(--mp-palette-dark-input);
+  --mp-paid: var(--mp-palette-dark-paid);
+  --mp-paid-container: var(--mp-palette-dark-paid-container);
+  --mp-formalized: var(--mp-palette-dark-formalized);
+  --mp-formalized-container: var(--mp-palette-dark-formalized-container);
+  --mp-danger: var(--mp-palette-dark-danger);
+  --mp-danger-container: var(--mp-palette-dark-danger-container);
+  --mp-success: var(--mp-paid);
+  --mp-success-bg: var(--mp-paid-container);
+  --mp-warning: var(--mp-formalized);
+  --mp-warning-bg: var(--mp-formalized-container);
+  --mp-error: var(--mp-danger);
+  --mp-error-bg: var(--mp-danger-container);
+  --mp-error-border: var(--mp-danger);
+  --mp-focus-border: var(--mp-primary);
+  --mp-focus-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 48%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 28%, transparent);
+  --mp-selection-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 36%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 18%, transparent);
+  --mp-text-confirmed: var(--mp-success);
+  --mp-text-attention: var(--mp-warning);
+  --mp-text-conflict: var(--mp-error);
+  --mp-text-neutral: var(--mp-muted);
+  --mp-text-information: var(--mp-primary);
+  --mp-text-simulation: #e6ccff;
   --mp-shadow: 0 1px 2px rgb(5 5 6 / 0.3),
     0 6px 12px rgb(5 5 6 / 0.2), 0 18px 36px rgb(5 5 6 / 0.12);
   --mp-edge: inset 0 1px rgb(255 255 255 / 0.08);
@@ -183,9 +212,10 @@ html:root[data-system-mode="mandate"] [data-slot="button"]:is(:disabled, [data-d
 html:root[data-system-mode="mandate"] :is(
   [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
 ):is(:focus-visible, [data-popup-open]) {
-  border-color: var(--mp-primary);
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 2px;
+  border-color: var(--mp-focus-border);
+  outline: none;
+  outline-offset: 0;
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] :is(
@@ -230,9 +260,10 @@ html:root[data-system-mode="mandate"] :is(input, select, textarea):disabled {
   box-shadow: none;
 }
 html:root[data-system-mode="mandate"] :is(form input, form select, form textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible {
-  border-color: var(--mp-primary);
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 2px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 html:root[data-system-mode="mandate"] :is(form input, form select, form textarea)[aria-invalid="true"] {
   border-color: var(--mp-danger);
@@ -264,8 +295,10 @@ html:root[data-system-mode="mandate"] [data-slot="file-upload"]:is(:hover, :focu
   border-color: var(--mp-primary);
 }
 html:root[data-system-mode="mandate"] [data-slot="file-upload"]:focus-within {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 2px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] [data-slot="skeleton"] {
@@ -290,8 +323,10 @@ html:root[data-system-mode="mandate"] .mandate-control {
 
 html:root[data-system-mode="mandate"] .mandate-control:focus-visible,
 html:root[data-system-mode="mandate"] .mandate-action:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] .mandate-control:disabled {
@@ -304,8 +339,10 @@ html:root[data-system-mode="mandate"] .mandate-native-checkbox {
 }
 
 html:root[data-system-mode="mandate"] .mandate-native-checkbox:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] .mandate-vehicle-date {
@@ -380,8 +417,10 @@ html:root[data-system-mode="mandate"] .mandate-state-picker > button {
 }
 
 html:root[data-system-mode="mandate"] .mandate-state-picker > button:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] .mandate-state-picker > button[aria-pressed="true"] {
@@ -463,8 +502,10 @@ html:root[data-system-mode="mandate"] .mandate-result-table tbody tr[data-select
 }
 
 html:root[data-system-mode="mandate"] .mandate-result-table button:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
   border-radius: 2px;
 }
 
@@ -489,8 +530,10 @@ html:root[data-system-mode="mandate"] .mandate-payments-table {
 }
 
 html:root[data-system-mode="mandate"] .mandate-payments-table:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] .mandate-payments-table thead {
@@ -556,8 +599,10 @@ html:root[data-system-mode="mandate"] .mandate-payment-report-table tbody tr {
 }
 
 html:root[data-system-mode="mandate"] .mandate-payment-report-summary:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
   border-radius: var(--mp-radius-control);
 }
 
@@ -570,8 +615,10 @@ html:root[data-system-mode="mandate"] .mandate-payment-detail {
 }
 
 html:root[data-system-mode="mandate"] .mandate-payment-summary:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
   border-radius: var(--mp-radius-control);
 }
 
@@ -618,8 +665,10 @@ html:root[data-system-mode="mandate"] .mandate-strategy-post[aria-pressed="true"
 html:root[data-system-mode="mandate"] :is(
   .mandate-strategy-card, .mandate-strategy-post
 ):focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 /* The Web News period has an explicit white field in both themes. */
@@ -631,8 +680,10 @@ html:root[data-system-mode="mandate"] .mandate-news-date {
 }
 
 html:root[data-system-mode="mandate"] .mandate-news-date:focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] .publication-alert-state.is-read {
@@ -754,8 +805,10 @@ html:root[data-system-mode="mandate"] .amendments-prototype :is(.filter, .ghost-
 }
 
 html:root[data-system-mode="mandate"] .amendments-prototype :is(.filter, .ghost-button):focus-visible {
-  outline: 2px solid var(--mp-primary);
-  outline-offset: 3px;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
 }
 
 html:root[data-system-mode="mandate"] .amendments-prototype .kpi-value {
@@ -808,6 +861,23 @@ html:root[data-system-mode="mandate"] .mandate-agenda-public-event > div:last-ch
     padding: 0 2px;
     font-size: 9px;
     line-height: 14px;
+  }
+}
+
+/* One focus treatment wins over feature-level legacy outlines in Mandate mode. */
+html:root:root[data-system-mode="mandate"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+html:root:root[data-system-mode="mandate"] .mandate-shell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  border-color: var(--mp-focus-border);
+  outline: none;
+  outline-offset: 0;
+  box-shadow: var(--mp-focus-glow);
+}
+
+@media (forced-colors: active) {
+  html:root:root[data-system-mode="mandate"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+  html:root:root[data-system-mode="mandate"] .mandate-shell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
   }
 }
 

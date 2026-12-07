@@ -67,7 +67,7 @@ Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries`
 
 A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém subcoleções `amendments` (uma emenda por documento, com versões por hash) e `sources` (cobertura e linhas normalizadas). O hash usa versão do esquema, ano e código oficial do autor; o tenant está no caminho. O navegador acessa a visão somente pela callable autorizada, conforme o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
-`amendmentMonitors/{tenantId}/trackedAmendments/{amendmentCode}` guarda apenas o planejamento interno da equipe: ativação, exercício, código do autor, etapa de revisão (`queue`, `reviewing`, `waiting` ou `reviewed`), prioridade, responsável informado, próxima revisão, contagem e prévia da última anotação. Mudanças de etapa registram horário e autor; registros anteriores sem etapa são lidos como `queue`. `notes/{noteId}` guarda texto, autor e horário imutáveis. Esses documentos não copiam valores financeiros nem alteram a visão materializada; a lista resolve o contexto oficial atual por exercício, autor e código da emenda. Acesso somente pela Callable autorizada, conforme o [Módulo Emendas](modules/amendments.md).
+`amendmentMonitors/{tenantId}/trackedAmendments/{amendmentCode}` guarda apenas o planejamento interno da equipe: ativação, exercício, código do autor, etapa de revisão (`queue`, `reviewing`, `waiting` ou `reviewed`), prioridade, responsável informado, próxima revisão, contagem e prévia da última anotação. Mudanças de etapa registram horário e autor; registros anteriores sem etapa são lidos como `queue`. `notes/{noteId}` guarda o texto corrente, autor e horário de criação, revisão própria e estado de exclusão lógica. A auditoria e os recibos ficam em subcoleções privadas da nota, conforme o [contrato C04-N2](specs/mandato-prime-tracking-design.md#contrato-de-anotações-c04-n2). Esses documentos não copiam valores financeiros nem alteram a visão materializada; a lista resolve o contexto oficial atual por exercício, autor e código da emenda. Acesso somente pela Callable autorizada, conforme o [Módulo Emendas](modules/amendments.md).
 
 ### Cache de notícias na web
 
@@ -120,3 +120,45 @@ Linhas operacionais de emendas distinguem `proposalId` (ID interno), `proposalNu
 ## Perfil empresarial complementar em Emendas
 
 `amendmentMonitors/{tenantId}/companyProfiles/{cnpj}` guarda o cadastro obtido do CNPJ.biz ou da contingência Minha Receita, sua fonte, status da última tentativa, versão do adapter e horário de consulta. Perfil válido fica fresco por sete dias; falha recente por uma hora, com retrato válido anterior marcado como desatualizado por até 30 dias. A identidade da empresa é o CNPJ exato; vínculos com emendas não são gravados nesse documento, pois vêm da visão materializada do exercício e autor autorizados. O nome empresarial complementar não substitui `beneficiary` publicado nas linhas de evidência.
+
+## Legislativo C06
+
+`mandatoLegislative/{tenant}` guarda minutas internas, versões imutáveis, monitores temáticos, evidências e eventos internos, recibos privados por operador e auditoria. Registros de execução preservam captura bruta, hash e limites; não representam protocolo oficial nem enviam mensagens. Campos, transições, paginação e limites estão no [contrato C06](specs/mandato-prime-legislative-contract.md). A árvore e a fila `mandatoLegislativeJobs` são backend-only. Agendas ficam em `legislativeSchedules` e consultas oficiais/capturas em `productionQueries`. A Callable, o agendador e o processador permanecem desativados por padrão.
+
+## Diretório e recepção C07
+
+`mandatoPolitical/{tenant}` mantém metadados declarados de lideranças existentes, notas internas, atendimentos mínimos, recibos por operador e auditoria. A fonte `sources/{leaderId}` continua definindo tenant e raiz; o complemento registra esse vínculo e não o transfere silenciosamente. Campos e fronteiras no [contrato C07](specs/mandato-prime-political-contract.md).
+
+## Eventos C08 e relatórios C09
+
+`mandatoEvents/{tenant}` guarda eventos, inscrições, check-ins, metadados privados de acervo, reservas de upload e preparação de avisos. Convites e capacidades de retirada usam índices opacos privados; objetos de imagem têm geração imutável no Storage. Campos, finalidades e limites pertencem ao [C08](specs/mandato-prime-events-contract.md). `mandatoBriefs/{tenant}/operators/{uid}` mantém relatórios factuais imutáveis e recibos privados; referências preservam exercícios, posição e cobertura segundo o [C09](specs/mandato-prime-briefs-contract.md). Ambos permanecem desativados.
+
+A fila `mandatoBriefExportJobs` referencia relatório, hash, tenant e operador, com lease, backoff e metadados do arquivo privado. Não guarda corpo ou URL assinada. Estados e validade pertencem ao [C09](specs/mandato-prime-briefs-contract.md#exportações-assíncronas).
+
+Perfis C07 têm subcoleções privadas `visits`, `demands` e `relations`, cada uma com versões, além de recibos em `relationOperators`. Compartilham a revisão/raiz do perfil e não escrevem em eventos ou emendas referenciados. Contrato: [relações C07](specs/mandato-prime-political-contract.md#visitas-demandas-e-vínculos-autorizados).
+
+O Coach C09 mantém `coachRuns` e `coachLimits` privados por operador. Guarda identidade/recorte, lease, estado e resultado estruturado, sem prompt/resposta bruta. A prioridade sugerida pelo modelo só referencia candidatos construídos pelo servidor no [contrato C09](specs/mandato-prime-briefs-contract.md#coach-com-priorização-assistida-por-ia).
+
+`mandatoSelf/{tenant}/members/{uid}` guarda somente nome de exibição/preferências e revisão própria, com recibos privados. Não altera `users.name` ou campos de autorização. Campos e ativação no [C02](specs/mandato-prime-governance-contract.md#equipe-perfis-e-perfil-próprio).
+
+Captação C07 mantém `intakeOperators/{uid}` com links, limites, cadastros autodeclarados e recibos. Índices `mandatoIntakeInvites`/`mandatoIntakeCapabilities` são privados. Não escreve `people`/`sources`/Auth. Modelo de origem, consentimentos e retirada no [C07](specs/mandato-prime-political-contract.md#captação-por-credencial-do-assessor-rf-06).
+
+Pesquisas C08 mantêm `surveys/{survey}` sob o evento, respostas por inscrição e histogramas transacionais; `surveyOperators/{uid}` guarda recibos/cotas e os índices opacos são privados. A resposta tem consentimento próprio, não marca presença nem autoriza canais; [contrato C08](specs/mandato-prime-events-contract.md#pesquisas-operacionais-rf-29).
+
+C02 v2 guarda `profiles`, `profileNames`, `v2Operators/{uid}/operations`, `v2Audit` e `v2Invitations` sob `mandatoGovernance/{tenant}`. Membros mantêm UID/tenant em `users` e metadados v2 vinculados por `governanceTenantId`. `v2MigrationPlans` mantém proposta e hashes históricos, sem alterar a origem. Contadores, geração e limites estão no [contrato v2](specs/mandato-prime-governance-contract.md#implementação-local-do-backend-v2).
+
+O ciclo [C02 v2](specs/mandato-prime-governance-contract.md#ciclo-de-membros-v2-e-transporte-de-plataforma) acrescenta índices privados de convites e operações por UID. O primeiro membro fica com `onboardingOnly:true` até concluir o onboarding. Corte local conserva posições/backups somente de autoridade em `mandatoGovernance/{tenant}/v2Cutovers`; não duplica contatos. Schemas, limites e fases ficam no contrato canônico.
+
+## Acordos comerciais Mandato C10
+
+`mandatoPlans/{id}/versions/{revision}` preserva catálogo histórico. `mandatoBillingAgreements/{tenantId}` guarda snapshots por competência, configuração e convite inicial protegido. `mandatoBillingCharges/{id}/entries/{entryId}` preserva cobrança e lançamentos/estornos manuais. `mandatoBillingOperations/{uid}/operations/{uuid}` contém recibos próprios; `mandatoBillingAudit` guarda auditoria mínima. `mandatoDeploymentTokens` indexa somente hash de credencial. Tenant C10 tem `platformBillingVersion:1`; todos os dados comerciais ficam nas coleções privadas, fora do documento bootstrap legível pelo membro. Campos/limites no [contrato C10](specs/mandato-prime-platform-billing-contract.md).
+
+O destinatário do convite C10 é persistido em `invitation.recipientEncrypted` (envelope AES-GCM) junto de `recipientHash`, sem e-mail em claro no acordo. O detalhe administrativo retorna `invitation.recipient:string|null`; registros antigos sem cifra retornam null, conforme [ADR 025](adr/ADR-025-destinatario-recuperavel-implantacao.md).
+
+CPF do parlamentar C10 fica somente em `mandatoBillingAgreements/{tenantId}.parliamentarianCpfEncrypted`, com chave derivada e AAD vinculada ao tenant. Apenas `getDeployment` autorizado o retorna em claro; lista, documento do tenant, recibo, auditoria e logs não o carregam. Cadastros anteriores não têm CPF recuperável. Ver [ADR 032](adr/ADR-032-cpf-parlamentar-implantacao.md).
+
+O [ADR 031](adr/ADR-031-reutilizacao-conta-gabinete-cancelado.md) permite reutilizar a conta Auth do administrador de gabinete C10 cancelado somente pelo novo aceite verificado. Perfil/binding são substituídos atomicamente, sem herdar permissões antigas; o vínculo anterior é arquivado em `mandatoBillingAgreements/{oldTenant}/formerAdministrators/{actorHash}`. Contador de gestores antigo é ajustado e histórico financeiro permanece preservado. Não reassociar conta de gabinete ativo, onboarding ou pausado, plataforma, legado, perfil desativado ou vínculo inconsistente.
+
+## Formulários públicos de feedback
+
+`mandatoFeedback/{tenant}/forms/{form}` guarda a configuração, contadores e respostas privadas; os índices privados `mandatoFeedbackLinks` e `mandatoFeedbackWithdrawals` associam hashes de capacidades às suas finalidades. A resposta contém contatos e texto autodeclarados até a retirada; não constitui identidade verificada, inscrição, pessoa ou apoio. O [contrato C08](specs/mandato-prime-events-contract.md#formulários-públicos-e-campanhas-rf-29) define campos, ciclo de vida e limites.

@@ -5,10 +5,10 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../lib/mandato-session.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
-const { createMandatoSession, validateMandatoAccess } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { createMandatoSession, validateMandatoAccess, usesMandatoV2Workspace } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const context = (uid = 'fixture-user') => ({ version: 1, uid, linkedTenantId: 'fixture-office', platformAdmin: false, legacy: { role: 'admin', accessScope: 'full' }, capabilities: ['workspace.enter'], workspace: { tenantId: 'fixture-office', systemMode: 'mandate' } });
+const context = (uid = 'fixture-user') => ({ version: 1, uid, linkedTenantId: 'fixture-office', platformAdmin: false, legacy: { role: 'admin', accessScope: 'full' }, capabilities: ['workspace.enter'], workspace: { tenantId: 'fixture-office', systemMode: 'mandate', authorizationMode: 'legacy' } });
 function harness() {
   let observe, observationError;
   let authRequest = deferred();
@@ -112,6 +112,21 @@ test('explicit superadmin opens platform; leader and territorial users retain on
     assert.equal(h.session.getSnapshot().phase, access.platformAdmin ? 'ready-platform' : 'ready-workspace');
     assert.deepEqual(h.session.getSnapshot().access.capabilities, access.capabilities);
   }
+});
+
+test('Mandato opens the v2 shell only when the server confirms its authorization mode', () => {
+  const legacy = context();
+  const v2 = { ...legacy, workspace: { ...legacy.workspace, authorizationMode: 'c02-v2' } };
+  assert.equal(usesMandatoV2Workspace(validateMandatoAccess(legacy, legacy.uid)), false);
+  assert.equal(usesMandatoV2Workspace(validateMandatoAccess(v2, v2.uid)), true);
+  for (const authorizationMode of [undefined, 'other']) {
+    assert.equal(validateMandatoAccess({ ...v2, workspace: { ...v2.workspace, authorizationMode } }, v2.uid), null);
+  }
+
+  const platform = { ...legacy, platformAdmin: true, linkedTenantId: null, capabilities: ['platform.enter', 'workspace.enter'], workspace: { tenantId: 'fixture-office', systemMode: 'mandate' } };
+  assert.equal(usesMandatoV2Workspace(validateMandatoAccess(platform, platform.uid)), false);
+  const campaign = { ...legacy, workspace: { tenantId: 'fixture-office', systemMode: 'campaign' } };
+  assert.equal(usesMandatoV2Workspace(validateMandatoAccess(campaign, campaign.uid)), false);
 });
 
 test('auth observation error clears context and never grants access', async () => {

@@ -31,4 +31,29 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 
 - [ADR 019 — Diagnóstico de valores de emendas em desenvolvimento](ADR-019-diagnostico-dev-emendas.md)
 
+- [ADR 020 — Governança de gabinete e permissões por ação (proposto)](ADR-020-governanca-gabinete-permissoes.md)
+- [ADR 021 — Sessões temporárias de suporte da plataforma](ADR-021-sessoes-temporarias-de-suporte.md)
+- [ADR 022 — App Check no console da plataforma](ADR-022-app-check-plataforma.md)
+- [ADR 023 — Ciclo de vida, pausa e cancelamento de tenants](ADR-023-ciclo-de-vida-de-tenants.md)
+
+- [ADR 024 — Planos, implantação e faturamento do Mandato](ADR-024-planos-implantacao-faturamento-mandato.md)
+
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.
+
+- [ADR 025 — Destinatário recuperável da implantação](ADR-025-destinatario-recuperavel-implantacao.md)
+
+- [ADR 026 — Cadastro Auth pelo convidado](ADR-026-cadastro-auth-pelo-convidado.md)
+
+- [ADR 027 — E-mail do convite na ativação](ADR-027-email-do-convite-na-ativacao.md)
+
+- [ADR 028 — E-mail no fragmento do convite](ADR-028-email-no-fragmento-do-convite.md)
+
+- [ADR 029 — App Check da ativação no emulador](ADR-029-app-check-ativacao-emulador.md)
+
+- [ADR 030 — Ativação automática após aceite verificado](ADR-030-ativacao-automatica-apos-aceite.md)
+
+- [ADR 031 — Reutilização da conta de gabinete cancelado](ADR-031-reutilizacao-conta-gabinete-cancelado.md)
+
+- [ADR 032 — CPF do parlamentar na implantação](ADR-032-cpf-parlamentar-implantacao.md)
+
+- [ADR 033 — App Check da governança no emulador](ADR-033-app-check-governanca-emulador.md)

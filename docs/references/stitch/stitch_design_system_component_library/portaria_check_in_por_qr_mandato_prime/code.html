@@ -1,0 +1,507 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portaria &amp; Check-in por QR — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style data-stitch-css-vh="b3c9a80127745622===
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  ">
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(1024px - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-[1024px] flex flex-col frosted-screen-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP BAR ENXUTA DE PORTARIA -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg flex items-center justify-between gap-4">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="../agenda-eventos/AgendaEventos.html" class="flex items-center gap-2.5 shrink-0">
+          <span class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-none mt-0.5">Portaria &amp; Check-in por QR</span>
+          </div>
+        </a>
+
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm whitespace-nowrap">
+          <span class="material-symbols-outlined" aria-hidden="true">event</span>
+          <span data-design-text-token="label-sm">Encontro Regional de Saúde • Campinas/SP</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <a href="../agenda-eventos/AgendaEventos.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm whitespace-nowrap">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-sm">Voltar à Agenda</span>
+        </a>
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden md:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">JM</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Júlia Mendes</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-none mt-0.5">Portaria • Visão Enxuta</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 w-full max-w-6xl mx-auto p-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- CABEÇALHO + KPIs DE PRESENÇA -->
+      <section aria-label="Resumo de presença do evento" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-col gap-1 max-w-prose">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Credenciamento &amp; Leitura de Entrada</h1>
+            <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+              Leia o QR de entrada recebido após a inscrição para confirmar presença. Quem ainda não se inscreveu pode ler o QR de inscrição na recepção.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <div class="h-full rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-1">
+            <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Total de Inscritos</span>
+            <span data-design-text-token="display-lg" class="font-headline text-display-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">142</span>
+            <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Inscrição não confirma presença</span>
+          </div>
+          <div class="h-full rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-1">
+            <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Presentes Confirmados</span>
+            <span id="kpi-present" data-design-text-token="display-lg" class="font-headline text-display-lg text-light-secondary dark:text-dark-secondary tabular-nums">68</span>
+            <span id="kpi-pct" data-design-text-token="body-sm" class="text-body-sm text-light-secondary dark:text-dark-secondary tabular-nums">47,9% de comparecimento</span>
+          </div>
+          <div class="h-full rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-1">
+            <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Aguardando Entrada</span>
+            <span id="kpi-pending" data-design-text-token="display-lg" class="font-headline text-display-lg text-light-primary dark:text-dark-primary tabular-nums">74</span>
+            <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Pendentes de leitura na portaria</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- GRID: LEITOR DE QR DE ENTRADA (2/3) + QR DE INSCRIÇÃO (1/3) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-start">
+
+        <!-- LEITOR DE CREDENCIAL -->
+        <section aria-label="Leitor de QR de entrada" class="lg:col-span-2 rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Validar QR de Entrada</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">Leitor Pronto</span>
+          </div>
+
+          <form onsubmit="validateCode(event)" class="flex flex-wrap items-center gap-3">
+            <div class="relative flex-1 min-w-[240px]">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">qr_code_2</span>
+              <input id="qr-input" type="text" value="ENT-2026-8841" placeholder="Leia ou digite o código da credencial (ex.: ENT-2026-8841)" class="w-full pl-9 pr-3 py-2.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+            </div>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-sm whitespace-nowrap">
+              <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+              <span>Confirmar Entrada</span>
+            </button>
+          </form>
+
+          <!-- TESTE RÁPIDO DE ESTADOS -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Simular leitura:</span>
+            <button type="button" onclick="simulateScan(&#39;valid&#39;)" class="px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap">QR Válido</button>
+            <button type="button" onclick="simulateScan(&#39;repeat&#39;)" class="px-2.5 py-1 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm whitespace-nowrap">QR Repetido</button>
+            <button type="button" onclick="simulateScan(&#39;invalid&#39;)" class="px-2.5 py-1 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm whitespace-nowrap">QR Inválido</button>
+          </div>
+
+          <!-- RESULTADO DA ÚLTIMA LEITURA -->
+          <div id="scan-result" class="p-4 rounded bg-light-secondary-container/60 dark:bg-dark-secondary-container/60 border border-light-secondary/30 dark:border-dark-secondary/30 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="w-10 h-10 rounded-full bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary flex items-center justify-center shrink-0">
+                <span id="scan-icon" class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+              </span>
+              <div class="flex flex-col">
+                <span id="scan-title" data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Presença Confirmada — Ver. Marcos Tavares</span>
+                <span id="scan-desc" data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Credencial ENT-2026-8841 • Sorocaba/SP • Entrada registrada às 09:34</span>
+              </div>
+            </div>
+            <a href="../perfil-lideranca/PerfilLideranca.html" class="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm whitespace-nowrap">Ver Perfil</a>
+          </div>
+        </section>
+
+        <!-- QR DE INSCRIÇÃO NA RECEPÇÃO -->
+        <aside aria-label="QR de inscrição para novos participantes" class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col items-center text-center gap-3">
+          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Para quem ainda não se inscreveu</span>
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">QR de Inscrição no Evento</h2>
+          <div class="w-36 h-36 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center">
+            <span class="material-symbols-outlined text-light-on-surface dark:text-dark-on-surface" style="font-size: 72px;" aria-hidden="true">qr_code_2</span>
+          </div>
+          <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">mp.leg.br/evento/saude-campinas</span>
+          <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Após concluir a inscrição, o participante recebe seu QR de entrada individual na tela e no WhatsApp.
+          </p>
+        </aside>
+
+      </div>
+
+      <!-- TABELA DE INSCRITOS & CHECK-IN MANUAL -->
+      <section aria-label="Lista de inscritos e check-in manual" class="rounded-lg bg-light-surface dark:bg-dark-surface shadow-soft-premium atomic-border overflow-hidden">
+        <div class="p-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Lista de Inscritos &amp; Check-in Manual</h2>
+          <div class="relative min-w-[240px]">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">search</span>
+            <input type="search" placeholder="Filtrar inscrito por nome ou cidade..." class="w-full pl-9 pr-3 py-1.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border-b border-light-outline-variant dark:border-dark-outline-variant">
+                <th class="px-gutter-md py-2.5 text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Participante</th>
+                <th class="px-gutter-md py-2.5 text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Município / Entidade</th>
+                <th class="px-gutter-md py-2.5 text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Credencial</th>
+                <th class="px-gutter-md py-2.5 text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Status</th>
+                <th class="px-gutter-md py-2.5 text-right text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Ação</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant text-body-sm">
+              <tr>
+                <td class="px-gutter-md py-3 font-medium">Ver. Marcos Tavares</td>
+                <td class="px-gutter-md py-3">Sorocaba/SP • Câmara Municipal</td>
+                <td class="px-gutter-md py-3 font-mono text-mono-sm">ENT-2026-8841</td>
+                <td class="px-gutter-md py-3"><span class="px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">Presente • 09:34</span></td>
+                <td class="px-gutter-md py-3 text-right"><span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Confirmado</span></td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-3 font-medium">Dra. Helena Prado</td>
+                <td class="px-gutter-md py-3">Campinas/SP • Santa Casa</td>
+                <td class="px-gutter-md py-3 font-mono text-mono-sm">ENT-2026-8842</td>
+                <td class="px-gutter-md py-3"><span class="px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">Presente • 09:28</span></td>
+                <td class="px-gutter-md py-3 text-right"><span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Confirmado</span></td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-3 font-medium">Ana Paula Ferreira</td>
+                <td class="px-gutter-md py-3">Ribeirão Preto/SP • Assoc. Vida Nova</td>
+                <td class="px-gutter-md py-3 font-mono text-mono-sm">ENT-2026-8849</td>
+                <td class="px-gutter-md py-3"><span id="row3-status" class="px-2 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm">Inscrito (Aguardando)</span></td>
+                <td class="px-gutter-md py-3 text-right"><button type="button" onclick="confirmRow3(this)" class="px-3 py-1 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-sm whitespace-nowrap">Confirmar Entrada</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-4">
+      <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Portaria &amp; Check-in • Presenças sincronizadas com o Relatório do Evento</span>
+      <a href="../agenda-eventos/AgendaEventos.html" class="text-label-sm text-light-primary dark:text-dark-primary">Ver Relatório do Evento</a>
+    </footer>
+
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    function simulateScan(state) {
+      const box = document.getElementById('scan-result');
+      const icon = document.getElementById('scan-icon');
+      const title = document.getElementById('scan-title');
+      const desc = document.getElementById('scan-desc');
+
+      if (state === 'valid') {
+        box.className = 'p-4 rounded bg-light-secondary-container/60 dark:bg-dark-secondary-container/60 border border-light-secondary/30 dark:border-dark-secondary/30 flex flex-wrap items-center justify-between gap-3';
+        icon.textContent = 'check_circle';
+        title.textContent = 'Presença Confirmada — Ver. Marcos Tavares';
+        desc.textContent = 'Credencial ENT-2026-8841 • Sorocaba/SP • Entrada registrada às 09:34';
+      } else if (state === 'repeat') {
+        box.className = 'p-4 rounded bg-light-tertiary-container/70 dark:bg-dark-tertiary-container/70 border border-light-tertiary/40 dark:border-dark-tertiary/40 flex flex-wrap items-center justify-between gap-3';
+        icon.textContent = 'warning';
+        title.textContent = 'Atenção: Credencial Já Utilizada';
+        desc.textContent = 'ENT-2026-8841 já teve entrada registrada às 09:34 por Júlia Mendes.';
+      } else {
+        box.className = 'p-4 rounded bg-light-error-container/70 dark:bg-dark-error-container/70 border border-light-error/40 dark:border-dark-error/40 flex flex-wrap items-center justify-between gap-3';
+        icon.textContent = 'error';
+        title.textContent = 'QR Inválido ou de Outro Evento';
+        desc.textContent = 'Código não localizado na lista de inscritos deste evento. Oriente a inscrição na recepção.';
+      }
+    }
+
+    function validateCode(event) {
+      event.preventDefault();
+      simulateScan('valid');
+    }
+
+    function confirmRow3(btn) {
+      const status = document.getElementById('row3-status');
+      status.className = 'px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm';
+      status.textContent = 'Presente • Agora';
+      btn.replaceWith(Object.assign(document.createElement('span'), { className: 'text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant', textContent: 'Confirmado' }));
+      document.getElementById('kpi-present').textContent = '69';
+      document.getElementById('kpi-pct').textContent = '48,6% de comparecimento';
+      document.getElementById('kpi-pending').textContent = '73';
+    }
+  </script>
+
+
+</body></html>

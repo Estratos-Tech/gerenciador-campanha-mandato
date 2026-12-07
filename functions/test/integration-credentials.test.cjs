@@ -47,6 +47,27 @@ test('backend decrypts value and returns independent, secret-free provenance', a
   assert.ok(!JSON.stringify(result.provenance).includes(value));
   assert.ok(!JSON.stringify(f.doc).includes(value));
 });
+test('event registration signing key uses the protected HML credential boundary', async () => {
+  const credential='MANDATO_EVENT_TOKEN_KEY', secret=randomBytes(32).toString('base64url');
+  const f=fixture(document({name:credential,value:secret}));
+  assert.equal((await f.read(credential)).value,secret);
+  assert.deepEqual(f.reads,[`integrationCredentials/${credential}`]);
+  assert.ok(!JSON.stringify(f.doc).includes(secret));
+});
+test('advisor intake key has an independent protected HML credential boundary', async () => {
+  const credential='MANDATO_INTAKE_TOKEN_KEY', secret=randomBytes(32).toString('base64url');
+  const f=fixture(document({name:credential,value:secret}));
+  assert.equal((await f.read(credential)).value,secret);
+  assert.deepEqual(f.reads,[`integrationCredentials/${credential}`]);
+  assert.ok(!JSON.stringify(f.doc).includes(secret));
+});
+test('governance v2 cursor key uses its own protected HML credential', async () => {
+  const credential='MANDATO_GOVERNANCE_CURSOR_KEY', secret=randomBytes(32).toString('base64url');
+  const f=fixture(document({name:credential,value:secret}));
+  assert.equal((await f.read(credential)).value,secret);
+  assert.deepEqual(f.reads,[`integrationCredentials/${credential}`]);
+  assert.ok(!JSON.stringify(f.doc).includes(secret));
+});
 test('missing configuration and denied access are explicit and never expose provider errors', async () => {
   const f = fixture(); f.doc = undefined;
   await assert.rejects(f.read(), {code: 'failed-precondition'});

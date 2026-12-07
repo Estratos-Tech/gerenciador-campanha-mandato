@@ -17,6 +17,7 @@ const environment = (production = false) => {
     VITE_DEPLOY_ENVIRONMENT: deployment,
     FIREBASE_PROJECT_ID: project,
     FIREBASE_HOSTING_SITES: '["explicit-site-one","explicit-site-two"]',
+    FIREBASE_APP_CHECK_SITE_KEY: 'public-app-check-site-key-for-tests',
     FIREBASE_WEB_CONFIG: JSON.stringify({
       projectId: project,
       apiKey: 'public-api-key',
@@ -35,6 +36,7 @@ for (const production of [false, true]) {
     const original = structuredClone(source);
     const result = prepareDeploy(source, environment(production));
     assert.deepEqual(result.sites, ['explicit-site-one', 'explicit-site-two']);
+    assert.equal(result.appCheckSiteKey, environment(production).FIREBASE_APP_CHECK_SITE_KEY);
     assert.equal(result.config.hosting.length, 2);
     const template = structuredClone(source.hosting[0]);
     delete template.site;
@@ -73,6 +75,9 @@ const invalidCases = [
   ['demo project', { FIREBASE_PROJECT_ID: 'demo-campanha-local' }],
   ['invalid provider', { GCP_WORKLOAD_IDENTITY_PROVIDER: 'provider' }],
   ['invalid account', { GCP_DEPLOY_SERVICE_ACCOUNT: 'not-an-email' }],
+  ['blank App Check key', { FIREBASE_APP_CHECK_SITE_KEY: ' ' }],
+  ['short App Check key', { FIREBASE_APP_CHECK_SITE_KEY: 'short' }],
+  ['App Check env injection', { FIREBASE_APP_CHECK_SITE_KEY: 'public-site-key-for-test\nOTHER=value' }],
 ];
 for (const [name, patch] of invalidCases) {
   test(`rejects ${name}`, () => assert.throws(() => prepareDeploy(source, { ...environment(), ...patch })));
@@ -119,10 +124,10 @@ test('CLI generates config, exports compact public config, and logs only safe su
     const result = spawnSync(process.execPath, [script], { cwd: directory, env, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(readFileSync(join(directory, 'firebase.ci.json'), 'utf8')).hosting[0].site, 'explicit-site-one');
-    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), `VITE_FIREBASE_CONFIG=${env.FIREBASE_WEB_CONFIG}\n`);
+    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), `VITE_FIREBASE_CONFIG=${env.FIREBASE_WEB_CONFIG}\nVITE_APP_CHECK_SITE_KEY=${env.FIREBASE_APP_CHECK_SITE_KEY}\n`);
     assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /Storage is excluded/);
     assert.match(result.stdout, new RegExp(env.GITHUB_SHA));
-    assert.doesNotMatch(result.stdout, /public-api-key|gserviceaccount|workloadIdentityPools/);
+    assert.doesNotMatch(result.stdout, /public-api-key|public-app-check-site-key-for-tests|gserviceaccount|workloadIdentityPools/);
     // JSON whitespace and embedded newlines must not create workflow env entries.
     const config = { ...JSON.parse(env.FIREBASE_WEB_CONFIG), extra: '\nINJECTED=value\n' };
     writeFileSync(env.GITHUB_ENV, '');
@@ -132,7 +137,7 @@ test('CLI generates config, exports compact public config, and logs only safe su
       encoding: 'utf8',
     });
     assert.equal(pretty.status, 0, pretty.stderr);
-    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), `VITE_FIREBASE_CONFIG=${JSON.stringify(config)}\n`);
+    assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), `VITE_FIREBASE_CONFIG=${JSON.stringify(config)}\nVITE_APP_CHECK_SITE_KEY=${env.FIREBASE_APP_CHECK_SITE_KEY}\n`);
     rmSync(join(directory, 'firebase.ci.json'));
     const failed = spawnSync(process.execPath, [script], { cwd: directory, env: { ...env, FIREBASE_PROJECT_ID: '' }, encoding: 'utf8' });
     assert.equal(failed.status, 1);
@@ -140,4 +145,11 @@ test('CLI generates config, exports compact public config, and logs only safe su
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('workflow passes the environment public App Check key through the validated preflight before build', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/ci-deploy.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /FIREBASE_APP_CHECK_SITE_KEY:\s*\$\{\{ vars\.FIREBASE_APP_CHECK_SITE_KEY \}\}/);
+  assert.ok(workflow.indexOf('run: node scripts/prepare-deploy.mjs') < workflow.indexOf('run: npm run check:deploy'));
+  assert.doesNotMatch(workflow, /FIREBASE_APPCHECK_DEBUG_TOKEN|APP_CHECK_DEBUG_TOKEN/);
 });

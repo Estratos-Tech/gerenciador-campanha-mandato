@@ -13,8 +13,17 @@ import { registerLoginCases } from "./mandato-ui/login-cases.mjs";
 import { registerConsoleCases } from "./mandato-ui/console-cases.mjs";
 import { registerThemeCases } from "./mandato-ui/theme-cases.mjs";
 
+import {registerTeamV2Cases} from "./mandato-ui/team-v2-cases.mjs";
+import {registerGovernanceV2Cases} from "./mandato-ui/governance-v2-cases.mjs";
+import { registerWorkbenchCases } from "./mandato-ui/workbench-cases.mjs";
+import { registerLegislativeCases } from "./mandato-ui/legislative-cases.mjs";
+import { registerBudgetCases } from "./mandato-ui/budget-cases.mjs";
+import { registerTrackingCases } from "./mandato-ui/tracking-cases.mjs";
+import { registerNavigationCases } from "./mandato-ui/navigation-cases.mjs";
+import { registerIntegrationsCases } from "./mandato-ui/integrations-cases.mjs";
 import { registerTypographyCases } from "./mandato-ui/typography-cases.mjs";
 import { registerMotionCases } from "./mandato-ui/motion-cases.mjs";
+import { registerPlatformAdminCases } from "./mandato-ui/platform-admin-cases.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -32,7 +41,16 @@ registerLoginCases(register);
 registerConsoleCases(register);
 registerThemeCases(register);
 registerMotionCases(register);
+registerPlatformAdminCases(register);
 registerTypographyCases(register);
+registerIntegrationsCases(register);
+registerNavigationCases(register);
+registerTrackingCases(register);
+registerBudgetCases(register);
+registerLegislativeCases(register);
+registerWorkbenchCases(register);
+registerGovernanceV2Cases(register);
+registerTeamV2Cases(register);
 assert.equal(
   new Set(cases.map((item) => item.name)).size,
   cases.length,
@@ -41,7 +59,7 @@ assert.equal(
 const groups = ["full", ...new Set(cases.flatMap((item) => item.tags))];
 if (values.help) {
   console.log(
-    "node tests/mandato-ui.browser.mjs [--group=full|login|console|modal-close|console-list|console-invites|login-errors|theme-switch|motion|typography|smoke] [--match=texto] [--screenshots] [--workers=3] [--list]",
+    "node tests/mandato-ui.browser.mjs [--group=full|login|console|modal-close|console-list|console-invites|login-errors|theme-switch|motion|typography|integrations|navigation|tracking|smoke] [--match=texto] [--screenshots] [--workers=3] [--list]",
   );
   process.exit(0);
 }
@@ -146,7 +164,7 @@ try {
       origin: fixture.origin,
       goto: async (
         params = {},
-        pathname = item.fixture === "console" ? "/administracao-plataforma" : "/",
+        pathname = item.fixture === "legislative" ? "/propostas" : item.fixture === "budget" ? "/emendas" : item.fixture === "console" ? "/administracao-plataforma" : item.fixture === "integrations" ? "/integracoes" : item.fixture === "tracking" ? "/emendas/acompanhamento" : "/",
       ) => {
         const url = new URL(pathname, fixture.origin);
         url.searchParams.set("controls", "1");

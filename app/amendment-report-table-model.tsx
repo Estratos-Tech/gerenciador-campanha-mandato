@@ -96,7 +96,7 @@ function proposalRow(p: Proposal, indicated: number | null, previousCents: numbe
       {r.source === "discricionarias" && p.instruments.map(i=><small key={i.record.id}>Instrumento {i.record.instrumentId || "sem número publicado"} · {i.status.primary}</small>)}</>,
     <>{partyLabel(p.party.name,r.municipality,p.party.document,tenantId,year)}{metadata.length>0 && <small>{metadata.join(" · ")}</small>}</>,
     p.party.document && documentLink(p.party.document,year),proposalStatus,indicatedCell,p.attributedAmount!=null ? reportMoney(p.attributedAmount) : unknown,
-    p.publishedCommitted != null || r.committed != null ? finance(p.publishedCommitted ?? r.committed,"Empenhado","Não empenhado","Valor publicado na proposta") : linkedDocument ? <b className="rt-success">Empenho publicado</b> : unknown,
+    p.publishedCommitted != null || r.committed != null ? <>{r.publishedCommitmentNumber&&<small>NE {r.publishedCommitmentNumber}</small>}{finance(p.publishedCommitted ?? r.committed,"Empenhado","Não empenhado","Valor publicado na proposta")}</> : linkedDocument ? <b className="rt-success">Empenho publicado</b> : unknown,
     finance(p.publishedPaid ?? r.paid,"Pago na proposta","Não","Pagamento publicado no âmbito da proposta")]} />;
 }
 
@@ -147,7 +147,7 @@ export function buildAmendmentReportLines(view:ReportTableView,amendment:string,
         paid?"Pago":statusCell(first.status), indicated!=null?<>{reportMoney(indicated)}{fundsWithPendingProgramming.has(fund.key) && <small title="Total indicado ao fundo, inclusive programações sem OB">Inclui sem OB</small>}</>:unknown,
         paid ? registered!=null ? reportMoney(registered):unknown : fund.total!=null ? reportMoney(fund.total):unknown,
         finance(commitment,"Empenhado","Não empenhado","Empenho publicado por programação única; não soma OBs repetidas"),
-        paid?<details className="rt-orders"><summary><b className="rt-success">Sim</b><small>{reportMoney(fund.total)}</small></summary>{fund.entries.map(e=><small key={e.record.id}>OB {e.record.instrumentId} · {e.record.date} · {reportMoney(e.record.amount)}</small>)}</details>:"OB não publicada nesta exportação"]}/>});
+        paid?<details className="rt-orders"><summary><b className="rt-success">Sim</b><small>{reportMoney(fund.total)}</small></summary>{fund.entries.map(e=><small key={e.record.id}>OB {e.record.instrumentId || 'número não informado'} · {e.record.date || (e.record.paymentPublishedMonth ? `mês publicado: ${e.record.paymentPublishedMonth}` : 'data não informada')} · {reportMoney(e.record.amount)}</small>)}</details>:"OB não publicada nesta exportação"]}/>});
     }
   }
   const plans=view.operationalTables.get("Planos de ação") || [];
@@ -165,10 +165,10 @@ export function buildAmendmentReportLines(view:ReportTableView,amendment:string,
     const receiver=parties.size===1 && direct.size===1 ? [...parties.values()][0][0]:undefined;
     const allocation=entries.every(e=>e.record.budgetAmount===r.budgetAmount) ? r.budgetAmount : null;
     const paidDocument=receiver && docs.some(record=>record.beneficiaryDocument===receiver.beneficiaryDocument && record.status==="Pagamento" && /\d{4}OB\d+$/.test(record.documentCode || ""));
-    content.push({node:<Row key={'direct-'+key} kind="direct" cells={["Aplicação direta",<>{receiver?.beneficiary || r.budgetUnitName || "Órgão executor"}<small>{receiver?"Favorecido da execução":"Execução pelo próprio órgão"}</small></>,
-      receiver?.beneficiaryDocument && documentLink(receiver.beneficiaryDocument,year),<>{"Aplicação direta"}{paidDocument && <span className="rt-tag rt-financial">Pagamento documentado</span>}</>,unknown,allocation!=null? <>{reportMoney(allocation)}<small>Dotação da classificação</small></>:unknown,
-      receiver && docs.some(record=>record.status==="Empenho")?<b className="rt-success">Empenho publicado</b>:unknown,
-      paidDocument ? <><b className="rt-success">Sim</b><small>Valor da OB indisponível neste registro</small></> : unknown]}/>});
+    content.push({node:<Row key={'direct-'+key} kind="direct" cells={["Aplicação direta",<>{receiver?.beneficiary || r.beneficiary || r.budgetUnitName || "Órgão executor"}<small>{receiver?"Favorecido da execução":"Execução pelo próprio órgão"}</small></>,
+      receiver?.beneficiaryDocument && documentLink(receiver.beneficiaryDocument,year),<>{"Aplicação direta"}{paidDocument && <span className="rt-tag rt-financial">Pagamento documentado</span>}</>,unknown,allocation!=null? <>{reportMoney(allocation)}<small>Dotação da classificação</small></>:r.amount!=null?reportMoney(r.amount):unknown,
+      receiver && docs.some(record=>record.status==="Empenho")?<b className="rt-success">Empenho publicado</b>:finance(r.committed,"Empenhado","Não empenhado"),
+      paidDocument ? <><b className="rt-success">Sim</b><small>Valor da OB indisponível neste registro</small></> : finance(r.paid,"Pago publicado","Não")]}/>});
   }
   // SIOP identifies current budget allocations. Other source-only mentions remain available in the evidence.
   const hasSiop=indications.some(e=>e.record.source==="siop");

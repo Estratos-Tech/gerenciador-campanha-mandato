@@ -17,7 +17,7 @@ export async function getDoc(uid: string) {
 }
 const params = new URLSearchParams(location.search);
 const scenario = params.get('scenario') || 'login';
-const context = (uid = 'fixture-user'): MandatoAccessContext => ({ version: 1, uid, linkedTenantId: 'fixture-office', platformAdmin: false, legacy: { role: 'admin', accessScope: 'full' }, capabilities: ['workspace.enter'], workspace: { tenantId: 'fixture-office', systemMode: 'mandate' } });
+const context = (uid = 'fixture-user', authorizationMode: 'legacy' | 'c02-v2' = 'legacy'): MandatoAccessContext => ({ version: 1, uid, linkedTenantId: 'fixture-office', platformAdmin: false, legacy: { role: 'admin', accessScope: 'full' }, capabilities: ['workspace.enter'], workspace: { tenantId: 'fixture-office', systemMode: 'mandate', authorizationMode } });
 let observer: (user: { uid: string } | null) => void = () => {};
 let requests = 0;
 const pending: Array<(value: unknown) => void> = [];
@@ -44,7 +44,7 @@ export const session = createMandatoSession({
     if (scenario === 'unknown-version') return { ...context(), version: 2 };
     if (scenario === 'mismatched-uid') return context('other-user');
     if (scenario === 'platform') return { ...context(), platformAdmin: true, linkedTenantId: null, workspace: null, capabilities: ['platform.enter'] };
-    return context();
+    return context('fixture-user', scenario === 'c02-v2' ? 'c02-v2' : 'legacy');
   },
   async signOut() { observer(null); },
 });

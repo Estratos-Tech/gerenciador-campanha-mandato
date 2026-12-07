@@ -41,10 +41,17 @@ export function validateMandatoAccess(value: unknown, uid: string): MandatoAcces
   const platform = data.capabilities.includes('platform.enter');
   if (workspace !== (data.workspace !== null)) return null;
   if (workspace && (!data.workspace || !id(data.workspace.tenantId) || !['campaign', 'mandate'].includes(data.workspace.systemMode))) return null;
+  if (!data.platformAdmin && data.workspace?.systemMode === 'mandate' &&
+    data.workspace.authorizationMode !== 'legacy' && data.workspace.authorizationMode !== 'c02-v2') return null;
   if (data.platformAdmin) {
     if (!platform || data.legacy.role !== 'admin' || data.legacy.accessScope !== 'full') return null;
   } else if (platform || !workspace || !data.linkedTenantId || data.linkedTenantId !== data.workspace?.tenantId) return null;
   return data;
+}
+
+export function usesMandatoV2Workspace(access: MandatoAccessContext) {
+  return !access.platformAdmin && access.workspace?.systemMode === 'mandate' &&
+    access.workspace.authorizationMode === 'c02-v2';
 }
 
 /** Memory-only session state. Every async result is tied to its generation and UID. */

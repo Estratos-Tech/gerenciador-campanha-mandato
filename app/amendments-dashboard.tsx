@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import {Link} from 'react-router-dom';
 const AmendmentsDiagnostics=lazy(()=>import('./amendments-diagnostics'));
 import { requestAmendments } from "./amendments-client";
-import type { SearchResult, Unified, Settings, State } from "./amendments-types";
+import type { SearchResult, Unified, Settings, State, RefreshProgress } from "./amendments-types";
 import { summarizeAmendments } from "./amendments-snapshot";
 import { combineAmendmentYears, type CombinedSnapshot, type YearSnapshot } from "./amendments-multi-year";
 import { amendmentCoverageMatrix, amendmentExecutionStages, amendmentTerritoryRanking, rankIndicationPressure } from "./amendments-dashboard-model";
@@ -87,6 +87,9 @@ const sourceState: Record<string, string> = {
   not_linked: "Sem vínculo",
   refreshing: "Em atualização",
   pending: "Pendente",
+};
+const refreshSourceLabel:Record<string,string>={
+  preparing:"Preparando atualização",transferegov:"Transferegov — transferências especiais",transparencia:"Portal da Transparência",parcerias:"Transferegov — parcerias",discricionarias:"Transferegov — discricionárias e legais","impedimentos-publicos":"Planejamento — impedimentos",siop:"SIOP",coletivas:"Emendas coletivas","investsus-fns":"FNS — portal público",fnas:"FNAS — repasses fundo a fundo",fnde:"FNDE",materialize:"Consolidando o retrato","programas-transferegov":"Programas do Transferegov",complete:"Atualização concluída",failed:"Atualização interrompida",
 };
 const dashboardIndicatorHelp: Record<string, { purpose: string; calculation: string }> = {
   budget: {
@@ -224,6 +227,7 @@ export function AmendmentsDashboard({
   const [territoryFilter,setTerritoryFilter]=useState<AmendmentTerritoryFilter>({states:[],municipalities:[]});
   useEffect(() => {setTerritory({uf: "", municipality: ""});setTerritoryFilter({states:[],municipalities:[]});}, [cacheOwner, tenantId, context?.identityKey]);
   const [sourcesRefreshing, setSourcesRefreshing] = useState(false),
+    [sourceRefreshProgress,setSourceRefreshProgress]=useState<RefreshProgress|null>(null),
     [sourceRefreshMessage, setSourceRefreshMessage] = useState(""),
     [sourceRefreshError, setSourceRefreshError] = useState("");
   const [pdfOpen,setPdfOpen]=useState(false);
@@ -379,19 +383,33 @@ export function AmendmentsDashboard({
     setSourcesRefreshing(true);
     setSourceRefreshMessage("");
     setSourceRefreshError("");
+    setSourceRefreshProgress({status:"running",year:selectedYears[0]||null,source:"preparing",statusLabel:"Preparando atualização",completed:0,total:1,updatedAt:null});
+    let progressReading=false;
+    const readProgress=async()=>{
+      if(progressReading)return;progressReading=true;
+      try{const {data}=await requestAmendments<{refreshing:boolean;progress:RefreshProgress|null}>(tenantId,"refreshProgress");if(data.progress)setSourceRefreshProgress(data.progress);}
+      catch{/* A atualização principal continua; falha de telemetria não vira falha da coleta. */}
+      finally{progressReading=false;}
+    };
+    const progressTimer=window.setInterval(()=>void readProgress(),2000);
     const failed:number[]=[],updated:number[]=[],failureMessages:string[]=[];
-    for(const selectedYear of selectedYears){
-      try{
-        const {data}=await requestAmendments<State>(tenantId,"sync",{year:selectedYear});
-        writeAmendmentsCache("state",[cacheOwner,tenantId],data);
-        setSourceSettings(data.settings);
-        updated.push(selectedYear);
-        clearAmendmentsCache("snapshot",[cacheOwner,tenantId,identityKey,selectedYear]);
-        clearAmendmentsCachePrefix("collective",[cacheOwner,tenantId,identityKey,selectedYear]);
-        clearAmendmentsCachePrefix("collective-read",[cacheOwner,tenantId,identityKey,selectedYear]);
-        clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,selectedYear]);
-        clearAmendmentsCache("house-position",[cacheOwner,tenantId,selectedYear]);
-      }catch(reason){failed.push(selectedYear);if(reason instanceof Error&&reason.message)failureMessages.push(`${selectedYear}: ${reason.message}`);}
+    try{
+      for(const selectedYear of selectedYears){
+        try{
+          const {data}=await requestAmendments<State>(tenantId,"sync",{year:selectedYear});
+          writeAmendmentsCache("state",[cacheOwner,tenantId],data);
+          setSourceSettings(data.settings);
+          if(data.refreshProgress)setSourceRefreshProgress(data.refreshProgress);
+          updated.push(selectedYear);
+          clearAmendmentsCache("snapshot",[cacheOwner,tenantId,identityKey,selectedYear]);
+          clearAmendmentsCachePrefix("collective",[cacheOwner,tenantId,identityKey,selectedYear]);
+          clearAmendmentsCachePrefix("collective-read",[cacheOwner,tenantId,identityKey,selectedYear]);
+          clearAmendmentsCachePrefix("beneficiary-profile",[cacheOwner,tenantId,selectedYear]);
+          clearAmendmentsCache("house-position",[cacheOwner,tenantId,selectedYear]);
+        }catch(reason){failed.push(selectedYear);if(reason instanceof Error&&reason.message)failureMessages.push(`${selectedYear}: ${reason.message}`);}
+      }
+    }finally{
+      window.clearInterval(progressTimer);await readProgress();
     }
     if(updated.length){setRevision(value=>value+1);setSourceRefreshMessage(`Atualização solicitada para ${updated.join(', ')}. O FNS foi incluído sem cooldown de frescor; confira a cobertura publicada.`);}
     if(failed.length)setSourceRefreshError(`Não foi possível atualizar ${failed.join(', ')}. O último retrato permanece disponível.${failureMessages.length?` Motivo: ${failureMessages.join(' · ')}`:''}`);
@@ -560,7 +578,7 @@ export function AmendmentsDashboard({
             disabled={!selectedYears.length || sourcesRefreshing}
             onClick={() => void refreshAllSources()}
           >
-            {sourcesRefreshing ? "Atualizando fontes…" : "Atualizar todas as fontes"}
+            {sourcesRefreshing&&sourceRefreshProgress?.total?`Atualizando · ${Math.min(100,Math.round(sourceRefreshProgress.completed/sourceRefreshProgress.total*100))}%`:sourcesRefreshing ? "Atualizando fontes…" : "Atualizar todas as fontes"}
           </button>
           <button className="ghost-button" type="button" onClick={()=>{setPdfError("");setPdfOptions(current=>({...current,theme:document.documentElement.classList.contains("dark")?"dark":"light"}));setPdfOpen(true);}}>Exportar PDF</button>
           {import.meta.env.DEV&&<button className="ghost-button" type="button" onClick={()=>setDiagnosticSelection('')}>Diagnóstico de valores e fontes · dev</button>}
@@ -569,6 +587,11 @@ export function AmendmentsDashboard({
               {sourceRefreshMessage}
             </span>
           )}
+          {sourcesRefreshing&&sourceRefreshProgress&&<div className="source-refresh-progress" role="status" aria-live="polite">
+            <span>{sourceRefreshProgress.year?`Exercício ${sourceRefreshProgress.year} · `:""}{refreshSourceLabel[sourceRefreshProgress.source]||sourceRefreshProgress.statusLabel||sourceRefreshProgress.source}</span>
+            <span>{sourceRefreshProgress.completed}/{sourceRefreshProgress.total} etapas</span>
+            <progress aria-label="Progresso da atualização das fontes" max={sourceRefreshProgress.total} value={sourceRefreshProgress.completed}/>
+          </div>}
           {sourceRefreshError && (
             <span className="source-refresh-status error-state" role="alert">
               {sourceRefreshError}

@@ -2,6 +2,31 @@
 
 Estas regras orientam os componentes do Mandato Prime nos temas claro e azul escuro, em desktop e dispositivos móveis. Devem ser preservadas ao criar ou alterar suas telas.
 
+## Consolidação Stitch em TEST
+
+Por solicitação do usuário, a aplicação consolidada a partir do pacote Stitch adota integralmente seu design system. Os HTMLs, cinco catálogos visuais e `mandato_prime_design_system.md` definem a apresentação, incluindo fontes, cores, iconografia, componentes, dimensões, superfícies, estados, movimento e temas. A cópia versionada e os links diretos por tela estão no [índice local das referências Stitch](docs/references/stitch/README.md). As páginas adicionais do sistema devem receber a mesma apresentação. O escopo e as etapas estão no [planejamento da consolidação](docs/specs/mandato-prime-stitch-test-inventory.md#adoção-integral-do-design-system-do-zip).
+
+As diretrizes de Console abaixo documentam a base das telas anteriores. Para a consolidação Stitch, a referência visual vigente é o ZIP. Centralizar seus tokens e componentes na biblioteca da consolidação e aplicar a eles os contratos locais e os requisitos de acessibilidade.
+
+## Fonte dos tokens
+
+- [tokens.css](components/prime/tokens.css) é a fonte da paleta azul, dos raios compartilhados e dos tokens semânticos usados pelos templates do Mandato Prime. O tema da tela é selecionado por `data-mp-theme="light|dark"`.
+- [console.css](components/prime/console.css), usado por [ConsoleTemplate](components/prime/console-template.tsx), define o padrão visual para novas telas Mandato Prime e para refatorações visuais futuras: superfícies, controles, formulários, tipografia, espaçamento e estados.
+- [mandate-soft-premium.css](app/mandate-soft-premium.css) e estilos específicos de telas anteriores permanecem como legado em uso durante a migração. Eles não são o padrão para telas novas; mantenha-os enquanto houver consumidores e não crie novas dependências neles.
+- Telas novas devem usar `ConsoleTemplate` quando precisarem do shell de navegação, tema e contexto. Conteúdo incorporado a um shell existente deve reutilizar os componentes e classes do Console, como `mp-console-surface`, `mp-console-panel`, `mp-console-primary` e `mp-console-secondary`.
+- Toda tela nova ou refatorada deve consumir os tokens semânticos. Valores locais ficam restritos a detalhes de composição sem equivalente no sistema; não crie paletas, raios, sombras ou escalas tipográficas paralelas.
+
+## Migração visual
+
+- O Console de `/administracao-plataforma` é a referência para a aparência padrão do produto nos temas claro e escuro.
+- A migração é progressiva. Preserve o comportamento e as folhas de estilo das telas legadas até que cada consumidor seja migrado e verificado.
+- Remova um estilo legado somente depois de confirmar que não há importações, seletores consumidos ou rotas ativas que dependam dele. Não apague uma folha compartilhada apenas por ela deixar de ser o padrão.
+- Componentes novos devem preferir os padrões compartilhados do Console. Uma exceção visual precisa resolver uma necessidade real da tela e continuar usando os tokens semânticos.
+
+## Navegação
+
+A barra superior seleciona o módulo e o menu lateral apresenta suas páginas disponíveis. A URL mantém ambas as seleções. O catálogo e as regras de permissão, responsividade e disponibilidade ficam em [Navegação por módulos](docs/frontend-navigation.md).
+
 ## Tipografia
 
 A tipografia deve reduzir o atrito entre o olho e o significado. Priorizar leitura e compreensão em cada escolha.
@@ -17,6 +42,14 @@ A tipografia deve reduzir o atrito entre o olho e o significado. Priorizar leitu
 - Usar aspas tipográficas e travessões quando apropriado à redação, preservando valores técnicos copiáveis. Evitar palavras isoladas na última linha com ajustes de largura e quebra equilibrada, sem inserir quebras rígidas em texto responsivo.
 - Usar números tabulares em dados comparáveis, revisões, datas, paginação e campos numéricos; manter números proporcionais em texto corrido.
 - Adaptar colunas e quebras à tipografia, preservar zoom e rolagem interna dos modais e evitar transbordamento horizontal. Não diminuir a fonte para esconder um problema de layout.
+
+## Cores semânticas nos textos
+
+- Usar verde para confirmação de evidência, âmbar para atenção/pendência ou cobertura parcial, vermelho para conflito/erro, azul para informação publicada e ações informativas, roxo para simulação e tom neutro legível para indisponibilidade ou contexto secundário.
+- Manter rótulos explícitos junto às cores: cor não pode ser a única indicação do estado. Em cores forçadas, preservar texto e cores do sistema.
+- Não atribuir sucesso ou fracasso financeiro pela magnitude do valor, pelo sinal de um ajuste ou pela posição em um ranking. Confirmação de pagamento publicado não equivale a confirmação de crédito em conta. Simulação nunca recebe a mesma indicação de confirmação de um dado publicado.
+- Centralizar a paleta por tema nos tokens `--mp-text-*` e reutilizar [SemanticText](components/prime/semantic-text.tsx). Aplicar o significado à informação de estado, preservando hierarquia e leitura dos valores.
+- Garantir contraste mínimo de 4,5:1 também sobre os fundos compostos de vidro e gradientes; não reduzir opacidade para representar ausência de dados.
 
 ## Seleção e foco
 

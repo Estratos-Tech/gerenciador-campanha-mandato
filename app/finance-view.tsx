@@ -480,6 +480,8 @@ const blankVehicleDraft = {
 };
 
 export function FinanceView({
+  initialTab = "overview",
+  onTabChange,
   expenses,
   fuelEntries,
   vehicles,
@@ -489,6 +491,8 @@ export function FinanceView({
   profile,
   tenantId,
 }: {
+  onTabChange?: (tab: "overview" | "forecast" | "expenses" | "contractors" | "fuel" | "vehicles" | "pix") => void;
+  initialTab?: "overview" | "forecast" | "expenses" | "contractors" | "fuel" | "vehicles" | "pix";
   expenses: CampaignExpense[];
   fuelEntries: FuelEntry[];
   vehicles: CampaignVehicle[];
@@ -520,7 +524,7 @@ export function FinanceView({
 
   const [tab, setTab] = useState<
     "overview" | "forecast" | "expenses" | "contractors" | "fuel" | "vehicles" | "pix"
-  >("overview");
+  >(initialTab);
   const [lastSync, setLastSync] = useState(new Date());
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1582,7 +1586,7 @@ export function FinanceView({
         </div>
         <p className="mt-3 text-sm text-muted-foreground">{categories.join(" · ")}</p>
       </section>
-      <div className="mt-7 flex gap-2 overflow-x-auto pb-1">
+      <div className="finance-section-tabs mt-7 flex gap-2 overflow-x-auto pb-1">
         {[
           ["overview", "Visão geral", Gauge],
           ["forecast", "Previsão de custos", Calculator],
@@ -1596,7 +1600,7 @@ export function FinanceView({
             type="button"
             key={value}
             aria-pressed={tab === value}
-            onClick={() => setTab(value)}
+            onClick={() => { setTab(value); onTabChange?.(value); }}
             className={`mandate-action flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold ${tab === value ? "bg-primary text-primary-foreground" : "border bg-card"}`}
           >
             <Icon className="size-4" />

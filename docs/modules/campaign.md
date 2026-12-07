@@ -45,3 +45,13 @@ Os formulários usam os controles Soft Premium compartilhados de `app/globals.cs
 - Tipos: `lib/campaign-types.ts`.
 - Escopo de tenant: `lib/tenant.ts`.
 - Autorização: `firestore.rules` e testes de tenant em `functions/test/`.
+
+O diretório e a recepção aditivos preservam as origens e raízes existentes, com grants, revisão e recibos próprios do [contrato C07](../specs/mandato-prime-political-contract.md). Cargo e localidade declarados não comprovam eleição ou exercício atual. O recurso permanece desativado enquanto sua migração e ativação não forem concluídas.
+
+O [C08](../specs/mandato-prime-events-contract.md) acrescenta backend local de eventos com convite opaco, consentimentos por finalidade, retirada/revogação e check-in interno único, além de acervo privado. Não cria pessoa ou liderança verificada a partir de inscrição autodeclarada. O [C09](../specs/mandato-prime-briefs-contract.md) inclui contagens internas autorizadas em relatórios factuais, sem nomes/contatos de participantes. Ativação e frontend continuam pendentes.
+
+Visitas, demandas e vínculos C07 são registros administrativos versionados. A relação com evento/emenda exige grant do módulo e não transfere acesso; referência indisponível conserva o histórico sem expor alvo fora do escopo. Campos e efeitos estão no [C07](../specs/mandato-prime-political-contract.md#visitas-demandas-e-vínculos-autorizados).
+
+A [captação C07 por assessor](../specs/mandato-prime-political-contract.md#captação-por-credencial-do-assessor-rf-06) recebe pedidos autodeclarados com origem no servidor, consentimento e retirada próprios; não promove cadastro a pessoa/liderança ou apoio. As [pesquisas C08](../specs/mandato-prime-events-contract.md#pesquisas-operacionais-rf-29) avaliam somente logística do evento pelo template vigente. QR/formulário visual, ativação e integração real permanecem pendentes.
+
+A prévia de Atuação Política organiza Agenda oficial dentro de Agenda e eventos e apresenta QR Code Avulso separadamente para captação C07. Agenda, novo evento, portaria e inscrição pública usam dados demonstrativos; QR de evento aponta para a prévia pública e a emissão avulsa, leitura e check-in permanecem indisponíveis. A extensão de campos C08 está descrita no contrato e ainda não está integrada às telas.

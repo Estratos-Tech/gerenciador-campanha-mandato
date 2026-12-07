@@ -22,6 +22,8 @@ Enviar comunicações autorizadas, receber mensagens e áudio do assistente, con
 
 ## Uso de IA
 
+O [resumo executivo C05](../specs/mandato-prime-budget-contract.md#consulta-do-assistente) oferece ao assistente valores e taxas calculados no backend para os exercícios autorizados, incluindo consultas textuais de parcelas por UF, município qualificado e órgão orçamentário por exercício. A consulta usa a projeção financeira compartilhada com o dashboard e formata a resposta com cobertura e motivos de indisponibilidade.
+
 O modelo interpreta intenção ou resume contexto limitado; autorização e consulta de dados pertencem ao backend. Saídas estruturadas devem ser validadas. Registros completos do cliente não devem ser enviados ao modelo quando apenas esquema, intenção ou agregados forem suficientes.
 
 ## Alertas e idempotência
@@ -63,3 +65,15 @@ Tokens Meta, app secret, verify token, IDs de número e credenciais de IA ficam 
 Na tela de Configurações, o assistente só apresenta vínculos, edição e histórico após carregar o estado autorizado. Falha na leitura inicial mostra nova tentativa sem representar a integração como desativada; mensagens genéricas da Callable recebem descrição da operação.
 
 A origem das credenciais de integração em HML segue o [contrato do Firestore remoto](../integrations.md#credenciais-no-firestore-remoto-de-homologação). Configurações por cliente mantêm criptografia e autorização existentes; valores não são devolvidos ao navegador.
+
+## Avisos operacionais de eventos C08
+
+A [preparação C08](../specs/mandato-prime-events-contract.md#preparação-de-avisos-rf-29) separa consentimento por finalidade, titularidade comprovada do canal e disponibilidade de transporte. Prepara inscrições explícitas de evento autorizado, com aviso operacional fixo; não usa o consentimento de alertas de assessores. O processador interno revalida cada destinatário e conserva resultado incerto sem repetição automática. Não há trigger/provedor real configurado neste fluxo; transportes são simulados nos testes.
+
+O [Coach C09](../specs/mandato-prime-briefs-contract.md#coach-com-priorização-assistida-por-ia) reutiliza a integração Workers AI existente para selecionar perguntas de conferência construídas pelo servidor. Não envia valores, notas, contatos ou nomes ao modelo e não entrega saída livre como fato. É uma Callable separada do assistente WhatsApp, sem envio de mensagens.
+
+As [pesquisas operacionais C08](../specs/mandato-prime-events-contract.md#pesquisas-operacionais-rf-29) usam consentimento específico e convite vinculado à inscrição, com respostas estruturadas sobre organização/acesso/informações. Não ampliam consentimento de canal nem enviam convites automaticamente. A [captação C07](../specs/mandato-prime-political-contract.md#captação-por-credencial-do-assessor-rf-06) também mantém canal não verificado e transporte indisponível; seus opt-ins não substituem verificação/transporte futuro.
+
+A [fronteira C02 v2](../specs/mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2) restringe contatos WhatsApp vinculados à interseção entre módulos previamente autorizados e grants atuais de consulta; não libera agenda legada. Administração antiga do assistente fica fechada em v2. Jobs antigos de e-mail recusam gabinete/operador v2 antes do transporte; falha de leitura da autoridade adia o job sem envio. Avisos C08 seguem seu contrato e revalidação próprios, com transporte real ainda não configurado.
+
+A Callable aditiva de [formulários públicos C08](../specs/mandato-prime-events-contract.md#formulários-públicos-e-campanhas-rf-29) registra respostas e permite retirada, com ou sem evento vinculado. Segmentação, campanhas e transporte não estão implementados; contagens de formulário não comprovam envio.

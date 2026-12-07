@@ -21,6 +21,19 @@ export async function buildIsolatedMandatoFixture(kind, stage) {
   return JSON.parse(stdout);
 }
 const definitions = {
+  "governance-v2": {entry:"mandato-governance-v2.tsx",title:"Mandato Prime · Estrutura Stitch e perfis C02 v2 · Simulação",routes:["/","/gabinete/equipe","/integracoes","/propostas","/propostas/minutas","/propostas/monitores","/emendas","/emendas/consulta","/emendas/consulta/detalhe","/emendas/acompanhamento","/liderancas","/recepcao","/eventos","/eventos/portaria","/agenda","/relatorios","/coach"]},
+  legislative: { entry: "mandato-legislative.tsx", title: "Mandato Prime · Gabinete · Prévia C06–C09", routes: ["/", "/propostas", "/propostas/minutas", "/propostas/monitores", "/liderancas", "/recepcao", "/eventos", "/inscricao", "/relatorios", "/coach", "/emendas", "/emendas/acompanhamento", "/integracoes"] },
+  budget: { entry: "mandato-budget.tsx", title: "Mandato Prime · Resumo executivo · Prévia C05", routes: ["/", "/emendas", "/emendas/acompanhamento", "/integracoes"] },
+  tracking: { entry: "mandato-tracking.tsx", title: "Mandato Prime · Acompanhamento · Prévia C04", routes: ["/", "/emendas/acompanhamento", "/integracoes"] },
+  navigation: {
+    entry: "mandato-navigation.tsx", title: "Mandato Prime · Navegação · Fixture",
+    routes: ["/", "/mapa-territorial", "/agenda", "/configuracoes", "/integracoes"],
+  },
+  integrations: {
+    entry: "mandato-integrations.tsx",
+    title: "Mandato Prime · Integrações · Prévia C03",
+    routes: ["/", "/integracoes", "/emendas/acompanhamento"],
+  },
   login: {
     entry: "mandato-login.tsx",
     title: "Mandato Prime · Login · Fixture C01",
@@ -30,6 +43,11 @@ const definitions = {
     entry: "mandato-console.tsx",
     title: "Mandato Prime · Console Superadmin · Prévia C02",
     routes: ["/", "/administracao-plataforma"],
+  },
+  "platform-admin": {
+    entry: "mandato-platform-admin.tsx",
+    title: "Mandato Prime · Administração da plataforma · Fixture C10",
+    routes: ["/administracao-plataforma", "/administracao-plataforma/planos", "/administracao-plataforma/faturamento", "/administracao-plataforma/suporte"],
   },
 };
 const mime = {

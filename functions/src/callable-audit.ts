@@ -10,7 +10,7 @@ type Dependencies={info:(event:string,fields:Fields)=>void;error:(event:string,f
 const storage=new AsyncLocalStorage<Context>();
 const defaults:Dependencies={info,error:logError,now:Date.now,id:randomUUID};
 const actions=new Set(['compliance','parliamentarianCatalog','legislativeResearch','whatsappAssistant','reimbursements','amendments','syncContractRosterFromPlatform','getCampaignDashboardSummary','sendMissingChurchCompletionCampaign','sendManualMusicCommunication','music','saveCommunityNote','deleteCommunityNote','adminUpdatePerson','adminDeletePerson','adminReassignPeople']);
-const amendmentActions=new Set(['state','context','save','sync','unifiedSearch','unifiedDetails','programAlerts','programDetails','documents','documentDetail','sourcePayload','beneficiary','notifications']);
+const amendmentActions=new Set(['state','context','save','sync','unifiedSearch','unifiedDetails','dossierTracking','programAlerts','programDetails','documents','documentDetail','sourcePayload','beneficiary','notifications']);
 const httpsCodes=new Set(['ok','cancelled','unknown','invalid-argument','deadline-exceeded','not-found','already-exists','permission-denied','resource-exhausted','failed-precondition','aborted','out-of-range','unimplemented','internal','unavailable','data-loss','unauthenticated']);
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex').slice(0,20);
 

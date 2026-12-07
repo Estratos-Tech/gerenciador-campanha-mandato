@@ -11,10 +11,11 @@ import {
   Copy,
   FileCheck2,
   Inbox,
-  Link2,
   LoaderCircle,
   Mail,
+  Pause,
   Plus,
+  Play,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -33,6 +34,7 @@ import {
 import { releaseControlSpring, releaseKeyboardSpring } from "@/components/prime/motion";
 import { ConsoleTemplate } from "@/components/prime/console-template";
 import { usePrimeTheme } from "@/components/prime/use-prime-theme";
+import { SupportAccessPanel } from "./support-access-panel";
 import { validateMandatoAccess } from "@/lib/mandato-session";
 import type { MandatoAccessContext } from "@/lib/mandato-access-contract";
 import {
@@ -53,7 +55,7 @@ import {
   type PlatformPage,
 } from "@/lib/mandato-platform-design";
 
-type Modal = "detail" | "create" | "reissue" | "revoke" | "result" | "inspect" | null;
+type Modal = "detail" | "create" | "reissue" | "revoke" | "cancelTenant" | "result" | "inspect" | null;
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
@@ -131,8 +133,7 @@ function IdentityField({
           ))}
         </select>
         <p className="mp-field-hint">
-          Catálogo sintético nesta prévia. Na integração, a identidade será validada na fonte
-          oficial.
+          A identidade é validada na fonte oficial.
         </p>
       </div>
       {error && (
@@ -152,23 +153,35 @@ function IdentityField({
   );
 }
 
-/** Design-only C02 surface. A source must be explicitly injected; no live adapter or permissive fallback. */
+/** C02 platform console. Access is validated before the live source can load data. */
 export function ConsoleSuperadmin({
   source,
   access,
   uid,
+  onSignOut = () => {},
 }: {
   source: PlatformConsoleSource;
   access: MandatoAccessContext | null;
   uid: string | null;
+  onSignOut?: () => void;
 }) {
   const { theme, changeTheme } = usePrimeTheme();
   const valid = uid && validateMandatoAccess(access, uid);
   const platform = valid && valid.platformAdmin && valid.capabilities.includes("platform.enter");
   return (
-    <ConsoleTemplate theme={theme} onThemeChange={changeTheme}>
+    <ConsoleTemplate
+      theme={theme}
+      onThemeChange={changeTheme}
+      navigationPaths={platform ? ["/administracao-plataforma"] : []}
+      operationalContext={{ workspaceLabel: "Administração da plataforma", onSignOut }}
+    >
       {platform ? (
-        <AuthorizedConsole key={uid} source={source} theme={theme} />
+        <>
+          <AuthorizedConsole key={uid} source={source} theme={theme} />
+          <div className="mx-auto mt-6 w-full max-w-[1480px] px-4 sm:px-7 lg:px-9">
+            <SupportAccessPanel />
+          </div>
+        </>
       ) : (
         <section className="mp-console-panel mp-console-empty">
           <ShieldCheck aria-hidden="true" />
@@ -221,6 +234,7 @@ function AuthorizedConsole({
   const [detail, setDetail] = useState<ActivationDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
+  const [statusNotice, setStatusNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<MutationReceipt | null>(null);
   const [copyState, setCopyState] = useState("");
@@ -277,9 +291,11 @@ function AuthorizedConsole({
       .listTenants({
         version: 1,
         action: "listTenants",
-        status,
         pageSize: 5,
-        cursor: cursors[cursors.length - 1],
+        ...(status ? { status } : {}),
+        ...(cursors[cursors.length - 1]
+          ? { cursor: cursors[cursors.length - 1] }
+          : {}),
       })
       .then((result) => {
         if (cancelled || !alive.current) return;
@@ -352,6 +368,7 @@ function AuthorizedConsole({
     setDetail(null);
     setDetailLoading(true);
     setError("");
+    setStatusNotice("");
     setModal("detail");
     setReceipt(null);
     try {
@@ -442,6 +459,51 @@ function AuthorizedConsole({
       if (alive.current) setBusy(false);
     }
   }
+  async function changeTenantStatus(nextStatus: "active" | "paused" | "cancelled") {
+    if (!selected || mutationLock.current || busy || selected.status === "cancelled") return;
+    mutationLock.current = true;
+    setBusy(true);
+    setError("");
+    const operationId = crypto.randomUUID();
+    try {
+      const result = await source.mutate({
+        version: 1,
+        action: "setTenantStatus",
+        operationId,
+        tenantId: selected.id,
+        status: nextStatus,
+        expectedRevision: selected.revision,
+      });
+      if (!validMutationReceipt(result, operationId) || result.resourceId !== selected.id)
+        throw Error("Unconfirmed tenant status receipt");
+      const updated = { ...selected, status: nextStatus, revision: result.revision };
+      setSelected(updated);
+      setPage(current => current ? { ...current, items: current.items.map(item => item.id === selected.id ? updated : item) } : current);
+      setCursors([undefined]);
+      setRefresh(n => n + 1);
+      setModal("detail");
+      setStatusNotice(nextStatus === "cancelled"
+        ? "Gabinete cancelado. Os dados e o histórico foram preservados; a identidade parlamentar pode ser usada em um novo cadastro."
+        : nextStatus === "paused" ? "Gabinete pausado. O acesso operacional está suspenso." : "Gabinete reativado.");
+    } catch (value) {
+      if (alive.current) {
+        const failure = handleFailure(value);
+        if (failure.accessDenied) return;
+        const definite = ["INVALID_REQUEST", "TENANT_UNAVAILABLE", "TENANT_STATUS_CONFLICT", "TENANT_CANNOT_BE_CANCELLED", "IDEMPOTENCY_CONFLICT", "POLICY_UNAVAILABLE"].includes(failure.reason || "");
+        if (definite) setError(failure.message);
+        else {
+          setOperation(operationId);
+          setInspectId(operationId);
+          setInspection(null);
+          setError("");
+          setModal("inspect");
+        }
+      }
+    } finally {
+      mutationLock.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
   async function inspect() {
     if (mutationLock.current || !operationIdPattern.test(inspectId)) return;
     mutationLock.current = true;
@@ -462,7 +524,7 @@ function AuthorizedConsole({
         !["completed", "unknown"].includes(result.status) ||
         (result.status === "completed" &&
           (!validMutationReceipt(result, id) ||
-            !Object.hasOwn(invitationLabels, result.invitationState)))
+            (result.invitationState !== undefined && !Object.hasOwn(invitationLabels, result.invitationState))))
       )
         throw Error("Unconfirmed inspection");
       // An inspection can never recover or expose an invitation token.
@@ -477,7 +539,7 @@ function AuthorizedConsole({
               revision: result.revision,
               invitationId: result.invitationId,
               expiresAt: result.expiresAt,
-              invitationState: result.invitationState,
+              ...(result.invitationState ? { invitationState: result.invitationState } : {}),
             },
       );
       if (result.status === "completed") {
@@ -518,10 +580,12 @@ function AuthorizedConsole({
         ? "Reemitir convite"
         : modal === "revoke"
           ? "Revogar este convite?"
+        : modal === "cancelTenant"
+          ? "Cancelar gabinete?"
           : modal === "result"
             ? receipt?.invitationId
               ? "Convite criado com cuidado."
-              : "Convite revogado."
+              : "Operação concluída."
             : modal === "inspect"
               ? "Consultar resultado"
               : "Detalhes do gabinete";
@@ -626,6 +690,7 @@ function AuthorizedConsole({
                 ["onboarding", "Em implantação"],
                 ["active", "Ativos"],
                 ["paused", "Pausados"],
+                ["cancelled", "Cancelados"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -751,36 +816,6 @@ function AuthorizedConsole({
           )}
         </section>
         <aside className="mp-console-guidance">
-          <section className="mp-console-panel">
-            <span className="mp-guide-icon">
-              <Link2 aria-hidden="true" />
-            </span>
-            <h2>Da conexão à atuação.</h2>
-            <p>Cada gabinete tem seu próprio caminho de implantação.</p>
-            <ol>
-              <li>
-                <span>01</span>
-                <div>
-                  <strong>Convide o responsável</strong>
-                  <p>Selecione o parlamentar e crie um link de ativação.</p>
-                </div>
-              </li>
-              <li>
-                <span>02</span>
-                <div>
-                  <strong>Acompanhe o aceite</strong>
-                  <p>Consulte o estado e a validade do convite.</p>
-                </div>
-              </li>
-              <li>
-                <span>03</span>
-                <div>
-                  <strong>Preserve cada etapa</strong>
-                  <p>O aceite e a configuração são etapas distintas da entrada operacional.</p>
-                </div>
-              </li>
-            </ol>
-          </section>
           <section className="mp-console-panel mp-consult-card">
             <CircleHelp aria-hidden="true" />
             <h3>Uma resposta ficou pendente?</h3>
@@ -836,7 +871,7 @@ function AuthorizedConsole({
             </DialogClose>
           </header>
           <p className="mp-eyebrow">
-            {modal === "detail" ? "Visão administrativa" : "Convite de ativação"}
+            {modal === "detail" || modal === "cancelTenant" ? "Visão administrativa" : "Convite de ativação"}
           </p>
           <DialogTitle ref={titleRef} tabIndex={-1} className="mp-console-dialog-title">{panelTitle}</DialogTitle>
           <DialogDescription className="mp-dialog-description">
@@ -846,13 +881,28 @@ function AuthorizedConsole({
                 ? "Acompanhe uma operação sua, sem repetir a solicitação."
                 : modal === "detail"
                   ? "Situação do gabinete e do convite atual."
+                  : modal === "cancelTenant"
+                    ? "O acesso será encerrado e os dados preservados. A identidade parlamentar poderá ser usada em um novo gabinete."
                   : modal === "result"
                     ? "Confirmação desta operação na prévia com dados sintéticos."
                     : "Confira o efeito desta ação antes de confirmar."}
           </DialogDescription>
           <div className="mp-dialog-body">
+            {modal === "cancelTenant" && selected && (
+              <div className="mp-console-form">
+                <p>O gabinete perderá o acesso operacional. Dados, vínculos e histórico serão mantidos para auditoria. Depois do cancelamento, você poderá cadastrar outro gabinete para o mesmo parlamentar.</p>
+                {error && <Feedback>{error}</Feedback>}
+                <div className="mp-dialog-actions">
+                  <Button variant="outline" className="mp-console-secondary" disabled={busy} onClick={() => { setError(""); setModal("detail"); }}>Voltar</Button>
+                  <Button className="mp-console-primary" disabled={busy} onClick={() => void changeTenantStatus("cancelled")}>
+                    {busy && <LoaderCircle className="mp-spinner" aria-hidden="true" />} Confirmar cancelamento
+                  </Button>
+                </div>
+              </div>
+            )}
             {modal === "detail" && (
               <>
+                {statusNotice && <div className="mp-success-note" role="status"><CheckCircle2 aria-hidden="true" /><p>{statusNotice}</p></div>}
                 {selected && (
                   <div className="mp-detail-identity">
                     <span className="mp-office-mark">
@@ -946,6 +996,22 @@ function AuthorizedConsole({
                               Revogar convite
                             </Button>
                           )}
+                        </div>
+                      )}
+                      {!operation && selected?.status !== "cancelled" && (
+                        <div className="mp-dialog-actions">
+                          {selected?.status === "active" ? (
+                            <Button variant="outline" className="mp-console-secondary" disabled={busy} onClick={() => void changeTenantStatus("paused")}>
+                              <Pause aria-hidden="true" /> Pausar gabinete
+                            </Button>
+                          ) : selected?.status === "paused" ? (
+                            <Button className="mp-console-primary" disabled={busy} onClick={() => void changeTenantStatus("active")}>
+                              <Play aria-hidden="true" /> Reativar gabinete
+                            </Button>
+                          ) : null}
+                          <Button variant="outline" className="mp-console-secondary" disabled={busy} onClick={() => { setError(""); setModal("cancelTenant"); }}>
+                            Cancelar gabinete
+                          </Button>
                         </div>
                       )}
                     </>
@@ -1255,8 +1321,9 @@ function AuthorizedConsole({
                     <div>
                       <strong>Operação confirmada.</strong>
                       <p>
-                        Estado atual do convite: {invitationLabels[inspection.invitationState]}.
-                        Revisão confirmada no recibo: {inspection.revision}.
+                        {inspection.invitationState
+                          ? `Estado atual do convite: ${invitationLabels[inspection.invitationState]}.`
+                          : "A alteração de situação do gabinete foi confirmada."} Revisão confirmada no recibo: {inspection.revision}.
                       </p>
                       <p>O link não é recuperado por esta consulta.</p>
                     </div>

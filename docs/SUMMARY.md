@@ -7,8 +7,10 @@
 ## Fundamentos
 
 - [Arquitetura](architecture.md)
+- [Navegação por módulos](frontend-navigation.md)
 - [Modelo de domínio](domain-model.md)
 - [Mapa de fontes e linhagem de dados](data-lineage.md)
+- [Mapa do backend para chat com IA](ai-chat-backend-map.md)
 - [Matriz de conformidade por CNPJ](compliance-cnpj.md)
 - [Modelo de segurança](security-model.md)
 - [Integrações](integrations.md)
@@ -25,6 +27,30 @@
 - [Mobilização musical](modules/music.md)
 
 ## Specs reconstruídas
+
+- [Contrato de acesso Mandato Prime v1](specs/mandato-prime-access-contract.md)
+- [Mandato Prime — matriz de requisitos e dependências](specs/mandato-prime-requirements-matrix.md)
+- [Mandato Prime — matriz enxuta de permissões](specs/mandato-prime-permission-matrix.md)
+- [Mandato Prime — plano de adoção da estrutura Stitch](specs/mandato-prime-stitch-migration.md)
+  - [Inventário da consolidação em TEST — etapa 1](specs/mandato-prime-stitch-test-inventory.md)
+  - [Referências originais Stitch — HTMLs e design system](references/stitch/README.md)
+    - [Design system Mandato Prime — Stitch](references/stitch/stitch_design_system_component_library/mandato_prime_design_system.md)
+    - [Caderno técnico Stitch para IA](references/stitch/stitch_design_system_component_library/caderno_tecnico_mandato_prime_para_ia_65148c.md)
+    - [Requisitos e fluxos Stitch](references/stitch/stitch_design_system_component_library/requisitos_funcionais_regras_de_neg_cio_e_fluxos_mandato_prime.md)
+    - [Plano de implementação original](references/stitch/stitch_design_system_component_library/plano_implentacao_88a128.md)
+    - [Design 700a3a — Stitch](references/stitch/stitch_design_system_component_library/design_700a3a.md)
+  - [Shell e perfis C02 v2 — prévia](specs/mandato-prime-governance-v2-design.md)
+- [Mandato Prime — identidade e governança C02](specs/mandato-prime-governance-contract.md)
+- [Mandato Prime — integrações e saúde de fontes C03](specs/mandato-prime-integrations-contract.md)
+- [Mandato Prime — acompanhamento C04, primeira superfície](specs/mandato-prime-tracking-design.md)
+- [Mandato Prime — resumo executivo C05](specs/mandato-prime-budget-contract.md)
+  - [Dashboard executivo C05 — primeira superfície](specs/mandato-prime-budget-design.md)
+- [Mandato Prime — Legislativo C06](specs/mandato-prime-legislative-contract.md)
+  - [Produção legislativa C06 — primeira superfície](specs/mandato-prime-legislative-design.md)
+  - [Superfícies C06–C09](specs/mandato-prime-workspace-design.md)
+- [Mandato Prime — diretório e recepção C07](specs/mandato-prime-political-contract.md)
+- [Mandato Prime — eventos e acervo C08](specs/mandato-prime-events-contract.md)
+- [Mandato Prime — resumos e relatórios C09](specs/mandato-prime-briefs-contract.md)
 
 - [Plataforma e gestão de tenants](specs/plataforma-e-tenants.md)
 - [Campanha, rede e mobilização](specs/campanha-rede-e-mobilizacao.md)
@@ -59,6 +85,10 @@
   - [ADR 016 — Frontend e Functions FNS no Docker Compose](adr/ADR-016-compose-functions-fns.md)
   - [ADR 017 — Leitura individual de alertas](adr/ADR-017-leitura-individual-de-alertas.md)
   - [ADR 018 — Preferências e entregas de alertas](adr/ADR-018-preferencias-e-entregas-de-alertas.md)
+  - [ADR 020 — Governança de gabinete e permissões (proposto)](adr/ADR-020-governanca-gabinete-permissoes.md)
+  - [ADR 021 — Sessões temporárias de suporte da plataforma](adr/ADR-021-sessoes-temporarias-de-suporte.md)
+  - [ADR 022 — App Check no console da plataforma](adr/ADR-022-app-check-plataforma.md)
+  - [ADR 023 — Ciclo de vida, pausa e cancelamento de tenants](adr/ADR-023-ciclo-de-vida-de-tenants.md)
 - [Constituição e guardrails](constitution.md)
 - [Plano de ação da auditoria](plano-de-acao.md)
 - [Plano da área Emendas](plano-emendas-neural.md)
@@ -75,3 +105,27 @@
   - [ADR 015 — Emendas com fontes públicas e complemento autenticado](adr/ADR-015-emendas-fontes-publicas.md)
 
   - [ADR 019 — Diagnóstico dev de emendas](adr/ADR-019-diagnostico-dev-emendas.md)
+
+- [Preparação local do backend para homologação](specs/mandato-prime-backend-readiness.md)
+
+- [C10 v1.9 — Planos, implantação e faturamento Mandato](specs/mandato-prime-platform-billing-contract.md)
+
+- [ADR 024 — Planos, implantação e faturamento do Mandato](adr/ADR-024-planos-implantacao-faturamento-mandato.md)
+
+- [ADR 025 — Destinatário recuperável da implantação](adr/ADR-025-destinatario-recuperavel-implantacao.md)
+
+- [ADR 026 — Cadastro Auth pelo convidado](adr/ADR-026-cadastro-auth-pelo-convidado.md)
+
+- [ADR 027 — E-mail do convite na ativação](adr/ADR-027-email-do-convite-na-ativacao.md)
+
+- [ADR 028 — E-mail no fragmento do convite](adr/ADR-028-email-no-fragmento-do-convite.md)
+
+- [ADR 029 — App Check da ativação no emulador](adr/ADR-029-app-check-ativacao-emulador.md)
+
+- [ADR 030 — Ativação automática após aceite verificado](adr/ADR-030-ativacao-automatica-apos-aceite.md)
+
+- [ADR 031 — Reutilização da conta de gabinete cancelado](adr/ADR-031-reutilizacao-conta-gabinete-cancelado.md)
+
+- [ADR 032 — CPF do parlamentar na implantação](adr/ADR-032-cpf-parlamentar-implantacao.md)
+
+- [ADR 033 — App Check da governança no emulador](adr/ADR-033-app-check-governanca-emulador.md)

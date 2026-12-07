@@ -6,15 +6,6 @@
   font: var(--mp-text-sm)/1.6 var(--mp-font);
   color: var(--mp-ink);
   font-variant-numeric: proportional-nums;
-  --mp-accent: #08636d;
-  --mp-button: linear-gradient(145deg, #14767a, #08636d);
-}
-.mp-console[data-mp-theme="dark"],
-.mp-console-dialog[data-mp-theme="dark"] {
-  --mp-muted: #d0ddef;
-  --mp-accent: #c4e0ff;
-  --mp-button: linear-gradient(145deg, #77b3ff, #477ed3);
-  --mp-background: radial-gradient(ellipse at 100% 0%, #75b1df26, #4a8abb14 30%, transparent 64%), linear-gradient(225deg, #224a6d, #102b46 45%, #060e1c);
 }
 .mp-console {
   min-height: 100dvh;
@@ -476,6 +467,12 @@
   color: var(--mp-success);
   background: var(--mp-success-bg);
 }
+.mp-status-paused,
+.mp-status-cancelled,
+.mp-status-revoked {
+  color: var(--mp-muted);
+  background: var(--mp-quiet-bg);
+}
 .mp-status-onboarding,
 .mp-status-pending,
 .mp-status-expired {
@@ -705,7 +702,7 @@
   font-size: var(--mp-text-xs);
   color: var(--mp-ink);
 }
-html:root:root:root .mp-console-surface :is(input, select) {
+html:root:root:root .mp-console-surface :is(input:not([type="checkbox"]):not([type="radio"]), select) {
   min-height: 48px;
   height: auto;
   padding: var(--mp-space-3) var(--mp-space-4);
@@ -1077,7 +1074,7 @@ html:root:root:root .mp-console-surface input::placeholder {
     padding: var(--mp-space-6);
     border-radius: 1.5rem;
   }
-  html:root:root:root .mp-console-surface :is(input, select) {
+  html:root:root:root .mp-console-surface :is(input:not([type="checkbox"]):not([type="radio"]), select) {
     font-size: 16px;
   }
   .mp-dialog-actions {
@@ -1132,3 +1129,19 @@ html:root:root:root .mp-console-surface input::placeholder {
 }
 .mp-console-surface :is(h1, h2, h3) { text-wrap: balance; }
 .mp-console-surface .mp-eyebrow { letter-spacing: .08em; line-height: 1.5; }
+
+/* Keep navigation labels inside their row and give the shared topbar its own surface. */
+.mp-console-sidebar nav a { min-width: 0; }
+.mp-console-sidebar nav a > span { min-width: 0; overflow-wrap: anywhere; }
+.mp-console-sidebar nav a svg { flex-shrink: 0; width: 18px; }
+.mp-console-topbar { background: var(--mp-glass), var(--mp-solid); border: 1px solid var(--mp-border); border-radius: var(--mp-radius-card); padding: var(--mp-space-3) var(--mp-space-4); backdrop-filter: blur(var(--mp-glass-blur)); }
+.mp-console-sidebar nav a { gap: 6px; padding-inline: 8px; }
+.mp-console-sidebar nav a svg:first-child { width: 16px; }
+.mp-console-sidebar nav a svg:last-child { width: 12px; }
+.mp-console-sidebar nav a svg:last-child { display: none; }
+
+/* Extend the header surface to both edges of the main area. */
+.mp-console-main { --mp-console-gutter: clamp(24px, 3vw, 48px); max-width: none; }
+.mp-console-topbar { margin-inline: calc(-1 * var(--mp-console-gutter)); padding-inline: var(--mp-console-gutter); border: 0; border-bottom: 1px solid var(--mp-line); border-radius: 0; }
+@media (min-width: 1600px) { .mp-console-main { --mp-console-gutter: 56px; } }
+@media (max-width: 760px) { .mp-console-main { --mp-console-gutter: var(--mp-space-4); } }

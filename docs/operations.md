@@ -17,6 +17,7 @@ npm run dev
 ```
 
 - `HOMOLOG_FIREBASE_WEB_CONFIG`: JSON público real do app web HML. Não contém credencial administrativa.
+- `VITE_APP_CHECK_SITE_KEY`: chave pública reCAPTCHA v3 do App Check, encaminhada ao frontend pelo launcher/Compose quando informada. Pode ficar vazia em sessão exclusivamente com Functions emuladas; isso não atesta chamadas remotas. Builds publicados exigem a chave.
 - `FUNCTIONS_LOCAL_ACCOUNT_ID`: referência estável da conta existente listada pelo comando `accounts`.
 - `FUNCTIONS_LOCAL_ENV_FILE`: caminho absoluto para o arquivo de ambiente backend HML existente. É montado somente para leitura; não copiar tokens ou trocar a chave de proteção entre branches. A origem das integrações permanece no [contrato de credenciais](integrations.md#credenciais-no-firestore-remoto-de-homologação).
 - `DEV_PORT`: porta do frontend no host, padrão 5173.
@@ -56,6 +57,20 @@ npm run smtp:provision:hml -- --rotate
 ```
 
 Antes de executar, autentique o Firebase CLI (`npm run firebase:login`) com uma identidade que possa ler o segredo `BB_BANK_CONFIG_KEY` e gravar documentos no Firestore do projeto `campanha-ulissis-lima-hml`. O script usa esse mesmo login para ambos os serviços; não exige Application Default Credentials. Ele fixa o destino HML, recusa emulador e variáveis de projeto divergentes, consulta a chave de proteção existente pelo Firebase CLI sem imprimi-la, solicita a senha da **caixa de e-mail** em um terminal interativo sem eco e grava somente um envelope cifrado em `integrationCredentials/MANDATE_ALERT_SMTP_PASSWORD`. Não passe senhas como argumentos, variáveis de ambiente ou arquivos. Uma gravação existente só pode ser substituída com `--rotate`, sob pré-condição de revisão; o comando mostra apenas caminho e UUID da nova revisão. O provisionamento não publica Functions; a versão implantada precisa vincular `BB_BANK_CONFIG_KEY` às Functions consumidoras. Após publicação, confirme o estado no painel de saúde e faça um teste de entrega.
+
+### Bootstrap do primeiro superadmin
+
+Os comandos abaixo criam uma conta inicial no Firebase Auth e seu perfil global `platform_admin` no Firestore, com destino fixo por ambiente:
+
+```bash
+npm --prefix functions ci
+pnpm bootstrap:admin:hml
+pnpm bootstrap:admin:prod
+```
+
+Execute somente o comando do ambiente desejado. O script exige terminal interativo e confirmação digitada do ID completo do projeto. Se não conseguir obter um token ADC, inicia `gcloud auth application-default login` no mesmo terminal; se o fluxo padrão falhar, tenta novamente com `--no-launch-browser` para que a pessoa abra o link manualmente, aceite os escopos solicitados e informe o código de autorização. Depois repete a verificação. A identidade autenticada precisa poder administrar usuários do Firebase Auth e ler/gravar Firestore. A senha é solicitada sem eco e não aparece em argumentos, histórico de shell ou arquivos; fica no Firebase Auth. Use um gerenciador de senhas para entregá-la ao responsável.
+
+O perfil inicial não tem `tenantId`, então a primeira entrada abre a administração global sem escolher gabinete. O comando não redefine senha de conta Auth existente, não promove um perfil Firestore existente e recusa outro marcador ou qualquer superadmin já cadastrado. Usuários comuns podem existir. O marcador privado `platformBootstrap/initialAdmin` reserva a execução e permite retomar a mesma conta se houver interrupção; reserva incompatível exige conciliação manual. A conta nova fica com e-mail não verificado. Este bootstrap grava dados remotos imediatamente, mas não publica Functions ou Hosting.
 
 ```bash
 docker logs -f campanha-fns-fontes-publicas-frontend-1
@@ -122,6 +137,18 @@ Os comandos abaixo são o caminho manual legado e não selecionam homologação 
 npm run firebase:login
 npm run deploy
 ```
+
+Para publicar somente as Functions em HML ou produção, use os scripts que fixam o projeto de destino:
+
+```bash
+npm run functions:build
+npm run functions:deploy:hml
+npm run functions:deploy:prod
+```
+
+`functions:deploy:hml` e `functions:deploy:prod` recompilam o backend e publicam somente Functions. Ambos são interativos para que políticas de retry e funções remotas ausentes no código sejam decididas durante a execução. Não aceite exclusões sem revisar a Function remota. Esses comandos não alteram `invoker-iam-disabled` nem políticas da organização. A organização HML bloqueia bindings `allUsers`; se o Firebase CLI falhar ao configurar invocação, registre o erro e trate a configuração do serviço separadamente conforme autorização específica — uma saída não zero pode ocorrer mesmo após algumas Functions terem sido criadas ou atualizadas.
+
+Para publicação completa manual, os scripts `deploy:hml` e `deploy:prod` compilam frontend e Functions e publicam Hosting, Functions, regras e índices. Eles carregam `.env.homologacao` e `.env.producao`, respectivamente, e exigem configuração pública Firebase, chave pública App Check e `FIREBASE_HOSTING_SITES` explícitos. Use `.env.homologacao.example` ou `.env.producao.example` como referência; não versione os arquivos locais. Os sites permitidos são limitados aos IDs documentados no exemplo. A configuração temporária de Firebase é removida após o deploy. O escopo não inclui Storage, IAM de invocação ou políticas organizacionais. `deploy:prod` é um comando manual de produção: só o execute com autorização e revisão próprias.
 
 O deploy publica Hosting, Functions, regras e índices depois das compilações. Como a publicação não é atômica entre serviços, em caso de erro:
 
@@ -202,3 +229,21 @@ Depois de renovar a mesma conta CLI e recarregar Functions, uma leitura nova de 
 O painel de diagnóstico aparece somente em DEV; sua projeção local usa os dados autorizados já carregados. As leituras de operações, etapas e memória backend exigem Functions locais. Use o fluxo de identidade e Compose deste documento; o launcher host existente `node scripts/functions-local.mjs` também valida a conta selecionada e inicia somente Functions nas portas locais aprovadas. Não conecte Auth ou Firestore a um emulador para esta finalidade.
 
 Após alterar o backend, compile `npm --prefix functions run build` e reconstrua/reinicie somente o serviço Functions da sessão local correspondente. Abrir o painel ou iniciar o runtime não chama `sync`, não faz seed e não envia alertas. Se a identidade selecionada precisar de reautenticação, conclua o login padrão do Firebase CLI antes de repetir a inicialização; não altere permissões ou escolha outra conta automaticamente. Sem runtime saudável, o painel declara a indisponibilidade e não faz fallback de diagnóstico para Functions remotas. Ver [ADR 019](adr/ADR-019-diagnostico-dev-emendas.md).
+
+## App Check para Equipe C02 em homologação
+
+O cliente de Equipe usa `ReCaptchaV3Provider`; a Callable `mandatoTeam` conserva `enforceAppCheck:true`. `mandatoPlatform` é uma exceção deliberada: não exige App Check, conforme o [ADR 022](adr/ADR-022-app-check-plataforma.md), mas continua exigindo Firebase Auth e autorização por ação no backend. Publicar a chave não registra o app, não ativa o gate C02 e não comprova um token válido. Configuração pública e atestação são condições separadas da autorização Firebase/Firestore.
+
+O responsável pelo ambiente deve executar, sob autorização remota específica:
+
+1. No projeto/app web HML correto, conferir ou registrar o site reCAPTCHA **v3** para os domínios reais de homologação. Registrar esse app no Firebase App Check com o par correspondente, seguindo o [guia oficial reCAPTCHA v3](https://firebase.google.com/docs/app-check/web/recaptcha-provider). O navegador recebe a chave pública; a chave secreta fica no cadastro do provedor/Firebase. Não trocar para Enterprise sem adaptar e revisar o provider do cliente.
+2. Cadastrar **somente a chave pública** em GitHub → Settings → Environments → `homologacao` → Environment variables → `FIREBASE_APP_CHECK_SITE_KEY`. Não gravar no YAML ou repositório. O [preflight de deploy](ci-cd.md#app-check-no-bundle-de-homologação) exporta a variável Vite correspondente para o build.
+3. Em build manual contra HML, fornecer `VITE_APP_CHECK_SITE_KEY` no ambiente do processo junto da configuração Firebase pública. No Compose, o mesmo nome pode ser informado em `.env.homologacao`; ele é encaminhado ao frontend. Alterar a variável depois de publicar não modifica um bundle já servido: reconstruir e publicar o SHA autorizado.
+4. Conferir separadamente Functions/regras/índices, gate `MANDATO_TEAM_V2_ENABLED`, chave backend de paginação, gabinete v2 e contas de teste, conforme o [roteiro E2E](specs/mandato-prime-backend-readiness.md#e2e-autenticado-de-equipe-em-homologação). Não habilitar o gate apenas porque a chave pública foi cadastrada.
+5. No domínio autorizado, verificar a emissão de App Check e a aceitação da Callable com Auth real. Não remover a exigência de App Check de `mandatoTeam` nem colocar debug tokens no bundle para fazer um teste passar. Um build sintético/CI verde não é prova de atestação ou E2E.
+
+Nenhum cadastro remoto, variável GitHub, conta Auth, gabinete, gate ou deploy foi modificado por esta correção local. A existência atual desses recursos precisa ser conferida no ambiente antes de iniciar o E2E.
+
+O [ADR 029](adr/ADR-029-app-check-ativacao-emulador.md) dispensa App Check somente em `mandatoDeploymentActivation` e `mandatoActivation` no emulador HML com as três variáveis de execução validadas. Em HML remoto/produção o enforcement permanece. A inspeção continua validando o convite e o aceite exige Auth/e-mail verificado; login CLI não autentica o navegador.
+
+O [ADR 033](adr/ADR-033-app-check-governanca-emulador.md) estende a exceção estrita do emulador HML a `mandatoTeam`. O shell local exige também gate C02 habilitado e governança pronta. Após mudar as opções da Callable, reconstruir o serviço Functions. Um log de verificação passada com `app:MISSING` não confirma ingresso no handler: enforcement ainda pode retornar 401.

@@ -79,7 +79,10 @@ function localIso(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 'connection' | 'analytics' }) {
+export function InstagramAnalyticsSettings({ mode = 'full', consoleView = false }: {
+  mode?: 'full' | 'connection' | 'analytics';
+  consoleView?: boolean;
+}) {
   const today = useMemo(() => new Date(), []);
   const defaultStart = useMemo(() => {
     const value = new Date(today);
@@ -267,10 +270,10 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
   }
 
   return (
-    <section className="mandate-surface mt-7 space-y-5 rounded-3xl border bg-card p-5 sm:p-6">
+    <section className={consoleView ? 'mp-console-panel mp-result-panel mp-result-social mt-7 space-y-5' : 'mandate-surface mt-7 space-y-5 rounded-3xl border bg-card p-5 sm:p-6'}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-fuchsia-600 via-pink-600 to-amber-500 text-white">
+          <span className="mp-result-social-mark grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-fuchsia-600 via-pink-600 to-amber-500 text-white">
             <InstagramMark className="size-6" />
           </span>
           <div>
@@ -283,7 +286,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
           </div>
         </div>
         {mode === 'analytics' ? (
-          status?.connected ? <Badge className="bg-emerald-600">@{status.username} conectado</Badge> : null
+          status?.connected ? <Badge className="mp-result-connected bg-emerald-600">@{status.username} conectado</Badge> : null
         ) : status?.connected ? (
           <div className="flex items-center gap-2">
             <Badge className="bg-emerald-600">Conectado</Badge>
@@ -315,7 +318,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
 
       {status?.connected && mode !== 'connection' && (
         <>
-          <div className="flex flex-wrap items-center gap-4 rounded-2xl border bg-muted/30 p-4">
+          <div className="mp-result-social-period flex flex-wrap items-center gap-4 rounded-2xl border bg-muted/30 p-4">
             {status.profilePictureUrl ? (
               <img src={status.profilePictureUrl} alt="Perfil do Instagram" className="size-14 rounded-full border object-cover" />
             ) : (
@@ -345,7 +348,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
 
           {metrics && (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+              <div className="mp-result-social-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
                 <Metric icon={UsersRound} label="Seguidores" value={metrics.account.followers} />
                 <Metric icon={TrendingUp} label="Ganhos no período" value={metrics.account.followersGained} unavailable="Coletando histórico" />
                 <Metric icon={BarChart3} label="Posts" value={metrics.totals.posts} />
@@ -354,7 +357,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
                 <Metric icon={MessageCircle} label="Comentários" value={metrics.totals.comments} />
               </div>
               <div className="grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
-                <article className="rounded-2xl border p-5">
+                <article className="mp-result-social-panel rounded-2xl border p-5">
                   <h3 className="font-black">Conteúdo por formato</h3>
                   <p className="mt-1 text-xs text-muted-foreground">Inclui {numberFormat.format(metrics.totals.stories)} story(s) registrado(s) no período.</p>
                   <div className="mt-4 space-y-3">
@@ -366,7 +369,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
                     ))}
                   </div>
                 </article>
-                <article className="rounded-2xl border p-5">
+                <article className="mp-result-social-panel rounded-2xl border p-5">
                   <h3 className="font-black">Conteúdos com maior resultado</h3>
                   <div className="mt-4 space-y-2">
                     {metrics.topContent.slice(0, 5).map((item) => (
@@ -380,7 +383,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
                   </div>
                 </article>
               </div>
-              <article className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+              <article className="mp-result-social-panel rounded-2xl border border-primary/20 bg-primary/5 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div><h3 className="flex items-center gap-2 font-black"><Sparkles className="text-primary" />Análise estratégica com IA</h3><p className="mt-1 text-sm text-muted-foreground">Compara formatos e conteúdos usando somente as métricas agregadas deste período.</p></div>
                   <Button onClick={analyze} disabled={Boolean(busy)}>{busy === 'analysis' ? <LoaderCircle className="animate-spin" /> : <Sparkles />}Analisar resultados</Button>
@@ -395,7 +398,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
         </>
       )}
       {mode === 'analytics' && (
-        <article className="mandate-surface rounded-2xl border bg-card p-5">
+        <article className={consoleView ? 'mp-result-social-panel p-5' : 'mandate-surface rounded-2xl border bg-card p-5'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 font-black"><MessageCircle className="text-primary" />Converse com a IA sobre o candidato</h3>
@@ -418,7 +421,7 @@ export function InstagramAnalyticsSettings({ mode = 'full' }: { mode?: 'full' | 
             {chatBusy && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />A IA está analisando o contexto...</p>}
           </div>
           <div className="mt-3 flex gap-2">
-            <Textarea className="min-h-20" disabled={!candidateChatLoaded || candidateChatLoading || chatBusy} value={candidateMessage} onChange={(event) => setCandidateMessage(event.target.value)} placeholder="Ex.: Com base no perfil do candidato e nos posts recentes, qual deve ser nossa prioridade nesta semana?" onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendCandidateMessage(); } }} />
+            <Textarea aria-label="Mensagem sobre o candidato" className="min-h-20" disabled={!candidateChatLoaded || candidateChatLoading || chatBusy} value={candidateMessage} onChange={(event) => setCandidateMessage(event.target.value)} placeholder="Ex.: Com base no perfil do candidato e nos posts recentes, qual deve ser nossa prioridade nesta semana?" onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendCandidateMessage(); } }} />
             <Button className="self-stretch px-5" onClick={() => void sendCandidateMessage()} disabled={!candidateChatLoaded || candidateChatLoading || chatBusy || !candidateMessage.trim()} aria-label="Enviar mensagem"><Send /></Button>
           </div>
         </article>

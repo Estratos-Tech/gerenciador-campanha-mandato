@@ -1,3 +1,4 @@
+import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant} from './mandato-authorization';
 import { integrationSecretValue, integrationSecretBindings, assertCredentialFirestoreProject } from './integration-credentials';
 import { randomBytes } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -33,6 +34,7 @@ async function tenantAdmin(uid?: string) {
   assertCredentialFirestoreProject(db);
   const snapshot = await db.collection('users').doc(uid).get();
   const profile = snapshot.data();
+  await requireLegacyMandatoBoundary(db,uid);
   if (!profile?.active || profile.role !== 'admin')
     throw new HttpsError('permission-denied', 'Somente o administrador da campanha pode conectar o Instagram.');
   return { uid, tenantId: String(profile.tenantId || 'ulissis-lima-2026') };
@@ -151,10 +153,12 @@ function isoDay(date: Date) {
 }
 
 async function snapshotAccount(connection: Connection) {
+  await requireLegacyMandatoTenant(db,connection.tenantId);
   const profile = await graphGet('me', connection.accessToken, {
     fields: 'id,user_id,username,account_type,media_count,followers_count,profile_picture_url',
   });
   const today = isoDay(new Date());
+  await requireLegacyMandatoTenant(db,connection.tenantId);
   await db.collection('instagramFollowerSnapshots').doc(`${connection.tenantId}__${today}`).set({
     tenantId: connection.tenantId,
     date: today,
@@ -934,6 +938,8 @@ export const snapshotInstagramAnalytics = onSchedule({
   const connections = await db.collection('instagramConnections').get();
   for (const snapshot of connections.docs) {
     const connection = snapshot.data() as Connection;
+    try { await requireLegacyMandatoTenant(db,connection.tenantId); }
+    catch(error) {if(error instanceof HttpsError&&error.code==='failed-precondition')continue;throw error;}
     try { await snapshotAccount(connection); }
     catch {
       await snapshot.ref.set({ lastError: 'Não foi possível atualizar os dados do Instagram.', lastErrorAt: FieldValue.serverTimestamp() }, { merge: true });

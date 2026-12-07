@@ -25,5 +25,7 @@ export interface MandatoAccessContext {
   workspace: {
     tenantId: string;
     systemMode: 'campaign' | 'mandate';
+    /** Routing only. Required for an operational Mandato member. */
+    authorizationMode?: 'legacy' | 'c02-v2';
   } | null;
 }

@@ -1,3 +1,4 @@
+import {requireLegacyMandatoBoundary} from './mandato-authorization';
 import { integrationSecretValue, integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject } from './integration-credentials';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -26,6 +27,7 @@ async function authorize(request: CallableRequest) {
       'Somente administradores financeiros podem acessar os lotes Pix.',
     );
   const tenantId = String(request.data?.tenantId || '');
+  await requireLegacyMandatoBoundary(db,request.auth.uid,tenantId);
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(tenantId))
     throw new HttpsError('invalid-argument', 'Informe a campanha.');
   const platformAdmin =

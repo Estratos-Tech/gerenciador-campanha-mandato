@@ -18,7 +18,12 @@ export async function individualReadFlags(db:FirebaseFirestore.Firestore,tenant:
   return new Set(snapshots.filter(doc=>doc.exists).map(doc=>doc.id));
 }
 
-export async function markIndividualRead(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,source:AlertSource,id:string,allowedScopes:string[],field:'scope'|'identityKey'='scope'){
+export async function markIndividualRead(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,source:AlertSource,id:string,allowedScopes:string[],field:'scope'|'identityKey'='scope',authorize?:(tx:FirebaseFirestore.Transaction)=>Promise<void>){
+  if(authorize)return db.runTransaction(async tx=>{
+    await authorize(tx);const target=receipts(db,tenant,uid,kind).doc(id),[snapshot,saved]=await tx.getAll(source.doc(id),target);
+    if(!snapshot.exists||!allowedScopes.includes(snapshot.get(field)))throw new HttpsError('not-found','Alerta não encontrado neste escopo.');
+    if(snapshot.get('read')!==true&&!saved.exists)tx.create(target,{scope:snapshot.get(field),readAt:Timestamp.now()});
+  });
   const snapshot=await source.doc(id).get();
   if(!snapshot.exists||!allowedScopes.includes(snapshot.data()?.[field]))
     throw new HttpsError('not-found','Alerta não encontrado neste escopo.');
@@ -42,7 +47,8 @@ export async function individualUnreadCount(db:FirebaseFirestore.Firestore,tenan
   return totals.reduce((total,value)=>total+value,0);
 }
 
-export async function markAllIndividualRead(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,source:AlertSource,allowedScopes:string[],field:'scope'|'identityKey'='scope'){
+export async function markAllIndividualRead(db:FirebaseFirestore.Firestore,tenant:string,uid:string,kind:AlertKind,source:AlertSource,allowedScopes:string[],field:'scope'|'identityKey'='scope',authorize?:(tx:FirebaseFirestore.Transaction)=>Promise<void>){
+  if(authorize)await db.runTransaction(authorize,{readOnly:true});
   const collection=receipts(db,tenant,uid,kind);
   let written=0;
   for(const scope of new Set(allowedScopes)){
@@ -50,6 +56,12 @@ export async function markAllIndividualRead(db:FirebaseFirestore.Firestore,tenan
     const already=new Set(readDocs.docs.map(doc=>doc.id));
     const pending=sourceDocs.docs.filter(doc=>doc.data().read!==true&&!already.has(doc.id));
     for(let index=0;index<pending.length;index+=400){
+      if(authorize){
+        const added=await db.runTransaction(async tx=>{
+          await authorize(tx);const page=pending.slice(index,index+400),fresh=await tx.getAll(...page.map(doc=>source.doc(doc.id)),{fieldMask:[field,'read']});
+          let count=0;fresh.forEach(doc=>{if(doc.exists&&doc.get(field)===scope&&doc.get('read')!==true){tx.set(collection.doc(doc.id),{scope,readAt:Timestamp.now()},{merge:true});count++;}});return count;
+        });written+=added;continue;
+      }
       const batch=db.batch();
       pending.slice(index,index+400).forEach(doc=>batch.set(collection.doc(doc.id),{scope,readAt:Timestamp.now()},{merge:true}));
       await batch.commit();

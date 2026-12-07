@@ -15,9 +15,9 @@ export function Button({ variant = 'primary', children, ...props }: ButtonHTMLAt
   return <button {...props} type={props.type ?? 'button'} className={`stitch-button ${variants[variant]} ${props.className ?? ''}`}>{children}</button>;
 }
 
-export function Card({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="stitch-card stitch-panel rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl shadow-soft-premium atomic-border p-gutter-lg">
-    <h2 className="font-headline text-headline-md mb-5">{title}</h2>{children}
+export function Card({ title, children, className = '', hideTitle = false }: { title: string; children: ReactNode; className?: string; hideTitle?: boolean }) {
+  return <section className={`stitch-card stitch-panel rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl shadow-soft-premium atomic-border p-gutter-lg ${className}`}>
+    {!hideTitle && <h2 className="font-headline text-headline-md mb-5">{title}</h2>}{children}
   </section>;
 }
 

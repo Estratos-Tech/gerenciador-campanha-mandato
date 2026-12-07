@@ -10,6 +10,7 @@ export function registerMotionCases(add) {
     await button(page, variant.theme).click();
     for (const name of ["Novo gabinete", "Ver detalhes de Gabinete Aurora"]) {
       const trigger = button(page, name);
+      await trigger.scrollIntoViewIfNeeded();
       const source = await trigger.boundingBox();
       const spring = page.evaluate(() => new Promise((resolve) => {
         document.addEventListener("pointerup", (event) => {

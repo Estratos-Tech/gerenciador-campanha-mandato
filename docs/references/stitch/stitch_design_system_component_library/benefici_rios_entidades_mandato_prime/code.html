@@ -1,0 +1,612 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beneficiários &amp; Entidades — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style data-stitch-css-vh="62342e1cee78c79e===
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  ">
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(1024px - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-[1024px] flex flex-col frosted-screen-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" onclick="selectMacro(this, &#39;Gestão do Gabinete&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant">
+            <span data-design-text-token="body-sm">Gestão do Gabinete</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Legislativo&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant">
+            <span data-design-text-token="body-sm">Legislativo</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Orçamento&#39;)" aria-current="page" class="macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg">
+            <span data-design-text-token="label-lg">Orçamento</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Atuação Política&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant">
+            <span data-design-text-token="body-sm">Atuação Política</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Notificações" class="relative inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+        <span id="subtop-context" data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Orçamento</span>
+        <span class="text-light-outline dark:text-dark-outline">•</span>
+        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Beneficiários &amp; Entidades</span>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="inline-flex p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2024</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2025</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn tabular-nums">2026</button>
+        </div>
+
+        <button type="button" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">refresh</span>
+          <span data-design-text-token="label-sm">Atualizar</span>
+        </button>
+
+        <button type="button" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-sm">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">download</span>
+          <span data-design-text-token="label-sm">Exportar PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- CORPO: SIDEBAR FLUTUANTE + CONTEÚDO -->
+    <div class="flex-1 flex items-start gap-gutter-md p-gutter-md">
+
+      <!-- SIDEBAR LATERAL FLUTUANTE -->
+      <aside id="sidebar" class="sticky top-32 w-60 shrink-0 min-h-[640px] rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md shadow-soft-premium atomic-border flex flex-col justify-between p-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2.5 py-2 mb-1">
+            <span class="sidebar-label text-label-sm uppercase text-light-outline dark:text-dark-outline">Orçamento &amp; Emendas</span>
+            <button type="button" onclick="toggleSidebar()" aria-label="Recolher menu lateral" class="inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline dark:text-dark-outline">
+              <span id="sidebar-chevron" class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+          </div>
+
+          <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Dashboard Executivo</span>
+          </a>
+          <a href="../posicao-camara/PosicaoCamara.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">leaderboard</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Posição na Câmara</span>
+          </a>
+          <a href="../consulta-emendas/ConsultaEmendas.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">search</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Consulta &amp; Filtros</span>
+          </a>
+          <a href="../acompanhamento-kanban/AcompanhamentoKanban.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">view_kanban</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Acompanhamento (Kanban)</span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">apartment</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Beneficiários &amp; Entidades</span>
+          </a>
+          <a href="../empenhos-ordens/EmpenhosOrdens.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">receipt_long</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Empenhos &amp; Ordens</span>
+          </a>
+          <a href="../registros-manuais/RegistrosManuais.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">edit_note</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Registros Manuais</span>
+          </a>
+          <a href="../alertas-execucao/AlertasExecucao.html" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined shrink-0 text-light-error dark:text-dark-error" aria-hidden="true">warning</span>
+              <span class="sidebar-label" data-design-text-token="body-sm">Alertas de Execução</span>
+            </div>
+            <span class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm tabular-nums">7</span>
+          </a>
+        </div>
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="../certificado-apis/CertificadoApis.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-outline dark:text-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Certificado A1 &amp; APIs</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- ÁREA DE CONTEÚDO -->
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <main class="p-gutter-md flex-1 flex flex-col gap-gutter-lg min-w-0">
+
+          <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Beneficiários &amp; Entidades</h1>
+              <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                Regularidade fiscal no CAUC/SIAFI, volume alocado e histórico de repasses por município ou entidade.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="px-3 py-1.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm tabular-nums">19 Adimplentes</span>
+              <span class="px-3 py-1.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm tabular-nums">2 Pendência CAUC</span>
+            </div>
+          </div>
+
+          <!-- GRADE DE ENTIDADES -->
+          <section class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
+
+            <article class="h-full rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Prefeitura Municipal de Campinas</h2>
+                  <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">CNPJ 51.885.242/0001-40 • SP</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full bg-paid"></span>
+                  <span data-design-text-token="label-sm">CAUC Regular</span>
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Emendas</span>
+                  <span data-design-text-token="title-md" class="text-title-md tabular-nums">4</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Empenhado</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-primary dark:text-dark-primary tabular-nums">R$ 5,80M</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Pago</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-secondary dark:text-dark-secondary tabular-nums">R$ 4,10M</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="h-full rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Prefeitura Municipal de Marília</h2>
+                  <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">CNPJ 44.477.909/0001-00 • SP</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full bg-light-error dark:bg-dark-error"></span>
+                  <span data-design-text-token="label-sm">Pendência CAUC</span>
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Emendas</span>
+                  <span data-design-text-token="title-md" class="text-title-md tabular-nums">2</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Retido</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-error dark:text-dark-error tabular-nums">R$ 2,30M</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Pago</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-outline dark:text-dark-outline tabular-nums">R$ 0,00</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="h-full rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Santa Casa de Sorocaba</h2>
+                  <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">CNPJ 71.484.312/0001-19 • Entidade</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full bg-paid"></span>
+                  <span data-design-text-token="label-sm">CNES Ativo</span>
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Emendas</span>
+                  <span data-design-text-token="title-md" class="text-title-md tabular-nums">3</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Empenhado</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-primary dark:text-dark-primary tabular-nums">R$ 3,45M</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Pago</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-secondary dark:text-dark-secondary tabular-nums">R$ 3,45M</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="h-full rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Prefeitura de Ribeirão Preto</h2>
+                  <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">CNPJ 56.024.581/0001-56 • SP</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full bg-paid"></span>
+                  <span data-design-text-token="label-sm">CAUC Regular</span>
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Emendas</span>
+                  <span data-design-text-token="title-md" class="text-title-md tabular-nums">3</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Empenhado</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-primary dark:text-dark-primary tabular-nums">R$ 4,90M</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Pago</span>
+                  <span data-design-text-token="title-md" class="text-title-md text-light-secondary dark:text-dark-secondary tabular-nums">R$ 1,70M</span>
+                </div>
+              </div>
+            </article>
+
+          </section>
+        </main>
+
+        <!-- RODAPÉ DE SAÚDE DAS FONTES OFICIAIS -->
+        <footer class="bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-4">
+          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Saúde das Fontes Oficiais</span>
+          <div class="flex flex-wrap items-center gap-6">
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">Portal da Transparência</span><span class="font-mono text-mono-sm text-light-outline tabular-nums">38ms</span></div>
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">SIOP (Orçamento)</span><span class="font-mono text-mono-sm text-light-outline">Cert A1 OK</span></div>
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">Transferegov</span><span class="font-mono text-mono-sm text-light-outline tabular-nums">142 sinc.</span></div>
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">FNS (Saúde)</span><span class="font-mono text-mono-sm text-light-secondary tabular-nums">100%</span></div>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <a href="../ai-mandato-coach/AiMandatoCoach.html" aria-label="Abrir AI Mandato Coach" class="fixed bottom-16 right-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-premium hover:opacity-95">
+      <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+      <span data-design-text-token="label-lg" class="text-label-lg">AI Mandato Coach</span>
+      <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm tabular-nums">3</span>
+    </a>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function selectMacro(btn, label) {
+      document.querySelectorAll('.macro-btn').forEach(b => {
+        b.removeAttribute('aria-current');
+        b.className = 'macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant';
+      });
+      btn.setAttribute('aria-current', 'page');
+      btn.className = 'macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg';
+      document.getElementById('subtop-context').textContent = label;
+    }
+    function selectYear(btn) {
+      document.querySelectorAll('.year-btn').forEach(b => {
+        b.className = 'year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums';
+      });
+      btn.className = 'year-btn px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn tabular-nums';
+    }
+    let collapsed = false;
+    function toggleSidebar() {
+      collapsed = !collapsed;
+      const sidebar = document.getElementById('sidebar');
+      const chevron = document.getElementById('sidebar-chevron');
+      sidebar.classList.toggle('w-60', !collapsed);
+      sidebar.classList.toggle('w-16', collapsed);
+      chevron.textContent = collapsed ? 'chevron_right' : 'chevron_left';
+      document.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+  </script>
+
+
+</body></html>

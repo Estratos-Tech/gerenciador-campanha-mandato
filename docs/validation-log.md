@@ -1,5 +1,18 @@
 # Registro de validações
 
+## 2026-12-05 — App Check do console da plataforma
+
+`mandatoPlatform` deixou de exigir App Check; autenticação Firebase, autorização persistida de plataforma e validação de cada ação continuam no backend. `mandatoTeam` e as demais Functions mantêm a exigência. A mudança está registrada no [ADR 022](adr/ADR-022-app-check-plataforma.md).
+
+- Build das Functions e `npm run check:docs` aprovados; `git diff --check` aprovado.
+- Deploy direcionado de `mandatoPlatform` concluído em `campanha-ulissis-lima-hml`; `firebase functions:list` confirmou a Function ativa.
+- Após autorização do usuário, uma chave `MANDATO_PLATFORM_KEY` aleatória foi cifrada com a `BB_BANK_CONFIG_KEY` já existente e gravada com pré-condição de criação em `integrationCredentials/MANDATO_PLATFORM_KEY`. A releitura confirmou somente projeto, escopo, estado e revisão; o valor não foi exibido. O console local via Functions Emulator leu o cadastro e exibiu a lista do gabinete, sem App Check (`app=MISSING`, `auth=VALID`).
+- A consulta inicial do console também revelou que o frontend serializava filtros opcionais como `null`; o adapter agora omite `status` e `cursor` quando ausentes. Após recomeçar a listagem, o painel mostrou o gabinete e o seletor do suporte recebeu a opção correspondente.
+- Em `campanha-ulissis-lima`, a consulta de Functions não encontrou `mandatoPlatform`, `mandatoActivation` nem `mandatoTeam`. O deploy direcionado não iniciou: falta provisionar `MANDATO_PLATFORM_KEY` nesse projeto. Nenhum segredo foi criado ou alterado e nenhuma Function de produção foi publicada.
+- A verificação de configuração Cloud Run via `gcloud` não foi possível porque as credenciais ADC estavam expiradas. A CLI Firebase confirmou o estado da Function em HML.
+
+Produção ainda não recebeu a funcionalidade de plataforma. Sua publicação requer provisionamento autorizado da chave `MANDATO_PLATFORM_KEY` antes de repetir o deploy direcionado; não declarar o App Check de produção desativado enquanto a Function não existir.
+
 ## 2026-11-28 — Deploy automático de homologação a partir de `developer`
 
 - A PR [#13](https://github.com/Estratos-Tech/gerenciador-campanha-mandato/pull/13) foi integrada no SHA `4b4a1f512d935d98d75950ad5de39e05171ab16e`. A [execução automática 46195709865, tentativa 3](https://github.com/Estratos-Tech/gerenciador-campanha-mandato/actions/runs/46195709865/attempts/3) passou nos jobs de validação estática/unitária e integração Firestore e concluiu o job `Deploy validated SHA` no projeto `campanha-ulissis-lima-hml`.
@@ -479,3 +492,530 @@ Verificados 74 testes de interface SSR (incluindo posição única após o mapa 
 - Verificados 129 testes frontend, build, lint dirigido, documentação/links e diff check. Regressão confirma ausência da comparação/barras/legenda e controle independente da situação operacional, sem retirar tabela e resumo.
 - Fixtures sintéticas claro/escuro regeneradas com 16 páginas cada; extração pypdf de ambos confirmou ausência do título da comparação e presença de situações/tabela. Página 1 escura renderizada com Poppler e inspecionada: indicadores e agregado operacional legíveis, sem barras. Não se afirma novo download real nesta rodada.
 - Backend não alterado nem reiniciado; serviços preservados. Nenhuma coleta, sync, escrita financeira, envio, commit, push ou deploy.
+
+
+## 2026-12-03 — Núcleo local de política Mandato Prime
+
+Branch `codex/mandato-prime-governanca`, derivada do checkout existente e preservando alterações locais. Passaram `npm --prefix functions run build`, `node --test functions/test/mandato-policy.test.cjs functions/test/mandato-access.test.cjs`, `./node_modules/.bin/oxlint functions/src/mandato-policy.ts functions/test/mandato-policy.test.cjs` e `npm run check:docs`. Uma tentativa de teste antes do término do build falhou por artefato ainda ausente; após a compilação concluída, a execução passou.
+
+Escopo: catálogo imutável, união de grants, contexto restrito ao gabinete/versão, delegação limitada, rejeição de autoelevação e plano de atribuição com revisão/contagem de gestores. Leitores e snapshots são locais; não houve teste de transação real, E2E, implantação, alteração de usuários ou ativação de grants no legado. Garantia de concorrência/idempotência/auditoria permanece dependente da futura Callable. Frontend não retomado. [Contrato e limites](specs/mandato-prime-governance-contract.md#primeira-fatia-executável--política-local).
+
+## 2026-12-03 — Revisão transacional e alcance do superadmin C02
+
+Na branch `codex/mandato-prime-governanca`, preservadas as alterações locais, foram revisados `mandato-policy.ts` e `mandato-team.ts`, sem registrar Callable C02. Corrigida a projeção de recibo histórico para retornar somente os campos do DTO, com teste de regressão. Ampliadas negações para ator/alvo inativo, plataforma sem grant local, tenant inativo, outro gabinete, autoatribuição e campos de elevação. Contrato C02 documenta DTOs efetivos, erros, guard/contador, auditoria, idempotência, limites de superadmin e propostas de bootstrap/recuperação/delegação; política permanece desabilitada.
+
+Executados com saída 0:
+
+- `npm --prefix functions run build`.
+- `node --test functions/test/mandato-access.test.cjs functions/test/mandato-policy.test.cjs functions/test/mandato-team.test.cjs` — três arquivos de testes locais, com leitores/double em memória.
+- `./node_modules/.bin/oxlint functions/src/mandato-access-contract.ts functions/src/mandato-access.ts functions/src/mandato-policy.ts functions/src/mandato-team.ts functions/test/mandato-access.test.cjs functions/test/mandato-policy.test.cjs functions/test/mandato-team.test.cjs functions/test/mandato-team.integration.cjs` — análise direcionada.
+- Comando de emulador documentado em [Testes C02](testing.md#validação-local-da-integração-transacional-c02), com projeto `demo-mandato-governance` e porta 8288 — seis cenários passaram. Verificou adaptador Firestore emulado e regras com identidade simulada: um recibo/auditoria por repetição concorrente, preservação de um gestor em remoção mútua, negações de vínculo/estado/perfil/payload, conflito/revogação e negação de leitura/escrita/exclusão dos registros privados para plataforma.
+
+A primeira tentativa de iniciar o emulador no sandbox falhou por `EPERM` ao abrir sockets de loopback; repetição com permissão de execução ampliada passou. As mensagens `PERMISSION_DENIED` emitidas pelo cliente Firestore são negações esperadas nos testes de regras. Não houve integração com Auth real, transporte Callable, HML/produção, migração de contas, ativação de guard remoto, suite frontend, commit, push ou deploy. A existência do serviço não libera telas C02 nem resolve os bypasses legados inventariados no contrato.
+
+Após a atualização documental, `npm run check:docs` passou, confirmando documentos canônicos e links locais.
+
+## 2026-12-03 — Consulta local de recibos C02
+
+Implementada `inspectMandatoTeamOperation`, sem transporte Callable registrado, com o mesmo gate desligado por padrão e resolução transacional de autorização da atribuição. Lê somente recibo do ator no próprio tenant, revalida alvo/estado/política, devolve DTO histórico mínimo ou `unknown` sem confirmação. Não grava dados nem repete mutação; `unknown` não autoriza reenvio. A consulta de provisionamento global permanece proposta e não foi confundida com esse serviço de equipe.
+
+Passaram `npm --prefix functions run build`, `node --test functions/test/mandato-access.test.cjs functions/test/mandato-policy.test.cjs functions/test/mandato-team.test.cjs` e `./node_modules/.bin/oxlint functions/src/mandato-team.ts functions/test/mandato-team.test.cjs functions/test/mandato-team.integration.cjs`. Pelo comando em [Testes C02](testing.md#validação-local-da-integração-transacional-c02), passaram sete cenários no emulador demo porta 8288, incluindo consulta sem alteração de revisão/recibo/auditoria, isolamento entre gestores e revogação. Identidade de regras simulada e adaptador sobre Firestore emulado não comprovam Auth real, transporte Callable ou E2E. Não houve suite frontend, abertura de gate remoto, alteração de conta, migração, commit, push ou deploy.
+
+Após a atualização desta continuação, `npm run check:docs` passou.
+
+## 2026-12-03 — Leitura local de perfis atribuíveis C02
+
+Implementada `readAssignableMandatoProfiles`, com DTO finito de IDs, labels, descrições e grants do catálogo v1. Exige grant local de atribuição e os mesmos estados/gates; papel de plataforma não acrescenta perfis. A consulta não escreve, não enumera usuários e não concede autorização reutilizável para a mutação seguinte. C01, catálogo de grants, regras e endpoints publicados não foram alterados.
+
+Passaram build Functions, `node --test functions/test/mandato-access.test.cjs functions/test/mandato-policy.test.cjs functions/test/mandato-team.test.cjs` e lint direcionado aos três arquivos `mandato-team` de código/testes. A execução direta `node functions/test/mandato-team.test.cjs` confirmou 25 cenários individuais aprovados; o runner `--test` neste ambiente resume esses resultados por arquivo. Pelo comando documentado em [Testes C02](testing.md#validação-local-da-integração-transacional-c02), passaram oito cenários no emulador Firestore demo porta 8288, incluindo catálogo restrito, revogação e nenhuma escrita adicional. Rede externa bloqueada no processo de teste e identidade simulada; sem prova de Auth real, transporte Callable ou E2E. Sem suite frontend, migração, guard remoto, commit, push ou deploy.
+
+Nesta continuação, `npm run check:docs` e a checagem de whitespace dos documentos afetados também passaram.
+
+## 2026-12-03 — Inventário estático de bloqueios legados C02
+
+Inspecionados no código os writers de users/tenants em bootstrap, isolamento histórico, provisionamento e branches de createStaff, além de escrita direta de tenant na administração e scripts locais de fixture/importação. O C02 passou a conter inventário por operação, proposta de reconciliação de papéis/vínculos e sequência de transição com critérios de saída. Registradas especificamente a possibilidade de criação de admin full por admin territorial, convite que mescla conta sem validar vínculo, inativação fora do contador C02 e efeitos Auth/Firestore sem atomicidade conjunta. São conclusões estáticas dos controles inspecionados; não houve execução de exploit nem inventário remoto de contas.
+
+Nenhuma alteração de comportamento, conta, regra, grant, migração ou endpoint nesta rodada. Verificação proporcional: `npm run check:docs` passou. Os cenários de integração/concorrência adicionais listados no contrato são requisitos futuros, não execuções aprovadas. Suites de runtime/frontend não foram executadas para esta mudança documental. Sem commit, push ou deploy.
+
+## 2026-12-03 — Correção local de isolamento em createStaff
+
+Adicionados guards em `legacy-staff-access.ts` e aplicados à Callable legada: tenant persistido ativo sem fallback histórico; source/proprietário do mesmo gabinete; bloqueio de ator/proprietário/convite já marcado com política C02; bloqueio de criação full por admin territorial. Convite existente só aceita líder ativo na mesma source/tenant, sem reassociar conta ou reativá-la. Exclusão filtra pessoas pelo tenant e usa fallback isolado com slug próprio. UID do proprietário validado não é truncado. Não houve migração, alteração de grants ou abertura do C02.
+
+Executados com saída 0: build Functions; sete cenários diretos de `legacy-staff-access.test.cjs`; runner direcionado de quatro arquivos (`mandato-access`, `mandato-policy`, `mandato-team`, `legacy-staff-access`); oxlint direcionado de `index.ts`, guard e dois arquivos de teste; roteiro do emulador em [Testes](testing.md#isolamento-local-do-endpoint-legado-de-equipe), com 19 cenários na rodada final (onze legado, oito C02), incluindo proteção de fallback preexistente de outro tenant. Execuções anteriores com menos cenários também passaram; após revisão, os guards ganharam teste do vínculo reverso source/owner, para impedir alteração de admin ou conta de outra liderança no mesmo tenant. O lint de `index.ts` apontou dez avisos em expressões existentes fora das mudanças, sem erros; não foram feitas limpezas alheias.
+
+Auth e sessão são simulados e o banco é emulado, com rede externa bloqueada no processo de teste. Não se alega integração Auth real ou Callable publicada. Restam falhas parciais, migração/ownership concorrentes, bootstrap/provisionamento e outros writers fora do guard; ativação permanece bloqueada. Sem suite frontend, contas remotas, alteração de regras, migração, commit, push ou deploy.
+
+A rodada final de isolamento, incluindo vínculo reverso de owner e fallback estrangeiro, terminou com 19/19 cenários aprovados. `npm run check:docs` e whitespace passaram após as atualizações. Lint final manteve os dez avisos preexistentes de index.ts, sem erros.
+
+## 2026-12-03 — Exclusão legada transacional no Firestore
+
+Extraída a etapa de banco para `legacy-staff-delete.ts`: relê ator, tenant, source, owner, fallback e pessoas na transação e grava remanejamento/inativação/auditoria em um commit. UID de auditoria vem da sessão; registros novos não copiam nome/contato. Limite de 450 usa leitura de até 451 documentos e aborta sem escrita parcial. Auth permanece posterior; erro é sanitizado como `unavailable/STAFF_AUTH_PENDING`, preservando banco já confirmado, sem alegar rollback ou recuperação automática.
+
+Passaram build Functions, runner dos quatro arquivos locais C01/policy/team/legacy-access, lint direcionado (sem erros; dez avisos existentes de index.ts) e 23 cenários conjuntos no emulador demo porta 8288. Quatro cenários novos cobrem alterações após o preflight e antes de iniciar transação, duas exclusões concorrentes com um efeito/auditoria, limite sem escrita parcial e falha Auth simulada após commit. Identidade/sessão/métodos Auth são simulados; o banco é emulado, com rede externa bloqueada no processo de teste. Não comprova Auth real ou publicação de Callable.
+
+Não há outbox/recuperação durável de etapa Auth, proteção contra writers posteriores não coordenados ou correção concorrente dos outros ramos de createStaff. C02 continua desabilitado; sem migração, conta remota, suite frontend, commit, push ou deploy. Comando reproduzível em [Testes](testing.md#isolamento-local-do-endpoint-legado-de-equipe).
+
+Documentação/links e whitespace passaram após esta continuação.
+
+## 2026-12-03 — Criação legada com confirmação transacional de vínculo
+
+O ramo padrão de createStaff agora confirma perfil/source/auditoria em uma transação Firestore após a criação Auth. Relê ator, tenant, escopo e ausência de política C02; source existente precisa continuar ativa/livre e corresponder ao updateTime do preflight. Perfil novo/source nova/auditoria usam precondição de criação. UID e DTO legados foram preservados; compensação Auth continua externa, sem garantia de rollback/recuperação durável.
+
+Passaram build Functions, runner direcionado dos quatro arquivos C01/policy/team/legacy-access, lint direcionado sem erros (dez avisos nos padrões de index.ts) e 28 cenários no emulador demo porta 8288. Cinco casos adicionados: criação com source existente; source nova; disputa concorrente de vínculo com compensação Auth simulada; alterações de estado/política/snapshot após Auth; e perfil Firestore já existente. Não houve integração Auth real: sessão e métodos Auth foram simulados e a rede externa bloqueada no processo de teste.
+
+A proposta inicial de reordenar a atualização foi revista ao constatar que ela pode mudar email de login: o fluxo permaneceu intacto, pois a recuperação durável precisa de contrato de identidade. Nenhuma fila, protocolo de saga ou migração foi introduzido. Compensação pode falhar ou ser inadequada com commit incerto/outro writer; isso segue bloqueando ativação C02. Sem suite frontend, conta remota, commit, push ou deploy. Comando em [Testes](testing.md#isolamento-local-do-endpoint-legado-de-equipe).
+
+Após a atualização dos contratos e registros, check:docs e whitespace passaram.
+
+## 2026-12-03 — Compensação conservadora para criação com resultado incerto
+
+Restrita a limpeza Auth no catch da criação padrão. Erro desconhecido de infraestrutura/commit retorna STAFF_CREATE_OUTCOME_UNCERTAIN sem exclusão Auth. Rejeição de validação conhecida só tenta limpeza depois de transação de leitura confirmar perfil ausente e source sem claim do UID. Perfil/claim existente ou observação que falha preserva a conta para conciliação. Falha na exclusão deixa STAFF_AUTH_CLEANUP_PENDING sanitizado; Auth user-not-found equivale a limpeza já concluída, propagando a rejeição de validação original.
+
+Passaram build Functions, runner direcionado de quatro arquivos C01/policy/team/legacy-access, lint direcionado sem erros (dez avisos dos padrões de index.ts) e 32 cenários no emulador demo porta 8288. Quatro cenários novos cobrem injeção de erro antes/depois do commit, claim sem perfil, falha da observação e falha/ausência de conta na limpeza Auth simulada. Também foi atualizada a expectativa de perfil preexistente: preserva documento e conta, retorna resultado incerto. Sessão e métodos Auth são simulados, com rede externa bloqueada no processo de teste. Não há prova de falha real do provedor ou recuperação em produção.
+
+Sem fila, reserva de UID ou conciliação durável nova. A leitura não impede adoção do UID por outro writer depois da observação; conta Auth sem perfil pode permanecer para conciliação, sem grants/vínculo concedidos. C02 e migração permanecem bloqueados. Sem frontend, contas remotas, commit, push ou deploy. Comando em [Testes](testing.md#isolamento-local-do-endpoint-legado-de-equipe).
+
+Check documental e whitespace passaram após a atualização desta continuação.
+
+## 2026-12-03 — Convite legado com confirmação transacional
+
+O ramo inviteLeaderAccess agora confirma source/perfil/auditoria em transação após resolver a identidade Auth. Relê ator, tenant, source/owner, updateTime e perfil-alvo. Conta existente precisa permanecer líder ativo vinculado à mesma source/tenant e sem política C02; conta nova exige perfil ausente. Auditoria nova usa tenant/UID autenticado e não copia email/nome/telefone. DTO legado preservado, sem endpoint C02, token, aceite ou entrega de mensagem.
+
+Conta Auth nova com confirmação que falha retorna STAFF_INVITE_OUTCOME_UNCERTAIN, sem limpeza automática; infraestrutura desconhecida também é sanitizada nesse motivo. Conta existente conserva rejeições de validação. Não há operação durável/recuperação ou tratamento completo do timeout Auth anterior ao retorno de UID; a ativação segue bloqueada.
+
+Passaram build Functions, quatro arquivos locais C01/policy/team/legacy-access, lint direcionado sem erros (dez avisos dos padrões de index.ts) e 37 cenários no emulador demo porta 8288. Comando de [Testes](testing.md#isolamento-local-do-endpoint-legado-de-equipe) executado com `--test-reporter=spec`. Cinco cenários novos verificam conta nova confirmada ou sem vínculo após revogação, revalidação transacional de identidade/estado/política, concorrência para conta existente, concorrência de contas novas e erro de transporte injetado antes/depois do commit. Uma vinculação vence; conta perdedora não é apagada. Auth e sessão são simulados e a rede externa bloqueada no processo de teste; não comprova Auth real, mensagem entregue ou migração.
+
+Sem frontend, regra, ADR/SUMMARY, conta remota, migração, commit, push ou deploy.
+
+Check documental e whitespace passaram após esta continuação.
+
+## 2026-12-03 — Atualização legada com confirmação transacional
+
+adminUpdateLeader agora relê ator/tenant/source/owner e updateTime na transação e confirma source/perfil/auditoria em um commit. Exige proprietário original e recusa perfis C02, sem trocar alvo, status, papel ou vínculo. Auditoria nova usa tenant/UID autenticado, sem contato. UID, DTO e ordem Auth anterior ao banco foram preservados; falha Auth ou erro de confirmação após essa etapa retorna STAFF_UPDATE_OUTCOME_UNCERTAIN sanitizado, sem reverter identidade/dados confirmados.
+
+Passaram build Functions, runner dos quatro arquivos locais C01/policy/team/legacy-access, lint direcionado sem erros (dez avisos dos padrões de index.ts) e 43 cenários no emulador demo porta 8288. Seis cenários novos cobrem revalidação após preflight, duas atualizações sem Auth concorrentes, UID/ordem com email, erro Auth anterior ao banco, mudanças após Auth e transporte antes/depois do commit. Usado o comando de [Testes](testing.md#isolamento-local-do-endpoint-legado-de-equipe) com reporter spec. Sessão/Auth simulados e rede externa bloqueada no processo; não comprova alteração real de email ou recuperação em produção.
+
+O controle é do snapshot do servidor, não de revisão de formulário. CPF permanece validado antes, sem nova garantia global de unicidade concorrente; Auth permanece externo, sem reserva/outbox/estado durável. Bootstrap/provisionamento, writers diretos e transição de perfis continuam bloqueadores C02. Sem frontend, regra, ADR/SUMMARY, conta remota, migração, commit, push ou deploy.
+
+Check documental e whitespace passaram após esta continuação.
+
+## 2026-12-03 — Confirmação transacional do provisionamento legado
+
+O provisionamento protege contas globais e perfis C02 antes da mutação Auth. Conta Auth existente exige vínculo persistido com o gabinete. Firestore revalida operador, gabinete e perfis antes de confirmar responsável, perfil e auditoria no mesmo commit. O fluxo preserva o estado de onboarding. Erros de resultado incerto após a etapa Auth pedem conciliação.
+
+Build das Functions, quatro arquivos de testes locais, lint direcionado e 48 testes no Firestore emulado passaram. Cinco cenários novos exercitam provisionamento válido, proteção de perfis, revogação ou alteração após a etapa Auth, perda de resposta pós-commit e disputa concorrente pelo responsável. Auth e sessão foram simulados. A implantação e a migração continuam pendentes.
+
+## 2026-12-03 — Inicialização legada da plataforma
+
+A ação inicial grava perfil e marcador interno em uma transação. Um administrador estabelecido conserva o perfil existente e repetição após o registro não grava dados. Perfil inativo, removido ou com papel e escopo incompatíveis exige revisão administrativa.
+
+Passaram build das Functions, quatro arquivos de testes locais, lint direcionado com dez avisos preexistentes, validação documental e 55 testes no Firestore emulado. Sete testes novos cobrem confirmação inicial e concorrente, repetição, estados incompatíveis, perfil removido, negação na Callable e proteção do marcador pelas regras. Os 48 cenários de regressão de equipe, provisionamento e C02 também passaram. As identidades dos testes foram simuladas.
+
+## 2026-12-03 — Migração histórica por páginas
+
+A rotina de isolamento histórico passou a revalidar o papel de plataforma persistido por página. Preserva tenant e configuração financeira existentes, vínculos preenchidos e perfis protegidos. A resposta distingue registros preservados por incompatibilidade e sinaliza resultado parcial quando um lote posterior falha.
+
+Passaram build das Functions, lint direcionado com dez avisos existentes, validação documental e 60 cenários no Firestore emulado. Cinco casos novos verificaram autorização, preservação de dados, compatibilidade da cópia financeira, paginação com mudança de vínculo e revogação seguida de repetição. A validação usou dados sintéticos, com rede externa bloqueada nos testes. A execução histórica em ambiente real continua pendente.
+
+## 2026-12-03 — Listagem local de gabinetes da plataforma
+
+O serviço interno `listTenants` revalida o papel persistido por página e devolve quatro campos administrativos. A ordem por ID inclui cadastros legados sem data de criação. Revisão ausente ou inválida é devolvida como nula. A assinatura vincula o cursor à ação, ao operador e ao filtro. A configuração mantém a entrada desativada por padrão.
+
+Passaram build das Functions, lint direcionado, documentação e seis cenários no Firestore emulado. Os cenários cobrem projeção, paginação, cursores adulterados ou usados em outro contexto, mudança da âncora, revogação e entradas inválidas. A chave foi gerada para a suíte. A futura Callable depende de configuração de chave e implantação autorizada.
+
+## 2026-12-03 — Consulta individual interna da equipe C02
+
+A ação `getMember` exige permissão de equipe no próprio gabinete e projeta UID, nome, estado, perfis e revisão. Um alvo inexistente, estrangeiro ou incompatível com a política recebe a mesma negativa. A consulta também cobre membro inativo do mesmo gabinete e omite contatos.
+
+Passaram o build, quatro arquivos de testes locais, lint direcionado, validação documental e 11 cenários de equipe no Firestore emulado. Três casos novos verificaram a projeção, a equivalência das negativas e a releitura da autorização. A entrada interna segue desativada por padrão.
+
+## 2026-12-03 — Listagem interna paginada da equipe C02
+
+`listMembers` aplica autorização por gabinete a cada página, filtra pelo estado do membro e devolve a mesma projeção da consulta individual. Adicionados índice versionado e assinatura compartilhada de cursores com escopo específico por ação, operador, gabinete e filtro. Um registro selecionado com metadados de política inválidos bloqueia a página para reconciliação.
+
+Build, três arquivos de testes locais, lint direcionado, documentação e 20 testes no Firestore emulado passaram. A equipe executou 14 casos, incluindo três novos, e a plataforma executou seis. A chave dos testes é temporária. O índice de produção e o registro da Callable continuam pendentes.
+
+## 2026-12-03 — Console C02 encaminhado e primeira fatia C03
+
+Os serviços locais do C02 cobrem o Console Superadmin, convites de ativação, aceite, onboarding e alteração do estado de equipe. O contrato RF-02 foi encaminhado ao chat frontend existente para design com fixtures. O backend iniciou o C03 pela projeção de saúde por gabinete/exercício/autoria. A documentação oficial separa o Bearer da API GraphQL do A1 ICP-Brasil exigido pelo Web Service SOAP de produção.
+
+Passaram o build, lint direcionado, check documental, 17 testes de equipe, seis de plataforma e oito de ativação/onboarding no Firestore emulado. As suítes de plataforma e ativação rodaram em sequência na confirmação final. A primeira execução paralela reuniu gabinetes sintéticos na mesma base e alterou a página esperada por um teste de listagem. Passaram também os testes locais direcionados de acesso, política, equipe e os três cenários da projeção C03. Os testes usaram identidades e catálogo sintéticos, com rede externa bloqueada no emulador.
+
+## 2026-12-03 — Leitura Firestore de saúde C03
+
+A governança C02 protege a leitura por gabinete. O monitor associa exercício e autoria aos metadados da tentativa e do último sucesso. O adaptador separa a configuração GraphQL da situação da coleta e mascara evidências até que exista proveniência para o recorte.
+
+Passaram o build, a validação documental, as suítes locais direcionadas de saúde, política, equipe, cache de emendas e autenticação SIOP, além de 22 cenários em Firestore emulado, sendo cinco de C03 e 17 de equipe. O lint direcionado terminou com três avisos em trechos existentes de `amendments.ts`. O emulador verificou negativas de leitura e escrita direta na configuração e na coleta. As credenciais e fontes usadas nos cenários foram sintéticas.
+
+`npm run test:unit` aprovou 125 arquivos. A única falha ocorreu porque o sandbox bloqueou a abertura da porta local da suíte FNS. A reexecução isolada, com acesso restrito a loopback, aprovou os seis casos desse arquivo.
+
+## 2026-12-03 — Teste de conexão GraphQL C03
+
+O teste interno verifica acesso à API de itens com a configuração ativa, a autoria confirmada e o exercício solicitado. Uma reserva por gabinete limita repetições. A resposta é descartada se permissão, identidade ou revisão mudarem durante a consulta. O teste mantém a tentativa de coleta e o último retrato nas suas posições anteriores.
+
+Passaram o build das Functions, a validação documental, as suítes direcionadas de saúde, política e SIOP e os dez cenários C03 no Firestore emulado. Cinco cenários do emulador exercitaram o teste de conexão. As verificações de SIOP usaram respostas simuladas e chaves temporárias. O lint direcionado terminou com quatro avisos em código preexistente.
+
+## 2026-12-03 — Gravação GraphQL C03 e início do C04
+
+A Callable `mandatoIntegrations` ganhou uma gravação transacional de credenciais GraphQL com revisão, auditoria e ativação explícita do complemento. O parâmetro de exposição permanece desativado por padrão. A anotação de acompanhamento do C04 passou a distinguir repetição da mesma solicitação de conflito de autor ou conteúdo.
+
+Passaram o build das Functions, a validação documental, três suítes direcionadas e 15 cenários C03 no Firestore emulado, incluindo os três fluxos na Callable registrada. Passou também o cenário de acompanhamento C04, com repetição, conflitos e verificação da anotação original. Os cenários usaram chaves sintéticas e SIOP simulado. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Revisão do acompanhamento C04
+
+A lista devolve a revisão de cada registro interno. Edição, movimentação e alteração de acompanhamento passam pela conferência transacional quando o cliente envia a revisão esperada. O contrato legado segue disponível durante a transição, e notas conservam identidade própria.
+
+Passaram o build das Functions, a validação documental e três cenários do acompanhamento no Firestore emulado. Os testes verificaram disputa entre edição e movimentação, acolhimento de registros legados, encerramento e retomada, bloqueio de revisão inválida e preservação do retrato financeiro. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Histórico de mudanças do acompanhamento C04
+
+Mudanças de planejamento, etapa e estado do acompanhamento geram um evento na mesma transação, com revisão, autor, data e valores anteriores e posteriores. A Callable lista eventos por revisão, inclusive após encerramento, com autorização de gabinete e autoria. O histórico começa nas mudanças registradas por esta versão.
+
+Passaram o build das Functions, a validação documental, as suítes direcionadas de dossiê e cache e cinco cenários de acompanhamento no Firestore emulado. A verificação cobriu atomicidade, concorrência, isolamento, paginação, bloqueio de acesso direto e preservação do retrato oficial. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Prévia interna do dossiê C04
+
+`dossierTracking` oferece estado, notas e histórico sob a mesma autorização de acompanhamento. A autoria confirmada no cache permite leitura local. A ação mantém as prévias internas fora do fluxo de evidência oficial.
+
+Passaram o build das Functions, a validação documental, as suítes direcionadas de dossiê, cache e auditoria, sete cenários C04 e 15 cenários de regressão C03 no Firestore emulado. Os cenários C04 verificaram escopo, paginação das prévias, ausência de chamada ao catálogo, encerramento e preservação da revisão da evidência oficial. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Revalidação transacional das gravações C04
+
+As gravações do acompanhamento revalidam perfil, gabinete e identidade parlamentar na transação. A confirmação de autoria usa a identidade obtida na autorização inicial, cuja continuidade é conferida antes de salvar.
+
+Passaram o build das Functions, a validação documental e nove cenários de acompanhamento no Firestore emulado. Os dois novos cenários cobrem mudanças de acesso entre autorização e gravação e a repetição de uma nota após revogação. Os registros sintéticos, o histórico e as notas conservaram seu estado nas negativas. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Recuperação de gravações do acompanhamento C04
+
+Planejamento, etapa e estado do acompanhamento aceitam identificador de operação junto à revisão esperada. O recibo transacional confirma a revisão original nas repetições autorizadas e recusa uso divergente do identificador. A ativação também confere a existência da emenda materializada dentro da transação.
+
+Passaram o build das Functions, a validação documental, as suítes de cache e dossiê e 12 cenários de acompanhamento no Firestore emulado. Os três novos cenários verificaram repetição concorrente, recuperação após alterações posteriores, recibos de operações sem mudança, conflitos, revogação e cancelamento do recibo após falha de gravação. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Autorização das páginas de acompanhamento C04
+
+Notas e histórico revalidam a autorização e a identidade parlamentar na transação de cada página. A leitura de notas inclui o acompanhamento, a âncora e a consulta paginada na mesma transação.
+
+Passaram o build das Functions, a validação documental e 14 cenários de acompanhamento no Firestore emulado. Os dois novos cenários verificaram a ordem de notas com horários iguais, inclusão posterior sem duplicação na continuação e negativas após revogação ou troca de identidade. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Listagem paginada do acompanhamento C04
+
+`trackedPage` consulta até 20 acompanhamentos ativos por exercício com autoria materializada confirmada. Cada página revalida a autorização e lê os retratos das emendas selecionadas. A listagem legada continua disponível para a interface atual. O índice composto foi adicionado ao arquivo versionado e aguarda publicação.
+
+Passaram o build das Functions, a validação documental, a suíte de cache e 16 cenários de acompanhamento no Firestore emulado. Os dois novos cenários verificaram duas páginas de 25 registros, filtros de escopo, registros legados, retrato ausente e negativas de acesso e cursor. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Totais por etapa do acompanhamento C04
+
+`trackedSummary` devolve contagens das etapas internas de todos os acompanhamentos ativos do recorte autorizado. As agregações e a autorização usam a mesma transação de leitura. O índice que inclui etapa foi versionado e aguarda publicação.
+
+Passaram o build das Functions, a validação documental e 18 cenários de acompanhamento no Firestore emulado. Os dois novos cenários conferiram os totais contra as duas páginas da lista, registros legados, encerramento, conjunto vazio e negativas de autorização. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Consulta privada de operações C04
+
+`trackedOperation` consulta o resultado pelo identificador e pela emenda no recorte materializado autorizado. Recibos novos guardam um vínculo privado de titularidade. A resposta confirma revisão e horário ao operador original ou informa resultado desconhecido.
+
+Passaram o build das Functions, a validação documental e 20 cenários de acompanhamento no Firestore emulado. Os dois novos cenários cobriram consulta após encerramento, privacidade entre operadores, recibos anteriores sem titularidade, dados inválidos, revogação e mudança da identidade. O lint direcionado terminou com dois avisos preexistentes em `amendments.ts`.
+
+## 2026-12-03 — Resumo executivo C05
+
+A busca materializada acrescenta o resumo financeiro do conjunto completo dos filtros do servidor. Totais completos, subtotais confirmados e contagens de cobertura são explícitos. O cálculo preserva centavos, ajustes e as etapas canônicas.
+
+Passaram o build das Functions, a validação documental, quatro cenários unitários C05 e quatro cenários da integração administrativa de Emendas no Firestore emulado. Uma expectativa antiga de falha de fonte quando a autoria estava indisponível foi corrigida para verificar o exercício sem autoria confirmada e a ausência de uma falsa tentativa SIOP. O lint dos novos arquivos e da suíte administrativa terminou sem avisos.
+
+## 2026-12-03 — Cinco faixas executivas C05
+
+O resumo executivo classifica cada emenda em uma única faixa com precedência explícita. Conflitos registrados têm prioridade e preservam a indicação de pagamento positivo confirmado. As faixas de ausência de execução exigem zero confirmado.
+
+Passaram o build das Functions, a validação documental, seis cenários unitários C05 e quatro cenários administrativos de Emendas no Firestore emulado. Os novos cenários verificaram exclusividade, soma das contagens, sobreposição, lacunas e conflitos da própria emenda. O lint direcionado terminou sem avisos.
+
+## 2026-12-03 — Funil canônico e consulta executiva pelo assistente
+
+O resumo C05 calcula taxas sobre as mesmas emendas confirmadas para cada par de indicadores. Base não positiva ou cobertura incompleta mantém a taxa indisponível. A consulta executiva do assistente usa o resumo materializado do gabinete e formata os resultados de forma determinística, incluindo o texto exportável.
+
+Passaram o build das Functions, a validação documental, cinco arquivos de testes direcionados e o cenário executivo do assistente no Firestore emulado, com Auth simulado. O cenário conferiu taxa de 40%, modo público sem envelope, negativa após revogação e autoria alterada. Os testes locais cobriram populações incompatíveis, base zero, taxa acima de 100% e transição entre resumo e consulta comum. A integração real com envio de mensagens não foi executada. O lint dos novos módulos ficou sem avisos. A verificação ampliada apontou sete avisos em trechos preexistentes do assistente e de sua suíte.
+
+## 2026-12-03 — Múltiplos exercícios no resumo da IA
+
+O assistente aceita um ano, listas e intervalos de exercícios e consulta os anos materializados quando não há seleção. A resposta conserva os resultados anuais e calcula o consolidado a partir das contribuições confirmadas. Um ano ausente ou com falha de leitura mantém o consolidado parcial.
+
+Passaram o build das Functions, a validação documental, cinco arquivos de testes direcionados e o cenário executivo ampliado em Firestore emulado com Auth simulado. O cenário verificou dois exercícios, taxa consolidada de 73,33%, seleção automática, ano ausente e falha isolada de um retrato. O lint dos módulos e testes direcionados terminou sem avisos. A leitura ampliada do arquivo de conversa apontou dois avisos preexistentes.
+
+## 2026-12-03 — Respostas executivas paginadas no WhatsApp
+
+A resposta de múltiplos exercícios agora apresenta até cinco detalhamentos anuais por mensagem. A continuação preserva o recorte resolvido e repete consolidado e limites. A exportação TXT conserva todos os exercícios.
+
+Passaram o build das Functions, a validação documental, cinco arquivos de testes direcionados e a integração executiva em Firestore emulado. A verificação local usou uma resposta com 18 exercícios e mais de 4000 caracteres para conferir páginas completas e ausência de duplicações. A integração conferiu “mais” e cobertura parcial em duas páginas. O lint direcionado terminou sem avisos.
+
+## 2026-12-03 — Comparativos nominais entre exercícios C05
+
+O consolidado executivo acrescenta diferenças absolutas e percentuais entre os exercícios selecionados em ordem cronológica. O cálculo preserva centavos, queda e crescimento acima de 100%. Percentuais exigem base anterior positiva; lacunas, conflitos e limites de precisão têm motivos próprios. O texto da IA apresenta a variação nominal do pago, a posição dos retratos e os motivos de indisponibilidade.
+
+Passaram o build das Functions, cinco arquivos de testes direcionados, a validação documental e a integração executiva no Firestore emulado com Auth simulado. A integração conferiu a diferença de -R$ 70,00 (-77,78%) entre dois exercícios, o cálculo de um par completo mesmo com outro ano ausente e a indisponibilidade após falha isolada do retrato. Os testes locais cobriram centavos, anos não consecutivos, bases zero e negativa, ajustes, conflito e precisão segura. O lint dos novos módulos e testes locais terminou sem avisos; a suíte emulada mantém dois avisos preexistentes de variáveis não usadas. Publicação e envio real por WhatsApp permanecem pendentes.
+
+## 2026-12-03 — Subtotais territoriais por UF no C05
+
+O resumo executivo acrescenta `territory` com subtotais das parcelas municipais já projetadas por UF, cobertura, contadores e contribuições por emenda. Os subtotais territoriais permanecem parciais e separados dos totais globais. O consolidado recompõe as contribuições dos exercícios selecionados.
+
+Passaram o build das Functions, quatro arquivos de testes locais, a validação documental e dois cenários em Firestore emulado. O cenário da busca verificou o mesmo agregado em duas páginas de 21 emendas, filtro de pagas, tenant, autoria alterada e revogação. O cenário executivo da IA verificou subtotal por UF entre dois exercícios. Os cinco novos cenários locais usaram as projeções canônicas para conferir centavos, cópias, zero, ajustes, várias UFs, registros somente estaduais, falta de projeção, conflito geográfico, OB compartilhada e precisão segura. O lint dos módulos, do novo teste local e da suíte administrativa terminou sem avisos. A consulta textual territorial, o frontend e a publicação permanecem pendentes.
+
+## 2026-12-03 — Consulta territorial por UF no assistente C05
+
+O assistente aceita agrupamento por UF e seleção estadual por nome ou sigla, com um ou múltiplos exercícios. A resposta usa somente parcelas municipais conhecidas do agregado territorial, distingue indisponibilidade de zero e apresenta cobertura, conflitos, lacunas e posições anuais. Conversa paginada e TXT usam o mesmo recorte. Seleções territoriais inválidas ou filtros adicionais sem suporte recebem orientação determinística.
+
+Passaram o build das Functions, sete arquivos de testes direcionados, a validação documental e a integração executiva ampliada em Firestore emulado, com Auth e provedores simulados. A integração executou o processamento real do job para resposta territorial, arquivo TXT com dois exercícios e orientação para múltiplas UFs, sem chamada ao modelo ou envio real. Também conferiu UF sem projeção, ano sem retrato, filtros rejeitados e acesso revogado. A paginação local cobriu 27 UFs e posições anuais sem duplicação e dentro do limite da mensagem. O lint dos módulos e testes locais diretamente alterados terminou sem avisos; a leitura ampliada do assistente, catálogo de conversa e suíte de integração manteve avisos preexistentes. Frontend, envio real, publicação e recortes territoriais adicionais permanecem pendentes.
+
+## 2026-12-03 — Dimensões municipais, órgãos e benchmark vigente C05
+
+O resumo executivo acrescenta parcelas por município qualificado e órgãos orçamentários por exercício. A atribuição usa decisões territoriais/financeiras canônicas e o vínculo explícito UO–órgão dos grafos SIOP de 2009–2026, consultados nesta data. As 18 respostas brutas, consultas, capturas e hashes estão no catálogo versionado; os testes conferem integridade e unicidade. O endpoint oficial foi consultado com SPARQL restrito por exercício; a ferramenta web não abriu a URL parametrizada, e a leitura HTTP pública direta retornou os catálogos. Não se realizou coleta financeira de tenants ou comparação real de posição parlamentar.
+
+O benchmark vigente usa correspondência positiva, completa e unívoca com a Câmara, ranking com empates, médias em reais, cota exclusivamente RP6 e cenário identificado como simulação. Percentuais médios sem cotas dos pares ficam indisponíveis. Revogação e troca de identidade são revalidadas após a operação. A proveniência separa posição do CSV, composição da Câmara e retrato da cota.
+
+Passaram o build das Functions, 12 arquivos de testes direcionados e as duas suítes completas de autorização/WhatsApp no Firestore emulado: 21 cenários, sem rede externa não simulada. O processamento do job foi exercitado com resposta municipal, resposta por órgão e TXT simulado de vários exercícios. O lint direcionado dos novos módulos e testes terminou sem avisos; a leitura do arquivo principal de Emendas apontou dois avisos preexistentes. Validação documental e verificação de espaços passaram. Frontend, publicação e homologação financeira/entrega real permanecem pendentes.
+
+## 2026-12-03 — Núcleo legislativo C06: minutas e monitor temático
+
+A Callable aditiva `mandatoLegislative` foi registrada com ativação desabilitada. Minutas têm versão imutável, revisão, recibo privado, auditoria sem texto, referência à pesquisa do próprio tenant e indicação explícita de documento interno sem protocolo. O serviço aplica grants C02 e exige governança pronta; papel de plataforma não contorna a política.
+
+O monitor temático por chamada explícita reutiliza a pesquisa oficial e implementa lease, retomada, recibo, baseline independente por fonte, comparação de hashes confirmados e eventos internos deduplicados. Resultado parcial não elimina evidência nem confirma ausência; resposta de proprietário antigo não sobrescreve uma retomada. Capturas brutas e hashes pertencem à execução e só são persistidos na publicação autorizada. O limite por resposta é de 2 MiB e o limite bruto da execução é de 3 MiB.
+
+Passaram build, validação documental, verificação de espaços e lint dos novos módulos/teste. A execução final no Firestore emulado passou 11 cenários nas suítes C06 e pesquisa legada, com fontes simuladas e bloqueio de rede não simulada. Foram conferidos concorrência, versões, referências e tenant, grants, paginação, baseline, parcial, A→B→A, cap de fonte, revogação, configuração alterada, fencing e retenção de captura bruta. A primeira tentativa de paginação de eventos encontrou limitação de scan descendente por chave primária do emulador; a implementação usa sequência indexada e âncora de documento e a suíte completa passou após essa correção. O lint da pesquisa legada mantém dois avisos preexistentes de variáveis extraídas não usadas.
+
+Agendamento automático, ampliação da produção oficial por autoria/relatoria/comissão/fase, ativação, frontend e homologação real permanecem pendentes. Nenhum protocolo, mensagem, deploy, commit ou push foi realizado.
+
+## 2026-12-03 — Agendamento e produção oficial do C06
+
+O C06 recebeu agendador de agendas vencidas, fila persistente e processador com recibos, retomada, até três falhas efetivas e vínculo fixado ao tenant. Consultas oficiais usam identidade do gabinete, parâmetros conferidos nas especificações públicas da Câmara e do Senado, cache privado e última posição preservada. Relatoria da Câmara permanece explicitamente indisponível no conector; não se substitui essa consulta por autoria ou pesquisa temática.
+
+Passaram build, lint dos módulos novos e 17 cenários emulados de C06/pesquisa legada. A suíte unitária do conector também passou, verificando os parâmetros documentados, ano, cópias e vínculo de relatoria. Os cenários emulados cobriram concorrência do agendador, retomada de job concluído, limite de tentativas, falha parcial por fonte, revogação e transferência de gabinete, identidade alterada durante leitura, cache autorizado e detalhe ausente. As especificações oficiais foram consultadas por HTTP público; a URL YAML inicialmente tentada não estava disponível e os endereços JSON publicados pelo Swagger forneceram os schemas. Não houve coleta real de produção de parlamentares, execução de agenda em nuvem, publicação ou envio de mensagem. O gate C06 permanece desativado.
+
+## 2026-12-03 — Diretório e recepção C07
+
+Implementados diretório com filtros/janelas, edição revisada de liderança existente, contatos restritos, notas imutáveis, recibos privados e atendimento mínimo de recepção. Fonte/tenant/raiz não são criados ou transferidos pelo serviço. Cargo/partido/localidade são declarações internas, sem alegação de exercício oficial. Perfil complementar preserva vínculo da origem e bloqueia acesso após reatribuição de raiz até revisão explícita.
+
+Build e lint direcionado passaram; quatro cenários emulados verificaram concorrência, revisão, isolamento, grants, recepção sem PII, paginação após janela vazia e recusa de reatribuição/elevação. A ampliação final também conferiu leitura de contato autorizada e bloqueio do perfil/nota/recibo após mudança de raiz. Migração, ativação, frontend e homologação continuam pendentes.
+
+## 2026-12-03 — Eventos, consentimentos, acervo e avisos C08
+
+Implementados eventos revisados, convites opacos, cadastro público autodeclarado, escolhas explícitas por finalidade, retirada/revogação por capacidade e check-in interno único. O adaptador exige App Check; a chave de assinatura segue o contrato protegido do ambiente, sem cadastrá-la ou imprimi-la. Rotação não retorna token reconstruído inválido como sucesso, e recibos comuns dispensam leitura da chave. Há limite de 5.000 inscrições cumulativas por evento.
+
+Acervo reserva upload e grava objeto imutável, relê autorização/consentimentos na publicação e emite link temporário por geração. Testes simulam Storage, incluindo revogação entre upload/publicação e entre assinatura/retorno. Órfãos privados não são publicados; retenção/limpeza e assinatura IAM real precisam de homologação. Busca facial permanece indisponível.
+
+Preparação de avisos operacionais guarda referências privadas, elegibilidade e estados. O processador interno verifica consentimento, versão, prova atual de contato, emissor, tenant, raiz, revisão e cancelamento. Transportes simulados cobriram aceite único, incerteza sem reenvio, revogação, mudança de contato, concorrência e lease vencido. Não há trigger ou transporte real configurado, nem prova de titularidade produzida pelo cadastro público. Pesquisas e comunicação livre não foram implementadas.
+
+## 2026-12-03 — Resumos factuais e relatórios C09; regressão conjunta
+
+Implementados briefing factual/territorial, perguntas de conferência, referências por exercício e relatórios imutáveis privados TXT/JSON. O leitor executivo preserva escopo/hash/posição das fontes, reutilizando os cálculos C05. Eventos entram por contagens mínimas; produção oficial usa somente o cache exato C06. Nenhuma coleta externa ou chamada a modelo é disparada pelo relatório. Permissões por seção, identidade do gabinete e escopo territorial são revalidados ao publicar e exportar.
+
+Cinco cenários C09 passaram, incluindo leitor canônico real no emulador com exercício ausente, referências, filtros, exportação/hashes, repetição concorrente e revogação durante coleta. A regressão conjunta de C06–C09, pesquisa legada, autorização de emendas e WhatsApp passou 57 cenários. As regras reais emuladas passaram outros sete cenários, incluindo acesso direto negado nas novas árvores para cliente anônimo e administrador de plataforma. Após ampliar limites/concorrência e reatribuição de raiz, passaram os 13 cenários das suítes C07, eventos e avisos, com dois casos adicionais em relação à regressão conjunta. Todas essas execuções bloquearam rede externa não simulada.
+
+Passaram também o build das Functions, 11 arquivos de testes unitários direcionados, lint dos módulos/testes diretamente alterados, `check:docs` e `git diff --check`. Os 39 índices versionados não têm definições duplicadas. A descoberta de fonte oficial do C06 foi leitura pública; nenhuma validação local comprova App Check do navegador, assinatura IAM, transporte, coleta de dados reais ou implantação. Flags permanecem desativadas. Não houve alteração de tela, mensagem real, deploy, commit ou push nesta continuação. Modelos generativos específicos, relatórios longos/PDF, fontes/capacidades ainda pendentes nos contratos e aprovação visual não foram marcados como concluídos.
+
+A conferência ampliada de `functions/src/index.ts` terminou sem erros e manteve dez avisos de spreads em trechos fora dos novos adaptadores. A última revisão dos avisos também separou elegibilidade do cadastro de evento alterado/inativo e transporte ausente; a suíte final de avisos passou quatro cenários.
+
+O build final e os nove cenários de acervo/C09 passaram após a revisão de isolamento do bucket e unicidade semântica da consulta legislativa. O caso de bucket de outro ambiente exercitou o adaptador padrão e recusou a operação antes de qualquer acesso externo; os demais cenários de Storage continuaram simulados. Lint desses módulos/testes, links documentais e verificação de espaços também passaram.
+
+## 2026-12-03 — Exportação PDF factual C09
+
+O backend C09 acrescentou `format:pdf` ao mesmo relatório imutável e recorte dos formatos TXT/JSON. O renderizador não coleta fontes nem recalcula valores. Devolve arquivo, páginas, hash e referência ao conteúdo salvo; relê autorização por seção, identidade e escopo após gerar os bytes. Limites explícitos recusam tamanho/paginação excessivos e caracteres sem suporte, sem entregar relatório cortado ou trocar texto por interrogações.
+
+As Functions receberam versões fixas de `pdf-lib`/`@pdf-lib/fontkit` e o asset Inter já usado no repositório, preservando fonte, licença e proveniência/hash. A tentativa de instalação offline em cache temporário não encontrou metadados; a instalação pública pelo registro npm concluiu sem executar scripts. O build e a árvore local de dependências passaram. Nenhuma configuração ou credencial externa foi alterada.
+
+Os três cenários unitários passaram com preservação de acentos, valores com sinal, lacunas, referências, paginação sem perda e limites. Os seis cenários emulados C09 passaram com bloqueio de rede externa, incluindo exportação PDF real e revogação durante renderização impedindo devolver os bytes. Lint direcionado, links documentais e espaços passaram.
+
+A amostra visual sintética de três páginas foi rasterizada e todas as páginas conferidas. A primeira versão extraía texto correto, mas o subset da fonte variável perdia glifos na imagem. A fonte integral corrigiu a renderização; o teste protege o programa da fonte incorporada. O Poppler empacotado não executou por incompatibilidade GLIBC; o Poppler de sistema renderizou a versão corrigida sem defeitos visuais observados. Os artefatos de revisão ficam em `tmp/pdfs/`, ignorado pelo Git, sem dados reais.
+
+Esta entrega conclui a exportação PDF local limitada. Não conclui o projeto inteiro: modelos generativos específicos, fontes/capacidades pendentes nos contratos, relatórios longos assíncronos, ativação/migração, homologação e avanço aprovado de frontend permanecem distintos. Não houve deploy, commit, push ou envio real.
+
+## 2026-12-03 — Exportações assíncronas C09
+
+Adicionados fila privada, Callable de criação/inspeção/cancelamento/download, trigger com lease/backoff e recuperação periódica. O job fixa operador, tenant, relatório e hash de origem. Retomada após upload reutiliza a geração imutável; publicação e download revalidam a fonte e as permissões, sem gravar URL assinada. A validade de 24 horas não equivale a exclusão física; retenção/lifecycle e órfãos privados seguem como pré-requisito operacional. O modo PDF background tem limites maiores, sem ampliar a memória ou o recorte do relatório salvo.
+
+Passaram build e os 22 cenários emulados de fila, relatórios, acervo e regras privadas, com IA/Storage simulados e rede externa bloqueada. Os quatro testes do PDF passaram, incluindo documento com mais de 80 páginas e marcador final íntegro. Nenhum worker, scheduler, bucket ou assinatura IAM foi exercitado em nuvem. Contrato e limites em C09; gate permanece desativado.
+
+## 2026-12-03 — Visitas, demandas e referências C07
+
+Adicionados registros administrativos versionados, vínculos manuais com evento/emenda, desvinculação e histórico. A revisão é compartilhada com o perfil da liderança. Referências exigem grant do módulo e fonte/raiz atuais, sem ampliar acesso ou alterar check-in, emenda e financeiro. Destino movido/indisponível não expõe detalhes ou vira confirmação de ausência. Auditoria não copia o texto reservado; recepção continua sem esses registros.
+
+Passaram build, lint e os dez cenários conjuntos de diretório/recepção e relações, incluindo paginação, resolução de demanda, versões, repetição concorrente, tenant/raiz, autoria/identidade, grants e inexistência de efeitos nos módulos de origem. Campos e projeções estão no C07. Nenhuma tela ou ativação integra essa entrega.
+
+## 2026-12-03 — Coach C09 com contexto mínimo e múltiplos exercícios
+
+Adicionada Callable de geração/inspeção com lease, recibo por operador, rate limit e revalidação do contexto antes/depois da inferência. Reutiliza a integração Workers AI existente. O modelo recebe somente foco, exercícios e IDs/tipos de candidatos; não recebe valores, nomes, notas, contatos ou registros brutos. A resposta deve selecionar IDs conhecidos/distintos, e o servidor monta as perguntas/citações. Saída livre/inventada é recusada. Sem contexto confirmado não chama modelo; mudança dos fatos invalida a análise.
+
+Passaram os cenários C09/Coach com modelo simulado: insucesso explícito de JSON/texto/ID inválido, dados mínimos, exercícios materializados/ausentes pelo leitor canônico, cache de operação, limites, revogação/identidade, posse da execução e bloqueio de inferência após troca de tenant. Não houve chamada ou cobrança real de modelo. Geração livre de narrativa/discurso continua fora deste Coach; fonte e comportamento canônico permanecem no C09.
+
+## 2026-12-03 — Perfil próprio C02 e regressão final da rodada
+
+`mandatoSelf` edita somente nome de exibição e preferências em coleção privada separada. Preserva `users.name`, role, scopes, revisão de autorização e Firebase Auth, inclusive diante de nomes escolhidos pelo usuário. Recibos/revisão são próprios e não transferem dados após troca de tenant. Complemento com vínculo ou preferência corrompido falha explicitamente. A adoção visual não foi iniciada; flag self permanece desativada.
+
+A regressão final passou 45 cenários emulados de exportações/relatórios, Coach, lideranças/relações, perfil próprio, acervo e acesso direto, sempre com rede externa não simulada bloqueada. Passaram build das Functions, quatro testes unitários de PDF, lint direcionado, documentação e verificação de espaços. Os 41 índices versionados não têm duplicatas. A leitura ampliada de `index.ts` mantém avisos de spreads fora dos novos adaptadores, sem erros. Os nomes/dados das fixtures novas são sintéticos.
+
+O backend avançou em quatro capacidades locais nesta rodada. O projeto inteiro não foi marcado como concluído: QR/captação do assessor, pesquisas/transportes, narrativas/fontes adicionais, migração/ativação, IAM/lifecycle e homologação, além do avanço aprovado de frontend, continuam conforme os contratos. Nenhuma tela, implantação, credencial, commit, push ou mensagem real foi alterada/executada.
+
+## 2026-12-04 — Captação C07, pesquisas C08 e regressão conjunta
+
+Implementados `mandatoIntake` e `mandatoEventSurveys`, com Callables aditivas sob os gates C07/C08 desativados, App Check no adaptador e coleções privadas. Captação resolve tenant/emissor/raiz no servidor, recebe atendimento autodeclarado, mantém consentimentos/recibos/cotas e permite retirada/revogação de canal sem feature/chave. Usa chave independente `MANDATO_INTAKE_TOKEN_KEY` pela origem protegida existente, sem gerar ou cadastrar valor real.
+
+Pesquisa usa template operacional fixo com três notas, consentimento próprio e uma resposta por inscrição, sem alterar presença/canais. Estatística é suprimida abaixo de cinco respostas vigentes; retirada limpa respostas correntes e ajusta histogramas. Configuração/recibos e inscrições são vinculados à raiz do evento: reassociação externa bloqueia dados antigos, inclusive para administrador; capacidade negativa continua disponível. Não há transporte/distribuição real nem anonimização prometida.
+
+O comando padrão `npm run test:integration` passou a descobrir todas as suítes `*.integration.cjs`, preservando os nove testes legados. Governança usa projeto/porta demo próprios e reset local entre arquivos para isolar catálogos/migrações globais. Guard recusa qualquer outro destino de limpeza. `test:unit` usa bloqueio de rede externa, concorrência limitada e timeout por arquivo; o limite final de cinco minutos acomoda os testes que mantêm throttling de fonte, sem alterar a lógica de produção.
+
+Evidências locais:
+
+- `npm run test:integration`: 265 cenários aprovados, zero falhas/omissões, em 29 arquivos e dois projetos demo; log `/tmp/mandato-complete-integration.log`. Inclui sete cenários de captação e a versão de nove cenários da pesquisa.
+- Validação final de pesquisa/regras: 13/13 aprovados, incluindo os 11 cenários atuais da pesquisa, limite diário e reassociação de raiz para líder/administrador; log `/tmp/c08-surveys-scope-final.log`.
+- `npm run test:unit` com rede externa bloqueada: 929/929 aprovados, zero falhas/omissões; log `/tmp/mandato-complete-unit-guarded.log`. Essa execução passou com timeout de dois minutos, antes de ampliar somente esse limite para cinco minutos no roteiro final. Inclui PDF real, chave protegida e guards do inventário/reset.
+- `npm run check:build`: compilação de frontend e Functions aprovada com a fixture pública exclusiva de compilação; log `/tmp/mandato-fixture-build.log`. `npm run check:deploy` direto recusou a ausência de `VITE_FIREBASE_CONFIG`, conforme o contrato de configuração. A fixture não prova ambiente remoto nem deve ser usada para publicar.
+- Build final das Functions aprovado; lint direcionado sem avisos nos novos módulos/testes. Lint global sem erros, com 62 avisos em outros arquivos; documentação e `git diff --check` aprovados.
+
+Somente fixtures sintéticas em Firestore emulado e provedores simulados; rede externa proibida nos testes. Sem deploy, ativação, migração remota, alteração de credenciais reais, envio de mensagem, commit ou push. Frontend não avançou. App Check/Callable/QR visual, homologação, IAM/retenção, transporte/verificação de contato e demais capacidades não implementadas da matriz continuam pendentes; não representa conclusão dos 31 RFs.
+
+
+## 2026-12-04 — prévias C06 a C09 e avanço contínuo
+
+As [superfícies dos contratos disponíveis](specs/mandato-prime-workspace-design.md) foram implementadas em React/Vite com fixtures. A autorização de avanço contínuo foi registrada no AGENTS.md e na passagem local, sem ativação de backend ou aceite visual individual presumido.
+
+- E2E sintético: 37 cenários C06–C09 passaram, cobrindo desktop/celular, dois temas, minutas/revisões/recibos, lideranças/recepção, eventos/consentimentos/acervo/avisos e resumos/Coach/exportações.
+- Regressão: 11 cenários de navegação e 20 de produção legislativa passaram.
+- Fronteira/fixtures: quatro testes passaram; não substituem a autorização dos handlers.
+- Eventos: cinco testes do handler com Firestore emulado passaram, incluindo publicRegistrationEnabled em getEvent/listEvents e ausência desse campo em getPublicEvent. Rede externa bloqueada.
+- TypeScript e oxlint focados, build de Functions, build frontend e links documentais passaram. O frontend mantém aviso de chunks maiores que 500 KB.
+
+Fontes, identidades e contatos de teste são sintéticos. Não houve chamada real a modelo, envio por canal, assinatura IAM/Storage, integração App Check de navegador, deploy, commit ou push. Limitações de cada RF permanecem nos contratos canônicos.
+
+## 2026-12-04 — Backend C02 v2, preparação de migração e compatibilidade v1
+
+Implementados `mandato-policy-v2.ts`, `mandato-team-v2.ts` e `mandato-migration-v2.ts`. A Callable `mandatoTeam` aceita envelope v2 sob `MANDATO_TEAM_V2_ENABLED:false`, com App Check no adaptador. Inclui catálogo/listas, criação/edição/arquivo de perfil, membros, atribuição, recibo e projeção de navegação. Nomes ativos têm reserva transacional por gabinete; revisões, contagens, geração e auditoria são atômicas. Delegação confere diferenças de atribuição e o perfil atual/resultante. Sistema/perfil próprio são protegidos. Último gestor considera também outro gestor real ativo, sem confiar somente em contador alto. Cursor usa chave protegida independente, com ator/filtro/gabinete/ação/geração vinculados.
+
+A preparação interna cria plano privado completo de até 200 membros v1 reconciliados, com perfis de sistema preservados, atribuições explícitas, revisões e hashes. Não modifica `users`, guard v1, Auth, regras ou habilitação. Não existe aplicação automática/remota da migração. `governanceTenantId` impede transportar atribuições apenas trocando tenant. Novos consumidores operacionais ainda exigem convergência; por isso o adaptador implantável anuncia somente `office.team`. As prévias continuam com fixtures, sem adapter Firebase v2 conectado.
+
+O ADR 020 foi corrigido para referenciar a regra vigente de avanço das telas no AGENTS, eliminando sua exigência duplicada de aprovação por etapa. Continua proposto, sem aceite ou ativação presumidos. Esquemas/limites, preparação e implantação foram registrados no contrato C02 v2 e nos documentos canônicos. Índices: 43 sem duplicação, versionados e não publicados. Regras existentes de negação recursiva cobrem todas as novas árvores; os testes de SDK verificam perfis, nomes, recibos e planos.
+
+Verificações executadas:
+
+- Build final Functions aprovado, antes da execução sincronizada dos roteiros.
+- `node scripts/test-unit.mjs`: 940/940 testes aprovados, sem falhas/omissões, com rede externa bloqueada; `/tmp/c02-v2-full-unit-final.log`.
+- `node scripts/integration-suite.mjs`: 289/289 cenários aprovados em 31 arquivos e dois projetos demo emulados, sem falhas/omissões; `/tmp/c02-v2-full-integration-final.log`. Inclui 15 cenários de equipe v2, sete de preparação e regressão dos serviços/regras v1. Esses são os mesmos roteiros dos comandos npm após o build.
+- Testes diretos de fixture frontend v2: 6/6; credenciais protegidas: 13/13. Não são homologação real.
+- Lint direcionado dos novos módulos/testes limpo. Lint global sem erros, com 62 avisos em outros arquivos; documentação e `git diff --check` aprovados.
+
+Uma execução ampla anterior pegou um teste de plano corrompido adicionado após a compilação e falhou por código/teste dessincronizados; foi descartada como evidência final. Código e testes foram estabilizados, recompilados e a regressão final acima passou, incluindo a recusa do plano corrompido.
+
+Sem deploy, ativação, aplicação remota de migração, criação de credencial real, envio, commit ou push. Callable/App Check reais, adapter frontend, convergência de outros consumidores e aplicação revisada do plano continuam etapas operacionais separadas, não comprovadas pelo emulador.
+
+## 2026-12-04 — Consumidores operacionais C02 v2 e barreiras legadas
+
+`mandato-authorization.ts` resolve v1/v2 a partir dos documentos persistidos, sem fallback entre versões e com contexto de servidor. C03, C04/C05, perfil próprio e C06–C09 reutilizam a fronteira, preservando envelopes funcionais e conferências de tenant, raiz, identidade, recibo e publicação. Alteração da definição de perfil revoga acesso sem depender da revisão do membro. Emendas separa consulta de acompanhamento, revalida autoridade/identidade antes de entregar consultas e mantém ações legadas sem equivalência negadas em v2. Navegação cruza consumidores disponíveis e gates do servidor.
+
+Entradas autenticadas adaptadas, cadastro/conclusão pública e clique de grupos legados recusam gabinete v2. Escritas públicas conferem o guard na transação; o teste do link verifica v1 e corte após mudança de versão. Regras Firestore fecham coleções operacionais legadas para contas v2 ou membro v1 em gabinete v2, preservando bootstrap próprio. WhatsApp cruza módulos vinculados com grants atuais de Emendas/configuração própria; propostas eleitorais e agenda não ganham equivalência implícita. E-mail legado é cancelado por política v2; falha de leitura antes de enviar adia o job, sem tratar infraestrutura como revogação.
+
+Validação com código/testes congelados após a última barreira pública:
+
+- Build Functions aprovado.
+- `node scripts/test-unit.mjs`: 940/940, sem falhas/omissões; `/tmp/mandato-operational-v2-unit-final-2.log`.
+- `node scripts/integration-suite.mjs`: 307/307, 32 arquivos em dois projetos demo, sem falhas/omissões; `/tmp/mandato-operational-v2-integration-final-2.log`. Inclui 18 cenários operacionais v2, regressão v1 e regras reais do SDK no emulador.
+- Lint global sem erros, com 62 avisos; novos módulo/teste sem avisos. Documentação e `git diff --check` aprovados.
+
+A primeira regressão identificou fixtures de banco sem operações transacionais e injeções de falha que atingiam a nova leitura antes do commit pretendido. As fixtures passaram a representar referências/getAll/transações; injeções de falha de escrita ignoram transações somente de leitura, preservando as assertivas de segurança e incerteza de Auth. Os roteiros finais acima passaram após essas correções.
+
+Convergência ainda parcial: integrações por token e tarefas antigas sem operador C02 permanecem no inventário de corte. Não há ciclo de identidade v2 completo, aplicação de plano, ativação ou homologação remota. Flags e guard remotos não foram alterados; não houve fonte/modelo/transporte real, deploy, commit ou push. Contrato disponível não significa backend implantado ou frontend integrado.
+
+## 2026-12-04 — Encerramento local antes da homologação remota
+
+Implementados os serviços de primeiro gestor, convites/aceite/estado de membros v2 e corte/rollback paginado. Adaptadores Callable de plataforma, ativação, onboarding e membros são executáveis sob gates desligados, com App Check e chaves independentes da origem protegida. O fluxo local completo usa conta já autenticada com e-mail verificado; não cria/apaga Auth nem reassocia conta existente. `onboardingOnly` e regras impedem acesso operacional antes da conclusão.
+
+Aplicação do plano foi ensaiada com guard fechado durante todas as páginas, inventário/hashes/revisões conferidos, retomada concorrente e conferência final. Rollback local preserva histórico e exige hashes originais, inclusive de backup/guard, recusando alterações externas e uso operacional posterior. O executor recusa ambiente remoto. Limites e manutenção pré-corte constam no contrato C02; nenhum plano real foi aplicado.
+
+Provisionamento/isolamento legados passam a consultar guard nas transações. Escritores globais ambíguos de finanças/música ficam bloqueados na coexistência com v2; Instagram verifica cada conexão. C07 ganha cadastro de liderança sem Auth, derivando raiz/gabinete e conciliando UUID. C04 ganha ações atuais de leitura individual/em lote de alertas, sem expor configuração, alterar fonte ou mudar leitura de outro membro; grants são revalidados no commit de cada página. As APIs legadas de marcação conservam sua restrição em v2.
+
+Validação final com código/testes estabilizados:
+
+- `npm run check:build`: frontend e Functions aprovados com configuração pública de compilação; `/tmp/mandato-completion-check-build.log`. Aviso existente de chunk PDF grande não impediu compilação. Não usou credencial real.
+- `node scripts/test-unit.mjs`: **940/940**, sem falhas/omissões; `/tmp/mandato-completion-unit.log`.
+- `node scripts/integration-suite.mjs`: **338/338**, em **36 arquivos** e dois projetos demo emulados, sem falhas/omissões; `/tmp/mandato-completion-integration.log`. Novas suítes cobrem membros, primeiro gestor/onboarding, aplicação/rollback e fechamento funcional; SDK privado inclui tokens/recibos/backups.
+- Lint global sem erros, com 62 avisos existentes; novos módulos/testes sem avisos. Documentação e `git diff --check` aprovados.
+
+A rodada direcionada inicial aprovou 26 cenários; a regressão final também inclui as proteções adicionais de corrupção do backup/guard e cadastro/marcadores atuais. Todos os roteiros de teste usaram bloqueio de rede externa; Auth e provedores são fixtures/ports, sem identidade remota, fonte oficial/modelo real, transporte real ou assinatura IAM de Storage.
+
+A preparação local do escopo contratado está encerrada no [dossiê do backend](specs/mandato-prime-backend-readiness.md). A homologação/ativação exige manutenção, inventário real, adoção do ADR, configuração protegida, publicação de versões/regras/índices e provas com provedores reais. Recursos expressamente excluídos dos contratos não foram declarados completos. Não houve deploy, migração remota, ativação de gates, gravação de chaves reais, commit, push ou início de homologação remota.
+
+## 2026-12-04 — Configuração declarativa de App Check para Equipe
+
+Fechado o caminho `vars.FIREBASE_APP_CHECK_SITE_KEY` do GitHub Environment → preflight → `GITHUB_ENV/VITE_APP_CHECK_SITE_KEY` → build Vite. A preparação e o build recusam configuração ausente/inválida antes de publicação. A chave pública informada no ambiente local também é encaminhada por launcher/Compose; omissão continua permitida somente para o fluxo de desenvolvimento que usa Functions emuladas, sem afirmar atestação remota. O build de validação usa marcador público sintético separado do deploy. `mandatoTeam` mantém App Check obrigatório e os gates C02 não foram alterados.
+
+Verificações desta correção:
+
+- **64/64** testes direcionados de preflight/targets, Firebase config, App Check e Compose, com bloqueio de rede externa; `/tmp/app-check-config-tests.log`.
+- `npm run check:build` aprovado para frontend e Functions, com configuração pública sintética; `/tmp/app-check-build.log`. Aviso existente de chunk grande permanece.
+- Build Vite sem chave pública rejeitado com erro de `VITE_APP_CHECK_SITE_KEY`; o bundle positivo contém o marcador sintético esperado. Não houve emissão de token ou chamada ao provedor.
+- Lint dos arquivos de configuração/testes alterados sem avisos; documentação e `git diff --check` aprovados.
+
+A primeira execução dos testes/subprocessos sob a sandbox retornou somente falha agregada/saída vazia. As verificações com subprocessos foram repetidas fora dessa restrição, usando fixtures locais, e passaram; essas execuções finais são a evidência acima. Não houve validação de E2E com Auth/App Check reais.
+
+O [roteiro de ambiente para o frontend](specs/mandato-prime-backend-readiness.md#e2e-autenticado-de-equipe-em-homologação) separa o que existe no código do que precisa ser comprovado em HML. Permanecem não verificados nesta execução: registro/domínios e par de chaves App Check, cadastro da variável pública no Environment, versão/gate/key backend implantados e gabinete sintético com duas contas Auth e grants distintos. Cadastro/deploy/provisionamento remoto exigem execução autorizada posterior. Nenhuma leitura ou alteração do estado remoto, conta, gate, provedor ou Environment foi executada; sem CodeAgentSwarm, commit ou push.
+
+## 2026-12-04 — Verificação local de cadastro/login, onboarding e revogação temporária
+
+Seguindo a prioridade de homologar por último, foi fechada uma lacuna de integração local: o fluxo anterior usava identidade Auth simulada. `mandato-auth-lifecycle.integration.cjs` agora usa SDK cliente/Admin e o serviço Firebase Auth emulado em loopback, o núcleo de sessão do frontend e os handlers reais de acesso/ativação/onboarding/C02. Antes de inicializar serviços, exige projeto demo e os endereços exatos de Auth/Firestore; o preload bloqueia rede externa.
+
+O caso prova cadastro sem acesso operacional, aceite negado antes da verificação do e-mail, onboarding, entrada do gestor sem obrigar convite de assessor, corte local v2, logout/login, aceite e consulta de assessor restrito. A verificação de e-mail é controlada no Auth emulado, sem entrega real. Revogação modifica exclusivamente o perfil temporário do assessor: o documento/revisão do membro, o token/sessão Auth e o perfil de sistema do gestor são preservados; a geração muda e a próxima consulta de Equipe é negada.
+
+O grupo principal do runner passa a iniciar Auth 9099 junto do Firestore 8180; governança conserva o projeto/Firestore isolado. A nova suíte é descoberta por `test:integration`; não é um roteiro remoto nem usa o Auth HML do fluxo de desenvolvimento Compose. O identificador/nome do job de CI foi preservado, para não exigir remapeamento de checks existentes.
+
+Validações executadas:
+
+- Build Functions aprovado; `/tmp/local-auth-lifecycle-build.log`.
+- Ensaio direcionado aprovado com Auth/Firestore emulados; `/tmp/local-auth-lifecycle-target.log`.
+- Descoberta e bloqueios de limpeza: 2/2 testes; `/tmp/local-auth-lifecycle-discovery.log`.
+- Regressão completa: **339/339 cenários**, **37 arquivos**, dois projetos demo; sem falhas/omissões; `/tmp/local-auth-lifecycle-full-integration.log`.
+- Lint direcionado dos arquivos alterados sem avisos; documentação e `git diff --check` aprovados.
+
+Essa evidência não executa tela de navegador, transporte HTTP Callable, App Check ou Auth remoto. O roteiro autenticado e os pré-requisitos existentes permanecem para a última etapa do fluxo de demonstração. Não houve provisão remota, mudança de gates, deploy, commit, push ou envio de mensagem a outro chat. A produção não foi alterada; as telas e seus testes visuais continuam de responsabilidade da frente frontend.
+
+## 2026-12-06 — Plataforma Mandato C10: planos, implantação e faturamento
+
+Contrato [C10 v1.1.0](specs/mandato-prime-platform-billing-contract.md) e [ADR 024](adr/ADR-024-planos-implantacao-faturamento-mandato.md). Implementação local completa do servidor: catálogo/versionamento, teto transacional C02, implantação/ativação sem aceite obrigatório, primeiro administrador verificado, troca de plano/prévia, reajuste selecionado no segundo vencimento elegível, cobrança mensal explícita, pagamentos/estornos imutáveis e cancelamento preservando competência corrente/histórico. Sem gateway, envio automático de convite ou agendador financeiro.
+
+Verificações executadas:
+
+- `npm --prefix functions run build`: aprovado.
+- `node scripts/test-unit.mjs`, com preload de bloqueio de rede: 948/948 testes.
+- `node scripts/integration-suite.mjs`: rodada final 353/353 casos em 38 arquivos, somente emuladores loopback e projetos demo; nenhum skip/falha. Inclui 14 cenários C10 e privacidade de suas coleções.
+- `npm run lint`: sem erros; 65 avisos no checkout compartilhado. Oxlint focado nos módulos/testes alterados: sem avisos.
+- `npm run check:docs` e `git diff --check`: aprovados.
+
+Uma rodada intermediária detectou interferência do fixture de regras, que criava acordo incompleto na coleção listada. O teste de privacidade foi isolado em subcaminho privado; a listagem mantém rejeição de dados inconsistentes. A rodada completa final passou após a correção. Testes chamam serviços com identidades sintéticas e catálogo simulado; não comprovam transporte remoto, App Check real ou aceite visual. Nenhum deploy, publicação, commit, push, gate, concessão real de acesso ou alteração de dados remotos foi executado.
+
+## 2026-12-06 — Destinatário recuperável da implantação C10
+
+C10 v1.3 / ADR 025: `check:build` concluiu compilação frontend/Functions; `check:docs` passou. Suíte `mandato-platform-billing.integration.cjs` passou com 15 testes em Firestore demo `demo-campanha-bb`/8180 e bloqueio de rede externa. O novo cenário cobre endereço cifrado sem texto puro no acordo, recuperação em detalhes, reemissão após ativação sem aceite, rejeição de envelope de outro gabinete e compatibilidade com ausência de cifra. Não constitui teste de entrega de e-mail, deploy ou validação de dados remotos. A primeira execução do cenário adicional falhou ao consultar a listagem global contaminada por cadastro incompatível intencional de outro cenário; removida a consulta global desse cenário, suíte reexecutada completa com sucesso.
+
+## 2026-12-06 — Senha e login na página de convite
+
+C10 v1.4 / ADR 026: `check:build` passou com configuração sintética. `check:docs` e `tests/mandato-invitation-flow.test.mjs` passaram (seleção C10/C02, interrupção em falha e convite inválido). `mandato-auth-lifecycle.integration.cjs` passou nos emuladores demo Auth/Firestore: dois cenários, incluindo cadastro pelo SDK cliente, senha existente preservada, login inválido/válido, ausência de perfil antes do aceite, verificação por código do emulador e aceite C10 com acesso C01. Uma primeira execução do cenário novo usava UUID na identidade parlamentar; corrigido para o formato numérico contratual e suíte reexecutada com sucesso. Sem envio de e-mail real, navegação de navegador ou homologação remota declarados.
+
+## 2026-12-06 — E-mail preenchido pelo convite C10
+
+C10 v1.5 / ADR 027: `check:docs` passou. Os 15 testes de `mandato-platform-billing.integration.cjs` passaram em Firestore demo local. O cenário do destinatário verifica inspeção do token válido com e-mail recuperado, token aleatório sem destinatário, token anterior revogado sem destinatário e decifragem vinculada ao gabinete. Não houve envio de e-mail ou migração de dados remotos nesta verificação. O endereço não integra a URL; o frontend C10 usa o valor retornado em campo somente leitura, bloqueando o envio enquanto consulta ou sem endereço recuperável.
+
+## 2026-12-06 — Endereço codificado no link C10
+
+C10 v1.6 / ADR 028: `check:build`, `check:docs` e `tests/mandato-invitation-flow.test.mjs` passaram. Teste de URL confirma codificação/decodificação de + e @, com parâmetros somente no fragmento. Os 15 testes C10 passaram em Firestore demo local; o cenário adicional confirma recuperação pelo endereço do link com HMAC correspondente mesmo sem envelope, e rejeição de endereço adulterado. Nenhum convite real foi reemitido e nenhum e-mail foi enviado nessa validação. Ambiente remoto não foi publicado.
+
+## 2026-12-06 — 401 na inspeção local de convite
+
+ADR 029: reproduzido `mandatoDeploymentActivation.inspect` no endpoint local 5011 com token sintético, sem Auth/App Check: antes da correção retornava HTTP 401 genérico `Unauthenticated` antes do handler. Após reconstrução do Compose, mesma inspeção retornou HTTP 200 com estado unavailable para o token inexistente; aceite sem login retornou HTTP 401 com reason AUTH_REQUIRED do handler. Nenhum convite real foi aceito ou alterado. Compilação das Functions, teste `mandato-activation-app-check.test.cjs`, `check:docs` e verificação de whitespace passaram. O teste exige a combinação exata de flags do emulador HML para dispensar App Check; projeto remoto, produção, variáveis ausentes ou valores diferentes mantêm enforcement. Não houve deploy remoto.
+
+## 2026-12-06 — Ativação automática e retomada no login
+
+C10 v1.7 / ADR 030: frontend compilou e Functions passaram na compilação TypeScript após correção dos tipos do serviço de retomada. `mandato-login-recovery.test.mjs` passou: login normal não ativa, conta não verificada não retoma, sucesso exige nova leitura C01 e falhas não concedem acesso. Suíte C10 em Firestore demo passou com 17 testes, incluindo aceite com ativação atômica, implantação incompleta restrita, retomada de vínculo aceito da versão anterior, identidade divergente, usuário externo, campo de tenant injetado, idempotência concorrente e bloqueio de pausados/cancelados. Suíte Auth/Firestore demo passou com dois cenários; C10 percorre cadastro de senha, login, verificação por código local, aceite com ativação e acesso C01 sem ativação manual antecipada. `check:docs` e whitespace passaram. Compose local foi reconstruído; não houve deploy, migração em massa ou ativação administrativa direta de gabinete HML. A retomada real usa a sessão do próprio administrador no próximo acesso.
+
+## 2026-12-06 — Reutilização de conta após cancelamento
+
+C10 v1.8 / ADR 031: build frontend/Functions passou; Functions recompiladas após a última validação de metadados. `check:docs` e whitespace passaram. Suíte C10 em Firestore demo: 20 testes aprovados, incluindo substituição transacional do vínculo após cancelamento, arquivo privado dos perfis antigos, ausência de herança de perfil, conservação do acordo/cobrança, bloqueio de ativo/onboarding/pausado/desativado/inconsistente e disputa de dois convites com somente um vencedor. Suíte Auth/Firestore demo: dois cenários aprovados; o caso C10 cancela o gabinete, entra com o mesmo e-mail/senha e UID, aceita novo convite e obtém acesso C01 ao novo gabinete mantendo o anterior cancelado. Não houve alteração de senha, exclusão de conta Auth, reatribuição administrativa direta de dados HML ou deploy remoto. Compose local atualizado; a reutilização real ocorre no novo aceite do próprio usuário.
+
+
+## 2026-12-06 — 401 no contexto de navegação C02 local
+
+ADR 033: identificado bloqueio no transporte do SDK por App Check ausente antes de executar `mandatoTeam`, embora o log de verificação informe sucesso. A consulta direta ao handler e C01 com dados HML em somente leitura retornou contexto válido, mas não exercitava esse transporte. Compilação das Functions, três testes de fronteira/transporte HTTP (`mandato-app-check.test.cjs` e regressão da ativação), `check:docs` e whitespace passaram. O teste HTTP exige Express/loopback; a primeira tentativa no sandbox não passou, e o ensaio final foi executado com acesso a loopback.
+
+Compose reconstruído na porta 5174 com gate C02 habilitado na cópia temporária local já em uso. Endpoint real em 5011, sem Auth/App Check, retornou 401 com reason `AUTH_REQUIRED` do handler, confirmando ingresso na autorização em vez da recusa genérica anterior; frontend retornou 200. Nenhum dado de usuário, tenant, perfil ou plano foi alterado. Não houve deploy remoto. A tela autenticada do usuário no navegador não foi verificada nesta execução; testes de transporte não constituem E2E autenticado completo.

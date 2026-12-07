@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { auth, db } from '@/lib/firebase';
 import type { UserProfile } from '@/lib/campaign-types';
 import type { MandatoAccessContext } from '@/lib/mandato-access-contract';
-import type { MandatoSessionState } from '@/lib/mandato-session';
+import { usesMandatoV2Workspace, type MandatoSessionState } from '@/lib/mandato-session';
 import { createFirebaseMandatoSession } from '@/lib/firebase-mandato-session';
 import { isPublicAppPath, sectionFromPath, sectionRoutes } from '@/lib/app-routes';
 import { LoginPage } from './login-page';
@@ -17,6 +17,7 @@ export function FirebaseLoginGate({ children }: { children: (user: User, profile
   const [loaded, setLoaded] = useState<{ access: MandatoAccessContext; profile: UserProfile } | null>(null);
   const [profileFailure, setProfileFailure] = useState<{ access: MandatoAccessContext; message: string } | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const context = state.access;
   useEffect(() => {
     let cancelled = false;
@@ -34,21 +35,26 @@ export function FirebaseLoginGate({ children }: { children: (user: User, profile
         setProfileFailure({ access: context, message: 'Seu perfil de acesso foi alterado. Tente verificar novamente ou contate a administração.' });
         return;
       }
-      const basic = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
-      const admin = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Conformidade', 'Configurações'];
-      const allowed = context.platformAdmin ? ['Administração da plataforma']
-        : profile.accessScope === 'territory_agenda' ? ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda']
-          : profile.role === 'admin' ? [...basic, ...admin] : basic;
-      const requested = sectionFromPath(window.location.pathname);
-      if (!isPublicAppPath(window.location.pathname) && (!requested || !allowed.includes(requested))) {
-        navigate(sectionRoutes[context.platformAdmin ? 'Administração da plataforma' : 'Visão geral'], { replace: true });
-      }
       setLoaded({ access: context, profile });
     }).catch(() => {
       if (!cancelled) setProfileFailure({ access: context, message: 'Não foi possível carregar seu perfil agora. Tente novamente em instantes.' });
     });
     return () => { cancelled = true; };
-  }, [context, navigate]);
+  }, [context]);
+
+  useEffect(() => {
+    if (!context || loaded?.access !== context || usesMandatoV2Workspace(context) || isPublicAppPath(location.pathname)) return;
+    const requested = sectionFromPath(location.pathname);
+    const { profile } = loaded;
+    const basic = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
+    const admin = ['Propostas', 'Comunicação', 'Alertas', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Conformidade', 'Configurações'];
+    const allowed = context.platformAdmin ? ['Administração da plataforma']
+      : profile.accessScope === 'territory_agenda' ? ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda']
+        : profile.role === 'admin' ? [...basic, ...admin] : basic;
+    if (!requested || !allowed.includes(requested)) {
+      navigate(sectionRoutes[context.platformAdmin ? 'Administração da plataforma' : 'Visão geral'], { replace: true });
+    }
+  }, [context, loaded, location.pathname, navigate]);
   const user = auth.currentUser;
   if (context && loaded?.access === context && user?.uid === context.uid) return children(user, loaded.profile, context, session.signOut);
   const failure = context && profileFailure?.access === context ? profileFailure : null;

@@ -1,3 +1,4 @@
+import {requireLegacyMandatoBoundary} from './mandato-authorization';
 import {projectStateFinancials} from './amendment-state-financials';
 import {projectMunicipalityFinancials} from './amendment-municipality-financials';
 import {reconstructPortalDocuments,withReconstructedDocuments,documentReconstructionStatus} from './amendment-document-reconstruction';
@@ -103,6 +104,7 @@ export async function handleAmendmentDiagnostics(req:CallableRequest){
   if(!req.auth)throw new HttpsError('unauthenticated','Entre no sistema.');
   const tenantId=String(req.data?.tenantId||'');if(!/^[\w-]{1,100}$/.test(tenantId))throw new HttpsError('invalid-argument','Cliente inválido.');
   const db=getFirestore(),[profile,tenant]=await Promise.all([db.collection('users').doc(req.auth.uid).get(),db.collection('tenants').doc(tenantId).get()]);
+  await requireLegacyMandatoBoundary(db,req.auth.uid,tenantId);
   if(!diagnosticAccess(process.env,profile.data(),tenantId,tenant.data()))throw new HttpsError('permission-denied','Diagnóstico restrito ao administrador autorizado.');
   const input=req.data||{},kind=String(input.kind||'values'),year=Number(input.year);
   const parent=db.collection('amendmentMonitors').doc(tenantId),monitor=(await parent.get()).data();

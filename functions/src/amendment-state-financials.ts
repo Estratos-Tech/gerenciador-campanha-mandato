@@ -5,7 +5,7 @@ import {projectMunicipalityFinancials} from './amendment-municipality-financials
 import {municipalityKey,publishedAmendmentLocation} from './amendment-territory';
 export const STATE_FINANCIAL_VERSION=1;
 export type StateMetricKey='indications'|'committed'|'paid'|'withoutCommitment';
-type StateEntry=FinancialMemoryItem&{decision:'included'|'excluded';municipality:string;rule:'MUNICIPAL_PARCEL'|'DUPLICATE'|'GEOGRAPHIC_CONFLICT'|'SOURCE_METRIC_UNAVAILABLE'};
+type StateEntry=FinancialMemoryItem&{coverage?:FinancialCoverage;decision:'included'|'excluded';municipality:string;rule:'MUNICIPAL_PARCEL'|'DUPLICATE'|'GEOGRAPHIC_CONFLICT'|'SOURCE_METRIC_UNAVAILABLE'};
 export type StateMetric={amount:number|null;coverage:FinancialCoverage;formula:string;unlocated:number;conflicts:number};
 export type StateFinancialSummary={version:number;uf:string;municipalities:string[];ufOnlyRecords:number;metrics:Record<StateMetricKey,StateMetric>};
 export type StateFinancialProjection=StateFinancialSummary&{entries:Record<StateMetricKey,StateEntry[]>};
@@ -27,7 +27,8 @@ export function projectStateFinancials(amendment:string,records:readonly Amendme
    const groups=new Map<string,typeof candidates>();
    for(const candidate of candidates){const identity=JSON.stringify([amendment,key,candidate.entry.source,candidate.entry.deduplicationKey]);groups.set(identity,[...(groups.get(identity)||[]),candidate]);}
    const blocked=sourceMetrics.filter(p=>p.uf===uf&&p.key===key&&p.amount===null);
-   const output:StateEntry[]=blocked.flatMap(p=>p.entries.map(entry=>({...entry,municipality:p.municipality,decision:'excluded' as const,rule:'SOURCE_METRIC_UNAVAILABLE' as const})));let conflicts=blocked.filter(p=>p.coverage==='conflict').length;
+   const output:StateEntry[]=sourceMetrics.filter(p=>p.uf===uf&&p.key===key).flatMap(p=>p.entries.filter(entry=>p.amount===null||entry.decision==='excluded').map(entry=>({...entry,municipality:p.municipality,decision:'excluded' as const,rule:'SOURCE_METRIC_UNAVAILABLE' as const})));
+   let conflicts=Math.max(blocked.filter(p=>p.coverage==='conflict').length,new Set(output.filter(entry=>entry.coverage==='conflict').map(entry=>JSON.stringify([entry.source,entry.deduplicationKey]))).size);
    for(const group of groups.values()){
     const local=group.filter(p=>p.uf===uf);if(!local.length)continue;
     const locations=new Set(group.map(p=>`${p.uf}:${municipalityKey(p.municipality)}`));

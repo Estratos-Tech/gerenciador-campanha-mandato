@@ -1,14 +1,24 @@
 'use client';
 import { FirebaseLoginGate } from './login/firebase-login-gate';
 import type { MandatoAccessContext } from '@/lib/mandato-access-contract';
+import { usesMandatoV2Workspace } from '@/lib/mandato-session';
+import { mandatoPlatformConsoleSource } from '@/lib/mandato-platform-console-source';
+import { mandatoPlatformBillingSource } from '@/lib/mandato-platform-billing-source';
 import {AmendmentNotificationButton} from './amendment-notification-button';
+import { ModuleSelector } from '@/components/prime/module-selector';
+import { availablePrimeModules, activePrimeNavigation } from '@/lib/prime-navigation';
 import {AmendmentsNavigation} from './amendments-navigation';
 import { isMandate, sectionAvailableInMode } from '@/lib/system-mode';
 import { dataScopesForSection, isPublicAppPath, sectionFromPath, sectionRoutes } from '@/lib/app-routes';
+import './my-result.css';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 const MandateProposals = lazy(() => import('./mandate-content').then(m => ({default:m.MandateProposals})));
+const MandateTeamPage = lazy(() => import('./governance/mandate-team-page').then(m => ({default:m.MandateTeamPage})));
+const TeamPermissionsTestPage = import.meta.env.DEV
+  ? lazy(() => import('./governance/team-permissions-test-page'))
+  : null;
 const MandateCommunication = lazy(() => import('./mandate-content').then(m => ({default:m.MandateCommunication})));
 const MandateTerritory = lazy(() => import('./mandate-territory').then(m => ({default:m.MandateTerritory})));
 const MandateAgenda = lazy(() => import('./mandate-agenda').then(m => ({default:m.MandateAgenda})));
@@ -27,7 +37,8 @@ const BbPixSandboxView = lazy(() => import('./bb-pix-sandbox-view').then(m => ({
 const MobilizaImportDialog = lazy(() => import('./mobiliza-import-dialog').then(m => ({default:m.MobilizaImportDialog})));
 const TerritoryMapView = lazy(() => import('./territory-map-view').then(m => ({default:m.TerritoryMapView})));
 const ElectionResultsView = lazy(() => import('./election-results-view').then(m => ({default:m.ElectionResultsView})));
-const PlatformAdminView = lazy(() => import('./platform-admin-view').then(m => ({default:m.PlatformAdminView})));
+const PlatformAdmin = lazy(() => import('./platform/platform-admin').then(m => ({default:m.PlatformAdmin})));
+const MandatoOnboardingPage = lazy(() => import('./governance/mandato-onboarding-page').then(m => ({default:m.MandatoOnboardingPage})));
 const WhatsAppAssistantSettings = lazy(() => import('./whatsapp-assistant-settings').then(m => ({default:m.WhatsAppAssistantSettings})));
 const InstagramAnalyticsSettings = lazy(() => import('./instagram-analytics-settings').then(m => ({default:m.InstagramAnalyticsSettings})));
 const StrategyView = lazy(() => import('./strategy-view').then(m => ({default:m.StrategyView})));
@@ -192,6 +203,21 @@ function initials(name: string) {
       .join('')
       .toUpperCase() || 'UL'
   );
+}
+function legacyConsolePage(section: string, route: string) {
+  if (section === 'Emendas') return 'excluded';
+  if (section === 'Meu Resultado' || section === 'Resultado Eleições 2026') return 'results';
+  if (section === 'Estratégias') return 'strategies';
+  if (section === 'Financeiro') return 'finance';
+  if (section === 'Pagamentos') return 'payments';
+  if (section === 'Notas e reembolsos') return 'reimbursements';
+  if (section === 'Mapa territorial') return 'territory';
+  if (section === 'Agenda') return 'agenda';
+  if (section === 'Pesquisa legislativa' || section === 'Propostas') return 'legislative';
+  if (section === 'Comunicação' || section === 'Alertas') return 'communications';
+  if (section === 'Conformidade') return 'compliance';
+  if (section === 'Configurações') return 'settings';
+  return route.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 }
 function inviteUrl(slug: string) {
   return `${appUrl}/a/${slug}`;
@@ -3788,10 +3814,14 @@ function GroupsView({
 
 export default function ProductionPage() {
   const route = useLocation().pathname;
+  if (import.meta.env.DEV && route === '/preview/equipe-permissoes' && TeamPermissionsTestPage)
+    return <Suspense fallback={<LoadingScreen />}><TeamPermissionsTestPage /></Suspense>;
   if (route === '/politica-de-privacidade' || route === '/politica-de-privacidade/')
     return <Suspense fallback={<LoadingScreen />}><PrivacyPolicyPage /></Suspense>;
   if (route === '/exclusao-de-dados' || route === '/exclusao-de-dados/')
     return <Suspense fallback={<LoadingScreen />}><DataDeletionPage /></Suspense>;
+  if (route === '/ativar-mandato' || route === '/ativar-mandato/')
+    return <Suspense fallback={<LoadingScreen />}><MandatoOnboardingPage /></Suspense>;
   if (route.startsWith('/a/'))
     return <PublicInvite slug={decodeURIComponent(route.slice(3))} />;
   if (route.startsWith('/grupo/')) {
@@ -3804,7 +3834,13 @@ export default function ProductionPage() {
     const parts = route.split('/');
     return <SupporterCompletionPage personId={parts[2] || ''} token={parts[3] || ''} />;
   }
-  return <FirebaseLoginGate>{(user, profile, access, onSignOut) => <AuthorizedProductionPage key={user.uid} user={user} profile={profile} access={access} onSignOut={onSignOut} />}</FirebaseLoginGate>;
+  return <FirebaseLoginGate>{(user, profile, access, onSignOut) =>
+    usesMandatoV2Workspace(access)
+      ? <Suspense fallback={<LoadingScreen />}><MandateTeamPage key={`${access.uid}:${access.linkedTenantId}`} access={access} profile={profile} onSignOut={onSignOut} /></Suspense>
+      : access.platformAdmin
+        ? <Suspense fallback={<LoadingScreen />}><PlatformAdmin key={user.uid} billingSource={mandatoPlatformBillingSource} platformSource={mandatoPlatformConsoleSource} access={access} uid={user.uid} onSignOut={onSignOut} /></Suspense>
+      : <AuthorizedProductionPage key={user.uid} user={user} profile={profile} access={access} onSignOut={onSignOut} />
+  }</FirebaseLoginGate>;
 }
 
 function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: User; profile: UserProfile; access: MandatoAccessContext; onSignOut: () => void }) {
@@ -4031,6 +4067,10 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
     };
     nav.forEach((item) => { item[1] = mandateIcons[item[0]] || item[1]; });
   }
+  const navigationModules = availablePrimeModules(nav.map(([label]) => sectionRoutes[label]).filter(Boolean));
+  const selectedNavigation = activePrimeNavigation(route, navigationModules);
+  const moduleNav = nav.filter(([label]) => selectedNavigation?.module.pages.some((page) => page.section === label));
+
   if (mandate) nav.sort((a,b) => Number(b[0] === 'Meu Resultado') - Number(a[0] === 'Meu Resultado'));
   const overviewPeople = profile.role === 'leader'
     ? people.filter((person) => person.rootLeaderId === profile.leaderId)
@@ -4078,9 +4118,7 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
     }
   }
   let content: React.ReactNode;
-  if (platformAdmin)
-    content = <PlatformAdminView />;
-  else if (mandate && (active === 'Visão geral' || !sectionAvailableInMode(active, tenant)))
+  if (mandate && (active === 'Visão geral' || !sectionAvailableInMode(active, tenant)))
     content = null;
   else if (active === 'Visão geral')
     content = (
@@ -4199,7 +4237,28 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
   else if (active === 'Meu Resultado') {
     const campaignCost = expenses.filter((item) => item.status !== 'canceled').reduce((sum, item) => sum + Number(item.totalValue || 0), 0);
     const isUlissisTenant = currentTenantId === 'ulissis-lima-2026' || tenant?.email?.trim().toLowerCase() === 'ulissislima2026@gmail.com';
-    content = <><ElectionResultsView mandate={mandate} key={`my-election-result-${tenant?.id || currentTenantId}-${tenant?.tseOfficeCode || ''}-${tenant?.tseCandidateNumber || ''}`} candidateOfficeLabel={currentTenantId === "celina-leao-2026" ? "Governadora do Distrito Federal" : undefined} candidateName={tenant?.clientName || (isUlissisTenant ? 'Ulissis Lima' : '')} initialOfficeCode={tenant?.tseOfficeCode || (isUlissisTenant ? '6' : '')} initialUf={tenant?.tseUf || (isUlissisTenant ? 'df' : '')} initialCandidateSequence={tenant?.tseCandidateSequence} initialCandidateNumber={tenant?.tseCandidateNumber || (isUlissisTenant ? '2211' : '')} title="Meu Resultado" description={mandate ? "Seu desempenho nas urnas, com votos por Região Administrativa no DF e por município nos demais estados." : "Votos do candidato vinculado a esta campanha, distribuídos por Região Administrativa no DF ou por cidade nos demais estados."} campaignCost={campaignCost} personalized /><InstagramAnalyticsSettings mode="analytics" /></>;
+    const resultContent = <>
+      <ElectionResultsView
+        mandate={mandate}
+        key={`my-election-result-${tenant?.id || currentTenantId}-${tenant?.tseOfficeCode || ''}-${tenant?.tseCandidateNumber || ''}`}
+        candidateOfficeLabel={currentTenantId === 'celina-leao-2026' ? 'Governadora do Distrito Federal' : undefined}
+        candidateName={tenant?.clientName || (isUlissisTenant ? 'Ulissis Lima' : '')}
+        initialOfficeCode={tenant?.tseOfficeCode || (isUlissisTenant ? '6' : '')}
+        initialUf={tenant?.tseUf || (isUlissisTenant ? 'df' : '')}
+        initialCandidateSequence={tenant?.tseCandidateSequence}
+        initialCandidateNumber={tenant?.tseCandidateNumber || (isUlissisTenant ? '2211' : '')}
+        title="Meu Resultado"
+        description={mandate ? 'Seu desempenho nas urnas, com votos por Região Administrativa no DF e por município nos demais estados.' : 'Votos do candidato vinculado a esta campanha, distribuídos por Região Administrativa no DF ou por cidade nos demais estados.'}
+        campaignCost={campaignCost}
+        personalized
+      />
+      <InstagramAnalyticsSettings mode="analytics" consoleView={mandate} />
+    </>;
+    content = mandate ? (
+      <div className="mp-theme mp-console mp-console-surface mp-my-result" data-mp-theme={dark ? 'dark' : 'light'}>
+        {resultContent}
+      </div>
+    ) : resultContent;
   }
   else if (active === 'Estratégias')
     content = <StrategyView />;
@@ -4263,7 +4322,8 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
         <InstagramAnalyticsSettings mode="connection" />
       </>
     );
-  if (tenant?.status === 'paused' && !platformAdmin) return <div className="grid min-h-screen place-items-center bg-background p-6 text-foreground"><div className="max-w-lg rounded-3xl border bg-card p-8 text-center"><PauseCircle className="mx-auto size-10 text-amber-500" /><h1 className="mt-4 text-2xl font-black">Acesso temporariamente pausado</h1><p className="mt-2 text-sm text-muted-foreground">Entre em contato com a administração da plataforma para regularizar o acesso.</p><Button className="mt-6" variant="outline" onClick={onSignOut}>Sair</Button></div></div>;
+  if ((tenant?.status === 'paused' || tenant?.status === 'cancelled') && !platformAdmin) return <div className="grid min-h-screen place-items-center bg-background p-6 text-foreground"><div className="max-w-lg rounded-3xl border bg-card p-8 text-center"><PauseCircle className="mx-auto size-10 text-amber-500" /><h1 className="mt-4 text-2xl font-black">{tenant.status === 'cancelled' ? 'Acesso encerrado' : 'Acesso temporariamente pausado'}</h1><p className="mt-2 text-sm text-muted-foreground">{tenant.status === 'cancelled' ? 'Este gabinete foi cancelado. Entre em contato com a administração da plataforma se precisar de orientação.' : 'Entre em contato com a administração da plataforma para regularizar o acesso.'}</p><Button className="mt-6" variant="outline" onClick={onSignOut}>Sair</Button></div></div>;
+  if (!selectedNavigation) content = <section role="alert" className="rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Página indisponível neste contexto</h1><p className="mt-2">Selecione um módulo disponível para continuar.</p></section>;
   return (
     <div className={`min-h-screen bg-background text-foreground ${mandate ? 'mandate-shell' : ''}`}>
       <NewPersonDialog
@@ -4314,8 +4374,8 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
             <X />
           </Button>
         </div>
-        <nav className="mt-6 space-y-1">
-          {nav.map(([label, Icon]) => label === 'Emendas' ? <AmendmentsNavigation key={currentTenantId} tenantId={currentTenantId} userId={user?.uid} active={active==='Emendas'} onNavigate={()=>setMobile(false)}/> : (
+        <nav aria-label={selectedNavigation ? `Menu de ${selectedNavigation.module.label}` : "Menu do módulo"} className="mt-6 space-y-1">
+          {moduleNav.map(([label, Icon]) => label === 'Emendas' ? <AmendmentsNavigation key={currentTenantId} tenantId={currentTenantId} userId={user?.uid} active={active==='Emendas'} onNavigate={()=>setMobile(false)}/> : (
             <button
               key={label}
               onClick={() => {
@@ -4324,6 +4384,7 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
                 setMobile(false);
               }}
               aria-label={label}
+              aria-current={active === label ? "page" : undefined}
               title={mandate ? label : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${active === label ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent'}`}
             >
@@ -4364,7 +4425,10 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
           >
             <Menu />
           </Button>
-          <Badge variant="outline" className="ml-auto">
+          <div className="ml-2 min-w-0 flex-1 sm:ml-4">
+            <ModuleSelector modules={navigationModules} activeModule={selectedNavigation?.module.id ?? null} onSelect={(path) => { navigate(path); setMobile(false); }} />
+          </div>
+          <Badge variant="outline" className="ml-auto hidden md:inline-flex">
             <span className="mr-2 size-2 rounded-full bg-emerald-500" />
             Dados Firebase
           </Badge>
@@ -4380,7 +4444,11 @@ function AuthorizedProductionPage({ user, profile, access, onSignOut }: { user: 
         </header>
         <div className={active==='Emendas'&&!route.includes('alertas-programas')?'mx-auto max-w-[1640px]':'mx-auto max-w-[1480px] px-4 py-8 sm:px-7 lg:px-9'}>
           <Suspense key={route} fallback={<div className="grid min-h-64 place-items-center" role="status"><LoaderCircle className="size-8 animate-spin text-primary"/><span className="sr-only">Carregando área…</span></div>}>
-            {content}
+            {mandate && active !== 'Emendas' ? (
+              <div className={`mp-theme mp-console mp-console-surface mp-legacy-console mp-legacy-${legacyConsolePage(active, route)}`} data-mp-theme={dark ? 'dark' : 'light'}>
+                {content}
+              </div>
+            ) : content}
             {active==='Emendas'&&admin&&<AmendmentsBeneficiaryModal key={currentTenantId} tenantId={currentTenantId}/>}
           </Suspense>
         </div>

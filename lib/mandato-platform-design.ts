@@ -1,5 +1,5 @@
-/** C02 Console Superadmin design v1 transport. No Firebase adapter/endpoint is enabled here. */
-export type OfficeStatus = "active" | "onboarding" | "paused";
+/** C02 Console Superadmin v1 transport contracts. */
+export type OfficeStatus = "active" | "onboarding" | "paused" | "cancelled";
 export type InvitationState = "pending" | "expired" | "accepted" | "revoked";
 export interface PlatformOffice {
   id: string;
@@ -33,9 +33,17 @@ export interface MutationReceipt {
   token?: string;
 }
 export type InspectionReceipt =
-  | (Omit<MutationReceipt, "token"> & { invitationState: InvitationState })
+  | (Omit<MutationReceipt, "token"> & { invitationState?: InvitationState })
   | { version: 1; operationId: string; status: "unknown" };
 export type ActivationMutation =
+  | {
+      version: 1;
+      action: "setTenantStatus";
+      operationId: string;
+      tenantId: string;
+      status: "active" | "paused" | "cancelled";
+      expectedRevision: number | null;
+    }
   | {
       version: 1;
       action: "createActivation";
@@ -72,6 +80,7 @@ export interface PlatformConsoleSource {
     action: "getTenantActivation";
     tenantId: string;
   }): Promise<ActivationDetail>;
+  /** Resolves current official identities through the authenticated platform backend. */
   loadIdentityCatalog(source: "camara" | "senado"): Promise<OfficialIdentityOption[]>;
   mutate(request: ActivationMutation): Promise<MutationReceipt>;
   inspectOperation(request: {
@@ -84,6 +93,7 @@ export const officeLabels: Record<OfficeStatus, string> = {
   active: "Ativo",
   onboarding: "Em implantação",
   paused: "Pausado",
+  cancelled: "Cancelado",
 };
 export const invitationLabels: Record<InvitationState, string> = {
   pending: "Pendente de aceite",
@@ -109,6 +119,12 @@ export function platformError(error: unknown) {
       "Esse convite não está mais disponível para esta ação. Recarregue os detalhes.",
     REVISION_CONFLICT:
       "O convite mudou desde a última consulta. Recarregue os detalhes antes de continuar.",
+    TENANT_STATUS_CONFLICT:
+      "A situação do gabinete mudou. Atualize os detalhes antes de tentar novamente.",
+    TENANT_CANNOT_BE_CANCELLED:
+      "Não foi possível cancelar este gabinete neste estado.",
+    TENANT_ID_UNAVAILABLE:
+      "Não foi possível gerar um identificador único para este gabinete. Tente novamente.",
     IDEMPOTENCY_CONFLICT:
       "A referência desta operação já foi usada com outros dados. Revise a solicitação antes de continuar.",
     INVALID_REQUEST:

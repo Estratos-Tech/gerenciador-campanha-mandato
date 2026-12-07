@@ -270,7 +270,7 @@ export function getTestInvitedNavigation(tenantId: string) {
   const row = store.deployments.find(item => item.tenantId === tenantId), term = effectiveTerms(tenantId, civilToday().slice(0, 7));
   if (!row || row.status !== 'active' || !term) throw { code: 'functions/failed-precondition', details: { reason: 'TENANT_UNAVAILABLE' } };
   const permissions = [...term.permissionIds];
-  return { version: 2, tenantId, policyRevision: row.revision, memberRevision: 1, destinationIds: permissions.includes('politica.liderancas.read') ? ['political.leaders'] : [], effectivePermissionIds: permissions };
+  return { version: 2, tenantId, policyRevision: row.revision, memberRevision: 1, destinationIds: [permissions.includes('gabinete.equipe.read') || permissions.includes('gabinete.perfis.read') ? 'office.team' : null, permissions.includes('gabinete.integracoes.read') ? 'office.integrations' : null, permissions.includes('gabinete.perfil.self.read') ? 'office.self' : null, permissions.includes('politica.liderancas.read') ? 'political.leaders' : null].filter((id): id is string => !!id), effectivePermissionIds: permissions };
 }
 export function testInvitedEmailMatches(uid: string, email: string) {
   const tenantId = invitedBindings.get(uid), data = tenantId && store.details.get(tenantId);

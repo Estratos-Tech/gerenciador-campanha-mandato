@@ -24,6 +24,12 @@ node tests/mandato-ui.browser.mjs --group=modal-close
 node tests/mandato-ui.browser.mjs --group=theme-switch
 node tests/mandato-ui.browser.mjs --group=motion
 node tests/mandato-ui.browser.mjs --group=typography
+node tests/mandato-ui.browser.mjs --group=integrations
+node tests/mandato-ui.browser.mjs --group=navigation
+node tests/mandato-ui.browser.mjs --group=tracking
+node tests/mandato-ui.browser.mjs --group=budget
+node tests/mandato-ui.browser.mjs --group=house
+node tests/mandato-ui.browser.mjs --group=legislative
 
 # Apenas a área alterada:
 node tests/mandato-ui.browser.mjs --group=login
@@ -79,3 +85,35 @@ O builder compartilhado fica em `tests/helpers/mandato-fixture.mjs`; as prévias
 O grupo `motion` verifica a expansão a partir de dois botões de origem, a posição central final, a duração proporcional, as curvas de entrada/saída e a redução de movimento nos dois temas e tamanhos de tela. A origem permanece ligada ao disparador quando o conteúdo muda de altura.
 
 O grupo `typography` verifica a escala de 16/14 px, entrelinha, números tabulares e ausência de transbordamento na página e no modal, nos dois temas e tamanhos. Confere o contraste dos tokens de texto auxiliar e destaque sobre amostras conservadoras da paleta; não substitui uma auditoria de todos os estados e fundos renderizados.
+
+## Integrações C03
+
+`node tests/mandato-integrations-preview.mjs` serve a prévia sintética em `http://127.0.0.1:5197/integracoes`; `--build-only` recompila sem abrir servidor. O grupo `integrations` cobre saúde por exercício/fonte, falha com retrato anterior preservado, leitura sem gestão, cadastro inicial, troca de método, remoção, teste e cooldown, resultado incerto sem repetição, conflito, indisponibilidade e respostas tardias após troca de exercício ou acesso. Utilize somente valores fictícios: a fixture não faz conexões nem grava credenciais reais e retém apenas estados sanitizados e contadores. Não habilita a Callable C03 em ambiente remoto.
+
+O contrato e a validação dos DTOs do frontend ficam em `lib/mandato-integrations-design.ts`. Testes de projeção, datas, revisão e preservação de evidências: `node --test tests/mandato-integrations.test.mjs`.
+
+## Navegação por módulos
+
+O grupo `navigation` usa uma fixture exclusiva do shell (`mandato-navigation.tsx`) para testar dois módulos com destinos locais, sem montar operações de negócio. Cobre troca de módulo e página, sidebar contextual, teclado, histórico, recarga, permissão removida e recuperação pelo único módulo disponível; verifica também o contexto real de design C03 com um único módulo. O catálogo puro é protegido por `node --test tests/prime-navigation.test.mjs`. Regras canônicas: `docs/frontend-navigation.md`.
+
+## Acompanhamento C04
+
+`node tests/mandato-tracking-preview.mjs` publica a fixture local em `http://127.0.0.1:5198/emendas/acompanhamento`. O grupo `tracking` verifica paginação de 20 registros, totais separados, notas e histórico, revisão, recibos, encerramento, resultado incerto, escopo, fechamento e gesto de arraste com confirmação. A fonte é sintética; não acessa Firestore nem a Callable real. Unitários: `node --test tests/mandato-tracking.test.mjs`. O contrato consumido e os limites ficam em `docs/specs/mandato-prime-tracking-design.md`.
+
+C06–C09: `node tests/mandato-ui.browser.mjs --group=workbench --screenshots`. Subgrupos: `drafts`, `monitors`, `political`, `events`, `briefs`, `workbench-errors`. O transporte e as fontes continuam sintéticos.
+
+Shell/perfis personalizados C02 v2: `node tests/mandato-ui.browser.mjs --group=governance-v2 --screenshots`. Fonte sintética e entrada exclusivas; não acessa o endpoint lógico v2 no ambiente.
+
+C02 v2 completo: grupo `governance-v2`; recortes `mandate-shell-v2`, `profiles-v2`, `team-v2`, `receipts-v2`. A recuperação após recarga usa serviço sintético no processo do runner, com rota interceptada: mantém somente o UUID no navegador e não acessa Firebase.
+
+### Roteiro E2E operacional de Equipe
+
+Executar somente em ambiente de teste autorizado, com `mandatoTeam` v2, App Check e gabinete C02 v2 prontos. Usar duas contas reais de teste no mesmo gabinete: gestor com `office.team` e ações de equipe, e assessor ativo sem `gabinete.equipe.read`/`office.team`. A prévia da porta 5201/5202 não serve para este roteiro.
+
+1. Em sessão limpa, abrir `/gabinete/equipe` diretamente. Confirmar que o login C01 aparece antes de qualquer dado de equipe.
+2. Entrar como gestor. Confirmar que a projeção anuncia `office.team`, a página abre, o gabinete autenticado aparece e não há aviso de prévia ou dados sintéticos. Conferir chamadas autenticadas com App Check e ausência de listeners de outro gabinete.
+3. Usar **Sair** na própria tela. Confirmar retorno ao login e que voltar/recarregar o link direto não revela equipe antes de nova autenticação.
+4. Entrar como assessor restrito por link direto. Confirmar página indisponível ou acesso não confirmado, sem lista, perfis ou controles de mutação.
+5. No assessor, receber temporariamente o perfil de leitura já preparado pelo gestor, conferir Equipe em modo leitura e manter a página aberta. Pelo gestor em outra sessão, remover a atribuição do perfil temporário (ou retirar os grants dele), revalidar a projeção e confirmar que a página fecha, descarta respostas tardias e não relê Equipe. Isso testa revogação granular sem alterar o perfil restrito original do assessor.
+
+Registrar URL/ambiente, versão e gate da Callable, identidade de teste anonimizada, resultado de cada passo e se o fluxo usou Firebase real ou fixture. Não usar contas pessoais, nem atribuir sucesso ao E2E real a partir do grupo sintético `governance-v2`.

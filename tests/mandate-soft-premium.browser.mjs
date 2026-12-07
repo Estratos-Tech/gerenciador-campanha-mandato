@@ -53,6 +53,13 @@ try {
     assert.equal(await page.locator('[data-slot="input-group"]').evaluate(node => getComputedStyle(node).borderRadius), '10px');
     assert.equal(await page.getByPlaceholder('Busca combinada').evaluate(node => getComputedStyle(node).borderTopWidth), '0px');
     assert.equal(await page.getByLabel('Data nativa').evaluate(node => getComputedStyle(node).colorScheme), theme);
+    assert.deepEqual(await page.locator('select').evaluate(node => ({
+      appearance: getComputedStyle(node).appearance,
+      hasChevron: getComputedStyle(node).backgroundImage.includes('data:image/svg+xml'),
+      height: node.getBoundingClientRect().height >= 40,
+    })), { appearance: 'none', hasChevron: true, height: true });
+    await page.locator('select').selectOption('two');
+    assert.equal(await page.locator('select').inputValue(), 'two');
     assert.equal(await page.locator('.form-money-prefix').evaluate(node => getComputedStyle(node).display), 'block');
     assert.equal(await page.locator('[data-slot="money-field"] input').evaluate(node => getComputedStyle(node).paddingLeft), '40px');
     await page.evaluate(() => {

@@ -1,4 +1,4 @@
-import { createDecipheriv } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { getApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
@@ -13,7 +13,7 @@ const names = new Set([
   'CAMPAIGN_INSTAGRAM_APP_ID', 'CAMPAIGN_INSTAGRAM_APP_SECRET', 'FINANCE_SYNC_TOKEN',
   'META_ACCESS_TOKEN', 'META_IG_USER_ID', 'META_INSTAGRAM_ACCESS_TOKEN',
   'META_PHONE_NUMBER_ID', 'OPENAI_API_KEY',
-  'MANDATE_ALERT_SMTP_PASSWORD',
+  'MANDATE_ALERT_SMTP_PASSWORD', 'MANDATO_EVENT_TOKEN_KEY', 'MANDATO_INTAKE_TOKEN_KEY', 'MANDATO_GOVERNANCE_CURSOR_KEY', 'MANDATO_MEMBERSHIP_KEY', 'MANDATO_PLATFORM_KEY',
 ]);
 const failure = (message: string) => new HttpsError('failed-precondition', message);
 type CredentialFailureReason = 'credential-read-unavailable' | 'credential-not-configured' |
@@ -28,19 +28,36 @@ export function credentialConfigurationFailure(reason: CredentialFailureReason):
   return new HttpsError(reason === 'credential-read-unavailable' ? 'unavailable' : 'failed-precondition', messages[reason], { reason });
 }
 
+function protectionKey(master: string): Buffer {
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(master) || Buffer.from(master, 'base64').length !== 32) throw credentialConfigurationFailure('credential-protection-key-unavailable');
+  return Buffer.from(master, 'base64');
+}
+
+export function sealProtectedConfiguration(value: object, master: string, aad: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', protectionKey(master), iv);
+  cipher.setAAD(Buffer.from(aad));
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()]);
+  return { iv: iv.toString('base64'), ciphertext: ciphertext.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
+}
+
 /** Existing AES-GCM envelope and AAD; no schema conversion, fallback, logging or key generation. */
 export function openProtectedConfiguration<T extends object>(value: unknown, master: string, aad: string): T {
-  if (!/^[A-Za-z0-9+/]{43}=$/.test(master) || Buffer.from(master, 'base64').length !== 32) throw credentialConfigurationFailure('credential-protection-key-unavailable');
+  const key = protectionKey(master);
   try {
     const envelope = value as Record<string, unknown>;
     if (!envelope || !['iv', 'tag', 'ciphertext'].every(field => typeof envelope[field] === 'string')) throw new Error('Invalid envelope');
-    const decipher = createDecipheriv('aes-256-gcm', Buffer.from(master, 'base64'), Buffer.from(envelope.iv as string, 'base64'));
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv as string, 'base64'));
     decipher.setAAD(Buffer.from(aad));
     decipher.setAuthTag(Buffer.from(envelope.tag as string, 'base64'));
     const parsed: unknown = JSON.parse(Buffer.concat([decipher.update(Buffer.from(envelope.ciphertext as string, 'base64')), decipher.final()]).toString('utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid configuration');
     return parsed as T;
   } catch { throw credentialConfigurationFailure('credential-decryption-failed'); }
+}
+
+export function amendmentConfigurationAad(tenantId: string): string {
+  return `amendments:${tenantId}`;
 }
 
 export function integrationCredentialMode(env: NodeJS.ProcessEnv = process.env): 'firestore' | 'secret-manager' {

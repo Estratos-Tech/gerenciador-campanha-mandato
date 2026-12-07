@@ -6,9 +6,11 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { XIcon } from 'lucide-react';
+import { useDevSnapshotDialogsForced } from '@/app/dev-snapshot-state';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+  const forceOpen = useDevSnapshotDialogsForced();
+  return <DialogPrimitive.Root data-slot="dialog" {...props} {...(forceOpen ? { open: true, defaultOpen: undefined, onOpenChange: undefined } : {})} />;
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

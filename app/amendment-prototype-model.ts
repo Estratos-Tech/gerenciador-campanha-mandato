@@ -565,7 +565,7 @@ export function proposalSummary(
   const proposalCount=count(proposals),planCount=count(plans) - count(impededPlans);
   const directCount=new Set(records.filter(isDirect).map(r => r.budgetProgrammingCode || r.id)).size;
   const transferCount=countBankOrders(records);
-  const transfers = records.filter(r => r.source === "fnas" && r.operationKind === "fund_transfer" && r.instrumentId && r.amount != null);
+  const transfers = records.filter(r => r.source === "fnas" && r.operationKind === "fund_transfer" && r.amount != null);
   const fundCount = transfers.length && transfers.every(r => beneficiaryIdentity(r))
     ? new Set(transfers.map(beneficiaryIdentity)).size : 0;
   const fundPrograms = new Set(records.filter(r => r.source === "fnas" && beneficiaryIdentity(r) && r.proposalNumber)

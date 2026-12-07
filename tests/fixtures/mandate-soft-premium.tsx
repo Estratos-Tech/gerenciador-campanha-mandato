@@ -23,7 +23,7 @@ createRoot(document.getElementById('root')!).render(
         <p id="document-error">Confira o documento informado.</p>
         <form aria-label="Controles nativos" className="grid gap-3">
           <label>Campo nativo<input placeholder="Campo nativo" /></label>
-          <label>Seleção nativa<select defaultValue="one"><option value="one">Primeira opção</option></select></label>
+          <label>Seleção nativa<select defaultValue="one"><option value="one">Primeira opção</option><option value="two">Segunda opção</option></select></label>
           <label>Data nativa<input type="date" /></label>
           <label>Nota nativa<textarea placeholder="Escreva uma nota" /></label>
           <label>Busca combinada<InputGroup><InputGroupInput placeholder="Busca combinada" /></InputGroup></label>
