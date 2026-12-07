@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createTestContractSource, createTestStore } from '../app/stitch-test/contract-source';
 import { createStitchContractSource, firebaseContractSource } from '../lib/stitch-contract-source';
 import { validLeader, page, offices, confirmedOperation, type Leader } from '../lib/mandato-workbench';
-import { validateMandatoAccess } from '../lib/mandato-session';
-import testAccess from '../app/stitch-test/access.json';
+import { createTestAccessSession, type AccessScenario } from '../app/stitch-test/access-session';
+import type { MandatoSession, MandatoSessionState } from '../lib/mandato-session';
+import { createStitchNavigationSession } from '../lib/stitch-navigation-session';
+import { createStitchNavigationSource } from '../lib/stitch-navigation-source';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, DialogExample, Icon } from '../components/stitch/components';
 import './stitch-shell-preview.css';
+import { StitchTestActivation } from './stitch-test-activation';
 
 const modules = [
   { id: 'office', name: 'Gestão do Gabinete', pages: [['equipe','Equipe e permissões','groups'],['integracoes','Certificado A1 & APIs','settings'],['perfil','Meu perfil','person'],['alertas','Central de alertas','notifications']] },
@@ -39,15 +42,15 @@ function Library() {
 }
 
 const testStore = createTestStore();
-function TestDirectory() {
+function TestDirectory({ permissions, onDenied }: { permissions: readonly string[]; onDenied: () => void }) {
   const [scenario, setScenario] = useState<'normal' | 'unavailable' | 'malformed' | 'denied'>('normal');
   const contractSource = useMemo(() => createStitchContractSource(import.meta.env.MODE.toUpperCase(), {
     test: createTestContractSource({
-      permissions: scenario === 'denied' ? [] : ['politica.liderancas.read', 'politica.liderancas.write'],
+      permissions: scenario === 'denied' ? [] : permissions,
       scenario: scenario === 'denied' ? 'normal' : scenario,
     }, testStore),
     live: firebaseContractSource,
-  }), [scenario]);
+  }), [scenario, permissions]);
   const [items, setItems] = useState<Leader[]>([]);
   const [office, setOffice] = useState('');
   const [filter, setFilter] = useState('');
@@ -77,11 +80,12 @@ function TestDirectory() {
         setItems([]); setNext(null);
         const denied = typeof reason === 'object' && reason !== null && 'code' in reason && reason.code === 'permission-denied';
         setError(denied ? 'Seu acesso ao diretório não está autorizado.' : 'Não foi possível carregar o diretório.');
+        if (denied) onDenied();
       }
     })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [contractSource, filter, cursor, retry]);
+  }, [contractSource, filter, cursor, retry, onDenied]);
   return <><header className="mb-6"><p className="text-label-sm">Atuação Política</p><h1 className="font-headline text-display-lg mt-2">Carômetro</h1></header>
     <Card title="Pessoas do gabinete">
       <label className="block text-label-lg mb-4">Cenário TEST<select className={fieldClass} value={scenario} onChange={event => { setScenario(event.target.value as typeof scenario); setCursor(null); setPrevious([]); setMessage(''); }}><option value="normal">Dados disponíveis</option><option value="unavailable">Serviço indisponível</option><option value="malformed">Resposta incompatível</option><option value="denied">Acesso negado</option></select></label>
@@ -93,9 +97,9 @@ function TestDirectory() {
           const receipt = await contractSource.request('political', { version: 1, action: 'createLeader', operationId: operation, fields: { name: name.trim(), active: true } });
           if (!confirmedOperation(receipt, 'political', operation) || receipt.status !== 'completed') throw new Error('Cadastro não confirmado');
           setName(''); setOperation(crypto.randomUUID()); setCursor(null); setPrevious([]); setRetry(value => value + 1); setMessage('Pessoa cadastrada em TEST.');
-        } catch { setMessage('Não foi possível confirmar o cadastro.'); }
+        } catch (reason) { setMessage('Não foi possível confirmar o cadastro.'); if (typeof reason === 'object' && reason !== null && 'code' in reason && (reason.code === 'permission-denied' || reason.code === 'functions/permission-denied')) onDenied(); }
         finally { setSaving(false); }
-      }}><label className="text-label-lg">Nome<input className={fieldClass} required maxLength={200} value={name} onChange={event => { setName(event.target.value); setOperation(crypto.randomUUID()); }} /></label><Button type="submit" disabled={saving || !name.trim()}>Cadastrar pessoa</Button></form>
+      }}><label className="text-label-lg">Nome<input className={fieldClass} required maxLength={200} value={name} onChange={event => { setName(event.target.value); setOperation(crypto.randomUUID()); }} /></label><Button type="submit" disabled={saving || !name.trim() || !permissions.includes('politica.liderancas.write')}>Cadastrar pessoa</Button></form>
       {message && <p role="status" className="mb-4">{message}</p>}
       <form className="flex flex-wrap items-end gap-3 mb-5" onSubmit={event => { event.preventDefault(); setCursor(null); setPrevious([]); setFilter(office); }}>
         <label className="text-label-lg">Cargo declarado<select className={fieldClass} value={office} onChange={event => setOffice(event.target.value)}><option value="">Todos os cargos</option>{Object.entries(offices).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
@@ -106,27 +110,20 @@ function TestDirectory() {
     </Card></>;
 }
 
-function TestLogin() {
+function TestLogin({ theme, setTheme, scenario, setScenario, session, state }: { theme: string; setTheme: (theme: string) => void; scenario: AccessScenario; setScenario: (scenario: AccessScenario) => void; session: MandatoSession; state: MandatoSessionState }) {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [signedIn, setSignedIn] = useState(false);
-  async function signIn(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true); setMessage('');
-    try {
-      // Identity is synthetic in this isolated TEST preview.
-      const access = validateMandatoAccess(structuredClone(testAccess), 'test-assessor');
-      if (!access?.capabilities.includes('workspace.enter') || !access.workspace) throw new Error('Acesso indisponível');
-      setSignedIn(true);
-    } catch { setMessage('Não foi possível verificar seu acesso. Tente novamente.'); }
-    finally { setBusy(false); }
-  }
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const busy = ['restoring-session', 'signing-in', 'resolving-access'].includes(state.phase);
   return <div className="grid lg:grid-cols-12 gap-gutter-lg max-w-5xl mx-auto py-gutter-xl">
-    <div className="lg:col-span-7"><Card title="Entrar no Mandato Prime"><p className="text-body-sm mb-5">Acesse o espaço do seu gabinete.</p>{signedIn ? <div role="status"><p>Acesso TEST disponível para o gabinete.</p><Button className="mt-4" onClick={() => navigate('/political/carometro')}>Entrar no gabinete <Icon name="arrow_forward"/></Button></div> : <form className="grid gap-4" onSubmit={signIn} aria-busy={busy}><label className="text-label-lg">E-mail<input className={fieldClass} type="email" required autoComplete="username" disabled={busy}/></label><label className="text-label-lg">Senha<div className="flex gap-2 items-end"><input className={fieldClass} type={showPassword ? 'text' : 'password'} required autoComplete="current-password" disabled={busy}/><Button variant="secondary" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}><Icon name={showPassword ? 'visibility_off' : 'visibility'}/></Button></div></label>{message && <p role="alert">{message}</p>}<Button type="submit" disabled={busy}>{busy ? 'Verificando acesso…' : 'Entrar no gabinete'}</Button></form>}</Card></div>
-    <div className="lg:col-span-5"><Card title="Acesso ao gabinete"><p className="text-body-md">O acesso é vinculado ao gabinete autorizado.</p><span className="stitch-badge bg-light-primary-container dark:bg-dark-primary-container mt-4">Ambiente TEST</span></Card></div>
+    <div className="lg:col-span-7"><Card title="Entrar no Mandato Prime"><p className="text-body-sm mb-5">Acesse o espaço do seu gabinete.</p>
+      <label className="block text-label-lg mb-4">Cenário TEST<select className={fieldClass} value={scenario} onChange={event => { setPassword(''); setScenario(event.target.value as AccessScenario); }}><option value="available">Acesso ao gabinete</option><option value="platform">Administrador da plataforma</option><option value="unbound">Conta sem gabinete</option><option value="tenant-unavailable">Gabinete indisponível</option><option value="credentials">Credenciais inválidas</option><option value="blocked">Acesso não liberado</option><option value="unavailable">Serviço indisponível</option><option value="incompatible">Resposta incompatível</option><option value="navigation-readonly">C02: apenas consulta</option><option value="navigation-empty">C02: sem destinos</option><option value="navigation-unavailable">C02: serviço indisponível</option><option value="navigation-denied">C02: acesso negado</option><option value="navigation-invalid">C02: resposta incompatível</option></select></label>
+      {state.phase === 'ready-platform' ? <div role="status"><p>Acesso simulado de administrador da plataforma.</p><div className="flex gap-2 mt-4"><Button onClick={() => navigate('/plataforma')}>Abrir administração <Icon name="arrow_forward"/></Button><Button variant="secondary" onClick={() => void session.signOut()}>Sair</Button></div></div> : state.phase === 'ready-workspace' ? <div role="status"><p>Acesso simulado disponível para o gabinete.</p><div className="flex gap-2 mt-4"><Button onClick={() => navigate('/political/carometro')}>Abrir prévia do gabinete <Icon name="arrow_forward"/></Button><Button variant="secondary" onClick={() => void session.signOut()}>Sair</Button></div></div> :
+       state.phase === 'blocked' || state.phase === 'unavailable' ? <div role="alert"><p>{state.message}</p><div className="flex gap-2 mt-4">{state.phase === 'unavailable' && state.uid && <Button onClick={() => session.retry()}>Tentar novamente</Button>}<Button variant="secondary" onClick={() => void session.signOut()}>Sair</Button></div></div> :
+       <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void session.signIn(email, password); setPassword(''); }} aria-busy={busy}><label className="text-label-lg">E-mail<input className={fieldClass} type="email" required autoComplete="username" disabled={busy} value={email} onChange={event => setEmail(event.target.value)}/></label><label className="text-label-lg">Senha<div className="flex gap-2 items-end"><input className={fieldClass} type={showPassword ? 'text' : 'password'} required autoComplete="current-password" disabled={busy} value={password} onChange={event => setPassword(event.target.value)}/><Button variant="secondary" type="button" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}><Icon name={showPassword ? 'visibility_off' : 'visibility'}/></Button></div></label>{state.message && <p role="alert">{state.message}</p>}<Button type="submit" disabled={busy}>{busy ? 'Verificando acesso…' : 'Entrar no gabinete'}</Button></form>}
+    </Card></div>
+    <div className="lg:col-span-5"><Card title="Acesso ao gabinete"><p className="text-body-md">O acesso é vinculado ao gabinete autorizado.</p><p className="text-body-sm mt-4">Ambiente TEST: a entrada é simulada e não verifica credenciais reais.</p><Link className="block underline mt-4" to="/ativar-mandato">Ver ativação de convite em TEST</Link><Button variant="secondary" className="mt-4" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'}/>{theme === 'dark' ? 'Tema claro' : 'Tema escuro'}</Button></Card></div>
   </div>;
 }
 
@@ -134,14 +131,39 @@ function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [theme, setTheme] = useState('light');
+  const [scenario, setScenario] = useState<AccessScenario>('available');
+  const testSession = useMemo(() => createTestAccessSession(scenario), [scenario]);
+  const accessState = useSyncExternalStore(testSession.subscribe, testSession.getSnapshot);
+  useEffect(() => { testSession.start(); return () => testSession.stop(); }, [testSession]);
   const [collapsed, setCollapsed] = useState(false);
   const [history, setHistory] = useState<Array<{path:string; title:string}>>([]);
   const [year, setYear] = useState(2026);
+  const tenantId = accessState.phase === 'ready-workspace' ? accessState.access?.workspace?.tenantId ?? '' : '';
+  const uid = accessState.phase === 'ready-workspace' ? accessState.uid : null;
+  const navigation = useMemo(() => createStitchNavigationSession(createStitchNavigationSource(import.meta.env.MODE.toUpperCase(), scenario), tenantId), [scenario, tenantId, uid]);
+  const navigationState = useSyncExternalStore(navigation.subscribe, navigation.getSnapshot);
+  const permissions = useMemo(() => navigationState.context?.effectivePermissionIds ?? [], [navigationState.context]);
+  useEffect(() => () => navigation.dispose(), [navigation]);
+  useEffect(() => {
+    if (!tenantId || !uid || accessState.phase !== 'ready-workspace') return;
+    void navigation.refresh();
+    const refresh = () => { if (document.visibilityState === 'visible') void navigation.refresh(); };
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, [navigation, tenantId, uid, accessState.phase, location.pathname]);
   const [areaId, routePage] = location.pathname.split('/').filter(Boolean);
-  const area = modules.find(item => item.id === areaId) ?? modules[2];
-  useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark'); return () => document.documentElement.classList.remove('dark'); }, [theme]);
   const isLibrary = location.pathname === '/' || location.pathname === '/design-system';
-  if (location.pathname === '/entrar' && import.meta.env.MODE === 'test') return <div className="surface-texture min-h-screen p-px font-body text-light-on-background dark:text-dark-on-background"><div className="frosted-screen-container p-gutter-lg"><TestLogin/></div></div>;
+  const permittedModules = import.meta.env.MODE === 'test' && !isLibrary ? modules.map(item => ({ ...item, pages: item.pages.filter(([id]) => item.id === 'political' && id === 'carometro' && navigationState.context?.destinationIds.includes('political.leaders')) })).filter(item => item.pages.length) : modules;
+  const area = permittedModules.find(item => item.id === areaId) ?? permittedModules[0] ?? modules[2];
+  useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark'); return () => document.documentElement.classList.remove('dark'); }, [theme]);
+  if (import.meta.env.MODE === 'test' && location.pathname === '/ativar-mandato') return <div className="surface-texture min-h-screen p-px font-body text-light-on-background dark:text-dark-on-background"><div className="frosted-screen-container p-gutter-lg"><StitchTestActivation theme={theme} setTheme={setTheme}/></div></div>;
+  if (import.meta.env.MODE === 'test' && (location.pathname === '/entrar' || (!isLibrary && !['ready-workspace', 'ready-platform'].includes(accessState.phase)))) return <div className="surface-texture min-h-screen p-px font-body text-light-on-background dark:text-dark-on-background"><div className="frosted-screen-container p-gutter-lg"><TestLogin theme={theme} setTheme={setTheme} scenario={scenario} setScenario={setScenario} session={testSession} state={accessState}/></div></div>;
+  if (import.meta.env.MODE === 'test' && !isLibrary && accessState.phase === 'ready-platform') return <div className="surface-texture min-h-screen p-gutter-lg text-light-on-background dark:text-dark-on-background"><div className="max-w-3xl mx-auto"><Card title={location.pathname === '/plataforma' ? 'Administração da plataforma' : 'Acesso ao gabinete'}><p>{location.pathname === '/plataforma' ? 'Acesso de plataforma confirmado em TEST. O console será implementado na próxima etapa.' : 'O administrador não possui um gabinete selecionado nesta sessão.'}</p><div className="flex gap-3 mt-4">{location.pathname !== '/plataforma' && <Button onClick={() => navigate('/plataforma')}>Administração da plataforma</Button>}<Button variant="secondary" onClick={() => { void testSession.signOut(); navigate('/entrar'); }}>Sair</Button></div></Card></div></div>;
+  if (import.meta.env.MODE === 'test' && !isLibrary && accessState.phase === 'ready-workspace') {
+    const destinationAllowed = areaId === 'political' && routePage === 'carometro' && navigationState.context?.destinationIds.includes('political.leaders') && permissions.includes('politica.liderancas.read');
+    if (navigationState.phase !== 'ready' || !destinationAllowed) return <div className="surface-texture min-h-screen p-gutter-lg text-light-on-background dark:text-dark-on-background"><div className="max-w-3xl mx-auto"><Card title="Acesso ao gabinete">{navigationState.phase === 'loading' ? <p role="status">Verificando permissões…</p> : navigationState.phase === 'error' ? <div role="alert"><p>Não foi possível verificar as permissões. O acesso permanece fechado.</p><Button className="mt-4" onClick={() => void navigation.refresh()}>Tentar novamente</Button></div> : <div role="status"><p>{navigationState.context?.destinationIds.length ? 'Esta página não está disponível para este acesso ou ainda não foi implementada.' : 'Não há páginas disponíveis para este acesso.'}</p>{navigationState.context?.destinationIds.includes('political.leaders') && <Button className="mt-4" onClick={() => navigate('/political/carometro')}>Abrir Carômetro</Button>}</div>}<div className="flex gap-3 mt-4"><Link className="underline" to="/design-system">Biblioteca visual</Link><Button variant="quiet" onClick={() => { void testSession.signOut(); navigate('/entrar'); }}>Sair</Button></div></Card></div></div>;
+  }
   const title = isLibrary ? 'Biblioteca de componentes' : area.pages.find(([id]) => id === routePage)?.[1] ?? eventPages.find(([id]) => id === routePage)?.[1] ?? 'Página em preparação';
   const go = (path: string) => {
     if (path === location.pathname) return;
@@ -151,8 +173,8 @@ function Shell() {
   return <div className="surface-texture text-light-on-background dark:text-dark-on-background font-body min-h-screen p-px"><div className="frosted-screen-container flex flex-col">
     <header className="stitch-global sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
       <Link to="/design-system" className="flex items-center gap-2 shrink-0"><span className="w-8 h-8 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn"><Icon name="account_balance"/></span><span><strong className="font-headline text-title-md block leading-none">Mandato Prime</strong><small className="text-label-sm text-light-outline dark:text-dark-outline block mt-1">Gestão Parlamentar</small></span></Link>
-      <nav aria-label="Macroáreas" className="stitch-macros flex gap-1">{modules.map(item => <button key={item.id} onClick={() => go(`/${item.id}/${item.pages[0][0]}`)} aria-current={!isLibrary && item.id === area.id ? 'page' : undefined} className={`px-2.5 py-1.5 rounded text-body-sm ${!isLibrary && item.id === area.id ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'}`}>{item.name}</button>)}</nav>
-      <div className="flex items-center gap-2"><span className="stitch-badge bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">Beta <time dateTime={buildTime.toISOString()}>{buildTime.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})}</time></span><button className="stitch-icon-button" aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'}/></button><span className="stitch-identity text-label-lg">Dep. Elena Vance</span></div>
+      <nav aria-label="Macroáreas" className="stitch-macros flex gap-1">{permittedModules.map(item => <button key={item.id} onClick={() => go(`/${item.id}/${item.pages[0][0]}`)} aria-current={!isLibrary && item.id === area.id ? 'page' : undefined} className={`px-2.5 py-1.5 rounded text-body-sm ${!isLibrary && item.id === area.id ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'}`}>{item.name}</button>)}</nav>
+      <div className="flex items-center gap-2"><span className="stitch-badge bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">Beta <time dateTime={buildTime.toISOString()}>{buildTime.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})}</time></span><button className="stitch-icon-button" aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'}/></button><span className="stitch-identity text-label-lg">Dep. Elena Vance</span>{import.meta.env.MODE === 'test' && accessState.phase === 'ready-workspace' && <Button variant="quiet" onClick={() => { void testSession.signOut(); navigate('/entrar'); }}>Sair</Button>}</div>
     </header>
     <div className="flex flex-wrap justify-between gap-3 px-gutter-md py-2.5 bg-light-surface/75 dark:bg-dark-surface/75 border-b border-light-outline-variant dark:border-dark-outline-variant">
       <div className="flex items-center gap-2 text-body-sm"><button className="stitch-icon-button" disabled={!history.length} aria-label="Voltar" onClick={() => { const previous = history.at(-1); if (previous) { setHistory(items => items.slice(0,-1)); navigate(previous.path); } }}><Icon name="arrow_back"/></button><span>{isLibrary ? 'Design system' : area.name}</span><Icon name="chevron_right"/><strong>{title}</strong></div>
@@ -165,7 +187,7 @@ function Shell() {
         <nav aria-label="Páginas do módulo">{area.pages.map(([id,label,icon]) => <div key={id}><button className={`stitch-nav-item ${!isLibrary && routePage === id ? 'is-selected' : ''}`} title={collapsed ? label : undefined} onClick={() => go(`/${area.id}/${id}`)} aria-current={!isLibrary && routePage === id ? 'page' : undefined}><Icon name={icon}/><span className="stitch-side-label">{label}</span></button>{area.id === 'political' && id === 'eventos' && <div className="stitch-subnav" inert={collapsed}><div className="pl-5 border-l border-light-outline-variant dark:border-dark-outline-variant ml-4">{eventPages.map(([eventId,eventLabel,eventIcon]) => <button className={`stitch-nav-item ${routePage === eventId ? 'is-selected' : ''}`} key={eventId} onClick={() => go(`/political/${eventId}`)}><Icon name={eventIcon}/><span className="stitch-side-label">{eventLabel}</span></button>)}</div></div>}</div>)}</nav>
         <Button variant="quiet" className="mt-5 w-full" onClick={() => go('/design-system')}><Icon name="palette"/><span className="stitch-side-label">Design system</span></Button>
       </aside>
-      <main key={location.pathname} className="stitch-main stitch-page-enter flex-1 min-w-0 p-gutter-lg">{isLibrary ? <Library/> : area.id === 'political' && routePage === 'carometro' && import.meta.env.MODE === 'test' ? <TestDirectory/> : <><header className="mb-6"><p className="text-label-sm text-light-outline dark:text-dark-outline">{area.name}</p><h1 className="font-headline text-display-lg mt-2">{title}</h1></header><section className="stitch-panel min-h-80 rounded-lg border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/50 dark:bg-dark-surface/40 p-gutter-xl flex flex-col items-center justify-center text-center gap-4"><Icon name="web_asset"/><h2 className="font-headline text-headline-md">Slot de conteúdo da página</h2><p className="text-body-md">A integração desta tela será entregue na etapa do módulo.</p><Button variant="secondary" onClick={() => go('/design-system')}>Revisar componentes</Button></section></>}</main>
+      <main key={location.pathname} className="stitch-main stitch-page-enter flex-1 min-w-0 p-gutter-lg">{isLibrary ? <Library/> : area.id === 'political' && routePage === 'carometro' && import.meta.env.MODE === 'test' ? <TestDirectory permissions={permissions} onDenied={navigation.refresh}/> : <><header className="mb-6"><p className="text-label-sm text-light-outline dark:text-dark-outline">{area.name}</p><h1 className="font-headline text-display-lg mt-2">{title}</h1></header><section className="stitch-panel min-h-80 rounded-lg border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/50 dark:bg-dark-surface/40 p-gutter-xl flex flex-col items-center justify-center text-center gap-4"><Icon name="web_asset"/><h2 className="font-headline text-headline-md">Slot de conteúdo da página</h2><p className="text-body-md">A integração desta tela será entregue na etapa do módulo.</p><Button variant="secondary" onClick={() => go('/design-system')}>Revisar componentes</Button></section></>}</main>
     </div>
   </div></div>;
 }

@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "tenantId": "gabinete-test",
+  "policyRevision": 1,
+  "memberRevision": 1,
+  "destinationIds": ["political.leaders"],
+  "effectivePermissionIds": ["politica.liderancas.read", "politica.liderancas.write"]
+}
