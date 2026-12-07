@@ -1,6 +1,58 @@
 # Mandato Prime — inventário para a consolidação em TEST
 
-**Etapa 1 · Para aprovação.** A referência é `stitch_design_system_component_library(4).zip`: 39 HTMLs, dos quais 33 são telas de produto, um é o shell e cinco são catálogos de componentes. A estrutura e a hierarquia do Stitch orientam as páginas de uma SPA React/Vite. A apresentação usa os componentes e tokens do Console de Mandato. [ADR de frontend](../adr/ADR-008-frontend-spa-react-vite.md) · [Design system](../../DESIGN.md)
+**Etapa 1 aprovada e registrada no commit `e264061`. Revisão do planejamento solicitada pelo usuário na etapa 2.** A referência é `stitch_design_system_component_library(4).zip`: 39 HTMLs, dos quais 33 são telas de produto, um é o shell e cinco são catálogos de componentes. A estrutura, a hierarquia e o design system integral do Stitch orientam as páginas de uma SPA React/Vite. A referência visual é o conjunto de HTMLs e o arquivo `mandato_prime_design_system.md` incluídos nesse ZIP. [ADR de frontend](../adr/ADR-008-frontend-spa-react-vite.md) · [Escopo visual vigente](../../DESIGN.md#consolidação-stitch-em-test)
+
+## Adoção integral do design system do ZIP
+
+A consolidação adota as cores, fontes, escala tipográfica, iconografia, dimensões, espaçamentos, formas, sombras, transparências, texturas, estados, animações e temas apresentados no ZIP. Componentes funcionais reaproveitados recebem a apresentação Stitch. As páginas adicionais, incluindo implantação e faturamento, usam a mesma biblioteca visual.
+
+| Aspecto | Referência para implementação e revisão |
+| --- | --- |
+| Fundações | `tokens_typography_soft_premium/code.html` e `mandato_prime_design_system.md`. Temas Glacial Slate e Deep Space Navy, títulos Plus Jakarta Sans, interface Inter, identificadores Source Code Pro e números tabulares. |
+| Componentes | Os cinco catálogos de átomos/moléculas, tokens/tipografia, botões/interações, controles/inputs e cards/containers do ZIP. Extrair os componentes reutilizáveis com seus tamanhos, estados e variantes. |
+| Profundidade | Canvas atmosférico, shell de vidro jateado, cards translúcidos, contornos iluminados e overlays, conforme CSS e composição das referências. |
+| Shell | `app_shell_mandato_prime/code.html`, com dimensões, navegação, ícones e controles do ZIP. Incorporar voltar, histórico e indicador Beta na mesma linguagem visual. |
+| Movimento | Curvas, durações e transições do ZIP, com suporte à preferência de redução de movimento. |
+| Telas | Os 33 HTMLs definem a composição e a hierarquia de cada página. Funcionalidades adicionadas seguem as variantes da biblioteca Stitch. |
+| Fidelidade | A revisão compara a implementação com os catálogos e telas originais nos dois temas e em larguras desktop e celular. Divergências entre o guia genérico e o HTML específico devem ser registradas com a referência usada antes da aprovação. |
+
+A primeira prévia da etapa 2, em `stitch-shell-preview.html`, foi apresentada com a base visual do Console. Ela precisa ser refeita conforme esta revisão antes da aprovação da etapa. A cópia estática original do ZIP continua sendo a referência de comparação.
+
+## Etapas e aprovações
+
+| Etapa | Entrega para revisão | Estado |
+| --- | --- | --- |
+| 1 | Inventário, módulos, rotas e contratos | Aprovada, commit `e264061`; esta revisão atualiza a direção visual. |
+| 2 | Biblioteca visual integral do ZIP e shell React compartilhado, dois temas, navegação responsiva e estados | Base refeita para revisão em `http://127.0.0.1:5178/stitch-shell-preview.html`. Aprovação pendente. |
+| 3 | Clientes dos contratos com interceptação `env === TEST`, JSONs sintéticos e uma tela representativa | Pendente. |
+| 4 | Login, convite e onboarding conforme C01/C02/C10 | Pendente. |
+| 5 | Console Superadmin, planos, implantação e faturamento | Pendente. |
+| 6 | Equipe, permissões canônicas, integrações e perfil do assessor | Pendente. |
+| 7 | Orçamento e emendas | Pendente. |
+| 8 | Legislativo | Pendente. |
+| 9 | Carômetro, perfil, dossiê e recepção | Pendente. |
+| 10 | Agenda, eventos, ata, portaria e inscrição pública | Pendente. |
+| 11 | Comunicação e campanhas de pesquisa | Pendente. |
+| 12 | Páginas complementares e relatórios | Pendente. |
+| 13 | Revisão integrada dos percursos, dados TEST, temas e responsividade | Pendente. |
+
+Cada etapa exige revisão e aprovação explícita para avançar. Cada aprovação resulta em um commit da entrega aprovada. A implementação desta revisão visual integra a etapa 2. Os contratos locais continuam definindo entradas, respostas, erros, permissões e estados de domínio. Em TEST, o cliente recebe os dados sintéticos em JSON pela camada de requisição antes do acesso à rede. Fotos permanecem com a função desativada conforme o escopo aprovado.
+
+### Entrega visual da etapa 2
+
+Os rótulos do menu lateral permanecem montados durante a expansão e o recolhimento. A abertura combina transição de largura com fade de 160 ms após um atraso de 40 ms. No fechamento, o texto desaparece em 110 ms antes do recolhimento de largura e altura em 200 ms, evitando corte das letras. Submenus acompanham a animação e ficam inertes enquanto recolhidos. A preferência de redução de movimento mantém a troca imediata, inclusive sem atrasos.
+
+O alinhamento dos ícones usa uma coluna fixa, com o mesmo padding durante a expansão e o recolhimento. Os rótulos possuem posição independente e fade de abertura com atraso de 80 ms. Isso mantém os ícones estáveis enquanto os textos desaparecem.
+
+As animações da prévia usam a curva de entrada do ZIP, com 120 ms para estados, 200 ms para menus e hover, 280 ms para entrada de superfícies e modal e 150 ms para saída do modal. O conteúdo permanece montado até o fechamento concluir. Cards têm entrada com pequenos atrasos, reflexo e elevação de 2 px no hover. Botões têm resposta de pressão. O indicador de carregamento gira enquanto a demonstração está ocupada. A navegação anima a entrada do conteúdo. A preferência de redução de movimento elimina animações e deslocamentos.
+
+Por solicitação do usuário durante a revisão, cards, painéis, menu lateral e modais recebem iluminação radial suave no canto superior esquerdo combinada a um gradiente diagonal. No tema claro, a superfície transita de branco a azul gelo. No escuro, transita de azul profundo a navy. Cards intensificam discretamente o reflexo no hover, respeitando a preferência de redução de movimento. Os valores estão centralizados nos tokens de superfície da prévia.
+
+A entrada `firebase-app/stitch-shell-preview.tsx` usa React Router com URLs por hash para que os links diretos desta prévia sejam resolvidos pela entrada HTML separada. A configuração de tema e as superfícies foram extraídas do HTML original do shell para `components/stitch/theme.cjs` e `components/stitch/zip-surfaces.css`. A altura fixa de exportação foi adaptada à altura da janela. A aparência incorpora as três fontes e Material Symbols do ZIP, carregados pelo Google Fonts como na referência.
+
+O catálogo React apresenta cores e tipografia, badges, botões, campos, checkbox, seleção de datas, arquivos, slider, cards, painel expansível e modal. A extração integral de todas as variantes dos cinco catálogos ainda precisa de conferência visual antes do aceite da biblioteca. O shell demonstra os quatro módulos, submenus de eventos, QRCode Avulso, retorno, histórico, exercício e selo Beta com instante da compilação. Os destinos de domínio exibem um slot de conteúdo para os lotes seguintes. O menu desta revisão mostra o inventário visual, com autorização a conectar nos lotes de contratos.
+
+O build isolado `vite build --config stitch-preview.vite.config.ts` passou. A página carregou no navegador e a troca para o tema Deep Space Navy foi conferida. A revisão mobile completa, a comparação de todas as variantes com o ZIP e a aprovação do usuário permanecem pendentes. Este registro descreve a base disponível para revisão.
 
 As rotas abaixo são propostas para a entrada consolidada. Elas usam os caminhos do produto quando o destino é equivalente. A análise cruza o [catálogo C02](../../lib/mandato-navigation-v2.ts), as [rotas em uso](../../lib/app-routes.ts), a [prévia atual](../../firebase-app/political-preview.tsx) e os contratos locais. A matriz de [requisitos](mandato-prime-requirements-matrix.md) liga os domínios a seus RFs. A matriz de [permissões](mandato-prime-permission-matrix.md) define as ações aplicáveis a cada operação de gabinete.
 
