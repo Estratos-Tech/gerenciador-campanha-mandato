@@ -1,0 +1,87 @@
+# Mandato Prime — inventário para a consolidação em TEST
+
+**Etapa 1 · Para aprovação.** A referência é `stitch_design_system_component_library(4).zip`: 39 HTMLs, dos quais 33 são telas de produto, um é o shell e cinco são catálogos de componentes. A estrutura e a hierarquia do Stitch orientam as páginas de uma SPA React/Vite. A apresentação usa os componentes e tokens do Console de Mandato. [ADR de frontend](../adr/ADR-008-frontend-spa-react-vite.md) · [Design system](../../DESIGN.md)
+
+As rotas abaixo são propostas para a entrada consolidada. Elas usam os caminhos do produto quando o destino é equivalente. A análise cruza o [catálogo C02](../../lib/mandato-navigation-v2.ts), as [rotas em uso](../../lib/app-routes.ts), a [prévia atual](../../firebase-app/political-preview.tsx) e os contratos locais. A matriz de [requisitos](mandato-prime-requirements-matrix.md) liga os domínios a seus RFs. A matriz de [permissões](mandato-prime-permission-matrix.md) define as ações aplicáveis a cada operação de gabinete.
+
+## Entrada e Gestão do Gabinete
+
+| Nº | Tela do ZIP | Rota ou posição proposta | Contrato local e escopo |
+| --- | --- | --- | --- |
+| 1 | Login e seleção de mandato | `/entrar` | C01 v1 resolve sessão, gabinete vinculado ou acesso à administração da plataforma. A jornada segue o vínculo atual do assessor. |
+| 2 | Console Superadmin e links | `/administracao-plataforma/gabinetes`, `/planos`, `/faturamento` e `/suporte` sob a mesma base | C02 e C10 v1.9, com acesso global explícito. Incluir implantação com identidade oficial, CPF do parlamentar, plano, exercício, integração, destinatário, vencimento e valor negociado. Preservar convites, cancelamento com histórico, permissões por módulo e ação, faturamento por competência, pagamento manual, estorno, reajuste e troca de plano com prévia de impacto. O console legado conserva as operações aplicáveis aos gabinetes anteriores ao C10. |
+| 3 | Onboarding do mandato | `/ativar-mandato`, entrada pelo fragmento do convite | C01/C02 e C10 v1.9. Inspeção do convite, e-mail preenchido e bloqueado quando disponível, criação de senha ou entrada com conta existente, verificação de e-mail e aceite. Gabinete pronto é ativado no aceite. Implantação incompleta conserva acesso restrito e permite retomada. Cobrir convite expirado/reemitido e reutilização de administrador de gabinete cancelado quando elegível. |
+| 4 | Equipe e permissões | `/gabinete/equipe` | C02 v2 e teto C10. Membros, convites, perfis personalizados e atribuições. Acesso efetivo resulta das ações dos perfis ativos dentro do plano e do escopo. |
+| 5 | Certificado A1 e APIs | `/integracoes` | C03 v1. Estado por fonte, última tentativa e último retrato válido. Configuração e teste GraphQL conforme o contrato. SOAP/A1 de orçamento sinalizado como indisponível enquanto sem conector. |
+| 6 | Meu perfil e QR do assessor | `/meu-perfil` | C02/C07. Perfil próprio e gestão da credencial de captação. Controles de sessões e vínculo de QR do assessor a evento precisam de suporte específico. |
+| 7 | Cartão mobile do QR do assessor | `/captacao/:token`, público | C07 v1. Formulário mínimo e recibo pela credencial, com origem resolvida no serviço. Município, assunto e ação de WhatsApp dependem da operação que os autorize. |
+
+Fontes: [C01](mandato-prime-access-contract.md), [C02](mandato-prime-governance-contract.md), [C03](mandato-prime-integrations-contract.md), [C07](mandato-prime-political-contract.md), [C10](mandato-prime-platform-billing-contract.md), [onboarding atual](../../app/governance/mandato-onboarding-page.tsx) e [administração atual](../../app/platform/platform-admin.tsx).
+
+## Orçamento
+
+| Nº | Tela do ZIP | Rota ou posição proposta | Contrato local e escopo |
+| --- | --- | --- | --- |
+| 8 | Dashboard executivo | `/emendas` | C05 v1. Indicadores, funil, faixas, território, ministérios e cobertura no recorte. Posição carrega separadamente. |
+| 9 | Posição na Câmara | `/emendas/posicao` | C05 v1. Universo, período, posição publicada, empates e simulação identificada. Cobrir exercício sem posição. |
+| 10 | Consulta e filtros de emendas | `/emendas/consulta` | C04. Cards/tabela, filtros combinados, paginação, exportação no mesmo recorte e abertura dos detalhes. |
+| 11 | Acompanhamento em Kanban | `/emendas/acompanhamento` | C04. Quadro/lista, movimento com alternativa ao arraste, etapa interna, anotações, revisão e recibo. |
+| 12 | Alertas de execução | `/emendas/alertas-emendas` | C04. Filtros, leitura individual, evidência e navegação à emenda. Causas como CAUC dependem de evidência da fonte. |
+| 13 | Beneficiários e entidades | `/emendas/beneficiarios?cnpj=…&exercicio=…` | C04. Consulta, perfil/modal, CNPJ e exercício, valores atribuíveis e cobertura. |
+| 14 | Empenhos e ordens bancárias | Seção do dossiê em `/emendas/consulta` | C04. NE e OB por emenda, beneficiário, espécie e fonte. Consulta transversal e exportação própria dependem de contrato de lista. |
+| 15 | Detalhe unificado da emenda | `/emendas/consulta?exercicio=…&emenda=…` | C04/C07. Resumo, timeline, fontes, conflitos, LOA e vínculos autorizados. Manter dado oficial, registro do gabinete, pagamento publicado e crédito bancário com seus significados próprios. |
+| 16 | Mandato Coach | `/coach` | C09 v1. Perguntas de conferência e referências do recorte. Narrativa livre, previsão e execução de ações ficam pendentes. |
+
+Fontes: [C04](../modules/amendments.md), [Acompanhamento](mandato-prime-tracking-design.md), [C05](mandato-prime-budget-contract.md) e [C09](mandato-prime-briefs-contract.md).
+
+## Legislativo
+
+| Nº | Tela do ZIP | Rota ou posição proposta | Contrato local e escopo |
+| --- | --- | --- | --- |
+| 17 | Produção e tramitação | `/legislativo/producao` na prévia unificada | C06 v1. Produção oficial por parlamentar, exercício e relação, histórico e cobertura por fonte. Usar esse caminho para evitar colisão com a página legada de planos eleitorais em `/propostas`. |
+| 18 | Monitoramento por tema | `/propostas/monitores` | C06 v1. Configuração, baseline, execução, fontes e itens novos. A prévia anterior em `/monitoramento-legislativo` aponta ao mesmo fluxo quando migrada. Disparo externo depende de transporte. |
+| 19 | Nova proposição interna | `/propostas/minutas`, com criação contextual | C06 v1. Minuta interna com revisão, estado e histórico. Protocolo externo permanece pendente. Esta tela é distinta da página legada de propostas eleitorais. |
+
+Fonte: [C06](mandato-prime-legislative-contract.md).
+
+## Atuação Política
+
+| Nº | Tela do ZIP | Rota ou posição proposta | Contrato local e escopo |
+| --- | --- | --- | --- |
+| 20 | Diretório e carômetro | `/liderancas`, menu **Carômetro** | C07 v1. Busca, filtros contratados, cartões/lista e miniaturas que abrem o perfil. Filtros por vínculos dependem de suporte próprio. |
+| 21 | Cadastro de liderança | `/liderancas/nova`, aberto pelo Carômetro | C07 v1, incluindo `createLeader` sem conta Auth. Manter o campo de detalhamento de “Outra atuação” na especificação e confirmar representação do texto livre e dos demais campos da prévia antes de gravá-los. |
+| 22 | Perfil e dossiê | `/liderancas/:id`, aberto pelo Carômetro e vínculos | C07 v1 para perfil, visitas, demandas e relações paginadas. Manter histórico em largura total e atalhos para evento. A prévia busca emendas por exercício/número, pede valor direcionado, soma no topo e exporta PDF/PPTX. Vínculo v1 grava a referência à emenda. Ainda faltam contrato para valor/total e confirmação de fonte e autorização dos dados do dossiê exportado. |
+| 23 | Recepção | `/recepcao` | C07 v1 para projeção mínima e entrada idempotente na fila. Escolha de assessor, retirada só de quem aguarda, motivo no histórico e ação “Recolocar” são ajustes da prévia a levar para revisão do contrato. Fotos permanecem desativadas. |
+| 24 | Agenda e gestão de eventos | `/eventos` | C08 v1. Eventos em submenu com Agenda Oficial, Portaria, Comunicação e Pesquisas. QRCode Avulso permanece fora do agrupamento. |
+| 25 | Portaria e check-in | `/eventos/portaria`, com evento selecionado | C08 v1. Lista de inscritos e check-in manual por inscrição, com recibo idempotente. Leitura de credencial QR individual fica pendente. |
+| 26 | Inscrição pública via QR | `/inscricao/:token`, pública, clara e sem alternador de tema | C08 v1. Token opaco de convite, formulário, consentimento por finalidade e recibo. Reusar dados locais de preenchimento com edição e opção de apagar. Reconhecer cadastro existente por e-mail carece de operação adequada. |
+| 27 | Cadastro de evento | Modal **Novo evento** em `/eventos` | C08 v1. Campos do evento e revisão. Solicitante, responsável, assessores e referências de emendas podem ser declarações textuais. Relações autorizadas exigem operação própria. |
+| 28 | Acervo de fotos e busca facial | Destino reservado dentro de Eventos | C08 v1 tem acervo privado. A reativação, marcação múltipla e seleção com e-mail/retrato aguardam a etapa futura e a extensão C08 v2. Busca facial segue indisponível. |
+| 29 | Comunicação segmentada e pesquisas | `/eventos/comunicacao`, `/eventos/pesquisas` e `/eventos/pesquisas/:id`. Resposta em `/pesquisa/:token`, pública | C08 v1 para preparar avisos e para formulários via `mandatoFeedback`. Expor somente **Pesquisa**, vinculada a evento ou avulsa. Formulário com dados obrigatórios e preenchimento local. Revisão de campanha exige dados completos e destinatários elegíveis na prévia. Seleção por evento/interesse, campanhas de envio e transporte aguardam contrato. Separar contagem de respostas da contagem de envios. |
+| 30 | Resumo territorial e discurso | `/relatorios/territorial` | C09 v1. Briefing factual com recorte, fontes e cobertura. Rascunho generativo de discurso fica pendente. |
+| 31 | Retrospectiva e relatórios | `/relatorios` | C09 v1. Relatório privado com recorte, evidências e exportação TXT/JSON/PDF. Recortes adicionais dependem do contrato. |
+| 32 | Detalhe de evento e álbuns | `/eventos/:id`, aberto pela lista ou por vínculos | C08 v1. Detalhe, inscrições, QR de inscrição, links de portaria e pesquisas relacionadas. Sem item de menu próprio. Subálbuns e feed de fotos com pessoas marcadas entram quando o acervo for reativado. |
+| 33 | Anotações do evento | Seção contextual em `/eventos/:id/anotacoes` | A prévia tem editor com Assunto tratado, Compromissos firmados e espaço para a assessoria. A gravação e o histórico das anotações precisam de operação própria. |
+
+Fontes: [C07](mandato-prime-political-contract.md), [C08](mandato-prime-events-contract.md), [C09](mandato-prime-briefs-contract.md), [prévia de pessoas e recepção](../../app/political-screens/index.tsx) e [prévia de eventos](../../app/event-screens/index.tsx).
+
+## Páginas do sistema que complementam o ZIP
+
+| Área | Destinos | Base ou decisão |
+| --- | --- | --- |
+| Gestão do Gabinete | Central de alertas `/alertas` | Preservar leitura, origem e links, com o contrato atual de [Comunicação](../modules/communications.md). |
+| Legislativo | Pesquisa legislativa `/pesquisa-legislativa` e Comunicação oficial/Notícias na web `/comunicacao` | Preservar os fluxos de [pesquisa](../modules/amendments.md#pesquisa-legislativa) e [fontes públicas](../modules/mandate.md#comunicação-e-atividade-parlamentar). Comunicação C08 usa o destino dentro de Eventos. |
+| Orçamento | `/financeiro` para gastos, previsões, contratados, abastecimentos e veículos. `/pagamentos` e `/reembolsos` | Reutilizar as operações [financeiras](../specs/financeiro-pagamentos-e-reembolsos.md). Organizar as seções no menu do módulo, sem reintroduzir o menu duplicado no conteúdo. Equivalência de permissões no catálogo C02 ainda precisa ser definida. |
+| Orçamento | `/emendas/programas` e links atuais de alertas de programas | Preservar a consulta e os links atuais. Subpáginas legadas de Emendas ficam fora do lote de cópia do legado. As telas de Emendas que constam no ZIP são tratadas no lote de Orçamento. |
+| Orçamento | Registros Manuais | Aparece na navegação do ZIP, sem HTML próprio. Consumir as operações C04 dentro de Acompanhamento até haver contrato para consulta independente. |
+| Atuação Política | `/meu-resultado`, `/resultados-2026`, `/estrategias` e seus detalhes | Preservar [recortes eleitorais](../modules/mandate.md#resultado-e-território) e [Estratégias/Instagram](../modules/strategy.md). A inclusão no catálogo C02 depende de mapeamento de acesso. |
+| Atuação Política | `/mapa-territorial`, Agenda Oficial em `/eventos/agenda-oficial` e QRCode Avulso em `/qr-avulso` | Mapa e Agenda Oficial usam os fluxos atuais de [Mandato](../modules/mandate.md). Resolver a projeção de Território no C02. Conservar o significado de `/agenda` no contexto em que o link foi criado. QRCode Avulso usa captação C07, separado do convite de evento C08. |
+
+Configurações, Conformidade e a página legada de propostas eleitorais ficam fora da migração visual deste escopo. Campanha conserva seu catálogo. O fluxo antigo de `/propostas` continua distinto de produção legislativa e de minutas.
+
+## Critérios para aprovar esta etapa
+
+- **Navegação.** Shell e cinco catálogos do ZIP entram como referência da etapa 2. O shell tem quatro módulos, menu lateral, voltar, histórico e selo Beta com data e hora. Cadastro de liderança, dossiê e detalhe de evento são contextuais. Atalhos e links diretos passam pela mesma autorização que o menu.
+- **Contratos e dados TEST.** O componente chama o cliente normal da operação. Com `env === TEST`, a camada de requisições responde antes da rede com os JSONs de dados sintéticos e preserva a versão, os campos, as permissões e os erros dos contratos. IDs de gabinete, pessoa, evento, inscrição, emenda e pesquisa são coerentes entre páginas. O simulador devolve erro para operações fora do que foi especificado. A etapa 3 confirma a proposta de gravar mudanças em memória e restaurar os dados ao recarregar.
+- **Prévia e revisão.** A aplicação consolidada será servida em porta separada nas entregas visuais. O protótipo estático do ZIP continua disponível para referência no endereço usado na revisão. Serviços marcados como pendentes voltam à revisão de contrato antes de receber controles operacionais.
+- **Aprovação e commit.** A revisão deste inventário decide a cobertura, as rotas propostas e o destino dos ajustes identificados. Após sua aprovação, registrar somente a entrega da etapa 1 em um commit e iniciar a etapa 2. Repetir a revisão e o commit para cada etapa aprovada.
