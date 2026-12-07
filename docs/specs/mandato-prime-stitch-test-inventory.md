@@ -54,6 +54,16 @@ O catálogo React apresenta cores e tipografia, badges, botões, campos, checkbo
 
 O build isolado `vite build --config stitch-preview.vite.config.ts` passou. A página carregou no navegador e a troca para o tema Deep Space Navy foi conferida. A revisão mobile completa, a comparação de todas as variantes com o ZIP e a aprovação do usuário permanecem pendentes. Este registro descreve a base disponível para revisão.
 
+### Etapa 3 em andamento
+
+A leitura representativa usa `ContractSource.request` com C07 v1 `listLeaders`, dados sintéticos em `app/stitch-test/leaders.json` e seleção de fonte em `lib/stitch-contract-source.ts` quando o modo Vite é `test`. O adaptador valida versão, ação, campos, filtros, grant e âncora, devolvendo a projeção paginada do contrato. Há um transporte Firebase de carregamento dinâmico para uso por uma sessão autorizada; a página de prévia permanece habilitada somente em modo TEST. O Carômetro inclui filtro por cargo, paginação e estados de carregamento, vazio e erro. O cadastro simplificado usa `createLeader`, operação idempotente e dados mantidos em memória até recarregar. O adaptador aceita os campos do C07 e separa registros por gabinete e raiz simulados. A interface permite alternar entre dados disponíveis, indisponibilidade, resposta incompatível e acesso negado. A confirmação do cadastro exige um recibo válido.
+
+Verificação local pontual com dados sintéticos cobriu paginação, filtro, entrada inválida, negação de grant, separação entre gabinetes e raízes, repetição concorrente, conflito de idempotência, proteção dos contatos na listagem, cenários de erro e seleção do transporte TEST sem chamar o transporte externo. O build TEST passou. A simulação ainda não representa os fluxos de outros domínios ou todos os aspectos operacionais da autorização C07; esses fluxos devem ser confrontados com seus contratos em cada etapa.
+
+### Entrada TEST iniciada
+
+A rota de prévia `#/entrar` apresenta a estrutura de login do ZIP e valida uma resposta sintética C01 de `app/stitch-test/access.json` com `validateMandatoAccess`. Nesta primeira superfície, qualquer e-mail e senha preenchidos levam ao mesmo cenário sintético. Ela não chama Firebase Auth nem mantém sessão de autorização. A tela ainda não cobre os estados de credenciais inválidas, acesso bloqueado, indisponibilidade, convite, verificação, onboarding e troca de identidade descritos nos contratos C01/C02/C10. A etapa de acesso permanece em andamento, assim como as pendências da etapa TEST.
+
 As rotas abaixo são propostas para a entrada consolidada. Elas usam os caminhos do produto quando o destino é equivalente. A análise cruza o [catálogo C02](../../lib/mandato-navigation-v2.ts), as [rotas em uso](../../lib/app-routes.ts), a [prévia atual](../../firebase-app/political-preview.tsx) e os contratos locais. A matriz de [requisitos](mandato-prime-requirements-matrix.md) liga os domínios a seus RFs. A matriz de [permissões](mandato-prime-permission-matrix.md) define as ações aplicáveis a cada operação de gabinete.
 
 ## Entrada e Gestão do Gabinete

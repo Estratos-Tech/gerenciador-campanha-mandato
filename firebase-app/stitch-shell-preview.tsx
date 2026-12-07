@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createTestContractSource, createTestStore } from '../app/stitch-test/contract-source';
+import { createStitchContractSource, firebaseContractSource } from '../lib/stitch-contract-source';
+import { validLeader, page, offices, confirmedOperation, type Leader } from '../lib/mandato-workbench';
+import { validateMandatoAccess } from '../lib/mandato-session';
+import testAccess from '../app/stitch-test/access.json';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, DialogExample, Icon } from '../components/stitch/components';
@@ -33,6 +38,98 @@ function Library() {
   </div>;
 }
 
+const testStore = createTestStore();
+function TestDirectory() {
+  const [scenario, setScenario] = useState<'normal' | 'unavailable' | 'malformed' | 'denied'>('normal');
+  const contractSource = useMemo(() => createStitchContractSource(import.meta.env.MODE.toUpperCase(), {
+    test: createTestContractSource({
+      permissions: scenario === 'denied' ? [] : ['politica.liderancas.read', 'politica.liderancas.write'],
+      scenario: scenario === 'denied' ? 'normal' : scenario,
+    }, testStore),
+    live: firebaseContractSource,
+  }), [scenario]);
+  const [items, setItems] = useState<Leader[]>([]);
+  const [office, setOffice] = useState('');
+  const [filter, setFilter] = useState('');
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<Array<string | null>>([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [operation, setOperation] = useState(() => crypto.randomUUID());
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    contractSource.request('political', {
+      version: 1, action: 'listLeaders', limit: 20, active: true,
+      ...(filter ? { officeDeclared: filter } : {}),
+      ...(cursor ? { afterId: cursor } : {}),
+    }).then(result => {
+      if (!page(result, validLeader) || result.total !== null || result.filterScope !== 'SCAN_WINDOW' || !Number.isInteger(result.scanned)) throw new Error('Resposta incompatível com C07');
+      if (active) { setItems(result.items); setNext(result.nextAfterId); }
+    }).catch((reason: unknown) => {
+      if (active) {
+        setItems([]); setNext(null);
+        const denied = typeof reason === 'object' && reason !== null && 'code' in reason && reason.code === 'permission-denied';
+        setError(denied ? 'Seu acesso ao diretório não está autorizado.' : 'Não foi possível carregar o diretório.');
+      }
+    })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [contractSource, filter, cursor, retry]);
+  return <><header className="mb-6"><p className="text-label-sm">Atuação Política</p><h1 className="font-headline text-display-lg mt-2">Carômetro</h1></header>
+    <Card title="Pessoas do gabinete">
+      <label className="block text-label-lg mb-4">Cenário TEST<select className={fieldClass} value={scenario} onChange={event => { setScenario(event.target.value as typeof scenario); setCursor(null); setPrevious([]); setMessage(''); }}><option value="normal">Dados disponíveis</option><option value="unavailable">Serviço indisponível</option><option value="malformed">Resposta incompatível</option><option value="denied">Acesso negado</option></select></label>
+      <form className="flex flex-wrap items-end gap-3 mb-5" onSubmit={async event => {
+        event.preventDefault();
+        if (!name.trim() || saving) return;
+        setSaving(true); setMessage('');
+        try {
+          const receipt = await contractSource.request('political', { version: 1, action: 'createLeader', operationId: operation, fields: { name: name.trim(), active: true } });
+          if (!confirmedOperation(receipt, 'political', operation) || receipt.status !== 'completed') throw new Error('Cadastro não confirmado');
+          setName(''); setOperation(crypto.randomUUID()); setCursor(null); setPrevious([]); setRetry(value => value + 1); setMessage('Pessoa cadastrada em TEST.');
+        } catch { setMessage('Não foi possível confirmar o cadastro.'); }
+        finally { setSaving(false); }
+      }}><label className="text-label-lg">Nome<input className={fieldClass} required maxLength={200} value={name} onChange={event => { setName(event.target.value); setOperation(crypto.randomUUID()); }} /></label><Button type="submit" disabled={saving || !name.trim()}>Cadastrar pessoa</Button></form>
+      {message && <p role="status" className="mb-4">{message}</p>}
+      <form className="flex flex-wrap items-end gap-3 mb-5" onSubmit={event => { event.preventDefault(); setCursor(null); setPrevious([]); setFilter(office); }}>
+        <label className="text-label-lg">Cargo declarado<select className={fieldClass} value={office} onChange={event => setOffice(event.target.value)}><option value="">Todos os cargos</option>{Object.entries(offices).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <Button type="submit">Aplicar filtro</Button>
+      </form>
+      {loading ? <p role="status">Carregando…</p> : error ? <div role="alert"><p>{error}</p><Button variant="secondary" onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></div> : items.length ? <ul className="space-y-4">{items.map(item => <li key={item.id}><strong>{item.name}</strong><p className="text-body-sm">{item.officeDeclared ? offices[item.officeDeclared] : 'Cargo não informado'} · {item.municipalityNameDeclared ?? 'Município não informado'}{item.uf ? `, ${item.uf}` : ''}</p></li>)}</ul> : <p>Nenhum registro nesta janela de consulta.</p>}
+      <nav aria-label="Paginação do diretório" className="flex gap-2 mt-5"><Button variant="secondary" disabled={loading || previous.length === 0} onClick={() => { setCursor(previous.at(-1) ?? null); setPrevious(value => value.slice(0, -1)); }}>Anterior</Button><Button variant="secondary" disabled={loading || !next} onClick={() => { if (next) { setPrevious(value => [...value, cursor]); setCursor(next); } }}>Próxima</Button></nav>
+    </Card></>;
+}
+
+function TestLogin() {
+  const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [signedIn, setSignedIn] = useState(false);
+  async function signIn(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true); setMessage('');
+    try {
+      // Identity is synthetic in this isolated TEST preview.
+      const access = validateMandatoAccess(structuredClone(testAccess), 'test-assessor');
+      if (!access?.capabilities.includes('workspace.enter') || !access.workspace) throw new Error('Acesso indisponível');
+      setSignedIn(true);
+    } catch { setMessage('Não foi possível verificar seu acesso. Tente novamente.'); }
+    finally { setBusy(false); }
+  }
+  return <div className="grid lg:grid-cols-12 gap-gutter-lg max-w-5xl mx-auto py-gutter-xl">
+    <div className="lg:col-span-7"><Card title="Entrar no Mandato Prime"><p className="text-body-sm mb-5">Acesse o espaço do seu gabinete.</p>{signedIn ? <div role="status"><p>Acesso TEST disponível para o gabinete.</p><Button className="mt-4" onClick={() => navigate('/political/carometro')}>Entrar no gabinete <Icon name="arrow_forward"/></Button></div> : <form className="grid gap-4" onSubmit={signIn} aria-busy={busy}><label className="text-label-lg">E-mail<input className={fieldClass} type="email" required autoComplete="username" disabled={busy}/></label><label className="text-label-lg">Senha<div className="flex gap-2 items-end"><input className={fieldClass} type={showPassword ? 'text' : 'password'} required autoComplete="current-password" disabled={busy}/><Button variant="secondary" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}><Icon name={showPassword ? 'visibility_off' : 'visibility'}/></Button></div></label>{message && <p role="alert">{message}</p>}<Button type="submit" disabled={busy}>{busy ? 'Verificando acesso…' : 'Entrar no gabinete'}</Button></form>}</Card></div>
+    <div className="lg:col-span-5"><Card title="Acesso ao gabinete"><p className="text-body-md">O acesso é vinculado ao gabinete autorizado.</p><span className="stitch-badge bg-light-primary-container dark:bg-dark-primary-container mt-4">Ambiente TEST</span></Card></div>
+  </div>;
+}
+
 function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -42,14 +139,15 @@ function Shell() {
   const [year, setYear] = useState(2026);
   const [areaId, routePage] = location.pathname.split('/').filter(Boolean);
   const area = modules.find(item => item.id === areaId) ?? modules[2];
+  useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark'); return () => document.documentElement.classList.remove('dark'); }, [theme]);
   const isLibrary = location.pathname === '/' || location.pathname === '/design-system';
+  if (location.pathname === '/entrar' && import.meta.env.MODE === 'test') return <div className="surface-texture min-h-screen p-px font-body text-light-on-background dark:text-dark-on-background"><div className="frosted-screen-container p-gutter-lg"><TestLogin/></div></div>;
   const title = isLibrary ? 'Biblioteca de componentes' : area.pages.find(([id]) => id === routePage)?.[1] ?? eventPages.find(([id]) => id === routePage)?.[1] ?? 'Página em preparação';
   const go = (path: string) => {
     if (path === location.pathname) return;
     setHistory(items => [...items,{path:location.pathname,title}].slice(-20));
     navigate(path); window.scrollTo(0,0);
   };
-  useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark'); return () => document.documentElement.classList.remove('dark'); }, [theme]);
   return <div className="surface-texture text-light-on-background dark:text-dark-on-background font-body min-h-screen p-px"><div className="frosted-screen-container flex flex-col">
     <header className="stitch-global sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
       <Link to="/design-system" className="flex items-center gap-2 shrink-0"><span className="w-8 h-8 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn"><Icon name="account_balance"/></span><span><strong className="font-headline text-title-md block leading-none">Mandato Prime</strong><small className="text-label-sm text-light-outline dark:text-dark-outline block mt-1">Gestão Parlamentar</small></span></Link>
@@ -67,7 +165,7 @@ function Shell() {
         <nav aria-label="Páginas do módulo">{area.pages.map(([id,label,icon]) => <div key={id}><button className={`stitch-nav-item ${!isLibrary && routePage === id ? 'is-selected' : ''}`} title={collapsed ? label : undefined} onClick={() => go(`/${area.id}/${id}`)} aria-current={!isLibrary && routePage === id ? 'page' : undefined}><Icon name={icon}/><span className="stitch-side-label">{label}</span></button>{area.id === 'political' && id === 'eventos' && <div className="stitch-subnav" inert={collapsed}><div className="pl-5 border-l border-light-outline-variant dark:border-dark-outline-variant ml-4">{eventPages.map(([eventId,eventLabel,eventIcon]) => <button className={`stitch-nav-item ${routePage === eventId ? 'is-selected' : ''}`} key={eventId} onClick={() => go(`/political/${eventId}`)}><Icon name={eventIcon}/><span className="stitch-side-label">{eventLabel}</span></button>)}</div></div>}</div>)}</nav>
         <Button variant="quiet" className="mt-5 w-full" onClick={() => go('/design-system')}><Icon name="palette"/><span className="stitch-side-label">Design system</span></Button>
       </aside>
-      <main key={location.pathname} className="stitch-main stitch-page-enter flex-1 min-w-0 p-gutter-lg">{isLibrary ? <Library/> : <><header className="mb-6"><p className="text-label-sm text-light-outline dark:text-dark-outline">{area.name}</p><h1 className="font-headline text-display-lg mt-2">{title}</h1></header><section className="stitch-panel min-h-80 rounded-lg border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/50 dark:bg-dark-surface/40 p-gutter-xl flex flex-col items-center justify-center text-center gap-4"><Icon name="web_asset"/><h2 className="font-headline text-headline-md">Slot de conteúdo da página</h2><p className="text-body-md">A integração desta tela será entregue na etapa do módulo.</p><Button variant="secondary" onClick={() => go('/design-system')}>Revisar componentes</Button></section></>}</main>
+      <main key={location.pathname} className="stitch-main stitch-page-enter flex-1 min-w-0 p-gutter-lg">{isLibrary ? <Library/> : area.id === 'political' && routePage === 'carometro' && import.meta.env.MODE === 'test' ? <TestDirectory/> : <><header className="mb-6"><p className="text-label-sm text-light-outline dark:text-dark-outline">{area.name}</p><h1 className="font-headline text-display-lg mt-2">{title}</h1></header><section className="stitch-panel min-h-80 rounded-lg border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/50 dark:bg-dark-surface/40 p-gutter-xl flex flex-col items-center justify-center text-center gap-4"><Icon name="web_asset"/><h2 className="font-headline text-headline-md">Slot de conteúdo da página</h2><p className="text-body-md">A integração desta tela será entregue na etapa do módulo.</p><Button variant="secondary" onClick={() => go('/design-system')}>Revisar componentes</Button></section></>}</main>
     </div>
   </div></div>;
 }
