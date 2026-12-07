@@ -1,8 +1,8 @@
 import { createTestDeploymentSource, type ActivationRequest, type TestIdentity, type ActivationEndpoint, type DeploymentScenario } from '../app/stitch-test/deployment-source';
 
 /** Selects the test transport before importing Firebase. Identity is never sent in a callable payload. */
-export function createStitchDeploymentSource(environment: string, scenario: DeploymentScenario, invitationToken?: string) {
-  if (environment === 'TEST') return createTestDeploymentSource(scenario, invitationToken);
+export function createStitchDeploymentSource(environment: string, scenario: DeploymentScenario, invitationToken?: string, invitedRecipient?: string, platformIssued = false) {
+  if (environment === 'TEST') return createTestDeploymentSource(scenario, invitationToken, invitedRecipient, platformIssued);
   return {
     token: '',
     markPrepared() { throw new Error('Disponível somente em TEST'); },

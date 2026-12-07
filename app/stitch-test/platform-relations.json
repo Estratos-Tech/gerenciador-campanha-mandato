@@ -1,0 +1,6 @@
+{
+  "gabinete-test": {
+    "profiles": [{"id":"perfil-simulado","permissionIds":["politica.liderancas.read","politica.liderancas.write"]}],
+    "users": [{"uid":"membro-simulado","profileIds":["perfil-simulado"]}]
+  }
+}

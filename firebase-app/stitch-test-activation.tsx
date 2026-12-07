@@ -18,10 +18,12 @@ export function StitchTestActivation({ theme, setTheme }: { theme: string; setTh
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const tokenFromLink = params.get('convite') ?? undefined;
+  const recipientFromLink = params.get('email') ?? undefined;
+  const platformIssued = params.get('origem') === 'plataforma';
   const allowedScenarios: DeploymentScenario[] = ['ready', 'incomplete', 'legacy', 'unavailable', 'missing-recipient', 'service-error'];
   const initialScenario = params.get('cenario');
   const [scenario, setScenario] = useState<DeploymentScenario>(() => allowedScenarios.includes(initialScenario as DeploymentScenario) ? initialScenario as DeploymentScenario : 'ready');
-  const source = useMemo(() => createStitchDeploymentSource(import.meta.env.MODE.toUpperCase(), scenario, tokenFromLink), [scenario, tokenFromLink]);
+  const source = useMemo(() => createStitchDeploymentSource(import.meta.env.MODE.toUpperCase(), scenario, tokenFromLink, recipientFromLink, platformIssued), [scenario, tokenFromLink, recipientFromLink, platformIssued]);
   const inviteLink = `${window.location.origin}${window.location.pathname}#/ativar-mandato?${new URLSearchParams({ convite: source.token, cenario: scenario })}`;
   const [inspection, setInspection] = useState<Inspection>({ state: 'loading', recipient: null });
   const [legacyEmail, setLegacyEmail] = useState('');
@@ -44,7 +46,7 @@ export function StitchTestActivation({ theme, setTheme }: { theme: string; setTh
     setInspection({ state: 'loading', recipient: null }); setIdentity(false); setVerified(false); setReceipt(null); setError(''); setPassword(''); setConfirmation(''); setLegacyEmail(''); setPrepared(false); setShowOnboarding(false); setMode('create'); setBusy(false);
     let c10: unknown;
     void resolveInvitationFunction(async (endpoint: 'mandatoDeploymentActivation' | 'mandatoActivation') => {
-      const value = await source.request({ version: 1, action: 'inspect', token: source.token }, null, endpoint);
+      const value = await source.request({ version: 1, action: 'inspect', token: source.token, ...(endpoint === 'mandatoDeploymentActivation' && platformIssued && recipientFromLink ? { recipient: recipientFromLink } : {}) }, null, endpoint);
       if (!value || typeof value !== 'object' || !('state' in value)) throw new Error('Resposta inválida');
       if (endpoint === 'mandatoDeploymentActivation') {
         if (!('version' in value) || value.version !== 1) throw new Error('Resposta inválida');
@@ -71,7 +73,7 @@ export function StitchTestActivation({ theme, setTheme }: { theme: string; setTh
     try {
       const response = await source.request({ version: 1, action: 'accept', token: source.token, operationId }, { uid: 'test-invited', email: selectedEmail, verified: true }, family === 'legacy' ? 'mandatoActivation' : 'mandatoDeploymentActivation');
       if (!validReceipt(response, operationId, family)) throw new Error('Recibo incompatível');
-      if (current === generation.current) { setReceipt(response); if (response.tenantStatus === 'onboarding') operation.current = crypto.randomUUID(); }
+      if (current === generation.current) { setReceipt(response); if (platformIssued) window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#/ativar-mandato`); if (response.tenantStatus === 'onboarding') operation.current = crypto.randomUUID(); }
     } catch { if (current === generation.current) setError('Não foi possível confirmar o aceite. Verifique a conta ou tente novamente.'); }
     finally { if (current === generation.current) setBusy(false); }
   }
@@ -91,8 +93,8 @@ export function StitchTestActivation({ theme, setTheme }: { theme: string; setTh
   if (showOnboarding && inspection.family === 'legacy' && receipt) return <div className="max-w-5xl mx-auto py-gutter-xl"><StitchTestOnboarding /></div>;
   return <div className="grid lg:grid-cols-12 gap-gutter-lg max-w-5xl mx-auto py-gutter-xl">
     <div className="lg:col-span-7"><Card title="Ativação do mandato">
-      <p className="text-body-sm mb-4">Simulação TEST de convite. Nenhuma conta será criada e nenhum e-mail será enviado.</p><details className="mb-4"><summary className="cursor-pointer text-label-lg">Link de convite TEST</summary><label className="block text-label-lg mt-3">Copie para abrir esta simulação<input className="stitch-input" readOnly value={inviteLink} onFocus={event => event.currentTarget.select()}/></label><p className="text-body-sm mt-2">Somente para esta prévia. Ao abrir ou recarregar, o estado simulado é reiniciado.</p></details>
-      <label className="block text-label-lg mb-4">Cenário TEST<select className="stitch-input" value={scenario} onChange={e => setScenario(e.target.value as DeploymentScenario)}><option value="ready">Implantação pronta</option><option value="incomplete">Implantação incompleta</option><option value="legacy">Convite legado C02</option><option value="unavailable">Convite indisponível</option><option value="missing-recipient">Destinatário não recuperável</option><option value="service-error">Serviço indisponível</option></select></label>
+      <p className="text-body-sm mb-4">Simulação TEST de convite. Nenhuma conta será criada e nenhum e-mail será enviado.</p>{!platformIssued && <details className="mb-4"><summary className="cursor-pointer text-label-lg">Link de convite TEST</summary><label className="block text-label-lg mt-3">Copie para abrir esta simulação<input className="stitch-input" readOnly value={inviteLink} onFocus={event => event.currentTarget.select()}/></label><p className="text-body-sm mt-2">Somente para esta prévia. Ao abrir ou recarregar, o estado simulado é reiniciado.</p></details>}
+      {!platformIssued && <label className="block text-label-lg mb-4">Cenário TEST<select className="stitch-input" value={scenario} onChange={e => setScenario(e.target.value as DeploymentScenario)}><option value="ready">Implantação pronta</option><option value="incomplete">Implantação incompleta</option><option value="legacy">Convite legado C02</option><option value="unavailable">Convite indisponível</option><option value="missing-recipient">Destinatário não recuperável</option><option value="service-error">Serviço indisponível</option></select></label>}
       {inspection.state === 'loading' && <p role="status">Consultando convite…</p>}
       {inspection.state === 'unavailable' && <p role="alert">Este convite não está disponível. Solicite um novo link à administração.</p>}
       {inspection.state === 'error' && <p role="alert">Não foi possível consultar o convite. Tente novamente mais tarde.</p>}
@@ -106,7 +108,7 @@ export function StitchTestActivation({ theme, setTheme }: { theme: string; setTh
       </form>}
       {identity && !verified && !receipt && <div><p>Em uma integração real, confirme o e-mail antes de aceitar o convite.</p><p className="text-body-sm mt-2">Nesta prévia, a confirmação abaixo é simulada.</p><Button className="mt-4" onClick={() => setVerified(true)}>Simular e-mail verificado</Button></div>}
       {verified && !receipt && <div><p>E-mail verificado em TEST. O aceite depende da confirmação da operação.</p>{error && <p role="alert">{error}</p>}<Button className="mt-4" disabled={busy} onClick={() => void accept()}>{busy ? 'Confirmando…' : 'Aceitar convite'}</Button></div>}
-      {receipt && <div role="status"><p>{inspection.family === 'legacy' ? 'Convite legado aceito em TEST. O gabinete permanece em onboarding.' : receipt.tenantStatus === 'active' ? 'Convite aceito e gabinete ativado em TEST.' : 'Convite aceito em TEST. A implantação ainda precisa ser concluída pela administração.'}</p>{inspection.family === 'legacy' && <Button className="mt-4 mr-3" onClick={() => setShowOnboarding(true)}>Configurar gabinete</Button>}{receipt.tenantStatus === 'onboarding' && inspection.family === 'c10' && <div className="flex flex-wrap gap-2 mt-4"><Button variant="secondary" disabled={prepared || busy} onClick={() => { source.markPrepared(); setPrepared(true); setError(''); }}>Simular conclusão pela administração</Button><Button disabled={busy} onClick={() => void resume()}>Retomar ativação</Button></div>}{error && <p role="alert" className="mt-3">{error}</p>}<Link className="inline-block mt-4 underline" to="/entrar">Ir para o login</Link></div>}
+      {receipt && <div role="status"><p>{inspection.family === 'legacy' ? 'Convite legado aceito em TEST. O gabinete permanece em onboarding.' : receipt.tenantStatus === 'active' ? 'Convite aceito e gabinete ativado em TEST.' : 'Convite aceito em TEST. A implantação ainda precisa ser concluída pela administração.'}</p>{platformIssued && <p className="text-body-sm mt-2">No login, selecione Administrador convidado e use o e-mail do convite.</p>}{inspection.family === 'legacy' && <Button className="mt-4 mr-3" onClick={() => setShowOnboarding(true)}>Configurar gabinete</Button>}{receipt.tenantStatus === 'onboarding' && inspection.family === 'c10' && <div className="flex flex-wrap gap-2 mt-4"><Button variant="secondary" disabled={prepared || busy} onClick={() => { source.markPrepared(); setPrepared(true); setError(''); }}>Simular conclusão pela administração</Button><Button disabled={busy} onClick={() => void resume()}>Retomar ativação</Button></div>}{error && <p role="alert" className="mt-3">{error}</p>}<Link className="inline-block mt-4 underline" to="/entrar">Ir para o login</Link></div>}
     </Card></div>
     <div className="lg:col-span-5"><Card title="Preparação do gabinete"><p>O responsável recebe um convite para vincular sua conta ao mandato. A liberação depende da verificação e da prontidão da implantação.</p><Button variant="secondary" className="mt-4" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'}/>{theme === 'dark' ? 'Tema claro' : 'Tema escuro'}</Button></Card></div>
   </div>;
