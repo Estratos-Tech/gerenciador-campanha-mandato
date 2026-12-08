@@ -15,9 +15,9 @@ Esta matriz trata das permissões de **gabinete Mandato**. O modo Campanha ainda
 | **Gestão de Gabinete** | `gabinete.equipe.read`; `gabinete.perfis.read`; `gabinete.integracoes.read`; `gabinete.perfil.self.read`; `gabinete.onboarding.read` | `gabinete.equipe.invite`, `.update`, `.deactivate`; `gabinete.perfis.create`, `.update`, `.archive`, `.assign`; `gabinete.integracoes.manage`; `gabinete.perfil.self.update`; `gabinete.onboarding.update`, `.complete` | Administração de membros, perfis, integrações e onboarding tem ações separadas. Atribuir perfil não permite conceder ações fora da autoridade do ator ou do teto do plano. |
 | **Legislativo** | `legislativo.proposicoes.read` | `legislativo.minutas.write`; `legislativo.monitores.manage` | A leitura de produção oficial não equivale a editar minutas. Monitores hoje não têm grant de leitura separado. |
 | **Orçamento** | `orcamento.emendas.read` | `orcamento.registros.write`; `orcamento.relatorios.export` | A leitura abre as páginas de emendas e serve de base para o Coach. Exportar é uma capacidade separada. |
-| **Atuação Política** | `politica.liderancas.read`; `politica.eventos.read`; `politica.recepcao.read`; `politica.segmentos.read` | `politica.liderancas.write`; `politica.eventos.write`; `politica.atendimentos.create`; `politica.comunicacao.send` | Agrupa as páginas de Lideranças, Recepção, Território e Agenda/Eventos. O agrupamento visual não cria grants: cada destino e operação continua sujeito à projeção C02 e às permissões específicas. Contatos de liderança exigem `liderancas.write`; relações com evento/emenda também exigem leitura do destino correspondente. Preparar comunicação não implica envio externo. |
+| **Atuação Política** | `politica.liderancas.read`; `politica.territorio.read`; `politica.eventos.read`; `politica.recepcao.read`; `politica.segmentos.read`; `politica.estrategias.read` | `politica.liderancas.write`; `politica.eventos.write`; `politica.atendimentos.create`; `politica.comunicacao.send`; `politica.estrategias.write`; `politica.estrategias.analyze` | Agrupa as páginas de Lideranças, Recepção, Território, Agenda/Eventos e Estratégias. Cada destino e operação continua sujeito à projeção C02 e às permissões específicas. O Mapa exige `politica.territorio.read`; contatos de liderança exigem `politica.liderancas.write`. Preparar comunicação não implica envio externo. |
 
-O catálogo atual tem 30 IDs: 16 em Gestão de Gabinete, 3 em Legislativo, 3 em Orçamento e 8 em Atuação Política. No cadastro de planos, cada módulo pode ser ligado/desligado em conjunto, incluindo todas as ações catalogadas daquele módulo; dentro de um módulo ligado, ações individuais podem ser removidas. Módulo sem nenhuma ação fica visualmente desativado. Essa escolha define o teto do plano; os perfis e escopos continuam restringindo o acesso efetivo.
+O catálogo atual tem 34 IDs: 16 em Gestão de Gabinete, 3 em Legislativo, 3 em Orçamento e 12 em Atuação Política. No cadastro de planos, cada módulo pode ser ligado/desligado em conjunto, incluindo todas as ações catalogadas daquele módulo; dentro de um módulo ligado, ações individuais podem ser removidas. Módulo sem nenhuma ação fica visualmente desativado. Essa escolha define o teto do plano; os perfis e escopos continuam restringindo o acesso efetivo.
 
 ### Ações completas do catálogo atual
 
@@ -26,7 +26,7 @@ O catálogo atual tem 30 IDs: 16 em Gestão de Gabinete, 3 em Legislativo, 3 em 
 | Gestão de Gabinete | `gabinete.equipe.read`, `gabinete.equipe.invite`, `gabinete.equipe.update`, `gabinete.equipe.deactivate`; `gabinete.perfis.read`, `gabinete.perfis.create`, `gabinete.perfis.update`, `gabinete.perfis.archive`, `gabinete.perfis.assign`; `gabinete.integracoes.read`, `gabinete.integracoes.manage`; `gabinete.perfil.self.read`, `gabinete.perfil.self.update`; `gabinete.onboarding.read`, `gabinete.onboarding.update`, `gabinete.onboarding.complete` |
 | Legislativo | `legislativo.proposicoes.read`, `legislativo.minutas.write`, `legislativo.monitores.manage` |
 | Orçamento | `orcamento.emendas.read`, `orcamento.registros.write`, `orcamento.relatorios.export` |
-| Atuação Política | `politica.liderancas.read`, `politica.liderancas.write`, `politica.eventos.read`, `politica.eventos.write`, `politica.recepcao.read`, `politica.atendimentos.create`, `politica.segmentos.read`, `politica.comunicacao.send` |
+| Atuação Política | `politica.liderancas.read`, `politica.liderancas.write`, `politica.territorio.read`, `politica.eventos.read`, `politica.eventos.write`, `politica.recepcao.read`, `politica.atendimentos.create`, `politica.segmentos.read`, `politica.comunicacao.send`, `politica.estrategias.read`, `politica.estrategias.write`, `politica.estrategias.analyze` |
 
 ## Perfis iniciais sugeridos
 
@@ -48,6 +48,7 @@ São atalhos para compor permissões, não papéis especiais. Após a criação,
 | Tela / operação contratada | Grant mínimo | Leitura do código atual |
 | --- | --- | --- |
 | Diretório, perfil básico e histórico paginado | `politica.liderancas.read` | O serviço C07 aplica esse grant a listagens e projeções básicas. |
+| Mapa territorial e eleitos | `politica.territorio.read` | Abre `/mapa-territorial` no C02 v2; dados atuais usam consulta pública autenticada, arquivo histórico TSE e malhas IBGE. Não libera diretório C07, resultados financeiros nem resumo C09. |
 | Criar/editar liderança, contatos, notas, visitas, demandas e captação pelo próprio assessor | `politica.liderancas.write` | Contatos são separados da leitura básica. Vínculos de evento/emenda requerem também `politica.eventos.read` ou `orcamento.emendas.read`. |
 | Recepção e fila mínima | `politica.recepcao.read` | A projeção não inclui contatos, partido, notas privadas ou dados financeiros. |
 | Registrar atendimento | `politica.atendimentos.create` | Registro interno e idempotente; não confirma presença em evento. |
@@ -59,7 +60,7 @@ São atalhos para compor permissões, não papéis especiais. Após a criação,
 
 ### Matriz na prévia integrada
 
-`app/governance/permissions-preview.tsx` consome `V2_PERMISSIONS` do catálogo puro `functions/src/mandato-permission-catalog.ts`, também reexportado pelo autorizador C02 v2. A tela lista as 30 ações registradas individualmente, com IDs e rótulos canônicos, em quatro módulos. Não usa `all`, wildcard ou grants formados a partir de rótulos. O grant sensível proposto do C08 v2 permanece fora do catálogo executável.
+`app/governance/permissions-preview.tsx` consome `V2_PERMISSIONS` do catálogo puro `functions/src/mandato-permission-catalog.ts`, também reexportado pelo autorizador C02 v2. A tela lista as 34 ações registradas individualmente, com IDs e rótulos canônicos, em quatro módulos. Não usa `all`, wildcard ou grants formados a partir de rótulos. O grant sensível proposto do C08 v2 permanece fora do catálogo executável.
 
 Os seis perfis iniciais seguem os conjuntos sugeridos acima. A fixture de gestor usa ações explícitas de Gestão de Gabinete e é protegida na interface; não recebe permissões dos demais módulos. O plano simulado contém os IDs registrados explicitamente. A equipe calcula a união dos perfis atribuídos intersectada com esse teto; convite pendente não possui acesso efetivo. As atribuições da própria gestora estão desabilitadas. Perfis customizados, nomes e atribuições dos demais membros mudam somente em memória. A tela não altera permissões reais, não substitui autorização do servidor e não comprova delegabilidade, escopo territorial ou integração C02/C10.
 
@@ -79,9 +80,10 @@ Há uma implementação de domínio/frontend separada em `app/workbench/politica
 | Orçamento: emendas, acompanhamento, beneficiários e Coach | `orcamento.emendas.read` | `orcamento.registros.write` para registros internos; `orcamento.relatorios.export` para exportar. |
 | Atuação Política: Lideranças | `politica.liderancas.read` | `politica.liderancas.write` para operações de gestão; conferir grants adicionais em vínculos e relatórios. |
 | Atuação Política: Recepção | `politica.recepcao.read` | `politica.atendimentos.create` para registrar atendimento. |
+| Atuação Política: Território | `politica.territorio.read` | Sem mutação pelo Mapa. |
 | Atuação Política: Eventos e Comunicação | `politica.eventos.read` / `politica.segmentos.read` | `politica.eventos.write` / `politica.comunicacao.send`, revalidados por ação. |
 
-O C02 atual também possui diferenças entre catálogos de rotas: `mandateDestinations` apresenta destinos de settings, território e relatórios que não têm correspondência completa em `V2_DESTINATIONS`; relatórios estão associados a `orcamento.emendas.read`, embora as seções do C09 exijam grants próprios. Tratar essas entradas como bloqueios de alinhamento antes de liberar suas telas, sem acrescentar permissões implícitas.
+O C02 atual também possui diferenças entre catálogos de rotas: `mandateDestinations` apresenta destinos de settings e relatórios que não têm correspondência completa em `V2_DESTINATIONS`; relatórios estão associados a `orcamento.emendas.read`, embora as seções do C09 exijam grants próprios. Tratar essas entradas como bloqueios de alinhamento antes de liberar suas telas, sem acrescentar permissões implícitas.
 
 ## Regras para manter a matriz enxuta
 

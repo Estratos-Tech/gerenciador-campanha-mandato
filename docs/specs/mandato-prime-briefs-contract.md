@@ -107,3 +107,7 @@ Entrada inválida retorna `invalid-argument`, ausência no escopo `not-found`, g
 Pendências: ativação/migração C02, integração de frontend e aprovação visual, homologação com retratos/modelo reais, narrativas generativas específicas, fontes adicionais e relatórios que excedam os limites assíncronos. Capacidades locais não equivalem a aceite completo de RF-18/30/31.
 
 A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional deste contrato. Resolução, revalidação e limites de convergência seguem a [fronteira operacional C02](mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2). Os gates continuam independentes e desativados.
+
+## Adoção no Stitch TEST
+
+A [passagem da Atuação Política](mandato-prime-political-stitch-progress.md) registra as superfícies, rotas, testes e fronteiras desta adoção local com fixtures fiéis às ações v1. Não amplia o contrato nem ativa gates, transporte ou Storage. Homologação integrada e aceite visual permanecem separados.

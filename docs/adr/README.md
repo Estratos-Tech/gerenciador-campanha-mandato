@@ -57,3 +57,11 @@ Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome c
 - [ADR 032 — CPF do parlamentar na implantação](ADR-032-cpf-parlamentar-implantacao.md)
 
 - [ADR 033 — App Check da governança no emulador](ADR-033-app-check-governanca-emulador.md)
+
+- [ADR 034 — App Check no chat com IA](ADR-034-app-check-chat-ia.md)
+
+- [ADR 035 — Reconciliação do administrador único em HML](ADR-035-reconciliacao-admin-unico-hml.md)
+
+- [ADR 036 — Gemini no chat factual](ADR-036-gemini-chat-factual.md)
+
+- [ADR 037 — Leituras múltiplas no chat factual](ADR-037-leituras-multiplas-chat-factual.md)

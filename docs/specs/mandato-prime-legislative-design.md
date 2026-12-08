@@ -22,7 +22,7 @@ A relatoria da Câmara recebe apresentação específica de indisponibilidade (`
 
 ## Apresentação e interação
 
-- Template Maré, tokens semânticos, vidro, sombras, tipografia, módulo ativo e estados acessíveis compartilhados. Cores seguem [DESIGN.md](../../DESIGN.md#cores-semânticas-nos-textos).
+- A prévia anterior usa template Maré, hoje legado; novas alterações visuais seguem o Stitch. Módulo ativo e estados acessíveis permanecem compartilhados. Cores seguem [DESIGN.md](../../DESIGN.md#cores-semânticas-nos-textos).
 - Cabeçalho identifica produção oficial e a casa resolvida no gabinete. A prévia é explicitamente sintética.
 - Cards contêm título, resumo curto, órgão/fase disponíveis, vínculo e ação de detalhes/fonte oficial. Texto oficial é renderizado como texto, sem interpretar HTML.
 - O modal apresenta ementa completa recebida (até 1200 caracteres no contrato), códigos, campos ausentes, posição temporal, dados de relatoria, consulta e referência `evidenceRunId`. Não há protocolo, edição de proposição ou registro externo.
@@ -45,3 +45,15 @@ A Callable permanece desativada por configuração. A fixture não habilita o se
 - `node tests/mandato-ui.browser.mjs --group=legislative`: temas/tamanhos, modal, fontes, filtros aplicados/URL, paginação, Senado/Câmara, erro/família desativada, grant, respostas tardias, texto literal e cooldown.
 
 A aprovação visual desta tela permanece pendente. O avanço contínuo depende do contrato disponível e das verificações, conforme [AGENTS.md](../../AGENTS.md#avanço-do-frontend-por-etapa).
+
+## Fronteira da pesquisa legada na consolidação Stitch
+
+O catálogo de apresentação contém `legislative.research`, mas a projeção executável `V2_DESTINATIONS` de C02 v2 não anuncia esse destino. A pesquisa existente usa `createPerson` com `action:legislativeResearch` e `tenantId`; não é a ação `getProduction` de C06. Portanto, não se deve liberar a pesquisa no shell C02 v2 apenas pela presença de `legislativo.proposicoes.read` ou substituir seu transporte pela produção oficial. A integração segura depende de alinhar o destino e a autorização do fluxo legado ao contrato de governança; o fluxo legado existente permanece preservado. Essa lacuna não impede a migração visual independente de produção, minutas e monitores C06.
+
+## Integração parcial na prévia Stitch TEST
+
+O shell TEST apresenta produção, minutas e monitores em `/legislative/producao`, `/legislative/minutas` e `/legislative/monitores`, respectivamente, somente com os destinos C02 e grants correspondentes na projeção sintética. Produção e leitura de minutas exigem `legislativo.proposicoes.read`; editar minutas exige `legislativo.minutas.write`; monitores exigem `legislativo.monitores.manage`. A fonte de produção e o workspace C06 usam fixtures; os dados e gravações são sintéticos e em memória. A projeção TEST não altera a autorização real nem comprova integração com a Callable, gate, fontes ou Firebase.
+
+A apresentação usa o shell, tokens e botões Stitch, com cabeçalhos, cartões e diálogos adaptados às referências; os formulários e a gestão de estado ainda reutilizam componentes compartilhados anteriores. A comparação visual completa dos fluxos em ambos os temas e em celular permanece pendente. A pesquisa legada permanece fora do shell C02 até resolver a fronteira acima.
+
+As referências também mostram tipo de proposição, responsável, vínculo após protocolo, projetos externos de interesse, linha do tempo combinada e alertas agregados com envio externo. O C06 v1 não fornece esses campos ou operações: minutas permanecem texto e estado interno, produção oficial é consultada separadamente e eventos são lidos por monitor, sem transporte externo. A interface não deve representar essas capacidades como disponíveis até haver contrato e backend correspondentes.

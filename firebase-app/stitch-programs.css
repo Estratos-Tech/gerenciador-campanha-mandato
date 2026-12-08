@@ -1,0 +1,7 @@
+.stitch-programs { width:100%; }
+.stitch-programs > * { min-width:0; }
+.stitch-programs article, .stitch-program-dialog { overflow-wrap:anywhere; }
+.stitch-program-dialog { padding:0; width:min(680px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; }
+.stitch-program-dialog::backdrop { background:rgb(7 11 22 / .8); backdrop-filter:blur(6px); }
+.stitch-programs a:focus-visible, .stitch-programs button:focus-visible { outline:2px solid var(--sc-light-primary); outline-offset:3px; }
+.dark .stitch-programs a:focus-visible,.dark .stitch-programs button:focus-visible { outline-color:var(--sc-dark-primary); }

@@ -1,5 +1,9 @@
 # Arquitetura
 
+O chat factual C11 usa Gemini Interactions API e credenciais protegidas, conforme o [ADR 036](adr/ADR-036-gemini-chat-factual.md). O [ADR 037](adr/ADR-037-leituras-multiplas-chat-factual.md) limita e autoriza as leituras múltiplas por pergunta.
+
+A reconciliação administrativa C02 v1 do gabinete HML com administrador único segue o [ADR 035](adr/ADR-035-reconciliacao-admin-unico-hml.md); não constitui ativação da migração v2.
+
 ## Visão geral
 
 O sistema é uma aplicação web React/TypeScript multi-tenant, com frontend compilado pelo Vite e publicado no Firebase Hosting. Firebase Authentication identifica o usuário. O Firestore armazena dados operacionais e o Cloud Functions concentra operações privilegiadas, integrações externas e tarefas agendadas.
@@ -165,3 +169,9 @@ O [ADR 030](adr/ADR-030-ativacao-automatica-apos-aceite.md) ativa automaticament
 O [ADR 031](adr/ADR-031-reutilizacao-conta-gabinete-cancelado.md) permite reutilizar a conta Auth do administrador de gabinete C10 cancelado somente pelo novo aceite verificado. Perfil/binding são substituídos atomicamente, sem herdar permissões antigas; o vínculo anterior é arquivado em `mandatoBillingAgreements/{oldTenant}/formerAdministrators/{actorHash}`. Contador de gestores antigo é ajustado e histórico financeiro permanece preservado. Não reassociar conta de gabinete ativo, onboarding ou pausado, plataforma, legado, perfil desativado ou vínculo inconsistente.
 
 A fronteira de App Check de `mandatoTeam` no runtime local segue o [ADR 033](adr/ADR-033-app-check-governanca-emulador.md): somente o emulador HML explícito dispensa atestação, preservando Firebase Auth e autorização C02.
+
+A prévia Stitch TEST contém as rotas de Consulta e Alertas de Programas (`/budget/programas`, `/budget/alertas-programas`), com fonte sintética isolada por sessão. O [C04-P1](specs/mandato-prime-programs-contract.md) descreve a correspondência com as operações existentes do módulo Emendas e os limites da apresentação; essa prévia não adiciona endpoints nem modifica os monitores de produção.
+
+## Adoção política no Stitch TEST
+
+O shell React/Vite TEST compõe diretório e suíte C07–C09 com componentes Stitch, paleta central e estado sintético por sessão/tenant. A seleção da fonte mantém a prévia separada das Callables reais e revalida permissões nas operações simuladas. `feedback` mapeia a Callable existente `mandatoFeedback`; não introduz novo endpoint ou arquitetura. [Etapas, rotas, validação e limites](specs/mandato-prime-political-stitch-progress.md). Os gates e a infraestrutura remota permanecem inalterados por essa adoção.

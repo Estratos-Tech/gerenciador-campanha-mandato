@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, Icon } from '../components/stitch/components';
+import { Button, Card, Icon, StitchPageLoading } from '../components/stitch/components';
 import { createStitchTestBudgetSource } from '../app/stitch-test/budget-source';
 import { createStitchBudgetSource } from '../lib/stitch-budget-source';
 import { budgetFailure, budgetLabels, coverageLabels, money, validBudgetResponse, type BudgetMetric, type BudgetResponse, type BudgetScope } from '../lib/mandato-budget-design';
@@ -103,8 +103,8 @@ export function StitchBudgetDashboard({ uid, tenantId, permissions, year, onDeni
     } finally { setPdfDownloading(false); }
   }
 
+  if (loading) return <StitchPageLoading label="Consultando resumo C05…"/>;
   return <div className="flex flex-col gap-gutter-lg min-w-0">
-    {loading && <p role="status">Consultando resumo C05…</p>}
     {error && <Card hideTitle title="Resumo indisponível"><p role="alert">{error}</p><Button className="mt-4" onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></Card>}
     {!canRead && <Card hideTitle title="Acesso ao resumo"><p>Seu perfil não tem permissão para consultar emendas.</p></Card>}
     {summary && extensions && <>

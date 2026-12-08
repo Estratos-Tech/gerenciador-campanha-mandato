@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, Icon } from '../components/stitch/components';
+import { Button, Card, Icon, StitchPageLoading } from '../components/stitch/components';
 import { createStitchTestBudgetSource } from '../app/stitch-test/budget-source';
 import { money } from '../lib/mandato-budget-design';
 import { houseFailure, officialHouseLink, validHousePosition, type HousePosition } from '../lib/mandato-house-design';
@@ -31,9 +31,9 @@ export function StitchHousePosition({ onDenied }: { onDenied: () => void }) {
   }, [year, retry, onDenied]);
   const available = data?.status === 'available';
   const archiveUrl = data?.provenance && officialHouseLink(data.provenance.archive.url, 'archive');
+  if (loading) return <StitchPageLoading label="Consultando comparação da Câmara…"/>;
   return <div className="grid gap-5">
     <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-label-sm uppercase text-light-outline dark:text-dark-outline">Orçamento · Execução RP6</p><h1 className="font-headline text-display-lg mt-2">Sua posição na Câmara</h1><p className="text-body-md mt-2 text-light-on-surface-variant dark:text-dark-on-surface-variant">Comparação da execução publicada da sua cota com a composição atual da Câmara.</p></div><label className="text-label-lg">Exercício<select className="stitch-input mt-1" value={year} onChange={event => setYear(Number(event.target.value))}><option value={2026}>2026</option><option value={2025}>2025</option></select></label></header>
-    {loading && <p role="status">Consultando comparação da Câmara…</p>}
     {error && <Card title="Comparação indisponível"><p role="alert">{error}</p><Button className="mt-4" onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></Card>}
     {data?.status === 'unavailable' && <Card title="Comparação indisponível"><p>{data.currentExecution ? 'A cota, a posição temporal ou o universo comparável não estão confirmados. Não é possível atribuir posição ou média com segurança.' : `O exercício ${data.year} não é a execução vigente (${data.executionYear}). A composição atual não representa uma Câmara histórica.`}</p><p className="text-body-sm mt-3">Consulta em {date(data.checkedAt)}. Ausência de comparação não indica execução zero.</p><Button className="mt-4" variant="secondary" onClick={() => setRetry(value => value + 1)}>Consultar comparação novamente</Button></Card>}
     {available && data && <>

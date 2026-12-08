@@ -51,6 +51,7 @@
 - [Mandato Prime — diretório e recepção C07](specs/mandato-prime-political-contract.md)
 - [Mandato Prime — eventos e acervo C08](specs/mandato-prime-events-contract.md)
 - [Mandato Prime — resumos e relatórios C09](specs/mandato-prime-briefs-contract.md)
+- [Chat factual do gabinete — C11 v1](specs/mandato-ai-chat-contract.md)
 
 - [Plataforma e gestão de tenants](specs/plataforma-e-tenants.md)
 - [Campanha, rede e mobilização](specs/campanha-rede-e-mobilizacao.md)
@@ -129,3 +130,15 @@
 - [ADR 032 — CPF do parlamentar na implantação](adr/ADR-032-cpf-parlamentar-implantacao.md)
 
 - [ADR 033 — App Check da governança no emulador](adr/ADR-033-app-check-governanca-emulador.md)
+  - [ADR 034 — App Check no chat com IA](adr/ADR-034-app-check-chat-ia.md)
+  - [ADR 035 — Reconciliação do administrador único em HML](adr/ADR-035-reconciliacao-admin-unico-hml.md)
+  - [ADR 036 — Gemini no chat factual](adr/ADR-036-gemini-chat-factual.md)
+  - [ADR 037 — Leituras múltiplas no chat factual](adr/ADR-037-leituras-multiplas-chat-factual.md)
+
+- [Beneficiários C04-B1 v1](specs/mandato-prime-beneficiaries-contract.md)
+- [Alertas de execução — contrato C04-A1 v1](specs/mandato-prime-execution-alerts-contract.md)
+- [Alertas de execução — prévia Stitch](specs/mandato-prime-execution-alerts-design.md)
+
+- [Consulta e alertas de programas — C04-P1 v1](specs/mandato-prime-programs-contract.md)
+
+- [Atuação Política — passagem do Stitch TEST](specs/mandato-prime-political-stitch-progress.md)

@@ -1,7 +1,7 @@
 # Spec: Estratégia, IA e Analytics do Instagram
 
 **Status:** Aceita
-**Versão:** 1.0
+**Versão:** 1.2
 **Relacionado a:** ADR 005 — Monólito modular e API Callable; ADR 006
 
 ## 1. Contexto
@@ -55,17 +55,24 @@ Cenário: Limpeza da conversa de uma estratégia
 
 ## 6. Contrato de API
 
-```yaml
-callable reviewFinanceDuplicate
-  body: { namespace: instagram|strategy, action, tenantId?, strategyId?, ...actionData }
-  response: { connection?, metrics?, strategies?, messages?, analysis? }
-  errors: [unauthenticated, permission-denied, invalid-argument, failed-precondition, unavailable]
+O consumidor operacional usa a Callable `bootstrapAdmin` com `{namespace:'strategy'|'instagram',action,...}`. `reviewFinanceDuplicate` ainda roteia os mesmos namespaces por compatibilidade; seu nome não define a finalidade da operação. O backend deriva o tenant do perfil autenticado; para política legada exige administrador ativo e para C02 v2 revalida os grants explícitos e o tenant em cada operação. `tenantId` enviado pelo navegador não concede acesso. As respostas abaixo são o objeto `data` retornado pela Callable.
 
-scheduled snapshotInstagramAnalytics
-  body: evento agendado
-  response: snapshots por conexão elegível
-  errors: falhas registradas por tenant/conexão sem expor tokens
-```
+| Namespace | Ação | Entrada específica | Saída principal |
+| --- | --- | --- | --- |
+| `strategy` | `bootstrap` | nenhuma | `{profile,strategies,overviewMessages,intelligence}`; cada fonte da inteligência pode estar indisponível separadamente |
+| `strategy` | `saveCandidateContext` | `candidateContext` | `{saved,candidateContext}` |
+| `strategy` | `saveStrategy` | `strategyId?`, `title`, `objective`, `context`, `scripts`, `selectedPosts` (até 100) | `{strategy}`; ID existente precisa pertencer ao tenant |
+| `strategy` | `strategyMessages` | `strategyId` | `{messages,posts,postsAvailable}`; falha dos posts não apaga o histórico |
+| `strategy` | `strategyPosts` | nenhuma | `{posts}` ou erro para nova tentativa |
+| `strategy` | `strategyOverviewChat`, `strategyChat`, `researchStrategyContent` | `message` ou `strategyId` conforme a ação | `{answer,...}`; a interface só acrescenta o turno após sucesso |
+| `strategy` | `clearStrategyOverviewMessages`, `clearStrategyMessages` | `strategyId` na conversa individual | `{cleared,removed}`; preserva estratégia e roteiros |
+| `instagram` | `status`, `beginOauth`, `completeOauth`, `disconnect`, `metrics`, `analyze` | `code/state` para callback; `start/end` para métricas e análise | status sem token, URL de autorização, confirmação, métricas com `period`, ou `{analysis,metrics}` conforme a ação |
+
+Erros possíveis incluem `unauthenticated`, `permission-denied`, `invalid-argument`, `not-found`, `failed-precondition` e `unavailable`. `snapshotInstagramAnalytics` continua agendada; falhas são tratadas por conexão sem expor tokens.
+
+Em C02 v2, `political.strategies` abre `/estrategias` somente com `politica.estrategias.read`, destino publicado e política pronta. `bootstrap`, leituras de mensagens e posts, e `instagram.status/metrics` exigem leitura. Salvar perfil/estratégia e limpar conversas exigem leitura e `politica.estrategias.write`. Conversas e pesquisa por IA exigem também `politica.estrategias.analyze`; `instagram.analyze` exige leitura e análise. Essas três ações não entram automaticamente nos seis perfis de sistema: plano, delegabilidade e perfil personalizado precisam concedê-las explicitamente. A tela oculta as ações sem grant, e o backend revalida no uso e após revogação.
+
+O OAuth (`beginOauth`, `completeOauth`, `disconnect`) permanece restrito ao fluxo legado. Para política v2, mesmo os grants de integrações não liberam essas ações: retornam `failed-precondition` antes de criar estado ou alterar conexão. O callback e os snapshots agendados ainda dependem do gate legado; o agendamento ignora conexões de gabinetes migrados. A migração dessa parte exige contrato e implantação próprios. A prévia Stitch TEST usa fixture local, sem Firebase ou Meta.
 
 ## 7. Regras de Negócio / Guardrails
 
@@ -77,6 +84,6 @@ scheduled snapshotInstagramAnalytics
 
 ## 8. Fora de alçance / Riscos conhecidos
 
-- O nome público da callable (`reviewFinanceDuplicate`) não representa os namespaces estratégia e Instagram.
+- Os nomes públicos das Callables multiplexadas (`bootstrapAdmin` e `reviewFinanceDuplicate`) não representam os namespaces estratégia e Instagram.
 - Falta contrato tipado compartilhado entre tela e backend.
 - Dependência da retenção e permissões da API Meta pode criar lacunas históricas.

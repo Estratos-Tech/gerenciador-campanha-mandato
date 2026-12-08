@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card } from '../components/stitch/components';
+import { Button, Card, StitchPageLoading } from '../components/stitch/components';
 import { createStitchOnboardingSource } from '../lib/stitch-onboarding-source';
 import type { OnboardingRequest } from '../app/stitch-test/onboarding-source';
 
@@ -40,7 +40,7 @@ export function StitchTestOnboarding() {
     } catch { setMessage('Não foi possível confirmar a operação. Confira os requisitos e tente novamente.'); }
     finally { setBusy(false); }
   }
-  if (!view) return <p role="status">{message || 'Carregando configuração…'}</p>;
+  if (!view) return <StitchPageLoading label={message || 'Carregando configuração…'}/>;
   return <Card title="Configuração inicial do gabinete">
     <p className="text-body-sm mb-4">Onboarding legado em TEST. Nenhum dado é enviado ao backend.</p>
     <ol className="grid sm:grid-cols-2 gap-2 mb-6">{view.requirements.map(item => <li key={item.code}>{labels[item.code]}: <strong>{item.status === 'ready' ? 'Pronto' : 'Pendente'}</strong></li>)}</ol>

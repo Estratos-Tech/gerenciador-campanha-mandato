@@ -1,6 +1,6 @@
 # Shell e perfis personalizados — prévia C02 v2
 
-A estrutura segue o [plano Stitch](mandato-prime-stitch-migration.md), mantendo os tokens, vidro, contraste, tipografia e movimento do [design Maré](../../DESIGN.md). O [contrato C02 v2](mandato-prime-governance-contract.md#c02-v2--perfis-personalizados-e-navegação) é a fonte dos envelopes e capacidades. Este documento descreve somente adoção frontend com fixtures; não implementa nem registra uma Callable v2.
+A estrutura segue o [plano Stitch](mandato-prime-stitch-migration.md), com a prévia anterior baseada no design Maré, hoje legado; novas alterações visuais seguem o [Stitch](../../DESIGN.md). O [contrato C02 v2](mandato-prime-governance-contract.md#c02-v2--perfis-personalizados-e-navegação) é a fonte dos envelopes e capacidades. Este documento descreve somente adoção frontend com fixtures; não implementa nem registra uma Callable v2.
 
 ## Shell de gabinete
 

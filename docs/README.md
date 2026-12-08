@@ -44,6 +44,9 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Estratégias, Instagram e IA | [Módulo Estratégia e Analytics](modules/strategy.md) |
 | Clientes, usuários e administração global | [Módulo Plataforma](modules/platform.md) |
 | Evolução Mandato Prime e contratos por domínio | [Matriz de requisitos e dependências](specs/mandato-prime-requirements-matrix.md) |
+| Consulta e alertas de programas | [Contrato C04-P1 v1](specs/mandato-prime-programs-contract.md) |
+| Alertas de execução e prazos RF-14 | [Contrato C04-A1 v1](specs/mandato-prime-execution-alerts-contract.md) |
+| Atuação Política no Stitch TEST, etapas e limites | [Passagem C07–C09](specs/mandato-prime-political-stitch-progress.md) |
 | Referências visuais originais do Stitch | [Pacote extraído, telas e catálogos](references/stitch/README.md) |
 | Permissões de perfis, módulos e Atuação Política | [Matriz enxuta de permissões](specs/mandato-prime-permission-matrix.md) |
 | Planos, implantação e faturamento Mandato | [Contrato C10 v1.9](specs/mandato-prime-platform-billing-contract.md) |
@@ -52,6 +55,7 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Regras para mudanças humanas e por IA | [Constituição e guardrails](constitution.md) |
 | Lacunas, inconsistências e prioridades | [Plano de ação da auditoria](plano-de-acao.md) |
 | Preparação local para homologação Mandato Prime | [Dossiê do backend](specs/mandato-prime-backend-readiness.md) |
+| Chat factual do gabinete | [Contrato C11 v1](specs/mandato-ai-chat-contract.md) |
 | Evidências históricas de validação | [Registro de validações](validation-log.md) |
 
 ## Artefatos que também são canônicos

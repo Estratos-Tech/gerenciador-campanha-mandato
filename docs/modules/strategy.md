@@ -47,6 +47,7 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 ## Implementação e testes
 
 - Interface: `app/strategy-view.tsx`, `app/instagram-analytics-settings.tsx`.
+- A tela `/estrategias` e seus detalhes usam controles e superfícies Stitch em `components/stitch/strategy.css`, com cores semânticas em `components/stitch/tokens.css`. A navegação entre lista, criação e detalhe usa React Router, inclusive links diretos e histórico do navegador. O destino C02 v2 e as ações de leitura, escrita e análise estão descritos no [contrato da estratégia](../specs/estrategia-e-instagram.md#6-contrato-de-api); o fluxo legado continua administrativo. A conexão OAuth do Instagram permanece em Configurações para a política legada, e suas métricas em Meu Resultado seguem seu fluxo atual.
 - Backend: `functions/src/instagram-analytics.ts` e roteamento administrativo em `functions/src/index.ts`.
 - Agendamento: `snapshotInstagramAnalytics`.
 

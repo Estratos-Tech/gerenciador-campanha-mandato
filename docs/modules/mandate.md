@@ -27,7 +27,7 @@ O resumo identifica também o exercício quando a consulta cobre um único ano. 
 
 Em Atividade legislativa e Propostas, controles nativos legados usam as classes `mandate-control` e `mandate-action`. Elas seguem cores, foco e estados dos componentes compartilhados sem alterar a semântica de seleção nem as consultas. Avisos de fonte usam o mesmo tom de alerta nos dois temas.
 
-Território e Agenda usam essas classes nos filtros e seletores, além de `mandate-surface` nos cards. A seleção de território, cargo, fonte e data continua expressa por `aria-pressed`; avisos de fontes públicas não são convertidos em estados vazios.
+Agenda ainda usa essas classes nos filtros e seletores, além de `mandate-surface` nos cards. Em `/mapa-territorial`, a apresentação usa controles e tokens Stitch em [mandate-territory.tsx](../../app/mandate-territory.tsx) e [mandate-territory.css](../../app/mandate-territory.css), preservando mapa, recortes, representantes e consultas públicas. A seleção de território e cargo continua expressa por `aria-pressed`; avisos de fontes públicas não são convertidos em estados vazios. A projeção C02 v2 abre o Mapa no [shell Stitch operacional](../../components/stitch/territory-operational-shell.tsx) somente com o grant `politica.territorio.read` e o destino `political.territory`, conforme o [contrato C02](../specs/mandato-prime-governance-contract.md#projeção-do-painel-superior). Nesse fluxo autenticado, a consulta de eleitos atuais usa a Callable `mandatePublicData`; o histórico TSE e as malhas IBGE mantêm suas fontes e estados de falha. Os gates e a ativação da política permanecem independentes. O mesmo componente aparece em `/political/mapa` no [shell Stitch TEST](../specs/mandato-prime-political-stitch-progress.md#mapa-territorial-no-stitch-test--8-de-dezembro-de-2026), com representantes atuais demonstrativos identificados como simulação; `/political/territorio` continua sendo o Resumo factual C09.
 
 Na Agenda, o calendário mantém sete colunas em telas estreitas, nomeia cada dia por extenso para leitores de tela e distingue singular e plural nas contagens. A nova consulta pública limpa o escopo anterior antes de carregar; falha de fonte não conserva um escopo de resposta antiga.
 
@@ -40,8 +40,8 @@ Notícias na web e Alertas de Comunicação usam as mesmas superfícies e açõe
 Na central de Alertas, a origem selecionada acompanha o parâmetro `origem` da URL para permitir atualização e navegação pelo histórico do navegador. Trocar de origem remove o parâmetro `alerta`, que identifica um item específico da origem anterior.
 O cabeçalho da origem ativa repete sua contagem de não lidos quando ela foi carregada; contagem indisponível não é apresentada como zero.
 
-Em `/meu-resultado`, o conteúdo personalizado do Mandato usa o Console nos temas claro e escuro. O cabeçalho e os painéis apresentam vínculo, turno, votos, custos, distribuição territorial e link oficial do TSE com os dados existentes. A consulta geral e o modo Campanha continuam usando suas superfícies anteriores.
-O painel de desempenho do Instagram usa a mesma superfície do Console nessa rota. A conversa de IA sobre o candidato e os estados de erro ou período anterior das métricas seguem as regras do [Módulo Estratégia e Analytics](strategy.md).
+Em `/meu-resultado`, o conteúdo personalizado do Mandato usa os tokens e superfícies Stitch nos temas claro e escuro. O cabeçalho e os painéis apresentam vínculo, turno, votos, custos, distribuição territorial e link oficial do TSE com os dados existentes. A consulta geral e o modo Campanha continuam usando suas superfícies anteriores. A rota permanece no fluxo de autorização legado; sua posição e seus grants no C02 ainda dependem de definição, conforme o [plano de migração](../specs/mandato-prime-stitch-migration.md#sequência-de-execução).
+O painel de desempenho do Instagram usa a mesma superfície Stitch nessa rota. A conversa de IA sobre o candidato e os estados de erro ou período anterior das métricas seguem as regras do [Módulo Estratégia e Analytics](strategy.md).
 
 Em Configurações, os cartões de acesso e segurança, o painel bancário e o assistente de WhatsApp usam as superfícies do Mandato. Seletores e caixas nativos adotam foco e cores dos controles compartilhados; os fluxos de credenciais e permissões seguem os módulos [Financeiro](finance.md) e [Comunicação](communications.md).
 
@@ -82,6 +82,10 @@ Na edição de Estratégias, painéis, cartões de posts e estados vazios seguem
 ### Resultado e território
 
 Históricos eleitorais usam snapshots públicos do TSE por ano e território. Eles representam resultado eleitoral, não ocupação efetiva do cargo em qualquer data. Suplências, cassações, substituições e eleições suplementares podem não estar cobertas.
+
+Na rota legada `/resultados-2026`, a apresentação Stitch reutiliza `ElectionResultsView` com `/meu-resultado`: seleção de cargo, UF, município, turno, partido e candidato conserva o adaptador TSE e o detalhe territorial. A distribuição por RA usa o cruzamento materializado de locais de votação; para outros estados, falhas de consultas municipais são indicadas como cobertura parcial, sem converter municípios indisponíveis em zero. A posição dessa rota no catálogo C02 v2 permanece dependente da decisão de destino e autorização registrada no [plano de migração](../specs/mandato-prime-stitch-migration.md#refatoração-do-painel-legado-para-o-console).
+
+O shell Stitch TEST oferece `/political/eleicoes` como prévia sintética do mesmo componente, com marcador explícito de simulação e fonte TSE substituída apenas no grafo de prévia. Essa rota não altera a autorização operacional de `/resultados-2026` nem cria destino C02. O exemplo abre no DF e oferece o botão de votos por RA; o diálogo usa somente regiões e totais sintéticos, sem consultar o arquivo oficial.
 
 ### Agenda
 

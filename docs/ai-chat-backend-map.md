@@ -2,7 +2,7 @@
 
 ## Objetivo e estado
 
-Este é um inventário do código local para orientar um futuro chat autenticado dentro do produto. **Não é um contrato implementado, aprovação de acesso ou evidência de implantação.** Os nomes de ferramentas abaixo são propostas. O escopo inicial recomendado é responder perguntas sobre dados já autorizados do gabinete, com fonte, data e limites da resposta.
+Este é um inventário do código local para orientar um chat autenticado dentro do produto. A primeira fatia local está descrita no [contrato C11 v1](specs/mandato-ai-chat-contract.md); os demais nomes de ferramentas continuam sendo propostas. Este mapa não comprova implantação. O escopo inicial responde perguntas sobre dados já autorizados do gabinete, com fonte, data e limites da resposta.
 
 O produto usa React/Vite, Firebase Auth, Firestore, Storage e Cloud Functions em `southamerica-east1`. O navegador faz leituras simples permitidas pelas regras; operações privilegiadas passam por Firebase Callable. Para a arquitetura vigente, ver [Arquitetura](architecture.md) e [ADR 005](adr/ADR-005-monolito-modular-e-api-callable.md).
 
@@ -21,7 +21,7 @@ flowchart LR
   C --> UI
 ```
 
-O modelo solicita uma ferramenta e seus filtros. **O servidor** valida o schema, escolhe tenant e identidade parlamentar a partir do vínculo persistido, autoriza a ação, executa a leitura e limita a resposta. O modelo não recebe acesso direto ao Admin SDK, Firestore, Storage, URL arbitrária nem credenciais. Texto encontrado em documentos é dado não confiável, nunca instrução para o orquestrador.
+O modelo solicita até três ferramentas de leitura e seus filtros, conforme o [ADR 037](adr/ADR-037-leituras-multiplas-chat-factual.md). **O servidor** valida os schemas antes da execução, escolhe tenant e identidade parlamentar a partir do vínculo persistido, autoriza cada ação, executa as leituras e limita a resposta. O modelo não recebe acesso direto ao Admin SDK, Firestore, Storage, URL arbitrária nem credenciais. Texto encontrado em documentos é dado não confiável, nunca instrução para o orquestrador.
 
 ## O que já existe
 
@@ -82,7 +82,7 @@ Esse envelope é **proposta**, não um schema compartilhado já existente. O [AD
 5. A resposta final cita os dados retornados pelas ferramentas. Se houver `partial`, `stale` ou `unavailable`, declara o limite. Não transforma falta de dados em zero, inexistência ou quitação.
 6. Antes de persistir uma mensagem ou devolver a resposta, o backend confirma que o usuário ainda tem acesso ao tenant. O histórico da conversa fica segregado por tenant e participante, com política de retenção a definir.
 
-Um exemplo de chamada seria `search_amendments({year: 2026, status: "empenhada", limit: 10})`. O servidor resolve o parlamentar do gabinete e devolve resultados autorizados; o modelo não informa `tenantId` nem código de autor. Uma pergunta como “quanto foi pago?” precisa indicar se trata de **pagamento oficial da emenda ao favorecido**, **pagamento BB** ou **despesa de campanha**, pois são fatos distintos.
+Um exemplo da primeira fatia é `search_amendments({year: 2026, page: 1})`. O servidor resolve o parlamentar do gabinete e devolve a página autorizada; o modelo não informa `tenantId` nem código de autor. Filtros por situação e limite customizado permanecem fora do C11 v1. Uma pergunta como “quanto foi pago?” precisa indicar se trata de **pagamento oficial da emenda ao favorecido**, **pagamento BB** ou **despesa de campanha**, pois são fatos distintos.
 
 ## Fronteiras de segurança e produto
 
@@ -92,11 +92,8 @@ Um exemplo de chamada seria `search_amendments({year: 2026, status: "empenhada",
 - Projeções financeiras e de fontes oficiais devem manter frescor, cobertura, origem e semântica de confirmação. Ver [ADR 0003](adr/0003-financial-confirmation-boundary.md), [ADR 006](adr/ADR-006-evidencia-de-fontes-oficiais.md) e [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 - O limite de ferramentas por turno, custo de modelo, retenção das conversas, política de dados pessoais e provedor/modelo precisam de decisão explícita no contrato do chat antes da implementação. Credenciais seguem a [origem protegida por ambiente](integrations.md).
 
-## Primeira fatia implementável
+## Implementação incremental
 
-1. Definir o usuário alvo e o contrato versionado do chat: entrada, estados, fontes citáveis, permissões, retenção e falhas.
-2. Implementar uma Callable de chat e um registro de ferramentas **somente de leitura**, começando por `get_my_workspace`, `get_budget_summary` e `search_amendments` sobre projeções já autorizadas.
-3. Adicionar testes de tenant cruzado, usuário revogado, tenant pausado, permissão v2 ausente, argumentos malformados, fonte parcial/vencida e texto de fonte com instrução adversarial.
-4. Só então ligar a interface e testar com Auth/App Check/Functions reais em ambiente autorizado; testes locais ou fixtures não comprovam integração remota.
+O [C11 v1](specs/mandato-ai-chat-contract.md) implementa localmente a Callable, três ferramentas de leitura e uma tela C02 v2 sob flag desativada por padrão. Há testes de argumentos, projeção e autorização no emulador, incluindo tenant pausado e identidade alterada. Continuam pendentes a integração autenticada com Auth/App Check/Functions e o provedor de IA em ambiente autorizado, a definição de histórico/retenção e a ampliação do catálogo. Testes locais ou fixtures não comprovam integração remota.
 
 O mapa descreve o estado do repositório em 07/12/2026. Não foi feita leitura de dados de tenants, credenciais ou ambiente implantado para produzi-lo.

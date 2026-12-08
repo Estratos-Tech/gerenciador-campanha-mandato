@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Teste local · Chat do gabinete</title>
+    <style>
+      :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+      body { margin: 0; background: Canvas; color: CanvasText; }
+      main { width: min(760px, calc(100% - 32px)); margin: 40px auto; }
+      h1 { margin-bottom: 4px; }
+      p { color: color-mix(in srgb, CanvasText 70%, Canvas); }
+      section, article { border: 1px solid color-mix(in srgb, CanvasText 22%, Canvas); border-radius: 12px; padding: 18px; margin: 18px 0; }
+      label { display: block; font-weight: 600; margin: 12px 0 5px; }
+      input, textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #888; border-radius: 8px; background: Canvas; color: CanvasText; font: inherit; }
+      textarea { min-height: 100px; resize: vertical; }
+      button { margin-top: 12px; padding: 10px 16px; border: 0; border-radius: 8px; background: #244a9b; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+      button:disabled { opacity: .55; cursor: wait; }
+      #sign-out { background: transparent; color: CanvasText; border: 1px solid #888; margin-left: 8px; }
+      #status { min-height: 1.5em; }
+      #status[data-error="true"] { color: #b42318; }
+      .question { font-weight: 700; white-space: pre-wrap; }
+      .answer { white-space: pre-wrap; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; background: color-mix(in srgb, CanvasText 7%, Canvas); padding: 12px; border-radius: 8px; }
+      small { display: block; margin-top: 8px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Teste local do chat</h1>
+      <p>Consulta o gabinete vinculado ao login. Cada pergunta é independente e esta página não salva conversas.</p>
+      <section id="login-panel">
+        <form id="login-form">
+          <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required />
+          <label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required />
+          <button type="submit">Entrar</button>
+        </form>
+      </section>
+      <section id="chat-panel" hidden>
+        <div>Conectado como <strong id="account"></strong><button id="sign-out" type="button">Sair</button></div>
+        <form id="question-form">
+          <label for="question">Pergunta</label>
+          <textarea id="question" maxlength="2000" placeholder="Ex.: Qual é o resumo das emendas de 2026?" required></textarea>
+          <button id="send" type="submit">Perguntar</button>
+        </form>
+        <div id="conversation" aria-live="polite"></div>
+      </section>
+      <p id="status" role="status" aria-live="polite"></p>
+      <small>Destino das funções: <strong id="backend-target"></strong>. A função precisa estar habilitada e a conta deve ter permissão de leitura de Emendas.</small>
+      <small id="backend-note" role="status"></small>
+    </main>
+    <script type="module" src="/ai-chat-test.ts"></script>
+  </body>
+</html>

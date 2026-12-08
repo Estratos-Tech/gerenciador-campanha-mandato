@@ -90,7 +90,7 @@ A árvore `mandatoPolitical/{document=**}` é privada do backend. Regras legadas
 
 Falta de recurso no escopo retorna `not-found`, falta de grant retorna `permission-denied`, política indisponível retorna `failed-precondition`, entrada inválida retorna `invalid-argument`, disputa de revisão/recibo retorna `aborted`. Falha de dependência retorna `unavailable` e orienta conciliar o recibo.
 
-[mandato-political.integration.cjs](../../functions/test/mandato-political.integration.cjs) protege tenant, raiz, grants sem bypass de plataforma, recibos, revisão, notas, projeção mínima e paginação que atravessa janela vazia. C07 não cria exportação financeira ou identificação facial. Frontend, ativação/migração e homologação permanecem pendentes.
+[mandato-political.integration.cjs](../../functions/test/mandato-political.integration.cjs) protege tenant, raiz, grants sem bypass de plataforma, recibos, revisão, notas, projeção mínima e paginação que atravessa janela vazia. C07 não cria exportação financeira ou identificação facial. Integração real do frontend, ativação/migração e homologação permanecem pendentes.
 
 ## Captação por credencial do assessor RF-06
 
@@ -127,3 +127,14 @@ A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional 
 ## Cadastro de liderança independente de conta
 
 `createLeader` aceita `{version:1,action:'createLeader',fields,operationId}` e requer `politica.liderancas.write`. `fields` usa os mesmos campos declarados/validações de `saveLeader`, incluindo `name` e `active` obrigatórios. Não aceita ID, tenant, raiz, proprietário ou conta Auth. O servidor deriva ID estável de tenant/ator/UUID e raiz do contexto territorial; para ator sem raiz, a origem é sua própria raiz. Cria source e metadados C07 com revisão 1, recibo e auditoria na mesma transação. Não cria usuário ou vínculo Auth. Repetição exata concilia o resultado e revalida grant/raiz atuais; campos diferentes com o mesmo UUID conflitam. Inspeção usa `inspectOperation` existente. Diretório/projeções continuam removendo contatos; o cadastro é declaração do gabinete e não comprova mandato ou origem financeira.
+
+
+## Apresentação do diretório no Stitch TEST
+
+O [Carômetro Stitch](../../firebase-app/stitch-political-directory.tsx) substitui a lista simples da prévia em `/political/carometro`, sob `political.leaders` e o grant de leitura. Usa a [referência original](../references/stitch/stitch_design_system_component_library/diret_rio_car_metro_de_lideran_as_mandato_prime/code.html) com cards/lista, avatar de iniciais quando não há foto autorizada e perfil declarado aberto por `getLeader`. A fonte [TEST](../../app/stitch-test/contract-source.ts) acrescenta essa leitura fiel à projeção, com grant e tenant/raiz conferidos; nenhum contato privado é retornado. Backend real continua sujeito ao gate C07 e não é chamado pela prévia.
+
+Os filtros remotos já contratados de cargo, partido, UF, código municipal e atividade são aplicados ao enviar o formulário e reiniciam a âncora. A busca textual é local à página e informa esse limite. `scanned` é quantidade de origens examinadas na janela, não total do diretório; página vazia com `nextAfterId` mantém continuação. Totais globais, fotos, filtro por vínculos e contagens de emendas/eventos/demandas não são inferidos do DTO. O Carômetro não depende de exercício e o seletor anual não aparece nessa rota.
+
+“Nova Liderança” abre a etapa de cadastro com revisão e campos declarados C07, incluindo contatos opcionais protegidos pela ação de escrita, usando `createLeader` existente. Não inclui descrição livre de “Outra atuação”, fotos ou campos fora do contrato. Tenant, árvore e ID são derivados pela fonte; confirmação exige recibo compatível. Resultado incerto conserva operação/payload e bloqueia nova escrita até conciliação. O estado é sintético e vive somente na sessão da prévia.
+
+O dossiê Stitch agora oferece perfil, consulta explícita de contatos, anotações, visitas, demandas, relações e históricos paginados. Recepção usa somente sua projeção mínima e registro de espera. A [passagem das etapas políticas](mandato-prime-political-stitch-progress.md) registra rotas, verificações e limites de cada etapa; valores direcionados, exportação do dossiê e ampliação da fila continuam fora desta adoção v1. Não houve ativação dos gates ou integração remota.

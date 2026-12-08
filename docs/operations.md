@@ -58,7 +58,21 @@ npm run smtp:provision:hml -- --rotate
 
 Antes de executar, autentique o Firebase CLI (`npm run firebase:login`) com uma identidade que possa ler o segredo `BB_BANK_CONFIG_KEY` e gravar documentos no Firestore do projeto `campanha-ulissis-lima-hml`. O script usa esse mesmo login para ambos os serviços; não exige Application Default Credentials. Ele fixa o destino HML, recusa emulador e variáveis de projeto divergentes, consulta a chave de proteção existente pelo Firebase CLI sem imprimi-la, solicita a senha da **caixa de e-mail** em um terminal interativo sem eco e grava somente um envelope cifrado em `integrationCredentials/MANDATE_ALERT_SMTP_PASSWORD`. Não passe senhas como argumentos, variáveis de ambiente ou arquivos. Uma gravação existente só pode ser substituída com `--rotate`, sob pré-condição de revisão; o comando mostra apenas caminho e UUID da nova revisão. O provisionamento não publica Functions; a versão implantada precisa vincular `BB_BANK_CONFIG_KEY` às Functions consumidoras. Após publicação, confirme o estado no painel de saúde e faça um teste de entrega.
 
+Para cadastrar ou girar a chave OpenAI consumida pelo chat factual em HML:
+
+```bash
+npm run openai-key:provision:hml
+# Para substituir a chave existente:
+npm run openai-key:provision:hml -- --rotate
+```
+
+Autentique antes com `npm run firebase:login`. O comando solicita a chave sem eco, lê `BB_BANK_CONFIG_KEY` pelo Firebase CLI e grava o envelope cifrado em `integrationCredentials/OPENAI_API_KEY`, com proteção contra sobrescrita concorrente. Não passe a chave como argumento, variável de ambiente ou arquivo. O destino é fixo no projeto HML. A Function lê a credencial a cada chamada, portanto a gravação não requer novo deploy; mantenha `MANDATO_AI_CHAT_ENABLED=true` e a função publicada.
+
 ### Bootstrap do primeiro superadmin
+
+Para o chat C11 com Gemini, execute `npm run gemini-key:provision:hml` em terminal interativo após `npm run firebase:login`. Digite a chave somente no prompt oculto. Para substituição, use `npm run gemini-key:provision:hml -- --rotate`. O script cifra e grava `integrationCredentials/GEMINI_API_KEY` em HML usando `BB_BANK_CONFIG_KEY`, com as mesmas pré-condições de revisão do provisionador OpenAI. A troca de provedor exige publicação de `mandatoAiChat`; a rotação posterior da credencial não exige novo deploy. Modelo padrão: `gemini-4-hydrogen`; HML pode configurar `MANDATO_AI_CHAT_MODEL` no ambiente privado da Function. Em 2026-12-08, o modelo HML foi configurado como `gemini-3.5-flash-lite` após respostas 503 por excesso de demanda nos modelos Hydrogen e 3.8 Flash.
+
+A reconciliação restrita do administrador único do gabinete HML Fernando Máximo usa `node scripts/reconcile-single-admin-hml.mjs` para prévia sem gravação e `--apply` para a transação autorizada. Destino e conta são fixos no script; origem divergente ou governança existente são recusadas. Não reutilizar como migrador geral. Limites e recuperação no [ADR 035](adr/ADR-035-reconciliacao-admin-unico-hml.md).
 
 Os comandos abaixo criam uma conta inicial no Firebase Auth e seu perfil global `platform_admin` no Firestore, com destino fixo por ambiente:
 
@@ -146,7 +160,7 @@ npm run functions:deploy:hml
 npm run functions:deploy:prod
 ```
 
-`functions:deploy:hml` e `functions:deploy:prod` recompilam o backend e publicam somente Functions. Ambos são interativos para que políticas de retry e funções remotas ausentes no código sejam decididas durante a execução. Não aceite exclusões sem revisar a Function remota. Esses comandos não alteram `invoker-iam-disabled` nem políticas da organização. A organização HML bloqueia bindings `allUsers`; se o Firebase CLI falhar ao configurar invocação, registre o erro e trate a configuração do serviço separadamente conforme autorização específica — uma saída não zero pode ocorrer mesmo após algumas Functions terem sido criadas ou atualizadas.
+`functions:deploy:hml` e `functions:deploy:prod` recompilam o backend e publicam somente Functions. Ambos são interativos para que políticas de retry e funções remotas ausentes no código sejam decididas durante a execução. Não aceite exclusões sem revisar a Function remota. Em HML, `mandatoAiChat` e `mandatoFeedback` usam `invoker: 'private'` para desativar o IAM invoker do Cloud Run, conforme revisão específica; Firebase Auth e App Check continuam exigidos pelos handlers/Callable. Isso não altera políticas da organização. A organização HML bloqueia bindings `allUsers`; as demais exceções de invocação exigem revisão específica e estão registradas abaixo.
 
 Para publicação completa manual, os scripts `deploy:hml` e `deploy:prod` compilam frontend e Functions e publicam Hosting, Functions, regras e índices. Eles carregam `.env.homologacao` e `.env.producao`, respectivamente, e exigem configuração pública Firebase, chave pública App Check e `FIREBASE_HOSTING_SITES` explícitos. Use `.env.homologacao.example` ou `.env.producao.example` como referência; não versione os arquivos locais. Os sites permitidos são limitados aos IDs documentados no exemplo. A configuração temporária de Firebase é removida após o deploy. O escopo não inclui Storage, IAM de invocação ou políticas organizacionais. `deploy:prod` é um comando manual de produção: só o execute com autorização e revisão próprias.
 
@@ -161,6 +175,10 @@ O deploy publica Hosting, Functions, regras e índices depois das compilações.
 Não execute deploy sem autorização do responsável pelo ambiente. Não altere políticas da organização, configuração pública de invocação ou chaves de criptografia como tentativa de corrigir um deploy.
 
 Na HML, `manageAmendments` é uma Callable usada pelo navegador. O handler exige Firebase Auth, administrador ativo e tenant autorizado. O projeto restringe bindings IAM para `allUsers`; o serviço Cloud Run precisa de revisão específica para usar `invokerIamDisabled=true`, como já ocorre em `mandatepublicdata`. O Firebase CLI pode criar a Function e falhar ao atribuir o invocador na primeira publicação. Após uma configuração autorizada no serviço, repita o deploy direcionado e confirme que uma chamada sem login chega ao handler e retorna `UNAUTHENTICATED`, sem expor dados. Não altere a política da organização nem aplique a mesma abertura a outras Functions por analogia.
+
+Em 2026-12-08, a checagem IAM de invocação foi desativada especificamente no serviço Cloud Run `bootstrapadmin` de HML, após autorização do responsável, para permitir que o navegador alcance a Callable `bootstrapAdmin`. O controle de Firebase Auth e as permissões por ação continuam no handler. Após uma publicação da Function, confira se a configuração do serviço foi preservada. Uma requisição sem login para o namespace `strategy` deve retornar `UNAUTHENTICATED` em JSON; o bootstrap inicial sem identidade autorizada retorna `PERMISSION_DENIED` em JSON.
+
+Na mesma data, após autorização específica, a checagem IAM de invocação também foi desativada no serviço Cloud Run `createperson` de HML. A Callable `createPerson` exige Firebase Auth e perfil ativo no handler. Após uma publicação dessa Function, confira se `run.googleapis.com/invoker-iam-disabled` permanece `true` e se um POST sem login retorna `UNAUTHENTICATED` em JSON.
 
 ## Publicação da documentação no GitBook
 

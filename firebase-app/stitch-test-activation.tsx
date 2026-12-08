@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Card, Icon } from '../components/stitch/components';
+import { Button, Card, Icon, StitchPageLoading } from '../components/stitch/components';
 import type { DeploymentScenario } from '../app/stitch-test/deployment-source';
 import { createStitchDeploymentSource } from '../lib/stitch-deployment-source';
 import { resolveInvitationFunction } from '../lib/mandato-invitation-flow.mjs';
@@ -95,7 +95,7 @@ export function StitchTestActivation({ theme, setTheme }: { theme: string; setTh
     <div className="lg:col-span-7"><Card title="Ativação do mandato">
       <p className="text-body-sm mb-4">Simulação TEST de convite. Nenhuma conta será criada e nenhum e-mail será enviado.</p>{!platformIssued && <details className="mb-4"><summary className="cursor-pointer text-label-lg">Link de convite TEST</summary><label className="block text-label-lg mt-3">Copie para abrir esta simulação<input className="stitch-input" readOnly value={inviteLink} onFocus={event => event.currentTarget.select()}/></label><p className="text-body-sm mt-2">Somente para esta prévia. Ao abrir ou recarregar, o estado simulado é reiniciado.</p></details>}
       {!platformIssued && <label className="block text-label-lg mb-4">Cenário TEST<select className="stitch-input" value={scenario} onChange={e => setScenario(e.target.value as DeploymentScenario)}><option value="ready">Implantação pronta</option><option value="incomplete">Implantação incompleta</option><option value="legacy">Convite legado C02</option><option value="unavailable">Convite indisponível</option><option value="missing-recipient">Destinatário não recuperável</option><option value="service-error">Serviço indisponível</option></select></label>}
-      {inspection.state === 'loading' && <p role="status">Consultando convite…</p>}
+      {inspection.state === 'loading' && <StitchPageLoading size="compact" label="Consultando convite…"/>}
       {inspection.state === 'unavailable' && <p role="alert">Este convite não está disponível. Solicite um novo link à administração.</p>}
       {inspection.state === 'error' && <p role="alert">Não foi possível consultar o convite. Tente novamente mais tarde.</p>}
       {inspection.state === 'available' && inspection.family === 'c10' && !inspection.recipient && <p role="alert">O destinatário não pôde ser recuperado. Solicite a reemissão do convite.</p>}
