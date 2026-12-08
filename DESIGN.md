@@ -8,20 +8,22 @@ Por solicitação do usuário, a aplicação consolidada a partir do pacote Stit
 
 As diretrizes de Console abaixo documentam a base das telas anteriores. Para a consolidação Stitch, a referência visual vigente é o ZIP. Centralizar seus tokens e componentes na biblioteca da consolidação e aplicar a eles os contratos locais e os requisitos de acessibilidade.
 
+## LEGADO-DEPRECATED-NÃO-USE: Maré
+
+A identidade visual Maré está descontinuada para novas telas e refatorações. A referência visual vigente é o [Stitch](docs/references/stitch/README.md), com tokens e componentes em `components/stitch/`. Não crie novas dependências de estilos ou templates Maré. Os protótipos `prototypes/mare-*`, o template `components/prime/console-template.tsx` e seus estilos `components/prime/console.css` e `components/prime/tokens.css` são legado em uso. Outros estilos `mp-*` devem ser avaliados por consumidor: alguns contêm comportamento compartilhado, portanto o prefixo sozinho não identifica uma dependência visual Maré.
+
+Telas existentes podem manter essas dependências enquanto forem migradas. Preserve contratos, acessibilidade e funcionamento; remova arquivos somente após verificar seus consumidores. Referências antigas a Maré nesta documentação descrevem entregas anteriores e não autorizam seu uso em novas interfaces.
+
 ## Fonte dos tokens
 
-- [tokens.css](components/prime/tokens.css) é a fonte da paleta azul, dos raios compartilhados e dos tokens semânticos usados pelos templates do Mandato Prime. O tema da tela é selecionado por `data-mp-theme="light|dark"`.
-- [console.css](components/prime/console.css), usado por [ConsoleTemplate](components/prime/console-template.tsx), define o padrão visual para novas telas Mandato Prime e para refatorações visuais futuras: superfícies, controles, formulários, tipografia, espaçamento e estados.
-- [mandate-soft-premium.css](app/mandate-soft-premium.css) e estilos específicos de telas anteriores permanecem como legado em uso durante a migração. Eles não são o padrão para telas novas; mantenha-os enquanto houver consumidores e não crie novas dependências neles.
-- Telas novas devem usar `ConsoleTemplate` quando precisarem do shell de navegação, tema e contexto. Conteúdo incorporado a um shell existente deve reutilizar os componentes e classes do Console, como `mp-console-surface`, `mp-console-panel`, `mp-console-primary` e `mp-console-secondary`.
-- Toda tela nova ou refatorada deve consumir os tokens semânticos. Valores locais ficam restritos a detalhes de composição sem equivalente no sistema; não crie paletas, raios, sombras ou escalas tipográficas paralelas.
+- Use os tokens e componentes Stitch em `components/stitch/` para telas novas e refatoradas.
+- Use `StitchPageLoading` para carregamentos iniciais de páginas, centralizado e com suporte a movimento reduzido; reserve indicadores inline para operações iniciadas por uma ação.
+- Preserve estilos anteriores somente nos consumidores existentes até sua migração.
+- Consulte os contratos de dados e permissões da tela independentemente da referência visual.
 
-## Migração visual
+## Diretrizes históricas do Console Maré
 
-- O Console de `/administracao-plataforma` é a referência para a aparência padrão do produto nos temas claro e escuro.
-- A migração é progressiva. Preserve o comportamento e as folhas de estilo das telas legadas até que cada consumidor seja migrado e verificado.
-- Remova um estilo legado somente depois de confirmar que não há importações, seletores consumidos ou rotas ativas que dependam dele. Não apague uma folha compartilhada apenas por ela deixar de ser o padrão.
-- Componentes novos devem preferir os padrões compartilhados do Console. Uma exceção visual precisa resolver uma necessidade real da tela e continuar usando os tokens semânticos.
+As seções abaixo registram comportamento e acessibilidade dos consumidores legados. Para identidade visual de telas novas e refatoradas, prevalece o Stitch; não adote como padrão seus tokens, tipografia, superfícies ou movimentos Maré.
 
 ## Navegação
 
