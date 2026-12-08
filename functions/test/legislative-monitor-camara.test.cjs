@@ -7,6 +7,262 @@ const BASELINE = { baselineAt: '2026-11-25T12:00:00.000Z', lastSuccessAt: '2026-
 const NOW = '2026-11-25T17:00:00.000Z';
 const LATER_NOW = '2026-11-26T03:00:00.000Z';
 
+test('runtime continua OCR de 31 páginas mesmo sem correspondência nos três primeiros lotes', async t=>{
+ const {syntheticScannedPdf}=require('./official-pdf-fixtures.cjs');
+ const {createOfficialSourceSearch}=require('../lib/official-source-search');
+ const ocr=require('../lib/official-pdf-ocr');
+ t.mock.method(ocr,'createOfficialPdfOcrSession',()=>{let count=0;return{
+  async recognizePage(_parser,number){if(count++>=8)return{status:'page-budget'};return{status:'recognized',text:number===31?'achadoFinal':'conteudo comum',confidence:95,modelSha256:'a'.repeat(64)};},
+  async close(){}
+ }});
+ const fetcher=async input=>{
+  const u=new URL(input);
+  if(u.pathname==='/api/v2/proposicoes')return list([{id:101}]);
+  if(u.pathname.endsWith('/tramitacoes'))return list([]);
+  if(u.pathname.endsWith('.pdf'))return new Response(syntheticScannedPdf('SAUDE SUS',31),{headers:{'content-type':'application/pdf'}});
+  return response({dados:{...proposal(101,'2026-11-25T14:00'),texto:'',urlInteiroTeor:'https://www.camara.leg.br/inteiro.pdf'}});
+ };
+ const service=createOfficialSourceSearch({now:()=>NOW,sources:[{id:'camara',collect:input=>collectCamaraSource(input,fetcher)}]});
+ const query={sourceId:'camara',start:'2026-11-24',end:'2026-11-25',terms:['achadoFinal']};
+ try{
+  const first=await service.query('t:u',query);assert.equal(first.canContinue,true);assert.equal(first.rows.length,0);
+  const second=await service.query('t:u',{...query,cursor:first.cursor});assert.equal(second.canContinue,true);assert.equal(second.rows.length,0);
+  const third=await service.query('t:u',{...query,cursor:second.cursor});assert.equal(third.canContinue,true);assert.equal(third.rows.length,0);
+  const fourth=await service.query('t:u',{...query,cursor:third.cursor});assert.equal(fourth.queryEnded,true);assert.equal(fourth.rows.length,1);
+ }finally{service.dispose();}
+});
+
+
+test('OCR retoma páginas após o lote sem repetir as reconhecidas mesmo com baixa confiança', async t=>{
+ const {syntheticScannedPdf}=require('./official-pdf-fixtures.cjs');
+ const {withOfficialSourceRead}=require('../lib/official-source-read-context');
+ const ocr=require('../lib/official-pdf-ocr'), seen=[];
+ t.mock.method(ocr,'createOfficialPdfOcrSession',()=>{let count=0;return{
+  async recognizePage(_parser,number){if(count++>=8)return{status:'page-budget'};seen.push(number);return{status:'recognized',text:'SUS sintetico pagina '+number,confidence:number===1?20:95,modelSha256:'a'.repeat(64)};},
+  async close(){}
+ }});
+ const resources=new Map(),controller=new AbortController();
+ let reads=0;
+ const fetcher=async input=>{
+  const u=new URL(input);
+  if(u.pathname==='/api/v2/proposicoes')return list([{id:101}]);
+  if(u.pathname.endsWith('/tramitacoes'))return list([]);
+  if(u.pathname.endsWith('.pdf')){reads++;return new Response(syntheticScannedPdf('SAUDE SUS',10),{headers:{'content-type':'application/pdf'}});}
+  return response({dados:{...proposal(101,'2026-11-25T14:00'),texto:'',urlInteiroTeor:'https://www.camara.leg.br/inteiro.pdf'}});
+ };
+ const call=state=>withOfficialSourceRead(controller.signal,()=>collectCamaraSource({state,now:NOW},fetcher),resources);
+ try{
+  const first=await call(BASELINE);assert.equal(first.readProgress.pending,1);
+  assert.equal(first.events[0].body,'', 'texto parcial não deve juntar páginas ainda desconhecidas');
+  const final=await call({...BASELINE,sourceCheckpoint:first.sourceCheckpoint});
+  assert.equal(final.sourceCheckpoint,'');assert.equal(final.readProgress.pending,0);assert.equal(final.readProgress.unavailable,1);
+  assert.deepEqual(seen,[1,2,3,4,5,6,7,8,9,10]);assert.equal(reads,2);assert.match(final.events[0].body,/pagina 10/);
+  assert.match(final.events[0].body,/pagina 1\nSUS sintetico pagina 2/, 'páginas devem manter separação textual real');
+ }finally{controller.abort();resources.clear();}
+});
+
+
+test('inteiro teor Word OOXML é pesquisável mesmo com MIME legado msword', async () => {
+ const {zipSync,strToU8}=require('fflate');
+ const bytes=zipSync({
+ '[Content_Types].xml':strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
+ 'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>orçamento e SUS em Word sintético</w:t></w:r></w:p></w:body></w:document>'),
+ 'padding.bin':Buffer.alloc(800,123)}, {level:0});
+ const result=await collectCamaraSource({state:BASELINE,now:NOW},async input=>{
+  const u=new URL(input);
+  if(u.pathname==='/api/v2/proposicoes')return list([{id:101}]);
+  if(u.pathname.endsWith('/tramitacoes'))return list([]);
+  if(u.pathname==='/inteiro.doc')return new Response(bytes,{headers:{'content-type':'application/msword'}});
+  return response({dados:{...proposal(101,'2026-11-25T14:00'),texto:'',urlInteiroTeor:'https://www.camara.leg.br/inteiro.doc'}});
+ });
+ assert.equal(result.status,'ok'); assert.match(result.events[0].body,/orçamento e SUS/);
+ assert.equal(result.events[0].rawPayload.textReading.method,'word');
+});
+
+test('OCR lê página escaneada somente em RAM e informa a proveniência', async ()=>{
+ const {syntheticScannedPdf}=require('./official-pdf-fixtures.cjs');
+ const result=await collectCamaraSource({state:BASELINE,now:NOW},async input=>{
+  const u=new URL(input);
+  if(u.pathname==='/api/v2/proposicoes')return list([{id:101}]);
+  if(u.pathname.endsWith('/tramitacoes'))return list([]);
+  if(u.pathname==='/inteiro.pdf')return new Response(syntheticScannedPdf(),{headers:{'content-type':'application/pdf'}});
+  return response({dados:{...proposal(101,'2026-11-25T14:00'),texto:'',urlInteiroTeor:'https://www.camara.leg.br/inteiro.pdf'}});
+ });
+ assert.match(result.events[0].body,/SUS/); assert.equal(result.readProgress.pending,0);
+ assert.equal(result.events[0].rawPayload.textReading.ocrPages.length,1);
+ assert.match(result.events[0].coverageWarnings.join(' '),/OCR/);
+});
+
+test('PDF acima de 15 MB cabe no orçamento documental sem alterar o limite JSON', async ()=>{
+ const {nativeTextAndBlankPagePdf}=require('./official-pdf-fixtures.cjs');
+ const original=nativeTextAndBlankPagePdf('SUS PDF GRANDE SINTETICO');
+ const xref=original.toString().match(/startxref\s+(\d+)/)[1];
+ const bytes=Buffer.concat([original,Buffer.alloc(16_000_000,32),Buffer.from('\nstartxref\n'+xref+'\n%%EOF\n')]);
+ const result=await collectCamaraSource({state:BASELINE,now:NOW},async input=>{
+  const u=new URL(input);
+  if(u.pathname==='/api/v2/proposicoes')return list([{id:101}]);
+  if(u.pathname.endsWith('/tramitacoes'))return list([]);
+  if(u.pathname==='/inteiro.pdf')return new Response(bytes,{headers:{'content-type':'application/pdf','content-length':String(bytes.length)}});
+  return response({dados:{...proposal(101,'2026-11-25T14:00'),texto:'',urlInteiroTeor:'https://www.camara.leg.br/inteiro.pdf'}});
+ });
+ assert.equal(result.readProgress.unavailable,0);assert.match(result.events[0].body,/SUS PDF GRANDE/);
+});
+
+test('lote de PDFs reaproveita o processo isolado e descarta cada representação anterior', async t=>{
+ const {nativeTextAndBlankPagePdf}=require('./official-pdf-fixtures.cjs');
+ const child=require('node:child_process'),real=child.spawn;let starts=0;
+ t.mock.method(child,'spawn',(...args)=>{starts++;return real(...args)});
+ const result=await collectCamaraSource({state:BASELINE,now:NOW},async input=>{
+  const u=new URL(input);
+  if(u.pathname==='/api/v2/proposicoes')return list([{id:101},{id:102}]);
+  if(u.pathname.endsWith('/tramitacoes'))return list([]);
+  if(u.pathname.endsWith('.pdf'))return new Response(nativeTextAndBlankPagePdf(u.pathname.includes('101')?'SUS PRIMEIRO':'SUS SEGUNDO'),{headers:{'content-type':'application/pdf'}});
+  const id=Number(u.pathname.split('/').at(-1));
+  return response({dados:{...proposal(id,'2026-11-25T14:00'),texto:'',urlInteiroTeor:'https://www.camara.leg.br/'+id+'.pdf'}});
+ });
+ assert.equal(starts,1);assert.equal(result.events.length,2);
+ assert.ok(result.events.some(e=>e.body.includes('PRIMEIRO')&&!e.body.includes('SEGUNDO')));
+ assert.ok(result.events.some(e=>e.body.includes('SEGUNDO')&&!e.body.includes('PRIMEIRO')));
+});
+
+
+test('registro inválido de listagem mantém aviso sem bloquear as páginas seguintes', async () => {
+ const fetcher=async input=>{
+   const u=new URL(input);
+   if(u.pathname==='/api/v2/proposicoes') return u.searchParams.get('pagina')==='2' ? list([{id:102}]) : list([{id:101},{id:'invalido'}],API+'/proposicoes?pagina=2');
+   if(u.pathname.endsWith('/tramitacoes')) return list([]);
+   return response({dados:proposal(Number(u.pathname.split('/').at(-1)),'2026-11-25T14:00')});
+ };
+ const first=await collectCamaraSource({state:BASELINE,now:NOW},fetcher);
+ const done=await collectCamaraSource({state:{...BASELINE,sourceCheckpoint:first.sourceCheckpoint},now:NOW},fetcher);
+ assert.equal(done.status,'partial'); assert.equal(done.sourceCheckpoint,'');
+ assert.ok(done.events.some(e=>e.subjectId==='102')); assert.match(done.warning,/proposal-id-invalid/);
+});
+
+test('movimento sem ID mantém aviso e não elimina continuação válida do histórico', async ()=>{
+ const fetcher=async input=>{
+   const u=new URL(input);
+   if(u.pathname==='/api/v2/proposicoes') return list([{id:101}]);
+   if(u.pathname.endsWith('/tramitacoes')) {
+    const page=Number(u.searchParams.get('pagina')||1);
+    return list([movement(page,'2026-11-25T14:00'),...(page===1?[{dataHora:'2026-11-25T14:00'}]:[])],page<4?API+'/proposicoes/101/tramitacoes?pagina='+(page+1):undefined);
+   }
+   return response({dados:proposal(101)});
+ };
+ const first=await collectCamaraSource({state:BASELINE,now:NOW},fetcher);
+ const done=await collectCamaraSource({state:{...BASELINE,sourceCheckpoint:first.sourceCheckpoint},now:NOW},fetcher);
+ assert.equal(done.status,'partial'); assert.equal(done.sourceCheckpoint,'');
+ assert.ok(done.events.some(e=>e.sourceEventId==='movement:4')); assert.match(done.warning,/movement-id-missing/);
+});
+
+
+test('respeita Retry-After em segundos e data sem reler a fonte antes do prazo', async t => {
+  t.mock.method(Date, 'now', () => Date.parse(NOW));
+  for (const header of ['5', new Date(Date.parse(NOW) + 5000).toUTCString()]) {
+    let calls = 0;
+    const fetcher = async () => { calls++; return calls === 1
+      ? new Response('{}', { status: 429, headers: { 'retry-after': header } }) : list([]); };
+    const first = await collectCamaraSource({ state: BASELINE, now: NOW }, fetcher);
+    assert.equal(first.retryAfterMs, 5000);
+    const waiting = await collectCamaraSource({ state: { ...BASELINE, sourceCheckpoint: first.sourceCheckpoint }, now: NOW }, fetcher);
+    assert.equal(calls, 1); assert.equal(waiting.retryAfterMs, 5000);
+    const done = await collectCamaraSource({ state: { ...BASELINE, sourceCheckpoint: waiting.sourceCheckpoint }, now: new Date(Date.parse(NOW) + 5000).toISOString() }, fetcher);
+    assert.equal(done.status, 'ok'); assert.equal(calls, 2);
+  }
+});
+
+test('encerra uma falha persistente em três tentativas com espera e aviso', async () => {
+  let calls = 0, state = BASELINE;
+  const fetcher = async input => {
+    const u = new URL(input);
+    if (u.pathname === '/api/v2/proposicoes') return list([{ id: 101 }]);
+    calls++; return response({}, 503);
+  };
+  let result;
+  for (let i = 0; i < 3; i++) {
+    result = await collectCamaraSource({ state, now: new Date(Date.parse(NOW) + i * 5000).toISOString() }, fetcher);
+    state = { ...BASELINE, sourceCheckpoint: result.sourceCheckpoint };
+    if (i === 1) assert.equal(result.retryAfterMs, 2000);
+  }
+  assert.equal(calls, 3); assert.equal(result.status, 'partial'); assert.equal(result.sourceCheckpoint, '');
+  assert.equal(result.readProgress.unavailable, 1); assert.match(result.warning, /3\/3.*não recuperado/);
+});
+
+test('não confunde 404, HTML 200, JSON inválido e identidade divergente com rede recuperável', async () => {
+  for (const [expected, detail] of [
+    ['http', () => response({}, 404)],
+    ['json-mime', () => new Response('<html>login</html>', { headers: { 'content-type': 'text/html' } })],
+    ['invalid-json', () => new Response('{', { headers: { 'content-type': 'application/json' } })],
+    ['invalid-detail', () => response({ dados: proposal(999) })],
+  ]) {
+    const result = await collectCamaraSource({ state: BASELINE, now: NOW }, async input =>
+      new URL(input).pathname === '/api/v2/proposicoes' ? list([{ id: 101 }]) : detail());
+    assert.equal(result.status, 'partial'); assert.equal(result.sourceCheckpoint, '');
+    assert.match(result.warning, new RegExp(expected)); assert.equal(result.readProgress.unavailable, 1);
+  }
+});
+
+test('classifica timeout, conexão e orçamento local sem imprimir o erro bruto', async () => {
+  for (const [expected, error] of [
+    ['timeout', new DOMException('privado', 'TimeoutError')],
+    ['network', new TypeError('privado')],
+    ['local-budget', new Error('Orçamento privado')],
+  ]) {
+    const result = await collectCamaraSource({ state: BASELINE, now: NOW }, async input => {
+      if (new URL(input).pathname === '/api/v2/proposicoes') return list([{ id: 101 }]);
+      throw error;
+    });
+    assert.match(result.warning, new RegExp(expected)); assert.doesNotMatch(result.warning, /privado/);
+    assert.ok(result.sourceCheckpoint);
+  }
+});
+
+
+test('recuperar detalhe não reabre uma enumeração já concluída', async () => {
+  let listing = 0, details = 0;
+  const fetcher = async input => {
+    const u = new URL(input);
+    if (u.pathname === '/api/v2/proposicoes') { listing++; return list([{ id: 101 }]); }
+    if (u.pathname.endsWith('/tramitacoes')) return list([]);
+    if (!details++) return response({}, 503);
+    return response({ dados: proposal(101, '2026-11-25T14:00') });
+  };
+  const first = await collectCamaraSource({ state: BASELINE, now: NOW }, fetcher);
+  const second = await collectCamaraSource({ state: { ...BASELINE, sourceCheckpoint: first.sourceCheckpoint }, now: LATER_NOW }, fetcher);
+  assert.equal(second.status, 'ok'); assert.equal(listing, 1); assert.equal(details, 2);
+});
+
+test('aviso de inteiro teor ausente permanece após lote posterior e encerra sem loop', async () => {
+  const fetcher = async input => {
+    const u = new URL(input);
+    if (u.pathname === '/api/v2/proposicoes') return list(Array.from({ length: 51 }, (_, i) => ({ id: 101 + i })));
+    if (u.pathname.endsWith('/tramitacoes')) return list([]);
+    const id = Number(u.pathname.split('/').at(-1));
+    return response({ dados: { ...proposal(id, '2026-11-25T14:00'), ...(id === 101 ? { texto: '' } : {}) } });
+  };
+  const first = await collectCamaraSource({ state: BASELINE, now: NOW }, fetcher);
+  const second = await collectCamaraSource({ state: { ...BASELINE, sourceCheckpoint: first.sourceCheckpoint }, now: NOW }, fetcher);
+  assert.equal(second.status, 'partial'); assert.match(second.warning, /101.*inteiro teor|inteiro teor.*101/i);
+  assert.equal(second.sourceCheckpoint, ''); assert.equal(second.readProgress.unavailable, 1);
+});
+
+test('consulta em RAM recupera só o histórico falho e não repete detalhe ou texto', async () => {
+  const { withOfficialSourceRead } = require('../lib/official-source-read-context');
+  const resources = new Map(), controller = new AbortController(); let details = 0, texts = 0, histories = 0;
+  const fetcher = async input => {
+    const u = new URL(input);
+    if (u.pathname === '/api/v2/proposicoes') return list([{ id: 101 }]);
+    if (u.pathname === '/texto.html') { texts++; return new Response('<html><body>SUS texto sintético</body></html>', { headers: { 'content-type': 'text/html' } }); }
+    if (u.pathname.endsWith('/tramitacoes')) return ++histories === 1 ? response({}, 503) : list([movement(7, '2026-11-25T14:00')]);
+    details++; return response({ dados: { ...proposal(101, '2026-11-25T14:00'), texto: '', urlInteiroTeor: API.replace('/api/v2', '') + '/texto.html' } });
+  };
+  const call = state => withOfficialSourceRead(controller.signal, () => collectCamaraSource({ state, now: LATER_NOW }, fetcher), resources);
+  const first = await call(BASELINE);
+  const second = await call({ ...BASELINE, sourceCheckpoint: first.sourceCheckpoint });
+  assert.equal(second.status, 'ok'); assert.equal(details, 1); assert.equal(texts, 1); assert.equal(histories, 2);
+  assert.ok(second.events.some(e => e.sourceEventId === 'movement:7' && e.body.includes('SUS')));
+});
+
 function response(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 }
@@ -447,7 +703,7 @@ test('mantém movimentos já lidos quando a página seguinte falha', async () =>
   assert.equal(first.status, 'partial');
   assert.equal(movementPageCalls, 2);
   assert.deepEqual(first.events.map(event => event.sourceEventId), ['movement:11']);
-  assert.match(first.warning, /página da fonte ficou indisponível/i);
+  assert.match(first.warning, /Tramitações.*78.*HTTP 503/i);
 
   const detailFailure = await collectCamaraSource({ state: { ...BASELINE, sourceCheckpoint: first.sourceCheckpoint }, now: LATER_NOW }, async url => {
     const parsed = new URL(url);
@@ -498,7 +754,9 @@ test('não presume truncamento quando o endpoint sem paginação documentada ret
 
 test('distingue fonte indisponível de consulta bem-sucedida sem novidades', async () => {
   const unavailable = await collectCamaraSource({ state: BASELINE, now: NOW }, async () => response({}, 503));
-  assert.equal(unavailable.status, 'error');
+  assert.equal(unavailable.status, 'partial');
+  assert.match(unavailable.warning, /HTTP 503/);
+  assert.ok(unavailable.sourceCheckpoint, 'a falha transitória deve poder ser recuperada');
   assert.deepEqual(unavailable.events, []);
 
   const empty = await collectCamaraSource({ state: BASELINE, now: NOW }, async url => {

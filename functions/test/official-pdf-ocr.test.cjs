@@ -4,6 +4,45 @@ const { deflateSync } = require('node:zlib');
 const { PDFParse } = require('pdf-parse');
 const { createOfficialPdfOcrSession, OCR_MODEL } = require('../lib/official-pdf-ocr');
 
+test('OCR tenta rotação com raster inteiro e registra o ângulo escolhido', async t=>{
+ const tesseract=require('tesseract.js'),{createCanvas}=require('@napi-rs/canvas'),calls=[];
+ const png=createCanvas(300,600).toBuffer('image/png');
+ t.mock.method(tesseract,'createWorker',async()=>({
+  async recognize(bytes){const buffer=Buffer.from(bytes),width=buffer.readUInt32BE(16),height=buffer.readUInt32BE(20);calls.push([width,height]);return{data:{text:width>height?'SUS sintético':'ruido',confidence:width>height?68:20}};},
+  async terminate(){}
+ }));
+ const session=createOfficialPdfOcrSession({maxPages:1,maxPageTimeoutMs:15000,rotationFallback:true});
+ try{
+  const result=await session.recognizePage({async getScreenshot(){return{pages:[{pageNumber:1,width:300,height:600,data:png}]}}},1,{width:300,height:600});
+  assert.equal(result.status,'recognized');assert.match(result.text,/SUS/);assert.equal(result.confidence,68);
+  assert.equal(result.rotationDegrees,90);assert.deepEqual(calls,[[300,600],[600,300]]);
+ }finally{await session.close();}
+});
+
+test('resolução maior mantém o teto de pixels ao reconhecer tabela pequena', async t=>{
+ const tesseract=require('tesseract.js');let scale;
+ t.mock.method(tesseract,'createWorker',async()=>({async recognize(){return{data:{text:'SUS sintético',confidence:95}};},async terminate(){}}));
+ const session=createOfficialPdfOcrSession({maxPages:1,maxPagePixels:4000000,maxRenderScale:3});
+ try{
+  const result=await session.recognizePage({async getScreenshot(input){scale=input.scale;return{pages:[{pageNumber:1,width:Math.ceil(595*scale),height:Math.ceil(842*scale),data:Uint8Array.of(1)}]}}},1,{width:595,height:842});
+  assert.equal(result.status,'recognized');assert.ok(scale>2&&scale<=3);assert.ok(result.width*result.height<=4000000);
+ }finally{await session.close();}
+});
+
+test('OCR reconhece fixture raster girada sem arquivo temporário', async ()=>{
+ const {syntheticScannedPdf:rotatedPdf}=require('./official-pdf-fixtures.cjs');
+ const parser=new PDFParse({data:new Uint8Array(rotatedPdf('SUS SUS',1,90))});
+ const session=createOfficialPdfOcrSession({maxPages:1,maxPageTimeoutMs:15000,rotationFallback:true});
+ try{
+  const info=await parser.getInfo({parsePageInfo:true});
+  const result=await session.recognizePage(parser,1,info.pages[0]);
+  assert.equal(result.status,'recognized');assert.match(result.text,/SUS/);
+  // The bitmap alphabet is intentionally small; known text and orientation are the regression oracle.
+  assert.ok(result.confidence>=60);assert.ok(Math.abs(result.rotationDegrees)===90);
+ }finally{await session.close();await parser.destroy();}
+});
+
+
 function syntheticScannedPdf(pageWidth = 612, pageHeight = 792) {
   const width = 1200, height = 220, scale = 12;
   const glyphs = {

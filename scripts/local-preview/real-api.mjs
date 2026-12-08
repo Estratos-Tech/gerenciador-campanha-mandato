@@ -69,6 +69,7 @@ export function createLocalApi(backend, { origin = 'http://127.0.0.1:4175', load
   let registry = new Map((runtime?.sources || backend.buildLegislativeSources(ufs).sources).map(source => [source.id, source]));
   const sourceUfs = typeof backend.legislativeStateSourceId === 'function' ? Object.fromEntries(ufs.map(uf => [backend.legislativeStateSourceId(uf), uf])) : {};
   let interactiveSearch = backend.createOfficialSourceSearch({ sources: [...registry.values()], sourceUfs });
+  const trackingBusy = new Set();
   const send = (res, status, data) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(data)); };
   async function body(req) {
     if (!req.headers['content-type']?.startsWith('application/json')) throw Error('Envie JSON.');
@@ -144,8 +145,17 @@ export function createLocalApi(backend, { origin = 'http://127.0.0.1:4175', load
       }
       if (url.pathname === '/__preview/research') {
         const data = await body(req);
-        if (data.action !== 'legislativeResearch' || !['officialSources', 'officialSearch', 'officialPage', 'officialClose', 'topicNews'].includes(data.researchAction)) throw Error('Somente consultas de leitura são permitidas.');
+        if (data.action !== 'legislativeResearch' || !['officialSources', 'officialSearch', 'officialPage', 'officialClose', 'topicNews', 'propositionSearch', 'propositionDetail'].includes(data.researchAction)) throw Error('Somente consultas de leitura são permitidas.');
         const owner = authorizeResearch ? await authorizeResearch(req, data) : 'local-preview:visitor';
+        if (data.researchAction === 'propositionSearch' || data.researchAction === 'propositionDetail') {
+          if (trackingBusy.has(owner) || trackingBusy.size >= 4) throw Error('Aguarde a leitura legislativa em andamento e tente novamente.');
+          trackingBusy.add(owner);
+          try {
+            const result = await run('official', () => data.researchAction === 'propositionSearch' ? backend.searchLegislativePropositions(data) : backend.readLegislativeProposition(data));
+            if (authorizeResearch && await authorizeResearch(req, data) !== owner) throw Object.assign(Error('A sessão mudou durante a consulta.'), { httpStatus: 403 });
+            return send(res, 200, result);
+          } finally { trackingBusy.delete(owner); }
+        }
         const news = data.researchAction === 'topicNews';
         const input = news ? validateQuery({ action: 'webNews', name: data.topic, start: data.start, end: data.end }) : null;
         const result = news ? await run('news', () => backend.webNewsQuery({ start: input.start, end: input.end, identity: { name: input.name } }))

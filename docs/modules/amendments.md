@@ -85,6 +85,12 @@ O monitor consulta o catálogo público de Transferências Discricionárias e Le
 
 A pesquisa temática da área do candidato e mandato é sob demanda e mantém resultados/checkpoints apenas em RAM, conforme o [ADR 012](../adr/ADR-012-consultas-tematicas-efemeras.md). Não há monitor horário, boletins ou histórico persistido desse fluxo; o monitor de emendas descrito acima continua com seu contrato próprio.
 
+Na mesma área, a aba Produção e tramitação consulta proposições oficiais da Câmara dos Deputados e do Senado, com filtros de casa, tipo, número, ano e palavra-chave. A lista abre identificação, autoria/situação publicadas e movimentações oficiais; resultados temáticos federais com identidade verificável também podem abrir o detalhe. A seleção como interesse é temporária, sem rascunhos internos, atribuição de autoria ao gabinete, notificações ou gravação de favoritos. Trocar as abas conserva o contexto somente enquanto a área permanece montada; sair dela, trocar de tenant ou recarregar descarta esse estado. Campos ausentes e cobertura parcial ficam explícitos. Os limites das APIs estão em [Integrações](../integrations.md#consulta-de-proposições-e-tramitação).
+
+Os avisos da pesquisa representam somente o conjunto consultado, sem comparação persistente com buscas anteriores. Cada cartão identifica temas encontrados, data/origem, situação e órgão quando verificados, consulta e acesso à publicação. Prioridade ausente permanece não informada. A última etapa da Câmara e o instante da leitura aparecem no detalhe, separados da cobertura técnica; nenhum desses campos equivale a preparação interna ou atualização automática.
+
+Abrir Ver tramitação a partir de um resultado temático inicia uma nova consulta da proposição: limpa a seleção/filtro de interesse, a página e os erros da consulta anterior. O item aberto deve aparecer na lista e no detalhe, mesmo se o filtro anterior mostrava somente interesses. Isso não altera os campos de filtro destinados à próxima busca manual, salvo a casa legislativa correspondente à identidade aberta.
+
 Consultas possuem limites de fonte e paginação. Análise automatizada deve citar somente IDs presentes no conjunto validado. O resultado não confirma ineditismo, vigência, constitucionalidade ou viabilidade jurídica.
 
 ## Configuração sensível
@@ -97,5 +103,6 @@ Na configuração de acesso, uma credencial já armazenada é indicada por uma m
 
 - Backend: `functions/src/amendments*.ts`, `functions/src/transfer-programs.ts`, `legislative-research*.ts`, `amendment-*.ts`.
 - Interface: `app/amendments-view.tsx`, `app/transfer-programs-view.tsx`, `app/legislative-research-view.tsx` e painéis relacionados.
+- Consulta de tramitação: `functions/src/legislative-tracking.ts`, `app/legislative-tracking-view.tsx`, `app/legislative-tracking-panels.tsx`, `lib/legislative-tracking-contract.js` e testes homônimos. Autorização: `official-source-handler.ts` e sua suíte de integração.
 - Testes: `functions/test/amendment*.test.cjs`, `amendments*.test.cjs`, `transfer-programs.test.cjs`, `siop-auth.test.cjs`, `legislative-research*.test.cjs`.
 - Registro detalhado existente: [emendas-e-pesquisa-legislativa.md](../emendas-e-pesquisa-legislativa.md).

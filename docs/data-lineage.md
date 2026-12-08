@@ -277,6 +277,8 @@ O agendamento dos boletins usa `mandate-bulletins.ts` para consumir a fila e `ma
 
 ## Consulta interativa por tema
 
+A consulta de proposições/tramitação usa caminho paralelo de leitura: filtros do usuário → catálogos públicos Câmara/Senado → detalhe/histórico → normalização com identidade, URL, hash e captura → memória da tela. Não materializa registros nem usa o cache de emendas. A seleção de interesse é apenas estado React; datas/órgãos ausentes não são inferidos. Endpoints, limites e distinção dos filtros temáticos estão em [Integrações](integrations.md#consulta-de-proposições-e-tramitação).
+
 As consultas interativas por tema na área do candidato/mandato leem o catálogo fechado dos coletores oficiais ou RSS de notícias e entregam resultados na sessão volátil do usuário. O assunto vem da escolha do político; autenticação e tenant vêm do perfil persistido. Não há materialização de consultas, cache, ocorrências ou entregas nesse fluxo. A data final delimita a janela de consulta sem substituir o instante real de captura. Proveniência, limites e diferenças entre notícia e publicação oficial estão em [Integrações](integrations.md#consulta-interativa-de-fontes-na-área-do-candidato).
 
 ## 8. Links presentes que não alimentam dados

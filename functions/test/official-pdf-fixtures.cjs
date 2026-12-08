@@ -1,6 +1,6 @@
 const { deflateSync } = require('node:zlib');
 
-function syntheticScannedPdf(phrase = 'SAUDE SUS', pageCount = 1) {
+function syntheticScannedPdf(phrase = 'SAUDE SUS', pageCount = 1, rotation = 0) {
   const width = 1200, height = 220, scale = 12;
   const glyphs = {
     S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
@@ -24,14 +24,14 @@ function syntheticScannedPdf(phrase = 'SAUDE SUS', pageCount = 1) {
   }
   const compressed = deflateSync(pixels);
   const pageWidth = 612, pageHeight = 792;
-  const count = Math.max(1, Math.min(8, Math.floor(pageCount)));
+  const count = Math.max(1, Math.min(32, Math.floor(pageCount)));
   const objects = [
     Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
     Buffer.from(`<< /Type /Pages /Kids [${Array.from({ length: count }, (_, index) => `${3 + index * 3} 0 R`).join(' ')}] /Count ${count} >>`),
   ];
   for (let index = 0; index < count; index++) {
     const imageNumber = 4 + index * 3, contentNumber = 5 + index * 3;
-    const content = Buffer.from(`q ${pageWidth} 0 0 112 0 340 cm /Im0 Do Q\n`);
+    const content = Buffer.from(rotation === 90 ? 'q 0 612 -112 0 360 72 cm /Im0 Do Q\n' : `q ${pageWidth} 0 0 112 0 340 cm /Im0 Do Q\n`);
     objects.push(Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 ${imageNumber} 0 R >> >> /Contents ${contentNumber} 0 R >>`));
     objects.push(Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${compressed.length} >>\nstream\n`), compressed, Buffer.from('\nendstream')]));
     objects.push(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`), content, Buffer.from('endstream')]));

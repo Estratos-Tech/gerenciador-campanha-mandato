@@ -62,6 +62,19 @@ test('o site integrado exige autorização e revalida o proprietário depois da 
   assert.equal((await request({ action: 'legislativeResearch', researchAction: 'officialSources' }, undefined, api)).status, 403);
 });
 
+test('tramitação oficial usa o mesmo backend local autenticado sem liberar ações de cadastro', async () => {
+  globalThis.fetch = originalFetch;
+  let checks = 0, calls = 0;
+  const api = createLocalApi({ createOfficialSourceSearch, buildLegislativeSources: () => ({ sources: [] }),
+    searchLegislativePropositions: async input => { calls++; assert.equal(input.house, 'camara'); return { rows: [], status: 'partial' }; },
+    readLegislativeProposition: async () => ({ movements: [] }),
+  }, { authorizeResearch: async () => { checks++; return 'tenant-a:user-a'; } });
+  const result = await request({ action: 'legislativeResearch', researchAction: 'propositionSearch', house: 'camara', tenantId: 'tenant-a', year: 2026 }, undefined, api);
+  assert.equal(result.status, 200); assert.equal(calls, 1); assert.equal(checks, 2);
+  const write = await request({ action: 'legislativeResearch', researchAction: 'saveProposition', tenantId: 'tenant-a' }, undefined, api);
+  assert.equal(write.status, 400);
+});
+
 test('o formulário exclusivo do operador é servido em loopback com resposta sem cache', async () => {
   const input = Object.assign(Readable.from([]), { method: 'GET', url: '/__preview/operator', headers: { host: '127.0.0.1:4175' } });
   const headers = {};

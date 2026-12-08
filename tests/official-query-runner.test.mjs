@@ -2,6 +2,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOfficialQueryRunner } from '../lib/official-query-runner.mjs';
 
+test('cancelamento no recebimento do lote não inicia uma espera nova', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const runner = createOfficialQueryRunner({ uuid: () => 'query', api: async data => data.researchAction === 'officialClose'
+    ? { closed: true } : { rows: [], canContinue: true, cursor: 'query', retryAfterMs: 1000 } });
+  let settled = false;
+  const pending = runner.run({ tenantId: 't', sourceIds: ['camara'], themes: 'SUS', onBatch: () => { void runner.cancel(); } }).then(value => { settled = true; return value; });
+  await new Promise(resolve => setImmediate(resolve));
+  try { assert.equal(settled, true); }
+  finally { await runner.cancel(); await pending; }
+});
+
+test('aguarda retentativa da fonte e cancelar a espera não dispara outra leitura', async () => {
+  let reads = 0, received;
+  const ready = new Promise(resolve => { received = resolve; });
+  const runner = createOfficialQueryRunner({ uuid: () => 'query', api: async data => {
+    if (data.researchAction === 'officialClose') return { closed: true };
+    reads++; return { rows: [], canContinue: true, cursor: 'query', retryAfterMs: 1000 };
+  } });
+  const pending = runner.run({ tenantId: 't', sourceIds: ['camara'], themes: 'SUS', onBatch: () => received() });
+  await ready; await new Promise(resolve => setTimeout(resolve, 20)); await runner.cancel(); await pending;
+  assert.equal(reads, 1);
+});
+
 test('lê lotes e fontes em sequência, preserva resultados anteriores e atualiza a mesma identidade', async () => {
   const calls = [], updates = [];
   let serial = 0;

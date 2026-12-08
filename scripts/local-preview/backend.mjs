@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 export async function buildReadOnlyBackend(root) {
   const output = resolve(root, 'functions/node_modules/.cache/mandato-preview-readonly.cjs');
   await build({
-    stdin: { contents: `export { webNewsQuery } from './functions/src/mandate-web-news'; export { contentQuery } from './functions/src/mandate-content'; export { buildLegislativeSources, legislativeStateSourceId } from './functions/src/legislative-monitor-sources'; export { createResearchSources } from './functions/src/official-source-runtime'; export { matchExpressions, occurrenceIdFor } from './functions/src/legislative-monitor-core'; export { createOfficialSourceSearch } from './functions/src/official-source-search';`, resolveDir: root, loader: 'ts' },
+    stdin: { contents: `export { webNewsQuery } from './functions/src/mandate-web-news'; export { contentQuery } from './functions/src/mandate-content'; export { buildLegislativeSources, legislativeStateSourceId } from './functions/src/legislative-monitor-sources'; export { createResearchSources } from './functions/src/official-source-runtime'; export { matchExpressions, occurrenceIdFor } from './functions/src/legislative-monitor-core'; export { createOfficialSourceSearch } from './functions/src/official-source-search'; export { searchLegislativePropositions, readLegislativeProposition } from './functions/src/legislative-tracking';`, resolveDir: root, loader: 'ts' },
     bundle: true, platform: 'node', format: 'cjs', packages: 'external', outfile: output,
     plugins: [{ name: 'forbid-persistence', setup(builder) {
       builder.onResolve({ filter: /(?:^|\/)tse-proposal-archive$/ }, () => ({ path: 'archive', namespace: 'read-only' }));

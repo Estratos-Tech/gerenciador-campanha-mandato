@@ -68,6 +68,8 @@ export type MonitorSourceResponse = {
   sourceCheckpoint?: string;
   warning?: string;
   error?: string;
+  retryAfterMs?: number;
+  readProgress?: { enumerated: number; pending: number; unavailable: number };
 };
 
 export type MonitorSourceState = {

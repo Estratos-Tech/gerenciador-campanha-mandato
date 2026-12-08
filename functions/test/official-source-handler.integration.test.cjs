@@ -100,3 +100,26 @@ test('notícias por tema escolhido usam leitor real sem identidade livre de outr
   assert.equal((await db.collection('legislativeResearchClients').doc(tenant).get()).exists, false);
   await assert.rejects(handleOfficialSourceResearch(req({ researchAction: 'topicNews', topic: 'x', start: 'invalid' }), service), { code: 'invalid-argument' });
 });
+
+test('tramitação oficial exige próprio tenant e retorna leitura sem criar pesquisa salva', async () => {
+  let calls = 0;
+  const tracking = { search: async input => { calls++; assert.equal(input.house, 'camara'); return { rows: [], status: 'partial' }; }, detail: async () => ({}) };
+  const result = await handleOfficialSourceResearch(req({ researchAction: 'propositionSearch', house: 'camara', year: 2026 }), service, undefined, tracking);
+  assert.equal(result.status, 'partial'); assert.equal(calls, 1);
+  await assert.rejects(handleOfficialSourceResearch(req({ researchAction: 'propositionSearch', house: 'camara', tenantId: otherTenant }), service, undefined, tracking), { code: 'permission-denied' });
+  assert.equal(calls, 1); assert.equal((await db.collection('legislativeResearchClients').doc(tenant).get()).exists, false);
+});
+test('tramitação oficial revalida acesso após leitura e libera a concorrência', async () => {
+  let entered, release;
+  const reached = new Promise(resolve => { entered = resolve; }), hold = new Promise(resolve => { release = resolve; });
+  const tracking = { search: async () => ({}), detail: async () => { entered(); await hold; return { proposition: { id: '123' }, movements: [] }; } };
+  const input = req({ researchAction: 'propositionDetail', house: 'camara', id: '123' });
+  const pending = handleOfficialSourceResearch(input, service, undefined, tracking);
+  await Promise.race([reached, pending]);
+  await assert.rejects(handleOfficialSourceResearch(input, service, undefined, tracking), { code: 'resource-exhausted' });
+  await db.collection('users').doc(uid).update({ active: false }); release();
+  try { await assert.rejects(pending, { code: 'permission-denied' }); }
+  finally { await db.collection('users').doc(uid).update({ active: true }); }
+  const result = await handleOfficialSourceResearch(input, service, undefined, { ...tracking, detail: async () => ({ movements: [] }) });
+  assert.deepEqual(result, { movements: [] });
+});

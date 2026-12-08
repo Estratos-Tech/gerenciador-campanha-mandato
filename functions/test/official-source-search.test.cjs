@@ -7,6 +7,78 @@ const input = { sourceId: 'camara', start: '2026-11-24', end: '2026-12-01', term
 const event = (id, body = 'SUS e orçamento') => ({ sourceEventId: id, subjectId: 'p1', kind: 'movement', title: 'Movimento oficial', body, occurredOn: '2026-11-30', url: 'https://www.camara.leg.br/propostas-legislativas/1' });
 const source = collect => ({ id: 'camara', collect });
 
+test('recursos de fase ficam isolados por consulta e são descartados ao concluir, cancelar e expirar', async () => {
+  const { officialReadResources } = require('../lib/official-source-read-context');
+  const maps = [];
+  const service = createOfficialSourceSearch({ now: () => now, idleTimeoutMs: 25, sources: [source(async data => {
+    const resources = officialReadResources();
+    if (!data.state.sourceCheckpoint) { assert.equal(resources.size, 0); resources.set('phase', { synthetic: true }); maps.push(resources); }
+    return { status: data.state.sourceCheckpoint ? 'ok' : 'partial', sourceCheckpoint: data.state.sourceCheckpoint ? '' : 'phase-pending', events: [] };
+  })] });
+  try {
+    const first = await service.query('tenant:user', input);
+    const other = await service.query('other:user', input);
+    assert.notEqual(maps[0], maps[1]);
+    await service.query('tenant:user', { ...input, cursor: first.cursor });
+    assert.equal(maps[0].size, 0); assert.equal(maps[1].size, 1);
+    await service.close('other:user', other.cursor); assert.equal(maps[1].size, 0);
+    await service.query('tenant:user', input);
+    await new Promise(resolve => setTimeout(resolve, 50)); assert.equal(maps[2].size, 0);
+  } finally { service.dispose(); }
+});
+
+test('espera explícita de retentativa não é encerrada como checkpoint sem avanço', async () => {
+  const service = createOfficialSourceSearch({ now: () => now, sources: [source(async () => ({ status: 'partial', sourceCheckpoint: 'waiting', retryAfterMs: 10, events: [] }))] });
+  const first = await service.query('tenant:user', input);
+  const second = await service.query('tenant:user', { ...input, cursor: first.cursor });
+  assert.equal(second.canContinue, true); assert.equal(second.retryAfterMs, 10);
+  await service.close('tenant:user', second.cursor);
+});
+
+test('prazo oficial de vários dias não é encurtado no relatório de espera', async () => {
+  const service = createOfficialSourceSearch({ now: () => now, sources: [source(async () => ({ status: 'partial', sourceCheckpoint: 'waiting', retryAfterMs: 172800000, events: [] }))] });
+  try { const result = await service.query('tenant:user', input); assert.equal(result.retryAfterMs, 172800000); }
+  finally { service.dispose(); }
+});
+
+test('resultado distingue instante da consulta, captura documental e situação oficial sem inferir prioridade', async () => {
+  const capturedAt = '2026-11-30T12:00:00Z';
+  const service = createOfficialSourceSearch({ now: () => now, sources: [source(async () => ({ status: 'ok', events: [
+    { ...event('proposal'), kind: 'proposal', evidence: { capturedAt }, rawPayload: { detail: { id: 'p1', statusProposicao: { descricaoSituacao: 'Aguardando parecer', siglaOrgao: 'CCJ' } } } },
+    { ...event('movement'), rawPayload: { proposal: { id: 'p1', statusProposicao: { descricaoSituacao: 'Situação atual diferente' } }, movement: { descricaoSituacao: 'Recebida na comissão', siglaOrgao: 'CSSF' } } },
+    { ...event('mismatch'), rawPayload: { detail: { id: 'outro', statusProposicao: { descricaoSituacao: 'Não pertence ao registro' } } } },
+  ] }))] });
+  const result = await service.query('tenant:user', input);
+  assert.equal(result.rows[0].observedAt, now); assert.equal(result.rows[0].capturedAt, capturedAt);
+  assert.equal(result.rows[0].officialStatus, 'Aguardando parecer'); assert.equal(result.rows[0].officialOrgan, 'CCJ');
+  assert.equal(result.rows[1].officialStatus, 'Recebida na comissão'); assert.equal(result.rows[1].officialOrgan, 'CSSF');
+  assert.equal(result.rows[2].officialStatus, undefined); assert.equal(result.rows[0].priority, undefined);
+});
+
+test('alteração só de situação é entregue sem fingir avanço quando nada mudou', async () => {
+  let count = 0, clock = now;
+  const service = createOfficialSourceSearch({ now: () => clock, sources: [source(async () => ({ status: 'partial', sourceCheckpoint: 'same-page', events: [
+    { ...event('m'), rawPayload: { proposal: { id: 'p1' }, movement: { descricaoSituacao: ++count === 1 ? 'Recebida' : 'Aprovada', siglaOrgao: 'CCJ' } } },
+  ] }))] });
+  const first = await service.query('tenant:user', input);
+  clock = '2026-12-01T16:01:00Z';
+  const second = await service.query('tenant:user', { ...input, cursor: first.cursor });
+  assert.equal(second.rows[0].officialStatus, 'Aprovada'); assert.equal(second.rows[0].observedAt, clock);
+  const third = await service.query('tenant:user', { ...input, cursor: second.cursor });
+  assert.equal(third.rows.length, 0); assert.equal(third.queryEnded, true);
+});
+
+test('Senado preserva situação da proposição e órgão do informe, sem promover classificação de outra fonte', async () => {
+  const events = [
+    { ...event('p'), kind: 'proposal', rawPayload: { detail: { id: 'p1', situacaoAtual: 'Em comissão' } } },
+    { ...event('m'), rawPayload: { processId: 'p1', informe: { colegiado: { sigla: 'CCJ' } }, priority: 'alta' }, evidence: { capturedAt: 'not-a-timestamp' } },
+  ];
+  const service = createOfficialSourceSearch({ now: () => now, sources: [{ id: 'senado', collect: async () => ({ status: 'ok', events }) }] });
+  const result = await service.query('tenant:user', { ...input, sourceId: 'senado' });
+  assert.equal(result.rows[0].officialStatus, 'Em comissão'); assert.equal(result.rows[1].officialOrgan, 'CCJ');
+  assert.equal(result.rows[1].capturedAt, undefined); assert.equal(result.rows[1].priority, undefined);
+});
+
 const excerpt = (overrides = {}) => ({ sourceDocumentId: 'edition-216:page-2:excerpt-1', title: 'Trecho oficial sintético', publishedOn: '2026-11-30', url: 'https://www.sinj.df.gov.br/sinj/TextoArquivoDiario.aspx?id_file=synthetic', text: 'SUS e orçamento', contentSha256: 'a'.repeat(64), pages: [2, 3], pageKind: 'printed', capturedAt: now, warnings: ['Data do ato não confirmada.'], ...overrides });
 
 test('trecho documental usa data de publicação e páginas, sem virar ato ou compartilhar identidade com evento', async () => {

@@ -60,6 +60,8 @@
   - [ADR 013 — Ciclo efêmero e acesso técnico](adr/ADR-013-ciclo-efemero-e-acesso-tecnico.md)
 - [Constituição e guardrails](constitution.md)
 - [Plano de ação da auditoria](plano-de-acao.md)
+- [Plano local — Stitch e tramitação](stitch-tramitacao-plano-local.md)
+- [Plano de correção das leituras da Câmara](camara-plano-correcao-leitura.md)
 - [Registro de validações](validation-log.md)
 - [Modelo de módulo](templates/module.md)
 - [Modelo de ADR](templates/adr.md)

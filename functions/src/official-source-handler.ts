@@ -4,11 +4,13 @@ import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { createResearchSources } from './official-source-runtime';
 import { createOfficialSourceSearch } from './official-source-search';
 import { prepareWebNewsQuery, webNewsQuery } from './mandate-web-news';
+import { searchLegislativePropositions, readLegislativeProposition } from './legislative-tracking';
 if (!getApps().length) initializeApp();
 const runtime = createResearchSources();
 const service = createOfficialSourceSearch(runtime);
-const actions = new Set(['officialSources', 'officialSearch', 'officialPage', 'officialClose', 'topicNews']);
+const actions = new Set(['officialSources', 'officialSearch', 'officialPage', 'officialClose', 'topicNews', 'propositionSearch', 'propositionDetail']);
 const newsBusy = new Set<string>();
+const trackingBusy = new Set<string>();
 export const isOfficialSourceResearch = (action: unknown) => typeof action === 'string' && actions.has(action);
 
 async function authorize(request: CallableRequest) {
@@ -25,7 +27,8 @@ async function authorize(request: CallableRequest) {
 }
 
 /** Existing authenticated research Callable; authentication reads are the only database operations. */
-export async function handleOfficialSourceResearch(request: CallableRequest, search = service, fetchNews = webNewsQuery) {
+export async function handleOfficialSourceResearch(request: CallableRequest, search = service, fetchNews = webNewsQuery,
+  tracking = { search: searchLegislativePropositions, detail: readLegislativeProposition }) {
   const data = request.data || {};
   // Releasing one's own query does not grant access to source data, even after revocation.
   if (data.researchAction === 'officialClose') {
@@ -40,6 +43,15 @@ export async function handleOfficialSourceResearch(request: CallableRequest, sea
   const owner = await authorize(request);
   if (!isOfficialSourceResearch(data.researchAction)) throw new HttpsError('invalid-argument', 'Operação de leitura desconhecida.');
   try {
+    if (data.researchAction === 'propositionSearch' || data.researchAction === 'propositionDetail') {
+      if (trackingBusy.has(owner) || trackingBusy.size >= 4) throw new HttpsError('resource-exhausted', 'Aguarde a leitura legislativa em andamento e tente novamente.');
+      trackingBusy.add(owner);
+      try {
+        const result = await (data.researchAction === 'propositionSearch' ? tracking.search(data) : tracking.detail(data));
+        await authorize(request);
+        return result;
+      } finally { trackingBusy.delete(owner); }
+    }
     if (data.researchAction === 'topicNews') {
       const input = { start: data.start, end: data.end, identity: { name: data.topic } };
       prepareWebNewsQuery(input);
@@ -59,7 +71,7 @@ export async function handleOfficialSourceResearch(request: CallableRequest, sea
   } catch (error) {
     if (error instanceof HttpsError) throw error;
     const code = (error as { code?: string }).code;
-    if (['invalid-argument', 'permission-denied', 'failed-precondition', 'resource-exhausted', 'cancelled'].includes(code || '')) {
+    if (['invalid-argument', 'permission-denied', 'failed-precondition', 'resource-exhausted', 'cancelled', 'not-found'].includes(code || '')) {
       throw new HttpsError(code as 'invalid-argument', (error as Error).message);
     }
     throw new HttpsError('unavailable', 'Não foi possível concluir a leitura da fonte oficial.');

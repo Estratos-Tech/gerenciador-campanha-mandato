@@ -15,7 +15,7 @@ export type OcrPageRenderer = {
   }>;
 };
 export type OcrPageResult =
-  | { status: 'recognized'; pageNumber: number; text: string; confidence: number; width: number; height: number; model: string; modelSha256: string; elapsedMs: number }
+  | { status: 'recognized'; pageNumber: number; text: string; confidence: number; rotationDegrees?: number; width: number; height: number; model: string; modelSha256: string; elapsedMs: number }
   | { status: 'aborted' | 'deadline' | 'page-budget' | 'queue-full' | 'page-too-large' | 'render-error' | 'worker-error'; pageNumber: number; reason: string };
 export type OfficialPdfOcrSession = {
   recognizePage(parser: OcrPageRenderer, pageNumber: number, geometry: OcrPageGeometry): Promise<OcrPageResult>;
@@ -28,10 +28,12 @@ export type OfficialPdfOcrOptions = {
   maxPages?: number;
   maxPagePixels?: number;
   maxPageTimeoutMs?: number;
+  rotationFallback?: boolean;
+  maxRenderScale?: number;
 };
 
 type Worker = {
-  recognize(image: Uint8Array): Promise<{ data: { text?: unknown; confidence?: unknown } }>;
+  recognize(image: Uint8Array, options?: { rotateRadians: number }): Promise<{ data: { text?: unknown; confidence?: unknown } }>;
   terminate(): Promise<unknown>;
 };
 type CreateWorker = (language: string, oem: number, options: Record<string, unknown>) => Promise<Worker>;
@@ -56,6 +58,20 @@ function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 
 function safeText(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+async function rotateRaster(bytes: Uint8Array, degrees: number, maxPixels: number): Promise<Uint8Array> {
+  const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (data.length < 24 || data.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || data.readUInt32BE(16) * data.readUInt32BE(20) > maxPixels) throw Error('Raster fora do orçamento.');
+  const { createCanvas, loadImage } = localRequire('@napi-rs/canvas') as typeof import('@napi-rs/canvas');
+  const image = await loadImage(data);
+  if (image.width * image.height > maxPixels) throw Error('Raster fora do orçamento.');
+  const sideways = Math.abs(degrees) === 90;
+  const canvas = createCanvas(sideways ? image.height : image.width, sideways ? image.width : image.height);
+  const context = canvas.getContext('2d');
+  context.translate(canvas.width / 2, canvas.height / 2); context.rotate(degrees * Math.PI / 180);
+  context.drawImage(image, -image.width / 2, -image.height / 2);
+  return canvas.toBuffer('image/png');
 }
 
 function waitForQueuedResult(job: Promise<OcrPageResult>, signal: AbortSignal | undefined, deadlineAt: number, pageNumber: number) {
@@ -143,7 +159,7 @@ export function createOfficialPdfOcrSession(options: OfficialPdfOcrOptions = {})
       return { status: 'page-too-large', pageNumber, reason: 'geometria de página inválida' };
     }
     const nativePixels = geometry.width * geometry.height;
-    let scale = Math.min(2, Math.sqrt(maxPagePixels / nativePixels));
+    let scale = Math.min(Math.max(1, Math.min(3, options.maxRenderScale ?? 2)), Math.sqrt(maxPagePixels / nativePixels));
     const size = () => ({ width: Math.ceil(geometry.width * scale), height: Math.ceil(geometry.height * scale) });
     // Scanned PDFs often use image dimensions as their MediaBox. Downsample the
     // page while keeping the raster budget, including integer rounding.
@@ -186,10 +202,23 @@ export function createOfficialPdfOcrSession(options: OfficialPdfOcrOptions = {})
         if (!screenshot?.data?.byteLength || screenshot.width * screenshot.height > maxPagePixels) return { status: 'render-error', pageNumber, reason: 'renderização de página vazia ou acima do teto de pixels' };
         const currentWorker = await ensureWorker(signal);
         const recognition = currentWorker.recognize(screenshot.data);
-        const result = await withAbort(recognition, signal);
+        let result = await withAbort(recognition, signal), rotationDegrees = 0;
+        if (options.rotationFallback && (!safeText(result.data.text) || Number(result.data.confidence) < 60)) {
+          for (const degrees of [90, -90, 180]) {
+            if (signal.aborted) break;
+            try {
+              const raster = await rotateRaster(screenshot.data, degrees, maxPagePixels);
+              const alternate = await withAbort(currentWorker.recognize(raster), signal);
+              if (safeText(alternate.data.text) && Number(alternate.data.confidence) > Number(result.data.confidence || 0)) { result = alternate; rotationDegrees = degrees; }
+              if (Number(result.data.confidence) >= 60) break;
+            } catch { await disposeWorker(); break; }
+          }
+        }
+        if (options.signal?.aborted) return { status: 'aborted', pageNumber, reason: 'consulta cancelada durante OCR' };
         return {
           status: 'recognized', pageNumber, text: safeText(result.data.text),
           confidence: Number.isFinite(Number(result.data.confidence)) ? Math.max(0, Math.min(100, Number(result.data.confidence))) : 0,
+          ...(options.rotationFallback ? { rotationDegrees } : {}),
           width: screenshot.width, height: screenshot.height, model: OCR_MODEL.name, modelSha256: OCR_MODEL.sha256,
           elapsedMs: Math.max(0, Date.now() - pageStartedAt),
         };
