@@ -58,34 +58,6 @@ npm run smtp:provision:hml -- --rotate
 
 Antes de executar, autentique o Firebase CLI (`npm run firebase:login`) com uma identidade que possa ler o segredo `BB_BANK_CONFIG_KEY` e gravar documentos no Firestore do projeto `campanha-ulissis-lima-hml`. O script usa esse mesmo login para ambos os serviços; não exige Application Default Credentials. Ele fixa o destino HML, recusa emulador e variáveis de projeto divergentes, consulta a chave de proteção existente pelo Firebase CLI sem imprimi-la, solicita a senha da **caixa de e-mail** em um terminal interativo sem eco e grava somente um envelope cifrado em `integrationCredentials/MANDATE_ALERT_SMTP_PASSWORD`. Não passe senhas como argumentos, variáveis de ambiente ou arquivos. Uma gravação existente só pode ser substituída com `--rotate`, sob pré-condição de revisão; o comando mostra apenas caminho e UUID da nova revisão. O provisionamento não publica Functions; a versão implantada precisa vincular `BB_BANK_CONFIG_KEY` às Functions consumidoras. Após publicação, confirme o estado no painel de saúde e faça um teste de entrega.
 
-Para cadastrar ou girar a chave OpenAI consumida pelo chat factual em HML:
-
-```bash
-npm run openai-key:provision:hml
-# Para substituir a chave existente:
-npm run openai-key:provision:hml -- --rotate
-```
-
-Autentique antes com `npm run firebase:login`. O comando solicita a chave sem eco, lê `BB_BANK_CONFIG_KEY` pelo Firebase CLI e grava o envelope cifrado em `integrationCredentials/OPENAI_API_KEY`, com proteção contra sobrescrita concorrente. Não passe a chave como argumento, variável de ambiente ou arquivo. O destino é fixo no projeto HML. A Function lê a credencial a cada chamada, portanto a gravação não requer novo deploy; mantenha `MANDATO_AI_CHAT_ENABLED=true` e a função publicada.
-
-### Bootstrap do primeiro superadmin
-
-Para o chat C11 com Gemini, execute `npm run gemini-key:provision:hml` em terminal interativo após `npm run firebase:login`. Digite a chave somente no prompt oculto. Para substituição, use `npm run gemini-key:provision:hml -- --rotate`. O script cifra e grava `integrationCredentials/GEMINI_API_KEY` em HML usando `BB_BANK_CONFIG_KEY`, com as mesmas pré-condições de revisão do provisionador OpenAI. A troca de provedor exige publicação de `mandatoAiChat`; a rotação posterior da credencial não exige novo deploy. Modelo padrão: `gemini-4-hydrogen`; HML pode configurar `MANDATO_AI_CHAT_MODEL` no ambiente privado da Function. Em 2026-12-08, o modelo HML foi configurado como `gemini-3.5-flash-lite` após respostas 503 por excesso de demanda nos modelos Hydrogen e 3.8 Flash.
-
-A reconciliação restrita do administrador único do gabinete HML Fernando Máximo usa `node scripts/reconcile-single-admin-hml.mjs` para prévia sem gravação e `--apply` para a transação autorizada. Destino e conta são fixos no script; origem divergente ou governança existente são recusadas. Não reutilizar como migrador geral. Limites e recuperação no [ADR 035](adr/ADR-035-reconciliacao-admin-unico-hml.md).
-
-Os comandos abaixo criam uma conta inicial no Firebase Auth e seu perfil global `platform_admin` no Firestore, com destino fixo por ambiente:
-
-```bash
-npm --prefix functions ci
-pnpm bootstrap:admin:hml
-pnpm bootstrap:admin:prod
-```
-
-Execute somente o comando do ambiente desejado. O script exige terminal interativo e confirmação digitada do ID completo do projeto. Se não conseguir obter um token ADC, inicia `gcloud auth application-default login` no mesmo terminal; se o fluxo padrão falhar, tenta novamente com `--no-launch-browser` para que a pessoa abra o link manualmente, aceite os escopos solicitados e informe o código de autorização. Depois repete a verificação. A identidade autenticada precisa poder administrar usuários do Firebase Auth e ler/gravar Firestore. A senha é solicitada sem eco e não aparece em argumentos, histórico de shell ou arquivos; fica no Firebase Auth. Use um gerenciador de senhas para entregá-la ao responsável.
-
-O perfil inicial não tem `tenantId`, então a primeira entrada abre a administração global sem escolher gabinete. O comando não redefine senha de conta Auth existente, não promove um perfil Firestore existente e recusa outro marcador ou qualquer superadmin já cadastrado. Usuários comuns podem existir. O marcador privado `platformBootstrap/initialAdmin` reserva a execução e permite retomar a mesma conta se houver interrupção; reserva incompatível exige conciliação manual. A conta nova fica com e-mail não verificado. Este bootstrap grava dados remotos imediatamente, mas não publica Functions ou Hosting.
-
 ```bash
 docker logs -f campanha-fns-fontes-publicas-frontend-1
 docker logs -f campanha-fns-fontes-publicas-functions-1

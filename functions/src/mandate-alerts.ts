@@ -326,7 +326,7 @@ export const queueMandateAlertDeliveries = onSchedule({ ...options, secrets: int
   }
 });
 
-export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
+async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
   const job = await db.runTransaction(async tx => {
     const doc = await tx.get(ref), data = doc.data();
     if (!data || data.status !== 'queued' || data.readyAt?.toMillis?.() > Date.now()) return null;

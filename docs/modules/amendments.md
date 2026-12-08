@@ -6,7 +6,7 @@ A busca materializada inclui o [resumo executivo C05](../specs/mandato-prime-bud
 
 Consolidar evidências oficiais sobre emendas do parlamentar vinculado ao tenant, monitorar atualizações e permitir pesquisa legislativa sem afirmar mais do que as fontes comprovam.
 
-Na pesquisa legislativa, a busca em Câmara e Senado funciona sem IA. As consultas oficiais repetem de forma limitada falhas transitórias de rede, HTTP 429 e HTTP 5xx; erro permanente continua identificado por fonte e não é convertido em ausência de projeto. A análise exige conta e token Workers AI cadastrados na integração global em Configurações; falta de configuração, credencial recusada e limite de uso produzem mensagens distintas. Respostas da IA só são exibidas quando cada ideia cita identificadores presentes nas evidências da pesquisa. Se a geração falhar ou não passar nessa validação, a busca e suas fontes permanecem disponíveis, sem publicar uma análise sem referências verificadas.
+Na pesquisa legislativa, a busca em Câmara e Senado funciona sem IA. A análise exige conta e token Workers AI cadastrados na integração global em Configurações; falta de configuração, credencial recusada e limite de uso produzem mensagens distintas. Respostas da IA só são exibidas quando cada ideia cita identificadores presentes nas evidências da pesquisa. Se a geração falhar ou não passar nessa validação, a busca e suas fontes permanecem disponíveis, sem publicar uma análise sem referências verificadas.
 
 Em HML, o administrador geral pode gravar essa integração pelo painel ou pelo [provisionador de linha de comando](../operations.md). O token é parte do cadastro cifrado `whatsappAssistantPrivate/integration`, mesmo com o WhatsApp desativado; um segredo de nome semelhante no Secret Manager não alimenta automaticamente esse cadastro.
 
@@ -224,10 +224,6 @@ Mantenha o frontend dev existente e abra `http://127.0.0.1:5173/emendas`. Entre 
 O serviço escuta somente `127.0.0.1:5174` e não requer mudanças em Compose, configurações Firebase ou deploy. Encerrá-lo não altera dados remotos. O cache local de validação é efêmero; o cache/persistência do fluxo remoto mantém o contrato anterior. A UI local não é ativada em build de produção nem fora de loopback.
 
 ## Monitor e alertas
-
-O [contrato C04-A1 v1](../specs/mandato-prime-execution-alerts-contract.md) define o alvo do RF-14: ocorrências de impedimento, conflito, pendência e prazo com evidência, resolução positiva, leitura individual e valores atribuíveis. A projeção e os adaptadores desse contrato ainda dependem de implementação; a prévia Stitch permanece sintética. O monitor e as notificações existentes conservam as regras abaixo.
-
-A coleta publica metadados internos por fonte para a [leitura de saúde das integrações C03](../specs/mandato-prime-integrations-contract.md). Esses metadados registram a autoria que o coletor confirmou no exercício e acompanham a situação da última tentativa e a posição do último sucesso.
 
 O monitor consulta o exercício mais recente a cada hora e preenche/revalida progressivamente os anteriores, conforme o [ADR 015](../adr/ADR-015-emendas-fontes-publicas.md). A rotina agendada reserva 1 GiB de memória após uma execução de HML atingir o limite anterior de 512 MiB; isso não substitui a verificação de conclusão de cada coleta. O usuário não escolhe um ano monitorado nem pode desativar esse agendamento na configuração de acessos. O exercício mais recente disponível é mantido apenas como referência interna da configuração. A primeira coleta completa de cada fonte e exercício forma linha de base e não deve disparar alertas históricos. Notificações usam chave de deduplicação e respeitam ativação do tenant, identidade e contato.
 
