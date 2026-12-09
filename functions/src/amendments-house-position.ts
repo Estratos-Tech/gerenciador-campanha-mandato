@@ -1,5 +1,7 @@
+import {createHash} from 'node:crypto';
 import {archiveCsv,archiveVersion} from './amendments-public-archive';
 import {publicSummaryUrl} from './amendments-public-portal';
+import {stateByIbgeCode} from './amendment-territory';
 import {json,money,normalize} from './amendments-core';
 
 type Deputy={name:string;state:string};
@@ -9,7 +11,7 @@ export type HousePosition={
   executionYear:number;
   currentExecution:boolean;
   status:'available'|'unavailable';
-  coverage:'confirmed'|'unavailable';
+  coverage:'confirmed'|'partial'|'unavailable';
   rank:number|null;
   totalDeputies:number|null;
   paidPercentage:number|null;
@@ -22,38 +24,35 @@ export type HousePosition={
   sourcePublishedAt:string|null;
   checkedAt:string;
   message:string;
+  rankingBasis:'PUBLISHED_RP6_PAID_INCLUDING_REMAINS';
+  houseAveragePaid:number|null;
+  stateAveragePaid:number|null;
+  universe:{definition:'CURRENT_DEPUTIES_EXACT_NAME';expected:number;matched:number;excludedAuthors:number}|null;
+  scenario:{kind:'SIMULATION';additionalPaid:number;projectedPaid:number;rank:number}|null;
+  provenance:{archive:{url:string;etag:string;memberHash:string};chamber:{urls:string[];checkedAt:string;sha256:string}}|null;
 };
 
 const cache=new Map<string,{until:number;value:Promise<HousePosition>}>();
-const senateCurrent='https://legis.senado.leg.br/dadosabertos/senador/lista/atual';
-const senateAway='https://legis.senado.leg.br/dadosabertos/senador/afastados';
 const chamberUrl=(page:number)=>`https://dadosabertos.camara.leg.br/api/v2/deputados?${new URLSearchParams({pagina:String(page),itens:'100',ordem:'ASC',ordenarPor:'nome'})}`;
 const safeMoney=(value:unknown)=>{const parsed=money(value);if(parsed===null)throw new Error('A execução comparativa contém valor financeiro indisponível.');return parsed;};
 
 export function unavailableHousePosition(year:number,executionYear:number,message:string):HousePosition{
-  return {year,executionYear,currentExecution:year===executionYear,status:'unavailable',coverage:'unavailable',rank:null,totalDeputies:null,paidPercentage:null,houseAveragePercentage:null,stateAveragePercentage:null,state:null,committedAwaitingPayment:null,projectedRank:null,quota:null,sourcePublishedAt:null,checkedAt:new Date().toISOString(),message};
+  return {year,executionYear,currentExecution:year===executionYear,status:'unavailable',coverage:'unavailable',rank:null,totalDeputies:null,paidPercentage:null,houseAveragePercentage:null,stateAveragePercentage:null,state:null,committedAwaitingPayment:null,projectedRank:null,quota:null,sourcePublishedAt:null,checkedAt:new Date().toISOString(),message,rankingBasis:'PUBLISHED_RP6_PAID_INCLUDING_REMAINS',houseAveragePaid:null,stateAveragePaid:null,universe:null,scenario:null,provenance:null};
 }
 
-function senatorNames(payload:any,key:string){
-  const rows=payload?.[key]?.Parlamentares?.Parlamentar;
-  if(!Array.isArray(rows))throw new Error('A lista oficial do Senado mudou de formato.');
-  return rows.flatMap(row=>{
-    const identity=row?.IdentificacaoParlamentar;
-    return [normalize(identity?.NomeParlamentar),normalize(identity?.NomeCompletoParlamentar)].filter(Boolean);
-  });
-}
-
-async function deputies():Promise<Deputy[]>{
-  const rows:Deputy[]=[];
+async function deputies(){
+  const rows:Deputy[]=[],urls:string[]=[];
   for(let page=1;page<=6;page++){
+    urls.push(chamberUrl(page));
     const payload=await json(chamberUrl(page),{headers:{Accept:'application/json'}});
     if(!Array.isArray(payload?.dados))throw new Error('A lista oficial da Câmara mudou de formato.');
     rows.push(...payload.dados.map((row:any)=>({name:String(row.nome||''),state:String(row.siglaUf||'').toUpperCase()})));
     const next=payload.links?.some((link:any)=>link?.rel==='next');
     if(!next)break;
+    if(page===6)throw new Error('Paginação da composição da Câmara incompleta.');
   }
   if(rows.length<500||new Set(rows.map(row=>normalize(row.name))).size!==rows.length)throw new Error('A composição atual da Câmara não pôde ser confirmada.');
-  return rows;
+  return {rows,provenance:{urls,checkedAt:new Date().toISOString(),sha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex')}};
 }
 
 async function executions(year:number){
@@ -63,51 +62,82 @@ async function executions(year:number){
       'codigodaemenda','anodaemenda','codigodoautordaemenda','nomedoautordaemenda',
       'tipodeemenda','valorempenhado','valorpago','valorrestosapagarpagos',
     ]);
-  const authors=new Map<string,AuthorExecution>();
-  for(const row of result.rows){
-    const code=String(row.codigodoautordaemenda||''),name=String(row.nomedoautordaemenda||'');
-    if(!/^\d{4}$/.test(code)||!name)throw new Error('Autor incompleto no arquivo comparativo oficial.');
+  return {...aggregateHouseExecutions(result.rows,year),sourcePublishedAt:version.publishedAt,provenance:{url:version.url,etag:version.etag,memberHash:result.memberHash}};
+}
+
+function cents(value:number){
+  const result=Math.round(value*100);
+  if(!Number.isFinite(value)||!Number.isSafeInteger(result))throw new Error('Valor comparativo acima da precisão segura.');
+  return result;
+}
+export function aggregateHouseExecutions(rows:readonly Record<string,string>[],year:number){
+  const authors=new Map<string,AuthorExecution>(),seen=new Set<string>(),ambiguousCodes=new Set<string>();
+  for(const row of rows){
+    const code=String(row.codigodoautordaemenda||''),name=String(row.nomedoautordaemenda||'').trim();
+    if(!/^\d{4}$/.test(code)||!name||row.anodaemenda!==String(year)||
+      !new RegExp(`^${year}${code}\\d{4}$`).test(row.codigodaemenda)||!normalize(row.tipodeemenda).includes('individual'))
+      throw new Error('Identificação ou recorte incompleto no arquivo comparativo oficial.');
+    const identity=JSON.stringify(Object.entries(row).sort(([a],[b])=>a.localeCompare(b)));
+    if(seen.has(identity))throw new Error('Linha repetida no arquivo comparativo.');seen.add(identity);
+    if(ambiguousCodes.has(code))continue;
     const current=authors.get(code)||{code,name,paid:0,committed:0};
-    current.paid+=safeMoney(row.valorpago)+safeMoney(row.valorrestosapagarpagos);
-    current.committed+=safeMoney(row.valorempenhado);
-    authors.set(code,current);
+    if(normalize(current.name)!==normalize(name)){authors.delete(code);ambiguousCodes.add(code);continue;}
+    const paid=cents(current.paid)+cents(safeMoney(row.valorpago))+cents(safeMoney(row.valorrestosapagarpagos));
+    const committed=cents(current.committed)+cents(safeMoney(row.valorempenhado));
+    if(!Number.isSafeInteger(paid)||!Number.isSafeInteger(committed))throw new Error('Total comparativo acima da precisão segura.');
+    authors.set(code,{code,name:current.name,paid:paid/100,committed:committed/100});
   }
-  if(authors.size<500)throw new Error('O arquivo comparativo ainda não contém o universo esperado de autores RP6.');
-  return {authors:[...authors.values()],sourcePublishedAt:version.publishedAt};
+  return {authors:[...authors.values()],ambiguousCodes:[...ambiguousCodes]};
 }
 
 export function projectHousePosition(input:{
-  year:number;executionYear:number;authorCode:string;quota:number;authors:AuthorExecution[];
+  year:number;executionYear:number;authorCode:string;quota:number;authors:AuthorExecution[];ambiguousCodes?:string[];
   deputies:Deputy[];senateNames:Set<string>;sourcePublishedAt:string|null;
 }):HousePosition{
   const checkedAt=new Date().toISOString(),currentExecution=input.year===input.executionYear;
   if(!currentExecution)return {...unavailableHousePosition(input.year,input.executionYear,`A comparação e o cenário são publicados somente para a execução vigente (${input.executionYear}).`),sourcePublishedAt:input.sourcePublishedAt,checkedAt};
   if(!Number.isFinite(input.quota)||input.quota<=0)throw new Error('A cota individual confirmada não está disponível no retrato vigente.');
+  if(!input.sourcePublishedAt||!Number.isFinite(Date.parse(input.sourcePublishedAt)))throw new Error('Posição temporal da fonte comparativa indisponível.');
   const deputyNames=new Map(input.deputies.map(row=>[normalize(row.name),row]));
-  // Afastados do Senado podem hoje exercer mandato na Câmara. Nessa interseção,
-  // a composição atual da Câmara prevalece para evitar excluir um deputado.
-  const chamber=input.authors.filter(author=>!input.senateNames.has(normalize(author.name))||deputyNames.has(normalize(author.name)));
+  const authorCodes=new Set(input.authors.map(row=>row.code));
+  if(input.deputies.length<500||deputyNames.size!==input.deputies.length||authorCodes.size!==input.authors.length||
+    input.deputies.some(row=>!normalize(row.name)||!Object.values(stateByIbgeCode).includes(row.state)))
+    throw new Error('Universo da Câmara incompleto ou ambíguo.');
+  // Only positive exact matches to the current Chamber roster enter the universe.
+  const chamber=input.authors.filter(author=>deputyNames.has(normalize(author.name)));
+  const matches=new Set(chamber.map(author=>normalize(author.name)));
+  if(!chamber.length||chamber.length>input.deputies.length||matches.size!==chamber.length)
+    throw new Error('Composição da Câmara sem correspondência financeira unívoca.');
+  const partial=chamber.length<input.deputies.length||!!input.ambiguousCodes?.length;
+  for(const author of chamber){cents(author.paid);cents(author.committed);}
   const own=chamber.find(author=>author.code===input.authorCode);
   const ownDeputy=own&&deputyNames.get(normalize(own.name));
-  if(!own||!ownDeputy||chamber.length<500)throw new Error('Não foi possível conciliar o parlamentar com o universo comparativo da Câmara.');
-  const stateAuthors=chamber.filter(author=>deputyNames.get(normalize(author.name))?.state===ownDeputy.state);
-  if(!stateAuthors.length)throw new Error('A bancada estadual não pôde ser conciliada com a Câmara.');
-  const ordered=[...chamber].sort((a,b)=>b.paid-a.paid||a.name.localeCompare(b.name,'pt-BR'));
-  const rank=ordered.findIndex(author=>author.code===own.code)+1;
-  const awaiting=Math.max(0,own.committed-own.paid);
-  const projectedPaid=own.paid+awaiting;
-  const projectedRank=1+ordered.filter(author=>author.code!==own.code&&author.paid>projectedPaid).length;
-  const percentage=(amount:number)=>amount/input.quota*100;
-  return {year:input.year,executionYear:input.executionYear,currentExecution:true,status:'available',coverage:'confirmed',rank,totalDeputies:chamber.length,paidPercentage:percentage(own.paid),houseAveragePercentage:chamber.reduce((sum,author)=>sum+percentage(author.paid),0)/chamber.length,stateAveragePercentage:stateAuthors.reduce((sum,author)=>sum+percentage(author.paid),0)/stateAuthors.length,state:ownDeputy.state,committedAwaitingPayment:awaiting,projectedRank,quota:input.quota,sourcePublishedAt:input.sourcePublishedAt,checkedAt,message:'Comparação calculada com a execução RP6 publicada pelo Portal da Transparência, a composição parlamentar da Câmara e do Senado e a cota confirmada no retrato deste parlamentar.'};
+  if(!own||!ownDeputy)throw new Error('Parlamentar fora do universo comparativo confirmado da Câmara.');
+  const quota=cents(input.quota);if(quota<=0)throw new Error('Cota comparativa sem base positiva.');
+  const stateAuthors=chamber.filter(author=>deputyNames.get(normalize(author.name))!.state===ownDeputy.state);
+  const ownPaid=cents(own.paid),awaiting=Math.max(0,cents(own.committed)-ownPaid),projectedPaid=ownPaid+awaiting;
+  if(!Number.isSafeInteger(awaiting)||!Number.isSafeInteger(projectedPaid))throw new Error('Cenário acima da precisão segura.');
+  const rank=1+chamber.filter(author=>cents(author.paid)>ownPaid).length;
+  const projectedRank=1+chamber.filter(author=>author.code!==own.code&&cents(author.paid)>projectedPaid).length;
+  const average=(authors:AuthorExecution[])=>{
+    let total=0;for(const author of authors){total+=cents(author.paid);if(!Number.isSafeInteger(total))throw new Error('Média acima da precisão segura.');}
+    return Math.round(total/authors.length)/100;
+  };
+  return {year:input.year,executionYear:input.executionYear,currentExecution:true,status:'available' as const,coverage:partial?'partial' as const:'confirmed' as const,rank,
+    totalDeputies:chamber.length,paidPercentage:Number((ownPaid/quota*100).toFixed(2)),
+    houseAveragePercentage:null,stateAveragePercentage:null,state:ownDeputy.state,committedAwaitingPayment:awaiting/100,
+    projectedRank,quota:quota/100,sourcePublishedAt:input.sourcePublishedAt,checkedAt,
+    rankingBasis:'PUBLISHED_RP6_PAID_INCLUDING_REMAINS' as const,houseAveragePaid:average(chamber),stateAveragePaid:average(stateAuthors),
+    universe:{definition:'CURRENT_DEPUTIES_EXACT_NAME' as const,expected:input.deputies.length,matched:chamber.length,excludedAuthors:input.authors.length-chamber.length+(input.ambiguousCodes?.length||0)},
+    scenario:{kind:'SIMULATION' as const,additionalPaid:awaiting/100,projectedPaid:projectedPaid/100,rank:projectedRank},provenance:null,
+    message:`RP6 do exercício vigente: pago no exercício mais restos pagos, na posição publicada. ${partial?`Comparação parcial: ${chamber.length} de ${input.deputies.length} deputados conciliados${input.ambiguousCodes?.length?`; ${input.ambiguousCodes.length} código(s) com autoria ambígua excluído(s)`:''}; posição, médias e simulação consideram somente esse recorte, não a classificação completa da Câmara. `:'Universo: composição atual da Câmara, com correspondência exata e unívoca de nome no arquivo oficial. '}Empates compartilham posição. Médias em reais; percentuais médios indisponíveis sem cotas individuais dos pares. O cenário simula pagamento do saldo empenhado e não altera a posição oficial nem prevê pagamento.`};
 }
 
 async function loadHousePosition(year:number,executionYear:number,authorCode:string,quota:number):Promise<HousePosition>{
   if(year!==executionYear)return projectHousePosition({year,executionYear,authorCode,quota,authors:[],deputies:[],senateNames:new Set(),sourcePublishedAt:null});
-  const [execution,deputyRows,currentSenate,awaySenate]=await Promise.all([
-    executions(year),deputies(),json(senateCurrent,{headers:{Accept:'application/json'}}),json(senateAway,{headers:{Accept:'application/json'}}),
-  ]);
-  const senateNames=new Set([...senatorNames(currentSenate,'ListaParlamentarEmExercicio'),...senatorNames(awaySenate,'AfastamentoAtual')]);
-  return projectHousePosition({year,executionYear,authorCode,quota,authors:execution.authors,deputies:deputyRows,senateNames,sourcePublishedAt:execution.sourcePublishedAt});
+  const [execution,deputyRows]=await Promise.all([executions(year),deputies()]);
+  return {...projectHousePosition({year,executionYear,authorCode,quota,authors:execution.authors,ambiguousCodes:execution.ambiguousCodes,deputies:deputyRows.rows,senateNames:new Set(),sourcePublishedAt:execution.sourcePublishedAt}),
+    provenance:{archive:execution.provenance,chamber:deputyRows.provenance}};
 }
 
 export function housePosition(year:number,executionYear:number,authorCode:string,quota:number){

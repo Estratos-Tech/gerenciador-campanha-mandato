@@ -8,7 +8,7 @@ scope.clientMandates=async()=>({years:[2026]});
 scope.clientAuthor=async(_identity,year)=>({name:'TEST AUTHOR',authorCode:'9999',year});
 const {handleAmendments}=require('../lib/amendments');
 const {getFirestore}=require('firebase-admin/firestore');
-const {amendmentScopeHash}=require('../lib/amendment-cache');
+const {amendmentScopeHash,amendmentIdentityFingerprint}=require('../lib/amendment-cache');
 const {trackedAmendments}=require('../lib/amendment-tracking');
 const db=getFirestore(),tenant=`tracking-${Date.now()}`,other=`tracking-other-${Date.now()}`,uid=`tracking-user-${Date.now()}`;
 const code='202699990001',noteId='11111111-1111-4111-8111-111111111111';
@@ -16,7 +16,8 @@ const call=(data,tenantId=tenant)=>handleAmendments({auth:{uid,token:{email:'tes
 after(()=>db.terminate());
 
 test('acompanhamento isola tenant e autoria, preserva notas e repete gravação sem duplicar',async()=>{
-  for(const id of [tenant,other])await db.collection('tenants').doc(id).set({status:'active',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999',uf:'RO'}});
+  const owner={source:'camara',id:'123',name:'TEST AUTHOR',budgetAuthorCode:'9999',uf:'RO'};
+  for(const id of [tenant,other])await db.collection('tenants').doc(id).set({status:'active',parliamentarian:owner});
   await db.collection('users').doc(uid).set({active:true,role:'admin',tenantId:tenant,name:'Equipe Teste'});
   const parent=db.collection('amendmentMonitors').doc(tenant);
   const partial=await trackedAmendments(parent,new Map(),[2026]);
@@ -24,6 +25,7 @@ test('acompanhamento isola tenant e autoria, preserva notas e repete gravação 
   const scopeRef=parent.collection('scopes').doc(amendmentScopeHash(2026,'9999'));
   await scopeRef.set({year:2026,authorCode:'9999',schemaVersion:2});
   await scopeRef.collection('amendments').doc(code).set({active:true,row:{amendment:code,paymentStatus:'Empenhado sem pagamento',essential:{rp:'RP6'}}});
+  await parent.set({identityFingerprint:amendmentIdentityFingerprint(owner),activeScopes:[{year:2026,authorCode:'9999',scope:'a'.repeat(64),verified:true}]},{merge:true});
   await assert.rejects(call({action:'trackAmendment',amendment:'202688880001',active:true}),{code:'invalid-argument'});
   await assert.rejects(call({action:'trackAmendment',amendment:'202699990002',active:true}),{code:'failed-precondition'});
   await assert.rejects(call({action:'trackedList'},other),{code:'permission-denied'});
@@ -44,6 +46,23 @@ test('acompanhamento isola tenant e autoria, preserva notas e repete gravação 
   assert.equal(list.total,1);assert.equal(list.items[0].row.paymentStatus,'Empenhado sem pagamento');assert.equal(list.items[0].noteCount,1);
   assert.equal(list.items[0].ownerLabel,'Gabinete');assert.equal(list.items[0].priority,'high');
   assert.equal(list.items[0].stage,'waiting');
+  const page=await call({action:'trackedPage',year:2026});
+  assert.equal(page.items.length,1);assert.equal(page.next,null);
+  const summary=await call({action:'trackedSummary',year:2026});
+  assert.equal(summary.total,1);assert.equal(summary.stages.waiting,1);
+  const dossier=await call({action:'dossierTracking',amendment:code});
+  assert.equal(dossier.tracking.stage,'waiting');
+  const currentRevision=dossier.tracking.revision;
+  const operationId='22222222-2222-4222-8222-222222222222';
+  const request={action:'moveTrackedAmendment',amendment:code,stage:'reviewed',expectedRevision:currentRevision,operationId};
+  const moved=await call(request);
+  assert.equal(moved.revision,currentRevision+1);
+  assert.equal((await call(request)).revision,moved.revision);
+  assert.equal((await call({action:'trackedOperation',amendment:code,operationId})).status,'completed');
+  await assert.rejects(call({...request,stage:'queue'}),{code:'aborted'});
+  await assert.rejects(call({action:'moveTrackedAmendment',amendment:code,stage:'waiting',expectedRevision:currentRevision,operationId:'33333333-3333-4333-8333-333333333333'}),{code:'aborted'});
+  const history=await call({action:'trackedHistory',amendment:code});
+  assert.equal(history.entries[0].kind,'stage');
   const notes=await call({action:'trackedNotes',amendment:code});
   assert.equal(notes.notes.length,1);assert.equal(notes.notes[0].authorName,'Equipe Teste');
   await call({action:'trackAmendment',amendment:code,active:false});

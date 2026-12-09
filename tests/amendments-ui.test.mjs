@@ -483,6 +483,22 @@ test("atualização de todas as fontes fica fora da configuração do SIOP", () 
   assert.ok(html.indexOf("Atualizar todas as fontes") < html.indexOf('class="siop-settings"'));
 });
 
+test("execução vigente mostra skeleton desde a leitura inicial do contexto", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(AmendmentsDashboard, {
+      tenantId: "tenant-house-loading-test",
+      defaultName: "Parlamentar de teste",
+    }),
+  );
+  const panel = html.match(/<section class="card panel house-position"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(panel);
+  assert.match(panel, /aria-busy="true"/);
+  assert.match(panel, /Carregando execução vigente na Câmara/);
+  assert.equal((panel.match(/house-position-value-skeleton/g) || []).length, 4);
+  assert.match(panel, /house-position-scenario-skeleton/);
+  assert.doesNotMatch(panel, /Não informado/);
+});
+
 test("card reproduz complementação, responsável, último parecer e chamada do relatório", () => {
   const proposal = {
     id: "proposta-33193",

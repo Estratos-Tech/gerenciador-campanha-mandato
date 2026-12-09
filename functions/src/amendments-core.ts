@@ -202,19 +202,42 @@ export function siopClassification(programacao:unknown,dotacao:unknown) {
   const nature=d.length===5&&/^\d{4}(?:\d{4})?$/.test(d[3])?d[3]:'';
   return {budgetUnit:p.length===7&&/^\d{5}$/.test(p[1])?p[1]:'',actionCode:p.length===7&&/^[A-Z0-9]{4}$/i.test(p[5])?p[5].toUpperCase():'',rp:d.length===5&&/^\d$/.test(d[4])?`RP${d[4]}`:'',expenseGroup:nature?nature[1]:'',applicationMode:nature?nature.slice(2,4):''};
 }
-export async function siop(config: MonitorConfig): Promise<AmendmentRow[]> {
-  const token = await siopAccessToken(config);
+const siopItemsUrl='https://www.siop.planejamento.gov.br/modulo/impositivo/itens/api';
+const siopTokenNotReady=(value:Obj)=>Array.isArray(value?.errors)&&value.errors.some((error:Obj)=>/token used before issued|token (?:is )?not active|not valid before|\bnbf\b/i.test(String(error?.message||'')));
+type SiopAccess=Pick<MonitorConfig,'year'|'authorCode'|'siopCpf'|'siopPassword'|'siopToken'>;
+const waitForSiop=(milliseconds:number)=>new Promise<void>(resolve=>setTimeout(resolve,milliseconds));
+
+async function siopItems(config:SiopAccess,query:string,wait:(milliseconds:number)=>Promise<void>){
+  const sessions=config.siopCpf&&config.siopPassword?2:1;
+  for(let session=0;session<sessions;session++){
+    const token=await siopAccessToken(config);
+    let authorizationError:unknown;
+    for(let attempt=0;attempt<4;attempt++){
+      let result:Obj|undefined;
+      try{result=await json(siopItemsUrl,{method:'POST',redirect:'error',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query})});}
+      catch(error){if((error as {httpStatus?:number})?.httpStatus!==401)throw error;authorizationError=error;}
+      if(result&&!siopTokenNotReady(result))return result;
+      if(attempt<3)await wait(5000);
+    }
+    if(session===sessions-1){
+      if(authorizationError)throw authorizationError;
+      throw new Error('SIOP ainda não aceitou o token recém-emitido por diferença de horário entre os serviços. Tente atualizar novamente em alguns segundos.');
+    }
+  }
+  throw new Error('SIOP não concluiu a consulta de itens.');
+}
+
+/** A small read-only query used by the integrations settings connection test. */
+export async function testSiopItemsConnection(config:SiopAccess):Promise<boolean>{
+  const query=`{itens(filtro:{exercicio:${JSON.stringify(String(config.year))},autor:${JSON.stringify(config.authorCode)}}){classificacao{autor exercicio}}}`;
+  const result=await siopItems(config,query,waitForSiop);
+  return (result?.errors===undefined||Array.isArray(result.errors)&&!result.errors.length)&&Array.isArray(result?.data?.itens)&&result.data.itens.every((item:Obj)=>String(item?.classificacao?.exercicio)===String(config.year)&&/^\d{1,4}$/.test(String(item?.classificacao?.autor))&&String(item.classificacao.autor).padStart(4,'0')===config.authorCode);
+}
+
+export async function siop(config: MonitorConfig,wait:(milliseconds:number)=>Promise<void>=waitForSiop): Promise<AmendmentRow[]> {
   if (!config.authorCode) throw new Error('Informe o código do autor nas configurações.');
   const query = `{itens(filtro:{exercicio:${JSON.stringify(String(config.year))},autor:${JSON.stringify(config.authorCode)}}){classificacao{programacao emenda exercicio autor dotacao} valor{dotacao} detalhamento{classificacao{beneficiario} valor{beneficiario empenhado impedimento} metadados{prioridade}}}}`;
-  const fetchItems=(accessToken:string)=>json('https://www.siop.planejamento.gov.br/modulo/impositivo/itens/api', { method:'POST', headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'},body:JSON.stringify({query}) });
-  let result:Obj;
-  try { result=await fetchItems(token); }
-  catch(error) {
-    // The login may succeed while the impositivo API intermittently rejects its token.
-    // Retry only once with a new authenticated session; a manual token cannot be renewed.
-    if((error as {httpStatus?:number})?.httpStatus!==401||!config.siopCpf||!config.siopPassword)throw error;
-    result=await fetchItems(await siopAccessToken(config));
-  }
+  const result=await siopItems(config,query,wait);
   if (result.errors?.length) throw new Error('SIOP recusou a consulta. Confira o token, a permissão do usuário e o código do autor.');
   if (!Array.isArray(result.data?.itens)) throw new Error('SIOP retornou um formato não reconhecido.');
   return result.data.itens.flatMap((item: Obj) => {

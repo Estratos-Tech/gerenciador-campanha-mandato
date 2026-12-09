@@ -8,6 +8,30 @@ export const AMENDMENT_SOURCE_TTL_MS=60*60_000;
 export const AMENDMENT_DOCUMENT_TTL_MS=5*60_000;
 export const AMENDMENT_ERROR_RETRY_MS=5*60_000;
 
+export function amendmentIdentityFingerprint(owner: {
+  source?: unknown; id?: unknown; name?: unknown; budgetAuthorCode?: unknown;
+}) {
+  return createHash('sha256').update(JSON.stringify([owner.source, owner.id, owner.name, owner.budgetAuthorCode || ''])).digest('hex');
+}
+
+export function verifiedAmendmentAuthorScope(
+  owner: Record<string, unknown> | undefined,
+  monitor: {identityFingerprint?: unknown; activeScopes?: unknown} | undefined,
+  year: number,
+) {
+  if (owner?.source !== 'camara' || !/^\d+$/.test(String(owner.id ?? '')) ||
+      typeof owner.name !== 'string' || !owner.name.trim()) return null;
+  const identityFingerprint = amendmentIdentityFingerprint(owner);
+  if (monitor?.identityFingerprint !== identityFingerprint || !Array.isArray(monitor.activeScopes)) return null;
+  const matches = monitor.activeScopes.filter(scope => scope?.year === year);
+  const [scope] = matches;
+  if (matches.length !== 1 || scope?.verified !== true ||
+      typeof scope.authorCode !== 'string' || !/^\d{4}$/.test(scope.authorCode) ||
+      (owner.budgetAuthorCode && owner.budgetAuthorCode !== scope.authorCode) ||
+      typeof scope.scope !== 'string' || !/^[a-f0-9]{64}$/.test(scope.scope)) return null;
+  return {ownerName: owner.name, authorCode: scope.authorCode as string, sourceScope: scope.scope as string, identityFingerprint};
+}
+
 export type CacheStatus='miss'|'fresh'|'stale'|'partial'|'refreshing';
 export type CacheMetadata={schemaVersion:number;generatedAt?:number|null;lastAttemptAt?:number|null;lastSuccessAt?:number|null;sourceStatuses?:Record<string,string>;refreshLockUntil?:number|null;contentHash?:string};
 
