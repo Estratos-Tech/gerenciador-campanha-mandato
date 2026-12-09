@@ -10,6 +10,7 @@ export const sectionRoutes: Record<string, string> = {
   Pagamentos: '/pagamentos',
   Emendas: '/emendas',
   'Pesquisa legislativa': '/pesquisa-legislativa',
+  Assistente: '/assistente',
   Propostas: '/propostas',
   Comunicação: '/comunicacao',
   'Notas e reembolsos': '/reembolsos',

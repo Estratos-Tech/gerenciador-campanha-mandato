@@ -99,6 +99,8 @@ Remover essas exceções exige migração dos perfis existentes, testes de acess
 
 ## Revisão de segurança
 
+Para o novo chat, consulte a [matriz e o contrato de autorização de leitura](chat-leitura-contrato-local.md). O servidor resolve identidade/tenant/permissões, valida todas as ferramentas antes de ler e reautoriza durante a execução e antes da entrega WhatsApp. A autorização C02 canônica não libera coleções legadas por equivalência presumida. O payload do modelo/cliente não pode escolher outro tenant, segredo ou operação de escrita. Esta entrega não modifica regras de acesso direto nem publica novo endpoint MCP.
+
 Mudanças em papéis, regras, coleções privadas, webhooks, criptografia ou integrações financeiras exigem:
 
 1. teste positivo do perfil autorizado;

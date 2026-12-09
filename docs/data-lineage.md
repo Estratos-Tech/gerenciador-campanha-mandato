@@ -301,6 +301,8 @@ Os seguintes domínios aparecem também como destino de navegação, evidência 
 
 ## 10. Guardrail para novas fontes
 
+O [chat de leitura](chat-leitura-contrato-local.md) é consumidor de projeções autorizadas dos módulos, retratos de emendas já existentes e serviços de consulta oficial efêmera. Não materializa fontes nem salva pesquisas; respostas mantêm fontes, posição e limitações. A futura execução real envia pergunta/projeções necessárias ao Gemini com `store:false`, cujo limite é explicado no contrato. A fila técnica WhatsApp conserva seu ciclo operacional separado. Os ensaios desta entrega usam somente fixtures.
+
 Toda nova fonte deve registrar na spec e no código:
 
 - proprietário e finalidade;

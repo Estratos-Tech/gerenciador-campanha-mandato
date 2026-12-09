@@ -11,6 +11,7 @@ const MandateTerritory = lazy(() => import('./mandate-territory').then(m => ({de
 const MandateAgenda = lazy(() => import('./mandate-agenda').then(m => ({default:m.MandateAgenda})));
 const ReimbursementsView = lazy(() => import('./reimbursements-view').then(m => ({default:m.ReimbursementsView})));
 const LegislativeResearchView = lazy(() => import('./legislative-research-view').then(m => ({default:m.LegislativeResearchView})));
+const WorkspaceReadChat = lazy(() => import('./workspace-read-chat').then(m => ({default:m.WorkspaceReadChat})));
 const AmendmentsView = lazy(() => import('./amendments-view').then(m => ({default:m.AmendmentsView})));
 const BbBankSettings = lazy(() => import('./bb-bank-settings').then(m => ({default:m.BbBankSettings})));
 const AgendaView = lazy(() => import('./agenda-view').then(m => ({default:m.AgendaView})));
@@ -3956,9 +3957,9 @@ export default function ProductionPage() {
           const isPlatformAdmin =
             nextProfile.platformRole === 'platform_admin' ||
             u.email === 'gabrielols381@gmail.com';
-          const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos'];
+          const basicSections = ['Visão geral', 'Apoiadores', 'Rede e jornada', 'Mapa territorial', 'Agenda', 'Grupos', 'Assistente'];
           const adminSections = ['Propostas', 'Comunicação', 'Notas e reembolsos', 'Emendas', 'Pesquisa legislativa', 'Líderes / campanha', 'Financeiro', 'Pagamentos', 'Resultado Eleições 2026', 'Meu Resultado', 'Estratégias', 'Configurações'];
-          const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda'];
+          const territorySections = ['Visão geral', 'Apoiadores', 'Mapa territorial', 'Agenda', 'Assistente'];
           const allowedSections = isPlatformAdmin
             ? ['Administração da plataforma']
             : nextProfile.accessScope === 'territory_agenda'
@@ -4151,6 +4152,7 @@ export default function ProductionPage() {
     ...(admin ? [['Configurações', Settings2]] : []),
   ] as [string, any][];
   const nav = allNav.filter(([label]) => sectionAvailableInMode(label, tenant));
+  if (!platformAdmin) nav.push(['Assistente', MessageCircle]);
   if (mandate && !territoryAgendaOnly && !platformAdmin && !nav.some(([label]) => label === 'Meu Resultado')) {
     nav.unshift(['Meu Resultado', Vote]);
   }
@@ -4321,6 +4323,8 @@ export default function ProductionPage() {
     );
   else if (active === 'Notas e reembolsos' && admin && mandate)
     content = <ReimbursementsView key={currentTenantId} tenantId={currentTenantId} clientName={tenant?.parliamentarian?.name || tenant?.clientName || ''} />;
+  else if (active === 'Assistente')
+    content = <WorkspaceReadChat key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Pesquisa legislativa' && admin)
     content = <LegislativeResearchView key={currentTenantId} tenantId={currentTenantId} />;
   else if (active === 'Propostas' && admin && mandate) content = <MandateProposals />;

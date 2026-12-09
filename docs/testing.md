@@ -181,6 +181,8 @@ O backend integrado valida o ID token no Firebase Auth de HML e lê perfil e ten
 
 ## Evidência e atualização
 
+O [chat de leitura local](chat-leitura-contrato-local.md) tem testes em `functions/test/chat-*.test.cjs`, `tests/read-chat-*.test.mjs` e `tests/chat-simulation.test.mjs`. A suite unitária exclui `chat-runtime.integration.test.cjs`, executado por `npm run test:integration` no emulador. O teste de worker WhatsApp também simula Gemini/Meta para comprovar recusa de escrita e deduplicação, sem mensagem real. A prévia oferece os dois canais simulados; isso não substitui teste de configuração Gemini, entrega Meta ou navegação autenticada no ambiente publicado.
+
 O número de testes aprovados é uma evidência datada, não uma propriedade permanente do módulo. Registre execuções relevantes em [validation-log.md](validation-log.md), informando data, ambiente, comando ou cenário e limitações.
 
 Ao corrigir um defeito, acrescente primeiro ou junto um teste que reproduza a regressão. Ao mudar intencionalmente uma regra, atualize teste e documento canônico no mesmo conjunto de mudanças.

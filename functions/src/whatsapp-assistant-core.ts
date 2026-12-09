@@ -4,7 +4,7 @@ export type Module = typeof modules[number];
 export type Contact = {tenantId:string;userId?:string;name:string;phone:string;enabled:boolean;modules:Module[];paymentAlerts:boolean;consent:boolean;version:string;enabledAt:number};
 // A telephone is an authentication route for an existing login, never a second
 // authority for permissions. Legacy contacts must be explicitly linked again.
-export function linkedModules(contact:Contact, profile:any, systemMode?:string):Module[] {
+export function linkedModules(contact:Pick<Contact,'userId'|'tenantId'>, profile:any, systemMode?:string):Module[] {
  if(!contact.userId||!profile||profile.active!==true||profile.tenantId!==contact.tenantId)return [];
  const allowed:readonly string[]=profile.accessScope==='territory_agenda'
   ? ['agenda','mapa','apoiadores']

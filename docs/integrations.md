@@ -1,5 +1,7 @@
 # Integrações
 
+O [contrato local do chat de leitura](chat-leitura-contrato-local.md) documenta a nova integração Gemini Interactions API, configuração protegida, flags, ferramentas e limites de compatibilidade. Os testes desta entrega usam transporte simulado, sem validar a configuração de HML ou adicionar um servidor MCP. Os conectores oficiais existentes são reutilizados, sem persistir resultados por meio do chat.
+
 O inventário detalhado de endpoints, arquivos materializados, coleções intermediárias e telas consumidoras está no [Mapa de fontes e linhagem de dados](data-lineage.md). Este documento mantém as regras normativas das integrações; o mapa mantém a rastreabilidade ponta a ponta.
 
 ## Política comum

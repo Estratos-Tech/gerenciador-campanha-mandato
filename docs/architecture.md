@@ -36,6 +36,8 @@ O frontend usa `BrowserRouter`; a URL é a fonte de verdade da seção ativa. `l
 
 Áreas funcionais externas ao shell são carregadas com `React.lazy` e `Suspense`. Os listeners de coleções operacionais do Firestore são abertos apenas quando a seção ativa declara que consome aquele conjunto de dados; tenant, perfil e autorização continuam sendo carregados no shell. Essa otimização não altera as regras de segurança nem transforma a presença de um link em autorização.
 
+O [chat de leitura local](chat-leitura-contrato-local.md) acrescenta `/assistente` à SPA e a action `createPerson/readChat` ao backend modular existente. Site e worker WhatsApp compartilham executor/autorização/leitores, com Gemini configurável e flags desligadas por padrão. Não introduz servidor MCP, plataforma adicional ou publicação remota; a compatibilidade C02 está limitada ao adaptador de orçamento descrito no contrato.
+
 ## Modos do produto
 
 Um tenant pode operar em `campaign` ou `mandate`, conforme `Tenant.systemMode`.

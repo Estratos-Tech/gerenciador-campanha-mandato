@@ -150,3 +150,32 @@ test('ativação com número fictício é rejeitada e não altera a integração
  await assert.rejects(handleWhatsAppAssistant(req({assistantAction:'saveIntegration',version:state.integration.version,values:{enabled:true,businessPhone:'15550218644'}})),/fictícios/);
  const after=await handleWhatsAppAssistant(req({assistantAction:'state'}));assert.equal(after.integration.version,state.integration.version);assert.equal(after.integration.businessPhone,'5561999990001');
 });
+
+test('novo chat factual usa Gemini simulado, não cria agenda e não duplica envio',async()=>{
+ const {processAssistantWhatsApp}=require('../lib/whatsapp-assistant'),{createCipheriv,randomBytes}=require('node:crypto'),{Timestamp,FieldValue}=require('firebase-admin/firestore');
+ const oldEnv={flag:process.env.WHATSAPP_READ_CHAT_ENABLED,key:process.env.GEMINI_API_KEY,model:process.env.MANDATO_AI_CHAT_MODEL};
+ process.env.WHATSAPP_READ_CHAT_ENABLED='true';process.env.GEMINI_API_KEY='synthetic-not-real';process.env.MANDATO_AI_CHAT_MODEL='synthetic-model';
+ const config={enabled:true,businessPhone:'5561999990001',phoneNumberId:'123',metaToken:'synthetic-meta',appSecret:'synthetic-secret',verifyToken:'synthetic-verify'};
+ const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',Buffer.from(process.env.BB_BANK_CONFIG_KEY,'base64'),iv);cipher.setAAD(Buffer.from('whatsapp-assistant-v1'));
+ const ciphertext=Buffer.concat([cipher.update(JSON.stringify(config)),cipher.final()]).toString('base64');
+ await db.doc('whatsappAssistantPrivate/integration').set({enabled:true,version:'synthetic-read-config',encrypted:{iv:iv.toString('base64'),ciphertext,tag:cipher.getAuthTag().toString('base64')}});
+ await db.doc('users/'+uid).update({active:true,role:'admin',accessScope:'full',platformRole:FieldValue.delete()});
+ const contactId=prefix+'-read-contact';await db.doc('whatsappAssistantContacts/'+contactId).set({userId:uid,tenantId:a,name:'Synthetic',phone:'5561999991111',modules:['agenda'],enabled:true,consent:true,version:'read-v1',enabledAt:0});
+ const fetchBefore=global.fetch,sent=[];let unsafe=true,ai=0;
+ global.fetch=async(url,options)=>{
+  const body=JSON.parse(options.body);
+  if(String(url).includes('generativelanguage.googleapis.com')){ai++;assert.equal(body.store,false);return Response.json(body.generation_config.tool_choice==='none'?{status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'Resposta sintética de consulta'}]}]}:{status:'requires_action',steps:[{type:'function_call',id:'read-call',name:unsafe?'agenda.create':'consult_records',arguments:unsafe?{}:{module:'agenda'}}]});}
+  assert.match(String(url),/^https:\/\/graph.facebook.com\//);sent.push(body);return Response.json({messages:[{id:'read-message-'+sent.length}]});
+ };
+ try{
+  const before=(await db.collection('events').where('tenantId','==',a).get()).size;
+  for(const suffix of ['blocked','allowed']){
+   unsafe=suffix==='blocked';const ref=db.doc('whatsappAssistantJobs/'+prefix+'-read-'+suffix);
+   await ref.set({tenantId:a,contactId,contactVersion:'read-v1',kind:'reply',text:unsafe?'Agende uma visita':'Minha agenda',status:'queued',createdAt:Timestamp.now()});
+   await processAssistantWhatsApp.run({data:await ref.get()});await processAssistantWhatsApp.run({data:await ref.get()});
+   assert.equal((await ref.get()).data().status,'accepted');assert.equal((await ref.get()).data().text,'');
+  }
+  assert.equal((await db.collection('events').where('tenantId','==',a).get()).size,before);assert.equal(sent.length,2);assert.equal(ai,3);
+  assert.match(sent[0].text.body,/Nenhuma alteração/);assert.match(sent[1].text.body,/Resposta sintética/);
+ }finally{global.fetch=fetchBefore;for(const [key,value] of [['WHATSAPP_READ_CHAT_ENABLED',oldEnv.flag],['GEMINI_API_KEY',oldEnv.key],['MANDATO_AI_CHAT_MODEL',oldEnv.model]]){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+});

@@ -6,13 +6,16 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildReadOnlyBackend } from './backend.mjs';
 import { createLocalApi } from './real-api.mjs';
+import { createChatSimulationApi } from './chat-simulation.mjs';
 import { createProtectedInlabsCredentials } from './protected-inlabs-credentials.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const { values } = parseArgs({ options: { port: { type: 'string', default: '4175' } } });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Porta da prévia inválida.');
 const origin = `http://127.0.0.1:${port}`;
-const localApi = createLocalApi(await buildReadOnlyBackend(root), { origin, loadBackend: () => buildReadOnlyBackend(root), credentials: createProtectedInlabsCredentials() });
+const backend=await buildReadOnlyBackend(root);
+const localApi = createLocalApi(backend, { origin, loadBackend: () => buildReadOnlyBackend(root), credentials: createProtectedInlabsCredentials() });
+const chatApi=createChatSimulationApi(backend,{origin});
 const firebaseStub = '\0preview:firebase';
 const callableStub = '\0preview:callable';
 const csp = `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:${port}; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self'; object-src 'none'; form-action 'none'; base-uri 'self'`;
@@ -29,7 +32,7 @@ const server = await createServer({
   ] },
   plugins: [react(), {
     name: 'isolated-visual-test', enforce: 'pre',
-    configureServer(server) { server.middlewares.use(localApi); },
+    configureServer(server) { server.middlewares.use(chatApi); server.middlewares.use(localApi); },
     resolveId(source, importer) {
       if (source === 'firebase/functions') return callableStub;
       if (/\/lib\/firebase(?:\.ts)?$/.test(source.replaceAll('\\', '/')) ||

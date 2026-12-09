@@ -1,4 +1,6 @@
 import { runtimeServiceAccount } from './runtime-environment';
+import {assertChatActor} from './chat-authorization';
+import type {ChatActor} from './chat-engine';
 import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport,enrichExecutionDocument,enrichBudgetExecution} from './whatsapp-amendment-execution';
 import {amendmentOverview,amendmentQuestion} from './whatsapp-amendments';
 import {applyConsultationAnswerPlan,planConsultationAnswer} from './whatsapp-answer';
@@ -25,7 +27,7 @@ import {defineSecret} from 'firebase-functions/params';
 import {authorized,Contact,hash,phoneAliases,modules,Module,parseContact,paymentAlert,projectRecord,selectedModule,verifySignature,linkedModules,agendaWriteAllowed} from './whatsapp-assistant-core';
 if(!getApps().length)initializeApp();
 const db=getFirestore(),master=defineSecret('BB_BANK_CONFIG_KEY');
-const opts={region:'southamerica-east1',serviceAccount:runtimeServiceAccount(),secrets:[master],timeoutSeconds:240,memory:'512MiB' as const};
+const opts={region:'southamerica-east1',serviceAccount:runtimeServiceAccount(),secrets:[master,...(process.env.WHATSAPP_READ_CHAT_ENABLED==='true'?[defineSecret('GEMINI_API_KEY')]:[])],timeoutSeconds:240,memory:'512MiB' as const};
 const integration=db.collection('whatsappAssistantPrivate').doc('integration');
 const contacts=db.collection('whatsappAssistantContacts'),jobs=db.collection('whatsappAssistantJobs');
 const credentialKeys=['accountId','aiToken','phoneNumberId','metaToken','appSecret','verifyToken','alertTemplate','businessPhone'] as const;
@@ -100,6 +102,16 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
  const linked=await linkedContact(c);if(!linked)throw Error('Login vinculado inativo ou não autorizado.');c=linked;
  if(!authorized(c,c.tenantId,module))throw Error('Módulo não autorizado.');
  const tenant=(await db.collection('tenants').doc(c.tenantId).get()).data();if(tenant?.status!=='active')throw Error('Cliente inativo.');
+ return readWorkspaceRecords(linked,tenant,module,query);
+}
+/** Shared, read-only projection. Only server-created chat contexts can use it. */
+export async function readChatRecords(actor:ChatActor,module:Module,query?:Query){
+ assertChatActor(actor);
+ if(!(actor.recordModules||actor.modules).includes(module)||module==='pesquisa'||module==='agenda'&&(query?.source&&query.source!=='parlamentar'||['votes','laws'].includes(String(query?.view))))throw new HttpsError('permission-denied','Consulta não autorizada neste adaptador de leitura.');
+ return readWorkspaceRecords({tenantId:actor.tenantId,userId:actor.uid,linkedRole:actor.profile.role,leaderId:String(actor.profile.leaderId||'')},actor.tenant,module,query);
+}
+async function readWorkspaceRecords(linked:{tenantId:string;userId?:string;linkedRole?:string;leaderId?:string},tenant:any,module:Module,query?:Query){
+ const c=linked;
  const mandateData=await assistantMandateData(module,tenant,query);if(mandateData)return mandateData;
  if(module==='configuracoes')return {records:[projectRecord(c.tenantId,tenant,['name','clientName','systemMode','status','tseCandidateNumber','tseOfficeCode','tseUf'])],notice:'Somente dados gerais do cliente. Credenciais, certificados e permissões de outras pessoas nunca são disponibilizados.'};
  if(module==='pesquisa'){
@@ -110,13 +122,13 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
  if(module==='emendas'){
   const snapshots=await db.collection('amendmentMonitors').doc(c.tenantId).collection('sources').get();
   // Do not expose old snapshots after changing the client's parliamentarian.
-  const owner=tenant.parliamentarian; if(!owner)return {records:[],notice:'Parlamentar não cadastrado.'};
+  const owner=tenant.parliamentarian; if(!owner)return {records:[],unavailable:true,notice:'Parlamentar não cadastrado.'};
   // Scope hashes encode the author, year and code. Current snapshots are checked against current identity.
   const root=(await db.collection('amendmentMonitors').doc(c.tenantId).get()).data();
-  if(!root?.encrypted)return {records:[],notice:'Monitoramento ainda não configurado.'};
+  if(!root?.encrypted)return {records:[],unavailable:true,notice:'Monitoramento ainda não configurado.'};
   const d=createDecipheriv('aes-256-gcm',Buffer.from(master.value(),'base64'),Buffer.from(root.encrypted.iv,'base64'));d.setAAD(Buffer.from(`amendments:${c.tenantId}`));d.setAuthTag(Buffer.from(root.encrypted.tag,'base64'));
   const cfg=JSON.parse(Buffer.concat([d.update(Buffer.from(root.encrypted.ciphertext,'base64')),d.final()]).toString());
-  if(owner.budgetAuthorCode?cfg.authorCode!==owner.budgetAuthorCode:cfg.name!==owner.name)return {records:[],notice:'Atualize o monitoramento do parlamentar.'};
+  if(owner.budgetAuthorCode?cfg.authorCode!==owner.budgetAuthorCode:cfg.name!==owner.name)return {records:[],unavailable:true,notice:'Atualize o monitoramento do parlamentar.'};
   const scope=hash(JSON.stringify([cfg.name,cfg.year,cfg.authorCode]));
   const scopes:string[]=root.activeScopes?.filter((x:any)=>x.authorCode===cfg.authorCode&&(!query?.year||Number(x.year)===query.year)).map((x:any)=>x.scope)||[scope];
   const result={scope,scopes,records:snapshots.docs.filter(d=>scopes.includes(d.data().scope)).map(doc=>{
@@ -157,7 +169,7 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
 
 async function clientElectionResults(tenant:any){
  const office=String(tenant.tseOfficeCode||''),number=String(tenant.tseCandidateNumber||''),sequence=String(tenant.tseCandidateSequence||''),uf=String(tenant.tseUf||'').toLowerCase();
- if(!/^[135678]$/.test(office)||!/^\d{1,5}$/.test(number)||!['ac','al','ap','am','ba','ce','df','es','go','ma','mt','ms','mg','pa','pb','pr','pe','pi','rj','rn','rs','ro','rr','sc','sp','se','to'].includes(uf))return {records:[],notice:'Candidato eleitoral não vinculado corretamente nas configurações.'};
+ if(!/^[135678]$/.test(office)||!/^\d{1,5}$/.test(number)||!['ac','al','ap','am','ba','ce','df','es','go','ma','mt','ms','mg','pa','pb','pr','pe','pi','rj','rn','rs','ro','rr','sc','sp','se','to'].includes(uf))return {records:[],unavailable:true,notice:'Candidato eleitoral não vinculado corretamente nas configurações.'};
  const records:any[]=[],warnings:string[]=[];
  for(const turn of ['1','2']){
   if(turn==='2'&&!['1','3'].includes(office))continue;
@@ -226,7 +238,7 @@ export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whats
  const job=await db.runTransaction(async tx=>{const d=(await tx.get(ref)).data();if(d?.status!=='queued')return null;tx.update(ref,{status:'processing'});return d;});if(!job)return;
  try{
   const cfg=await config();let c=await validContact(job);if(!cfg.enabled||!c){await ref.update({status:'cancelled'});return;}
-  let payload:any;let requiredModule:Module|undefined;
+  let payload:any;let requiredModule:Module|undefined;let verifyReadChatDelivery:(()=>Promise<void>)|undefined;
   if(job.kind==='alert'){
    requiredModule='emendas';
    if(!cfg.alertTemplate||!c.paymentAlerts||!c.modules.includes('emendas')){await ref.update({status:'cancelled'});return;}
@@ -236,7 +248,16 @@ export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whats
    let audioFailure=false;
    if(job.audioId){try{question=await transcribeWhatsApp(cfg,job.audioId,job.audioSha256);}catch{audioFailure=true;question='';}c=await validContact(job);if(!c){await ref.update({status:'cancelled',audioId:'',audioSha256:''});return;}}
    const conversationReply=smallTalkReply(question);
-   if(conversationReply){payload={type:'text',text:{body:conversationReply}};}
+   if(process.env.WHATSAPP_READ_CHAT_ENABLED==='true'&&!audioFailure){
+    try{
+     const {askWorkspaceChat,renderReadChatWhatsApp,createReadChatDeliveryGuard}=await import('./chat-runtime');
+     const caller={uid:c.userId!,channel:'whatsapp' as const,contactId:job.contactId};
+     verifyReadChatDelivery=await createReadChatDeliveryGuard(caller);
+     const response=await askWorkspaceChat(caller,{message:question});
+     payload={type:'text',text:{body:renderReadChatWhatsApp(response)}};
+    }catch{payload={type:'text',text:{body:'Não consegui consultar os dados agora. Confira sua permissão e a configuração do assistente com o administrador. Nenhuma alteração foi realizada.'}};}
+   }
+   else if(conversationReply){payload={type:'text',text:{body:conversationReply}};}
    else if(audioFailure){payload={type:'text',text:{body:'Não consegui transcrever esse áudio. Envie um áudio mais curto (até 10 MB) ou escreva sua pergunta.'}};}else{
    const context=await conversationFor(c,job.contactId);
    const contextRef=db.collection('whatsappAssistantStateElectionContext').doc(job.contactId);
@@ -359,6 +380,7 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
    }
   }
   c=await validContact(job);const latest=await config();if(!c||!latest.enabled||latest.version!==cfg.version||requiredModule&&!authorized(c,job.tenantId,requiredModule)){await ref.update({status:'cancelled'});return;}
+  await verifyReadChatDelivery?.();
   await ref.update({status:'sending'});
   const r=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:c.phone,...payload}),signal:AbortSignal.timeout(20000)});
   if(!r.ok)throw Error(`WhatsApp HTTP ${r.status}`);const result=await r.json() as any;if(!result.messages?.[0]?.id)throw Error('WhatsApp sem identificador.');

@@ -42,6 +42,8 @@ Tokens Meta, app secret, verify token, IDs de número e credenciais de IA ficam 
 
 ## Implementação e testes
 
+O novo [chat de leitura no site e WhatsApp](../chat-leitura-contrato-local.md) compartilha motor e dados autorizados, sem ações de escrita no catálogo. A ativação é explícita por canal e não remove o fluxo legado enquanto desligada. O contrato distingue a consulta efêmera de documentos da fila operacional de entrega, explica a matriz C02 limitada a orçamento e fornece a demonstração local simulada. Não há comprovação de envio Meta/Gemini real nesta entrega.
+
 - Backend: `functions/src/whatsapp-*.ts` e partes de `functions/src/index.ts`.
 - Interface: `app/whatsapp-assistant-settings.tsx`, `app/amendment-notification-button.tsx`.
 - Testes: `functions/test/whatsapp-*.test.cjs`.

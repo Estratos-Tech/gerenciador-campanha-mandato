@@ -62,6 +62,8 @@
 - [Plano de ação da auditoria](plano-de-acao.md)
 - [Plano local — Stitch e tramitação](stitch-tramitacao-plano-local.md)
 - [Plano de correção das leituras da Câmara](camara-plano-correcao-leitura.md)
+- [Plano local — chat no site e WhatsApp, Gemini e MCP](chat-whatsapp-leitura-plano-local.md)
+- [Chat de leitura — contrato local e limites](chat-leitura-contrato-local.md)
 - [Registro de validações](validation-log.md)
 - [Modelo de módulo](templates/module.md)
 - [Modelo de ADR](templates/adr.md)

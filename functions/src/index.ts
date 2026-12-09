@@ -1,6 +1,7 @@
 import { postContractRosterSync } from './contract-roster-sync';
 import { runtimeServiceAccount, applicationOrigin } from './runtime-environment';
 import { handleLegislativeResearch } from './legislative-research';
+import { handleReadChat } from './chat-runtime';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
 import { handleReimbursements } from './reimbursements';
@@ -1635,11 +1636,15 @@ export const getInvitation = onCall(callableOptions, async (request) => {
 export const createPerson = onCall(
   {
     ...callableOptions,
-    secrets: [...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY'), ...inlabsResearchSecrets],
+    secrets: [...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY'), ...inlabsResearchSecrets, ...(process.env.MANDATO_AI_CHAT_ENABLED==='true'?[defineSecret('GEMINI_API_KEY')]:[])],
     timeoutSeconds: 540,
     memory: '1GiB',
   },
   async (request) => {
+    if (request.data?.action === 'readChat') {
+      const {action:_action,...data}=request.data;
+      return handleReadChat({...request,data});
+    }
     if (request.data?.action === 'legislativeResearch') return handleLegislativeResearch(request);
     const profile = await currentProfile(request.auth?.uid);
     if (request.data?.action === 'compliance') return runComplianceCheck(profile, request.data);
