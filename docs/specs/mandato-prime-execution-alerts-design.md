@@ -1,5 +1,7 @@
 # Alertas de execução — prévia Stitch
 
+> O modelo e a fixture citados abaixo ainda não estão versionados nesta revisão. As verificações registradas dizem respeito à prévia local.
+
 ## Escopo
 
 Esta é a primeira adaptação visual da rota `budget/alertas` para o RF-14, usando a tela original [Alertas de Execução do Stitch](../references/stitch/stitch_design_system_component_library/alertas_de_execu_o_mandato_prime/code.html) como referência. O escopo desta entrega é somente a prévia local do shell TEST; não declara concluído o RF-14 nem ativa dados ou ações reais.
@@ -10,7 +12,7 @@ A tela conserva a composição do Stitch: título e descrição, filtros compact
 
 ## Dados e ações
 
-`ExecutionAlertPage` em [stitch-execution-alerts.ts](../../lib/stitch-execution-alerts.ts) implementa o DTO consumido pela prévia, incluindo escopo, evidências, cobertura, leitura e indicadores em centavos. O [adaptador de fixture](../../tests/fixtures/stitch-execution-alerts.ts) calcula prioridades, filtros, paginação e resumos; seus recibos são isolados por instância de usuário/gabinete e perdidos ao sair da página. Exemplos sintéticos incluem bloqueio, conflito financeiro sem valor atribuível, prazos próximo/vencido, baseline sem entrega e resolução documentada. Não há consulta a fontes oficiais.
+`ExecutionAlertPage` em `stitch-execution-alerts.ts` implementa o DTO consumido pela prévia, incluindo escopo, evidências, cobertura, leitura e indicadores em centavos. A fixture `tests/fixtures/stitch-execution-alerts.ts` calcula prioridades, filtros, paginação e resumos; seus recibos são isolados por instância de usuário/gabinete e perdidos ao sair da página. Exemplos sintéticos incluem bloqueio, conflito financeiro sem valor atribuível, prazos próximo/vencido, baseline sem entrega e resolução documentada. Não há consulta a fontes oficiais.
 
 O [contrato C04-A1 v1](mandato-prime-execution-alerts-contract.md) define o alvo de implementação: evidência, prioridade, prazo, agregação com cobertura, deduplicação, leitura individual, resolução, falhas e último retrato válido. A prévia agora consome esse DTO com validação de identidade/exercício e rejeição de resposta incompatível. A integração remota depende da projeção autorizada e de adaptadores com evidência verificável; a Callable de conformidade que consulta CNPJ sob demanda não substitui esses alertas.
 

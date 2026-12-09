@@ -1,5 +1,7 @@
 # C04-B1 v1 — Perfil de beneficiário e filtros de vínculos
 
+> A fixture, o componente de emenda e o adaptador Stitch citados abaixo ainda não estão versionados nesta revisão. Os registros de verificação descrevem uma prévia local.
+
 ## Escopo e revisão
 
 Contrato de apresentação RF-15, RF-11 e RN-02/03/07, baseado nas operações existentes de [amendments.ts](../../functions/src/amendments.ts) e nos DTOs de [amendments-beneficiary-profile.tsx](../../app/amendments-beneficiary-profile.tsx). Escopo revisado: consulta de CNPJ exato, exercícios e filtros locais dos vínculos retornados. Não inclui diretório de todos os beneficiários, pesquisa remota por nome, exportação ou escrita cadastral. A regra financeira permanece no [Módulo Emendas](../modules/amendments.md).
@@ -33,7 +35,7 @@ Inicial sem perfil; carregamento de contexto e consulta; validação inválida; 
 
 ## Implementação e limites
 
-[StitchBeneficiaries](../../firebase-app/stitch-beneficiaries.tsx) usa a referência original [Beneficiários e entidades](../references/stitch/stitch_design_system_component_library/benefici_rios_entidades_mandato_prime/code.html) e componentes/tokens Stitch compartilhados. A rota `/budget/beneficiarios` no shell TEST usa [fixture](../../tests/fixtures/stitch-beneficiaries-source.ts) explicitamente sintética; o backend real não é chamado. DTOs do contrato existente não autorizam declarar integração remota. Filtros, estados e agregação são verificáveis localmente; autorização real permanece responsabilidade da Callable.
+[StitchBeneficiaries](../../firebase-app/stitch-beneficiaries.tsx) usa a referência original [Beneficiários e entidades](../references/stitch/stitch_design_system_component_library/benefici_rios_entidades_mandato_prime/code.html) e componentes/tokens Stitch compartilhados. A rota `/budget/beneficiarios` no shell TEST usa uma fixture explicitamente sintética (`tests/fixtures/stitch-beneficiaries-source.ts`); o backend real não é chamado. DTOs do contrato existente não autorizam declarar integração remota. Filtros, estados e agregação são verificáveis localmente; autorização real permanece responsabilidade da Callable.
 
 ## Verificação local
 
@@ -41,9 +43,9 @@ Inicial sem perfil; carregamento de contexto e consulta; validação inválida; 
 
 ## Ajuste de apresentação
 
-A consulta enfatiza as emendas vinculadas, agrupadas por exercício e código. O componente completo [StitchAmendmentCard](../../components/stitch/amendment-card.tsx), também consumido pela Consulta de Emendas, exibe somente vínculos do CNPJ; o DTO do perfil não fornece dotação ou execução global da emenda e não deve fabricá-las. Filtros restringem os registros dentro de cada emenda. O resumo financeiro do CNPJ fica recolhido inicialmente. Cards desta tela não aplicam gradiente no hover. O campo CNPJ recebe máscara progressiva `00.000.000/0000-00`, com transporte e URL em dígitos.
+A consulta enfatiza as emendas vinculadas, agrupadas por exercício e código. O componente completo `amendment-card.tsx`, também consumido pela Consulta de Emendas, exibe somente vínculos do CNPJ; o DTO do perfil não fornece dotação ou execução global da emenda e não deve fabricá-las. Filtros restringem os registros dentro de cada emenda. O resumo financeiro do CNPJ fica recolhido inicialmente. Cards desta tela não aplicam gradiente no hover. O campo CNPJ recebe máscara progressiva `00.000.000/0000-00`, com transporte e URL em dígitos.
 
 
-O card específico de Beneficiários foi removido. `StitchAmendmentCard` fixa o layout Stitch e o comportamento expansível sobre `AmendmentResultCard`; seu CSS é propriedade do componente. Consulta e Beneficiários usam o mesmo renderizador de identidade, indicadores, ações, programa, linha do tempo e tabela canônica de nove colunas. O adaptador `beneficiaryAmendmentCardRow` em [stitch-beneficiaries.ts](../../lib/stitch-beneficiaries.ts) preserva os registros do CNPJ/ano sem produzir projeção financeira global, RP ou programas ausentes. A ausência de totais globais permanece `null`; não usar o resumo agregado do CNPJ como total de uma emenda individual. A prévia não passa tenant nem habilita chamadas remotas ao expandir.
+O card específico de Beneficiários foi removido. `StitchAmendmentCard` fixa o layout Stitch e o comportamento expansível sobre `AmendmentResultCard`; seu CSS é propriedade do componente. Consulta e Beneficiários usam o mesmo renderizador de identidade, indicadores, ações, programa, linha do tempo e tabela canônica de nove colunas. O adaptador `beneficiaryAmendmentCardRow` em `stitch-beneficiaries.ts` preserva os registros do CNPJ/ano sem produzir projeção financeira global, RP ou programas ausentes. A ausência de totais globais permanece `null`; não usar o resumo agregado do CNPJ como total de uma emenda individual. A prévia não passa tenant nem habilita chamadas remotas ao expandir.
 
 O adaptador marca registros do DTO resumido como `publishedLink`; a tabela canônica conserva cada registro e seu rótulo de valor, sem inferir metadados operacionais ausentes. A verificação posterior da componentização executou os testes de Beneficiários, multiexercício e `tests/amendments-ui.test.mjs`. No navegador, Consulta e Beneficiários apresentaram as mesmas três ações, sete indicadores e nove colunas, com os cinco registros do CNPJ de exemplo preservados na primeira emenda. Os dois temas foram conferidos.

@@ -101,7 +101,7 @@ Logout limpa contexto e listeners em memória, além de encerrar a sessão Fireb
 
 ## Compatibilidade e liberação
 
-A Callable nova não corrige nem substitui automaticamente verificações legadas das outras funções ou regras. Permanecem riscos identificados no [handoff backend](../../work/mandato-prime/backend-handoff.md); não confundir a existência deste contrato com conclusão da migração de segurança.
+A Callable nova não corrige nem substitui automaticamente verificações legadas das outras funções ou regras. Permanecem os riscos descritos no [modelo de segurança](../security-model.md); não confundir a existência deste contrato com conclusão da migração de segurança.
 
 Antes de apontar a nova tela ao backend real, confirmar função disponível no projeto/emulador correto. Função ausente é indisponibilidade, nunca motivo para bypass. Sem autorização explícita não executar deploy, migração remota, criação de contas ou mudanças de provedor. Cenários controlados precisam ser identificados como simulados.
 

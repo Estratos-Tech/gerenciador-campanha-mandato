@@ -1,5 +1,7 @@
 # C04-P1 v1 — Consulta e alertas de programas
 
+> O modelo e a fixture Stitch citados abaixo ainda não estão versionados nesta revisão. As verificações registradas dizem respeito à prévia local.
+
 ## Escopo revisado
 
 Contrato de apresentação das operações existentes de Programas em [amendments.ts](../../functions/src/amendments.ts) e dos tipos de [transfer-programs.ts](../../functions/src/transfer-programs.ts). Abrange duas telas no shell TEST: `/budget/programas` e `/budget/alertas-programas`, ambas subordinadas ao destino C02 `budget.programs` e à permissão `orcamento.emendas.read`. O backend conserva sua própria autorização de sessão, tenant, UF e identidade, inclusive antes da resposta. Parâmetros de URL não concedem acesso. Não cria nova arquitetura nem muda as operações atuais.
@@ -43,7 +45,7 @@ Carregamento inicial centralizado, resultado, vazio no retrato, histórico de al
 
 `ProgramSnapshot` é um envelope interno do adaptador de apresentação (`year,monitorYear,uf,checkedAt,partial,programs,programNotifications`), e não um novo retorno da Callable. Um adaptador remoto futuro deverá compor as respostas das ações existentes sem inventar timestamps ou cobertura ausentes; até isso ser implementado, a fonte é somente sintética.
 
-[Modelo e validações](../../lib/stitch-programs.ts), [fixture](../../tests/fixtures/stitch-programs.ts) e [duas telas](../../firebase-app/stitch-programs.tsx) adotam os campos acima. Integração real, conectores adicionais e ações de comunicação/aptidão continuam pendentes. A referência funcional canônica de coleta, RP e prazos permanece no [Módulo Emendas](../modules/amendments.md#programas-chamamentos-e-prazos-do-transferegov).
+`lib/stitch-programs.ts`, `tests/fixtures/stitch-programs.ts` e [duas telas](../../firebase-app/stitch-programs.tsx) adotam os campos acima. Integração real, conectores adicionais e ações de comunicação/aptidão continuam pendentes. A referência funcional canônica de coleta, RP e prazos permanece no [Módulo Emendas](../modules/amendments.md#programas-chamamentos-e-prazos-do-transferegov).
 
 
 ## Verificação local em 2026-12-07
