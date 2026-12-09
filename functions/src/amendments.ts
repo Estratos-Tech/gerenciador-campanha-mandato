@@ -10,8 +10,6 @@ import {handleAmendmentDiagnostics,semanticDiagnosticContent} from './amendment-
 import {collectDiscretionaryProposals} from './amendments-discricionarias';
 import {operationalParcerias,PARCERIAS_OPERATIONAL_VERSION} from './amendments-parcerias';
 import {projectAmendmentFinancials} from './amendment-financial-projection';
-import {municipalBudgetParcels} from './mandato-budget-municipalities';
-import {projectMandatoBudgetSummary} from './mandato-budget-summary';
 import {coverageForAmendment} from './amendment-source-coverage';
 import {publicImpediments,PUBLIC_IMPEDIMENT_VERSION} from './amendments-public-impediments';
 import {markAllNotificationsRead,notificationPage,unreadNotificationCounts,type NotificationScope} from './amendment-notifications';
@@ -507,7 +505,6 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
       tx.update(r,{activeScopes,identityFingerprint});
     });
     for(const {config,error} of resolved){if(!selectedYears.includes(config.year)||Date.now()>deadline)continue;const scope=digest([config.name,config.year,config.authorCode]);
-    const publicProgressStart=progressCompleted;let publicSourceIndex=0;
     const collected:AmendmentRow[]=[],capturedPayloads:CapturedPayload[]=[];
     const adapters=publicAdapters.map(([source,adapter])=>[source,source==='parcerias'?(c:MonitorConfig)=>operationalParcerias(c,collected):adapter] as [Source,(c:MonitorConfig)=>Promise<AmendmentRow[]>]);
     const publicProgressStart=progressCompleted;

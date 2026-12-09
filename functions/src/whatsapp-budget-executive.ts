@@ -75,7 +75,7 @@ export async function readAssistantBudgetExecutive(db:Firestore,tenantId:string,
       const result=await readMaterializedAmendments(tenantId,{
         name:scope.ownerName,year,authorCode:scope.authorCode,enabled:false,
       },1,false);
-      exercises.push({year,summary:result.executiveSummary,generatedAt:result.generatedAt,evidence:{
+      exercises.push({year,generatedAt:result.generatedAt,evidence:{
         scopeId:amendmentScopeHash(year,scope.authorCode,result.schemaVersion===1?1:2),contentHash:result.contentHash,
         sources:result.sources.map(source=>({source:source.source,status:String(source.status),checkedAt:source.checkedAt??null,successAt:source.successAt??null})),
       }});
@@ -86,7 +86,7 @@ export async function readAssistantBudgetExecutive(db:Firestore,tenantId:string,
   const summaries=exercises.flatMap(exercise=>exercise.summary&&exercise.generatedAt?[exercise.summary]:[]);
   const unavailableYears=exercises.filter(exercise=>!exercise.summary||!exercise.generatedAt).map(exercise=>exercise.year);
   if(!summaries.length)return {...empty,exercises,unavailableYears,
-    notice:hasAuthorizedScope?'Retrato materializado indisponível para os exercícios solicitados. Atualize o monitoramento do gabinete.':
+    notice:hasAuthorizedScope?'Resumo executivo indisponível neste retrato. Consulte o painel de emendas.':
       'Autoria materializada indisponível para os exercícios solicitados. Atualize o monitoramento do gabinete.'};
   const executiveSummary=years.length===1?summaries[0]:combineMandatoBudgetSummaries(summaries,years);
   return {...empty,query:effectiveQuery,executiveSummary,exercises,unavailableYears,generatedAt:years.length===1?exercises[0].generatedAt:undefined,
