@@ -92,6 +92,10 @@ A action `notificationPage` recebe `kind` (`amendments` ou `programs`) e um curs
 
 Menu, sino, páginas de alertas e tela legada compartilham o mesmo estado em memória por tenant, com uma consulta de `state` simultânea e um ciclo de atualização por minuto enquanto houver consumidores. Retomar visibilidade também solicita atualização. A leitura individual invalida respostas anteriores e preserva o retrato anterior se falhar. Ao desmontar o último consumidor, o estado é descartado e respostas pendentes são invalidadas; nenhum dado é persistido no navegador. O catálogo de programas permanece independente do estado compartilhado de notificações.
 
+## Atualização manual
+
+O botão de atualização inicia uma coleta protegida por bloqueio por tenant. Tentativas simultâneas retornam erro de consulta em andamento, sem declarar nova atualização concluída. Se a instância cair e o bloqueio expirar, o progresso anteriormente marcado como em execução passa a interrompido; o retrato anterior continua disponível e uma nova tentativa pode iniciar outra coleta. A Callable manual usa 1 GiB e concorrência 4 para reduzir falhas por memória durante a coleta e leituras paralelas.
+
 ## Fontes
 
 - Portal da Transparência: execução e documentos pelos arquivos CSV públicos, sem chave de API na coleta principal.
@@ -262,7 +266,7 @@ Os modais longos de detalhes, descrições e linha do tempo mantêm a rolagem de
 
 Consultas possuem limites de fonte e paginação. Análise automatizada deve citar somente IDs presentes no conjunto validado. O resultado não confirma ineditismo, vigência, constitucionalidade ou viabilidade jurídica.
 
-A busca materializada devolve um resumo executivo do recorte completo dos filtros no servidor, separado da página exibida, com cobertura e contribuições por emenda. A comparação vigente com a Câmara usa somente a soma das dotações RP6 confirmadas no retrato do mesmo autor e exercício; falta ou conflito em uma dessas dotações torna a cota indisponível. Cobertura parcial de outras fontes não invalida uma dotação SIOP confirmada; a comparação continua identificando separadamente cobertura parcial do universo da Câmara. Quando o arquivo oficial não contém todos os deputados da composição atual ou apresenta nomes divergentes para um código de autor, a comparação exclui os códigos ambíguos e considera apenas os autores conciliados por nome exato; o cabeçalho da seção identifica a comparação parcial. Os cards da Casa e da bancada exibem o valor médio pago em reais por deputado conciliado, com o valor exato no título; os percentuais médios continuam indisponíveis sem as cotas individuais dos pares.
+A comparação vigente com a Câmara usa somente a soma das dotações RP6 confirmadas no retrato do mesmo autor e exercício; falta ou conflito em uma dessas dotações torna a cota indisponível. Cobertura parcial de outras fontes não invalida uma dotação SIOP confirmada; a comparação continua identificando separadamente cobertura parcial do universo da Câmara. Quando o arquivo oficial não contém todos os deputados da composição atual ou apresenta nomes divergentes para um código de autor, a comparação exclui os códigos ambíguos e considera apenas os autores conciliados por nome exato; o cabeçalho da seção identifica a comparação parcial. Os cards da Casa e da bancada exibem o valor médio pago em reais por deputado conciliado, com o valor exato no título; os percentuais médios continuam indisponíveis sem as cotas individuais dos pares.
 
 O dossiê mostra a cobertura documental em identificação do beneficiário, planejamento e objeto, execução financeira, execução física e prestação de contas. Os percentuais são contagens de critérios documentais encontrados, com checklist visível; não medem aplicação correta do dinheiro. Prestação de contas fica indisponível enquanto não houver conector oficial vinculado. O cálculo acompanha o dossiê persistido e sua versão.
 

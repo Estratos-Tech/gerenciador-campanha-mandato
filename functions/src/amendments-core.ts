@@ -649,8 +649,8 @@ export async function siop(
   wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds)),
 ): Promise<AmendmentRow[]> {
-  let token = await siopAccessToken(config);
   if (!config.authorCode) throw new Error("Informe o código do autor nas configurações.");
+  let token = await siopAccessToken(config);
   const query = `{itens(filtro:{exercicio:${JSON.stringify(String(config.year))},autor:${JSON.stringify(config.authorCode)}}){classificacao{programacao emenda exercicio autor dotacao} valor{dotacao} detalhamento{classificacao{beneficiario} valor{beneficiario empenhado impedimento} metadados{prioridade}}}}`;
   const fetchItems = (accessToken: string) =>
     json(siopItemsUrl, {

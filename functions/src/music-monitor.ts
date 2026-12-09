@@ -1,3 +1,4 @@
+import { runtimeServiceAccount } from './runtime-project';
 // @ts-nocheck
 import {requireLegacyMandatoBoundary,requireLegacyMandatoGlobal} from './mandato-authorization';
 import { integrationSecretValue, integrationSecretBindings } from './integration-credentials';
@@ -20,8 +21,6 @@ const metaUserId = defineSecret('META_IG_USER_ID');
 export const musicMonitorSecrets = [openAiKey, metaToken, metaInstagramToken, metaUserId];
 const region = 'southamerica-east1';
 const timeZone = 'America/Sao_Paulo';
-const runtimeServiceAccount =
-  'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com';
 
 const clean = (value = '') => String(value)
   .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -66,7 +65,7 @@ const addressWords = (value = '') => matchingWords(value).filter((word) =>
 
 const currentCatholicEventsSource =
   'https://brasiliacomcriancas.com.br/calendario-de-festas-juninas-em-brasilia-2026/';
-const verifiedInstagramOverrides = new Map<string, any>([
+const verifiedInstagramOverrides = new Map<string, any>(([
   // Capelas com perfil próprio confirmado por nome, localidade e vínculo paroquial.
   ['arq-532-capela-1', { username: 'pnsfatimabsb', confirmationMethod: 'google_verified_name_location' }],
   ['arq-564-capela-1', { username: 'capelanossasenhoradelourdesbsb', confirmationMethod: 'google_verified_name_location' }],
@@ -217,7 +216,7 @@ const verifiedInstagramOverrides = new Map<string, any>([
   ['arq-581', { username: 'pnsfatima', confirmationMethod: 'google_verified_name_location' }],
   ['arq-582', { username: 'icm.paroquia', confirmationMethod: 'google_verified_name_location' }],
   ['arq-621', { username: 'pnsmaedosmigrantes', confirmationMethod: 'google_verified_name_location' }],
-].map(([id, data]) => [id, {
+] as [string, any][]).map(([id, data]) => [id, {
   ...data,
   sourceUrl: data.sourceUrl || (data.confirmationMethod === 'google_verified_name_location'
     ? `https://www.instagram.com/${data.username}/`
@@ -1785,7 +1784,7 @@ export async function handleMusicEvents(request: any) {
 export const manageMusicEvents = onCall({
   region,
   cors: true,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount: runtimeServiceAccount(),
   secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1793,7 +1792,7 @@ export const manageMusicEvents = onCall({
 
 export const processSundayMassAuditBatch = onTaskDispatched({
   region,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount: runtimeServiceAccount(),
   secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1805,8 +1804,8 @@ export const processSundayMassAuditBatch = onTaskDispatched({
 
 export const processWeekdayMassAuditBatch = onTaskDispatched({
   region,
-  serviceAccount: runtimeServiceAccount,
-  invoker: [runtimeServiceAccount],
+  serviceAccount: runtimeServiceAccount(),
+  invoker: [runtimeServiceAccount()],
   secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1818,7 +1817,7 @@ export const processWeekdayMassAuditBatch = onTaskDispatched({
 
 const musicAuditBatchOptions = {
   region,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount: runtimeServiceAccount(),
   secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',
@@ -1882,7 +1881,7 @@ export const auditMusicEvents = onSchedule({
   schedule: '0 7,16 * * *',
   timeZone,
   region,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount: runtimeServiceAccount(),
   secrets: integrationSecretBindings([openAiKey, metaInstagramToken, metaUserId]),
   timeoutSeconds: 540,
   memory: '1GiB',

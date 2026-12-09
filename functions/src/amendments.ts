@@ -1,9 +1,8 @@
 import {authorizeMandatoLegacyBoundary,mandatoAuthorizationError} from './mandato-authorization';
+import { runtimeServiceAccount } from './runtime-project';
 import {handleCollectiveSnapshot} from './amendment-collective-snapshot';
 import {recordMandatoSourceObservation} from './mandato-integration-health';
 import {projectStateFinancials,stateFinancialSummaries} from './amendment-state-financials';
-import {municipalBudgetParcels} from './mandato-budget-municipalities';
-import {projectMandatoBudgetSummary} from './mandato-budget-summary';
 import {reconstructPortalDocuments,withReconstructedDocuments,documentReconstructionStatus} from './amendment-document-reconstruction';
 import {projectMunicipalityFinancials,municipalFinancialSummaries} from './amendment-municipality-financials';
 import {projectMunicipalityIndications,municipalIndicationSummaries} from './amendment-municipality-indications';
@@ -11,8 +10,6 @@ import {handleAmendmentDiagnostics,semanticDiagnosticContent} from './amendment-
 import {collectDiscretionaryProposals} from './amendments-discricionarias';
 import {operationalParcerias,PARCERIAS_OPERATIONAL_VERSION} from './amendments-parcerias';
 import {projectAmendmentFinancials} from './amendment-financial-projection';
-import {municipalBudgetParcels} from './mandato-budget-municipalities';
-import {projectMandatoBudgetSummary} from './mandato-budget-summary';
 import {coverageForAmendment} from './amendment-source-coverage';
 import {publicImpediments,PUBLIC_IMPEDIMENT_VERSION} from './amendments-public-impediments';
 import {markAllNotificationsRead,notificationPage,unreadNotificationCounts,type NotificationScope} from './amendment-notifications';
@@ -53,7 +50,7 @@ import {SectorSource} from './amendments-core';
 import {currentOperation,recordCacheObservation,recordIntegrationDeferral,recordIntegrationFailure,recordLineageStep, runObservedOperation} from './observability';
 if (!getApps().length) initializeApp();
 const db=getFirestore(), master=defineSecret('BB_BANK_CONFIG_KEY');
-const options={region:'southamerica-east1', serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com', secrets:[master], timeoutSeconds:540, memory:'512MiB' as const};
+const options={region:'southamerica-east1', serviceAccount:runtimeServiceAccount(), secrets:[master], timeoutSeconds:540, memory:'512MiB' as const};
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function seal(value: MonitorConfig, tenant:string) {
   return sealProtectedConfiguration(value,configurationEncryptionKey(master),amendmentConfigurationAad(tenant));
@@ -169,7 +166,7 @@ export async function readMaterializedAmendments(tenant:string,config:MonitorCon
   const stamp=(value:any)=>value?.toMillis?.()??null;
   const freshness=cacheFreshness(metadata?{schemaVersion:metadata.schemaVersion,generatedAt:stamp(metadata.generatedAt),lastAttemptAt:stamp(metadata.lastAttemptAt),lastSuccessAt:stamp(metadata.lastSuccessAt),sourceStatuses:metadata.sourceStatuses,refreshLockUntil,contentHash:metadata.contentHash}:null);
   if(legacy)Object.assign(freshness,{cacheStatus:'partial',partial:true,stale:true});
-  if(!metadata){recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'miss',refreshKey:scope.id,sourceStatus:'miss',recordsRead:0,recordsWritten:0,durationMs:Date.now()-startedAt});return {executiveSummary:projectMandatoBudgetSummary(config,[],false),rows:[] as Unified[],page:1,programFilterVersion:1,programKey,programOptions:[] as AmendmentProgramIdentity[],programCatalogAvailable:false,total:0,hasMore:false,sources:[],conflictCount:0,conflicts:[],...freshness,partial:true,message:'Nenhuma coleta materializada para este exercício. Use Atualizar para iniciar a consulta.'};}
+  if(!metadata){recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'miss',refreshKey:scope.id,sourceStatus:'miss',recordsRead:0,recordsWritten:0,durationMs:Date.now()-startedAt});return {rows:[] as Unified[],page:1,programFilterVersion:1,programKey,programOptions:[] as AmendmentProgramIdentity[],programCatalogAvailable:false,total:0,hasMore:false,sources:[],conflictCount:0,conflicts:[],...freshness,partial:true,message:'Nenhuma coleta materializada para este exercício. Use Atualizar para iniciar a consulta.'};}
   const [documents,programSource,sourceMetadata]=await Promise.all([
     scope.collection('amendments').get(),
     root(tenant).collection('sources').doc('programas-transferegov').get().then(snapshot=>snapshot.data()).catch(()=>undefined),
@@ -179,7 +176,7 @@ export async function readMaterializedAmendments(tenant:string,config:MonitorCon
   const projectionCoverage=sourceMetadata.docs.map(doc=>({source:doc.id,status:String(doc.data().status||'unavailable'),message:doc.data().coverage?.message||'',successAt:doc.data().successAt?.toDate?.().toISOString()||null,checkedAt:doc.data().checkedAt?.toDate?.().toISOString()||null,sourcePublishedAt:doc.data().sourcePublishedAt?.toDate?.().toISOString?.()||doc.data().sourcePublishedAt||null}));
   const reconstructed=await reconstructPortalDocuments(root(tenant),config,sourceInfo.get('transparencia'));
   const allFnasRows=documents.docs.filter(doc=>doc.data().active!==false).flatMap(doc=>(doc.data().row?.rows||[]).filter((row:AmendmentRow)=>row.source==='fnas'));
-  const rows=documents.docs.filter(doc=>doc.data().active!==false).map(doc=>{const row=doc.data().row as Unified;const coverage=coverageForAmendment(projectionCoverage,row.amendment,sourceInfo.get('investsus-fns'));const states=projectStateFinancials(row.amendment,withReconstructedDocuments([...row.rows,...allFnasRows.filter((other:AmendmentRow)=>other.amendment!==row.amendment)],reconstructed),coverage);return {...row,financial:projectAmendmentFinancials(row.amendment,row.rows,coverage),stateFinancials:stateFinancialSummaries(states),municipalBudgetParcels:municipalBudgetParcels(states),municipalFinancials:municipalFinancialSummaries(projectMunicipalityFinancials(row.amendment,withReconstructedDocuments([...row.rows,...allFnasRows.filter((other:AmendmentRow)=>other.amendment!==row.amendment)],reconstructed),coverage)),municipalIndications:municipalIndicationSummaries(projectMunicipalityIndications(row.amendment,row.rows,coverage))};});
+  const rows=documents.docs.filter(doc=>doc.data().active!==false).map(doc=>{const row=doc.data().row as Unified;const coverage=coverageForAmendment(projectionCoverage,row.amendment,sourceInfo.get('investsus-fns'));const reconstructedRows=withReconstructedDocuments([...row.rows,...allFnasRows.filter((other:AmendmentRow)=>other.amendment!==row.amendment)],reconstructed);const states=projectStateFinancials(row.amendment,reconstructedRows,coverage);return {...row,financial:projectAmendmentFinancials(row.amendment,row.rows,coverage),stateFinancials:stateFinancialSummaries(states),municipalFinancials:municipalFinancialSummaries(projectMunicipalityFinancials(row.amendment,reconstructedRows,coverage)),municipalIndications:municipalIndicationSummaries(projectMunicipalityIndications(row.amendment,row.rows,coverage))};});
   freshness.contentHash=digest([metadata.contentHash,semanticDiagnosticContent(rows)]);
   const programCatalogAvailable=typeof programScope==='string'&&programSource?.scope===programScope&&Array.isArray(programSource.rows);
   if(programKey.startsWith('transferegov')&&!programCatalogAvailable)throw new Error('Os vínculos dos programas de transferência estão indisponíveis. Tente novamente ou selecione Todos os programas.');
@@ -187,10 +184,8 @@ export async function readMaterializedAmendments(tenant:string,config:MonitorCon
   const ordered=paidAmendments(rows,row=>row.paymentStatus==='Pagamento registrado',false);
   const {matchedRows,...selected}=amendmentProgramPage(ordered,programs,{programKey,page,onlyPaid});
   const conflicts=matchedRows.flatMap(row=>row.conflicts||[]);
-  const executiveSummary=projectMandatoBudgetSummary(config,matchedRows,!freshness.partial);
   recordCacheObservation({cacheHit:true,cacheAgeMs:freshness.cacheAgeMs,staleServed:freshness.stale,refreshReason:freshness.cacheStatus,refreshKey:scope.id,sourceStatus:freshness.cacheStatus,recordsRead:documents.size,recordsWritten:0,durationMs:Date.now()-startedAt});
-  const executiveSummary=projectMandatoBudgetSummary(config,matchedRows,!freshness.partial);
-  return {...selected,executiveSummary,stateFinancialVersion:1,municipalFinancialVersion:1,documentEvidence:documentReconstructionStatus(reconstructed),programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>{
+  return {...selected,stateFinancialVersion:1,municipalFinancialVersion:1,documentEvidence:documentReconstructionStatus(reconstructed),programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>{
     const snapshot=sourceInfo.get(source),coverage=snapshot?.coverage||{};
     return {source,status,checkedAt:snapshot?.checkedAt?.toDate?.().toISOString()||null,successAt:snapshot?.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:snapshot?.sourcePublishedAt||null,message:coverage.message||snapshot?.message||(status==='not_configured'?'Complemento não ativado; a consulta pública permanece disponível.':status==='not_connected'?'Fonte sem contrato de API de emendas confirmado.':status==='ok'?'Última coleta concluída.':source==='investsus-fns'&&status==='partial'?'Coleta pública com cobertura parcial; propostas anteriores podem estar preservadas.':'Último snapshot preservado; fonte não atualizada.'),failedTargets:Array.isArray(coverage.failedTargets)?coverage.failedTargets:[],deferredTargets:Array.isArray(coverage.deferredTargets)?coverage.deferredTargets:[],connectorRunId:coverage.connectorRunId||null,operationId:coverage.operationId||null,retryAfterAt:coverage.retryAfterAt?.toDate?.().toISOString?.()||coverage.retryAfterAt||null};
   }),conflictCount:conflicts.length,conflicts,...freshness,partial:freshness.partial||freshness.cacheStatus==='miss'};
@@ -346,11 +341,12 @@ function notificationScopes(raw:any,owner:Identity,config:MonitorConfig|null|und
   const amendments:string[]=belongs?(raw?.activeScopes?.filter((x:any)=>(raw?.identityFingerprint===identityFingerprint||x.authorCode===config!.authorCode)&&(config!.monitorAllYears||x.year===config!.year)).map((x:any)=>x.scope)||[digest([config!.name,config!.year,config!.authorCode])]):[];
   return {amendments:[...new Set(amendments)],programs:typeof raw?.programScope==='string'?[raw.programScope]:[]};
 }
-function publicRefreshProgress(raw:any){
+export function publicRefreshProgress(raw:any){
   const value=raw?.refreshProgress;
   if(!value||typeof value!=='object')return null;
   const total=Math.max(1,Math.min(100,Number(value.total)||1)),completed=Math.max(0,Math.min(total,Number(value.completed)||0));
-  return {status:['running','complete','error'].includes(value.status)?value.status:'running',year:Number.isInteger(value.year)?value.year:null,source:typeof value.source==='string'&&/^[a-z0-9-]{2,40}$/.test(value.source)?value.source:'unknown',statusLabel:typeof value.statusLabel==='string'?value.statusLabel.slice(0,100):'',completed,total,updatedAt:value.updatedAt?.toDate?.().toISOString()||null};
+  const expired=value.status==='running'&&(raw?.lockUntil?.toMillis?.()??0)<=Date.now();
+  return {status:expired?'error':['running','complete','error'].includes(value.status)?value.status:'running',year:Number.isInteger(value.year)?value.year:null,source:typeof value.source==='string'&&/^[a-z0-9-]{2,40}$/.test(value.source)?value.source:'unknown',statusLabel:expired?'Atualização interrompida; tente novamente.':typeof value.statusLabel==='string'?value.statusLabel.slice(0,100):'',completed,total,deferredSources:Array.isArray(value.deferredSources)?value.deferredSources.filter((item:unknown)=>typeof item==='string'&&/^\d{4}-(?:investsus-fns|fnas|programas-transferegov)$/.test(item)).slice(0,6):[],updatedAt:value.updatedAt?.toDate?.().toISOString()||null};
 }
 async function state(tenant:string,uid:string) {
   const [doc,owner,programsUf,snapshots,notices,programNotices]=await Promise.all([
@@ -509,7 +505,6 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
       tx.update(r,{activeScopes,identityFingerprint});
     });
     for(const {config,error} of resolved){if(!selectedYears.includes(config.year)||Date.now()>deadline)continue;const scope=digest([config.name,config.year,config.authorCode]);
-    const publicProgressStart=progressCompleted;let publicSourceIndex=0;
     const collected:AmendmentRow[]=[],capturedPayloads:CapturedPayload[]=[];
     const adapters=publicAdapters.map(([source,adapter])=>[source,source==='parcerias'?(c:MonitorConfig)=>operationalParcerias(c,collected):adapter] as [Source,(c:MonitorConfig)=>Promise<AmendmentRow[]>]);
     const publicProgressStart=progressCompleted;
@@ -1092,8 +1087,7 @@ export async function handleAmendments(req:CallableRequest) {
   } else if(action==='sync') {
     const requestedYear=req.data.year===undefined?undefined:Number(req.data.year);
     if(requestedYear!==undefined){if(!Number.isInteger(requestedYear))throw new HttpsError('invalid-argument','Ano inválido.');await scopedAuthor(tenant,requestedYear);}
-    try{await syncAmendments(tenant,requestedYear,{forceFnsRefresh:true,forceSourceRefresh:true});}
-    catch(error){if(!(error instanceof HttpsError&&error.code==='aborted'&&/Já existe uma consulta em andamento/.test(error.message)))throw error;}
+    await syncAmendments(tenant,requestedYear,{forceFnsRefresh:true,forceSourceRefresh:true});
   }
   else if(action==='readAll') {
     const selectedKind=req.data?.kind;
@@ -1124,7 +1118,7 @@ export async function handleAmendments(req:CallableRequest) {
   }
   return result;
 }
-export const manageAmendments=onCall({...options,cors:true,invoker:'private'},handleAmendments);
+export const manageAmendments=onCall({...options,cors:true,invoker:'private',memory:'1GiB',concurrency:4},handleAmendments);
 export const pollAmendments=onSchedule({...options,memory:'1GiB',schedule:'every 60 minutes',timeZone:'America/Sao_Paulo',retryCount:0},async()=>{
   assertCredentialFirestoreProject(db);
   const monitors=await db.collection('amendmentMonitors').get();

@@ -8,6 +8,7 @@ import {handleMandatoOnboarding} from './mandato-onboarding';
 import {initializeMandatoGovernance} from './mandato-initial-governance';
 import {handleMandatoMembershipV2} from './mandato-membership-v2';
 import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant,requireLegacyMandatoGlobal} from './mandato-authorization';
+import { appOrigin as runtimeAppOrigin, runtimeServiceAccount } from './runtime-project';
 import {auditCallable,callableAuditStage,callableAuditScope} from './callable-audit';
 import { resolveMandatoAccess } from './mandato-access';
 import {handleMandatoSelf} from './mandato-self';
@@ -94,13 +95,11 @@ export { snapshotInstagramAnalytics } from './instagram-analytics';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const region = 'southamerica-east1';
-const appOrigin = 'https://campanha-ulissis-lima-hml.web.app';
-const runtimeServiceAccount =
-  'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com';
+const appOrigin = runtimeAppOrigin();
 const callableOptions = {
   region,
   cors: true,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount: runtimeServiceAccount(),
 };
 const aiCallableOptions = {
   ...callableOptions,
@@ -193,9 +192,9 @@ export const mandatoIntegrations = onCall({
 const mandatoLegislativeEnabled = defineBoolean('MANDATO_LEGISLATIVE_ENABLED', { default: false });
 export const mandatoLegislative = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',concurrency:4}, request =>
   handleMandatoLegislative(db, request.auth?.uid, request.data, mandatoLegislativeEnabled.value()));
-export const scheduleLegislativeMonitors = onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 15 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:120},
+export const scheduleLegislativeMonitors = onSchedule({region,serviceAccount:runtimeServiceAccount(),schedule:'every 15 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:120},
   () => queueLegislativeMonitors(db,mandatoLegislativeEnabled.value()).then(()=>undefined));
-export const processLegislativeMonitor = onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoLegislativeJobs/{jobId}',timeoutSeconds:540,memory:'512MiB',concurrency:4,maxInstances:4,retry:true},
+export const processLegislativeMonitor = onDocumentCreated({region,serviceAccount:runtimeServiceAccount(),document:'mandatoLegislativeJobs/{jobId}',timeoutSeconds:540,memory:'512MiB',concurrency:4,maxInstances:4,retry:true},
   event => processLegislativeMonitorJob(db,event.params.jobId,mandatoLegislativeEnabled.value()).then(()=>undefined));
 const mandatoPoliticalEnabled = defineBoolean('MANDATO_POLITICAL_ENABLED', { default: false });
 const mandatoIntakeTokenKey=integrationCredentialParam('MANDATO_INTAKE_TOKEN_KEY');
@@ -240,9 +239,9 @@ export const mandatoCoach=onCall({...callableOptions,timeoutSeconds:180,memory:'
   handleMandatoCoach(db,request.auth?.uid,request.data,{enabled:mandatoBriefsEnabled.value()}));
 export const mandatoBriefExports=onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',concurrency:4},request=>
   handleMandatoBriefExports(db,request.auth?.uid,request.data,mandatoBriefsEnabled.value()));
-export const processMandatoBriefExportJob=onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoBriefExportJobs/{jobId}',timeoutSeconds:540,memory:'1GiB',concurrency:2,maxInstances:4,retry:true},
+export const processMandatoBriefExportJob=onDocumentCreated({region,serviceAccount:runtimeServiceAccount(),document:'mandatoBriefExportJobs/{jobId}',timeoutSeconds:540,memory:'1GiB',concurrency:2,maxInstances:4,retry:true},
   event=>processMandatoBriefExport(db,event.params.jobId,mandatoBriefsEnabled.value()).then(()=>undefined));
-export const recoverMandatoBriefExportJobs=onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 5 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:540,memory:'1GiB'},
+export const recoverMandatoBriefExportJobs=onSchedule({region,serviceAccount:runtimeServiceAccount(),schedule:'every 5 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:540,memory:'1GiB'},
   ()=>recoverMandatoBriefExports(db,mandatoBriefsEnabled.value()).then(()=>undefined));
 const financeSyncToken = defineSecret('FINANCE_SYNC_TOKEN');
 const whatsappPhoneNumberId = defineSecret('META_PHONE_NUMBER_ID');

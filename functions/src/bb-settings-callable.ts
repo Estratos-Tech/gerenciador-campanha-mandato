@@ -1,4 +1,5 @@
 import {requireLegacyMandatoBoundary} from './mandato-authorization';
+import { runtimeServiceAccount } from './runtime-project';
 import { integrationSecretValue, integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject } from './integration-credentials';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -46,7 +47,7 @@ async function authorize(request: CallableRequest) {
   return { uid: request.auth.uid, tenantId };
 }
 
-export const manageBbBankSettings = onCall({region:'southamerica-east1',cors:true,timeoutSeconds:60,serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',secrets: integrationSecretBindings([master,legacySecret])}, async request => {
+export const manageBbBankSettings = onCall({region:'southamerica-east1',cors:true,timeoutSeconds:60,serviceAccount:runtimeServiceAccount(),secrets: integrationSecretBindings([master,legacySecret])}, async request => {
   const {uid,tenantId} = await authorize(request);
   const data = object(request.data), env = environment(data.environment);
   const legacy = async () => {

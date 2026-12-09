@@ -1,3 +1,4 @@
+import { runtimeServiceAccount } from './runtime-project';
 import { integrationSecretValue, integrationSecretBindings, configurationEncryptionKey } from './integration-credentials';
 import {refreshOutcomeReport} from './bb-outcome-report';
 import {getApps, initializeApp} from 'firebase-admin/app';
@@ -16,7 +17,7 @@ const db = getFirestore();
 const edgeKey = defineSecret('BB_WEBHOOK_EDGE_KEY');
 const masterKey = defineSecret('BB_BANK_CONFIG_KEY');
 const region = 'southamerica-east1';
-const serviceAccount = 'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com';
+const serviceAccount = runtimeServiceAccount();
 
 export const receiveBbPaymentsWebhook = onRequest({region, serviceAccount,
   ingressSettings:'ALLOW_INTERNAL_AND_GCLB', secrets: integrationSecretBindings([edgeKey]), timeoutSeconds:60,

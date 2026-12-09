@@ -1,4 +1,5 @@
 import {requireLegacyMandatoBoundary} from './mandato-authorization';
+import { runtimeServiceAccount } from './runtime-project';
 import { integrationSecretValue, integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject } from './integration-credentials';
 import {refreshOutcomeReport} from './bb-outcome-report';
 import {productionPayer,productionExpense,productionPayload} from './bb-production-core';
@@ -134,7 +135,7 @@ export const manageBbPixSandbox = onCall(
     cors: true,
     timeoutSeconds: 180,
     serviceAccount:
-      'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',
+      runtimeServiceAccount(),
     secrets: integrationSecretBindings([configSecret, bankMasterKey]),
   },
   async (request) => {

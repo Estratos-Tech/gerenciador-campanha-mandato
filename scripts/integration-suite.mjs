@@ -13,6 +13,7 @@ const classic = [
   "amendments-auth-handler.test.cjs",
   "amendments-tracking-handler.test.cjs",
   "amendments-fnas-firestore.test.cjs",
+  "amendments-house-quota.test.cjs",
 ];
 const governance = new Set([
   "legacy-platform-bootstrap.integration.cjs",

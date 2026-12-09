@@ -119,6 +119,8 @@ O [workflow de CI/CD](ci-cd.md) publica somente pushes em `developer`, depois qu
 
 Os comandos abaixo são o caminho manual legado e não selecionam homologação automaticamente. O script `deploy` usa o projeto default de `.firebaserc` (produção) e os sites de `firebase.json`; não utilizá-lo para testar homologação. Uma publicação manual continua exigindo autorização e conferência explícita do projeto, sites e configuração do frontend.
 
+O domínio de login `login.mandatoprime.com.br` pertence ao site `mandato-prime-login`, configurado em `firebase.mandatoprime.json`. Os dois sites de `firebase.json` não atualizam esse domínio. Para publicar somente o login, selecione apenas a entrada `mandato-prime-login` em uma configuração temporária e use `--project campanha-ulissis-lima --config <arquivo> --only hosting`; não inclua `mandato-prime-public` sem publicar também o build próprio da landing page.
+
 ```bash
 npm run firebase:login
 npm run deploy
@@ -145,6 +147,10 @@ O deploy publica Hosting, Functions, regras e índices depois das compilações.
 5. registre impacto ou validação relevante em `validation-log.md`.
 
 Não execute deploy sem autorização do responsável pelo ambiente. Não altere políticas da organização, configuração pública de invocação ou chaves de criptografia como tentativa de corrigir um deploy.
+
+Na publicação manual das Functions, defina `GCLOUD_PROJECT` para o mesmo projeto informado em `--project`. A conta de execução e as URLs públicas geradas pelas Functions são selecionadas pelo projeto. A inicialização recusa projetos divergentes ou desconhecidos; confirme os endpoints compilados antes do deploy.
+
+`manageAmendments` atende tanto consultas quanto a atualização manual de fontes. Essa Callable usa 1 GiB e concorrência 4 para limitar picos de memória durante a coleta; `pollAmendments` usa 1 GiB para a mesma rotina agendada. Após alterar esses limites, publique a Function direcionada e confira memória, concorrência e erros de instância no Cloud Run antes de considerar a atualização validada.
 
 Na HML, `manageAmendments` é uma Callable usada pelo navegador. O handler exige Firebase Auth, administrador ativo e tenant autorizado. O projeto restringe bindings IAM para `allUsers`; o serviço Cloud Run precisa de revisão específica para usar `invokerIamDisabled=true`, como já ocorre em `mandatepublicdata`. O Firebase CLI pode criar a Function e falhar ao atribuir o invocador na primeira publicação. Após uma configuração autorizada no serviço, repita o deploy direcionado e confirme que uma chamada sem login chega ao handler e retorna `UNAUTHENTICATED`, sem expor dados. Não altere a política da organização nem aplique a mesma abertura a outras Functions por analogia.
 
