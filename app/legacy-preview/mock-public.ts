@@ -1,0 +1,2 @@
+export type MandatePublicQuery = (q:any)=>Promise<{data:any}>;
+export const queryMandatePublic: MandatePublicQuery = async q => ({data:{rows:q.action==='agenda'?[{id:'agenda-1',title:'Audiência pública sobre atenção básica',startsAt:new Date().toISOString(),date:new Date().toISOString(),location:'Plenário 2',url:'https://www.camara.leg.br',source:'Câmara'}]:[],scope:'Gabinete',warnings:[],checkedAt:new Date().toISOString(),nextRefreshAt:new Date(Date.now()+1800000).toISOString(),count:0,fromCache:false,stale:false}});

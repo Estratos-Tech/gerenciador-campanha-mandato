@@ -212,18 +212,19 @@ test('UI web segue cabeçalho e painel oficiais, sem filtros extras e com datas 
   assert.equal(find(header, n => n.type === 'strong').props.children, 'Parlamentar Exemplo');
   assert.equal(find(header, n => n.props?.className === 'mt-3').type, 'p');
   assert.equal(panel.type, 'article');
-  assert.equal(panel.props.className, 'rounded-2xl border bg-card p-6 space-y-4');
+  assert.ok(panel.props.className.split(' ').includes('mandate-surface'));
+  assert.match(panel.props.className, /rounded-2xl border bg-card p-6 space-y-4/);
   assert.equal(find(panel, n => n.type === 'h1' || n.type === 'h2'), undefined);
   assert.equal(find(tree, n => n.type === 'select'), undefined);
   const form = find(panel, n => n.type === 'form');
   assert.equal(form.props.className, 'flex flex-wrap items-end gap-3');
   for (const label of ['inicial', 'final']) {
     const date = find(form, n => n.type === 'input' && n.props['aria-label'].endsWith(label));
-    for (const token of ['bg-white', 'text-black', 'rounded-xl', 'px-4', 'py-3', 'focus-visible:outline-2'])
+    for (const token of ['mandate-news-date', 'bg-white', 'text-black', 'rounded-xl', 'px-4', 'py-3', 'focus-visible:outline-2'])
       assert.ok(date.props.className.split(' ').includes(token));
   }
   const button = find(form, n => n.type === 'button');
-  for (const token of ['rounded-full', 'bg-primary', 'text-primary-foreground', 'focus-visible:outline-2'])
+  for (const token of ['mandate-action', 'rounded-xl', 'bg-primary', 'text-primary-foreground', 'focus-visible:outline-2'])
     assert.ok(button.props.className.split(' ').includes(token));
   assert.match(ui.html(), /32 dias/);
   assert.match(ui.html(), /30 minutos/);

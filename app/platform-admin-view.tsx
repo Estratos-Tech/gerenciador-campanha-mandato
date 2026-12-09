@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { db, functions } from '@/lib/firebase';
 import { ParliamentarianSelect } from './parliamentarian-select';
+import { SupportAccessPanel } from './platform/support-access-panel';
 import { WhatsAppAssistantSettings } from './whatsapp-assistant-settings';
 import type { ParliamentarianIdentity } from '@/lib/campaign-types';
 import { CELINA_CAMPAIGN } from '@/lib/celina-campaign';
@@ -228,10 +229,20 @@ export function PlatformAdminView() {
   }
 
   async function setStatus(tenant: Tenant, status: TenantStatus) {
-    await updateDoc(doc(db, 'tenants', tenant.id), {
-      status,
-      updatedAt: serverTimestamp(),
-    });
+    if (tenant.status === 'cancelled' || status === 'cancelled') return;
+    setSaveError('');
+    try {
+      await httpsCallable(functions, 'mandatoPlatform')({
+        version: 1,
+        action: 'setTenantStatus',
+        operationId: crypto.randomUUID(),
+        tenantId: tenant.id,
+        status,
+        expectedRevision: Number.isSafeInteger(tenant.revision) ? tenant.revision : null,
+      });
+    } catch {
+      setSaveError('Não foi possível alterar a situação do gabinete. Atualize a lista e tente novamente.');
+    }
   }
 
   async function saveTenantAccess() {
@@ -246,7 +257,7 @@ export function PlatformAdminView() {
     try {
       const response: any = await httpsCallable(
         functions,
-        'bootstrapAdmin',
+        'provisionTenantAdmin',
       )({
         action: 'provisionTenantAdmin',
         tenantId: accessTenant.id,
@@ -272,6 +283,7 @@ export function PlatformAdminView() {
 
   return (
     <section className="space-y-6">
+      <SupportAccessPanel />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="eyebrow">Administração da plataforma</p>
@@ -414,7 +426,9 @@ export function PlatformAdminView() {
                         ? 'Ativo'
                         : tenant.status === 'paused'
                           ? 'Pausado'
-                          : 'Em cadastro'}
+                          : tenant.status === 'cancelled'
+                            ? 'Cancelado'
+                            : 'Em cadastro'}
                     </Badge>
                   </td>
                   <td className="p-4 text-right">
@@ -430,7 +444,7 @@ export function PlatformAdminView() {
                       >
                         <KeyRound /> Acesso
                       </Button>
-                      {tenant.status !== 'active' ? (
+                      {tenant.status === 'cancelled' ? null : tenant.status !== 'active' ? (
                         <Button
                           size="sm"
                           variant="outline"

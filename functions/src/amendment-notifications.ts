@@ -9,12 +9,12 @@ const missingIndex=(error:unknown)=>{
   const code=(error as {code?:unknown})?.code;
   return code===9||code==='failed-precondition';
 };
-export async function markAllNotificationsRead(root:FirebaseFirestore.DocumentReference,uid:string,scopes:NotificationScope,selectedKind?:'amendments'|'programs'){
+export async function markAllNotificationsRead(root:FirebaseFirestore.DocumentReference,uid:string,scopes:NotificationScope,selectedKind?:'amendments'|'programs',authorize?:(tx:FirebaseFirestore.Transaction)=>Promise<void>){
   let updated=0;
   for(const kind of ['amendments','programs'] as const){
     if(selectedKind&&kind!==selectedKind)continue;
     const collection=root.collection(collectionFor(kind));
-    updated+=await markAllIndividualRead(root.firestore,root.id,uid,kind,collection,scopes[kind]);
+    updated+=await markAllIndividualRead(root.firestore,root.id,uid,kind,collection,scopes[kind],'scope',authorize);
   }
   return updated;
 }

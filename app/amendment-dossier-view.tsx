@@ -6,8 +6,10 @@ import {fnasAwaitingCollection,fnasAwaitingCollectionMessage} from './amendment-
 
 type Coverage={source:string;status:string;message:string;reason:string};
 type Reference={source:string;sourceRecordId:string;value:number|null;reason:string};
+type CoverageArea={key:'identification'|'planning'|'financial'|'physical'|'accountability';label:string;percentage:number;covered:number;total:number;status:'complete'|'partial'|'unavailable';message:string;criteria:{key:string;label:string;covered:boolean}[]};
 export type Dossier={
   route:{sector:string;agency:string|null;actions:string[];applicationModes:string[];expenseGroups:string[];object:string|null;basis:string;coverage:Coverage[]};
+  coverageAreas?:CoverageArea[];
   calculations:{field:'committed'|'settled'|'paid';value:number|null;rule:string;included:Reference[];excluded:Reference[]}[];
   timeline:{id:string;date:string;stage:string;title:string;source:string;sourceRecordId:string;documentCode?:string}[];
   objects:{stage:string;value:string;source:string;sourceRecordId:string}[];
@@ -25,6 +27,17 @@ export function AmendmentDossierView({dossier,provenance=[],tenantId,year,amendm
 }){
   const reference=(source:string,id:string)=><><button type="button" className="break-all text-left text-primary underline" onClick={()=>onSelectReference(source,id)}>{id}</button>{source==='siop'&&<SiopRecordIdTooltip id={id}/>}</>;
   return <div className="space-y-4">
+    <section className="rounded-xl border p-4 space-y-3">
+      <div><h3 className="font-bold">Cobertura do rastreamento</h3><p className="text-xs text-muted-foreground">Percentual de critérios documentais encontrados em cada área. Não representa percentual do recurso corretamente aplicado.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {(dossier.coverageAreas||[]).map(area=><details key={area.key} className="rounded-lg border p-3 text-sm">
+          <summary className="cursor-pointer list-none"><span className="flex items-center justify-between gap-3"><strong>{area.label}</strong><span className={area.status==='complete'?'text-emerald-700 dark:text-emerald-300':area.status==='partial'?'text-amber-700 dark:text-amber-300':'text-muted-foreground'}>{area.percentage}%</span></span><span className="mt-2 block h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`Cobertura de ${area.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={area.percentage}><span className="block h-full rounded-full bg-primary" style={{width:`${area.percentage}%`}}/></span><span className="mt-1 block text-xs text-muted-foreground">{area.covered} de {area.total} critérios</span></summary>
+          <p className="mt-3 text-xs text-muted-foreground">{area.message}</p>
+          <ul className="mt-2 space-y-1">{area.criteria.map(item=><li key={item.key}>{item.covered?'✓':'○'} {item.label}</li>)}</ul>
+        </details>)}
+        {!dossier.coverageAreas?.length&&<p className="text-sm text-muted-foreground">Cobertura ainda não calculada neste retrato. Atualize o detalhamento da emenda.</p>}
+      </div>
+    </section>
     <section className="rounded-xl border p-4 space-y-2">
       <h3 className="font-bold">Linha do tempo</h3>
       {dossier.timeline.length?<AmendmentDetailList items={dossier.timeline} label="eventos" render={event=><p key={event.id} className="border-t pt-2 text-sm"><strong>{event.date}</strong> · {event.stage===event.title?event.stage:`${event.stage} · ${event.title}`}<span className="block text-xs text-muted-foreground">{names[event.source]||event.source} · registro {reference(event.source,event.sourceRecordId)}{event.documentCode&&event.documentCode!==event.sourceRecordId&&<> · documento <button type="button" className="text-primary underline" onClick={()=>onSelectDocument(event.documentCode!,event.source)}>{event.documentCode}</button></>}</span></p>}/>:<p className="text-sm text-muted-foreground">As fontes consultadas não publicaram datas de evento para esta emenda.</p>}

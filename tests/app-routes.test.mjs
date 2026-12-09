@@ -44,3 +44,12 @@ test('reinicia o boundary de conteúdo quando a rota muda',()=>{
   const source=readFileSync(new URL('../app/production-page.tsx',import.meta.url),'utf8');
   assert.match(source,/<Suspense key=\{route\} fallback=/);
 });
+
+ test('platform pages resolve to the authorized platform section without accepting unknown routes', () => {
+  for (const path of ['/administracao-plataforma', '/administracao-plataforma/gabinetes', '/administracao-plataforma/planos', '/administracao-plataforma/faturamento', '/administracao-plataforma/suporte']) {
+    assert.equal(sectionFromPath(path), 'Administração da plataforma');
+    assert.equal(sectionFromPath(path + '/'), 'Administração da plataforma');
+  }
+  assert.equal(sectionFromPath('/administracao-plataforma/desconhecida'), null);
+  assert.equal(sectionFromPath('/administracao-plataforma-outro'), null);
+});

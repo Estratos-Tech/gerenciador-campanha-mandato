@@ -217,19 +217,19 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
     if (!data.events.length) return null;
     const hasNext = page * PAGE_SIZE < data.events.length || !!data.nextCursor;
     return <nav aria-label={older ? 'Páginas de publicações anteriores' : 'Páginas de publicações monitoradas'} className="flex flex-wrap items-center justify-center gap-3 pt-2">
-      <button type="button" disabled={page === 1 || publicationLoading} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => older ? setArchivePage(page - 1) : setPeriodPage(page - 1)}>Anterior</button>
+      <button type="button" disabled={page === 1 || publicationLoading} className="mandate-action rounded-xl border px-4 py-2 font-bold disabled:opacity-50" onClick={() => older ? setArchivePage(page - 1) : setPeriodPage(page - 1)}>Anterior</button>
       <span className="text-sm font-semibold">Página {page}</span>
-      <button type="button" disabled={!hasNext || publicationLoading} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void nextPage(older)}>Próxima</button>
+      <button type="button" disabled={!hasNext || publicationLoading} className="mandate-action rounded-xl border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void nextPage(older)}>Próxima</button>
     </nav>;
   }
   function publicationCard(event: Alert) {
-    return <article key={event.id} className="publication-alert-card amendments-standard-card rounded-xl border border-l-4 border-l-primary p-4 space-y-2" data-read={event.read}>
+    return <article key={event.id} className="mandate-surface publication-alert-card amendments-standard-card rounded-xl border border-l-4 border-l-primary p-4 space-y-2" data-read={event.read}>
       <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold text-primary">{event.category === 'news' ? 'Notícia pelo nome · Google News RSS' : `Comunicação oficial · ${labels[event.source] || event.source}`}</span><span className="text-sm">Publicado em {publishedDay(event.publishedAt)}</span></div>
-      <span className={`publication-alert-state inline-flex rounded-full border px-3 py-1 text-xs font-bold ${event.read ? 'is-read border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'is-unread border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'}`}>{event.read ? 'Lido' : 'Não lido'}</span>
+      <span className={`publication-alert-state inline-flex rounded-full border px-3 py-1 text-xs font-bold ${event.read ? 'is-read border-primary/30 bg-primary/10 text-primary' : 'is-unread border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'}`}>{event.read ? 'Lido' : 'Não lido'}</span>
       <h3 className="font-bold text-lg">{event.title}</h3>
       {event.summary && <p>{event.summary}</p>}
       <p className="text-sm text-muted-foreground">{event.relation} · {event.evidence}</p>
-      <div className="publication-alert-footer flex flex-wrap justify-between gap-3"><a className="font-bold text-primary underline" href={event.url} target="_blank" rel="noopener noreferrer">Abrir na fonte ↗</a>{!event.read && <button type="button" disabled={busy} className="rounded-full border px-3 py-1 text-sm font-bold" onClick={() => void update('read', { id: event.id })}>Marcar como lido</button>}</div>
+      <div className="publication-alert-footer flex flex-wrap justify-between gap-3"><a className="font-bold text-primary underline" href={event.url} target="_blank" rel="noopener noreferrer">Abrir na fonte ↗</a>{!event.read && <button type="button" disabled={busy} className="mandate-action rounded-xl border px-3 py-1 text-sm font-bold" onClick={() => void update('read', { id: event.id })}>Marcar como lido</button>}</div>
     </article>;
   }
   async function call(action = 'state', extra: Record<string, unknown> = {}) {
@@ -265,10 +265,10 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
     finally { setBusy(false); }
   }
   if (!tenantId) return null;
-  return <section className={`publication-alerts ${embedded?'space-y-4':'rounded-2xl border bg-card p-5 space-y-4'}`} aria-label="Alertas de Comunicação e Notícias">
+  return <section className={`publication-alerts ${embedded?'space-y-4':'mandate-surface rounded-2xl border bg-card p-5 space-y-4'}`} aria-label="Alertas de Comunicação e Notícias">
     {!embedded&&<div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="eyebrow">Monitoramento diário</p><h2 className="text-xl font-bold">Alertas <span className="text-primary">{state?.unread ? `· ${state.unread} não lidos` : ''}</span></h2></div>
-      {!embedded&&<button type="button" className="rounded-full border px-4 py-2 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Fechar alertas' : 'Ver alertas'}</button>}
+      {!embedded&&<button type="button" className="mandate-action rounded-xl border px-4 py-2 font-bold" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Fechar alertas' : 'Ver alertas'}</button>}
     </div>}
     {loading && <p role="status">Carregando alertas…</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -277,22 +277,22 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
         <div><h3 className="font-bold text-lg">Publicações monitoradas</h3><p className="text-sm text-muted-foreground">Notícias e publicações oficiais aparecem com seu estado de leitura. A data final acompanha o dia atual; registros anteriores permanecem no histórico. A primeira leitura não envia notificações retroativas.</p></div>
         <div className="publication-alert-filters flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm font-semibold">Origem
-            <select className="h-10 rounded-lg border bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-primary" value={category} onChange={event => selectCategory(event.target.value as Category)} aria-label="Tipo de publicação">
+            <select className="mandate-control h-10 rounded-lg border px-3" value={category} onChange={event => selectCategory(event.target.value as Category)} aria-label="Tipo de publicação">
               <option value="all">Todas as publicações</option><option value="official">Comunicação oficial</option><option value="news">Notícias da web</option>
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Desde
-            <input className="h-10 w-40 rounded-lg border bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-primary" type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} value={startInput} onChange={event => setStartInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') selectStart(); }} aria-label="Data inicial no formato DD/MM/AAAA" />
+            <input className="mandate-control h-10 w-40 rounded-lg border px-3" type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} value={startInput} onChange={event => setStartInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') selectStart(); }} aria-label="Data inicial no formato DD/MM/AAAA" />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Até hoje
-            <input className="h-10 w-40 rounded-lg border bg-muted px-3 text-foreground" type="text" readOnly value={displayDay(today)} aria-label="Data final automática no formato DD/MM/AAAA" />
+            <input className="mandate-control h-10 w-40 rounded-lg border px-3" type="text" readOnly value={displayDay(today)} aria-label="Data final automática no formato DD/MM/AAAA" />
           </label>
-          <button type="button" className="publication-apply-button h-10 rounded-full border px-4 font-bold" onClick={selectStart}>Aplicar período</button>
-          <button type="button" className="h-10 rounded-full border px-4 font-bold" onClick={() => { void loadPublications(false, false, true); if (archiveOpen) void loadPublications(false, true, true); }}>Atualizar publicações</button>
+          <button type="button" className="mandate-action publication-apply-button h-10 rounded-xl border bg-primary px-4 font-bold text-primary-foreground" onClick={selectStart}>Aplicar período</button>
+          <button type="button" className="mandate-action h-10 rounded-xl border px-4 font-bold" onClick={() => { void loadPublications(false, false, true); if (archiveOpen) void loadPublications(false, true, true); }}>Atualizar publicações</button>
         </div>
         {publicationError && <p role="alert" className="text-sm text-destructive">{publicationError}</p>}
-        {legacyPage && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">O servidor de HML ainda não oferece a lista completa por data. Esta é apenas uma amostra dos 30 registros recentes; publicações anteriores podem não aparecer até a atualização do backend.</p>}
-        {!legacyPage && historyUnavailable && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">A recuperação do período ainda não está disponível no servidor de HML. Os registros já gravados continuam visíveis.</p>}
+        {legacyPage && <p role="status" className="mandate-source-warning border p-3 text-sm">O servidor de HML ainda não oferece a lista completa por data. Esta é apenas uma amostra dos 30 registros recentes; publicações anteriores podem não aparecer até a atualização do backend.</p>}
+        {!legacyPage && historyUnavailable && <p role="status" className="mandate-source-warning border p-3 text-sm">A recuperação do período ainda não está disponível no servidor de HML. Os registros já gravados continuam visíveis.</p>}
         {(Date.parse(today) - Date.parse(start)) / 86_400_000 > 366 && <p className="text-sm text-muted-foreground">A recuperação automática alcança o último ano. Publicações mais antigas já gravadas permanecem nesta lista.</p>}
         {publicationLoading && <p role="status" className="text-sm">Carregando publicações…</p>}
         <div className="space-y-3">{period.events.slice((periodPage - 1) * PAGE_SIZE, periodPage * PAGE_SIZE).map(publicationCard)}
@@ -315,11 +315,11 @@ export function MandateAlerts({ tenantId, initiallyExpanded = false, embedded = 
       <p className="text-sm text-muted-foreground">O WhatsApp é autorizado por contato nas configurações do assistente. O e-mail exige remetente e provedor configurados pela plataforma.</p>
       <p className="text-sm text-muted-foreground">As leituras são agendadas automaticamente todos os dias às 06h (horário de Brasília) para os tenants ativos. O processamento continua em segundo plano; use Atualizar para acompanhar.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('state')}>Atualizar</button>
-        {!embedded&&<button type="button" disabled={busy || !state.unread} className="rounded-full border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('readAll')}>Marcar todos como lidos</button>}
+        <button type="button" disabled={busy} className="mandate-action rounded-xl border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('state')}>Atualizar</button>
+        {!embedded&&<button type="button" disabled={busy || !state.unread} className="mandate-action rounded-xl border px-4 py-2 font-bold disabled:opacity-50" onClick={() => void update('readAll')}>Marcar todos como lidos</button>}
       </div>
       <div className="publication-source-grid grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {state.sources.map(source => <div className="rounded-xl border p-3 text-sm" key={source.source}><strong>{labels[source.source] || source.source}</strong><p>{source.status === 'complete' ? 'Consulta concluída' : source.status === 'partial' ? 'Cobertura parcial' : source.status === 'queued' ? 'Leitura agendada' : 'Falha na última consulta'}</p><p>Última coleta completa: {date(source.lastSuccessAt)}</p>{source.message && <p className="text-amber-700 dark:text-amber-300">{source.message}</p>}{source.unavailable.length > 0 && <p className="text-amber-700 dark:text-amber-300">{source.unavailable.length} item(ns) indisponíveis</p>}</div>)}
+        {state.sources.map(source => <div className="mandate-surface rounded-xl border p-3 text-sm" key={source.source}><strong>{labels[source.source] || source.source}</strong><p>{source.status === 'complete' ? 'Consulta concluída' : source.status === 'partial' ? 'Cobertura parcial' : source.status === 'queued' ? 'Leitura agendada' : 'Falha na última consulta'}</p><p>Última coleta completa: {date(source.lastSuccessAt)}</p>{source.message && <p className="text-amber-700 dark:text-amber-300">{source.message}</p>}{source.unavailable.length > 0 && <p className="text-amber-700 dark:text-amber-300">{source.unavailable.length} item(ns) indisponíveis</p>}</div>)}
       </div>
       {!state.sources.length && <p>Primeira leitura diária ainda não realizada.</p>}
       {!!state.emailDeliveries?.length && <details className="rounded-xl border p-4 text-sm"><summary className="cursor-pointer font-bold">Últimas entregas por e-mail</summary><ul className="mt-3 space-y-2">{state.emailDeliveries.map(delivery => <li key={delivery.id} className="border-t pt-2">{date(delivery.createdAt)} · {delivery.status === 'accepted' ? 'Aceito pelo provedor' : delivery.status === 'blocked_configuration' ? 'Aguardando configuração' : delivery.status === 'delivery_unknown' ? 'Envio sem confirmação' : delivery.status === 'failed' ? 'Falha na entrega' : delivery.status === 'cancelled' ? 'Cancelado' : 'Na fila'}{delivery.error ? ` · ${delivery.error}` : ''}</li>)}</ul></details>}

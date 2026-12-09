@@ -1,0 +1,638 @@
+.sp-suite {
+  --sp-surface: var(--sc-light-surface);
+  --sp-variant: var(--sc-light-surface-variant);
+  --sp-text: var(--sc-light-on-surface);
+  --sp-muted: var(--sc-light-on-surface-variant);
+  --sp-line: var(--sc-light-outline-variant);
+  --sp-primary: var(--sc-light-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  color: var(--sp-text);
+}
+.dark .sp-suite {
+  --sp-surface: var(--sc-dark-surface);
+  --sp-variant: var(--sc-dark-surface-variant);
+  --sp-text: var(--sc-dark-on-surface);
+  --sp-muted: var(--sc-dark-on-surface-variant);
+  --sp-line: var(--sc-dark-outline-variant);
+  --sp-primary: var(--sc-dark-primary);
+}
+.sp-suite h1,
+.sp-suite h2,
+.sp-suite h3,
+.sp-dialog h2,
+.sp-dialog h3 {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.sp-suite h1 {
+  font-size: 24px;
+}
+.sp-suite h2,
+.sp-dialog h2 {
+  font-size: 18px;
+}
+.sp-suite h3,
+.sp-dialog h3 {
+  font-size: 15px;
+}
+.sp-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+}
+.sp-hero p {
+  margin-top: 6px;
+  color: var(--sp-muted);
+  font-size: 14px;
+}
+.sp-eyebrow {
+  font-size: 11px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.sp-console-panel {
+  border: 1px solid var(--sp-line);
+  border-radius: 18px;
+  background: var(--sp-surface);
+  padding: 24px;
+  box-shadow: 0 8px 20px rgb(10 42 114/0.06);
+}
+.sp-work-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+.sp-work-card,
+.sp-work-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sp-work-card > svg {
+  color: var(--sp-primary);
+  width: 32px;
+  height: 32px;
+}
+.sp-work-card p {
+  font-size: 13px;
+  color: var(--sp-muted);
+}
+.sp-work-form,
+.sp-work-toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.sp-work-form > fieldset {
+  grid-column: 1/-1;
+}
+.sp-work-form > p,
+.sp-work-form > .sp-work-actions {
+  grid-column: 1/-1;
+}
+.sp-work-form label,
+.sp-console-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sp-work-form select,
+.sp-work-toolbar select,
+.sp-work-form textarea,
+.sp-dialog select,
+.sp-dialog textarea {
+  width: 100%;
+  background: var(--sp-variant);
+  color: var(--sp-text);
+  border: 1px solid var(--sp-line);
+  padding: 10px 12px;
+  border-radius: 10px;
+  min-width: 0;
+}
+.sp-work-form textarea {
+  min-height: 120px;
+}
+.sp-work-form input[type="checkbox"],
+.sp-work-form input[type="radio"] {
+  width: auto;
+  accent-color: var(--sp-primary);
+}
+.sp-work-checkboxes,
+.sp-work-actions,
+.sp-work-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.sp-work-checkboxes label {
+  flex-direction: row;
+  align-items: center;
+}
+.sp-work-tabs {
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--sp-variant);
+}
+.sp-work-tabs button[aria-pressed="true"] {
+  background: var(--sp-surface);
+  color: var(--sp-primary);
+}
+.sp-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--sp-variant);
+  color: var(--sp-primary);
+}
+.sp-tone-attention,
+.sp-tone-error {
+  color: var(--sc-light-error);
+}
+.dark .sp-tone-attention,
+.dark .sp-tone-error {
+  color: var(--sc-dark-error);
+}
+.sp-field-hint,
+.sp-work-message,
+.sp-dialog-description {
+  color: var(--sp-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sp-work-prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.sp-work-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--sp-line);
+  flex-wrap: wrap;
+}
+.sp-work-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-work-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+.sp-work-timeline li {
+  padding: 16px;
+  border: 1px solid var(--sp-line);
+  border-radius: 14px;
+  background: var(--sp-surface);
+}
+.sp-work-link {
+  color: var(--sp-primary);
+  text-decoration: underline;
+}
+.sp-console-pagination {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.sp-console-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+.sp-work-avatar {
+  border-radius: 999px;
+  width: 72px;
+  height: 72px;
+  background: var(--sp-variant);
+  color: var(--sp-primary);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 700;
+}
+.sp-dialog {
+  --sp-surface: var(--sc-light-surface);
+  --sp-variant: var(--sc-light-surface-variant);
+  --sp-text: var(--sc-light-on-surface);
+  --sp-muted: var(--sc-light-on-surface-variant);
+  --sp-line: var(--sc-light-outline-variant);
+  --sp-primary: var(--sc-light-primary);
+  width: min(1100px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border-radius: 18px;
+  border: 1px solid var(--sp-line);
+  background: var(--sp-surface);
+  color: var(--sp-text);
+  overflow: auto;
+}
+.dark .sp-dialog {
+  --sp-surface: var(--sc-dark-surface);
+  --sp-variant: var(--sc-dark-surface-variant);
+  --sp-text: var(--sc-dark-on-surface);
+  --sp-muted: var(--sc-dark-on-surface-variant);
+  --sp-line: var(--sc-dark-outline-variant);
+  --sp-primary: var(--sc-dark-primary);
+}
+.sp-dialog::backdrop {
+  background: rgb(7 11 22/0.8);
+  backdrop-filter: blur(6px);
+}
+.sp-dialog-header {
+  padding: 24px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--sp-line);
+}
+.sp-dialog-header p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--sp-muted);
+}
+.sp-dialog-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sp-suite svg,
+.sp-dialog svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.sp-suite > * {
+  min-width: 0;
+}
+.sp-suite button:focus-visible,
+.sp-dialog button:focus-visible,
+.sp-suite a:focus-visible {
+  outline: 2px solid var(--sp-primary);
+  outline-offset: 3px;
+}
+.sp-suite button:disabled,
+.sp-dialog button:disabled {
+  opacity: 0.45;
+}
+.sp-suite small {
+  font-size: 12px;
+  color: var(--sp-muted);
+}
+.sp-public-registration {
+  max-width: 680px;
+  margin: 32px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.sp-public-registration-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sp-public-registration-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sp-public-registration h1 {
+  font-size: 28px;
+}
+.sp-public-registration-consents {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sp-public-registration-consents label {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+}
+.sp-public-registration-confirmation-icon {
+  color: var(--sc-light-secondary);
+}
+@media (max-width: 640px) {
+  .sp-console-panel,
+  .sp-dialog-body,
+  .sp-dialog-header {
+    padding: 16px;
+  }
+  .sp-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .sp-hero h1 {
+    font-size: 24px;
+  }
+  .sp-work-grid {
+    grid-template-columns: 1fr;
+  }
+  .sp-public-registration {
+    margin: 16px;
+  }
+}
+.sp-public-page {
+  min-height: 100vh;
+  background: var(--sc-light-background);
+  color: var(--sc-light-on-surface);
+  padding: 24px;
+}
+.dark .sp-public-page {
+  --sp-surface: var(--sc-light-surface);
+  --sp-variant: var(--sc-light-surface-variant);
+  --sp-text: var(--sc-light-on-surface);
+  --sp-muted: var(--sc-light-on-surface-variant);
+  --sp-line: var(--sc-light-outline-variant);
+  --sp-primary: var(--sc-light-primary);
+}
+.sp-public-page .sp-suite {
+  --sp-surface: var(--sc-light-surface);
+  --sp-variant: var(--sc-light-surface-variant);
+  --sp-text: var(--sc-light-on-surface);
+  --sp-muted: var(--sc-light-on-surface-variant);
+  --sp-line: var(--sc-light-outline-variant);
+  --sp-primary: var(--sc-light-primary);
+}
+.sp-public-page .stitch-input {
+  background: var(--sc-light-surface);
+  color: var(--sc-light-on-surface);
+  border-color: var(--sc-light-outline-variant);
+}
+.sp-event-layout {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.sp-event-layout > aside {
+  min-width: 0;
+  padding: 16px;
+}
+.sp-event-layout > section {
+  min-width: 0;
+}
+.sp-event-list {
+  max-height: 620px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-event-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid var(--sp-line);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--sp-surface);
+  font-size: 13px;
+}
+.sp-event-item[aria-pressed="true"] {
+  background: var(--sp-variant);
+  border-color: var(--sp-primary);
+}
+.sp-event-item span {
+  color: var(--sp-muted);
+}
+.sp-event-layout .sp-console-pagination {
+  font-size: 11px;
+}
+.sp-work-tabs a[aria-current="page"] {
+  background: var(--sp-surface);
+  color: var(--sp-primary);
+  box-shadow: 0 2px 6px rgb(10 42 114/0.1);
+}
+@media (max-width: 900px) {
+  .sp-event-layout {
+    grid-template-columns: 1fr;
+  }
+  .sp-event-list {
+    max-height: 320px;
+  }
+}
+.sp-picker-option {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  padding: 6px 0;
+}
+.sp-picker-option input {
+  width: auto;
+}
+.sp-public-registration-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sp-public-registration-form fieldset > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.sp-public-registration-form .sp-public-registration-consents label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sp-public-registration-form .sp-public-registration-consents input {
+  width: auto;
+  flex-shrink: 0;
+}
+.sp-public-registration-privacy {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sp-muted);
+}
+.sp-profile-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.sp-profile-banner p {
+  font-size: 13px;
+  color: var(--sp-muted);
+  margin: 6px 0;
+}
+.sp-profile-banner .sp-work-avatar {
+  flex-shrink: 0;
+}
+
+.sp-work-form label:has(> input[type="checkbox"]),
+.sp-work-form label:has(> input[type="radio"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.sp-work-form fieldset {
+  min-width: 0;
+}
+.sp-work-form details {
+  grid-column: 1/-1;
+  padding: 12px;
+  border: 1px solid var(--sp-line);
+  border-radius: 10px;
+}
+.sp-work-form details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sp-work-form details[open] > div {
+  margin-top: 12px;
+}
+.sp-work-form select {
+  min-height: 40px;
+}
+.sp-console-error {
+  color: var(--sc-light-error);
+}
+.dark .sp-console-error {
+  color: var(--sc-dark-error);
+}
+
+.sp-suite {
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sp-public-registration-brand {
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.sp-public-registration-brand strong,
+.sp-public-registration-brand small {
+  display: block;
+}
+.sp-public-registration-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--sc-light-primary);
+  color: var(--sc-light-on-primary);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgb(10 42 114/0.14);
+}
+.sp-public-registration-event {
+  padding: 24px;
+  border: 1px solid var(--sp-line);
+  border-radius: 18px;
+  background: var(--sp-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-public-registration-event-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--sp-muted);
+}
+.sp-public-registration-status {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--sc-light-secondary-container);
+  color: var(--sc-light-on-secondary-container);
+  font-weight: 600;
+}
+.sp-public-registration-origin {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--sp-muted);
+  border-top: 1px solid var(--sp-line);
+  padding-top: 12px;
+}
+.sp-public-registration-heading p {
+  font-size: 13px;
+  color: var(--sp-muted);
+  margin: 6px 0;
+}
+.sp-public-registration-form em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--sp-muted);
+  font-weight: 400;
+}
+.sp-public-registration-form small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.sp-public-registration-consents {
+  padding: 16px;
+  border: 1px solid var(--sp-line);
+  border-radius: 10px;
+  background: var(--sp-variant);
+}
+.sp-public-registration-consents legend {
+  font-size: 13px;
+  font-weight: 600;
+}
+.sp-public-registration-confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sp-public-registration-confirmation-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--sc-light-secondary-container);
+  font-size: 24px;
+}
+.sp-public-registration-manage-link {
+  font-size: 13px;
+  text-decoration: underline;
+  color: var(--sp-primary);
+}
+.sp-public-registration-manage-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sp-public-registration-footer {
+  font-size: 12px;
+  text-align: center;
+  color: var(--sp-muted);
+}
+.sp-public-registration-message {
+  padding: 12px;
+  border: 1px solid var(--sp-line);
+  border-radius: 10px;
+  background: var(--sp-surface);
+}

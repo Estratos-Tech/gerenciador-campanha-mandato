@@ -76,7 +76,8 @@ test('first authorized save creates a protected revision without migrating a leg
 });
 test('bank settings authorize active tenant admins before reading any credential',async()=>{
   let profile={role:'admin',active:true,tenantId:'tenant-a'},tenant={status:'active'},credentialReads=0;
-  const db={projectId:project,collection:collection=>({doc:_id=>({get:async()=>({exists:true,data:()=>collection==='users'?profile:tenant})})})};
+  const doc=path=>({get:async()=>({exists:path.startsWith('users/')||path.startsWith('tenants/'),data:()=>path.startsWith('users/')?profile:path.startsWith('tenants/')?tenant:undefined})});
+  const db={projectId:project,doc,collection:name=>({doc:id=>doc(name+'/'+id)}),runTransaction:work=>work({get:r=>r.get()})};
   const api=load('bb-settings-callable',{
     'firebase-admin/app':{getApps:()=>[{}]},
     'firebase-admin/firestore':{getFirestore:()=>db},

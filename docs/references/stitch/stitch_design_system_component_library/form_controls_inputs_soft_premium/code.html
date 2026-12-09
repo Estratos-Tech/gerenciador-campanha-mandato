@@ -1,0 +1,391 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controles de Formulário &amp; Inputs — Spatial UI</title>
+    
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .surface-texture, .surface-texture-light {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture, .dark .surface-texture-light {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      border-radius: 22px;
+      padding: 28px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn, .shadow-soft-input {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.12), 0px 6px 14px rgba(10, 42, 114, 0.06);
+    }
+    .shadow-layer-1 { box-shadow: 0px 1px 2px rgba(10, 42, 114, 0.08); }
+    .shadow-layer-2 { box-shadow: 0px 8px 20px rgba(10, 42, 114, 0.06); }
+    .shadow-layer-3, .shadow-high-elevation { box-shadow: 0px 22px 42px rgba(10, 42, 114, 0.08); }
+    .dark .shadow-layer-1 { box-shadow: 0px 1px 2px rgba(2, 6, 21, 0.65); }
+    .dark .shadow-layer-2 { box-shadow: 0px 10px 24px rgba(2, 6, 21, 0.5); }
+    .dark .shadow-layer-3, .dark .shadow-high-elevation { box-shadow: 0px 24px 48px rgba(10, 42, 114, 0.22); }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body p-gutter-xl antialiased transition-colors duration-menu-open ease-menu-open">
+  <div class="frosted-screen-container">
+
+  <!-- Cabeçalho -->
+  <div class="flex flex-wrap items-center justify-between gap-4 pb-gutter-lg mb-gutter-xl border-b border-light-outline-variant dark:border-dark-outline-variant">
+    <div>
+      <span class="text-label-sm uppercase text-light-primary dark:text-dark-primary">Mandato Prime • Entrada &amp; Consulta</span>
+      <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface mt-1">Controles de Formulário &amp; Inputs — Spatial UI</h1>
+      <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+        Bordas atômicas, campos monetários tabulares, separação clara entre dados oficiais e registros manuais, e estados de validação.
+      </p>
+    </div>
+    <div class="flex items-center gap-2 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl p-1.5 rounded-full atomic-border shadow-soft-premium">
+      <button id="btn-light" type="button" onclick="setTheme(false)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm bg-light-primary text-light-on-primary transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">light_mode</span>
+        <span>Glacial Slate</span>
+      </button>
+      <button id="btn-dark" type="button" onclick="setTheme(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-all duration-state-change ease-state-change">
+        <span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">dark_mode</span>
+        <span>Deep Space Navy</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 1. TEXTO, MOEDA E VALIDAÇÃO -->
+  <section class="mb-gutter-xl">
+    <div class="flex items-center gap-2 mb-gutter-md">
+      <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">01. Texto, Valores Monetários &amp; Validação</h2>
+    </div>
+
+    <div class="bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl rounded-lg p-gutter-lg shadow-soft-premium atomic-border grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Entidade beneficiária</span>
+        <input type="text" placeholder="Ex: Fundo Municipal de Saúde" class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant px-3 py-2 text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline shadow-soft-input focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary-container dark:focus:ring-dark-primary-container focus:outline-none transition-all duration-state-change ease-state-change">
+        <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Razão social oficial ou prefeitura</span>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Valor indicado (LOA)</span>
+        <div class="relative flex items-center">
+          <span class="absolute left-3 font-mono text-mono-sm text-light-outline dark:text-dark-outline pointer-events-none">R$</span>
+          <input type="text" value="1.450.000,00" class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant pl-9 pr-12 py-2 text-body-md font-medium text-light-on-surface dark:text-dark-on-surface tabular-nums shadow-soft-input focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary-container dark:focus:ring-dark-primary-container focus:outline-none transition-all duration-state-change ease-state-change">
+          <span class="absolute right-3 text-label-sm text-light-outline dark:text-dark-outline">BRL</span>
+        </div>
+        <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Alinhado com numerais tabulares</span>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Código da emenda (Validado)</span>
+        <div class="relative flex items-center">
+          <input type="text" value="RP6-2026-40820014" class="w-full rounded border border-light-primary dark:border-dark-primary bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant pl-3 pr-9 py-2 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums shadow-soft-input focus:outline-none">
+          <span class="material-symbols-outlined absolute right-2.5 text-light-primary dark:text-dark-primary" aria-hidden="true">check_circle</span>
+        </div>
+        <span class="text-body-sm text-light-primary dark:text-dark-primary">Sincronizado com registro oficial SIOP</span>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">CNPJ do Beneficiário</span>
+        <div class="relative flex items-center">
+          <input type="text" value="12.345.678/0001" aria-invalid="true" class="w-full rounded border border-light-error dark:border-dark-error bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant pl-3 pr-9 py-2 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums shadow-soft-input focus:border-light-error focus:ring-2 focus:ring-light-error-container focus:outline-none">
+          <span class="material-symbols-outlined absolute right-2.5 text-light-error dark:text-dark-error" aria-hidden="true">error</span>
+        </div>
+        <span role="alert" class="text-body-sm text-light-error dark:text-dark-error">Informe um CNPJ válido com 14 dígitos</span>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-outline dark:text-dark-outline">Nº Proposta Transferegov</span>
+        <input type="text" value="049182/2026" disabled class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-variant dark:bg-dark-surface-variant px-3 py-2 font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums cursor-not-allowed">
+        <span class="text-body-sm text-light-outline dark:text-dark-outline">Somente leitura via API oficial</span>
+      </label>
+    </div>
+  </section>
+
+  <!-- 2. BUSCA, SELECT E DATAS -->
+  <section class="mb-gutter-xl">
+    <div class="flex items-center gap-2 mb-gutter-md">
+      <span class="w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary"></span>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">02. Busca, Seleção &amp; Datas</h2>
+    </div>
+
+    <div class="bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl rounded-lg p-gutter-lg shadow-soft-premium atomic-border grid grid-cols-1 md:grid-cols-3 gap-6">
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Pesquisar emendas</span>
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-3 text-light-outline dark:text-dark-outline pointer-events-none" aria-hidden="true">search</span>
+          <input id="search-box" type="search" placeholder="Nº da emenda, programa ou município..." class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant pl-10 pr-8 py-2 text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline shadow-soft-input focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary-container dark:focus:ring-dark-primary-container focus:outline-none">
+        </div>
+        <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Filtra tabela e Kanban em tempo real</span>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Ministério / Eixo orçamentário</span>
+        <select class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant px-3 py-2 text-body-md text-light-on-surface dark:text-dark-on-surface shadow-soft-input focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary-container dark:focus:ring-dark-primary-container focus:outline-none">
+          <option>Todos os Ministérios (28)</option>
+          <option selected>Ministério da Saúde</option>
+          <option>Ministério das Cidades</option>
+          <option>Ministério da Educação</option>
+          <option>Ministério da Agricultura</option>
+        </select>
+        <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Recalcula KPIs e gráficos</span>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Prazo de liquidação</span>
+        <input type="date" value="2026-12-15" class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant px-3 py-2 text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums shadow-soft-input focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary-container dark:focus:ring-dark-primary-container focus:outline-none">
+        <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta para pagamento em conta</span>
+      </label>
+    </div>
+  </section>
+
+  <!-- 3. ANOTAÇÕES MANUAIS, SLIDER DE COTA E UPLOAD -->
+  <section>
+    <div class="flex items-center gap-2 mb-gutter-md">
+      <span class="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary"></span>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">03. Notas Internas, Slider de Cota &amp; Envio de Dossiê</h2>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg">
+      <div class="bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Nota de planejamento do gabinete</span>
+          <span class="text-label-sm px-2 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Manual</span>
+        </div>
+        <textarea rows="3" maxlength="500" oninput="document.getElementById(&#39;char-count&#39;).textContent = this.value.length + &#39; / 500&#39;" placeholder="Adicione anotações de acompanhamento, contato da prefeitura ou pendências..." class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl-variant px-3 py-2 text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary-container dark:focus:ring-dark-primary-container focus:outline-none"></textarea>
+        <div class="flex justify-between text-body-sm text-light-outline dark:text-dark-outline">
+          <span>Separado dos dados oficiais SIOP</span>
+          <span id="char-count" class="tabular-nums">0 / 500</span>
+        </div>
+      </div>
+
+      <div class="bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Cota mínima obrigatória (Saúde)</span>
+            <span id="slider-val" class="font-mono text-mono-sm font-semibold text-light-primary dark:text-dark-primary tabular-nums">50%</span>
+          </div>
+          <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ajuste o limite constitucional de destinação à saúde.</p>
+        </div>
+        <input type="range" min="0" max="100" value="50" oninput="document.getElementById(&#39;slider-val&#39;).textContent = this.value + &#39;%&#39;" class="w-full accent-light-primary dark:accent-dark-primary cursor-pointer">
+        <div class="flex justify-between font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">
+          <span>0%</span>
+          <span>50% (Mín.)</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      <label class="bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col items-center justify-center text-center gap-2 border-dashed border-2 border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary cursor-pointer transition-colors duration-state-change ease-state-change">
+        <span class="w-10 h-10 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+          <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+        </span>
+        <span class="text-title-md text-light-on-surface dark:text-dark-on-surface">Enviar plano de trabalho</span>
+        <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PDF ou certificado digital A1 até 25 MB</span>
+        <input type="file" class="sr-only">
+      </label>
+    </div>
+  </section>
+
+  <script>
+    function setTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      const btnLight = document.getElementById('btn-light');
+      const btnDark = document.getElementById('btn-dark');
+      if (isDark) {
+        btnDark.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm bg-dark-primary text-dark-on-primary transition-all duration-state-change ease-state-change';
+        btnLight.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm text-dark-on-surface-variant hover:bg-dark-surface-variant transition-all duration-state-change ease-state-change';
+      } else {
+        btnLight.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm bg-light-primary text-light-on-primary transition-all duration-state-change ease-state-change';
+        btnDark.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm text-light-on-surface-variant hover:bg-light-surface-variant transition-all duration-state-change ease-state-change';
+      }
+    }
+  </script>
+
+
+</div></body></html>

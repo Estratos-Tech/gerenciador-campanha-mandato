@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "tenantId": "gabinete-test",
+  "policyRevision": 1,
+  "memberRevision": 1,
+  "destinationIds": ["office.team", "office.integrations", "office.self", "budget.dashboard", "budget.housePosition", "budget.amendments", "political.leaders"],
+  "effectivePermissionIds": ["gabinete.equipe.read", "gabinete.perfis.read", "gabinete.perfis.create", "gabinete.perfis.update", "gabinete.perfis.archive", "gabinete.perfis.assign", "gabinete.integracoes.read", "gabinete.integracoes.manage", "gabinete.perfil.self.read", "gabinete.perfil.self.update", "legislativo.proposicoes.read", "legislativo.minutas.write", "orcamento.emendas.read", "orcamento.registros.write", "politica.liderancas.read", "politica.liderancas.write", "politica.recepcao.read", "politica.atendimentos.create"]
+}

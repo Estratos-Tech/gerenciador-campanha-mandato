@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@custom-variant dark (&:is(.dark *));
+@theme inline {
+ --color-background:var(--background);--color-foreground:var(--foreground);--color-card:var(--card);--color-card-foreground:var(--foreground);--color-popover:var(--popover);--color-popover-foreground:var(--foreground);--color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);--color-secondary:var(--secondary);--color-secondary-foreground:var(--foreground);--color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);--color-accent:var(--accent);--color-accent-foreground:var(--foreground);--color-destructive:var(--destructive);--color-border:var(--border);--color-input:var(--input);--color-ring:var(--ring);--radius-lg:var(--mp-radius-control);--radius-xl:var(--mp-radius-panel);--font-sans:var(--mp-font);
+}
+@font-face{font-family:Manrope;font-weight:400;font-display:swap;src:url('/fonts/mandato/mandato-2.ttf') format('truetype')}
+@font-face{font-family:Manrope;font-weight:500;font-display:swap;src:url('/fonts/mandato/mandato-3.ttf') format('truetype')}
+@font-face{font-family:Manrope;font-weight:600;font-display:swap;src:url('/fonts/mandato/mandato-4.ttf') format('truetype')}
+@font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url('/fonts/mandato/mandato-5.ttf') format('truetype')}

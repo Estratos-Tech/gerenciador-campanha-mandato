@@ -1,0 +1,5 @@
+.stitch-execution-alerts { min-width:0; width:100%; }
+.stitch-execution-alerts>* { min-width:0; }
+.stitch-execution-alerts article { overflow-wrap:anywhere; }
+.stitch-execution-alerts button:focus-visible { outline:2px solid var(--sc-light-primary); outline-offset:3px; }
+.dark .stitch-execution-alerts button:focus-visible { outline-color:var(--sc-dark-primary); }

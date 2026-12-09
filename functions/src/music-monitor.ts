@@ -1,4 +1,5 @@
 // @ts-nocheck
+import {requireLegacyMandatoBoundary,requireLegacyMandatoGlobal} from './mandato-authorization';
 import { integrationSecretValue, integrationSecretBindings } from './integration-credentials';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
@@ -308,6 +309,8 @@ async function ensureAdmin(request: any) {
   if (!request.auth?.uid)
     throw new HttpsError('unauthenticated', 'Entre no sistema para continuar.');
   const profile = await getFirestore().collection('users').doc(request.auth.uid).get();
+  await requireLegacyMandatoBoundary(getFirestore(),request.auth.uid,typeof request.data?.tenantId==='string'?request.data.tenantId:undefined);
+  await requireLegacyMandatoGlobal(getFirestore());
   if (!profile.exists || profile.data()?.active !== true || profile.data()?.role !== 'admin')
     throw new HttpsError('permission-denied', 'Somente administradores podem gerenciar a auditoria musical.');
 }
@@ -329,6 +332,7 @@ async function fetchText(url: string) {
 }
 
 async function importOfficialDirectoryLegacy() {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   const runRef = db.collection('music_monitor_runs').doc();
   await runRef.set({
@@ -476,6 +480,7 @@ async function importOfficialDirectoryLegacy() {
 }
 
 async function importOfficialDirectory() {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   const runRef = db.collection('music_monitor_runs').doc();
   await runRef.set({
@@ -694,6 +699,7 @@ async function deleteQueryInBatches(query: any) {
 }
 
 async function resetImportedMusicEvents() {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   const candidates = await db.collection('music_event_candidates').get();
   const agendaRefs = candidates.docs
@@ -821,6 +827,7 @@ async function interpretPost({ venue, venueOptions, media, now }: any) {
 }
 
 async function syncCompletedPerformances() {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   const snapshot = await db.collection('events').where('source', '==', 'music_event_monitor').get();
   const venueIds = [...new Set(snapshot.docs
@@ -1095,6 +1102,7 @@ async function finishAuditBatch(runId: string, batchIndex: number, partial: Audi
 }
 
 async function startBatchedAudit(mode: 'initial' | 'incremental') {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   const runRef = db.collection('music_monitor_runs').doc();
   await runRef.set({
@@ -1215,6 +1223,7 @@ function extractSundayTimes(value = '') {
 }
 
 async function refreshSundayMasses() {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   const venuesSnapshot = await db.collection('music_venues').where('active', '==', true).get();
   // Publica primeiro o catálogo inteiro para a tela nunca ficar vazia enquanto
@@ -1526,6 +1535,7 @@ async function ensureManualCatholicCommunities(db: FirebaseFirestore.Firestore) 
 }
 
 async function startSundayMassAudit(source = 'manual') {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   await ensureManualCatholicCommunities(db);
   const venuesSnapshot = await db.collection('music_venues').where('active', '==', true).get();
@@ -1551,6 +1561,7 @@ async function startSundayMassAudit(source = 'manual') {
 }
 
 async function processSundayMassAuditBatchRequest(request: any) {
+  await requireLegacyMandatoGlobal(getFirestore());
   const runId = String(request.data?.runId || '').trim();
   const batchIndex = Number(request.data?.batchIndex);
   const groups = Array.isArray(request.data?.groups) ? request.data.groups : [];
@@ -1611,6 +1622,7 @@ async function processSundayMassAuditBatchRequest(request: any) {
 }
 
 async function startWeekdayMassAudit(source = 'manual') {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   await ensureManualCatholicCommunities(db);
   const venuesSnapshot = await db.collection('music_venues').where('active', '==', true).get();
@@ -1636,6 +1648,7 @@ async function startWeekdayMassAudit(source = 'manual') {
 }
 
 async function processWeekdayMassAuditBatchRequest(request: any) {
+  await requireLegacyMandatoGlobal(getFirestore());
   const runId = String(request.data?.runId || '').trim();
   const batchIndex = Number(request.data?.batchIndex);
   const groups = Array.isArray(request.data?.groups) ? request.data.groups : [];
@@ -1816,6 +1829,7 @@ const musicAuditBatchOptions = {
 } as const;
 
 async function processMusicAuditBatchRequest(request: any) {
+  await requireLegacyMandatoGlobal(getFirestore());
   const runId = String(request.data?.runId || '').trim();
   const batchIndex = Number(request.data?.batchIndex);
   const usernames = Array.isArray(request.data?.usernames)
@@ -1874,6 +1888,7 @@ export const auditMusicEvents = onSchedule({
   memory: '1GiB',
   retryCount: 1,
 }, async () => {
+  await requireLegacyMandatoGlobal(getFirestore());
   const db = getFirestore();
   const scheduledRunRef = db.collection('music_monitor_runs').doc();
   await scheduledRunRef.set({

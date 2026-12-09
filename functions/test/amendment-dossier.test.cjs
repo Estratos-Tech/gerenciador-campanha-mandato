@@ -44,3 +44,22 @@ test('mantém proposta e instrumento como versões separadas do objeto',()=>{
   assert.deepEqual(d.objects.map(o=>o.stage),['proposal','instrument']);
   assert.deepEqual(d.timeline.map(e=>e.sourceRecordId),['p1','i1']);
 });
+
+test('calcula cobertura documental por área sem confundir percentual com uso do recurso',()=>{
+  const rows=[
+    row('siop','s1',{beneficiary:'Fundo Municipal',beneficiaryDocument:'12.345.678/0001-90',municipality:'Cidade',uf:'MG',budgetUnit:'36901',actionCode:'2E89'}),
+    row('parcerias','p1',{object:'Construção de UBS',objectStage:'proposal',proposalNumber:'09032026-1'}),
+    row('transparencia','doc',{documentCode:'257001000012026NE000001'}),
+    row('obrasgov','projeto-1',{projectId:'1',projectName:'UBS',status:'Em execução'}),
+    row('obrasgov','medicao-1',{projectId:'1',physicalPercent:40,date:'2026-11-01'}),
+  ];
+  const facts=[{documentCode:'257001000012026NE000001',phase:'COMMITMENT'}];
+  const d=buildDossier(rows,[{source:'obrasgov',status:'ok',message:'ok'}],{committed:100,settled:null,paid:0},facts);
+  const areas=Object.fromEntries(d.coverageAreas.map(area=>[area.key,area]));
+  assert.equal(areas.identification.percentage,100);
+  assert.equal(areas.planning.percentage,75);
+  assert.equal(areas.financial.percentage,75);
+  assert.equal(areas.physical.percentage,100);
+  assert.equal(areas.accountability.percentage,0);
+  assert.equal(areas.accountability.status,'unavailable');
+});

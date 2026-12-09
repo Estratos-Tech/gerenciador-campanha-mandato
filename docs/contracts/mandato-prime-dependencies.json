@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "status": "planning-baseline",
+  "meaning": "Dependencies are delivery prerequisites; existing evidence is not proof of full acceptance. RF-07 benchmark is staged after RF-08 to avoid circularity.",
+  "requirements": [
+    {
+      "id": "RF-01",
+      "name": "Login e gabinete vinculado",
+      "dependsOn": [],
+      "directDependents": 2,
+      "transitiveDependents": 30,
+      "riskTieBreak": 3,
+      "contract": "C01"
+    },
+    {
+      "id": "RF-02",
+      "name": "Superadmin e links de ativação",
+      "dependsOn": [
+        "RF-01",
+        "RF-04"
+      ],
+      "directDependents": 1,
+      "transitiveDependents": 2,
+      "riskTieBreak": 3,
+      "contract": "C02"
+    },
+    {
+      "id": "RF-03",
+      "name": "Onboarding guiado",
+      "dependsOn": [
+        "RF-02"
+      ],
+      "directDependents": 1,
+      "transitiveDependents": 1,
+      "riskTieBreak": 3,
+      "contract": "C02"
+    },
+    {
+      "id": "RF-04",
+      "name": "Equipe e permissões multi-perfil",
+      "dependsOn": [
+        "RF-01"
+      ],
+      "directDependents": 8,
+      "transitiveDependents": 29,
+      "riskTieBreak": 3,
+      "contract": "C02"
+    },
+    {
+      "id": "RF-05",
+      "name": "Certificado A1 e saúde das APIs",
+      "dependsOn": [
+        "RF-03"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 3,
+      "contract": "C03"
+    },
+    {
+      "id": "RF-06",
+      "name": "Perfil e QR do assessor",
+      "dependsOn": [
+        "RF-04"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C02/C07"
+    },
+    {
+      "id": "RF-07",
+      "name": "Dashboard executivo orçamentário",
+      "dependsOn": [
+        "RF-09",
+        "RF-12",
+        "RF-14",
+        "RF-25"
+      ],
+      "directDependents": 3,
+      "transitiveDependents": 3,
+      "riskTieBreak": 2,
+      "contract": "C04/C05"
+    },
+    {
+      "id": "RF-08",
+      "name": "Posição na Câmara",
+      "dependsOn": [
+        "RF-07",
+        "RF-16"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C05"
+    },
+    {
+      "id": "RF-09",
+      "name": "Consulta e filtros de emendas",
+      "dependsOn": [
+        "RF-04"
+      ],
+      "directDependents": 7,
+      "transitiveDependents": 14,
+      "riskTieBreak": 3,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-10",
+      "name": "Card analítico de emenda",
+      "dependsOn": [
+        "RF-09"
+      ],
+      "directDependents": 2,
+      "transitiveDependents": 8,
+      "riskTieBreak": 2,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-11",
+      "name": "Modais de programa, linha do tempo e CNPJ",
+      "dependsOn": [
+        "RF-10",
+        "RF-15"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-12",
+      "name": "Visão unificada da emenda",
+      "dependsOn": [
+        "RF-10",
+        "RF-16",
+        "RF-17"
+      ],
+      "directDependents": 4,
+      "transitiveDependents": 6,
+      "riskTieBreak": 2,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-13",
+      "name": "Kanban operacional",
+      "dependsOn": [
+        "RF-12",
+        "RF-17"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-14",
+      "name": "Alertas de execução e prazos",
+      "dependsOn": [
+        "RF-09",
+        "RF-16"
+      ],
+      "directDependents": 2,
+      "transitiveDependents": 4,
+      "riskTieBreak": 2,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-15",
+      "name": "Beneficiários e entidades",
+      "dependsOn": [
+        "RF-09"
+      ],
+      "directDependents": 1,
+      "transitiveDependents": 1,
+      "riskTieBreak": 2,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-16",
+      "name": "Empenhos e ordens bancárias",
+      "dependsOn": [
+        "RF-09"
+      ],
+      "directDependents": 3,
+      "transitiveDependents": 8,
+      "riskTieBreak": 3,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-17",
+      "name": "Registros manuais do gabinete",
+      "dependsOn": [
+        "RF-04",
+        "RF-09"
+      ],
+      "directDependents": 2,
+      "transitiveDependents": 7,
+      "riskTieBreak": 3,
+      "contract": "C04"
+    },
+    {
+      "id": "RF-18",
+      "name": "AI Mandato Coach",
+      "dependsOn": [
+        "RF-07",
+        "RF-12",
+        "RF-14"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C09"
+    },
+    {
+      "id": "RF-19",
+      "name": "Produção e tramitação legislativa",
+      "dependsOn": [
+        "RF-04"
+      ],
+      "directDependents": 3,
+      "transitiveDependents": 3,
+      "riskTieBreak": 2,
+      "contract": "C06"
+    },
+    {
+      "id": "RF-20",
+      "name": "Proposição interna",
+      "dependsOn": [
+        "RF-19"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C06"
+    },
+    {
+      "id": "RF-21",
+      "name": "Monitoramento legislativo por tema",
+      "dependsOn": [
+        "RF-19"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C06"
+    },
+    {
+      "id": "RF-22",
+      "name": "Diretório e carômetro de lideranças",
+      "dependsOn": [
+        "RF-04"
+      ],
+      "directDependents": 1,
+      "transitiveDependents": 12,
+      "riskTieBreak": 2,
+      "contract": "C07"
+    },
+    {
+      "id": "RF-23",
+      "name": "Cadastro e perfil da liderança",
+      "dependsOn": [
+        "RF-22"
+      ],
+      "directDependents": 4,
+      "transitiveDependents": 11,
+      "riskTieBreak": 2,
+      "contract": "C07"
+    },
+    {
+      "id": "RF-24",
+      "name": "Modo recepção",
+      "dependsOn": [
+        "RF-23",
+        "RF-04"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 3,
+      "contract": "C02/C07"
+    },
+    {
+      "id": "RF-25",
+      "name": "Mapa territorial e eleitos",
+      "dependsOn": [
+        "RF-09",
+        "RF-23"
+      ],
+      "directDependents": 3,
+      "transitiveDependents": 5,
+      "riskTieBreak": 2,
+      "contract": "C07/C04"
+    },
+    {
+      "id": "RF-26",
+      "name": "Eventos e portaria",
+      "dependsOn": [
+        "RF-23"
+      ],
+      "directDependents": 3,
+      "transitiveDependents": 4,
+      "riskTieBreak": 2,
+      "contract": "C08"
+    },
+    {
+      "id": "RF-27",
+      "name": "Inscrição pública por QR",
+      "dependsOn": [
+        "RF-26"
+      ],
+      "directDependents": 1,
+      "transitiveDependents": 1,
+      "riskTieBreak": 3,
+      "contract": "C08"
+    },
+    {
+      "id": "RF-28",
+      "name": "Acervo de fotos e busca facial",
+      "dependsOn": [
+        "RF-26",
+        "RF-04"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C08"
+    },
+    {
+      "id": "RF-29",
+      "name": "Comunicação segmentada e pesquisas",
+      "dependsOn": [
+        "RF-23",
+        "RF-27"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 3,
+      "contract": "C08"
+    },
+    {
+      "id": "RF-30",
+      "name": "Resumo territorial e discurso IA",
+      "dependsOn": [
+        "RF-25",
+        "RF-12"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C09"
+    },
+    {
+      "id": "RF-31",
+      "name": "Retrospectiva e relatórios",
+      "dependsOn": [
+        "RF-07",
+        "RF-25",
+        "RF-26",
+        "RF-19"
+      ],
+      "directDependents": 0,
+      "transitiveDependents": 0,
+      "riskTieBreak": 2,
+      "contract": "C09"
+    }
+  ],
+  "suggestedTopologicalOrder": [
+    "RF-01",
+    "RF-04",
+    "RF-09",
+    "RF-22",
+    "RF-23",
+    "RF-16",
+    "RF-10",
+    "RF-17",
+    "RF-12",
+    "RF-25",
+    "RF-14",
+    "RF-26",
+    "RF-07",
+    "RF-19",
+    "RF-02",
+    "RF-03",
+    "RF-27",
+    "RF-15",
+    "RF-05",
+    "RF-24",
+    "RF-29",
+    "RF-06",
+    "RF-08",
+    "RF-11",
+    "RF-13",
+    "RF-18",
+    "RF-20",
+    "RF-21",
+    "RF-28",
+    "RF-30",
+    "RF-31"
+  ]
+}

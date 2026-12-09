@@ -16,7 +16,8 @@ permissions:
 #   as part of a separate, reviewed production activation.
 # - Set these environment variables in homologacao:
 #   FIREBASE_PROJECT_ID, FIREBASE_HOSTING_SITES (JSON array),
-#   FIREBASE_WEB_CONFIG (public JSON config), GCP_WORKLOAD_IDENTITY_PROVIDER,
+#   FIREBASE_WEB_CONFIG (public JSON config), FIREBASE_APP_CHECK_SITE_KEY
+#   (public reCAPTCHA v3 site key), GCP_WORKLOAD_IDENTITY_PROVIDER,
 #   GCP_DEPLOY_SERVICE_ACCOUNT.
 # - Provision sites, APIs, service account IAM and WIF externally. Restrict WIF
 #   trust to this repository, branch and GitHub environment; no PR trust.
@@ -71,8 +72,9 @@ jobs:
           java-version: '21'
       - run: npm ci
       - run: npm ci --prefix functions
-      # This script owns the existing five integration test files and invokes
-      # firebase emulators:exec with firebase.test.json and a demo-* project.
+      # Discover integration suites, include the legacy tests and isolate global
+      # governance fixtures; Auth is local in the main group. Both projects are
+      # synthetic and loopback-only; no remote identity or App Check is exercised.
       - run: npm run test:integration
 
   deploy:
@@ -94,6 +96,7 @@ jobs:
       FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
       FIREBASE_HOSTING_SITES: ${{ vars.FIREBASE_HOSTING_SITES }}
       FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
+      FIREBASE_APP_CHECK_SITE_KEY: ${{ vars.FIREBASE_APP_CHECK_SITE_KEY }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       VITE_DEPLOY_ENVIRONMENT: homologacao

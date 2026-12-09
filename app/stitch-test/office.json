@@ -1,0 +1,231 @@
+{
+  "profiles": [
+    {
+      "id": "admin_mandato",
+      "name": "Administrador do Mandato",
+      "kind": "system",
+      "status": "active",
+      "revision": 1,
+      "permissionIds": [
+        "gabinete.equipe.read",
+        "gabinete.perfis.read",
+        "gabinete.perfis.create",
+        "gabinete.perfis.update",
+        "gabinete.perfis.archive",
+        "gabinete.perfis.assign",
+        "gabinete.integracoes.read",
+        "gabinete.integracoes.manage",
+        "gabinete.perfil.self.read",
+        "gabinete.perfil.self.update",
+        "legislativo.proposicoes.read",
+        "legislativo.minutas.write",
+        "orcamento.emendas.read",
+        "orcamento.registros.write",
+        "politica.liderancas.read",
+        "politica.liderancas.write",
+        "politica.recepcao.read",
+        "politica.atendimentos.create"
+      ]
+    },
+    {
+      "id": "chefe_gabinete",
+      "name": "Chefe de Gabinete",
+      "kind": "custom",
+      "status": "active",
+      "revision": 1,
+      "permissionIds": [
+        "gabinete.equipe.read",
+        "gabinete.perfis.read",
+        "gabinete.integracoes.read",
+        "gabinete.integracoes.manage",
+        "legislativo.proposicoes.read",
+        "orcamento.emendas.read",
+        "politica.liderancas.read"
+      ]
+    },
+    {
+      "id": "perfil_assessor",
+      "name": "Assessor Orçamentário & Político",
+      "kind": "custom",
+      "status": "active",
+      "revision": 1,
+      "permissionIds": [
+        "gabinete.perfil.self.read",
+        "gabinete.perfil.self.update",
+        "orcamento.emendas.read",
+        "orcamento.registros.write",
+        "politica.liderancas.read",
+        "politica.liderancas.write"
+      ]
+    },
+    {
+      "id": "recepcao",
+      "name": "Recepção & Portaria de Eventos",
+      "kind": "custom",
+      "status": "active",
+      "revision": 1,
+      "permissionIds": [
+        "gabinete.perfil.self.read",
+        "gabinete.perfil.self.update",
+        "politica.recepcao.read",
+        "politica.atendimentos.create"
+      ]
+    }
+  ],
+  "members": [
+    {
+      "uid": "test-assessor",
+      "displayName": "Elena Vance",
+      "active": true,
+      "profileIds": [
+        "admin_mandato"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-admin-02",
+      "displayName": "Administrador TEST 02",
+      "active": true,
+      "profileIds": [
+        "admin_mandato"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-chief",
+      "displayName": "Chefe TEST 01",
+      "active": true,
+      "profileIds": [
+        "chefe_gabinete"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-carlos",
+      "displayName": "Carlos Mendes",
+      "active": true,
+      "profileIds": [
+        "perfil_assessor",
+        "recepcao"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-assessor-02",
+      "displayName": "Assessor TEST 02",
+      "active": true,
+      "profileIds": [
+        "perfil_assessor"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-assessor-03",
+      "displayName": "Assessor TEST 03",
+      "active": true,
+      "profileIds": [
+        "perfil_assessor"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-assessor-04",
+      "displayName": "Assessor TEST 04",
+      "active": true,
+      "profileIds": [
+        "perfil_assessor"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-juliana",
+      "displayName": "Juliana Rocha",
+      "active": true,
+      "profileIds": [
+        "recepcao"
+      ],
+      "revision": 1
+    },
+    {
+      "uid": "test-reception-02",
+      "displayName": "Recepção TEST 02",
+      "active": true,
+      "profileIds": [
+        "recepcao"
+      ],
+      "revision": 1
+    }
+  ],
+  "self": {
+    "version": 1,
+    "revision": 0,
+    "displayName": "Elena Vance",
+    "preferences": {
+      "theme": "system",
+      "density": "comfortable",
+      "reduceMotion": false
+    },
+    "updatedAt": null,
+    "provenance": "PROFILE_RECORD"
+  },
+  "integrations": {
+    "version": 1,
+    "graphqlRevision": "test-graphql-1",
+    "sources": [
+      {
+        "source": "transparencia",
+        "credential": "not_required",
+        "lastAttempt": {
+          "status": "ok",
+          "checkedAt": "2026-11-28T14:10:00Z"
+        },
+        "lastGoodSnapshot": {
+          "successAt": "2026-11-28T14:10:00Z",
+          "sourcePublishedAt": "2026-11-27"
+        }
+      },
+      {
+        "source": "transferegov",
+        "credential": "not_required",
+        "lastAttempt": {
+          "status": "partial",
+          "checkedAt": "2026-11-28T13:20:00Z"
+        },
+        "lastGoodSnapshot": {
+          "successAt": "2026-11-26T13:20:00Z",
+          "sourcePublishedAt": "2026-11-25"
+        }
+      },
+      {
+        "source": "parcerias",
+        "credential": "not_required",
+        "lastAttempt": {
+          "status": "unavailable",
+          "checkedAt": "2026-11-28T12:00:00Z"
+        },
+        "lastGoodSnapshot": {
+          "successAt": "2026-11-22T12:00:00Z",
+          "sourcePublishedAt": null
+        }
+      },
+      {
+        "source": "siop_graphql",
+        "credential": "configured",
+        "lastAttempt": {
+          "status": "error",
+          "checkedAt": "2026-11-28T11:00:00Z"
+        },
+        "lastGoodSnapshot": {
+          "successAt": "2026-11-20T11:00:00Z",
+          "sourcePublishedAt": "2026-11-19"
+        }
+      },
+      {
+        "source": "siop_soap",
+        "credential": "not_supported",
+        "lastAttempt": null,
+        "lastGoodSnapshot": null
+      }
+    ]
+  }
+}

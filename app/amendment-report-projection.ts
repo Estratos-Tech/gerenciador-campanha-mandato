@@ -14,11 +14,13 @@ export type ReportObservation = {
   amount: number | null;
   detail: string;
   documentCode?: string;
+  publishedCommitmentNumber?: string;
   officialClassification?: boolean;
   objectStage?: string;
   proposalId?: string;
   proposalNumber?: string;
   instrumentId?: string;
+  paymentPublishedMonth?: string;
   object?: string;
   transferProgramId?: string;
   dateKind?: string;

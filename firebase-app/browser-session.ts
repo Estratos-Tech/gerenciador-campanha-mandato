@@ -6,7 +6,7 @@ const reloadKey = 'mandato-prime:reload-user';
 
 export function isPublicPanelRoute(path: string): boolean {
   return /^\/(?:a|grupo|completar)\//.test(path) ||
-    /^\/(?:completar|politica-de-privacidade|exclusao-de-dados)\/?$/.test(path);
+    /^\/(?:completar|ativar-mandato|politica-de-privacidade|exclusao-de-dados)\/?$/.test(path);
 }
 
 export async function initializeBrowserSession(auth: Auth): Promise<void> {

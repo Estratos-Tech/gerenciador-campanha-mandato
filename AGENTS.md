@@ -52,3 +52,15 @@ Use a menor combinação de verificações que cubra a mudança e amplie quando 
 - `npm run check:deploy` para validar conjuntamente frontend e funções antes de publicação.
 
 Deploy, publicação, commits e pushes só devem ser executados quando solicitados explicitamente.
+
+
+## Avanço do frontend por etapa
+
+- Antes de iniciar uma tela, identificar seus RFs e o contrato versionado que define entradas, respostas, erros, permissões e estados. O contrato precisa estar definido, revisado quanto ao escopo e acessível no repositório. Uma família apenas planejada, contrato ausente ou rascunho com decisões bloqueadoras não libera a tela.
+- O avanço entre telas é contínuo, sem exigir aprovação explícita a cada etapa. Com contrato da próxima etapa disponível e verificações da etapa atual executadas, prosseguir autonomamente até concluir o escopo autorizado. Registrar falhas e limitações sem declarar aceites ou integrações que não ocorreram.
+- A primeira tela é o login, coberto pelo C01. Não é necessário aguardar todos os contratos do produto para trabalhar numa tela cujo contrato está pronto.
+- Contrato disponível e backend implantado são condições diferentes: frontend pode usar fixtures fiéis ao contrato para desenvolver/testar a tela, identificando a simulação. Integração real exige backend disponível em ambiente autorizado; falta de backend não permite inventar sucesso, fallback permissivo ou declarar E2E integrado aprovado.
+- Apresentar as telas nos dois temas e relatar testes, falhas e limitações. Registrar contrato/versão, verificações e etapa seguinte na passagem de trabalho. A autorização para avançar não equivale a aceite visual individual nem autoriza deploy, publicação, commit ou push.
+- Se faltar contrato da etapa seguinte ou houver decisão bloqueadora, registrar exatamente a condição e continuar as partes independentes já autorizadas; não inventar contratos para contornar o bloqueio. Correções da tela atual solicitadas pelo usuário continuam no mesmo escopo.
+- Manter tokens semânticos centralizados e componentes reutilizáveis (átomos, moléculas, organismos e templates) em telas novas e refatoradas. Aprovação de uma tela não autoriza mudanças visuais amplas nas demais.
+- O backend pode executar trabalho independente já autorizado, sem liberar implicitamente avanços de frontend. Essas regras não reiniciam agentes parados pelo usuário.

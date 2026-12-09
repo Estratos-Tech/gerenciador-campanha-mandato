@@ -1,0 +1,1087 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Executivo — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style data-stitch-css-vh="0b11bff9c0cded61===
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+    .cursor-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .cursor-card::before {
+      content: &#34;&#34;;
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(280px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(10, 42, 114, 0.34), transparent 60%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cursor-card:hover::before {
+      opacity: 1;
+    }
+  ">
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(1024px - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+    .cursor-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .cursor-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(280px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(10, 42, 114, 0.34), transparent 60%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cursor-card:hover::before {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-[1024px] flex flex-col frosted-screen-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="#" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" onclick="selectMacro(this, &#39;Gestão do Gabinete&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="body-sm">Gestão do Gabinete</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Legislativo&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="body-sm">Legislativo</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Orçamento&#39;)" aria-current="page" class="macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Orçamento</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Atuação Política&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="body-sm">Atuação Política</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Notificações" class="relative inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full prime-gradient "></span>
+        <span id="subtop-context" data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Orçamento</span>
+        <span class="text-light-outline dark:text-dark-outline">•</span>
+        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Dashboard Executivo</span>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="inline-flex p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2024</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2025</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn tabular-nums">2026</button>
+        </div>
+
+        <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant text-label-sm transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">refresh</span>
+          <span data-design-text-token="label-sm">Atualizar</span>
+        </button>
+
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="togglePdfPreview(true)" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded prime-gradient  text-light-on-primary dark:text-dark-on-primary shadow-soft-btn hover:opacity-95 text-label-sm transition-opacity duration-state-change ease-state-change">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">picture_as_pdf</span>
+          <span data-design-text-token="label-sm">Prévia &amp; PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- CORPO: SIDEBAR FLUTUANTE + DASHBOARD EXECUTIVO -->
+    <div class="flex-1 flex items-start gap-gutter-md p-gutter-md">
+
+      <!-- SIDEBAR LATERAL FLUTUANTE COM BORDAS ARREDONDADAS -->
+      <aside id="sidebar" class="sticky top-32 w-60 shrink-0 min-h-[640px] rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl shadow-soft-premium atomic-border flex flex-col justify-between p-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2.5 py-2 mb-1">
+            <span class="sidebar-label text-label-sm uppercase text-light-outline dark:text-dark-outline">Orçamento &amp; Emendas</span>
+            <button type="button" onclick="toggleSidebar()" aria-label="Recolher menu lateral" class="inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline dark:text-dark-outline">
+              <span id="sidebar-chevron" class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+          </div>
+
+          <a href="#" aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-semibold text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Dashboard Executivo</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">leaderboard</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Posição na Câmara</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">search</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Consulta &amp; Filtros</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">view_kanban</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Acompanhamento (Kanban)</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">apartment</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Beneficiários &amp; Entidades</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">receipt_long</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Empenhos &amp; Ordens</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">edit_note</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Registros Manuais</span>
+          </a>
+
+          <a href="#" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined shrink-0 text-light-error dark:text-dark-error" aria-hidden="true">warning</span>
+              <span class="sidebar-label" data-design-text-token="body-sm">Alertas de Execução</span>
+            </div>
+            <span class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm tabular-nums">7</span>
+          </a>
+        </div>
+
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-outline dark:text-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Certificado A1 &amp; APIs</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- CONTEÚDO DO DASHBOARD EXECUTIVO -->
+      <div class="flex-1 flex flex-col justify-between min-w-0 gap-gutter-lg">
+        <main class="flex-1 flex flex-col gap-gutter-lg">
+
+          <!-- SEÇÃO 1: POSIÇÃO NA CÂMARA & CENÁRIO PREDITIVO -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+            <!-- Benchmark na Câmara -->
+            <article class="cursor-card lg:col-span-7 bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-primary dark:text-dark-primary">Benchmark Parlamentar</span>
+                  <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-0.5">Posição na Câmara dos Deputados</h2>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm tabular-nums">
+                  Abaixo da média
+                </span>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Classificação</span>
+                  <span class="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">480º <span class="text-body-sm font-normal text-light-outline">de 511</span></span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cota Paga</span>
+                  <span class="font-display text-headline-md text-light-secondary dark:text-dark-secondary tabular-nums">34,6%</span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Média da Casa</span>
+                  <span class="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">68,5%</span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Média da Bancada</span>
+                  <span class="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">53,7%</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card Preditivo -->
+            <article class="cursor-card lg:col-span-5 bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-3 backdrop-blur-xl">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Cenário Preditivo</span>
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">Projeção: 116º lugar</h2>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm tabular-nums shrink-0">
+                  <span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">trending_up</span>
+                  +364 posições
+                </span>
+              </div>
+              <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                Há <strong class="text-light-primary dark:text-dark-primary tabular-nums">R$ 20.910.050,81</strong> empenhados aguardando liquidação. A conversão destrava 364 posições no ranking geral.
+              </p>
+            </article>
+          </section>
+
+          <!-- SEÇÃO 2: QUATRO CARDS MESTRES DE ORÇAMENTO -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            <article class="cursor-card bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-2 transition-transform duration-state-change ease-state-change hover:-translate-y-0.5 backdrop-blur-xl">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Dotação Atual (LOA)</span>
+                <span class="material-symbols-outlined text-light-outline dark:text-dark-outline" aria-hidden="true">account_balance_wallet</span>
+              </div>
+              <div class="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 37.840.000,00</div>
+              <div class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">28 emendas individuais</div>
+            </article>
+
+            <article class="cursor-card bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-2 transition-transform duration-state-change ease-state-change hover:-translate-y-0.5 backdrop-blur-xl">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Indicações</span>
+                <span class="text-label-sm px-2 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container tabular-nums">92,8%</span>
+              </div>
+              <div class="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 35.120.000,00</div>
+              <div class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Formalizadas no SIOP</div>
+            </article>
+
+            <article class="cursor-card bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-2 transition-transform duration-state-change ease-state-change hover:-translate-y-0.5 backdrop-blur-xl">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-primary dark:text-dark-primary">Empenhado</span>
+                <span class="text-label-sm px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container tabular-nums">77,8%</span>
+              </div>
+              <div class="font-display text-headline-md text-light-primary dark:text-dark-primary tabular-nums">R$ 29.450.000,00</div>
+              <div class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Azul Executivo oficial</div>
+            </article>
+
+            <article class="cursor-card bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-2 transition-transform duration-state-change ease-state-change hover:-translate-y-0.5 backdrop-blur-xl">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Pago / Liquidado</span>
+                <span class="text-label-sm px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container tabular-nums">48,2%</span>
+              </div>
+              <div class="font-display text-headline-md text-light-secondary dark:text-dark-secondary tabular-nums">R$ 18.230.000,00</div>
+              <div class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Repasse efetivado</div>
+            </article>
+          </section>
+
+          <!-- BARRA DE FILTROS POR MINISTÉRIO / EIXO -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-label-sm uppercase text-light-outline dark:text-dark-outline mr-1">Eixo Ministerial:</span>
+              <button type="button" onclick="selectAxis(this)" class="axis-btn px-3 py-1 rounded-full text-label-sm prime-gradient  text-light-on-primary dark:text-dark-on-primary transition-colors duration-state-change ease-state-change">Todos</button>
+              <button type="button" onclick="selectAxis(this)" class="axis-btn px-3 py-1 rounded-full text-label-sm bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change">Saúde</button>
+              <button type="button" onclick="selectAxis(this)" class="axis-btn px-3 py-1 rounded-full text-label-sm bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change">Cidades</button>
+              <button type="button" onclick="selectAxis(this)" class="axis-btn px-3 py-1 rounded-full text-label-sm bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change">Educação</button>
+              <button type="button" onclick="selectAxis(this)" class="axis-btn px-3 py-1 rounded-full text-label-sm bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change">Agricultura</button>
+            </div>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-outline">Atualizado há 4 min</span>
+          </div>
+
+          <!-- SEÇÃO 3: INTELIGÊNCIA VISUAL ORÇAMENTÁRIA & ANALYTICS (4 GRÁFICOS) -->
+          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch">
+
+            <!-- Gráfico 1: Funil Orçamentário -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface">Funil Orçamentário</h3>
+                  <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Conversão escalonada da LOA até o pagamento</p>
+                </div>
+                <span class="text-label-sm px-2 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container tabular-nums">Retenção: 29,6%</span>
+              </div>
+
+              <div class="flex flex-col gap-3">
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between text-body-sm">
+                    <span>Autorizado (LOA)</span>
+                    <span class="font-semibold tabular-nums">R$ 37,84M (100%)</span>
+                  </div>
+                  <div class="h-3 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant overflow-hidden">
+                    <div class="h-full w-full rounded-full bg-light-outline dark:bg-dark-outline"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between text-body-sm">
+                    <span>Indicações Formalizadas</span>
+                    <span class="font-semibold tabular-nums">R$ 35,12M (92,8%)</span>
+                  </div>
+                  <div class="h-3 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant overflow-hidden">
+                    <div class="h-full w-[92.8%] rounded-full bg-light-tertiary dark:bg-dark-tertiary"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between text-body-sm">
+                    <span class="text-light-primary dark:text-dark-primary font-medium">Empenhado</span>
+                    <span class="font-semibold text-light-primary dark:text-dark-primary tabular-nums">R$ 29,45M (77,8%)</span>
+                  </div>
+                  <div class="h-3 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant overflow-hidden">
+                    <div class="h-full w-[77.8%] rounded-full prime-gradient "></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between text-body-sm">
+                    <span class="text-light-secondary dark:text-dark-secondary font-medium">Pago / Liquidado</span>
+                    <span class="font-semibold text-light-secondary dark:text-dark-secondary tabular-nums">R$ 18,23M (48,2%)</span>
+                  </div>
+                  <div class="h-3 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant overflow-hidden">
+                    <div class="h-full w-[48.2%] rounded-full bg-light-secondary dark:bg-dark-secondary"></div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Gráfico 2: Ritmo de Execução Temporal (2026) -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface">Execução Temporal (2026)</h3>
+                  <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Curva acumulada comparativa (%)</p>
+                </div>
+                <div class="flex items-center gap-3 text-label-sm shrink-0">
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full prime-gradient "></span>Mandato</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary"></span>Bancada</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-light-outline"></span>Câmara</span>
+                </div>
+              </div>
+
+              <svg viewBox="0 0 420 150" class="w-full h-36 overflow-visible" role="img" aria-label="Gráfico de ritmo de execução temporal">
+                <line x1="0" y1="30" x2="420" y2="30" stroke="currentColor" class="text-light-outline-variant dark:text-dark-outline-variant" stroke-dasharray="3 3"></line>
+                <line x1="0" y1="75" x2="420" y2="75" stroke="currentColor" class="text-light-outline-variant dark:text-dark-outline-variant" stroke-dasharray="3 3"></line>
+                <line x1="0" y1="120" x2="420" y2="120" stroke="currentColor" class="text-light-outline-variant dark:text-dark-outline-variant"></line>
+                <!-- Câmara -->
+                <polyline fill="none" stroke="currentColor" class="text-light-outline" stroke-width="2" stroke-dasharray="4 4" points="0,115 70,100 140,86 210,70 280,55 350,42 420,34"></polyline>
+                <!-- Bancada -->
+                <polyline fill="none" stroke="currentColor" class="text-light-secondary dark:text-dark-secondary" stroke-width="2" points="0,118 70,108 140,95 210,82 280,72 350,62 420,54"></polyline>
+                <!-- Mandato -->
+                <polyline fill="none" stroke="currentColor" class="text-light-primary dark:text-dark-primary" stroke-width="3" points="0,120 70,114 140,104 210,96 280,88 350,76 420,64"></polyline>
+                <text x="0" y="140" class="fill-current text-light-outline text-[10px]">Jan</text>
+                <text x="135" y="140" class="fill-current text-light-outline text-[10px]">Mai</text>
+                <text x="275" y="140" class="fill-current text-light-outline text-[10px]">Set</text>
+                <text x="400" y="140" class="fill-current text-light-outline text-[10px]">Dez</text>
+              </svg>
+            </article>
+
+            <!-- Gráfico 3: Rosquinha de Distribuição Ministerial -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div>
+                <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface">Distribuição Ministerial</h3>
+                <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Participação percentual por pasta</p>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-around gap-6">
+                <svg viewBox="0 0 120 120" class="w-32 h-32 shrink-0" role="img" aria-label="Gráfico de distribuição ministerial">
+                  <circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" class="text-light-surface-variant dark:text-dark-surface-variant" stroke-width="14"></circle>
+                  <!-- Saúde 50% (circumference ~ 276.46) -->
+                  <circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" class="text-light-secondary dark:text-dark-secondary" stroke-width="14" stroke-dasharray="138 276.46" transform="rotate(-90 60 60)"></circle>
+                  <!-- Cidades 24% -->
+                  <circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" class="text-light-primary dark:text-dark-primary" stroke-width="14" stroke-dasharray="66 276.46" stroke-dashoffset="-138" transform="rotate(-90 60 60)"></circle>
+                  <!-- Educação 16% -->
+                  <circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" class="text-light-tertiary dark:text-dark-tertiary" stroke-width="14" stroke-dasharray="44 276.46" stroke-dashoffset="-204" transform="rotate(-90 60 60)"></circle>
+                  <text x="60" y="64" text-anchor="middle" class="fill-current text-light-on-surface dark:text-dark-on-surface font-bold text-[14px]">28</text>
+                </svg>
+
+                <div class="flex flex-col gap-2.5 flex-1 min-w-[180px]">
+                  <div class="flex items-center justify-between text-body-sm">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary"></span>Saúde (Mín. 50%)</span>
+                    <span class="font-semibold tabular-nums">50%</span>
+                  </div>
+                  <div class="flex items-center justify-between text-body-sm">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full prime-gradient "></span>Cidades</span>
+                    <span class="font-semibold tabular-nums">24%</span>
+                  </div>
+                  <div class="flex items-center justify-between text-body-sm">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-light-tertiary dark:bg-dark-tertiary"></span>Educação</span>
+                    <span class="font-semibold tabular-nums">16%</span>
+                  </div>
+                  <div class="flex items-center justify-between text-body-sm">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>Agricultura</span>
+                    <span class="font-semibold tabular-nums">10%</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Gráfico 4: Execução Territorial -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface">Execução Territorial</h3>
+                  <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Principais municípios contemplados</p>
+                </div>
+                <div class="flex items-center gap-2 text-label-sm">
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary"></span>Pago</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full prime-gradient "></span>Empenhado</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary"></span>Análise</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-3">
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between text-body-sm">
+                    <span>Campinas — SP</span>
+                    <span class="font-semibold tabular-nums">R$ 8,40M</span>
+                  </div>
+                  <div class="h-2.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
+                    <div class="h-full w-[52%] bg-light-secondary dark:bg-dark-secondary"></div>
+                    <div class="h-full w-[30%] prime-gradient "></div>
+                    <div class="h-full w-[18%] bg-light-tertiary dark:bg-dark-tertiary"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between text-body-sm">
+                    <span>Ribeirão Preto — SP</span>
+                    <span class="font-semibold tabular-nums">R$ 6,15M</span>
+                  </div>
+                  <div class="h-2.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
+                    <div class="h-full w-[45%] bg-light-secondary dark:bg-dark-secondary"></div>
+                    <div class="h-full w-[40%] prime-gradient "></div>
+                    <div class="h-full w-[15%] bg-light-tertiary dark:bg-dark-tertiary"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between text-body-sm">
+                    <span>Sorocaba — SP</span>
+                    <span class="font-semibold tabular-nums">R$ 4,90M</span>
+                  </div>
+                  <div class="h-2.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
+                    <div class="h-full w-[60%] bg-light-secondary dark:bg-dark-secondary"></div>
+                    <div class="h-full w-[25%] prime-gradient "></div>
+                    <div class="h-full w-[15%] bg-light-tertiary dark:bg-dark-tertiary"></div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          <!-- SEÇÃO 4: ETAPA FINANCEIRA POR EMENDA (5 FAIXAS) & INDICAÇÕES QUE PEDEM ATENÇÃO -->
+          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch">
+            <!-- Etapa financeira por emenda -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Retrato das Emendas</span>
+                  <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">Etapa Financeira (5 Faixas)</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm tabular-nums">28 emendas</span>
+              </div>
+
+              <div class="h-3.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
+                <div class="h-full w-[43%] bg-light-secondary dark:bg-dark-secondary" title="Com algum pagamento: 12"></div>
+                <div class="h-full w-[25%] prime-gradient " title="Empenhada, sem pagamento: 7"></div>
+                <div class="h-full w-[18%] bg-light-tertiary dark:bg-dark-tertiary" title="Dotada, sem empenho: 5"></div>
+                <div class="h-full w-[7%] bg-light-outline dark:bg-dark-outline" title="Sem valor positivo: 2"></div>
+                <div class="h-full w-[7%] bg-light-outline-variant dark:bg-dark-outline-variant" title="Sem confirmação: 2"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-body-sm">
+                <div class="flex items-center justify-between p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40">
+                  <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary"></span>Com pagamento</span>
+                  <strong class="tabular-nums">12</strong>
+                </div>
+                <div class="flex items-center justify-between p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40">
+                  <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full prime-gradient "></span>Empenhada, s/ pagto</span>
+                  <strong class="tabular-nums">7</strong>
+                </div>
+                <div class="flex items-center justify-between p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40">
+                  <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-light-tertiary dark:bg-dark-tertiary"></span>Dotada, sem empenho</span>
+                  <strong class="tabular-nums">5</strong>
+                </div>
+                <div class="flex items-center justify-between p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40">
+                  <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-light-outline dark:bg-dark-outline"></span>Sem valor / s/ conf.</span>
+                  <strong class="tabular-nums">4</strong>
+                </div>
+              </div>
+
+              <div class="p-3 rounded bg-light-primary-container/40 dark:bg-dark-primary-container/40 border border-light-primary/20 dark:border-dark-primary/20 flex items-center justify-between gap-3">
+                <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Empenhado, aguardando pagamento (incl. Restos)</span>
+                <strong class="font-display text-title-md text-light-primary dark:text-dark-primary tabular-nums shrink-0">R$ 11,22M</strong>
+              </div>
+            </article>
+
+            <!-- Indicações que pedem atenção -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Leitura por Emenda</span>
+                  <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">Indicações que Pedem Atenção</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm tabular-nums">4 em alerta</span>
+              </div>
+
+              <div class="flex flex-col gap-2.5">
+                <a href="../detalhe-emenda/DetalheEmenda.html" class="p-3 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary transition-colors flex items-center justify-between gap-3">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">EM-2026-0419 • Saúde</span>
+                    <span class="text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">Equipamentos Hospital Regional Sul</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="px-2 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm tabular-nums">Acima da dotação: +R$ 180k</span>
+                  </div>
+                </a>
+
+                <a href="../detalhe-emenda/DetalheEmenda.html" class="p-3 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary transition-colors flex items-center justify-between gap-3">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">EM-2026-0412 • Saúde</span>
+                    <span class="text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">Custeio Santa Casa de Campinas</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="px-2 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm tabular-nums">Não empenhado: R$ 600k</span>
+                  </div>
+                </a>
+
+                <a href="../detalhe-emenda/DetalheEmenda.html" class="p-3 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary transition-colors flex items-center justify-between gap-3">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">EM-2026-0388 • Cidades</span>
+                    <span class="text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">Pavimentação Bairro Esperança</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="px-2 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm tabular-nums">Não empenhado: R$ 950k</span>
+                  </div>
+                </a>
+              </div>
+            </article>
+          </section>
+
+          <!-- SEÇÃO 5: MATRIZ DE COBERTURA & COMPARAÇÃO EM ESCALA ÚNICA -->
+          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch">
+            <!-- Matriz de Cobertura -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Qualidade da Leitura</span>
+                  <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">Matriz de Cobertura</h3>
+                </div>
+                <div class="flex items-center gap-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                  <span class="px-1.5 py-0.5 rounded bg-light-secondary-container text-light-on-secondary-container">✓ Ok</span>
+                  <span class="px-1.5 py-0.5 rounded bg-light-error-container text-light-on-error-container">! Conflito</span>
+                  <span class="px-1.5 py-0.5 rounded bg-light-surface-variant text-light-on-surface-variant">— S/ dado</span>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-body-sm">
+                  <thead>
+                    <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <th class="py-2 pr-3 font-semibold">Emenda</th>
+                      <th class="py-2 px-2 text-center font-semibold">Dotação</th>
+                      <th class="py-2 px-2 text-center font-semibold">Indicação</th>
+                      <th class="py-2 px-2 text-center font-semibold">Empenho</th>
+                      <th class="py-2 pl-2 text-center font-semibold">Pago</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+                    <tr>
+                      <td class="py-2 pr-3"><a href="../detalhe-emenda/DetalheEmenda.html" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary underline">EM-2026-0412</a></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                      <td class="py-2 pl-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3"><a href="../detalhe-emenda/DetalheEmenda.html" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary underline">EM-2026-0419</a></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-error-container text-light-on-error-container text-label-sm font-bold">!</span></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                      <td class="py-2 pl-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-surface-variant text-light-on-surface-variant text-label-sm">—</span></td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3"><a href="../detalhe-emenda/DetalheEmenda.html" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary underline">EM-2026-0388</a></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">✓</span></td>
+                      <td class="py-2 px-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-surface-variant text-light-on-surface-variant text-label-sm">—</span></td>
+                      <td class="py-2 pl-2 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded bg-light-surface-variant text-light-on-surface-variant text-label-sm">—</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <!-- Comparação em escala única -->
+            <article class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg p-gutter-lg shadow-soft-premium atomic-border flex flex-col justify-between gap-4 backdrop-blur-xl">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Escala Única (até R$ 3,0M)</span>
+                  <h3 data-design-text-token="title-md" class="text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">Dotação, Empenhado e Pago</h3>
+                </div>
+                <div class="flex items-center gap-2 text-label-sm shrink-0">
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-light-outline"></span>Dot.</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full prime-gradient"></span>Emp.</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-light-secondary"></span>Pago</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-3 text-body-sm">
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between"><span class="font-mono text-mono-sm">EM-2026-0412</span><span class="tabular-nums text-light-on-surface-variant">R$ 1,20M / 1,20M / 0,60M</span></div>
+                  <div class="flex flex-col gap-1">
+                    <div class="h-1.5 w-[40%] rounded-full bg-light-outline"></div>
+                    <div class="h-1.5 w-[40%] rounded-full prime-gradient"></div>
+                    <div class="h-1.5 w-[20%] rounded-full bg-light-secondary"></div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between"><span class="font-mono text-mono-sm">EM-2026-0419</span><span class="tabular-nums text-light-on-surface-variant">R$ 2,80M / 2,10M / 0,00M</span></div>
+                  <div class="flex flex-col gap-1">
+                    <div class="h-1.5 w-[93%] rounded-full bg-light-outline"></div>
+                    <div class="h-1.5 w-[70%] rounded-full prime-gradient"></div>
+                    <div class="h-1.5 w-[2%] rounded-full bg-light-surface-variant"></div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <div class="flex justify-between"><span class="font-mono text-mono-sm">EM-2026-0388</span><span class="tabular-nums text-light-on-surface-variant">R$ 1,90M / 0,95M / 0,95M</span></div>
+                  <div class="flex flex-col gap-1">
+                    <div class="h-1.5 w-[63%] rounded-full bg-light-outline"></div>
+                    <div class="h-1.5 w-[32%] rounded-full prime-gradient"></div>
+                    <div class="h-1.5 w-[32%] rounded-full bg-light-secondary"></div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          <!-- SEÇÃO 6: LIMITES DA CONSULTA (RETRÁTIL) -->
+          <section aria-label="Limites da consulta e interpretação">
+            <details class="rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 p-gutter-md shadow-soft-premium atomic-border backdrop-blur-xl">
+              <summary class="cursor-pointer flex items-center justify-between gap-3 text-title-md font-headline text-light-on-surface dark:text-dark-on-surface">
+                <span>Limites da Consulta &amp; Regras de Interpretação</span>
+                <span class="text-label-sm text-light-primary dark:text-dark-primary">Expandir notas técnicas</span>
+              </summary>
+              <div class="mt-3 pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-1 md:grid-cols-2 gap-3 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <p><strong class="text-light-on-surface dark:text-dark-on-surface">Etapas distintas:</strong> Dotação, indicação, empenho, liquidação e pagamento pertencem a momentos diferentes e não devem ser somados entre si.</p>
+                <p><strong class="text-light-on-surface dark:text-dark-on-surface">Cobertura parcial:</strong> Valores do FNS e Transferegov dependem da publicação de cada órgão; células com &#34;—&#34; indicam ausência de confirmação na fonte.</p>
+              </div>
+            </details>
+          </section>
+
+        </main>
+
+        <!-- RODAPÉ DE SAÚDE DAS FONTES OFICIAIS -->
+        <footer class="bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md rounded-lg border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-4">
+          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Saúde das Fontes Oficiais</span>
+          <div class="flex flex-wrap items-center gap-6">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">Portal da Transparência</span>
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">38ms</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">SIOP (Orçamento)</span>
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">Cert A1 OK</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">Transferegov</span>
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">142 sinc.</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">FNS (Saúde)</span>
+              <span class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary tabular-nums">100%</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <!-- BOTÃO FLUTUANTE AI MANDATO COACH -->
+    <button type="button" aria-label="Abrir AI Mandato Coach" class="fixed bottom-16 right-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full prime-gradient  text-light-on-primary dark:text-dark-on-primary shadow-soft-premium hover:opacity-95 transition-opacity duration-state-change ease-state-change backdrop-blur-xl">
+      <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+      <span data-design-text-token="label-lg" class="text-label-lg">AI Mandato Coach</span>
+      <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm tabular-nums">3</span>
+    </button>
+    <!-- MODAL PRÉVIA DO RELATÓRIO PDF -->
+    <div id="pdf-preview-modal" class="hidden fixed inset-0 z-50 bg-light-on-background/40 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="pdf-modal-title">
+      <div class="w-full max-w-2xl rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 shadow-soft-premium atomic-border p-gutter-lg flex flex-col gap-4 backdrop-blur-xl">
+        <div class="flex items-start justify-between gap-3 border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
+          <div>
+            <h2 id="pdf-modal-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Prévia do Relatório de Emendas</h2>
+            <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Confira as emendas e os destinos do recorte antes de baixar o PDF. Os totais da emenda completa estão identificados separadamente.</p>
+          </div>
+          <button type="button" onclick="togglePdfPreview(false)" aria-label="Fechar prévia" class="inline-flex items-center justify-center w-8 h-8 rounded hover:bg-light-surface-variant text-light-on-surface-variant">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <div class="p-4 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 text-body-sm">
+          <div class="flex justify-between"><span>Recorte selecionado (2026 • Todos os eixos):</span><strong class="tabular-nums">28 emendas • R$ 37,84M</strong></div>
+          <div class="flex justify-between"><span>Total da emenda completa (consolidado):</span><strong class="tabular-nums">R$ 29,45M empenhado • R$ 18,23M pago</strong></div>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="togglePdfPreview(false)" class="px-4 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm">Fechar</button>
+          <button type="button" onclick="togglePdfPreview(false)" class="px-4 py-2 rounded prime-gradient  text-light-on-primary text-label-sm shadow-soft-btn">Baixar PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function togglePdfPreview(open) {
+      document.getElementById('pdf-preview-modal').classList.toggle('hidden', !open);
+    }
+
+    document.querySelectorAll('.cursor-card').forEach(card => {
+      card.addEventListener('mousemove', e => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+      });
+    });
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    function selectMacro(btn, label) {
+      document.querySelectorAll('.macro-btn').forEach(b => {
+        b.removeAttribute('aria-current');
+        b.className = 'macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change';
+      });
+      btn.setAttribute('aria-current', 'page');
+      btn.className = 'macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg transition-colors duration-state-change ease-state-change';
+      document.getElementById('subtop-context').textContent = label;
+    }
+
+    function selectYear(btn) {
+      document.querySelectorAll('.year-btn').forEach(b => {
+        b.className = 'year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums';
+      });
+      btn.className = 'year-btn px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn tabular-nums';
+    }
+
+    function selectAxis(btn) {
+      document.querySelectorAll('.axis-btn').forEach(b => {
+        b.className = 'axis-btn px-3 py-1 rounded-full text-label-sm bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change';
+      });
+      btn.className = 'axis-btn px-3 py-1 rounded-full text-label-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary transition-colors duration-state-change ease-state-change';
+    }
+
+    let collapsed = false;
+    function toggleSidebar() {
+      collapsed = !collapsed;
+      const sidebar = document.getElementById('sidebar');
+      const chevron = document.getElementById('sidebar-chevron');
+      sidebar.classList.toggle('w-60', !collapsed);
+      sidebar.classList.toggle('w-16', collapsed);
+      chevron.textContent = collapsed ? 'chevron_right' : 'chevron_left';
+      document.querySelectorAll('.sidebar-label').forEach(el => {
+        el.classList.toggle('hidden', collapsed);
+      });
+    }
+  </script>
+
+
+</body></html>

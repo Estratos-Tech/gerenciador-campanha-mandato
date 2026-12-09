@@ -1,0 +1,6 @@
+{
+  "gabinete-test": {
+    "members": [{"uid":"membro-simulado","displayName":"Membro Exemplo","active":true,"profileIds":["perfil-simulado"],"revision":1}],
+    "profiles": [{"id":"perfil-simulado","name":"Perfil Exemplo","kind":"custom","status":"active","revision":1}]
+  }
+}

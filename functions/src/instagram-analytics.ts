@@ -1,3 +1,4 @@
+import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant} from './mandato-authorization';
 import { integrationSecretValue, integrationSecretBindings, assertCredentialFirestoreProject } from './integration-credentials';
 import { randomBytes } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -33,6 +34,7 @@ async function tenantAdmin(uid?: string) {
   assertCredentialFirestoreProject(db);
   const snapshot = await db.collection('users').doc(uid).get();
   const profile = snapshot.data();
+  await requireLegacyMandatoBoundary(db,uid);
   if (!profile?.active || profile.role !== 'admin')
     throw new HttpsError('permission-denied', 'Somente o administrador da campanha pode conectar o Instagram.');
   return { uid, tenantId: String(profile.tenantId || 'ulissis-lima-2026') };
@@ -151,10 +153,12 @@ function isoDay(date: Date) {
 }
 
 async function snapshotAccount(connection: Connection) {
+  await requireLegacyMandatoTenant(db,connection.tenantId);
   const profile = await graphGet('me', connection.accessToken, {
     fields: 'id,user_id,username,account_type,media_count,followers_count,profile_picture_url',
   });
   const today = isoDay(new Date());
+  await requireLegacyMandatoTenant(db,connection.tenantId);
   await db.collection('instagramFollowerSnapshots').doc(`${connection.tenantId}__${today}`).set({
     tenantId: connection.tenantId,
     date: today,
@@ -361,19 +365,15 @@ function publicPost(item: any) {
 }
 
 async function recentPosts(tenantId: string) {
-  try {
-    const connection = await connectionFor(tenantId);
-    const end = new Date();
-    const since = new Date(end);
-    since.setUTCDate(since.getUTCDate() - 89);
-    const media = await listMedia(connection, since, end);
-    return media
-      .map(publicPost)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      .slice(0, 100);
-  } catch {
-    return [];
-  }
+  const connection = await connectionFor(tenantId);
+  const end = new Date();
+  const since = new Date(end);
+  since.setUTCDate(since.getUTCDate() - 89);
+  const media = await listMedia(connection, since, end);
+  return media
+    .map(publicPost)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 100);
 }
 
 async function candidateIdentity(tenantId: string) {
@@ -723,11 +723,14 @@ export async function handleCampaignStrategy(request: any) {
     const snapshot = await reference.get();
     if (!snapshot.exists || snapshot.data()?.tenantId !== auth.tenantId)
       throw new HttpsError('not-found', 'Estratégia não encontrada nesta campanha.');
-    const [messages, posts] = await Promise.all([
+    const [messages, postsResult] = await Promise.all([
       listMessages(reference.collection('messages'), 40),
-      recentPosts(auth.tenantId),
+      recentPosts(auth.tenantId).then(
+        (posts) => ({ posts, postsAvailable: true }),
+        () => ({ posts: [], postsAvailable: false }),
+      ),
     ]);
-    return { messages, posts };
+    return { messages, ...postsResult };
   }
 
   if (action === 'clearStrategyMessages') {
@@ -935,6 +938,8 @@ export const snapshotInstagramAnalytics = onSchedule({
   const connections = await db.collection('instagramConnections').get();
   for (const snapshot of connections.docs) {
     const connection = snapshot.data() as Connection;
+    try { await requireLegacyMandatoTenant(db,connection.tenantId); }
+    catch(error) {if(error instanceof HttpsError&&error.code==='failed-precondition')continue;throw error;}
     try { await snapshotAccount(connection); }
     catch {
       await snapshot.ref.set({ lastError: 'Não foi possível atualizar os dados do Instagram.', lastErrorAt: FieldValue.serverTimestamp() }, { merge: true });

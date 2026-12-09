@@ -1,3 +1,4 @@
+import {requireLegacyMandatoBoundary} from './mandato-authorization';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldPath, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
@@ -325,7 +326,7 @@ export const queueMandateAlertDeliveries = onSchedule({ ...options, secrets: int
   }
 });
 
-async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
+export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
   const job = await db.runTransaction(async tx => {
     const doc = await tx.get(ref), data = doc.data();
     if (!data || data.status !== 'queued' || data.readyAt?.toMillis?.() > Date.now()) return null;
@@ -339,6 +340,13 @@ async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
     emailPreferenceRef(db,job.tenantId,job.userId).get(),
     getAuth().getUser(job.userId).catch(() => null),
   ]);
+  try{await requireLegacyMandatoBoundary(db,job.userId,job.tenantId);}catch(error){
+    if(error instanceof HttpsError&&['permission-denied','unauthenticated','failed-precondition'].includes(error.code))
+      await ref.update({status:'cancelled',processedAt:Timestamp.now()});
+    else await ref.update({status:'queued',readyAt:Timestamp.fromMillis(Date.now()+2*60_000),leaseUntil:Timestamp.fromMillis(0),
+      error:'Autorização temporariamente indisponível; envio não iniciado.'});
+    return;
+  }
   const profile = user.data(), alert = event.data();
   const subscription=emailPreference(centralPreference.data(),preference.data(),job.category==='news'?'news':'official');
   if (tenant.data()?.status !== 'active' || !alert || !profile || profile.tenantId !== job.tenantId ||
@@ -393,6 +401,7 @@ async function authorizedTenant(request: any) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Entre no sistema.');
   const profile = (await db.collection('users').doc(request.auth.uid).get()).data();
   const tenantId = request.data?.tenantId ?? profile?.tenantId;
+  await requireLegacyMandatoBoundary(db,request.auth.uid,tenantId);
   if (!canManageMandateAlerts(profile, tenantId))
     throw new HttpsError('permission-denied', 'Cliente não autorizado.');
   const tenant = (await tenants.doc(tenantId).get()).data();

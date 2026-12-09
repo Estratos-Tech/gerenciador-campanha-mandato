@@ -30,6 +30,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { SemanticText } from '@/components/prime/semantic-text';
+import '@/components/prime/console.css';
+import '@/components/prime/focus.css';
+import './my-result.css';
 
 type RaResult = {
   id: string;
@@ -328,13 +332,15 @@ export function ElectionResultsView({
     selected && typeof campaignCost === 'number' && selected.votes > 0
       ? campaignCost / selected.votes
       : undefined;
+  const consoleView = mandate && personalized;
+  const resultPanel = consoleView ? 'mp-console-panel mp-result-panel' : 'mandate-result-panel';
 
   return (
     <section className="space-y-6">
       <CandidateTerritoryDialog candidate={territoryCandidate} office={office} uf={uf} turn={turn} onClose={() => setTerritoryCandidate(null)} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className={consoleView ? 'mp-console-intro mp-result-intro' : 'flex flex-wrap items-start justify-between gap-4'}>
         <div>
-          <p className="eyebrow">Dados oficiais TSE • eleição 2026</p>
+          <p className={consoleView ? 'mp-eyebrow' : 'eyebrow'}>Dados oficiais TSE • eleição 2026</p>
           <h1 className="mt-2 text-3xl font-black">{title}</h1>
           {personalized && candidateName && <p className="mt-2 font-bold">{candidateName} · {candidateOfficeLabel || office.label} · {uf.toUpperCase()}{initialCandidateNumber ? ` · ${initialCandidateNumber}` : ''}</p>}
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
@@ -342,7 +348,7 @@ export function ElectionResultsView({
           </p>
         </div>
         <a
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-semibold hover:bg-muted"
+          className={consoleView ? 'mp-console-secondary inline-flex items-center justify-center' : 'mandate-action inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-semibold hover:bg-muted'}
           href={officialResultUrl(turn)}
           target="_blank"
           rel="noreferrer"
@@ -352,14 +358,14 @@ export function ElectionResultsView({
       </div>
 
       {mandate && !personalized && <StatePicker value={uf} onChange={value=>{setMunicipalityCode('');setUf(value)}}/>}
-      {hasRunoff&&<div className="flex gap-2" aria-label="Turno da eleição">{([1,2] as const).map(t=><Button key={t} aria-pressed={turn===t} variant={turn===t?'default':'outline'} onClick={()=>{if(t===turn)return;requestVersion.current++;setResult(null);setTurn(t);setTerritoryCandidate(null);setCityResults([]);}}>{t}º turno</Button>)}</div>}
+      {hasRunoff&&<div className="flex gap-2" role="group" aria-label="Turno da eleição">{([1,2] as const).map(t=><Button key={t} aria-pressed={turn===t} variant={turn===t?'default':'outline'} className={consoleView ? 'mp-result-turn mp-console-secondary' : undefined} onClick={()=>{if(t===turn)return;requestVersion.current++;setResult(null);setTurn(t);setTerritoryCandidate(null);setCityResults([]);}}>{t}º turno</Button>)}</div>}
       {!personalized && (
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <label className="grid gap-2 text-sm font-bold">
             Cargo
             <select
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={officeCode}
               onChange={(event) => setOfficeCode(event.target.value)}
             >
@@ -373,7 +379,7 @@ export function ElectionResultsView({
           <label className="grid gap-2 text-sm font-bold">
             Estado
             <select
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={uf}
               onChange={(event) => setUf(event.target.value)}
             >
@@ -390,7 +396,7 @@ export function ElectionResultsView({
           <label className="grid gap-2 text-sm font-bold">
             Cidade / local de votação
             <select
-              className="h-10 rounded-md border bg-background px-3 disabled:opacity-50"
+              className="mandate-control h-10 rounded-md border bg-background px-3 disabled:opacity-50"
               value={municipalityCode}
               onChange={(event) => setMunicipalityCode(event.target.value)}
               disabled={uf === 'br'}
@@ -406,7 +412,7 @@ export function ElectionResultsView({
           <label className="grid gap-2 text-sm font-bold">
             Partido
             <select
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={party}
               onChange={(event) => setParty(event.target.value)}
             >
@@ -442,26 +448,26 @@ export function ElectionResultsView({
       )}
 
       {error && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+        <div role="alert" className={consoleView ? 'mp-result-error' : 'rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive'}>
           {error}
         </div>
       )}
       {loading && (
-        <div className="grid min-h-40 place-items-center rounded-2xl border bg-card">
+        <div role="status" aria-label="Carregando resultado eleitoral" className={`${resultPanel} grid min-h-40 place-items-center rounded-2xl border bg-card`}>
           <LoaderCircle className="animate-spin text-primary" />
         </div>
       )}
-      {!loading && !error && personalized && !selected && <p role="status" className="rounded-xl border p-5">Nenhum candidato desta eleição foi vinculado a este cliente. Selecione o parlamentar no cadastro; nenhum resultado de outra pessoa será exibido.</p>}
+      {!loading && !error && personalized && !selected && <p role="status" className={`${resultPanel} rounded-xl border p-5`}>Nenhum candidato desta eleição foi vinculado a este cliente. Selecione o parlamentar no cadastro; nenhum resultado de outra pessoa será exibido.</p>}
       {!loading && result && personalized && selected && (
         <>
-          <article className="result-hero rounded-2xl border bg-card p-5">
+          <article className={consoleView ? 'mp-console-panel mp-result-panel mp-result-candidate' : 'result-hero rounded-2xl border bg-card p-5'}>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <CandidatePhoto
                   candidate={selected}
                   office={office}
                   uf={uf}
-                  className="h-32 w-28"
+                  className={consoleView ? 'mp-result-portrait' : 'h-32 w-28'}
                 />
                 <div>
                 <p className="text-xs font-bold uppercase text-muted-foreground">
@@ -479,17 +485,28 @@ export function ElectionResultsView({
                 )}
                 {selected && (
                   <div className="mt-3">
-                    <CandidateStatusBadge candidate={selected} />
+                    <CandidateStatusBadge candidate={selected} consoleView={consoleView} />
                   </div>
                 )}
                 </div>
               </div>
-              {mandate ? <div className="flex items-center gap-5"><div className="relative size-28"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="#ffffff26" strokeWidth="10"/><circle cx="60" cy="60" r="48" fill="none" stroke="#adcaff" strokeWidth="10" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,selected.percent))} 100`} transform="rotate(-90 60 60)"/></svg><span className="absolute inset-0 grid place-items-center text-xl font-black">{percentFormat.format(selected.percent)}%</span></div><div className="text-sm"><strong>dos votos válidos</strong><p className="mt-1 opacity-75">{turn}º turno · 2026</p></div></div> : <Badge variant="outline">{turn}º turno</Badge>}
+              {mandate ? (
+                <div className="mp-result-share">
+                  <div className="mp-result-gauge">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                      <circle cx="60" cy="60" r="48" fill="none" stroke="var(--mp-border)" strokeWidth="10" />
+                      <circle cx="60" cy="60" r="48" fill="none" stroke="var(--mp-accent)" strokeWidth="10" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0, Math.min(100, selected.percent))} 100`} transform="rotate(-90 60 60)" />
+                    </svg>
+                    <span>{percentFormat.format(selected.percent)}%</span>
+                  </div>
+                  <div><strong>dos votos válidos</strong><p className="text-muted-foreground">{turn}º turno · 2026</p></div>
+                </div>
+              ) : <Badge variant="outline">{turn}º turno</Badge>}
             </div>
           </article>
 
-          <div className="result-metrics grid gap-4 md:grid-cols-3">
-            <article className="rounded-2xl border bg-card p-5">
+          <div className={`${consoleView ? 'mp-result-metrics' : 'result-metrics'} grid gap-4 md:grid-cols-3`}>
+            <article className={consoleView ? resultPanel : 'rounded-2xl border bg-card p-5'}>
               <p className="text-xs font-bold uppercase text-muted-foreground">
                 Votos em {result.scopeName}
               </p>
@@ -501,7 +518,7 @@ export function ElectionResultsView({
                 válidos
               </p>
             </article>
-            <article className="rounded-2xl border bg-card p-5">
+            <article className={consoleView ? resultPanel : 'rounded-2xl border bg-card p-5'}>
               <p className="text-xs font-bold uppercase text-muted-foreground">
                 Valor da campanha
               </p>
@@ -515,7 +532,7 @@ export function ElectionResultsView({
                 Total das despesas registradas no financeiro
               </p>
             </article>
-            <article className="rounded-2xl border bg-card p-5">
+            <article className={consoleView ? resultPanel : 'rounded-2xl border bg-card p-5'}>
               <p className="text-xs font-bold uppercase text-muted-foreground">
                 Custo por voto
               </p>
@@ -533,8 +550,25 @@ export function ElectionResultsView({
             </article>
           </div>
 
-          {mandate && (displayedRaResults.length > 0 || cityResults.length > 0) && <article className="rounded-2xl border bg-card p-6"><p className="eyebrow">Presença no território</p><h2 className="my-3 text-2xl font-black">Onde seu voto tem mais força</h2><div className="mandate-bars">{(uf==='df'?displayedRaResults.map(r=>({name:r.ra,votes:r.votes})):cityResults.map(r=>({name:r.city,votes:r.votes}))).sort((a,b)=>b.votes-a.votes).slice(0,8).map(r=><div key={r.name}><div className="flex justify-between text-sm"><strong>{r.name}</strong><span>{numberFormat.format(r.votes)} votos</span></div><div role="meter" aria-valuemin={0} aria-valuemax={Math.max(1,selected.votes)} aria-valuenow={r.votes} aria-label={`${r.name}: ${r.votes} votos`} className="mt-2 h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:`${Math.min(100,100*r.votes/Math.max(1,selected.votes))}%`}}/></div></div>)}</div></article>}
-          <article className="rounded-2xl border bg-card p-5">
+          {mandate && (displayedRaResults.length > 0 || cityResults.length > 0) && (
+            <article className={resultPanel}>
+              <h2 className="mp-result-section-title">Regiões com mais votos</h2>
+              <div className="mp-result-bars">
+                {(uf === 'df' ? displayedRaResults.map(r => ({ name: r.ra, votes: r.votes })) : cityResults.map(r => ({ name: r.city, votes: r.votes })))
+                  .sort((a, b) => b.votes - a.votes).slice(0, 8).map(region => (
+                    <div key={region.name}>
+                      <div className="flex flex-wrap justify-between gap-x-3 text-sm">
+                        <strong>{region.name}</strong><span>{numberFormat.format(region.votes)} votos</span>
+                      </div>
+                      <div role="meter" aria-valuemin={0} aria-valuemax={Math.max(1, selected.votes)} aria-valuenow={region.votes} aria-label={`${region.name}: ${region.votes} votos`} className="mp-result-meter">
+                        <div style={{ width: `${Math.min(100, 100 * region.votes / Math.max(1, selected.votes))}%` }} />
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </article>
+          )}
+          <article className={`${resultPanel} rounded-2xl border bg-card p-5`}>
             <div className="flex items-center gap-3">
               <MapPinned className="text-primary" />
               <div>
@@ -556,7 +590,7 @@ export function ElectionResultsView({
                 {displayedRaResults.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between rounded-xl border p-3"
+                    className="mp-result-row flex items-center justify-between gap-3 rounded-xl border p-3"
                   >
                     <span className="font-semibold">{item.ra}</span>
                     <strong>{numberFormat.format(item.votes)}</strong>
@@ -573,20 +607,20 @@ export function ElectionResultsView({
               </p>
             )}
             {uf === 'df' && !displayedRaResults.length && (
-              <div className="mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+              <div className="mandate-result-empty mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
                 A distribuição por RA aparecerá assim que o cruzamento oficial
                 das seções eleitorais estiver concluído.
               </div>
             )}
 
             {uf !== 'df' && cityResultsLoading && (
-              <div className="mt-4 flex items-center gap-2 rounded-xl border p-5 text-sm text-muted-foreground">
+              <div role="status" className="mt-4 flex items-center gap-2 rounded-xl border p-5 text-sm text-muted-foreground">
                 <LoaderCircle className="size-4 animate-spin" /> Carregando votos
                 por cidade...
               </div>
             )}
             {uf !== 'df' && cityResultsError && (
-              <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+              <div role="alert" className={consoleView ? 'mp-result-error mt-4' : 'mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive'}>
                 {cityResultsError}
               </div>
             )}
@@ -595,7 +629,7 @@ export function ElectionResultsView({
                 {cityResults.map((item) => (
                   <div
                     key={item.code}
-                    className="flex items-center justify-between rounded-xl border p-3"
+                    className="mp-result-row flex items-center justify-between gap-3 rounded-xl border p-3"
                   >
                     <span className="font-semibold">{item.city}</span>
                     <strong>{numberFormat.format(item.votes)}</strong>
@@ -607,7 +641,7 @@ export function ElectionResultsView({
               !cityResultsLoading &&
               !cityResultsError &&
               !cityResults.length && (
-                <div className="mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+                <div className="mandate-result-empty mt-4 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
                   Nenhum voto por cidade foi localizado para o candidato
                   vinculado.
                 </div>
@@ -674,7 +708,7 @@ export function ElectionResultsView({
             </article>
           </div>
 
-          <article className="rounded-2xl border bg-card p-5">
+          <article className="mandate-result-panel rounded-2xl border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-black">Brancos e nulos — {office.label}</h2>
@@ -697,20 +731,21 @@ export function ElectionResultsView({
             </div>
           </article>
 
-          <article className="rounded-2xl border bg-card p-5">
+          <article className="mandate-result-panel rounded-2xl border bg-card p-5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative min-w-64 flex-1">
                 <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
                 <Input
                   className="pl-9"
+                  aria-label="Buscar candidato, nome ou número"
                   placeholder="Buscar candidato, nome ou número"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
             </div>
-            <div className="mt-4 max-h-[540px] overflow-auto rounded-xl border">
-              <table className="w-full text-left text-sm">
+            <div className="mandate-result-table mt-4 max-h-[540px] overflow-auto rounded-xl border">
+              <table aria-label="Resultados dos candidatos" className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-muted">
                   <tr>
                     <th className="p-3">Candidato</th>
@@ -728,13 +763,16 @@ export function ElectionResultsView({
                       onSelect={() => { setSelectedNumber(candidate.number); setTerritoryCandidate(candidate); }}
                     />
                   ))}
+                  {filtered.length === 0 && (
+                    <tr><td colSpan={4} className="p-5 text-center text-muted-foreground">Nenhum candidato corresponde à busca.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
           </article>
 
           {uf === 'df' && selected && (
-            <article className="rounded-2xl border bg-card p-5">
+            <article className="mandate-result-panel rounded-2xl border bg-card p-5">
               <div className="flex items-center gap-3">
                 <MapPinned className="text-primary" />
                 <div>
@@ -749,7 +787,7 @@ export function ElectionResultsView({
               </div>
               <button
                 type="button"
-                className="mt-4 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground"
+                className="mandate-action mt-4 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground"
                 onClick={() => setTerritoryCandidate(selected)}
               >
                 Ver votos de {selected.ballotName} por RA
@@ -764,7 +802,7 @@ export function ElectionResultsView({
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border bg-muted/30 p-4">
+    <div className="mandate-result-stat rounded-xl border bg-muted/30 p-4">
       <p className="text-xs font-bold uppercase text-muted-foreground">
         {label}
       </p>
@@ -814,8 +852,10 @@ function CandidatePhoto({
 
 function CandidateStatusBadge({
   candidate,
+  consoleView = false,
 }: {
   candidate: TseCandidateResult;
+  consoleView?: boolean;
 }) {
   const raw = candidate.status?.trim() || '';
   const normalized = raw.toLocaleLowerCase('pt-BR');
@@ -824,6 +864,10 @@ function CandidateStatusBadge({
     : normalized.includes('suplente')
       ? 'Suplente'
       : raw || 'Aguardando informação do TSE';
+  if (consoleView) {
+    const tone = candidate.elected ? 'confirmed' : label === 'Suplente' ? 'information' : 'neutral';
+    return <SemanticText className="mp-result-election-status" tone={tone}>Situação eleitoral: {label}</SemanticText>;
+  }
   const color = candidate.elected
     ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
     : label === 'Suplente'
@@ -848,11 +892,12 @@ function CandidateRow({
 }) {
   return (
     <tr
-      className={`cursor-pointer border-t hover:bg-muted/60 ${selected ? 'bg-primary/10' : ''}`}
+      className="cursor-pointer border-t"
+      data-selected={selected}
       onClick={onSelect}
     >
       <td className="p-3">
-        <div className="font-bold"><button className="text-left underline underline-offset-4" onClick={e => { e.stopPropagation(); onSelect(); }}>{candidate.ballotName}</button></div>
+        <div className="font-bold"><button type="button" aria-pressed={selected} className="text-left underline underline-offset-4" onClick={e => { e.stopPropagation(); onSelect(); }}>{candidate.ballotName}</button></div>
         <div className="text-xs text-muted-foreground">
           {candidate.number} • {candidate.status || 'Resultado oficial'}
         </div>

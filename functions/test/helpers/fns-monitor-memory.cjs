@@ -27,7 +27,7 @@ function createStore(){
  function doc(p){return {path:p,id:p.split('/').pop(),collection:n=>collection(p+'/'+n),get:async()=>snapshot(doc(p)),set:async(data,options)=>write(p,data,options?.merge===true),update:async data=>write(p,data,true),create:async data=>write(p,data,false,true)};}
  function collection(p){return {path:p,doc:n=>doc(p+'/'+n),get:async()=>({docs:[...records.keys()].filter(k=>k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/')).map(k=>snapshot(doc(k)))}),select(){return this;}};}
  function batch(){const pending=[];return {set:(ref,data,options)=>pending.push(()=>ref.set(data,options)),update:(ref,data)=>pending.push(()=>ref.update(data)),create:(ref,data)=>pending.push(()=>ref.create(data)),commit:async()=>{for(const w of pending)await w();}};}
- const db={collection,runTransaction:async task=>{const b=batch(),result=await task({...b,get:ref=>ref.get(),getAll:async(...refs)=>Promise.all(refs.map(r=>r.get()))});await b.commit();return result;},batch};
+ const db={collection,doc,runTransaction:async task=>{const b=batch(),result=await task({...b,get:ref=>ref.get(),getAll:async(...refs)=>Promise.all(refs.filter(r=>!Object.hasOwn(r,'fieldMask')).map(r=>r.get()))});await b.commit();return result;},batch};
  return {db,records,writes,failures};
 }
 function instance(store,tenant='review-a'){

@@ -1,0 +1,218 @@
+/* Map the existing controls to Console tokens inside the operational route. */
+.mp-my-result {
+  --background: var(--mp-solid);
+  --foreground: var(--mp-ink);
+  --card: var(--mp-solid);
+  --card-foreground: var(--mp-ink);
+  --primary: var(--mp-accent);
+  --primary-foreground: var(--mp-button-ink);
+  --muted: var(--mp-selected);
+  --muted-foreground: var(--mp-muted);
+  --border: var(--mp-border);
+  --input: var(--mp-control-border);
+  --ring: var(--mp-focus-border);
+  --destructive: var(--mp-error);
+  color: var(--mp-ink);
+  font: 1rem / 1.6 var(--mp-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.mp-my-result[data-mp-theme='dark'] { color-scheme: dark; }
+
+html:root[data-system-mode='mandate'] .mp-my-result :is(h1, h2, h3, button, input, textarea) {
+  font-family: var(--mp-font);
+}
+
+.mp-my-result .mp-result-intro { flex-wrap: wrap; }
+
+.mp-my-result .mp-result-intro h1 {
+  font-size: clamp(1.75rem, 3vw, 2rem);
+  font-weight: 550;
+  letter-spacing: -.025em;
+}
+
+.mp-result-panel { padding: clamp(var(--mp-space-4), 3vw, var(--mp-space-6)); }
+
+.mp-my-result .mp-console-panel { background: var(--mp-glass); }
+.mp-result-portrait {
+  width: clamp(3.5rem, 9vw, 6.5rem);
+  height: clamp(4.5rem, 11vw, 7.5rem);
+  border-radius: var(--mp-radius-control);
+}
+
+.mp-result-election-status {
+  display: inline-block;
+  max-width: 100%;
+  padding: var(--mp-space-1) var(--mp-space-3);
+  border: 1px solid var(--mp-border);
+  border-radius: var(--mp-radius-pill);
+  background: var(--mp-control);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.mp-result-metrics article > p:first-child {
+  color: var(--mp-muted);
+  font-size: .875rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.mp-result-share {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-4);
+  font-size: .875rem;
+}
+
+.mp-result-gauge {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 6rem;
+  aspect-ratio: 1;
+  color: var(--mp-accent);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.mp-my-result .mp-result-gauge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mp-result-section-title { margin-bottom: var(--mp-space-4); font-size: 1.25rem; font-weight: 650; }
+.mp-result-bars { display: grid; gap: var(--mp-space-3); }
+
+.mp-result-meter {
+  height: var(--mp-space-2);
+  margin-top: var(--mp-space-1);
+  overflow: hidden;
+  background: var(--mp-selected);
+  border-radius: var(--mp-radius-pill);
+}
+
+.mp-result-meter > div { height: 100%; background: var(--mp-accent); }
+
+.mp-my-result :is(.mp-result-row, .mp-result-social-panel, .mp-result-social-period, .mp-result-social-metrics > article) {
+  background: var(--mp-control);
+  border: 1px solid var(--mp-border);
+  border-radius: var(--mp-radius-control);
+}
+
+.mp-my-result .mp-result-social-mark {
+  background: var(--mp-selected);
+  color: var(--mp-accent);
+  border-radius: var(--mp-radius-control);
+}
+
+.mp-my-result .mp-result-connected {
+  background: var(--mp-success-bg);
+  color: var(--mp-success);
+  border-color: var(--mp-border);
+}
+
+.mp-result-error {
+  padding: var(--mp-space-4);
+  border: 1px solid var(--mp-error-border);
+  border-radius: var(--mp-radius-control);
+  color: var(--mp-error);
+  background: var(--mp-error-bg);
+  font-size: .875rem;
+}
+
+.mp-my-result .mp-result-social button[data-slot='button'] {
+  min-height: 44px;
+  border-radius: var(--mp-radius-control);
+}
+
+.mp-my-result .mp-result-social button[data-slot='button'][data-variant='default'] {
+  background: var(--mp-button);
+  color: var(--mp-button-ink);
+}
+
+.mp-my-result .mp-result-social button[data-slot='button'][data-variant='outline'] {
+  background: var(--mp-control);
+  border-color: var(--mp-border);
+}
+
+.mp-legacy-console {
+  --background: var(--mp-solid);
+  --foreground: var(--mp-ink);
+  --card: var(--mp-solid);
+  --card-foreground: var(--mp-ink);
+  --primary: var(--mp-accent);
+  --primary-foreground: var(--mp-button-ink);
+  --muted: var(--mp-selected);
+  --muted-foreground: var(--mp-muted);
+  --border: var(--mp-border);
+  --input: var(--mp-control-border);
+  --ring: var(--mp-focus-border);
+  --destructive: var(--mp-error);
+  min-height: 60vh;
+  color: var(--mp-ink);
+  font: var(--mp-text-sm) / 1.6 var(--mp-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode='mandate'] .mp-legacy-console :is(.mandate-surface, .mandate-result-panel, article.rounded-2xl.border.bg-card, section.rounded-2xl.border.bg-card) {
+  background: var(--mp-glass);
+  color: var(--mp-ink);
+  border-color: var(--mp-border);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow);
+}
+
+html:root[data-system-mode='mandate'] .mp-legacy-console :is(.eyebrow, h1, h2, h3) { color: var(--mp-ink); }
+html:root[data-system-mode='mandate'] .mp-legacy-console .eyebrow { font-size: .7rem; letter-spacing: .1em; color: var(--mp-accent); }
+html:root[data-system-mode='mandate'] .mp-legacy-console :is(h1, h2, h3) { font-family: var(--mp-font); }
+html:root:root:root .mp-legacy-console :is(.mandate-control, input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  border-color: var(--mp-control-border);
+  border-radius: var(--mp-radius-control);
+  background-color: var(--mp-control);
+  color: var(--mp-ink);
+  font-family: var(--mp-font);
+}
+html:root[data-system-mode='mandate'] .mp-legacy-console :is(button[data-slot='button'][data-variant='default'], .mandate-action.bg-primary) {
+  border-radius: var(--mp-radius-control);
+  background: var(--mp-button);
+  color: var(--mp-button-ink);
+}
+html:root[data-system-mode='mandate'] .mp-legacy-console :is(button[data-slot='button'][data-variant='outline'], .mandate-action:not(.bg-primary)) {
+  border-radius: var(--mp-radius-control);
+  border-color: var(--mp-border);
+  background: var(--mp-control);
+  color: var(--mp-ink);
+}
+.mp-legacy-console :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--mp-focus-border);
+  outline-offset: 2px;
+}
+.mp-legacy-console .mp-result-social { margin-top: var(--mp-space-6); }
+
+@media (max-width: 720px) {
+  .mp-legacy-console :is(.result-hero, .mp-result-candidate) { align-items: flex-start; }
+  .mp-legacy-console :is(.mandate-surface, .mandate-result-panel) { padding: var(--mp-space-4); }
+}
+
+.mp-my-result button.mp-result-turn[data-slot='button'][aria-pressed] {
+  background: var(--mp-control);
+  color: var(--mp-ink);
+  box-shadow: none;
+}
+
+.mp-my-result button.mp-result-turn[data-slot='button'][aria-pressed='true'] {
+  background: var(--mp-selected);
+  border-color: var(--mp-accent);
+  box-shadow: var(--mp-selection-glow);
+}
+
+.mp-my-result textarea[data-slot='textarea'] {
+  padding: var(--mp-space-3) var(--mp-space-4);
+  background: var(--mp-control);
+  border: 1px solid var(--mp-control-border);
+  border-radius: var(--mp-radius-control);
+  color: var(--mp-ink);
+}

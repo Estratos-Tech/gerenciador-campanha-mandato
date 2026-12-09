@@ -1,0 +1,7 @@
+.mp-console-surface [data-mp-tone='confirmed'] { color: var(--mp-text-confirmed); }
+.mp-console-surface [data-mp-tone='attention'] { color: var(--mp-text-attention); }
+.mp-console-surface [data-mp-tone='conflict'] { color: var(--mp-text-conflict); }
+.mp-console-surface [data-mp-tone='neutral'] { color: var(--mp-text-neutral); }
+.mp-console-surface [data-mp-tone='information'] { color: var(--mp-text-information); }
+.mp-console-surface [data-mp-tone='simulation'] { color: var(--mp-text-simulation); }
+@media (forced-colors: active) { .mp-console-surface [data-mp-tone] { color: CanvasText; } }

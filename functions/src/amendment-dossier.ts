@@ -8,6 +8,16 @@ export type RouteSource = SourceCoverage & {expected:boolean;reason:string};
 export type Route = {sector:'health'|'social'|'education'|'general'|'undetermined';agency:string|null;actions:string[];applicationModes:string[];expenseGroups:string[];object:string|null;basis:string;coverage:RouteSource[]};
 export type Calculation = {field:'committed'|'settled'|'paid';value:number|null;rule:string;included:{source:string;sourceRecordId:string;value:number|null;reason:string}[];excluded:{source:string;sourceRecordId:string;value:number|null;reason:string}[]};
 export type DossierEvent = {id:string;date:string;stage:string;title:string;source:string;sourceRecordId:string;documentCode?:string};
+export type DossierCoverageArea = {
+  key:'identification'|'planning'|'financial'|'physical'|'accountability';
+  label:string;
+  percentage:number;
+  covered:number;
+  total:number;
+  status:'complete'|'partial'|'unavailable';
+  message:string;
+  criteria:{key:string;label:string;covered:boolean}[];
+};
 
 const sectorSource:Record<Exclude<Route['sector'],'general'|'undetermined'>,string>={health:'investsus-fns',social:'fnas',education:'fnde'};
 const agencySector=(unit:string):Route['sector']=>unit.startsWith('36')?'health':unit.startsWith('55')?'social':unit.startsWith('26')?'education':'general';
@@ -57,6 +67,45 @@ export function buildTimeline(rows:readonly Evidence[],facts:readonly CanonicalF
   }).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
 }
 
+function coverageArea(key:DossierCoverageArea['key'],label:string,message:string,criteria:DossierCoverageArea['criteria']):DossierCoverageArea {
+  const covered=criteria.filter(item=>item.covered).length,total=criteria.length;
+  const percentage=total?Math.round(covered*100/total):0;
+  return {key,label,percentage,covered,total,status:percentage===100?'complete':percentage>0?'partial':'unavailable',message,criteria};
+}
+
+export function buildCoverageAreas(rows:readonly Evidence[],summary:{committed:number|null;settled:number|null;paid:number|null},facts:readonly CanonicalFinancialFact[],physicalExecution:{projects:{projectId:string;name:string|null;situation:string|null;percent:number|null}[]}):DossierCoverageArea[] {
+  const has=(predicate:(row:Evidence)=>boolean)=>rows.some(predicate);
+  const projects=physicalExecution.projects;
+  return [
+    coverageArea('identification','Identificação do beneficiário','Confere se as fontes publicaram parte, documento e território do destinatário.',[
+      {key:'beneficiary',label:'Nome do beneficiário',covered:has(row=>Boolean(row.beneficiary.trim()))},
+      {key:'document',label:'CNPJ do beneficiário',covered:has(row=>row.beneficiaryDocument?.replace(/\D/g,'').length===14)},
+      {key:'territory',label:'Município e UF',covered:has(row=>Boolean((row.municipality||row.beneficiaryMunicipality||row.applicationMunicipality)&& (row.uf||row.beneficiaryUf||row.applicationUf)))},
+    ]),
+    coverageArea('planning','Planejamento e objeto','Mede a presença da classificação, do objeto e dos identificadores de proposta/plano e instrumento.',[
+      {key:'classification',label:'Classificação orçamentária',covered:has(row=>Boolean(row.budgetUnit||row.actionCode||row.budgetClassificationCode))},
+      {key:'object',label:'Objeto publicado',covered:has(row=>Boolean(row.object?.trim()))},
+      {key:'proposal',label:'Proposta ou plano identificado',covered:has(row=>Boolean(row.proposalId||row.proposalNumber||row.operationKind==='action_plan'))},
+      {key:'instrument',label:'Instrumento identificado',covered:has(row=>Boolean(row.instrumentId||row.objectStage==='instrument'))},
+    ]),
+    coverageArea('financial','Execução financeira','Mede valores confirmados por etapa e a existência de documento financeiro canônico.',[
+      {key:'committed',label:'Empenhado confirmado',covered:typeof summary.committed==='number'},
+      {key:'settled',label:'Liquidado confirmado',covered:typeof summary.settled==='number'},
+      {key:'paid',label:'Pago ou repasse publicado',covered:typeof summary.paid==='number'},
+      {key:'document',label:'Documento financeiro rastreável',covered:facts.some(fact=>fact.phase!=='OTHER'&&Boolean(fact.documentCode))},
+    ]),
+    coverageArea('physical','Execução física','Mede somente evidências de projeto e avanço físico publicadas; não presume entrega.',[
+      {key:'project',label:'Projeto vinculado',covered:projects.length>0},
+      {key:'status',label:'Situação do projeto',covered:projects.some(project=>Boolean(project.situation))},
+      {key:'progress',label:'Percentual físico publicado',covered:projects.some(project=>typeof project.percent==='number')},
+    ]),
+    coverageArea('accountability','Prestação de contas','Mede conexão e resultado publicado da prestação de contas; o conector ainda não está disponível.',[
+      {key:'submission',label:'Prestação de contas localizada',covered:false},
+      {key:'decision',label:'Parecer ou decisão publicada',covered:false},
+    ]),
+  ];
+}
+
 export function buildDossier(rows:readonly Evidence[],sources:readonly SourceCoverage[],summary:{committed:number|null;settled:number|null;paid:number|null},facts:readonly CanonicalFinancialFact[]){
   const projectRows=rows.filter(r=>r.source==='obrasgov'&&r.projectId);
   const projects=[...new Set(projectRows.map(r=>r.projectId!))].map(projectId=>{
@@ -66,5 +115,6 @@ export function buildDossier(rows:readonly Evidence[],sources:readonly SourceCov
   });
   const obrasStatus=statusFor('obrasgov',sources)?.status;
   const physicalExecution={status:projects.length?'ok':obrasStatus||'not_linked',message:projects.length?'Quando publicado, o percentual se refere ao projeto vinculado por UG e NE; não representa a parcela da emenda.':obrasStatus==='ok'?'Nenhum projeto vinculado às NEs consultadas no Obrasgov.':statusFor('obrasgov',sources)?.message||'Execução física sem vínculo oficial confirmado.',projects};
-  return {route:buildRoute(rows,sources),calculations:buildCalculations(summary,rows),timeline:buildTimeline(rows,facts),objects:rows.filter(r=>r.object).map(r=>({stage:r.objectStage||'proposal',value:r.object!,source:r.source,sourceRecordId:r.id})),physicalExecution,accountability:{status:'not_connected',message:'Prestação de contas requer vínculo oficial com instrumento ou órgão executor.'}};
+  const accountability={status:'not_connected',message:'Prestação de contas requer vínculo oficial com instrumento ou órgão executor.'};
+  return {route:buildRoute(rows,sources),coverageAreas:buildCoverageAreas(rows,summary,facts,physicalExecution),calculations:buildCalculations(summary,rows),timeline:buildTimeline(rows,facts),objects:rows.filter(r=>r.object).map(r=>({stage:r.objectStage||'proposal',value:r.object!,source:r.source,sourceRecordId:r.id})),physicalExecution,accountability};
 }

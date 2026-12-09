@@ -1,3 +1,4 @@
+import { stitchCardTheme } from '../components/stitch/card-theme';
 import { metricReason } from "./amendment-financial-summary";
 import { readableAmendmentText } from "./amendment-display-text";
 import { AmendmentReportTable } from "./amendment-report-table";
@@ -17,8 +18,10 @@ import {CnpjProfileLink} from "./amendments-beneficiary-profile";
 import { amendmentLimitId, focusAmendmentLimit, amendmentLimits } from "./amendments-query-limits";
 import { requestAmendments } from "./amendments-client";
 import { cachedAmendmentsRead, peekAmendmentsCache } from "./amendments-dashboard-cache";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
+function StitchCardIcon({name}:{name:string}) { return <span className="material-symbols-outlined sc-icon" aria-hidden="true">{name}</span>; }
+const stitchCardMoney=(amount:number|null)=>amount===null?'Não informado':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:amount===0?2:0,maximumFractionDigits:2}).format(amount);
 const emptyPrograms: readonly TransferProgram[] = [];
 
 function indicationCrosscheck(row: Unified) {
@@ -62,6 +65,9 @@ export function AmendmentResultCard({
   trackingReady = false,
   trackingBusy = false,
   onToggleTracking,
+  trackingLinkAvailable = true,
+  onCardOpenChange,
+  stitchLayout = false,
 }: {
   row: Unified;
   initiallyExpanded?: boolean;
@@ -75,6 +81,9 @@ export function AmendmentResultCard({
   trackingReady?: boolean;
   trackingBusy?: boolean;
   onToggleTracking?: () => void;
+  trackingLinkAvailable?: boolean;
+  onCardOpenChange?: (open: boolean) => void;
+  stitchLayout?: boolean;
   onRecord?: (source: string, id: string) => void;
   onBeneficiary?: (value: string) => void;
   programsLoading?: boolean;
@@ -94,9 +103,10 @@ export function AmendmentResultCard({
   const detailedRow = useMemo(() => withDetailedProposals(row, proposals.details), [row, proposals.details]);
   const view = useMemo(() => prototypeAmendment(detailedRow, programs), [detailedRow, programs]);
   const programName = view.identities.map(program => program.name).filter(Boolean).join(" / ") || "Nome do programa não publicado";
-  const deadlineDate = view.linked?.endDate && /^\d{4}-\d{2}-\d{2}$/.test(view.linked.endDate)
-    ? `${view.linked.endDate.slice(8, 10)}/${view.linked.endDate.slice(5, 7)}`
-    : null;
+  const deadlineEndDate=view.linked?.endDate||view.identities.find(identity=>identity.endDate)?.endDate;
+  const deadlineDate=deadlineEndDate&&/^\d{4}-\d{2}-\d{2}$/.test(deadlineEndDate)?`${deadlineEndDate.slice(8,10)}/${deadlineEndDate.slice(5,7)}`:null;
+  const remainingDays=deadlineEndDate?Math.ceil((Date.parse(deadlineEndDate+'T00:00:00Z')-Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z'))/86400000):null;
+  const deadlineLabel=view.linked?view.deadlineLabel:remainingDays===null?'Prazo não informado':remainingDays<0?'Expirado':remainingDays<=7?'Vence em breve':'Prazo do programa';
   const programDescriptionKeys = view.identities.map(program => `${program.key}:${program.sourceId || ""}`).join("|");
   useEffect(() => {
     setProgramDescriptions({});
@@ -141,10 +151,19 @@ export function AmendmentResultCard({
   const coverageTone = view.coverage === "Cobertura confirmada" ? "success"
     : view.coverage === "Conferência necessária" ? "critical" : "attention";
   const area = amendmentArea(detailedRow, view.identities.map(identity => identity.ministry || ""));
+  const indicated = row.financial?.metrics.indications;
+  const stitchMetrics = stitchLayout ? [view.metrics[0], { key: "indications", label: "Indicado", amount: indicated?.amount ?? null, coverage: indicated?.coverage ?? "unavailable", purpose: "Mostra as indicações confirmadas.", formula: indicated?.formula || "Indicação não informada no retrato." }, ...view.metrics.slice(2,5), view.metrics[1], view.metrics[5]] : view.metrics;
+  const cardBudget = view.metrics.find(metric => metric.key === "budget");
+  const stitchActions = <div className="amendment-context-actions stitch-card-actions" role="group" aria-label={`Ações da emenda ${row.amendment}`}>
+    <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => { setTimelineVisited(true); setTimelineOpen(true); }}><StitchCardIcon name="timeline"/>Linha do tempo</button>
+    {tracked && trackingLinkAvailable ? <Link className="amendment-legislative-trigger sc-tracking" to="/emendas/acompanhamento"><StitchCardIcon name="check"/>Em acompanhamento</Link> : <button type="button" className="amendment-legislative-trigger sc-tracking" disabled={!tenantId||!onToggleTracking||!trackingReady||trackingBusy} title={!tenantId||!onToggleTracking?'Acompanhamento indisponível nesta prévia':undefined} onClick={onToggleTracking}><StitchCardIcon name={tracked?'check':'bookmark_add'}/>{trackingBusy?'Salvando…':tracked?'Em acompanhamento':'Acompanhar emenda'}</button>}
+    <button type="button" className="amendment-legislative-trigger" disabled={!tenantId} title={!tenantId?'Votações LOA indisponíveis nesta prévia':undefined} aria-expanded={votesOpen} onClick={() => setVotesOpen(!votesOpen)}><StitchCardIcon name="how_to_vote"/>Votações LOA</button>
+  </div>;
   return (
     <details
       id={`amendment-${row.amendment}`}
-      className={`amendment-card report-fidelity ${cardClass}`}
+      className={stitchLayout ? `stitch-amendment-card ${cardClass}` : `amendment-card report-fidelity ${cardClass}`}
+      style={stitchLayout ? stitchCardTheme : undefined}
       data-amendment-card
       data-tone={view.cardTone}
       aria-label={`Emenda ${row.amendment}`}
@@ -152,6 +171,7 @@ export function AmendmentResultCard({
       onToggle={(event) => {
         if (!collapsible) return;
         setCardOpen(event.currentTarget.open);
+        onCardOpenChange?.(event.currentTarget.open);
         if (event.currentTarget.open) onOpen?.();
       }}
     >
@@ -164,21 +184,21 @@ export function AmendmentResultCard({
             {tracked && <span className="detail-badge ministry">Em acompanhamento</span>}
           </small>
         </span>
-        <span className="amendment-card-disclosure-chevron" aria-hidden="true">⌄</span>
+        <span className="stitch-card-summary-end">{stitchLayout && <strong className="stitch-card-summary-amount">{stitchCardMoney(cardBudget?.coverage === "conflict" ? null : cardBudget?.amount ?? null)}</strong>}<span className="amendment-card-disclosure-chevron" aria-hidden="true">{stitchLayout?<StitchCardIcon name="expand_more"/>:"⌄"}</span></span>
       </summary>}
       <div className="amendment-main">
         <div className="amendment-top">
           <div className="amendment-identity">
             <div className="amendment-title-row">
-              <h3 className="amendment-title">{view.kicker}</h3>
+              {stitchLayout ? <span className="amendment-title">{row.essential.rp||'Tipo não informado'} · {({RP6:'Individual',RP7:'Bancada',RP8:'Comissão',RP9:'Relator',RP3:'Programação',RP5:'Programação'} as Record<string,string>)[row.essential.rp||'']||'Classificação não informada'} · {[...new Set(row.rows.map(record=>reportSources[record.source]||record.source))].join(' + ')||'Fonte não informada'}</span> : <h3 className="amendment-title">{view.kicker}</h3>}
               {deadlineDate && <div className="amendment-deadline-row">
-                <span className={`deadline${view.deadlineLabel === "Expirado" ? " expired" : view.deadlineLabel === "Vence em breve" ? " soon" : ""}`}>
-                  <strong>{view.deadlineLabel}</strong>
-                  <time dateTime={view.linked!.endDate}>{deadlineDate}</time>
+                <span className={`deadline${deadlineLabel === "Expirado" ? " expired" : deadlineLabel === "Vence em breve" ? " soon" : ""}`}>
+                  <strong>{deadlineLabel}</strong>
+                  <time dateTime={deadlineEndDate}>{deadlineDate}</time>
                 </span>
               </div>}
             </div>
-            <p className="amendment-meta">
+            {stitchLayout ? <><h3 className="sc-action-title"><code>{view.actions.length?`Ação ${view.actions.join(', ')}`:'Ação não informada'}</code> · {view.title}</h3><p className="amendment-meta">{view.identities.length>0&&<>Programa <code>{view.identities.map(item=>item.code).join(' / ')}</code> · </>}Emenda <code>{row.amendment}</code> · {view.units.length?`Unidade: ${view.units.join(' / ')}`:view.identities.map(item=>item.ministry).filter(Boolean).join(' / ')||'Órgão não informado'} · {view.modality}</p></> : <>            <p className="amendment-meta">
               <code>
                 {view.actions.length ? `Ação ${view.actions.join(", ")}` : "Ação não informada"}
               </code>
@@ -195,23 +215,26 @@ export function AmendmentResultCard({
             <p className="amendment-meta">
               {view.units.length ? `Unidade: ${view.units.join(" / ")}` : "Órgão não informado"} ·{" "}
               {view.modality}
-            </p>
+            </p></>}
+
           </div>
+          {stitchLayout && stitchActions}
           </div>
           <aside className="amendment-program-description" aria-label="Descrição do programa">
             <span>Programa</span>
             <strong title={programName}>{programName}</strong>
+            {stitchLayout && <button type="button" className="amendment-legislative-trigger stitch-program-info" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}><StitchCardIcon name="info"/>Info sobre programa e objetos</button>}
           </aside>
           <div className="amendment-values" aria-label="Valores da emenda">
-            {view.metrics.map((metric) => (
+            {stitchMetrics.map((metric) => (
               <div
                 key={metric.key}
-                className={`amendment-value value-${metric.key}${metric.key === "withoutCommitment" ? " highlight" : ""}`}
+                className={`amendment-value value-${metric.key}${stitchLayout && ["proposals","withoutIndication"].includes(metric.key)?" sc-secondary-metric":""}${metric.key === "withoutCommitment" ? " highlight" : ""}`}
                 title={metric.formula}
               >
-                <button type="button" className="metric-trigger" aria-expanded={activeMetric === metric.key} aria-controls={`metric-help-${row.amendment}`} onClick={() => setActiveMetric(activeMetric === metric.key ? null : metric.key)}><span>{metric.label}</span>
+                <button type="button" className="metric-trigger" aria-expanded={activeMetric === metric.key} aria-controls={`metric-help-${row.amendment}`} onClick={() => setActiveMetric(activeMetric === metric.key ? null : metric.key)}><span>{stitchLayout&&metric.key==='budget'?'Dotação':metric.label}{stitchLayout&&<StitchCardIcon name="info"/>}</span>
                 <strong>
-                  {reportMoney(metric.coverage === "conflict" ? null : metric.amount)}
+                  {(stitchLayout?stitchCardMoney:reportMoney)(metric.coverage === "conflict" ? null : metric.amount)}
                 </strong></button>
                 <small data-coverage={metric.coverage}>{({confirmed:"Confirmado",partial:"Parcial",unavailable:"Indisponível",conflict:"Conflito"})[metric.coverage]}</small>
                 {metric.coverage === "partial" && (
@@ -240,15 +263,16 @@ export function AmendmentResultCard({
           </div>
         {activeMetric && <div className="card-metric-help" id={`metric-help-${row.amendment}`} role="region" aria-label="Explicação do indicador">
           <button className="ghost-button" type="button" onClick={() => setActiveMetric(null)} aria-label="Fechar explicação">×</button>
-          <strong>{view.metrics.find(metric => metric.key === activeMetric)?.label}</strong>
-          <p><b>Para que serve:</b> {view.metrics.find(metric => metric.key === activeMetric)?.purpose}</p>
-          <p><b>Fórmula:</b> {view.metrics.find(metric => metric.key === activeMetric)?.formula}</p>
-          <p><b>Valor calculado:</b> {reportMoney(view.metrics.find(metric => metric.key === activeMetric)?.amount ?? null)} · <b>Cobertura:</b> {view.metrics.find(metric => metric.key === activeMetric)?.coverage}</p>
+          <strong>{stitchMetrics.find(metric => metric.key === activeMetric)?.label}</strong>
+          <p><b>Para que serve:</b> {stitchMetrics.find(metric => metric.key === activeMetric)?.purpose}</p>
+          <p><b>Fórmula:</b> {stitchMetrics.find(metric => metric.key === activeMetric)?.formula}</p>
+          <p><b>Valor calculado:</b> {reportMoney(stitchMetrics.find(metric => metric.key === activeMetric)?.amount ?? null)} · <b>Cobertura:</b> {stitchMetrics.find(metric => metric.key === activeMetric)?.coverage}</p>
           <p>{row.financial ? metricReason(row.financial, activeMetric as keyof typeof row.financial.metrics) : "O retrato não contém cobertura suficiente para confirmar este indicador."}</p>
           {activeMetric === 'withoutIndication' && indicationReview && <details className="card-indication-records"><summary>{indicationReview.records.length} {indicationReview.records.length===1?'vínculo de Parcerias':'vínculos de Parcerias'} para conferir</summary><ul>{indicationReview.records.map(({item,record})=><li key={item.sourceRecordId}><strong>{record?.beneficiaryDocument ? <CnpjProfileLink cnpj={record.beneficiaryDocument} year={Number(row.amendment.slice(0,4))}/> : record?.beneficiary || 'Beneficiário não identificado'}</strong> · {reportMoney(item.value)}{record?.transferProgramId ? ` · programa ${record.transferProgramId}` : ''}<small>{item.reason}</small></li>)}</ul></details>}
-          {row.financial && <><p><b>Fontes consideradas:</b> {[...new Set(row.financial.metrics[activeMetric as keyof typeof row.financial.metrics].included.map(item => reportSources[item.source] || item.source))].join(", ") || "Nenhuma parcela confirmada"}</p><details><summary>Registros incluídos e excluídos</summary><ul>{(["included", "excluded"] as const).flatMap(kind => row.financial!.metrics[activeMetric as keyof typeof row.financial.metrics][kind].map((item, index) => <li key={`${kind}:${index}`}>{kind === "included" ? "Incluído" : "Excluído"} · {item.source} · {item.sourceRecordId} · {reportMoney(item.value)} · {item.reason}</li>))}</ul></details></>}
+          {row.financial && row.financial.metrics[activeMetric as keyof typeof row.financial.metrics] && <><p><b>Fontes consideradas:</b> {[...new Set(row.financial.metrics[activeMetric as keyof typeof row.financial.metrics].included.map(item => reportSources[item.source] || item.source))].join(", ") || "Nenhuma parcela confirmada"}</p><details><summary>Registros incluídos e excluídos</summary><ul>{(["included", "excluded"] as const).flatMap(kind => row.financial!.metrics[activeMetric as keyof typeof row.financial.metrics][kind].map((item, index) => <li key={`${kind}:${index}`}>{kind === "included" ? "Incluído" : "Excluído"} · {item.source} · {item.sourceRecordId} · {reportMoney(item.value)} · {item.reason}</li>))}</ul></details></>}
         </div>}
-        <div className="card-additional-metrics">{([['excessIndication','Excesso indicado'],['indicatedNotCommitted','Indicado ainda não empenhado']] as const).map(([key,label]) => row.financial?.metrics[key]?.coverage === 'confirmed' && <span key={key}>{label}: <b>{reportMoney(row.financial.metrics[key].amount)}</b></span>)}</div>
+        {stitchLayout&&<div className="sc-paid-breakdown">{([['indicatedNotCommitted','Indicado não empenhado'],['paidInYear','Pago no exercício'],['remainsPaid','Restos pagos']] as const).map(([key,label])=>{const metric=row.financial?.metrics[key];return <span key={key}>{label}: <strong>{reportMoney(metric?.coverage==='conflict'?null:metric?.amount??null)}</strong></span>;})}</div>}
+        <div className="card-additional-metrics">{([['excessIndication','Excesso indicado'],['indicatedNotCommitted','Indicado ainda não empenhado']] as const).map(([key,label]) => (key!=='indicatedNotCommitted'||!stitchLayout) && row.financial?.metrics[key]?.coverage === 'confirmed' && <span key={key}>{label}: <b>{reportMoney(row.financial.metrics[key].amount)}</b></span>)}</div>
         {indicationReview && <div className="card-indication-reconciliation"><strong>Indicação no SIOP: {reportMoney(indicationReview.siop)}</strong><span>{indicationReview.corroborated?'Programações FNAS coincidem por CNPJ e valor; Parcerias publica valores diferentes.':`${indicationReview.records.length} ${indicationReview.records.length===1?'vínculo de Parcerias sem correspondência':'vínculos de Parcerias sem correspondência segura'}.`} <a className="query-limit-link" href={amendmentsQueryLimitsHref} onClick={() => focusAmendmentLimit(row.amendment)}>Limites da consulta</a></span></div>}
         <p className="amendment-narrative">
           {row.essential?.rp && row.essential.rp !== "RP6"
@@ -264,7 +288,8 @@ export function AmendmentResultCard({
         onToggle={(event) => setExpanded(event.currentTarget.open)}
       >
         <summary>
-          <span className="details-call">{view.proposal.label}</span>
+          <span className="details-call">{stitchLayout&&<span className="sc-details-chevron"><StitchCardIcon name="expand_more"/></span>}{stitchLayout?`Propostas, empenhos e ordens bancárias · ${dropdownLabel}`:view.proposal.label}</span>
+          {stitchLayout&&<small className="sc-table-sources">{[...new Set(row.rows.map(record=>reportSources[record.source]||record.source))].join(' + ')}</small>}
           <span className="detail-badges">
             {view.warningBadges.map((badge) => (
               <span className={`detail-badge ${badge.tone}`} key={`${badge.tone}:${badge.label}`}>
@@ -313,23 +338,29 @@ export function AmendmentResultCard({
         {!view.table.length && <p className="reference-note">Destinações e operações não individualizadas neste retrato.</p>}
       </details>
       <div className="amendment-footer">
-        <div className="amendment-context-actions" role="group" aria-label={`Ações da emenda ${row.amendment}`}>
+        {!stitchLayout && <div className="amendment-context-actions" role="group" aria-label={`Ações da emenda ${row.amendment}`}>
           <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => setDescriptionsOpen(true)}>Info sobre programa e objetos</button>
           <button type="button" className="amendment-legislative-trigger" aria-haspopup="dialog" onClick={() => { setTimelineVisited(true); setTimelineOpen(true); }}>Linha do tempo</button>
           {tenantId && <button type="button" className="amendment-legislative-trigger" aria-expanded={votesOpen} onClick={() => setVotesOpen(!votesOpen)}>Votações</button>}
           {tenantId && onToggleTracking && <button type="button" className="amendment-legislative-trigger" disabled={!trackingReady||trackingBusy} onClick={onToggleTracking}>{trackingBusy?'Salvando…':!trackingReady?'Carregando acompanhamento…':tracked?'Deixar de acompanhar':'Acompanhar emenda'}</button>}
-          {tracked && <Link className="amendment-legislative-trigger amendment-tracking-link" to="/emendas/acompanhamento">Ver acompanhamento ↗</Link>}
-        </div>
+          {tracked && trackingLinkAvailable && <Link className="amendment-legislative-trigger amendment-tracking-link" to="/emendas/acompanhamento">Ver acompanhamento ↗</Link>}
+        </div>}
         {tenantId && votesOpen && <section className="amendment-legislative-consultation" aria-label={`Vínculo legislativo da emenda ${row.amendment}`}>
           <AmendmentVotesPanel tenantId={tenantId} amendment={row.amendment} year={row.essential.year} onClose={() => setVotesOpen(false)} />
         </section>}
       </div>
       <Dialog open={descriptionsOpen} onOpenChange={setDescriptionsOpen}>
-        <DialogContent className="amendment-descriptions-modal">
-          <DialogHeader>
+        <DialogContent showCloseButton={!stitchLayout} style={stitchLayout ? stitchCardTheme : undefined} className={`amendment-descriptions-modal${stitchLayout?" stitch-reference-modal":""}`}>
+          {stitchLayout ? <header className="stitch-descriptions-header">
+            <DialogHeader>
+              <DialogTitle>Descrições · emenda {row.amendment}</DialogTitle>
+              <DialogDescription>Textos publicados pelas fontes vinculadas a esta emenda.</DialogDescription>
+            </DialogHeader>
+            <DialogClose type="button" aria-label="Fechar descrições" className="stitch-timeline-icon-close"><span className="material-symbols-outlined" aria-hidden="true">close</span></DialogClose>
+          </header> : <DialogHeader>
             <DialogTitle>Descrições · emenda {row.amendment}</DialogTitle>
             <DialogDescription>Textos publicados pelas fontes vinculadas a esta emenda.</DialogDescription>
-          </DialogHeader>
+          </DialogHeader>}
           <div className="amendment-descriptions-scroll">
             <section><h3>Programas publicados</h3>
               {view.identities.length?view.identities.map(program=><article key={program.key}><strong>{program.name||`Programa ${program.code}`}</strong><small>Programa {program.code}</small><p>{programDescriptions[program.key]?.status==="loading"?"Consultando descrição oficial…":programDescriptions[program.key]?.description?readableAmendmentText(programDescriptions[program.key].description):"Descrição detalhada não publicada ou indisponível nesta consulta."}</p></article>):<p>Programa não identificado neste retrato.</p>}
@@ -338,9 +369,10 @@ export function AmendmentResultCard({
               {view.proposalRegister.some(proposal=>proposal.object)?view.proposalRegister.filter(proposal=>proposal.object).map(proposal=><article key={proposal.key}><strong>{proposal.number==="Número oficial não publicado"?proposal.number:`Proposta ${proposal.number}`}</strong><small>{proposal.source}</small><p>{proposal.object}</p></article>):<p>Objeto de proposta não publicado neste retrato.</p>}
             </section>
           </div>
+          {stitchLayout && <DialogFooter className="stitch-timeline-footer"><DialogClose type="button" className="stitch-timeline-footer-close">Fechar</DialogClose></DialogFooter>}
         </DialogContent>
       </Dialog>
-      {timelineVisited && <AmendmentTimelineModal row={detailedRow} open={timelineOpen} onOpenChange={setTimelineOpen} />}
+      {timelineVisited && <AmendmentTimelineModal stitchLayout={stitchLayout} row={detailedRow} open={timelineOpen} onOpenChange={setTimelineOpen} />}
     </details>
   );
 }
