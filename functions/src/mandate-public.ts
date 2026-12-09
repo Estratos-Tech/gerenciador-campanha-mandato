@@ -1,3 +1,4 @@
+import { runtimeServiceAccount } from './runtime-project';
 import {contentQuery} from './mandate-content';
 import { cachedWebNewsQuery } from './mandate-web-news-cache';
 import photoElections from './data/mandate-photo-elections.json';
@@ -214,7 +215,7 @@ export const mandatePublicData = onCall(
     // Firebase Auth and the registered-user check below remain mandatory.
     invoker: 'private',
     serviceAccount:
-      'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',
+      runtimeServiceAccount(),
     timeoutSeconds: 120,
     memory: '512MiB',
   },

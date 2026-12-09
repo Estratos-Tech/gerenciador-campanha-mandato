@@ -1,4 +1,5 @@
 import {requireLegacyMandatoBoundary} from './mandato-authorization';
+import { runtimeServiceAccount } from './runtime-project';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldPath, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
@@ -26,7 +27,7 @@ const emailPassword = integrationCredentialParam('MANDATE_ALERT_SMTP_PASSWORD');
 const protectionKey = defineSecret('BB_BANK_CONFIG_KEY');
 const options = {
   region: 'southamerica-east1',
-  serviceAccount: 'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',
+  serviceAccount: runtimeServiceAccount(),
   memory: '512MiB' as const,
   timeoutSeconds: 540,
 };

@@ -1,4 +1,5 @@
 import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant} from './mandato-authorization';
+import { appOrigin as runtimeAppOrigin } from './runtime-project';
 import { integrationSecretValue, integrationSecretBindings, assertCredentialFirestoreProject } from './integration-credentials';
 import { randomBytes } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -10,7 +11,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const region = 'southamerica-east1';
-const appOrigin = 'https://campanha-ulissis-lima-hml.web.app';
+const appOrigin = runtimeAppOrigin();
 const callbackUrl = `${appOrigin}/configuracoes`;
 const instagramAppId = defineSecret('CAMPAIGN_INSTAGRAM_APP_ID');
 const instagramAppSecret = defineSecret('CAMPAIGN_INSTAGRAM_APP_SECRET');

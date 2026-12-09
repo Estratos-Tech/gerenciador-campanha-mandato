@@ -8,6 +8,7 @@ import {handleMandatoOnboarding} from './mandato-onboarding';
 import {initializeMandatoGovernance} from './mandato-initial-governance';
 import {handleMandatoMembershipV2} from './mandato-membership-v2';
 import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant,requireLegacyMandatoGlobal} from './mandato-authorization';
+import { appOrigin as runtimeAppOrigin, runtimeServiceAccount } from './runtime-project';
 import {auditCallable,callableAuditStage,callableAuditScope} from './callable-audit';
 import { resolveMandatoAccess } from './mandato-access';
 import {handleMandatoSelf} from './mandato-self';
@@ -94,13 +95,11 @@ export { snapshotInstagramAnalytics } from './instagram-analytics';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const region = 'southamerica-east1';
-const appOrigin = 'https://campanha-ulissis-lima-hml.web.app';
-const runtimeServiceAccount =
-  'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com';
+const appOrigin = runtimeAppOrigin();
 const callableOptions = {
   region,
   cors: true,
-  serviceAccount: runtimeServiceAccount,
+  serviceAccount: runtimeServiceAccount(),
 };
 const aiCallableOptions = {
   ...callableOptions,

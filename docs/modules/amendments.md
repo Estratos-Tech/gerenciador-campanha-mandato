@@ -92,6 +92,10 @@ A action `notificationPage` recebe `kind` (`amendments` ou `programs`) e um curs
 
 Menu, sino, páginas de alertas e tela legada compartilham o mesmo estado em memória por tenant, com uma consulta de `state` simultânea e um ciclo de atualização por minuto enquanto houver consumidores. Retomar visibilidade também solicita atualização. A leitura individual invalida respostas anteriores e preserva o retrato anterior se falhar. Ao desmontar o último consumidor, o estado é descartado e respostas pendentes são invalidadas; nenhum dado é persistido no navegador. O catálogo de programas permanece independente do estado compartilhado de notificações.
 
+## Atualização manual
+
+O botão de atualização inicia uma coleta protegida por bloqueio por tenant. Tentativas simultâneas retornam erro de consulta em andamento, sem declarar nova atualização concluída. Se a instância cair e o bloqueio expirar, o progresso anteriormente marcado como em execução passa a interrompido; o retrato anterior continua disponível e uma nova tentativa pode iniciar outra coleta. A Callable manual usa 1 GiB e concorrência 4 para reduzir falhas por memória durante a coleta e leituras paralelas.
+
 ## Fontes
 
 - Portal da Transparência: execução e documentos pelos arquivos CSV públicos, sem chave de API na coleta principal.

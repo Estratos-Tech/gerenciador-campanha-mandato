@@ -1,5 +1,6 @@
 import {requireLegacyMandatoBoundary,readMandatoAuthorization} from './mandato-authorization';
 import {MandatoPolicyError} from './mandato-policy';
+import { runtimeServiceAccount } from './runtime-project';
 import { integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
 import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport,enrichExecutionDocument,enrichBudgetExecution} from './whatsapp-amendment-execution';
 import {amendmentOverview,amendmentQuestion} from './whatsapp-amendments';
@@ -31,7 +32,7 @@ import { monitorIdentity } from './mandate-alert-model';
 import {alertDeliveryRef,deliveryIntent,whatsappPreference,whatsappPreferenceRef} from './alert-delivery';
 if(!getApps().length)initializeApp();
 const db=getFirestore(),master=defineSecret('BB_BANK_CONFIG_KEY');
-const opts={region:'southamerica-east1',serviceAccount:'firebase-adminsdk-fbsvc@campanha-ulissis-lima-hml.iam.gserviceaccount.com',secrets: integrationSecretBindings([master]),timeoutSeconds:240,memory:'512MiB' as const};
+const opts={region:'southamerica-east1',serviceAccount:runtimeServiceAccount(),secrets: integrationSecretBindings([master]),timeoutSeconds:240,memory:'512MiB' as const};
 const integration=db.collection('whatsappAssistantPrivate').doc('integration');
 const contacts=db.collection('whatsappAssistantContacts'),jobs=db.collection('whatsappAssistantJobs');
 const credentialKeys=['accountId','aiToken','phoneNumberId','metaToken','appSecret','verifyToken','alertTemplate','mandateAlertTemplate','businessPhone'] as const;
