@@ -42,7 +42,7 @@ export function AmendmentsSiopSettings({
   const [cpf, setCpf] = useState(""),
     [password, setPassword] = useState(""),
     [token, setToken] = useState("");
-  const [busy, setBusy] = useState<"save" | "">(""),
+  const [busy, setBusy] = useState<"save" | "test" | "">(""),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   const clear = () => {
@@ -134,6 +134,15 @@ export function AmendmentsSiopSettings({
     } finally {
       setBusy("");
     }
+  }
+  async function testConnection() {
+    if(busy||!settings?.version||!settings.year)return;
+    setBusy("test");setError("");setMessage("");
+    try{
+      const {data}=await requestAmendments<{status:"ok"|"provider_error"|"not_configured"|"credential_unavailable"}>(tenantId,"testSiopConnection",{version:settings.version,year:settings.year});
+      setMessage(data.status==="ok"?"A consulta de teste ao SIOP foi aceita.":data.status==="not_configured"?"Não há acesso SIOP salvo para testar.":data.status==="credential_unavailable"?"Não foi possível ler a credencial salva.":"O SIOP recusou ou não concluiu a consulta de teste.");
+    }catch{setError("Não foi possível testar o acesso salvo. Confira a configuração ou aguarde antes de tentar novamente.");}
+    finally{setBusy("");}
   }
   return (
     <details
@@ -273,6 +282,7 @@ export function AmendmentsSiopSettings({
                 <button type="submit" className="ghost-button">
                   {busy === "save" ? "Salvando…" : "Salvar configuração SIOP"}
                 </button>
+                <button type="button" className="ghost-button" disabled={!!busy||settings?.sourceMode!=="enriched"||!settings.version||!settings.year} onClick={()=>void testConnection()}>{busy==="test"?"Testando…":"Testar acesso salvo"}</button>
               </div>
             </fieldset>
           </form>

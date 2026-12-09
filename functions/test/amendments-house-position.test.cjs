@@ -1,6 +1,13 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {projectHousePosition,unavailableHousePosition}=require('../lib/amendments-house-position.js');
+const {aggregateHouseExecutions,projectHousePosition,unavailableHousePosition}=require('../lib/amendments-house-position.js');
+
+test('excludes only author codes with conflicting official names',()=>{
+ const row=(code,number,name)=>({codigodaemenda:`2026${code}${number}`,anodaemenda:'2026',codigodoautordaemenda:code,nomedoautordaemenda:name,tipodeemenda:'Individual',valorempenhado:'10',valorpago:'5',valorrestosapagarpagos:'0'});
+ const result=aggregateHouseExecutions([row('0001','0001','Deputado Um'),row('0001','0002','Outro Nome'),row('0002','0001','Deputado Dois')],2026);
+ assert.deepEqual(result.ambiguousCodes,['0001']);
+ assert.deepEqual(result.authors.map(author=>author.code),['0002']);
+});
 
 test('projects the current Chamber position without mixing a Senate author',()=>{
   const deputies=Array.from({length:500},(_,index)=>({name:`Deputado ${index}`,state:index<8?'RO':'SP'}));
@@ -10,6 +17,10 @@ test('projects the current Chamber position without mixing a Senate author',()=>
   assert.equal(result.status,'available');
   assert.equal(result.totalDeputies,500);
   assert.ok(Math.abs(result.paidPercentage-7)<1e-9);
+  assert.equal(result.houseAveragePaid,2495);
+  assert.equal(result.stateAveragePaid,35);
+  assert.equal(result.houseAveragePercentage,null);
+  assert.equal(result.stateAveragePercentage,null);
   assert.equal(result.state,'RO');
   assert.equal(result.committedAwaitingPayment,100);
   assert.equal(result.rank,493);
@@ -60,4 +71,15 @@ test('represents a missing prerequisite as unavailable instead of zero',()=>{
   assert.equal(result.paidPercentage,null);
   assert.equal(result.quota,null);
   assert.match(result.message,/cobertura parcial/);
+});
+
+test('labels a comparison with missing Chamber authors as partial',()=>{
+  const deputies=Array.from({length:500},(_,index)=>({name:`Deputado ${index}`,state:'SP'}));
+  const authors=deputies.slice(0,499).map((deputy,index)=>({code:String(index).padStart(4,'0'),name:deputy.name,paid:index*10,committed:index*10+100}));
+  const result=projectHousePosition({year:2026,executionYear:2026,authorCode:'0007',quota:1000,authors,deputies,senateNames:new Set(),sourcePublishedAt:'2026-11-24T00:00:00.000Z'});
+  assert.equal(result.status,'available');
+  assert.equal(result.coverage,'partial');
+  assert.equal(result.universe.expected,500);
+  assert.equal(result.universe.matched,499);
+  assert.match(result.message,/não a classificação completa/);
 });

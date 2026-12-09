@@ -11,7 +11,7 @@ export type HousePosition={
   executionYear:number;
   currentExecution:boolean;
   status:'available'|'unavailable';
-  coverage:'confirmed'|'unavailable';
+  coverage:'confirmed'|'partial'|'unavailable';
   rank:number|null;
   totalDeputies:number|null;
   paidPercentage:number|null;
@@ -90,7 +90,7 @@ export function aggregateHouseExecutions(rows:readonly Record<string,string>[],y
 }
 
 export function projectHousePosition(input:{
-  year:number;executionYear:number;authorCode:string;quota:number;authors:AuthorExecution[];
+  year:number;executionYear:number;authorCode:string;quota:number;authors:AuthorExecution[];ambiguousCodes?:string[];
   deputies:Deputy[];senateNames:Set<string>;sourcePublishedAt:string|null;
 }):HousePosition{
   const checkedAt=new Date().toISOString(),currentExecution=input.year===input.executionYear;

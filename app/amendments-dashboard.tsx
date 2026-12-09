@@ -43,12 +43,14 @@ type HousePosition = {
   executionYear: number;
   currentExecution: boolean;
   status: "available" | "unavailable";
-  coverage: "confirmed" | "unavailable";
+  coverage: "confirmed" | "partial" | "unavailable";
   rank: number | null;
   totalDeputies: number | null;
   paidPercentage: number | null;
   houseAveragePercentage: number | null;
   stateAveragePercentage: number | null;
+  houseAveragePaid: number | null;
+  stateAveragePaid: number | null;
   state: string | null;
   committedAwaitingPayment: number | null;
   projectedRank: number | null;
@@ -190,7 +192,8 @@ export function AmendmentsDashboard({
   const yearsKey = selectedYears.join(',');
   const executionYear = new Date().getFullYear();
   const housePositionYear = selectedYears.includes(executionYear) ? executionYear : null;
-  const cachedHousePosition = housePositionYear ? peekAmendmentsCache<HousePosition>("house-position", [...tenantCacheScope, housePositionYear]) : undefined;
+  const cachedHousePositionValue = housePositionYear ? peekAmendmentsCache<HousePosition>("house-position", [...tenantCacheScope, housePositionYear]) : undefined;
+  const cachedHousePosition = cachedHousePositionValue?.status==='available'?cachedHousePositionValue:undefined;
   const [housePositionState,setHousePositionState]=useState<{year:number;data:HousePosition}|null>(cachedHousePosition&&housePositionYear?{year:housePositionYear,data:cachedHousePosition}:null);
   const [housePositionBusy,setHousePositionBusy]=useState(!!housePositionYear&&!cachedHousePosition);
   const [housePositionError,setHousePositionError]=useState("");
@@ -277,6 +280,7 @@ export function AmendmentsDashboard({
   );
   useEffect(() => {
     let active = true;
+    setLoading(true);
     clearAmendmentsCache("context",[cacheOwner,tenantId]);
     setValidatedContextScope('');
     void cachedAmendmentsRead("context", [cacheOwner, tenantId], async () => {
@@ -317,7 +321,7 @@ export function AmendmentsDashboard({
     if(url.href!==window.location.href)window.history.replaceState(window.history.state,'',url);
   },[context,yearsKey]);
   useEffect(() => {
-    if (!selectedYears.length||!identityKey) {setSnapshot(null);setLoading(false);return;}
+    if (!selectedYears.length||!identityKey) {setSnapshot(null);return;}
     let active = true;
     const immediateYears = selectedYears.flatMap(selectedYear => {
       const value = peekAmendmentsCache<{rows:Unified[];result:SearchResult}>("snapshot", [cacheOwner,tenantId,identityKey,selectedYear]);
@@ -345,12 +349,13 @@ export function AmendmentsDashboard({
     if(!housePositionYear){setHousePositionState(null);setHousePositionBusy(false);setHousePositionError("");return;}
     let active=true;
     const immediate=peekAmendmentsCache<HousePosition>("house-position",[cacheOwner,tenantId,housePositionYear]);
+    if(immediate?.status!=='available')clearAmendmentsCache("house-position",[cacheOwner,tenantId,housePositionYear]);
     if(immediate)setHousePositionState({year:housePositionYear,data:immediate});
-    setHousePositionBusy(!immediate);setHousePositionError("");
+    setHousePositionBusy(immediate?.status!=='available');setHousePositionError("");
     void cachedAmendmentsRead("house-position",[cacheOwner,tenantId,housePositionYear],async()=>{
       const {data}=await requestAmendments<HousePosition>(tenantId,"housePosition",{year:housePositionYear});
       return data;
-    },{ttl:30*60*1000}).then(data=>{if(active)setHousePositionState({year:housePositionYear,data});}).catch(reason=>{
+    },{ttl:30*60*1000,keep:data=>data.status==='available'}).then(data=>{if(active)setHousePositionState({year:housePositionYear,data});}).catch(reason=>{
       if(active)setHousePositionError(reason instanceof Error?reason.message:"Comparação da Câmara indisponível.");
     }).finally(()=>{if(active)setHousePositionBusy(false);});
     return()=>{active=false;};
@@ -411,7 +416,6 @@ export function AmendmentsDashboard({
     }finally{
       window.clearInterval(progressTimer);await readProgress();
     }
-    if(updated.length){setRevision(value=>value+1);setSourceRefreshMessage(`Atualização solicitada para ${updated.join(', ')}. O FNS foi incluído sem cooldown de frescor; confira a cobertura publicada.`);}
     if(failed.length)setSourceRefreshError(`Não foi possível atualizar ${failed.join(', ')}. O último retrato permanece disponível.${failureMessages.length?` Motivo: ${failureMessages.join(' · ')}`:''}`);
     setSourcesRefreshing(false);
   }
@@ -422,7 +426,10 @@ export function AmendmentsDashboard({
   }
   const ready = !!snapshot && !loading && !error && snapshot.result.cacheStatus !== "miss";
   const housePosition = housePositionYear && housePositionState?.year === housePositionYear ? housePositionState.data : null;
-  const housePositionAvailable = housePosition?.status === "available" && housePosition.coverage === "confirmed";
+  const housePositionAvailable = housePosition?.status === "available" && (housePosition.coverage === "confirmed" || housePosition.coverage === "partial");
+  const housePositionLoading = housePositionYear
+    ? housePositionBusy || (!housePosition && !housePositionError)
+    : !contextReady && !error;
   useEffect(()=>{
     const focus=()=>{
       if(!window.location.hash.startsWith("#amendments-limit"))return;
@@ -528,7 +535,7 @@ export function AmendmentsDashboard({
     <div
       className="amendments-prototype"
       data-loaded={ready}
-      aria-busy={loading || collectiveBusy || sourcesRefreshing || housePositionBusy}
+      aria-busy={loading || collectiveBusy || sourcesRefreshing || housePositionLoading}
       onClickCapture={event=>{
         const link=(event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#amendments-query-limits"],a[href^="#amendments-limit"]');
         if(link){
@@ -640,30 +647,33 @@ export function AmendmentsDashboard({
           Ainda não há coleta armazenada para os exercícios selecionados.
         </p>
       )}
-      <section className="card panel house-position" aria-labelledby="house-position-title">
+      <section className="card panel house-position" aria-labelledby="house-position-title" aria-busy={housePositionLoading}>
+        {housePositionLoading && <span className="sr-only" role="status">Carregando execução vigente na Câmara…</span>}
         <header className="house-position-head">
           <div>
             <p className="eyebrow">Posição na Casa · emendas individuais</p>
             <h2 id="house-position-title">Execução vigente na Câmara</h2>
           </div>
           <span className="house-position-scope">
-            {housePositionYear
+            {housePositionLoading && !housePositionYear
+              ? <Skeleton className="line house-position-scope-skeleton" />
+              : housePositionYear
               ? selectedYears.length > 1
-                ? `Execução ${housePositionYear} · isolada de ${selectedYears.length} exercícios selecionados`
-                : `Execução ${housePositionYear}`
+                ? `Execução ${housePositionYear} · isolada de ${selectedYears.length} exercícios selecionados${housePosition?.coverage==='partial'?' · comparação parcial':''}`
+                : `Execução ${housePositionYear}${housePosition?.coverage==='partial'?' · comparação parcial':''}`
               : `Selecione a execução vigente (${executionYear})`}
           </span>
         </header>
         <div className="house-position-grid">
           {[
-            {key:"rank",label:"Classificação na Câmara",value:housePositionAvailable&&housePosition.rank!==null?`${housePosition.rank}º`:null,detail:housePositionAvailable&&housePosition.totalDeputies!==null?`de ${housePosition.totalDeputies} parlamentares, em percentual pago.`:"Comparação indisponível."},
+            {key:"rank",label:"Classificação na Câmara",value:housePositionAvailable&&housePosition.rank!==null?`${housePosition.rank}º`:null,detail:housePositionAvailable&&housePosition.totalDeputies!==null?`de ${housePosition.totalDeputies} parlamentares conciliados, em percentual pago.`:"Comparação indisponível."},
             {key:"paid",label:"Cota individual paga",value:housePositionAvailable?percentage(housePosition.paidPercentage):null,detail:"Percentual pago do parlamentar."},
-            {key:"house",label:"Média da Casa",value:housePositionAvailable?percentage(housePosition.houseAveragePercentage):null,detail:"Referência para a Câmara dos Deputados."},
-            {key:"state",label:`Média da bancada${housePositionAvailable&&housePosition.state?` de ${housePosition.state}`:""}`,value:housePositionAvailable?percentage(housePosition.stateAveragePercentage):null,detail:housePositionAvailable&&housePosition.state?`Referência para a bancada de ${housePosition.state}.`:"Referência para a bancada estadual."},
+            {key:"house",label:"Média paga da Casa",value:housePositionAvailable&&housePosition.houseAveragePaid!==null?compactMoney(housePosition.houseAveragePaid):null,detail:"Valor médio pago por deputado conciliado."},
+            {key:"state",label:`Média paga da bancada${housePositionAvailable&&housePosition.state?` de ${housePosition.state}`:""}`,value:housePositionAvailable&&housePosition.stateAveragePaid!==null?compactMoney(housePosition.stateAveragePaid):null,detail:housePositionAvailable&&housePosition.state?`Valor médio pago na bancada de ${housePosition.state}.`:"Valor médio pago na bancada estadual."},
           ].map(item=><article className="house-position-metric" key={item.key}>
             <span>{item.label}</span>
-            {housePositionBusy?<Skeleton className="line house-position-value-skeleton"/>:<strong className={!item.value?"unavailable":undefined}>{item.value||"Não informado"}</strong>}
-            <p>{item.detail}</p>
+            {housePositionLoading?<Skeleton className="line house-position-value-skeleton"/>:<strong className={!item.value?"unavailable":undefined} title={housePositionAvailable&&item.key==='house'?reportMoney(housePosition.houseAveragePaid):housePositionAvailable&&item.key==='state'?reportMoney(housePosition.stateAveragePaid):undefined}>{item.value||"Não informado"}</strong>}
+            {housePositionLoading?<Skeleton className="line house-position-detail-skeleton"/>:<p>{item.detail}</p>}
           </article>)}
         </div>
         <article className="house-position-scenario">
@@ -671,7 +681,7 @@ export function AmendmentsDashboard({
             <p className="eyebrow">Cenário do relatório</p>
             <h3>Empenhado, aguardando pagamento</h3>
           </div>
-          {housePositionBusy?<><Skeleton className="line scenario-line"/><Skeleton className="line scenario-line short"/></>:housePositionAvailable&&housePosition.currentExecution&&housePosition.committedAwaitingPayment!==null&&housePosition.projectedRank!==null?(
+          {housePositionLoading?<div className="house-position-scenario-skeleton"><Skeleton className="line scenario-line"/><Skeleton className="line scenario-line short"/></div>:housePositionAvailable&&housePosition.currentExecution&&housePosition.committedAwaitingPayment!==null&&housePosition.projectedRank!==null?(
             <p>Há <strong className="house-position-scenario-amount">{reportMoney(housePosition.committedAwaitingPayment)}</strong> empenhados aguardando pagamento. Se esse valor fosse pago, a posição indicada no relatório iria para <strong className="house-position-scenario-rank">{housePosition.projectedRank}º</strong>.</p>
           ):<p className="unavailable">{housePositionError||housePosition?.message||`O cenário é calculado somente para a execução vigente (${executionYear}).`}</p>}
         </article>

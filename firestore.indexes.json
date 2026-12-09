@@ -1,5 +1,7 @@
 {
   "indexes": [
+    {"collectionGroup":"trackedAmendments","queryScope":"COLLECTION","fields":[{"fieldPath":"year","order":"ASCENDING"},{"fieldPath":"authorCode","order":"ASCENDING"},{"fieldPath":"active","order":"ASCENDING"}]},
+    {"collectionGroup":"trackedAmendments","queryScope":"COLLECTION","fields":[{"fieldPath":"year","order":"ASCENDING"},{"fieldPath":"authorCode","order":"ASCENDING"},{"fieldPath":"active","order":"ASCENDING"},{"fieldPath":"stage","order":"ASCENDING"}]},
     {
       "collectionGroup": "sources",
       "queryScope": "COLLECTION",
