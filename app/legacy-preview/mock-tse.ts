@@ -1,0 +1,4 @@
+export { BRAZIL_STATES,TSE_OFFICES,officialResultUrl,linkedCandidate } from '../../lib/tse-results';
+export const candidatePhotoUrl=()=>'';
+export const loadMunicipalities=async(uf:string)=>[{code:'71072',ibgeCode:'3509502',name:'Campinas',uf}];
+export const loadTseResult=async(q:any)=>({generatedAt:new Date().toISOString(),totalized:true,countingStarted:true,scopeType:'uf',scopeCode:q.uf,scopeName:'São Paulo',candidates:[{number:'1000',sequence:'1',name:'Candidatura A',ballotName:'Candidatura A',party:'Partido A',votes:56840,percent:12.4,status:'Eleito',elected:true},{number:'2000',sequence:'2',name:'Candidatura B',ballotName:'Candidatura B',party:'Partido B',votes:42190,percent:9.2,status:'Suplente',elected:false}],statistics:{eligibleVoters:600000,turnout:500000,abstentions:100000,blankVotes:12000,nullVotes:15000,validVotes:473000}});

@@ -1,0 +1,13 @@
+{
+  "deployments": [
+    {"tenantId":"gabinete-test","revision":2,"status":"active","identity":{"source":"camara","id":"999999","name":"Parlamentar Exemplo","uf":"SP","party":"EX"},"planId":"essencial","planRevision":1,"planName":"Essencial","monthlyAmountCents":299000,"dueDay":10,"activatedAt":"2026-01-10T12:00:00.000Z","administratorLinked":true,"invitation":{"revision":1,"state":"accepted","expiresAt":"2026-01-17T12:00:00.000Z"}},
+    {"tenantId":"gabinete-exemplo-dois","revision":1,"status":"onboarding","identity":{"source":"senado","id":"888888","name":"Mandato Exemplo","uf":"MG","party":"EX"},"planId":"completo","planRevision":1,"planName":"Completo","monthlyAmountCents":499000,"dueDay":10,"activatedAt":null,"administratorLinked":false,"invitation":{"revision":1,"state":"pending","expiresAt":"2026-12-31T12:00:00.000Z"}}
+  ],
+  "plans": [
+    {"id":"essencial","revision":1,"status":"active","name":"Essencial","description":"Plano para gestão do mandato.","monthlyAmountCents":299000,"permissionIds":["politica.liderancas.read"]},
+    {"id":"completo","revision":1,"status":"active","name":"Completo","description":"Plano com mais ações operacionais.","monthlyAmountCents":499000,"permissionIds":["politica.liderancas.read","politica.liderancas.write"]}
+  ],
+  "invoices": [
+    {"id":"fatura-exemplo","tenantId":"gabinete-test","competence":"2026-11","revision":1,"dueOn":"2026-11-10","planId":"essencial","planRevision":1,"planName":"Essencial","monthlyAmountCents":299000,"dueCents":299000,"paidCents":299000,"balanceCents":0,"state":"paid"}
+  ]
+}

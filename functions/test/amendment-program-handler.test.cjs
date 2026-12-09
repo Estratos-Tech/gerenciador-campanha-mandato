@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const{initializeApp,getApps}=require('firebase-admin/app');
 const{getFirestore}=require('firebase-admin/firestore');
 if(!getApps().length)initializeApp({projectId:'program-filter-unit-isolated'});
-const db=getFirestore(),originalCollection=db.collection,originalFetch=global.fetch;
+const db=getFirestore(),originalCollection=db.collection,originalDoc=db.doc,originalTransaction=db.runTransaction,originalFetch=global.fetch;
 global.fetch=async()=>{throw new Error('External network is forbidden in this test');};
 const observed=require('../lib/observability');
 const originalObserved={runObservedOperation:observed.runObservedOperation,recordLineageStep:observed.recordLineageStep,recordCacheObservation:observed.recordCacheObservation};
@@ -16,7 +16,9 @@ function ref(path,collection=false){return {id:path.split('/').at(-1),collection
  return {size:matching.length,docs:matching.map(([key,value])=>({id:key.split('/').at(-1),data:()=>value}))};
 }};}
 db.collection=name=>ref(name,true);
-after(()=>{db.collection=originalCollection;global.fetch=originalFetch;Object.assign(observed,originalObserved);});
+db.doc=path=>ref(path);
+db.runTransaction=work=>work({get:r=>r.get(),getAll:async(...refs)=>Promise.all(refs.filter(r=>!Object.hasOwn(r,'fieldMask')).map(r=>r.get()))});
+after(()=>{db.collection=originalCollection;db.doc=originalDoc;db.runTransaction=originalTransaction;global.fetch=originalFetch;Object.assign(observed,originalObserved);});
 const{amendmentScopeHash}=require('../lib/amendment-cache');
 const{handleAmendments}=require('../lib/amendments');
 const root='amendmentMonitors/tenant-a',scope=`${root}/scopes/${amendmentScopeHash(2026,'9999')}`,catalogue=`${root}/sources/programas-transferegov`;
@@ -59,5 +61,5 @@ test('sem programa, ano inválido e tenant alheio preservam o contrato e a autor
  reads.length=0;await assert.rejects(handleAmendments(req({programKey:'siop:2025:5018'})),{code:'invalid-argument'});
  assert.equal(reads.includes(`${scope}/amendments`),false);
  reads.length=0;await assert.rejects(handleAmendments(req({}, {tenantId:'tenant-b'})),{code:'permission-denied'});
- assert.deepEqual(reads,['users/admin']);
+ assert.deepEqual(reads,['users/admin','users/admin','mandatoGovernance/tenant-a','mandatoGovernance/tenant-b']);
 });

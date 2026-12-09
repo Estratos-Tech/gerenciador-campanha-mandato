@@ -397,17 +397,14 @@ export function AmendmentsDashboard({
       finally{progressReading=false;}
     };
     const progressTimer=window.setInterval(()=>void readProgress(),2000);
-    const failed:number[]=[],updated:number[]=[],failureMessages:string[]=[],deferredSources:string[]=[];
+    const failed:number[]=[],updated:number[]=[],failureMessages:string[]=[];
     try{
       for(const selectedYear of selectedYears){
         try{
           const {data}=await requestAmendments<State>(tenantId,"sync",{year:selectedYear});
           writeAmendmentsCache("state",[cacheOwner,tenantId],data);
           setSourceSettings(data.settings);
-          if(data.refreshProgress){
-            setSourceRefreshProgress(data.refreshProgress);
-            deferredSources.push(...(data.refreshProgress.deferredSources||[]));
-          }
+          if(data.refreshProgress)setSourceRefreshProgress(data.refreshProgress);
           updated.push(selectedYear);
           clearAmendmentsCache("snapshot",[cacheOwner,tenantId,identityKey,selectedYear]);
           clearAmendmentsCachePrefix("collective",[cacheOwner,tenantId,identityKey,selectedYear]);
@@ -418,13 +415,6 @@ export function AmendmentsDashboard({
       }
     }finally{
       window.clearInterval(progressTimer);await readProgress();
-    }
-    if(updated.length){
-      setRevision(value=>value+1);
-      const deferred=[...new Set(deferredSources)];
-      setSourceRefreshMessage(deferred.length
-        ?`Retrato atualizado para ${updated.join(', ')}. ${deferred.map(item=>{const [deferredYear,...sourceParts]=item.split('-');return `${refreshSourceLabel[sourceParts.join('-')]||sourceParts.join('-')} (${deferredYear})`;}).join(', ')} aguardará a próxima atualização para evitar o limite de tempo. A cobertura anterior foi preservada.`
-        :`Atualização concluída para ${updated.join(', ')}. Confira a cobertura publicada.`);
     }
     if(failed.length)setSourceRefreshError(`Não foi possível atualizar ${failed.join(', ')}. O último retrato permanece disponível.${failureMessages.length?` Motivo: ${failureMessages.join(' · ')}`:''}`);
     setSourcesRefreshing(false);

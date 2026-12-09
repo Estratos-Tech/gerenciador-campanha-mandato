@@ -8,6 +8,7 @@ services:
     environment:
       VITE_DEPLOY_ENVIRONMENT: homologacao
       VITE_FIREBASE_CONFIG: ${HOMOLOG_FIREBASE_WEB_CONFIG:?Configure the homologacao web app JSON}
+      VITE_APP_CHECK_SITE_KEY: ${VITE_APP_CHECK_SITE_KEY:-}
       VITE_USE_FUNCTIONS_EMULATOR: "true"
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "750"

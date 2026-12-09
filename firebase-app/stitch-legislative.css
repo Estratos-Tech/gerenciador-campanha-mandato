@@ -1,0 +1,59 @@
+/* Stitch presentation for the existing C06 workspaces; contract behavior remains shared. */
+.stitch-legislative { --leg-surface: var(--sc-light-surface); --leg-text: var(--sc-light-on-surface); --leg-muted: var(--sc-light-on-surface-variant); --leg-border: var(--sc-light-outline-variant); --leg-accent: var(--sc-light-primary); color: var(--leg-text); }
+.dark .stitch-legislative { --leg-surface: var(--sc-dark-surface); --leg-text: var(--sc-dark-on-surface); --leg-muted: var(--sc-dark-on-surface-variant); --leg-border: var(--sc-dark-outline-variant); --leg-accent: var(--sc-dark-primary); }
+.stitch-legislative .mp-console-panel { background: var(--leg-surface); color: var(--leg-text); border: 1px solid var(--leg-border); border-radius: 1rem; box-shadow: 0 8px 24px rgb(10 42 114 / .06); padding: 1.5rem; }
+.stitch-legislative .mp-console-hero { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 0; margin-bottom: 1rem; }
+.stitch-legislative h1, .stitch-legislative h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; }
+.stitch-legislative h1 { font-size: clamp(1.6rem, 3vw, 2rem); line-height: 1.2; }
+.stitch-legislative .mp-eyebrow { color: var(--leg-accent); font-size: .75rem; text-transform: uppercase; font-weight: 700; letter-spacing: .05em; }
+.stitch-legislative .mp-console-hero p, .stitch-legislative .mp-work-card p, .stitch-legislative .mp-leg-coverage p, .stitch-legislative .mp-leg-summary { color: var(--leg-muted); }
+.stitch-legislative .mp-console-field { display: grid; gap: .4rem; font-weight: 600; min-width: 0; }
+.stitch-legislative input, .stitch-legislative select, .stitch-legislative textarea { min-width: 0; width: 100%; border: 1px solid var(--leg-border); border-radius: .5rem; padding: .65rem; background: var(--leg-surface); color: var(--leg-text); }
+.stitch-legislative button { min-height: 2.5rem; border-radius: .5rem; }
+.stitch-legislative .mp-console-primary, .stitch-legislative .mp-console-secondary, .stitch-legislative .mp-console-icon { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .6rem .9rem; border: 1px solid var(--leg-border); background: var(--leg-surface); color: var(--leg-text); }
+.stitch-legislative .mp-console-primary { background: var(--sc-light-primary); color: white; border-color: transparent; }
+.dark .stitch-legislative .mp-console-primary { background: var(--sc-dark-primary); color: var(--sc-dark-on-primary); }
+.stitch-legislative button:disabled { opacity: .55; cursor: not-allowed; }
+.stitch-legislative svg { width: 1.2rem; height: 1.2rem; }
+.stitch-legislative .mp-leg-hero-icon { display: none; }
+.stitch-legislative .mp-leg-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.stitch-legislative .mp-leg-cards, .stitch-legislative .mp-work-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.stitch-legislative .mp-work-toolbar, .stitch-legislative .mp-work-actions, .stitch-legislative .mp-console-pagination { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-block: 1rem; }
+.stitch-legislative .mp-leg-source { margin-block: 1rem; }
+.stitch-legislative .mp-leg-card-actions a { color: var(--leg-accent); }
+@media (max-width: 700px) { .stitch-legislative .mp-console-hero { align-items: flex-start; flex-direction: column; } }
+.stitch-legislative .mp-leg-source, .stitch-legislative .mp-leg-coverage > div { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.stitch-legislative .mp-leg-filters { gap: 1rem; }
+.stitch-legislative .mp-leg-card { gap: .75rem; }
+.stitch-legislative .mp-leg-coverage { margin-block: 1rem; }
+/* Reference layouts: page heading, thematic cards and internal draft editor. */
+.sl-page-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
+.sl-page-heading h1 { margin:.25rem 0 .5rem; }
+.sl-page-heading p:not(.sl-eyebrow) { color:var(--leg-muted); max-width:48rem; }
+.sl-eyebrow { color:var(--leg-accent); font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+.stitch-legislative .mp-leg-hero { padding:0; border:0; box-shadow:none; background:transparent; }
+.stitch-legislative .mp-work-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 15rem),1fr)); }
+.stitch-legislative .mp-work-card { gap:.75rem; }
+.stitch-legislative .mp-work-card > svg { color:var(--leg-accent); }
+.stitch-legislative .mp-work-card h2 { font-size:1rem; }
+.stitch-legislative .mp-work-toolbar { padding:1rem; border:1px solid var(--leg-border); border-radius:.75rem; background:var(--leg-surface); }
+.stitch-legislative .mp-work-toolbar label { max-width:20rem; }
+@media (max-width:700px) { .sl-page-heading { flex-direction:column; } }
+/* Dialog portals sit outside the page; opt in explicitly and follow the shell theme. */
+.stitch-legislative-dialog { --sl-bg:var(--sc-light-surface); --sl-text:var(--sc-light-on-surface); --sl-muted:var(--sc-light-on-surface-variant); --sl-line:var(--sc-light-outline-variant); --sl-primary:var(--sc-light-primary); background:var(--sl-bg) !important; color:var(--sl-text) !important; border:1px solid var(--sl-line) !important; border-radius:1rem !important; width:min(48rem,calc(100vw - 2rem)) !important; max-width:48rem !important; max-height:calc(100dvh - 2rem) !important; padding:1.5rem !important; }
+.dark .stitch-legislative-dialog { --sl-bg:var(--sc-dark-surface); --sl-text:var(--sc-dark-on-surface); --sl-muted:var(--sc-dark-on-surface-variant); --sl-line:var(--sc-dark-outline-variant); --sl-primary:var(--sc-dark-primary); }
+.stitch-legislative-dialog .mp-console-dialog-header { display:flex; justify-content:space-between; align-items:center; }
+.stitch-legislative-dialog .mp-eyebrow { color:var(--sl-primary); font-size:.75rem; font-weight:700; text-transform:uppercase; }
+.stitch-legislative-dialog .mp-console-dialog-title { color:var(--sl-text); font-family:'Plus Jakarta Sans',sans-serif; font-size:1.5rem; font-weight:700; }
+.stitch-legislative-dialog .mp-dialog-description, .stitch-legislative-dialog .mp-field-hint { color:var(--sl-muted); }
+.stitch-legislative-dialog .mp-dialog-body { overflow-y:auto; min-height:0; max-height:calc(100dvh - 13rem); }
+.stitch-legislative-dialog .mp-work-form { display:grid; gap:1rem; }
+.stitch-legislative-dialog label { display:grid; gap:.4rem; font-weight:600; }
+.stitch-legislative-dialog input:not([type=checkbox]), .stitch-legislative-dialog textarea, .stitch-legislative-dialog select { width:100%; padding:.7rem; border:1px solid var(--sl-line); border-radius:.5rem; background:var(--sl-bg); color:var(--sl-text); }
+.stitch-legislative-dialog input[type=checkbox] { width:1rem; height:1rem; }
+.stitch-legislative-dialog button { min-height:2.5rem; border:1px solid var(--sl-line); border-radius:.5rem; padding:.5rem .8rem; background:var(--sl-bg); color:var(--sl-text); }
+.stitch-legislative-dialog .mp-console-primary { background:var(--sc-light-primary); color:#fff; }
+.dark .stitch-legislative-dialog .mp-console-primary { background:var(--sc-dark-primary); color:var(--sc-dark-on-primary); }
+.stitch-legislative-dialog button:disabled { opacity:.55; }
+.stitch-legislative-dialog .mp-work-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-block:1rem; }
+.stitch-legislative-dialog .mp-work-prose { white-space:pre-wrap; overflow-wrap:anywhere; }

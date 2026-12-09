@@ -6,6 +6,13 @@ import { auth } from '../lib/firebase';
 import { initializeBrowserSession, isPublicPanelRoute } from './browser-session';
 import '../app/globals.css';
 
+const DevPageSnapshotButton = import.meta.env.DEV
+  ? React.lazy(async () => {
+      const module = await import('../app/dev-page-snapshot-button');
+      return { default: module.DevPageSnapshotButton };
+    })
+  : null;
+
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { error: Error | null }
@@ -49,6 +56,11 @@ async function startPanel() {
       <AppErrorBoundary>
         <BrowserRouter>
           <Home />
+          {DevPageSnapshotButton && (
+            <React.Suspense fallback={null}>
+              <DevPageSnapshotButton />
+            </React.Suspense>
+          )}
         </BrowserRouter>
       </AppErrorBoundary>
     </React.StrictMode>,

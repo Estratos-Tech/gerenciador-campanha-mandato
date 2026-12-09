@@ -21,7 +21,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||"/home/eu/Downloads
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||"/opt/google/chrome/chrome",headless:true,args:["--no-sandbox"]});
 const metrics={stage,pages:{}};
 try{
-  if(process.env.AMENDMENTS_UI_AUDIT_ONLY_DEEP_LINK!=="1")for(const pageName of ["amendments","beneficiaries"]){
+  if(process.env.AMENDMENTS_UI_AUDIT_ONLY_DEEP_LINK!=="1")for(const pageName of process.env.AMENDMENTS_UI_AUDIT_BENEFICIARIES_ONLY==="1"?["beneficiaries"]:["amendments","beneficiaries"]){
     for(const theme of ["light","dark"]){
       for(const config of [{name:"desktop",width:1440,height:1000,deviceScaleFactor:1},{name:"mobile",width:390,height:844,deviceScaleFactor:1},{name:"zoom-200",width:720,height:500,deviceScaleFactor:2}]){
         const page=await browser.newPage({viewport:{width:config.width,height:config.height},deviceScaleFactor:config.deviceScaleFactor}),errors=[];
@@ -37,11 +37,21 @@ try{
         const audit=await page.locator(selector).evaluate(root=>{const all=[...root.querySelectorAll("*")],controls=[...root.querySelectorAll("button,input,select,summary")].filter(node=>{const r=node.getBoundingClientRect();return r.width>0&&r.height>0});const text=all.filter(node=>node.children.length===0&&(node.textContent||"").trim()).map(node=>({text:(node.textContent||"").trim(),tag:node.tagName.toLowerCase(),className:typeof node.className==="string"?node.className:"",size:parseFloat(getComputedStyle(node).fontSize),line:getComputedStyle(node).lineHeight}));return {overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,controlMin:Math.min(...controls.map(node=>node.getBoundingClientRect().height)),tiny:text.filter(item=>item.size<12).slice(0,80),title:root.querySelector("h1")?getComputedStyle(root.querySelector("h1")).fontSize:null,errors:[]};});
         audit.errors=errors;metrics.pages[`${pageName}-${theme}-${config.name}`]=audit;
         assert.deepEqual(errors,[]);
+        if(pageName==="beneficiaries"){
+          const palette=await page.locator('.beneficiary-summary-card').evaluateAll(cards=>cards.map(card=>{
+            const style=getComputedStyle(card);
+            return {tone:style.getPropertyValue('--tone').trim(),primary:style.getPropertyValue('--primary').trim(),success:style.getPropertyValue('--success').trim()};
+          }));
+          assert.equal(palette.length,6);
+          palette.forEach((item,index)=>assert.equal(item.tone,index>=4?item.success:item.primary));
+          assert.equal(await page.locator('.amendments-beneficiary-search').evaluate(node=>getComputedStyle(node).borderRadius),'14px');
+        }
         await page.screenshot({path:path.join(out,`${pageName}-${theme}-${config.name}.png`),fullPage:true});
         await page.close();
       }
     }
   }
+  if(process.env.AMENDMENTS_UI_AUDIT_VISUAL_ONLY!=="1"){
   const linkedPage=await browser.newPage({viewport:{width:390,height:844}}),linkedErrors=[];
   linkedPage.on("pageerror",error=>linkedErrors.push(error.message));
   await linkedPage.addInitScript(seed=>{window.__acceptance={...seed,page:"beneficiaries",calls:[]};},structuredClone(seed));
@@ -97,6 +107,7 @@ try{
   assert.equal(await timelinePage.locator('[data-section="programs"]').getByText("Carregando alertas…").count(),0);
   assert.deepEqual(timelineErrors,[]);
   await timelinePage.close();
+  }
   await writeFile(path.join(out,"metrics.json"),JSON.stringify(metrics,null,2));
   console.log(`UI audit captures written to ${out}`);
 }finally{await browser.close()}

@@ -5,9 +5,11 @@ import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useDevSnapshotDialogsForced } from '@/app/dev-snapshot-state';
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
+  const forceOpen = useDevSnapshotDialogsForced();
+  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} {...(forceOpen ? { open: true, defaultOpen: undefined, onOpenChange: undefined } : {})} />;
 }
 
 function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {

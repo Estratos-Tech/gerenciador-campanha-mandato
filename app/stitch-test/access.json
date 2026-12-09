@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "uid": "test-assessor",
+  "linkedTenantId": "gabinete-test",
+  "platformAdmin": false,
+  "legacy": { "role": "admin", "accessScope": "full" },
+  "capabilities": ["workspace.enter"],
+  "workspace": { "tenantId": "gabinete-test", "systemMode": "mandate", "authorizationMode": "c02-v2" }
+}

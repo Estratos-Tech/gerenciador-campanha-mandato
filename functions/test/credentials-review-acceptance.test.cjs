@@ -104,7 +104,7 @@ test('R3 acceptance: Instagram analyze propagates denied credential without a he
   const query=()=>({where:()=>query(),orderBy:()=>query(),get:async()=>({size:0,docs:[]})});
   const api=load('instagram-analytics',{
     'firebase-admin/app':{getApps:()=>[{}]},
-    'firebase-admin/firestore':{getFirestore:()=>({projectId:project,collection,batch:()=>({set:()=>{},commit:async()=>{}})}),FieldValue:{serverTimestamp:()=>0}},
+    'firebase-admin/firestore':{getFirestore:()=>({projectId:project,collection,doc:path=>({get:async()=>({exists:docs.has(path),data:()=>docs.get(path)})}),runTransaction:work=>work({get:r=>r.get()}),batch:()=>({set:()=>{},commit:async()=>{}})}),FieldValue:{serverTimestamp:()=>0}},
     'firebase-functions/v2/scheduler':{onSchedule:()=>({})},
     './integration-credentials':{integrationSecretBindings:x=>x,assertCredentialFirestoreProject:()=>{},integrationSecretValue:async()=>{credentialReads++;throw new HttpsError('unavailable','Remote denied synthetic');}},
   });

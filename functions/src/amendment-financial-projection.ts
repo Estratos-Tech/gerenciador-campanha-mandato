@@ -1,4 +1,5 @@
-import {AmendmentRow, normalize} from './amendments-core';
+import type {AmendmentRow} from './amendments-core';
+import {normalize} from './amendment-text-normalization';
 
 export type FinancialCoverage='confirmed'|'partial'|'unavailable'|'conflict';
 export type FinancialMetricKey='budget'|'indications'|'proposals'|'committed'|'paidInYear'|'remainsPaid'|'paid'|'withoutCommitment'|'withoutIndication'|'excessIndication'|'indicatedNotCommitted';

@@ -1,0 +1,19 @@
+/* Focus follows the existing control edge; no detached outline or offset ring. */
+html:root:root:root .mp-theme :is(a, button, input, select, textarea, summary):focus-visible,
+html:root:root:root .mp-theme .mp-session-feedback:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+html:root:root:root .mp-theme a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (forced-colors: active) {
+  html:root:root:root .mp-theme :is(a, button, input, select, textarea, summary):focus-visible,
+  html:root:root:root .mp-theme .mp-session-feedback:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+}

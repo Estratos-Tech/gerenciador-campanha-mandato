@@ -89,11 +89,11 @@ export function MandateWebNews({ name, tenantId, publicQuery }: {
       <h1 className="mt-2">Notícias na web</h1>
       <p className="mt-3">Notícias sobre <strong>{name || 'parlamentar não cadastrado'}</strong> no Google News RSS, separadas das fontes oficiais.</p>
     </header>
-    <article className="rounded-2xl border bg-card p-6 space-y-4">
+    <article className="mandate-surface rounded-2xl border bg-card p-6 space-y-4">
       <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void search(); }}>
-        <label>De<input required disabled={loading} aria-label="Notícias na web: data inicial" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" value={start} onChange={e => { setStart(e.target.value); reset(); }} /></label>
-        <label>Até<input required disabled={loading} aria-label="Notícias na web: data final" className="block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" min={start} value={end} onChange={e => { setEnd(e.target.value); reset(); }} /></label>
-        <button disabled={loading || !name || !start || !end} className="rounded-full border bg-primary px-5 py-3 font-bold text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="submit">Buscar notícias / carregar cache</button>
+        <label>De<input required disabled={loading} aria-label="Notícias na web: data inicial" className="mandate-news-date block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" value={start} onChange={e => { setStart(e.target.value); reset(); }} /></label>
+        <label>Até<input required disabled={loading} aria-label="Notícias na web: data final" className="mandate-news-date block rounded-xl border bg-white px-4 py-3 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="date" min={start} value={end} onChange={e => { setEnd(e.target.value); reset(); }} /></label>
+        <button disabled={loading || !name || !start || !end} className="mandate-action rounded-xl border bg-primary px-5 py-3 font-bold text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="submit">Buscar notícias / carregar cache</button>
       </form>
       <p className="text-sm text-muted-foreground">Até 32 dias por consulta, incluindo a data final. Somente título, data e link do Google News RSS, sem acesso ao conteúdo dos artigos. Cobertura limitada e sujeita a homônimos; não confirma menções no conteúdo.</p>
       <p className="text-sm text-muted-foreground">A mesma pesquisa usa cache por 30 minutos após o sucesso; recarregar a página não reinicia o prazo. Outro período permite nova pesquisa. A identidade é confirmada pelo cadastro do cliente no servidor; o link pode ser intermediário do RSS.</p>
@@ -108,7 +108,7 @@ export function MandateWebNews({ name, tenantId, publicQuery }: {
       {(error || (result.nextRefreshAt && Date.parse(result.nextRefreshAt) <= Date.now())) && <p>Resultado anterior, possivelmente desatualizado. Use o botão para tentar atualizar; uma falha não confirma ausência de notícias.</p>}
     </div>}
     {!!result?.rows.length && <ul aria-label="Notícias encontradas" className="space-y-3">
-      {result.rows.map((row, index) => <li key={`${row.url}-${index}`} className="rounded-xl border p-4 space-y-2">
+      {result.rows.map((row, index) => <li key={`${row.url}-${index}`} className="mandate-surface rounded-xl border p-4 space-y-2">
         <div className="flex items-start gap-3">
           <h3 className="min-w-0 flex-1 font-bold">
             <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-primary underline break-words focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">

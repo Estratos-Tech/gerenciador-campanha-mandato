@@ -1,0 +1,4 @@
+[
+  {"id":"test-leader-01","name":"Marina Nogueira","active":true,"revision":1,"officeDeclared":"mayor","partyDeclared":"PSB","uf":"SP","municipalityCodeDeclared":"3509502","municipalityNameDeclared":"Campinas","provenance":"CABINET_DECLARATION","updatedAt":"2026-12-01T12:00:00.000Z"},
+  {"id":"test-leader-02","name":"Carlos Prado","active":true,"revision":1,"officeDeclared":"community","partyDeclared":null,"uf":"SP","municipalityCodeDeclared":"3552205","municipalityNameDeclared":"Sorocaba","provenance":"CABINET_DECLARATION","updatedAt":"2026-12-02T12:00:00.000Z"}
+]

@@ -1,0 +1,1573 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consulta &amp; Filtros de Emendas — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style data-stitch-css-vh="62342e1cee78c79e===
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  ">
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(1024px - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-[1024px] flex flex-col frosted-screen-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" onclick="selectMacro(this, &#39;Gestão do Gabinete&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="body-sm">Gestão do Gabinete</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Legislativo&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="body-sm">Legislativo</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Orçamento&#39;)" aria-current="page" class="macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Orçamento</span>
+          </button>
+          <button type="button" onclick="selectMacro(this, &#39;Atuação Política&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="body-sm">Atuação Política</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Notificações" class="relative inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full prime-gradient "></span>
+        <span id="subtop-context" data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Orçamento</span>
+        <span class="text-light-outline dark:text-dark-outline">•</span>
+        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Consulta &amp; Filtros</span>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="inline-flex p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2024</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2025</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn tabular-nums">2026</button>
+        </div>
+
+        <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant text-label-sm transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">refresh</span>
+          <span data-design-text-token="label-sm">Atualizar</span>
+        </button>
+
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded prime-gradient  text-light-on-primary dark:text-dark-on-primary shadow-soft-btn hover:opacity-95 text-label-sm transition-opacity duration-state-change ease-state-change">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">download</span>
+          <span data-design-text-token="label-sm">Exportar PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- CORPO: SIDEBAR FLUTUANTE + CONTEÚDO -->
+    <div class="flex-1 flex items-start gap-gutter-md p-gutter-md">
+
+      <!-- SIDEBAR LATERAL FLUTUANTE COM BORDAS ARREDONDADAS -->
+      <aside id="sidebar" class="sticky top-32 w-60 shrink-0 min-h-[640px] rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl shadow-soft-premium atomic-border flex flex-col justify-between p-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2.5 py-2 mb-1">
+            <span class="sidebar-label text-label-sm uppercase text-light-outline dark:text-dark-outline">Orçamento &amp; Emendas</span>
+            <button type="button" onclick="toggleSidebar()" aria-label="Recolher menu lateral" class="inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline dark:text-dark-outline">
+              <span id="sidebar-chevron" class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+          </div>
+
+          <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Dashboard Executivo</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">leaderboard</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Posição na Câmara</span>
+          </a>
+
+          <a href="#" aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">search</span>
+            <span class="sidebar-label" data-design-text-token="label-lg">Consulta &amp; Filtros</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">view_kanban</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Acompanhamento (Kanban)</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">apartment</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Beneficiários &amp; Entidades</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">receipt_long</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Empenhos &amp; Ordens</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">edit_note</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Registros Manuais</span>
+          </a>
+
+          <a href="#" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined shrink-0 text-light-error dark:text-dark-error" aria-hidden="true">warning</span>
+              <span class="sidebar-label" data-design-text-token="body-sm">Alertas de Execução</span>
+            </div>
+            <span class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm tabular-nums">7</span>
+          </a>
+        </div>
+
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-outline dark:text-dark-outline hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label" data-design-text-token="body-sm">Certificado A1 &amp; APIs</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- ÁREA DE CONTEÚDO + RODAPÉ -->
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <main class="p-gutter-md flex-1 flex flex-col gap-gutter-lg min-w-0">
+
+          <!-- CABEÇALHO DA PÁGINA + RESUMO NUMÉRICO -->
+          <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Consulta &amp; Filtros de Emendas</h1>
+              <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                Rastreamento analítico de propostas, empenhos e ordens bancárias nas fontes oficiais.
+              </p>
+            </div>
+            <div class="flex items-center gap-gutter-md bg-light-surface dark:bg-dark-surface rounded-md px-gutter-md py-2.5 shadow-soft-btn atomic-border shrink-0">
+              <div class="flex flex-col">
+                <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Total Filtrado</span>
+                <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">6 de 28 emendas</span>
+              </div>
+              <div class="w-px h-8 bg-light-outline-variant dark:bg-dark-outline-variant"></div>
+              <div class="flex flex-col">
+                <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Volume Selecionado</span>
+                <span data-design-text-token="title-md" class="font-headline text-title-md text-light-primary dark:text-dark-primary tabular-nums">R$ 13.480.000,00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- BARRA DE BUSCA TEXTUAL E FILTROS AVANÇADOS MULTI-SELEÇÃO -->
+          <section class="bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg shadow-soft-premium atomic-border p-gutter-md flex flex-col gap-gutter-md backdrop-blur-xl">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="relative flex-1 min-w-[240px]">
+                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-light-outline dark:text-dark-outline pointer-events-none" aria-hidden="true">search</span>
+                <input id="search-input" type="text" oninput="filterTable()" placeholder="Emenda, programa, proponente, CNPJ ou destinação..." class="w-full pl-9 pr-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-0 transition-colors duration-state-change ease-state-change">
+              </div>
+
+              <select id="filter-type" onchange="filterTable()" aria-label="Filtrar por Tipo" class="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                <option value="all">Tipo: Todos</option>
+                <option value="RP6">RP6 (Individual)</option>
+                <option value="RP8">RP8 (Comissão)</option>
+              </select>
+
+              <select id="filter-status" onchange="filterTable()" aria-label="Filtrar por Situação" class="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                <option value="all">Situação: Todas</option>
+                <option value="Pago">Pago / Liquidado</option>
+                <option value="Empenhado">Empenhado</option>
+                <option value="Formalizada">Formalizada</option>
+                <option value="Retida">Retida / Impedimento</option>
+              </select>
+
+              <div class="inline-flex p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant shrink-0" role="group" aria-label="Modo de exibição">
+                <button id="btn-view-cards" type="button" onclick="setViewMode(&#39;cards&#39;)" class="px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn">Cards</button>
+                <button id="btn-view-table" type="button" onclick="setViewMode(&#39;table&#39;)" class="px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tabela (9 col.)</button>
+              </div>
+
+              <button type="button" onclick="toggleFiltersDrawer()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm shrink-0">
+                <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                <span data-design-text-token="label-sm">Avançado (4)</span>
+                <span id="drawer-chevron" class="material-symbols-outlined" aria-hidden="true">expand_less</span>
+              </button>
+
+              <button type="button" onclick="clearAllFilters()" class="inline-flex items-center gap-1 px-2.5 py-2 rounded text-label-sm text-light-outline dark:text-dark-outline hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change shrink-0">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                <span data-design-text-token="label-sm">Limpar</span>
+              </button>
+            </div>
+
+            <!-- Gaveta Retrátil: Multiseleção por Dimensão (Anos, UF, Municípios, Badges) -->
+            <div id="filters-drawer" class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+                  <span class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Anos / Exercícios</span>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="px-2 py-0.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm">2026 (28) ×</span>
+                    <span class="px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant text-label-sm text-light-on-surface-variant">+ 2025</span>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+                  <span class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Estados Inteiros</span>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="px-2 py-0.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm">SP (22) ×</span>
+                    <span class="px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant text-label-sm text-light-on-surface-variant">+ DF (6)</span>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+                  <span class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Municípios / UF</span>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="px-2 py-0.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm">Campinas · SP ×</span>
+                    <span class="px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant text-label-sm text-light-on-surface-variant">+ Selecionar…</span>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+                  <span class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Badges &amp; Situações</span>
+                  <div class="flex flex-wrap gap-1">
+                    <span class="px-2 py-0.5 rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">Rastreadas (14) ×</span>
+                    <span class="px-2 py-0.5 rounded bg-light-error-container text-light-on-error-container text-label-sm">Com conflito (2)</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-body-sm">
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Combine múltiplas opções por dimensão · 4 dimensões selecionadas</span>
+                <button type="button" onclick="filterTable()" class="px-3 py-1.5 rounded prime-gradient  text-light-on-primary text-label-sm shadow-soft-btn">Aplicar filtros</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- VISÃO ORIGINAL: LISTA DE EMENDAS EM CARDS COLAPSÁVEIS (<details>) -->
+          <section id="cards-view" aria-label="Listagem de emendas na consulta" class="flex flex-col gap-3">
+            <!-- Cabeçalho da Lista (amendments-dashboard.tsx) -->
+            <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">6 emendas na consulta</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">
+                  Filtro territorial: SP · Campinas
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleAllCards(true)" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Expandir todas</button>
+                <button type="button" onclick="toggleAllCards(false)" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Recolher todas</button>
+                <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-primary dark:text-dark-primary">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+                  <span>Atualizar retrato</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- EMENDA 1 (ABERTA POR PADRÃO — CARD COMPLETO) -->
+            <details open class="amendment-card-item group bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg shadow-soft-premium atomic-border overflow-hidden border-l-4 border-l-paid backdrop-blur-xl">
+              <summary class="list-none cursor-pointer px-gutter-md py-3 flex flex-wrap items-center justify-between gap-3 bg-light-surface-variant/35 dark:bg-dark-surface-variant/35 hover:bg-light-surface-variant/60 transition-colors">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Emenda 202641200018 · Exercício 2026 · Saúde</strong>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container text-label-sm">Pago · Concluído</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-secondary-container/60 text-light-on-secondary-container text-label-sm">Cobertura confirmada</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container text-label-sm">Em acompanhamento</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.500.000</span>
+                  <span class="material-symbols-outlined text-light-outline group-open:rotate-180 transition-transform" aria-hidden="true">expand_more</span>
+                </div>
+              </summary>
+
+              <div class="p-gutter-md flex flex-col gap-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary font-semibold">RP6 • Individual · FNS</span>
+                      <span class="px-2 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container text-label-sm">Vence em breve · 28/05</span>
+                    </div>
+                    <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">
+                      <code class="font-mono text-body-sm text-light-on-surface-variant">Ação 8581</code> · Custeio Santa Casa de Campinas (UBS Jd. América)
+                    </h3>
+                    <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Programa <code class="font-mono">3600020260001</code> · Emenda <code class="font-mono">202641200018</code> · Unidade: Fundo Nacional de Saúde · Transferência Fundo a Fundo
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" onclick="openModal(&#39;timeline-modal&#39;)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface hover:border-light-primary transition-colors">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">timeline</span>
+                      <span>Linha do tempo</span>
+                    </button>
+                    <a href="../acompanhamento-kanban/AcompanhamentoKanban.html" class="px-3 py-1.5 rounded bg-light-secondary-container text-light-on-secondary-container text-label-sm">Em acompanhamento ✓</a>
+                    <a href="../detalhe-emenda/DetalheEmenda.html" class="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">Votações LOA</a>
+                  </div>
+                </div>
+
+                <!-- Programa + botão para abrir modal de detalhes -->
+                <div class="px-3 py-2 rounded bg-light-surface-variant/45 dark:bg-dark-surface-variant/45 border border-light-outline-variant/60 flex flex-wrap items-center justify-between gap-2 text-body-sm">
+                  <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Programa</span>
+                    <strong class="text-light-on-surface dark:text-dark-on-surface">Atenção Especializada à Saúde — Manutenção de leitos SUS e pronto-socorro</strong>
+                  </div>
+                  <button type="button" onclick="openModal(&#39;program-modal&#39;)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-primary dark:text-dark-primary hover:bg-light-primary-container/30 transition-colors shrink-0">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+                    <span>Info sobre programa e objetos</span>
+                  </button>
+                </div>
+
+                <!-- 5 Métricas Auditáveis -->
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-body-sm">
+                  <div class="p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant/50">
+                    <span class="text-label-sm text-light-on-surface-variant block">Dotação ⓘ</span>
+                    <strong class="tabular-nums block">R$ 2.500.000</strong>
+                    <small class="text-label-sm text-light-secondary">Confirmado</small>
+                  </div>
+                  <div class="p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant/50">
+                    <span class="text-label-sm text-light-on-surface-variant block">Indicado ⓘ</span>
+                    <strong class="tabular-nums block">R$ 2.500.000</strong>
+                    <small class="text-label-sm text-light-secondary">Confirmado</small>
+                  </div>
+                  <div class="p-2.5 rounded bg-light-primary-container/30 dark:bg-dark-primary-container/30 border border-light-primary/20">
+                    <span class="text-label-sm text-light-primary block">Empenhado ⓘ</span>
+                    <strong class="tabular-nums block">R$ 2.500.000</strong>
+                    <small class="text-label-sm text-light-primary">Confirmado</small>
+                  </div>
+                  <div class="p-2.5 rounded bg-light-secondary-container/35 dark:bg-dark-secondary-container/35 border border-light-secondary/20">
+                    <span class="text-label-sm text-light-secondary block">Pago ⓘ</span>
+                    <strong class="tabular-nums block">R$ 2.500.000</strong>
+                    <small class="text-label-sm text-light-secondary">Confirmado</small>
+                  </div>
+                  <div class="p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant/50">
+                    <span class="text-label-sm text-light-on-surface-variant block">Sem empenho ⓘ</span>
+                    <strong class="tabular-nums block">R$ 0,00</strong>
+                    <small class="text-label-sm text-light-outline">Quitado</small>
+                  </div>
+                </div>
+
+                <!-- Resumo da emenda (texto direto, sem card) -->
+                <div class="flex flex-col gap-1 text-body-sm pt-1">
+                  <div class="flex flex-wrap items-center gap-3 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span>Indicado não empenhado: <strong class="tabular-nums text-light-on-surface dark:text-dark-on-surface">R$ 0,00</strong></span>
+                    <span>·</span>
+                    <span>Pago no exercício: <strong class="tabular-nums text-light-secondary dark:text-dark-secondary">R$ 2.500.000,00</strong></span>
+                    <span>·</span>
+                    <span>Restos pagos: <strong class="tabular-nums text-light-on-surface dark:text-dark-on-surface">R$ 0,00</strong></span>
+                  </div>
+                  <p class="text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                    100% da dotação de R$ 2.500.000 foi indicada, empenhada (2026NE004812) e paga (2026OB800412) ao Fundo Municipal de Saúde de Campinas. Nenhuma divergência ou pendência de conciliação entre SIOP e FNS.
+                  </p>
+                </div>
+
+                <!-- Sub-disclosure aberto: Tabela de propostas e execução (9 colunas) -->
+                <details open class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface overflow-hidden">
+                  <summary class="cursor-pointer px-3 py-2 bg-light-surface-variant/35 dark:bg-dark-surface-variant/35 text-label-sm text-light-primary dark:text-dark-primary flex flex-wrap items-center justify-between gap-2">
+                    <span>Propostas, empenhos e ordens bancárias · 1 instrumento sincronizado</span>
+                    <span class="text-light-outline">FNS + SIOP + Registro Manual</span>
+                  </summary>
+                  <div class="overflow-x-auto border-t border-light-outline-variant/60">
+                    <table class="w-full text-left border-collapse">
+                      <thead>
+                        <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
+                          <th class="py-2 pl-2.5 pr-1 text-label-sm uppercase text-light-outline">Proposta</th>
+                          <th class="py-2 px-1 text-label-sm uppercase text-light-outline">Tipo da proposta</th>
+                          <th class="py-2 px-1 text-label-sm uppercase text-light-outline">Proponente / beneficiário</th>
+                          <th class="py-2 px-1 text-label-sm uppercase text-light-outline">CNPJ</th>
+                          <th class="py-2 px-1 text-label-sm uppercase text-light-outline">Situação</th>
+                          <th class="py-2 px-1 text-label-sm uppercase text-light-outline text-right">Valor indicado</th>
+                          <th class="py-2 px-1 text-label-sm uppercase text-light-outline text-right">Valor cadastrado</th>
+                          <th class="py-2 px-1 text-label-sm uppercase text-light-outline text-right">Empenhado</th>
+                          <th class="py-2 pl-1 pr-2.5 text-label-sm uppercase text-light-outline text-right">Ordem bancária</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-light-outline-variant/60 text-body-sm">
+                        <tr>
+                          <td class="py-2.5 pl-2.5 pr-1 align-top">
+                            <span class="font-mono text-mono-sm block text-light-primary dark:text-dark-primary tabular-nums">2026-41200018</span>
+                            <span class="block text-label-sm text-light-outline">Instr. 954120 · Pago</span>
+                          </td>
+                          <td class="py-2.5 px-1 align-top">
+                            <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Custeio MAC</span>
+                          </td>
+                          <td class="py-2.5 px-1 align-top max-w-[180px]">
+                            <span class="block text-light-on-surface dark:text-dark-on-surface">Pref. Mun. de Campinas · Campinas</span>
+                            <span class="block text-label-sm text-light-outline">Portaria 1.420 · 18/05/2026 · 2026NE004812</span>
+                          </td>
+                          <td class="py-2.5 px-1 align-top">
+                            <button type="button" onclick="openModal(&#39;cnpj-modal&#39;)" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums hover:underline text-left whitespace-nowrap">51.885.242/0001-40</button>
+                          </td>
+                          <td class="py-2.5 px-1 align-top">
+                            <span class="block text-body-sm text-light-on-surface dark:text-dark-on-surface">Recurso pago</span>
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container text-label-sm mt-0.5">Concluído</span>
+                            <span class="block text-label-sm text-light-outline mt-0.5">OB 2026OB800412</span>
+                          </td>
+                          <td class="py-2.5 px-1 align-top text-right font-mono text-mono-sm tabular-nums">R$ 2.500.000</td>
+                          <td class="py-2.5 px-1 align-top text-right font-mono text-mono-sm tabular-nums">R$ 2.500.000</td>
+                          <td class="py-2.5 px-1 align-top text-right">
+                            <strong class="block text-label-sm text-light-secondary dark:text-dark-secondary">Empenhado</strong>
+                            <span class="block font-mono text-mono-sm text-light-on-surface-variant tabular-nums">R$ 2.500.000</span>
+                          </td>
+                          <td class="py-2.5 pl-1 pr-2.5 align-top text-right">
+                            <strong class="block text-label-sm text-light-secondary dark:text-dark-secondary">Pago na proposta</strong>
+                            <span class="block font-mono text-mono-sm text-light-on-surface-variant tabular-nums">R$ 2.500.000</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              </div>
+            </details>
+
+            <!-- EMENDA 2 (COLAPSADA — RESUMO COMPACTO DO ORIGINAL) -->
+            <details class="amendment-card-item group bg-light-surface dark:bg-dark-surface rounded-lg shadow-soft-btn atomic-border overflow-hidden border-l-4 border-l-light-primary">
+              <summary class="list-none cursor-pointer px-gutter-md py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-light-surface-variant/40 transition-colors">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Emenda 202641200024 · Exercício 2026 · Infraestrutura</strong>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container text-label-sm">Empenhado · Com o ministério</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-secondary-container/60 text-light-on-secondary-container text-label-sm">Cobertura confirmada</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-primary-container/70 text-light-on-primary-container text-label-sm">Em acompanhamento</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 3.200.000</span>
+                  <span class="material-symbols-outlined text-light-outline group-open:rotate-180 transition-transform" aria-hidden="true">expand_more</span>
+                </div>
+              </summary>
+              <div class="p-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 text-body-sm">
+                <div>
+                  <p class="font-semibold text-light-on-surface">Pref. de Ribeirão Preto • Pavimentação (Transferegov • NE 005119)</p>
+                  <p class="text-light-on-surface-variant">Indicado: R$ 3.200.000 · Empenhado: R$ 3.200.000 · Pago: R$ 0,00</p>
+                </div>
+                <button type="button" onclick="openModal(&#39;timeline-modal&#39;)" class="px-3 py-1.5 rounded bg-light-surface-variant border border-light-outline-variant text-light-on-surface text-label-sm">Linha do tempo</button>
+              </div>
+            </details>
+
+            <!-- EMENDA 3 (COLAPSADA) -->
+            <details class="amendment-card-item group bg-light-surface dark:bg-dark-surface rounded-lg shadow-soft-btn atomic-border overflow-hidden border-l-4 border-l-paid">
+              <summary class="list-none cursor-pointer px-gutter-md py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-light-surface-variant/40 transition-colors">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Emenda 202641200031 · Exercício 2026 · Saúde</strong>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container text-label-sm">Pago · Concluído</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-secondary-container/60 text-light-on-secondary-container text-label-sm">Cobertura confirmada</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 1.850.000</span>
+                  <span class="material-symbols-outlined text-light-outline group-open:rotate-180 transition-transform" aria-hidden="true">expand_more</span>
+                </div>
+              </summary>
+              <div class="p-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 text-body-sm">
+                <div>
+                  <p class="font-semibold text-light-on-surface">Santa Casa de Sorocaba • Custeio MAC (FNS • OB 800509)</p>
+                  <p class="text-light-on-surface-variant">Indicado: R$ 1.850.000 · Empenhado: R$ 1.850.000 · Pago: R$ 1.850.000</p>
+                </div>
+                <button type="button" onclick="openModal(&#39;timeline-modal&#39;)" class="px-3 py-1.5 rounded bg-light-surface-variant border border-light-outline-variant text-light-on-surface text-label-sm">Linha do tempo</button>
+              </div>
+            </details>
+
+            <!-- EMENDA 4 (COLAPSADA) -->
+            <details class="amendment-card-item group bg-light-surface dark:bg-dark-surface rounded-lg shadow-soft-btn atomic-border overflow-hidden border-l-4 border-l-light-primary">
+              <summary class="list-none cursor-pointer px-gutter-md py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-light-surface-variant/40 transition-colors">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Emenda 202641200045 · Exercício 2026 · Educação</strong>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container text-label-sm">Em liquidação</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container text-label-sm">Valor parcial</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.180.000</span>
+                  <span class="material-symbols-outlined text-light-outline group-open:rotate-180 transition-transform" aria-hidden="true">expand_more</span>
+                </div>
+              </summary>
+              <div class="p-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 text-body-sm">
+                <div>
+                  <p class="font-semibold text-light-on-surface">IFSP Campus São Carlos • Lab. TI FNDE (RP8 • NE 006021)</p>
+                  <p class="text-light-on-surface-variant">Indicado: R$ 2.180.000 · Empenhado: R$ 2.180.000 · Pago: R$ 0,00</p>
+                </div>
+                <button type="button" onclick="openModal(&#39;timeline-modal&#39;)" class="px-3 py-1.5 rounded bg-light-surface-variant border border-light-outline-variant text-light-on-surface text-label-sm">Linha do tempo</button>
+              </div>
+            </details>
+
+            <!-- EMENDA 5 (COLAPSADA) -->
+            <details class="amendment-card-item group bg-light-surface dark:bg-dark-surface rounded-lg shadow-soft-btn atomic-border overflow-hidden border-l-4 border-l-formalized">
+              <summary class="list-none cursor-pointer px-gutter-md py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-light-surface-variant/40 transition-colors">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Emenda 202641200052 · Exercício 2026 · Agricultura</strong>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container text-label-sm">Aguarda proponente</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-surface-variant text-light-on-surface-variant text-label-sm">Cobertura não informada</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 1.450.000</span>
+                  <span class="material-symbols-outlined text-light-outline group-open:rotate-180 transition-transform" aria-hidden="true">expand_more</span>
+                </div>
+              </summary>
+              <div class="p-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 text-body-sm">
+                <div>
+                  <p class="font-semibold text-light-on-surface">Pref. Mun. de Bauru • Maquinário MAPA (Transferegov)</p>
+                  <p class="text-light-on-surface-variant">Indicado: R$ 1.450.000 · Cadastrado: R$ 1.450.000 · Empenhado: R$ 0,00</p>
+                </div>
+                <button type="button" onclick="openModal(&#39;timeline-modal&#39;)" class="px-3 py-1.5 rounded bg-light-surface-variant border border-light-outline-variant text-light-on-surface text-label-sm">Linha do tempo</button>
+              </div>
+            </details>
+
+            <!-- EMENDA 6 (COLAPSADA — ALERTA CRÍTICO) -->
+            <details class="amendment-card-item group bg-light-surface dark:bg-dark-surface rounded-lg shadow-soft-btn atomic-border overflow-hidden border-l-4 border-l-light-error">
+              <summary class="list-none cursor-pointer px-gutter-md py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-light-surface-variant/40 transition-colors">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Emenda 202641200067 · Exercício 2026 · Desenvolvimento Regional</strong>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full bg-light-error-container text-light-on-error-container text-label-sm">Retida · Pendência CAUC</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-error-container/70 text-light-on-error-container text-label-sm">Conferência necessária</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container text-label-sm">Em acompanhamento</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.300.000</span>
+                  <span class="material-symbols-outlined text-light-outline group-open:rotate-180 transition-transform" aria-hidden="true">expand_more</span>
+                </div>
+              </summary>
+              <div class="p-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 text-body-sm">
+                <div>
+                  <p class="font-semibold text-light-on-surface">Pref. Mun. de Marília • Drenagem Urbana (SIOP • Retida)</p>
+                  <p class="text-light-error">Indicado: R$ 2.300.000 · Cadastrado: R$ 1.920.000 · Impedimento CAUC</p>
+                </div>
+                <a href="../alertas-execucao/AlertasExecucao.html" class="px-3 py-1.5 rounded bg-light-error text-light-on-error text-label-sm">Resolver impedimento</a>
+              </div>
+            </details>
+
+            <!-- RODAPÉ DE PAGINAÇÃO + LIMITES DA CONSULTA (DashboardDisclosure) -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Exibindo 1–6 de 28 emendas sincronizadas</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant text-label-sm text-light-outline">Anterior</button>
+                <button type="button" class="px-2.5 py-1 rounded prime-gradient text-light-on-primary text-label-sm tabular-nums">1</button>
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant text-label-sm text-light-on-surface tabular-nums">2</button>
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant text-label-sm text-light-on-surface tabular-nums">3</button>
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant text-label-sm text-light-on-surface">Próxima</button>
+              </div>
+            </div>
+
+            <details class="bg-light-surface dark:bg-dark-surface rounded-lg atomic-border px-gutter-md py-3">
+              <summary class="cursor-pointer flex items-center justify-between gap-3 list-none">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-label-sm uppercase text-light-outline">Cobertura e interpretação</span>
+                  <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Limites da consulta</strong>
+                  <span class="text-body-sm text-light-on-surface-variant">Cobertura parcial e regras de leitura dos valores oficiais</span>
+                </div>
+                <span class="material-symbols-outlined text-light-outline" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="mt-2 pt-2 border-t border-light-outline-variant text-body-sm text-light-on-surface-variant">
+                Valores coletivos (RP8) exibem dotações institucionais sem atribuição pessoal. Exercícios ou fontes sem retorno público não equivalem a zero.
+              </p>
+            </details>
+          </section>
+
+          <!-- TABELA ESTRUTURADA DE 9 COLUNAS (ALTERNÂNCIA OPCIONAL) -->
+          <section id="table-view" class="hidden bg-light-surface/75 dark:bg-dark-surface/75 rounded-lg shadow-soft-premium atomic-border overflow-hidden flex flex-col backdrop-blur-xl">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-variant/60 dark:bg-dark-surface-variant/60">
+                    <th class="py-3 pl-gutter-sm pr-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline">Proposta</th>
+                    <th class="py-3 px-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline">Tipo</th>
+                    <th class="py-3 px-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline">Proponente / Beneficiário</th>
+                    <th class="py-3 px-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline">CNPJ</th>
+                    <th class="py-3 px-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline">Situação</th>
+                    <th class="py-3 px-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline text-right">Indicado</th>
+                    <th class="py-3 px-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline text-right">Cadastrado</th>
+                    <th class="py-3 px-1.5 text-label-sm uppercase text-light-outline dark:text-dark-outline text-right">Empenhado</th>
+                    <th class="py-3 pl-1.5 pr-gutter-sm text-label-sm uppercase text-light-outline dark:text-dark-outline text-right">Ordem bancária</th>
+                  </tr>
+                </thead>
+                <tbody id="amendments-tbody" class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+
+                  <!-- LINHA 1 (COM CARD EXPANSÍVEL ABERTO POR PADRÃO) -->
+                  <tr data-type="RP6" data-status="Pago" class="amendment-row bg-light-primary-container/20 dark:bg-dark-primary-container/15 hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change ease-state-change cursor-pointer" onclick="toggleDetail(&#39;detail-1&#39;, &#39;chev-1&#39;)">
+                    <td class="py-3 pl-gutter-sm pr-1.5 align-top">
+                      <div class="flex items-center gap-1">
+                        <span id="chev-1" class="material-symbols-outlined text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">expand_more</span>
+                        <div class="flex flex-col">
+                          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2026-41200018</span>
+                          <span data-design-text-token="label-sm" class="text-label-sm text-light-secondary dark:text-dark-secondary">FNS • Saúde</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span data-design-text-token="label-sm" class="inline-flex px-2 py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">RP6</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Pref. Mun. de Campinas</span>
+                        <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline whitespace-nowrap">UBS Jd. América</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">51.885.242/0001-40</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col gap-0.5">
+                        <span class="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-paid"></span>
+                          <span data-design-text-token="label-sm">Pago</span>
+                        </span>
+                        <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Concluído • 18/05</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.500.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.500.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-primary dark:text-dark-primary tabular-nums">R$ 2.500.000</span>
+                    </td>
+                    <td class="py-3 pl-1.5 pr-gutter-sm align-top text-right">
+                      <div class="flex flex-col items-end">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-secondary dark:text-dark-secondary tabular-nums">R$ 2.500.000</span>
+                        <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">OB 800412</span>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- CARD EXPANSÍVEL LINHA 1 -->
+                  <tr id="detail-1" class="bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
+                    <td colspan="9" class="px-gutter-md py-gutter-md">
+                      <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+                        <div class="rounded-md bg-light-surface dark:bg-dark-surface p-gutter-md atomic-border flex flex-col gap-2">
+                          <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                              <span class="w-2 h-2 rounded-full bg-paid"></span>
+                              <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Dado Oficial Sincronizado (FNS / SIOP)</span>
+                            </div>
+                            <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">Sinc: hoje 09:42</span>
+                          </div>
+                          <div class="grid grid-cols-3 gap-3 pt-1">
+                            <div class="flex flex-col">
+                              <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Nota de Empenho</span>
+                              <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">2026NE004812</span>
+                            </div>
+                            <div class="flex flex-col">
+                              <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Ordem Bancária</span>
+                              <span class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">2026OB800412</span>
+                            </div>
+                            <div class="flex flex-col">
+                              <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Ação Orçamentária</span>
+                              <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">8581 • Atenção Básica</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="rounded-md bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 p-gutter-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+                          <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5">
+                              <span class="material-symbols-outlined text-light-on-tertiary-container dark:text-dark-tertiary" style="font-size: 16px;" aria-hidden="true">edit_note</span>
+                              <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Registro Manual do Gabinete</span>
+                            </div>
+                            <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm">Interno</span>
+                          </div>
+                          <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface text-pretty">
+                            Recurso liberado na conta do Fundo Municipal. Visita técnica agendada com a Secretaria de Saúde para 18/05.
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <!-- LINHA 2 -->
+                  <tr data-type="RP6" data-status="Empenhado" class="amendment-row hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change ease-state-change cursor-pointer" onclick="toggleDetail(&#39;detail-2&#39;, &#39;chev-2&#39;)">
+                    <td class="py-3 pl-gutter-sm pr-1.5 align-top">
+                      <div class="flex items-center gap-1">
+                        <span id="chev-2" class="material-symbols-outlined text-light-outline dark:text-dark-outline shrink-0" aria-hidden="true">chevron_right</span>
+                        <div class="flex flex-col">
+                          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2026-41200024</span>
+                          <span data-design-text-token="label-sm" class="text-label-sm text-light-primary dark:text-dark-primary">Transferegov</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span data-design-text-token="label-sm" class="inline-flex px-2 py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">RP6</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Pref. de Ribeirão Preto</span>
+                        <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Pavimentação</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">56.024.581/0001-56</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col gap-0.5">
+                        <span class="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-committed"></span>
+                          <span data-design-text-token="label-sm">Empenhado</span>
+                        </span>
+                        <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Com o ministério</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 3.200.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 3.200.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <div class="flex flex-col items-end">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-primary dark:text-dark-primary tabular-nums">R$ 3.200.000</span>
+                        <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">NE 005119</span>
+                      </div>
+                    </td>
+                    <td class="py-3 pl-1.5 pr-gutter-sm align-top text-right">
+                      <span class="text-body-sm text-light-outline dark:text-dark-outline">—</span>
+                    </td>
+                  </tr>
+                  <tr id="detail-2" class="hidden bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
+                    <td colspan="9" class="px-gutter-md py-gutter-md">
+                      <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+                        <div class="rounded-md bg-light-surface dark:bg-dark-surface p-gutter-md atomic-border flex flex-col gap-1">
+                          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-primary dark:text-dark-primary">Transferegov • Proposta 048219/2026</span>
+                          <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Empenho emitido em 14/04/2026. Aguardando aprovação de projeto básico pela Caixa.</span>
+                        </div>
+                        <div class="rounded-md bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 p-gutter-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1">
+                          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Nota Interna</span>
+                          <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Cobrar engenharia da prefeitura até sexta-feira.</span>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <!-- LINHA 3 -->
+                  <tr data-type="RP6" data-status="Pago" class="amendment-row hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <td class="py-3 pl-gutter-sm pr-1.5 align-top">
+                      <div class="flex items-center gap-1">
+                        <span class="material-symbols-outlined text-light-outline dark:text-dark-outline shrink-0" aria-hidden="true">chevron_right</span>
+                        <div class="flex flex-col">
+                          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2026-41200031</span>
+                          <span data-design-text-token="label-sm" class="text-label-sm text-light-secondary dark:text-dark-secondary">FNS • Saúde</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span data-design-text-token="label-sm" class="inline-flex px-2 py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">RP6</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Santa Casa de Sorocaba</span>
+                        <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Custeio MAC</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">71.484.312/0001-19</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col gap-0.5">
+                        <span class="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-paid"></span>
+                          <span data-design-text-token="label-sm">Pago</span>
+                        </span>
+                        <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Concluído</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 1.850.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 1.850.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-primary dark:text-dark-primary tabular-nums">R$ 1.850.000</span>
+                    </td>
+                    <td class="py-3 pl-1.5 pr-gutter-sm align-top text-right">
+                      <div class="flex flex-col items-end">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-secondary dark:text-dark-secondary tabular-nums">R$ 1.850.000</span>
+                        <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">OB 800509</span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <!-- LINHA 4 -->
+                  <tr data-type="RP8" data-status="Empenhado" class="amendment-row hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <td class="py-3 pl-gutter-sm pr-1.5 align-top">
+                      <div class="flex items-center gap-1">
+                        <span class="material-symbols-outlined text-light-outline dark:text-dark-outline shrink-0" aria-hidden="true">chevron_right</span>
+                        <div class="flex flex-col">
+                          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2026-41200045</span>
+                          <span data-design-text-token="label-sm" class="text-label-sm text-light-primary dark:text-dark-primary whitespace-nowrap">SIOP • Educação</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span data-design-text-token="label-sm" class="inline-flex px-2 py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">RP8</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">IFSP Campus São Carlos</span>
+                        <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline">Lab. TI FNDE</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">10.882.594/0009-12</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col gap-0.5">
+                        <span class="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-committed"></span>
+                          <span data-design-text-token="label-sm">Empenhado</span>
+                        </span>
+                        <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⏳ Em liquidação</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.180.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.180.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <div class="flex flex-col items-end">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-primary dark:text-dark-primary tabular-nums">R$ 2.180.000</span>
+                        <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">NE 006021</span>
+                      </div>
+                    </td>
+                    <td class="py-3 pl-1.5 pr-gutter-sm align-top text-right">
+                      <span class="text-body-sm text-light-outline dark:text-dark-outline">—</span>
+                    </td>
+                  </tr>
+
+                  <!-- LINHA 5 -->
+                  <tr data-type="RP6" data-status="Formalizada" class="amendment-row hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <td class="py-3 pl-gutter-sm pr-1.5 align-top">
+                      <div class="flex items-center gap-1">
+                        <span class="material-symbols-outlined text-light-outline dark:text-dark-outline shrink-0" aria-hidden="true">chevron_right</span>
+                        <div class="flex flex-col">
+                          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2026-41200052</span>
+                          <span data-design-text-token="label-sm" class="text-label-sm text-light-on-tertiary-container dark:text-dark-tertiary">Transferegov</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span data-design-text-token="label-sm" class="inline-flex px-2 py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">RP6</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Pref. Mun. de Bauru</span>
+                        <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline whitespace-nowrap">Maquinário MAPA</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">46.137.410/0001-80</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col gap-0.5">
+                        <span class="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-formalized"></span>
+                          <span data-design-text-token="label-sm">Formalizada</span>
+                        </span>
+                        <span class="text-label-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">⚠ Aguarda proponente</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 1.450.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 1.450.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-outline dark:text-dark-outline tabular-nums">R$ 0,00</span>
+                    </td>
+                    <td class="py-3 pl-1.5 pr-gutter-sm align-top text-right">
+                      <span class="text-body-sm text-light-outline dark:text-dark-outline">—</span>
+                    </td>
+                  </tr>
+
+                  <!-- LINHA 6 -->
+                  <tr data-type="RP6" data-status="Retida" class="amendment-row hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <td class="py-3 pl-gutter-sm pr-1.5 align-top">
+                      <div class="flex items-center gap-1">
+                        <span class="material-symbols-outlined text-light-outline dark:text-dark-outline shrink-0" aria-hidden="true">chevron_right</span>
+                        <div class="flex flex-col">
+                          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2026-41200067</span>
+                          <span data-design-text-token="label-sm" class="text-label-sm text-light-error dark:text-dark-error">SIOP • Retida</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span data-design-text-token="label-sm" class="inline-flex px-2 py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">RP6</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Pref. Mun. de Marília</span>
+                        <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline whitespace-nowrap">Drenagem Urbana</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">44.477.909/0001-00</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top">
+                      <div class="flex flex-col gap-0.5">
+                        <span class="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-light-error dark:bg-dark-error"></span>
+                          <span data-design-text-token="label-sm">Retida</span>
+                        </span>
+                        <span class="text-label-sm text-light-error dark:text-dark-error">⚠ Atrasada • CAUC</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 2.300.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">R$ 1.920.000</span>
+                    </td>
+                    <td class="py-3 px-1.5 align-top text-right">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-error dark:text-dark-error tabular-nums">Pendência CAUC</span>
+                    </td>
+                    <td class="py-3 pl-1.5 pr-gutter-sm align-top text-right">
+                      <span class="text-body-sm text-light-outline dark:text-dark-outline">—</span>
+                    </td>
+                  </tr>
+
+                </tbody>
+              </table>
+            </div>
+
+            <!-- RODAPÉ DE PAGINAÇÃO DA TABELA -->
+            <div class="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
+              <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                Exibindo 1–6 de 28 emendas sincronizadas
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-outline dark:text-dark-outline">Anterior</button>
+                <button type="button" class="px-2.5 py-1 rounded prime-gradient  text-light-on-primary dark:text-dark-on-primary text-label-sm tabular-nums">1</button>
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">2</button>
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">3</button>
+                <button type="button" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">Próxima</button>
+              </div>
+            </div>
+          </section>
+
+        </main>
+
+        <!-- RODAPÉ DE SAÚDE DAS FONTES OFICIAIS -->
+        <footer class="bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-4">
+          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Saúde das Fontes Oficiais</span>
+          <div class="flex flex-wrap items-center gap-6">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Portal da Transparência</span>
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">38ms</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">SIOP (Orçamento)</span>
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">Cert A1 OK</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Transferegov</span>
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">142 sinc.</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span>
+              <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">FNS (Saúde)</span>
+              <span class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary tabular-nums">100%</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <!-- BOTÃO FLUTUANTE AI MANDATO COACH -->
+    <button type="button" aria-label="Abrir AI Mandato Coach" class="fixed bottom-16 right-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full prime-gradient  text-light-on-primary dark:text-dark-on-primary shadow-soft-premium hover:opacity-95 transition-opacity duration-state-change ease-state-change backdrop-blur-xl">
+      <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+      <span data-design-text-token="label-lg" class="text-label-lg">AI Mandato Coach</span>
+      <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm tabular-nums">3</span>
+    </button>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    function selectMacro(btn, label) {
+      document.querySelectorAll('.macro-btn').forEach(b => {
+        b.removeAttribute('aria-current');
+        b.className = 'macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change ease-state-change';
+      });
+      btn.setAttribute('aria-current', 'page');
+      btn.className = 'macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg transition-colors duration-state-change ease-state-change';
+      document.getElementById('subtop-context').textContent = label;
+    }
+
+    function selectYear(btn) {
+      document.querySelectorAll('.year-btn').forEach(b => {
+        b.className = 'year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums';
+      });
+      btn.className = 'year-btn px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn tabular-nums';
+    }
+
+    let collapsed = false;
+    function toggleSidebar() {
+      collapsed = !collapsed;
+      const sidebar = document.getElementById('sidebar');
+      const chevron = document.getElementById('sidebar-chevron');
+      sidebar.classList.toggle('w-60', !collapsed);
+      sidebar.classList.toggle('w-16', collapsed);
+      chevron.textContent = collapsed ? 'chevron_right' : 'chevron_left';
+      document.querySelectorAll('.sidebar-label').forEach(el => {
+        el.classList.toggle('hidden', collapsed);
+      });
+    }
+
+    function toggleFiltersDrawer() {
+      const drawer = document.getElementById('filters-drawer');
+      const chevron = document.getElementById('drawer-chevron');
+      const isHidden = drawer.classList.toggle('hidden');
+      chevron.textContent = isHidden ? 'expand_more' : 'expand_less';
+    }
+
+    function toggleDetail(detailId, chevId) {
+      const row = document.getElementById(detailId);
+      const chev = document.getElementById(chevId);
+      if (!row) return;
+      const isHidden = row.classList.toggle('hidden');
+      if (chev) chev.textContent = isHidden ? 'chevron_right' : 'expand_more';
+    }
+
+    function filterTable() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const type = document.getElementById('filter-type').value;
+      const status = document.getElementById('filter-status').value;
+      document.querySelectorAll('.amendment-row').forEach(row => {
+        const text = row.innerText.toLowerCase();
+        const matchQ = !q || text.includes(q);
+        const matchType = type === 'all' || row.dataset.type === type;
+        const matchStatus = status === 'all' || row.dataset.status === status;
+        row.classList.toggle('hidden', !(matchQ && matchType && matchStatus));
+      });
+    }
+
+    function clearAllFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-type').value = 'all';
+      document.getElementById('filter-status').value = 'all';
+      filterTable();
+    }
+
+    function setViewMode(mode) {
+      const btnCards = document.getElementById('btn-view-cards');
+      const btnTable = document.getElementById('btn-view-table');
+      const cardsView = document.getElementById('cards-view');
+      const tableView = document.getElementById('table-view');
+      const activeClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn';
+      const inactiveClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface';
+
+      if (mode === 'cards') {
+        if (btnCards) btnCards.className = activeClass;
+        if (btnTable) btnTable.className = inactiveClass;
+        if (cardsView) cardsView.classList.remove('hidden');
+        if (tableView) tableView.classList.add('hidden');
+      } else {
+        if (btnTable) btnTable.className = activeClass;
+        if (btnCards) btnCards.className = inactiveClass;
+        if (tableView) tableView.classList.remove('hidden');
+        if (cardsView) cardsView.classList.add('hidden');
+      }
+    }
+
+    function toggleAllCards(open) {
+      document.querySelectorAll('.amendment-card-item').forEach(el => {
+        if (open) el.setAttribute('open', '');
+        else el.removeAttribute('open');
+      });
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.remove('hidden');
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.add('hidden');
+    }
+
+    function filterTimelineTrack(btn, track) {
+      document.querySelectorAll('.timeline-track-btn').forEach(b => {
+        b.className = 'timeline-track-btn px-3 py-1 rounded-full text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant hover:text-light-on-surface';
+      });
+      btn.className = 'timeline-track-btn px-3 py-1 rounded-full text-label-sm bg-light-primary text-light-on-primary shadow-soft-btn';
+      document.querySelectorAll('.timeline-event-item').forEach(item => {
+        const show = track === 'Todas' || item.dataset.track === track;
+        item.classList.toggle('hidden', !show);
+      });
+    }
+  </script>
+
+  <!-- MODAL 1: DESCRIÇÕES (PROGRAMAS PUBLICADOS + OBJETOS DAS PROPOSTAS) -->
+  <div id="program-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="program-modal-title">
+    <div class="w-full max-w-2xl max-h-[870px] rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 shadow-soft-premium atomic-border flex flex-col overflow-hidden backdrop-blur-xl" data-stitch-vh="max-h-[870px]===max-h-[85vh]">
+      <div class="px-gutter-md py-3.5 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3 bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
+        <div>
+          <h3 id="program-modal-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Descrições · emenda 202641200018</h3>
+          <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Textos publicados pelas fontes vinculadas a esta emenda.</p>
+        </div>
+        <button type="button" onclick="closeModal(&#39;program-modal&#39;)" aria-label="Fechar modal" class="p-1.5 rounded-full text-light-outline hover:bg-light-surface-variant hover:text-light-on-surface transition-colors">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="p-gutter-md overflow-y-auto flex flex-col gap-4">
+        <section class="flex flex-col gap-2">
+          <h4 class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Programas publicados</h4>
+          <article class="p-3 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant/60 flex flex-col gap-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="font-headline text-body-md text-light-on-surface dark:text-dark-on-surface">Atenção Especializada à Saúde — Manutenção de leitos SUS e pronto-socorro</strong>
+              <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">Programa 3600020260001</span>
+            </div>
+            <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Custeio de ações e serviços públicos de saúde de média e alta complexidade (MAC), voltado à manutenção de leitos SUS, pronto-socorro e equipe assistencial hospitalar.
+            </p>
+          </article>
+        </section>
+        <section class="flex flex-col gap-2">
+          <h4 class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Objetos das propostas</h4>
+          <article class="p-3 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant/60 flex flex-col gap-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="font-mono text-body-sm text-light-on-surface dark:text-dark-on-surface">Proposta 2026-41200018</strong>
+              <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container text-label-sm">FNS — portal público</span>
+            </div>
+            <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Incremento temporário ao custeio dos serviços de assistência hospitalar e ambulatorial para a Santa Casa de Campinas e UBS Jd. América (Portaria 1.420).
+            </p>
+          </article>
+        </section>
+      </div>
+      <div class="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex justify-end bg-light-surface-variant/20">
+        <button type="button" onclick="closeModal(&#39;program-modal&#39;)" class="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: LINHA DO TEMPO (AmendmentTimelineModal) -->
+  <div id="timeline-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="timeline-modal-title">
+    <div class="w-full max-w-2xl max-h-[870px] rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 shadow-soft-premium atomic-border flex flex-col overflow-hidden backdrop-blur-xl" data-stitch-vh="max-h-[870px]===max-h-[85vh]">
+      <div class="px-gutter-md py-3.5 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3 bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
+        <div>
+          <h3 id="timeline-modal-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Linha do tempo · emenda 202641200018</h3>
+          <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Eventos datados publicados pelas fontes. Situação e pagamento de uma proposta não são atribuídos automaticamente à emenda inteira.</p>
+        </div>
+        <button type="button" onclick="closeModal(&#39;timeline-modal&#39;)" aria-label="Fechar linha do tempo" class="p-1.5 rounded-full text-light-outline hover:bg-light-surface-variant hover:text-light-on-surface transition-colors">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="px-gutter-md py-2.5 border-b border-light-outline-variant/60 flex flex-wrap items-center gap-2" role="group" aria-label="Trilhas da linha do tempo">
+        <button type="button" onclick="filterTimelineTrack(this, &#39;Todas&#39;)" class="timeline-track-btn px-3 py-1 rounded-full text-label-sm prime-gradient text-light-on-primary shadow-soft-btn">Todas</button>
+        <button type="button" onclick="filterTimelineTrack(this, &#39;SIOP&#39;)" class="timeline-track-btn px-3 py-1 rounded-full text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant hover:text-light-on-surface">SIOP</button>
+        <button type="button" onclick="filterTimelineTrack(this, &#39;FNS&#39;)" class="timeline-track-btn px-3 py-1 rounded-full text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant hover:text-light-on-surface">FNS</button>
+        <button type="button" onclick="filterTimelineTrack(this, &#39;Execução&#39;)" class="timeline-track-btn px-3 py-1 rounded-full text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant hover:text-light-on-surface">Execução</button>
+      </div>
+      <div class="p-gutter-md overflow-y-auto">
+        <ol class="relative border-l-2 border-light-outline-variant dark:border-dark-outline-variant ml-2.5 flex flex-col gap-4">
+          <li data-track="Execução" class="timeline-event-item pl-5 relative">
+            <span class="w-3 h-3 rounded-full bg-paid ring-4 ring-light-secondary-container absolute -left-[7px] top-1" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-center gap-2">
+              <time datetime="2026-05-18" class="font-mono text-mono-sm text-light-secondary font-semibold">18/05/2026</time>
+              <strong class="text-body-md text-light-on-surface dark:text-dark-on-surface">Ordem bancária emitida e paga</strong>
+              <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container text-label-sm">Execução</span>
+            </div>
+            <p class="text-body-sm text-light-on-surface-variant mt-0.5">Pagamento integral de R$ 2.500.000,00 creditado no Fundo Municipal de Saúde de Campinas.</p>
+            <div class="flex flex-wrap items-center gap-3 text-label-sm text-light-outline mt-1">
+              <span>Fonte: Portal da Transparência</span>
+              <span>Registro: 2026OB800412</span>
+            </div>
+          </li>
+          <li data-track="Execução" class="timeline-event-item pl-5 relative">
+            <span class="w-2.5 h-2.5 rounded-full prime-gradient absolute -left-[6px] top-1.5" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-center gap-2">
+              <time datetime="2026-04-12" class="font-mono text-mono-sm text-light-primary font-semibold">12/04/2026</time>
+              <strong class="text-body-md text-light-on-surface dark:text-dark-on-surface">Nota de Empenho publicada</strong>
+              <span class="px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container text-label-sm">Execução</span>
+            </div>
+            <p class="text-body-sm text-light-on-surface-variant mt-0.5">Empenho de R$ 2.500.000,00 vinculado à Portaria 1.420.</p>
+            <div class="flex flex-wrap items-center gap-3 text-label-sm text-light-outline mt-1">
+              <span>Fonte: Portal da Transparência</span>
+              <span>Registro: 2026NE004812</span>
+            </div>
+          </li>
+          <li data-track="FNS" class="timeline-event-item pl-5 relative">
+            <span class="w-2.5 h-2.5 rounded-full bg-light-outline absolute -left-[6px] top-1.5" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-center gap-2">
+              <time datetime="2026-03-20" class="font-mono text-mono-sm text-light-on-surface-variant font-semibold">20/03/2026</time>
+              <strong class="text-body-md text-light-on-surface dark:text-dark-on-surface">Proposta habilitada no FNS</strong>
+              <span class="px-2 py-0.5 rounded-full bg-light-surface-variant text-light-on-surface-variant text-label-sm">FNS</span>
+            </div>
+            <p class="text-body-sm text-light-on-surface-variant mt-0.5">Instrumento 954120 aprovado para custeio MAC em Campinas.</p>
+            <div class="flex flex-wrap items-center gap-3 text-label-sm text-light-outline mt-1">
+              <span>Fonte: FNS — portal público</span>
+              <span>Registro: PROP-2026-41200018</span>
+            </div>
+          </li>
+          <li data-track="SIOP" class="timeline-event-item pl-5 relative">
+            <span class="w-2.5 h-2.5 rounded-full bg-light-outline absolute -left-[6px] top-1.5" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-center gap-2">
+              <time datetime="2026-02-05" class="font-mono text-mono-sm text-light-on-surface-variant font-semibold">05/02/2026</time>
+              <strong class="text-body-md text-light-on-surface dark:text-dark-on-surface">Indicação orçamentária publicada no SIOP</strong>
+              <span class="px-2 py-0.5 rounded-full bg-light-surface-variant text-light-on-surface-variant text-label-sm">SIOP</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-label-sm text-light-outline mt-1">
+              <span>Fonte: SIOP</span>
+              <span>Registro: 202641200018</span>
+            </div>
+          </li>
+        </ol>
+      </div>
+      <div class="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex justify-end bg-light-surface-variant/20">
+        <button type="button" onclick="closeModal(&#39;timeline-modal&#39;)" class="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: PERFIL DO CNPJ (AmendmentsBeneficiaryModal) -->
+  <div id="cnpj-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="cnpj-modal-title">
+    <div class="w-full max-w-lg rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 shadow-soft-premium atomic-border flex flex-col overflow-hidden backdrop-blur-xl">
+      <div class="px-gutter-md py-3.5 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3 bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
+        <div>
+          <h3 id="cnpj-modal-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Perfil do CNPJ 51.885.242/0001-40</h3>
+          <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Dados básicos do cadastro empresarial.</p>
+        </div>
+        <button type="button" onclick="closeModal(&#39;cnpj-modal&#39;)" aria-label="Fechar perfil do CNPJ" class="p-1.5 rounded-full text-light-outline hover:bg-light-surface-variant hover:text-light-on-surface transition-colors">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="p-gutter-md flex flex-col gap-3">
+        <h4 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Município de Campinas / Fundo Municipal de Saúde</h4>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant/60 text-body-sm">
+          <div>
+            <dt class="text-label-sm uppercase text-light-outline">Nome fantasia</dt>
+            <dd class="text-light-on-surface dark:text-dark-on-surface font-medium mt-0.5">Prefeitura Municipal de Campinas</dd>
+          </div>
+          <div>
+            <dt class="text-label-sm uppercase text-light-outline">Situação cadastral</dt>
+            <dd class="text-light-secondary dark:text-dark-secondary font-medium mt-0.5">Ativa</dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt class="text-label-sm uppercase text-light-outline">Atividade principal</dt>
+            <dd class="text-light-on-surface dark:text-dark-on-surface mt-0.5">Administração pública em geral · Gestão do Fundo Municipal de Saúde</dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt class="text-label-sm uppercase text-light-outline">Localidade</dt>
+            <dd class="text-light-on-surface dark:text-dark-on-surface mt-0.5">Campinas · SP</dd>
+          </div>
+        </dl>
+        <p class="text-label-sm text-light-outline">Fonte: Receita Federal (BrasilAPI)</p>
+      </div>
+      <div class="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-2 bg-light-surface-variant/20">
+        <a href="../beneficiarios-entidades/BeneficiariosEntidades.html" class="text-label-sm text-light-primary dark:text-dark-primary hover:underline">Ver dados completos em nova aba ↗</a>
+        <button type="button" onclick="closeModal(&#39;cnpj-modal&#39;)" class="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>

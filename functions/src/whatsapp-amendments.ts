@@ -15,6 +15,7 @@ export function amendmentQuestion(question:string,previous:Query|null):Query|nul
  const rp=/\bindividua/.test(text)?'RP6':/\bbancada/.test(text)?'RP7':/\bcomissao/.test(text)?'RP8':/\brelator/.test(text)?'RP9':text.match(/\brp\s*([6789])\b/)?.[1];
  const generalFromDocument=explicit&&/\bemendas\b/.test(text)&&!!(previous?.id||previous?.documentCode);
  const query:Query={...(continuation&&!generalFromDocument?previous:{}),module:'emendas'};
+ if(query.view==='executive'&&(explicit||executionText||rp)){delete query.view;delete query.years;delete query.groupBy;delete query.uf;delete query.municipality;}
  if(explicit&&!executionText){delete query.execution;delete query.status;delete query.id;delete query.documentCode;}
  const document=text.match(/\b(?:\d{15}[a-z]{2}\d{6}|(?:\d{4})?(?:ne|ob|ns|op)\d{6})\b/i)?.[0];
  const code=text.match(/\b20\d{10}\b/)?.[0];

@@ -8,8 +8,8 @@ import { StatePicker } from "./mandate-geography";
 import { MandatePortrait } from "./mandate-portrait";
 import { MandateAlerts } from "./mandate-alerts";
 import { BRAZIL_STATES, TSE_OFFICES, candidatePhotoUrl } from "@/lib/tse-results";
-const input = "rounded-xl border bg-white px-4 py-3 text-black";
-const button = "rounded-full border px-5 py-3 font-bold disabled:opacity-50";
+const input = "mandate-control rounded-xl border px-4 py-3";
+const button = "mandate-action rounded-xl border px-5 py-3 font-bold disabled:opacity-50";
 const norm = (s: string) =>
   s
     .normalize("NFD")
@@ -57,7 +57,7 @@ function Notice({
         </p>
       )}
       {result?.warnings?.map((w: string) => (
-        <p className="rounded-xl border p-3 text-amber-800" key={w}>
+        <p className="mandate-source-warning rounded-xl border p-3" key={w}>
           {w}
         </p>
       ))}

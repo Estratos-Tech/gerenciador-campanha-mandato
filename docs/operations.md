@@ -17,6 +17,7 @@ npm run dev
 ```
 
 - `HOMOLOG_FIREBASE_WEB_CONFIG`: JSON público real do app web HML. Não contém credencial administrativa.
+- `VITE_APP_CHECK_SITE_KEY`: chave pública reCAPTCHA v3 do App Check, encaminhada ao frontend pelo launcher/Compose quando informada. Pode ficar vazia em sessão exclusivamente com Functions emuladas; isso não atesta chamadas remotas. Builds publicados exigem a chave.
 - `FUNCTIONS_LOCAL_ACCOUNT_ID`: referência estável da conta existente listada pelo comando `accounts`.
 - `FUNCTIONS_LOCAL_ENV_FILE`: caminho absoluto para o arquivo de ambiente backend HML existente. É montado somente para leitura; não copiar tokens ou trocar a chave de proteção entre branches. A origem das integrações permanece no [contrato de credenciais](integrations.md#credenciais-no-firestore-remoto-de-homologação).
 - `DEV_PORT`: porta do frontend no host, padrão 5173.
@@ -123,6 +124,18 @@ npm run firebase:login
 npm run deploy
 ```
 
+Para publicar somente as Functions em HML ou produção, use os scripts que fixam o projeto de destino:
+
+```bash
+npm run functions:build
+npm run functions:deploy:hml
+npm run functions:deploy:prod
+```
+
+`functions:deploy:hml` e `functions:deploy:prod` recompilam o backend e publicam somente Functions. Ambos são interativos para que políticas de retry e funções remotas ausentes no código sejam decididas durante a execução. Não aceite exclusões sem revisar a Function remota. Em HML, `mandatoAiChat` e `mandatoFeedback` usam `invoker: 'private'` para desativar o IAM invoker do Cloud Run, conforme revisão específica; Firebase Auth e App Check continuam exigidos pelos handlers/Callable. Isso não altera políticas da organização. A organização HML bloqueia bindings `allUsers`; as demais exceções de invocação exigem revisão específica e estão registradas abaixo.
+
+Para publicação completa manual, os scripts `deploy:hml` e `deploy:prod` compilam frontend e Functions e publicam Hosting, Functions, regras e índices. Eles carregam `.env.homologacao` e `.env.producao`, respectivamente, e exigem configuração pública Firebase, chave pública App Check e `FIREBASE_HOSTING_SITES` explícitos. Use `.env.homologacao.example` ou `.env.producao.example` como referência; não versione os arquivos locais. Os sites permitidos são limitados aos IDs documentados no exemplo. A configuração temporária de Firebase é removida após o deploy. O escopo não inclui Storage, IAM de invocação ou políticas organizacionais. `deploy:prod` é um comando manual de produção: só o execute com autorização e revisão próprias.
+
 O deploy publica Hosting, Functions, regras e índices depois das compilações. Como a publicação não é atômica entre serviços, em caso de erro:
 
 1. não presuma rollback automático;
@@ -134,6 +147,10 @@ O deploy publica Hosting, Functions, regras e índices depois das compilações.
 Não execute deploy sem autorização do responsável pelo ambiente. Não altere políticas da organização, configuração pública de invocação ou chaves de criptografia como tentativa de corrigir um deploy.
 
 Na HML, `manageAmendments` é uma Callable usada pelo navegador. O handler exige Firebase Auth, administrador ativo e tenant autorizado. O projeto restringe bindings IAM para `allUsers`; o serviço Cloud Run precisa de revisão específica para usar `invokerIamDisabled=true`, como já ocorre em `mandatepublicdata`. O Firebase CLI pode criar a Function e falhar ao atribuir o invocador na primeira publicação. Após uma configuração autorizada no serviço, repita o deploy direcionado e confirme que uma chamada sem login chega ao handler e retorna `UNAUTHENTICATED`, sem expor dados. Não altere a política da organização nem aplique a mesma abertura a outras Functions por analogia.
+
+Em 2026-12-08, a checagem IAM de invocação foi desativada especificamente no serviço Cloud Run `bootstrapadmin` de HML, após autorização do responsável, para permitir que o navegador alcance a Callable `bootstrapAdmin`. O controle de Firebase Auth e as permissões por ação continuam no handler. Após uma publicação da Function, confira se a configuração do serviço foi preservada. Uma requisição sem login para o namespace `strategy` deve retornar `UNAUTHENTICATED` em JSON; o bootstrap inicial sem identidade autorizada retorna `PERMISSION_DENIED` em JSON.
+
+Na mesma data, após autorização específica, a checagem IAM de invocação também foi desativada no serviço Cloud Run `createperson` de HML. A Callable `createPerson` exige Firebase Auth e perfil ativo no handler. Após uma publicação dessa Function, confira se `run.googleapis.com/invoker-iam-disabled` permanece `true` e se um POST sem login retorna `UNAUTHENTICATED` em JSON.
 
 ## Publicação da documentação no GitBook
 
@@ -202,3 +219,21 @@ Depois de renovar a mesma conta CLI e recarregar Functions, uma leitura nova de 
 O painel de diagnóstico aparece somente em DEV; sua projeção local usa os dados autorizados já carregados. As leituras de operações, etapas e memória backend exigem Functions locais. Use o fluxo de identidade e Compose deste documento; o launcher host existente `node scripts/functions-local.mjs` também valida a conta selecionada e inicia somente Functions nas portas locais aprovadas. Não conecte Auth ou Firestore a um emulador para esta finalidade.
 
 Após alterar o backend, compile `npm --prefix functions run build` e reconstrua/reinicie somente o serviço Functions da sessão local correspondente. Abrir o painel ou iniciar o runtime não chama `sync`, não faz seed e não envia alertas. Se a identidade selecionada precisar de reautenticação, conclua o login padrão do Firebase CLI antes de repetir a inicialização; não altere permissões ou escolha outra conta automaticamente. Sem runtime saudável, o painel declara a indisponibilidade e não faz fallback de diagnóstico para Functions remotas. Ver [ADR 019](adr/ADR-019-diagnostico-dev-emendas.md).
+
+## App Check para Equipe C02 em homologação
+
+O cliente de Equipe usa `ReCaptchaV3Provider`; a Callable `mandatoTeam` conserva `enforceAppCheck:true`. `mandatoPlatform` é uma exceção deliberada: não exige App Check, conforme o [ADR 022](adr/ADR-022-app-check-plataforma.md), mas continua exigindo Firebase Auth e autorização por ação no backend. Publicar a chave não registra o app, não ativa o gate C02 e não comprova um token válido. Configuração pública e atestação são condições separadas da autorização Firebase/Firestore.
+
+O responsável pelo ambiente deve executar, sob autorização remota específica:
+
+1. No projeto/app web HML correto, conferir ou registrar o site reCAPTCHA **v3** para os domínios reais de homologação. Registrar esse app no Firebase App Check com o par correspondente, seguindo o [guia oficial reCAPTCHA v3](https://firebase.google.com/docs/app-check/web/recaptcha-provider). O navegador recebe a chave pública; a chave secreta fica no cadastro do provedor/Firebase. Não trocar para Enterprise sem adaptar e revisar o provider do cliente.
+2. Cadastrar **somente a chave pública** em GitHub → Settings → Environments → `homologacao` → Environment variables → `FIREBASE_APP_CHECK_SITE_KEY`. Não gravar no YAML ou repositório. O [preflight de deploy](ci-cd.md#app-check-no-bundle-de-homologação) exporta a variável Vite correspondente para o build.
+3. Em build manual contra HML, fornecer `VITE_APP_CHECK_SITE_KEY` no ambiente do processo junto da configuração Firebase pública. No Compose, o mesmo nome pode ser informado em `.env.homologacao`; ele é encaminhado ao frontend. Alterar a variável depois de publicar não modifica um bundle já servido: reconstruir e publicar o SHA autorizado.
+4. Conferir separadamente Functions/regras/índices, gate `MANDATO_TEAM_V2_ENABLED`, chave backend de paginação, gabinete v2 e contas de teste, conforme o [roteiro E2E](specs/mandato-prime-backend-readiness.md#e2e-autenticado-de-equipe-em-homologação). Não habilitar o gate apenas porque a chave pública foi cadastrada.
+5. No domínio autorizado, verificar a emissão de App Check e a aceitação da Callable com Auth real. Não remover a exigência de App Check de `mandatoTeam` nem colocar debug tokens no bundle para fazer um teste passar. Um build sintético/CI verde não é prova de atestação ou E2E.
+
+Nenhum cadastro remoto, variável GitHub, conta Auth, gabinete, gate ou deploy foi modificado por esta correção local. A existência atual desses recursos precisa ser conferida no ambiente antes de iniciar o E2E.
+
+O [ADR 029](adr/ADR-029-app-check-ativacao-emulador.md) dispensa App Check somente em `mandatoDeploymentActivation` e `mandatoActivation` no emulador HML com as três variáveis de execução validadas. Em HML remoto/produção o enforcement permanece. A inspeção continua validando o convite e o aceite exige Auth/e-mail verificado; login CLI não autentica o navegador.
+
+O [ADR 033](adr/ADR-033-app-check-governanca-emulador.md) estende a exceção estrita do emulador HML a `mandatoTeam`. O shell local exige também gate C02 habilitado e governança pronta. Após mudar as opções da Callable, reconstruir o serviço Functions. Um log de verificação passada com `app:MISSING` não confirma ingresso no handler: enforcement ainda pode retornar 401.

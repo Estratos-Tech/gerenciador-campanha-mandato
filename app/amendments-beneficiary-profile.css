@@ -189,6 +189,20 @@
   font-size: 0.8125rem;
   line-height: 1.5;
 }
+.beneficiary-context-retry {
+  display: inline-block;
+  margin-left: 8px;
+  border: 0;
+  padding: 2px 0;
+  color: var(--neural-accent);
+  background: transparent;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.beneficiary-context-retry:disabled { cursor: wait; opacity: 0.6; }
 .amendments-beneficiary-pending {
   margin: 0;
   color: var(--neural-muted);
@@ -239,7 +253,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.beneficiary-summary-card .amendment-metric-coverage[data-coverage="confirmed"] { color: var(--success); }
+.beneficiary-summary-card[data-metric-tone="primary"] .amendment-metric-coverage[data-coverage="confirmed"] { color: var(--primary); }
+.beneficiary-summary-card[data-metric-tone="success"] .amendment-metric-coverage[data-coverage="confirmed"] { color: var(--success); }
 .beneficiary-summary-card .amendment-metric-coverage[data-coverage="partial"] { color: var(--warning); }
 .beneficiary-summary-card .kpi-explanation { margin-top: 8px; }
 .amendments-beneficiary-company,

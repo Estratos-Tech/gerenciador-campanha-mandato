@@ -1,20 +1,183 @@
-import {getFirestore,Timestamp} from 'firebase-admin/firestore';
-import {CallableRequest,HttpsError} from 'firebase-functions/v2/https';
-import {assistantAdmin,legislativeAI} from './whatsapp-assistant';
-import {Evidence,lawReferences,officialUrl,parseAnalysis,topicInput} from './legislative-research-core';
-const db=getFirestore();
-async function json(url:string){const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error(`Fonte respondeu HTTP ${r.status}`);return r.json() as Promise<any>;}
-export async function researchTopic(topic:string){
- const sources:{source:string;status:string;message:string;url:string}[]=[];const rows:Evidence[]=[];
- const camara='https://dadosabertos.camara.leg.br/api/v2/proposicoes';const senado='https://legis.senado.leg.br/dadosabertos';
- const results=await Promise.allSettled([
-  (async()=>{const items:Evidence[]=[];let more=false;for(let p=1;p<=3;p++){const q=new URLSearchParams({keywords:topic,siglaTipo:'PL,PLP,PEC,MPV',itens:'100',pagina:String(p),ordem:'DESC',ordenarPor:'id'});const d=await json(`${camara}?${q}`);if(!Array.isArray(d.dados))throw Error('Formato inesperado da Câmara.');items.push(...d.dados.map((r:any)=>({id:`camara-${r.id}`,source:'Câmara',kind:'projeto' as const,title:`${r.siglaTipo} ${r.numero}/${r.ano}`,summary:String(r.ementa||''),status:'Consultar tramitação no documento oficial',url:`https://www.camara.leg.br/propostas-legislativas/${r.id}`})));more=d.links?.some((l:any)=>l.rel==='next')===true;if(!more)break;}return {items,partial:more};})(),
-  (async()=>{const d=await json(`${senado}/processo?${new URLSearchParams({termo:topic})}`);if(!Array.isArray(d))throw Error('Formato inesperado do Senado.');return {items:d.slice(0,300).map((r:any)=>({id:`senado-${r.id}`,source:'Senado / Congresso',kind:'projeto' as const,title:String(r.identificacao||r.id),summary:String(r.ementa||''),status:String(r.situacaoAtual||'Situação não informada'),url:`${senado}/processo?${new URLSearchParams({idProcesso:String(r.id)})}`,...(officialUrl(r.urlDocumento)?{documentUrl:officialUrl(r.urlDocumento)}:{})})),partial:d.length>300};})()
- ]);
- results.forEach((r,i)=>{const source=i?'Senado / Congresso':'Câmara',url=i?`${senado}/processo`:camara;if(r.status==='fulfilled'){rows.push(...r.value.items);sources.push({source,status:r.value.partial?'partial':'ok',message:`${r.value.items.length} registros. ${r.value.partial?'Limite de 300 atingido.':'Consulta por palavras-chave da fonte; não abrange toda a legislação.'}`,url});}else sources.push({source,status:'error',message:r.reason instanceof Error?r.reason.message:'Fonte indisponível',url});});
- const refs=lawReferences(rows);let lawErrors=0;for(let i=0;i<Math.min(refs.length,15);i+=3){const part=await Promise.allSettled(refs.slice(i,Math.min(i+3,15)).map(async ref=>{const url=`${senado}/legislacao/lista.json?${new URLSearchParams({tipo:'LEI',numero:ref.number,ano:ref.year})}`;const d=await json(url);const docs=d.ListaDocumento?.documentos?.documento;if(!Array.isArray(docs))throw Error('Norma não localizada.');return docs.map((r:any)=>({id:`norma-${r.id}`,source:'Legislação federal / Senado',kind:'norma' as const,title:String(r.normaNome||r.norma),summary:String(r.ementa||''),status:'Norma referenciada; vigência e alterações precisam ser conferidas no texto oficial',url:`${senado}/legislacao/${r.id}.json`}));}));for(const r of part){if(r.status==='fulfilled')rows.push(...r.value);else lawErrors++;}}
- sources.push({source:'Legislação federal',status:lawErrors||refs.length>15?'partial':'ok',message:`Leis identificadas nas ementas dos projetos: ${refs.length} referências; até 15 consultadas. ${lawErrors} consultas falharam. Não é busca exaustiva de leis por tema.`,url:`${senado}/legislacao/lista`});
- return {topic,checkedAt:new Date().toISOString(),rows:[...new Map(rows.map(r=>[r.id,r])).values()],sources,limits:'Pesquisa federal por palavras-chave e leis citadas nas ementas. Não inclui todas as normas estaduais/municipais, nem leitura integral de todos os projetos. A ausência de resultado não comprova inexistência de proposta. Revisão jurídica necessária.'};
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { CallableRequest, HttpsError } from "firebase-functions/v2/https";
+import { assistantAdmin, legislativeAI } from "./whatsapp-assistant";
+import {capturePublicSourcePayload} from './amendments-core';
+import {
+  Evidence,
+  lawReferences,
+  officialUrl,
+  parseAnalysis,
+  topicInput,
+} from "./legislative-research-core";
+const db = getFirestore();
+async function boundedOfficialBody(response:Response){
+  const reader=response.body?.getReader?.();
+  if(!reader)return typeof response.text==='function'?response.text():JSON.stringify(await response.json());
+  const chunks:Uint8Array[]=[];let size=0;
+  try{
+    for(;;){const {done,value}=await reader.read();if(done)break;
+      size+=value.length;if(size>2*1024*1024)throw Error('Fonte legislativa excedeu o limite de leitura.');
+      chunks.push(value);
+    }
+    return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(Buffer.concat(chunks));
+  }finally{await reader.cancel().catch(()=>undefined);}
+}
+export async function officialJson(
+  url: string,
+  request: typeof fetch = fetch,
+  wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
+) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await request(url, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(20000),
+      });
+      if (r.ok) {
+        const raw=await boundedOfficialBody(r);
+        if(Buffer.byteLength(raw,'utf8')>2*1024*1024)throw Error('Fonte legislativa excedeu o limite de leitura.');
+        capturePublicSourcePayload(url,raw,r instanceof Response?r:undefined);
+        return JSON.parse(raw.replace(/^\uFEFF/,''));
+      }
+      const transient = r.status === 429 || r.status >= 500;
+      if (!transient) throw Error(`Fonte respondeu HTTP ${r.status}`);
+      lastError = Error(`Fonte respondeu HTTP ${r.status}`);
+      if (attempt < 2) {
+        const retryAfter = Number(r.headers?.get?.("retry-after"));
+        await wait(
+          Number.isFinite(retryAfter) && retryAfter > 0
+            ? Math.min(retryAfter * 1000, 2000)
+            : [250, 750][attempt],
+        );
+        continue;
+      }
+    } catch (error) {
+      lastError = error;
+      if (attempt < 2) {
+        await wait([250, 750][attempt]);
+        continue;
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : Error("Fonte oficial indisponível.");
+}
+export async function researchTopic(topic: string) {
+  const sources: { source: string; status: string; message: string; url: string }[] = [];
+  const rows: Evidence[] = [];
+  const camara = "https://dadosabertos.camara.leg.br/api/v2/proposicoes";
+  const senado = "https://legis.senado.leg.br/dadosabertos";
+  const results = await Promise.allSettled([
+    (async () => {
+      const items: Evidence[] = [];
+      let more = false;
+      for (let p = 1; p <= 3; p++) {
+        const q = new URLSearchParams({
+          keywords: topic,
+          siglaTipo: "PL,PLP,PEC,MPV",
+          itens: "100",
+          pagina: String(p),
+          ordem: "DESC",
+          ordenarPor: "id",
+        });
+        const d = await officialJson(`${camara}?${q}`);
+        if (!Array.isArray(d.dados)) throw Error("Formato inesperado da Câmara.");
+        items.push(
+          ...d.dados.map((r: any) => ({
+            id: `camara-${r.id}`,
+            source: "Câmara",
+            kind: "projeto" as const,
+            title: `${r.siglaTipo} ${r.numero}/${r.ano}`,
+            summary: String(r.ementa || ""),
+            status: "Consultar tramitação no documento oficial",
+            url: `https://www.camara.leg.br/propostas-legislativas/${r.id}`,
+          })),
+        );
+        more = d.links?.some((l: any) => l.rel === "next") === true;
+        if (!more) break;
+      }
+      return { items, partial: more };
+    })(),
+    (async () => {
+      const d = await officialJson(`${senado}/processo?${new URLSearchParams({ termo: topic })}`);
+      if (!Array.isArray(d)) throw Error("Formato inesperado do Senado.");
+      return {
+        items: d
+          .slice(0, 300)
+          .map((r: any) => ({
+            id: `senado-${r.id}`,
+            source: "Senado / Congresso",
+            kind: "projeto" as const,
+            title: String(r.identificacao || r.id),
+            summary: String(r.ementa || ""),
+            status: String(r.situacaoAtual || "Situação não informada"),
+            url: `${senado}/processo?${new URLSearchParams({ idProcesso: String(r.id) })}`,
+            ...(officialUrl(r.urlDocumento) ? { documentUrl: officialUrl(r.urlDocumento) } : {}),
+          })),
+        partial: d.length > 300,
+      };
+    })(),
+  ]);
+  results.forEach((r, i) => {
+    const source = i ? "Senado / Congresso" : "Câmara",
+      url = i ? `${senado}/processo` : camara;
+    if (r.status === "fulfilled") {
+      rows.push(...r.value.items);
+      sources.push({
+        source,
+        status: r.value.partial ? "partial" : "ok",
+        message: `${r.value.items.length} registros. ${r.value.partial ? "Limite de 300 atingido." : "Consulta por palavras-chave da fonte; não abrange toda a legislação."}`,
+        url,
+      });
+    } else
+      sources.push({
+        source,
+        status: "error",
+        message: r.reason instanceof Error ? r.reason.message : "Fonte indisponível",
+        url,
+      });
+  });
+  const refs = lawReferences(rows);
+  let lawErrors = 0;
+  for (let i = 0; i < Math.min(refs.length, 15); i += 3) {
+    const part = await Promise.allSettled(
+      refs.slice(i, Math.min(i + 3, 15)).map(async (ref) => {
+        const url = `${senado}/legislacao/lista.json?${new URLSearchParams({ tipo: "LEI", numero: ref.number, ano: ref.year })}`;
+        const d = await officialJson(url);
+        const docs = d.ListaDocumento?.documentos?.documento;
+        if (!Array.isArray(docs)) throw Error("Norma não localizada.");
+        return docs.map((r: any) => ({
+          id: `norma-${r.id}`,
+          source: "Legislação federal / Senado",
+          kind: "norma" as const,
+          title: String(r.normaNome || r.norma),
+          summary: String(r.ementa || ""),
+          status:
+            "Norma referenciada; vigência e alterações precisam ser conferidas no texto oficial",
+          url: `${senado}/legislacao/${r.id}.json`,
+        }));
+      }),
+    );
+    for (const r of part) {
+      if (r.status === "fulfilled") rows.push(...r.value);
+      else lawErrors++;
+    }
+  }
+  sources.push({
+    source: "Legislação federal",
+    status: lawErrors || refs.length > 15 ? "partial" : "ok",
+    message: `Leis identificadas nas ementas dos projetos: ${refs.length} referências; até 15 consultadas. ${lawErrors} consultas falharam. Não é busca exaustiva de leis por tema.`,
+    url: `${senado}/legislacao/lista`,
+  });
+  return {
+    topic,
+    checkedAt: new Date().toISOString(),
+    rows: [...new Map(rows.map((r) => [r.id, r])).values()],
+    sources,
+    limits:
+      "Pesquisa federal por palavras-chave e leis citadas nas ementas. Não inclui todas as normas estaduais/municipais, nem leitura integral de todos os projetos. A ausência de resultado não comprova inexistência de proposta. Revisão jurídica necessária.",
+  };
 }
 export async function analyzeLegislativeResearch(
  d:Pick<Awaited<ReturnType<typeof researchTopic>>,'topic'|'limits'|'sources'|'rows'>,

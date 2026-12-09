@@ -17,6 +17,10 @@ Somente administrador de tenant ativo com escopo financeiro pode consultar ou al
 - Banco: `bbBankConfigurations`, lotes, claims, conferências e relatórios de resultado.
 - Implementação: `app/finance-view.tsx`, `app/bb-pix-sandbox-view.tsx`, `app/bb-bank-settings.tsx`, `functions/src/bb-*.ts`.
 
+Campos monetários do cadastro, simulação, limites, combustível, veículos e teste avulso mostram R$ e BRL como adornos visuais em ambos os modos. Quantidades, litros e percentuais permanecem numéricos sem indicação de moeda; valores enviados e validações existentes não são convertidos pelo componente visual.
+
+No cadastro de veículo, início e fim do vínculo são datas opcionais escolhidas em campos de calendário. Quando ambas são informadas, o fim deve ser igual ou posterior ao início; o formulário mostra o erro e impede o salvamento de intervalo invertido. Abrir um novo cadastro limpa os valores anteriores.
+
 ## Fronteira de confirmação
 
 Os seguintes estados não são equivalentes:
@@ -31,12 +35,19 @@ Os seguintes estados não são equivalentes:
 
 A interface e os relatórios devem preservar estados individuais, rejeições, cancelamentos e comprovantes. Nunca promover automaticamente um estado intermediário para “pago”.
 
+Quando o BB disponibiliza as linhas de um comprovante, o arquivo TXT baixado identifica o ambiente: a simulação declara ausência de validade financeira; a produção identifica o conteúdo como retorno do Banco do Brasil. O download não muda o estado do pagamento.
+
+## Previsões cadastradas
+
+Na aba Previsão de custos, `Cadastrar previsão` abre o cadastro existente com estado `Previsto` e origem de recursos editável. O formulário inicial de uma previsão oculta campos de Pix, pagamento e comprovante; ao alterar o estado, esses campos aparecem. O formulário mostra a quantidade × valor unitário e a soma das fases antes de salvar, sinalizando divergência conforme a validação existente. Simulações continuam separadas dos lançamentos persistidos, e salvar uma previsão não registra pagamento nem envia remessa bancária.
+
 ## Regras de lote
 
 - Não reenviar despesa paga ou vinculada a remessa ativa.
 - Usar claims/idempotência para impedir concorrência e duplicidade.
 - Preservar resultado por item em lote parcialmente aceito.
 - Limite operacional atual da interface: 250 itens por lote.
+- No sandbox, a seleção por quantidade inicia no limite de 7 testes; em produção, inicia em 250. Mudar de ambiente redefine esse valor inicial, e a validação continua impedindo quantidades fora do limite correspondente.
 - Nome retornado em consulta Pix não é prova suficiente de titularidade.
 - O sistema prepara e acompanha lotes; a liberação de produção permanece no fluxo autorizado do BB PJ.
 
@@ -55,3 +66,4 @@ Idempotência, autorização entre tenants, elegibilidade de despesa, lote parci
 A origem das credenciais de integração em HML segue o [contrato do Firestore remoto](../integrations.md#credenciais-no-firestore-remoto-de-homologação). Configurações por cliente mantêm criptografia e autorização existentes; valores não são devolvidos ao navegador.
 
 O primeiro acesso às configurações bancárias mostra um estado explícito ainda não cadastrado e permite salvar com a revisão inicial nula. Teste/ativação ficam bloqueados até completar os requisitos; erros de acesso continuam sendo erros, sem cadastro vazio fabricado. Revisões de configurações existentes e de lotes históricos permanecem obrigatórias. Contrato: [Integrações](../integrations.md#cadastro-inicial-bancário-e-correções-da-revisão).
+Falha na leitura inicial da configuração oferece nova tentativa na própria tela; carregamento, erros e confirmações são comunicados separadamente. Até a leitura confirmar o estado, campos e indicação de certificado permanecem ocultos para não sugerir ausência de configuração. A nova tentativa não salva, testa nem ativa o ambiente.

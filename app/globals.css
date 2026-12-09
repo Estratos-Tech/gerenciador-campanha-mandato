@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './mandate-soft-premium.css';
+@import '../components/prime/tokens.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -290,3 +292,180 @@ html.dark .mandate-shell .result-metrics article { border-top-color: #6b92d9; }
   color: #09162e;
 }
 .prime-login-submit:hover { background: #dfebff; }
+
+/* Form controls from the Soft Premium catalogue, shared by Campaign, Mandate,
+   platform administration and public forms. Keep each field's native behavior.
+   Repeated :root bridges later module CSS without !important. */
+html:root {
+  --form-surface: #ffffff;
+  --form-ink: #0b1529;
+  --form-outline: #dce4f3;
+  --form-placeholder: #5a6b89;
+  --form-primary: #0a2a72;
+  --form-primary-container: #e4edff;
+  --form-danger: #dc2626;
+  --form-danger-container: #fee2e2;
+  --form-disabled: #eef3fb;
+  --form-font: "Inter", Manrope, Arial, sans-serif;
+  --form-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --form-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --form-select-chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230A2A72%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22%2F%3E%3C%2Fsvg%3E");
+}
+
+html:root.dark {
+  --form-surface: #15233d;
+  --form-ink: #f3f6ff;
+  --form-outline: #253451;
+  --form-placeholder: #aebbd3;
+  --form-primary: #a6c5ff;
+  --form-primary-container: #1e355b;
+  --form-danger: #ff7189;
+  --form-danger-container: #7f1d1d;
+  --form-disabled: #0d172b;
+  --form-select-chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23A6C5FF%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22%2F%3E%3C%2Fsvg%3E");
+}
+
+html:root:root:root :where(
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([data-slot="input-group-control"]):not(.sr-only),
+  select, textarea:not([data-slot="input-group-control"]),
+  [data-slot="select-trigger"], [data-slot="input-group"]
+) {
+  border: 1px solid var(--form-outline);
+  border-radius: 10px;
+  background-color: var(--form-surface);
+  color: var(--form-ink);
+  font-family: var(--form-font);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  transition: border-color 120ms var(--form-ease),
+    box-shadow 120ms var(--form-ease),
+    background-color 120ms var(--form-ease);
+}
+
+html:root:root:root :where(input, textarea)::placeholder {
+  color: var(--form-placeholder);
+  opacity: 1;
+}
+
+html:root:root:root select:not([multiple]):not([data-slot="native-select"]) {
+  appearance: none;
+  min-height: 40px;
+  padding-right: 2.5rem;
+  background-image: var(--form-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+html:root:root:root :where([data-slot="native-select"], [data-slot="select-trigger"]) {
+  min-height: 40px;
+  cursor: pointer;
+}
+html:root:root:root :where([data-slot="select-trigger"] svg, [data-slot="native-select-icon"]) {
+  color: var(--form-primary);
+}
+
+html:root:root:root :where(
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([data-slot="input-group-control"]),
+  select, textarea:not([data-slot="input-group-control"]),
+  [data-slot="select-trigger"], [data-slot="input-group"]
+):focus-visible {
+  border-color: var(--form-primary);
+  outline: 2px solid var(--form-primary);
+  outline-offset: 2px;
+}
+
+html:root:root:root :where([data-slot="input-group"]):focus-within,
+html:root:root:root :where([data-slot="select-trigger"])[data-popup-open] {
+  border-color: var(--form-primary);
+  outline: 2px solid var(--form-primary);
+  outline-offset: 2px;
+}
+
+html:root:root:root :where(
+  input:not([type="checkbox"]):not([type="radio"]):not([data-slot="input-group-control"]), select, textarea:not([data-slot="input-group-control"]),
+  [data-slot="select-trigger"], [data-slot="input-group"]
+)[aria-invalid="true"],
+html:root [data-slot="input-group"]:has([aria-invalid="true"]) {
+  border-color: var(--form-danger);
+  box-shadow: 0 0 0 2px var(--form-danger-container);
+}
+
+html:root:root:root :where(input:not([data-slot="input-group-control"]), select, textarea:not([data-slot="input-group-control"]), [data-slot="select-trigger"]):disabled,
+html:root:root:root :where([data-slot="select-trigger"])[data-disabled] {
+  background-color: var(--form-disabled);
+  color: var(--form-placeholder);
+  box-shadow: none;
+}
+
+html:root:root:root :where(label, [data-slot="field-label"], [data-slot="field-legend"]) {
+  font-family: var(--form-font);
+}
+
+html:root:root:root :where(input[type="date"], input[type="datetime-local"], input[type="time"], input[type="number"], input[inputmode="decimal"], select) {
+  font-variant-numeric: tabular-nums;
+  color-scheme: light;
+}
+html:root.dark:root:root :where(input[type="date"], input[type="datetime-local"], input[type="time"], input[type="number"], input[inputmode="decimal"], select) {
+  color-scheme: dark;
+}
+
+html:root:root:root :where(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--form-primary);
+}
+html:root:root:root :where(input[type="checkbox"], input[type="radio"], [data-slot="checkbox"], [data-slot="radio-group-item"]) {
+  border-color: var(--form-outline);
+  border-radius: 6px;
+}
+html:root:root:root :where(input[type="radio"], [data-slot="radio-group-item"]) { border-radius: 9999px; }
+html:root:root:root :where(input[type="checkbox"], input[type="radio"], [data-slot="checkbox"], [data-slot="radio-group-item"], input[type="range"]):focus-visible {
+  outline: 2px solid var(--form-primary);
+  outline-offset: 2px;
+}
+html:root:root:root :where([data-slot="checkbox"][data-checked], [data-slot="radio-group-item"][data-checked]) {
+  border-color: var(--form-primary);
+}
+html:root:root:root :where([data-slot="switch"][data-checked], [data-slot="slider-range"]) {
+  background-color: var(--form-primary);
+}
+html:root:root:root :where([data-slot="switch"], [data-slot="slider-thumb"]):focus-visible {
+  outline: 2px solid var(--form-primary);
+  outline-offset: 2px;
+}
+html:root:root:root [data-slot="money-field"] :is(.form-money-prefix, .form-money-suffix) {
+  color: var(--form-placeholder);
+  font-family: var(--form-mono);
+}
+html:root:root:root [data-slot="money-field"] .form-money-input {
+  padding-inline: 2.5rem 2.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+html:root input[type="file"]:not(.sr-only) {
+  max-width: 100%;
+  min-height: 40px;
+  border: 2px dashed var(--form-outline);
+  border-radius: 14px;
+  background: var(--form-surface);
+  color: var(--form-ink);
+  padding: 6px;
+  font-family: var(--form-font);
+}
+html:root input[type="file"]:not(.sr-only):focus-visible {
+  outline: 2px solid var(--form-primary);
+  outline-offset: 2px;
+}
+html:root input[type="file"]:not(.sr-only)::file-selector-button {
+  border: 0;
+  border-radius: 8px;
+  background: var(--form-primary-container);
+  color: var(--form-primary);
+  padding: 6px 10px;
+  font: 600 13px var(--form-font);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root:root:root :where(input, select, textarea, [data-slot="select-trigger"], [data-slot="input-group"]) {
+    transition-duration: 0s;
+  }
+}

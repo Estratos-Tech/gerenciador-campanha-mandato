@@ -1,0 +1,39 @@
+/* Shared motion stays scoped to the Prime surfaces. */
+.mp-theme button {
+  transition: filter 120ms var(--mp-ease-move), color 120ms var(--mp-ease-move),
+    background-color 120ms var(--mp-ease-move), border-color 120ms var(--mp-ease-move);
+}
+.mp-theme button:not(:disabled):not(.mp-theme-switch button):active {
+  transform: scale(.975);
+}
+.mp-console-surface.mp-console-dialog {
+  transition: none;
+  transform-origin: var(--mp-origin-x, 50%) var(--mp-origin-y, 50%);
+  animation: mp-panel-enter var(--mp-panel-duration, 300ms) var(--mp-ease-enter) both;
+}
+.mp-console-surface.mp-console-dialog[data-closed] {
+  animation: mp-panel-exit var(--mp-panel-duration, 300ms) var(--mp-ease-exit) both;
+}
+.mp-console-backdrop {
+  animation: mp-backdrop-enter 240ms cubic-bezier(.16,1,.3,1) both;
+}
+.mp-console-backdrop[data-closed] {
+  animation: mp-backdrop-exit 240ms cubic-bezier(.7,0,.84,0) both;
+}
+@keyframes mp-panel-enter {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes mp-panel-exit {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.96); }
+}
+@keyframes mp-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mp-backdrop-exit { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mp-theme, .mp-theme *, .mp-console-backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+  .mp-theme button:active { transform: none !important; }
+}

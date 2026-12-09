@@ -1,0 +1,557 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modo Recepção (Visão Enxuta) — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style data-stitch-css-vh="b3c9a80127745622===
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  ">
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(1024px - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-[1024px] flex flex-col frosted-screen-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP BAR ENXUTA (SEM SIDEBAR DE MÓDULOS COMPLEXOS) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg flex items-center justify-between gap-4">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="../diretorio-liderancas/DiretorioLiderancas.html" class="flex items-center gap-2.5 shrink-0">
+          <span class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-none mt-0.5">Gabinete 412 • Dep. Elena Vance</span>
+          </div>
+        </a>
+
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap">
+          <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>
+          <span data-design-text-token="label-sm">Modo Recepção • Visão Enxuta</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <a href="../diretorio-liderancas/DiretorioLiderancas.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm whitespace-nowrap">
+          <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+          <span data-design-text-token="label-sm">Diretório Completo</span>
+        </a>
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden md:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">JM</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Júlia Mendes</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-none mt-0.5">Recepção &amp; Portaria</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL ENXUTO (FOCO EM ATENDIMENTO RÁPIDO) -->
+    <main class="flex-1 w-full max-w-6xl mx-auto p-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- CABEÇALHO + BUSCA INSTANTÂNEA NO CARÔMETRO -->
+      <section aria-label="Identificação rápida de visitante" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-col gap-1 max-w-prose">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Recepção &amp; Registro de Visitas</h1>
+            <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+              Busque quem chegou pelo Carômetro, registre a demanda ou foto da visita em segundos e acompanhe a fila do gabinete.
+            </p>
+          </div>
+          <a href="../cadastro-lideranca/CadastroLideranca.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-sm whitespace-nowrap">
+            <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+            <span data-design-text-token="label-sm">Cadastrar Nova Liderança</span>
+          </a>
+        </div>
+
+        <!-- BARRA DE BUSCA RÁPIDA -->
+        <div class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="relative flex-1 min-w-[260px]">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">search</span>
+              <input id="quick-search" type="search" value="Ricardo Nogueira" placeholder="Digite nome, município, entidade ou telefone da liderança..." class="w-full pl-9 pr-3 py-2.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-md text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+            </div>
+            <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm whitespace-nowrap">
+              <span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+              <span data-design-text-token="label-sm">Ler QR de Evento</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sugestões rápidas:</span>
+            <button type="button" onclick="selectVisitor(&#39;RN&#39;, &#39;Pref. Ricardo Nogueira&#39;, &#39;Prefeito • Campinas/SP&#39;, &#39;4 emendas • 7 eventos&#39;, &#39;Última visita há 3 dias&#39;)" class="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm whitespace-nowrap">Pref. Ricardo Nogueira</button>
+            <button type="button" onclick="selectVisitor(&#39;HP&#39;, &#39;Dra. Helena Prado&#39;, &#39;Santa Casa • Campinas/SP&#39;, &#39;3 emendas • 5 eventos&#39;, &#39;Última visita ontem&#39;)" class="px-2.5 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm whitespace-nowrap">Dra. Helena Prado</button>
+            <button type="button" onclick="selectVisitor(&#39;MT&#39;, &#39;Ver. Marcos Tavares&#39;, &#39;Vereador • Sorocaba/SP&#39;, &#39;2 emendas • 4 eventos&#39;, &#39;Última visita há 1 sem&#39;)" class="px-2.5 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm whitespace-nowrap">Ver. Marcos Tavares</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GRID ENXUTO: REGISTRO DE VISITA (2/3) + FILA DE HOJE (1/3) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-start">
+
+        <!-- COLUNA PRINCIPAL: FICHA RESUMIDA + REGISTRO EXPRESS -->
+        <section aria-label="Registro rápido de atendimento" class="lg:col-span-2 flex flex-col gap-gutter-md">
+
+          <!-- CARD DA LIDERANÇA IDENTIFICADA -->
+          <article class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <span id="visitor-avatar" class="w-14 h-14 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-headline-md shrink-0">RN</span>
+              <div class="flex flex-col min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 id="visitor-name" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Pref. Ricardo Nogueira</h2>
+                  <span class="px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">Identificado</span>
+                </div>
+                <span id="visitor-role" data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Prefeito • Campinas/SP</span>
+                <span id="visitor-meta" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5 tabular-nums">4 emendas • 7 eventos • Última visita há 3 dias</span>
+              </div>
+            </div>
+            <a href="../perfil-lideranca/PerfilLideranca.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm whitespace-nowrap">
+              <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+              <span data-design-text-token="label-sm">Abrir Dossiê</span>
+            </a>
+          </article>
+
+          <!-- FORMULÁRIO EXPRESS DE VISITA -->
+          <form onsubmit="submitVisit(event)" class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
+              <h3 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Registrar Atendimento na Recepção</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Hoje • 14:25</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tipo de Atendimento</span>
+                <select id="visit-type" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                  <option value="Audiência com Parlamentar">Audiência com Parlamentar</option>
+                  <option value="Reunião com Assessoria">Reunião com Assessoria</option>
+                  <option value="Entrega de Ofício / Demanda">Entrega de Ofício / Demanda</option>
+                  <option value="Visita de Cortesia">Visita de Cortesia</option>
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Encaminhar para</span>
+                <select id="visit-assignee" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                  <option value="Dep. Elena Vance (Sala Principal)">Dep. Elena Vance (Sala Principal)</option>
+                  <option value="Carlos Mendes (Assessoria Saúde)">Carlos Mendes (Assessoria Saúde)</option>
+                  <option value="Marina Costa (Chefia de Gabinete)">Marina Costa (Chefia de Gabinete)</option>
+                  <option value="Aguardar na Recepção">Aguardar na Recepção</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Assunto / Demanda Resumida</span>
+              <textarea id="visit-note" rows="3" placeholder="Ex.: Acompanhamento da emenda de custeio para a Santa Casa e entrega de convite para inauguração." class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">Entrega de ofício referente à segunda parcela de custeio hospitalar e agendamento de agenda regional.</textarea>
+            </label>
+
+            <!-- CAPTURA RÁPIDA DE FOTO / ANEXO -->
+            <div class="rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-dashed border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary flex items-center justify-center border border-light-outline-variant dark:border-dark-outline-variant">
+                  <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Foto da Visita ou Ofício</span>
+                  <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Vai direto para o Carômetro e aba Fotos Junto</span>
+                </div>
+              </div>
+              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm whitespace-nowrap">
+                <span class="material-symbols-outlined" aria-hidden="true">add_a_photo</span>
+                <span>Anexar Foto</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <span id="feedback-msg" class="text-body-sm text-light-secondary dark:text-dark-secondary hidden">Visita registrada na fila de hoje.</span>
+              <div class="flex items-center gap-2 ml-auto">
+                <button type="reset" class="px-3.5 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm whitespace-nowrap">Limpar</button>
+                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-sm whitespace-nowrap">
+                  <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                  <span>Registrar Visita na Recepção</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- COLUNA LATERAL: FILA E ATENDIMENTOS DE HOJE -->
+        <aside aria-label="Fila de atendimentos de hoje" class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
+            <div class="flex flex-col">
+              <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Visitas de Hoje</h2>
+              <span id="queue-count" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">3 atendimentos registrados</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm tabular-nums">Ao vivo</span>
+          </div>
+
+          <div id="today-queue" class="flex flex-col gap-2.5">
+            <!-- Item 1 -->
+            <div class="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm shrink-0">HP</span>
+                  <div class="flex flex-col min-w-0">
+                    <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Dra. Helena Prado</span>
+                    <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">13:40 • Santa Casa</span>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm whitespace-nowrap">Em Sala</span>
+              </div>
+              <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Com Carlos Mendes • Emenda Saúde</span>
+            </div>
+
+            <!-- Item 2 -->
+            <div class="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-8 h-8 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center font-headline text-label-sm shrink-0">AF</span>
+                  <div class="flex flex-col min-w-0">
+                    <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Ana Paula Ferreira</span>
+                    <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">11:15 • Assoc. Vida Nova</span>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap">Concluído</span>
+              </div>
+              <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Entrega de ofício + foto no gabinete</span>
+            </div>
+
+            <!-- Item 3 -->
+            <div class="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-8 h-8 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container flex items-center justify-center font-headline text-label-sm shrink-0">MT</span>
+                  <div class="flex flex-col min-w-0">
+                    <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Ver. Marcos Tavares</span>
+                    <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">09:50 • Sorocaba/SP</span>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap">Concluído</span>
+              </div>
+              <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Audiência com Dep. Elena Vance</span>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </main>
+
+    <!-- FOOTER COMPACTO -->
+    <footer class="bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-4">
+      <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Modo Recepção (Visão Enxuta) • Dados sincronizados com o Carômetro do Gabinete</span>
+      <a href="../meu-perfil/MeuPerfil.html" class="text-label-sm text-light-primary dark:text-dark-primary">Meu Perfil &amp; QR</a>
+    </footer>
+
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    function selectVisitor(initials, name, role, stats, lastVisit) {
+      document.getElementById('visitor-avatar').textContent = initials;
+      document.getElementById('visitor-name').textContent = name;
+      document.getElementById('visitor-role').textContent = role;
+      document.getElementById('visitor-meta').textContent = `${stats} • ${lastVisit}`;
+      document.getElementById('quick-search').value = name;
+    }
+
+    let queueCount = 3;
+    function submitVisit(event) {
+      event.preventDefault();
+      const name = document.getElementById('visitor-name').textContent;
+      const initials = document.getElementById('visitor-avatar').textContent;
+      const assignee = document.getElementById('visit-assignee').value;
+      const type = document.getElementById('visit-type').value;
+
+      const queue = document.getElementById('today-queue');
+      const card = document.createElement('div');
+      card.className = 'p-3 rounded bg-light-primary-container/30 dark:bg-dark-primary-container/30 border border-light-primary/30 dark:border-dark-primary/30 flex flex-col gap-2';
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm shrink-0">${initials}</span>
+            <div class="flex flex-col min-w-0">
+              <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">${name}</span>
+              <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Agora • ${type}</span>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm whitespace-nowrap">Aguardando</span>
+        </div>
+        <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Encaminhado: ${assignee}</span>
+      `;
+      queue.prepend(card);
+
+      queueCount += 1;
+      document.getElementById('queue-count').textContent = `${queueCount} atendimentos registrados`;
+      const msg = document.getElementById('feedback-msg');
+      msg.classList.remove('hidden');
+      setTimeout(() => msg.classList.add('hidden'), 3500);
+    }
+  </script>
+
+
+</body></html>

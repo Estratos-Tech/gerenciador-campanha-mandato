@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "uid": "test-platform-admin",
+  "linkedTenantId": null,
+  "platformAdmin": true,
+  "legacy": { "role": "admin", "accessScope": "full" },
+  "capabilities": ["platform.enter"],
+  "workspace": null
+}

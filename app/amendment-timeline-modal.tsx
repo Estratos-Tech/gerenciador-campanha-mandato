@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Unified } from "./amendments-types";
 import { amendmentEvents } from "./amendment-event-model";
 import { reportSources } from "./amendment-report-projection";
+import { stitchCardTheme } from "../components/stitch/card-theme";
 
 const dateLabel = (date: string) => date.split("-").reverse().join("/");
 
-export function AmendmentTimelineModal({ row, open, onOpenChange }: {
-  row: Unified; open: boolean; onOpenChange: (value: boolean) => void;
+export function AmendmentTimelineModal({ row, open, onOpenChange, stitchLayout = false }: {
+  row: Unified; stitchLayout?: boolean; open: boolean; onOpenChange: (value: boolean) => void;
 }) {
   const events = useMemo(() => amendmentEvents(row), [row]);
   const tracks = useMemo(() => [...new Set(events.map(event => event.track))], [events]);
@@ -15,12 +16,18 @@ export function AmendmentTimelineModal({ row, open, onOpenChange }: {
   const visible = selected === "Todas" ? events : events.filter(event => event.track === selected);
   const currentId = [...visible].reverse().find(event => event.current)?.id;
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="amendment-timeline-modal">
-      <DialogHeader>
+    <DialogContent showCloseButton={!stitchLayout} style={stitchLayout ? stitchCardTheme : undefined} className={`amendment-timeline-modal${stitchLayout?" stitch-reference-modal":""}`}>
+      {stitchLayout ? <header className="stitch-timeline-header">
+        <DialogHeader>
+          <DialogTitle>Linha do tempo · emenda {row.amendment}</DialogTitle>
+          <DialogDescription>Eventos datados publicados pelas fontes. Situação e pagamento de uma proposta não são atribuídos automaticamente à emenda inteira.</DialogDescription>
+        </DialogHeader>
+        <DialogClose type="button" aria-label="Fechar linha do tempo" className="stitch-timeline-icon-close"><span className="material-symbols-outlined" aria-hidden="true">close</span></DialogClose>
+      </header> : <DialogHeader>
         <DialogTitle>Linha do tempo · emenda {row.amendment}</DialogTitle>
         <DialogDescription>Eventos datados publicados pelas fontes. Situação e pagamento de uma proposta não são atribuídos automaticamente à emenda inteira.</DialogDescription>
-      </DialogHeader>
-      <div className="amendment-timeline-tracks" role="group" aria-label="Trilhas da linha do tempo">
+      </DialogHeader>}
+      <div className={`amendment-timeline-tracks${stitchLayout?" stitch-timeline-tracks":""}`} role="group" aria-label="Trilhas da linha do tempo">
         {["Todas", ...tracks].map(track => <button key={track} type="button" aria-pressed={selected === track} onClick={() => setSelected(track)}>{track}</button>)}
       </div>
       <div className="amendment-timeline-scroll">
@@ -34,6 +41,7 @@ export function AmendmentTimelineModal({ row, open, onOpenChange }: {
           </li>)}
         </ol> : <p className="amendment-timeline-empty">Nenhum evento com data confirmada nesta trilha. Isso não comprova ausência de movimentação.</p>}
       </div>
+      {stitchLayout && <DialogFooter className="stitch-timeline-footer"><DialogClose type="button" className="stitch-timeline-footer-close">Fechar</DialogClose></DialogFooter>}
     </DialogContent>
   </Dialog>;
 }

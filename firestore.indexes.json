@@ -3,94 +3,400 @@
     {"collectionGroup":"trackedAmendments","queryScope":"COLLECTION","fields":[{"fieldPath":"year","order":"ASCENDING"},{"fieldPath":"authorCode","order":"ASCENDING"},{"fieldPath":"active","order":"ASCENDING"}]},
     {"collectionGroup":"trackedAmendments","queryScope":"COLLECTION","fields":[{"fieldPath":"year","order":"ASCENDING"},{"fieldPath":"authorCode","order":"ASCENDING"},{"fieldPath":"active","order":"ASCENDING"},{"fieldPath":"stage","order":"ASCENDING"}]},
     {
-      "collectionGroup": "mandateAlertJobs",
+      "collectionGroup": "sources",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "tenantId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "type",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "sources",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tenantId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "type",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "rootLeaderId",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "attendances",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "rootLeaderId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "legislativeSchedules",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "enabled",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "nextRunAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "trackedAmendments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "year",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "authorCode",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "stage",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "trackedAmendments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "year",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "authorCode",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "tenants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "parliamentarian.source",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "parliamentarian.id",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tenantId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "policyVersion",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "mandateAlertJobs",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"tenantId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "readyAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "mandateAlertJobs",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "tenantId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mandateAlertJobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "leaseUntil",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "mandateAlertOutbox",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "readyAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "mandateAlertOutbox",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "leaseUntil",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "alertDeliveryOutbox",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "readyAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "alertDeliveryOutbox",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "leaseUntil",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "mandateAlertEmailJobs",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"readyAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "readyAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "mandateAlertEmailJobs",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "leaseUntil",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "mandateAlertEmailJobs",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"tenantId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "tenantId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"observedAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "identityKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "observedAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"publishedAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "identityKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publishedAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"publishedAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "identityKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publishedAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "events",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"identityKey","order":"ASCENDING"},{"fieldPath":"read","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "identityKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "read",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "scope",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "programNotifications",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "scope",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"read","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "scope",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "read",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "programNotifications",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"scope","order":"ASCENDING"},{"fieldPath":"read","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "scope",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "read",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "bbPixSandboxBatches",
@@ -291,6 +597,102 @@
         {
           "fieldPath": "createdAt",
           "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mandatoBriefExportJobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "state",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "nextAttemptAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "relations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "kind",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tenantId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "policyVersion",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "profileIds",
+          "arrayConfig": "CONTAINS"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "v2Invitations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "state",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "profileIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "expiresAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "v2Invitations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "state",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "expiresAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mandatoBillingCharges",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tenantId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "competence",
+          "order": "ASCENDING"
         }
       ]
     }

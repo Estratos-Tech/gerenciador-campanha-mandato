@@ -1,0 +1,6 @@
+
+.mp-onboarding-email-status { min-width: 0; padding-block: var(--mp-space-4); color: var(--mp-muted); }
+.mp-onboarding-email-status h3 { color: var(--mp-ink); }
+.mp-onboarding-email-status ul { display: grid; gap: var(--mp-space-3); padding: 0; list-style: none; }
+.mp-onboarding-email-status li { border: 1px solid var(--mp-border); border-radius: var(--mp-radius-control); padding: var(--mp-space-3); overflow-wrap: anywhere; }
+.mp-onboarding-email-status small { display: block; }

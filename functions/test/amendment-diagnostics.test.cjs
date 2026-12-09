@@ -65,7 +65,7 @@ function dbFixture(){
  const parent='amendmentMonitors/'+tenant,owner={source:'camara',id:'1',name:'SYNTHETIC',budgetAuthorCode:'0001'};
  records.set('users/admin',own);records.set('tenants/'+tenant,{status:'active',parliamentarian:owner});records.set(parent,{activeScopes:[{year:2026,authorCode:'0001'}]});
  const scope=parent+'/scopes/'+require('../lib/amendment-cache').amendmentScopeHash(2026,'0001');records.set(scope,{year:2026,authorCode:'0001'});records.set(scope+'/amendments/'+code,{amendment:code,row:{amendment:code,rows:[row]}});
- return {db:{collection},records,reads};
+ return {db:{collection,doc,runTransaction:work=>work({get:r=>r.get()})},records,reads};
 }
 test('handler nega produção antes de ler banco; rejeita cursor e emenda de outro escopo',async()=>{
  const fixture=dbFixture(),env={...process.env,FUNCTIONS_EMULATOR:'true'};

@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {useLocation} from 'react-router-dom';
+import {useLocation,useNavigate} from 'react-router-dom';
 import {httpsCallable} from 'firebase/functions';
 import {functions,useFunctionsEmulator} from '@/lib/firebase';
 import {requestAmendments} from './amendments-client';
@@ -10,6 +10,7 @@ import {AmendmentsAlertsPage} from './amendments-alerts-page';
 import {MandateAlerts} from './mandate-alerts';
 import {AlertTestPanel} from './alert-test-panel';
 import {Button} from '@/components/ui/button';
+import {Badge} from '@/components/ui/badge';
 import {notificationCounts} from '@/lib/amendment-notifications-store';
 import {AmendmentsDashboardBanner} from './amendments-dashboard-layout';
 import {alertTestChanged,useAlertTestNotifications} from './use-alert-test-notifications';
@@ -34,22 +35,29 @@ const sourceFromSearch=(search:string):Source=>{
 
 export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
   const location=useLocation();
+  const navigate=useNavigate();
   const amendmentAlerts=useAmendmentNotifications(tenantId,userId);
   const testAlerts=useAlertTestNotifications(tenantId);
-  const [source,setSource]=useState<Source>(()=>sourceFromSearch(location.search));
+  const source=sourceFromSearch(location.search);
   const [visited,setVisited]=useState<Source[]>(()=>[sourceFromSearch(location.search)]);
   const [revision,setRevision]=useState(0);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [publicationsUnread,setPublicationsUnread]=useState<number|null>(null);
+  const sourceLabel=choices.find(choice=>choice.id===source)?.label||source;
+  const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;
+  const unreadBySource:Record<Source,number|null>={
+    amendments:amendmentCounts?amendmentCounts.amendments+testAlerts.events.filter(event=>event.kind==='amendments'&&!event.readAt).length:null,
+    programs:amendmentCounts?.programs??null,
+    publications:publicationsUnread,
+    tests:testAlerts.events.filter(event=>!event.readAt).length,
+  };
   useEffect(()=>{
-    const selected=sourceFromSearch(location.search);
-    setSource(selected);
-    setVisited(current=>current.includes(selected)?current:[...current,selected]);
-  },[location.search]);
+    setVisited(current=>current.includes(source)?current:[...current,source]);
+  },[source]);
   useEffect(()=>{
     const params=new URLSearchParams(location.search),id=params.get('alerta');
-    if(!id||!/^[a-f0-9-]{36,64}$/i.test(id)||source!==sourceFromSearch(location.search))return;
+    if(!id||!/^[a-f0-9-]{36,64}$/i.test(id))return;
     const targetId=`${source}-${id}`;
     let highlighted:HTMLElement|null=null;
     const locate=()=>{
@@ -112,6 +120,13 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
     }
     setRevision(value=>value+1);setBusy(false);
   }
+  function openSource(selected:Source){
+    setVisited(current=>current.includes(selected)?current:[...current,selected]);
+    const params=new URLSearchParams(location.search);
+    params.set('origem',selected);
+    params.delete('alerta');
+    navigate({pathname:location.pathname,search:`?${params.toString()}`});
+  }
   return <section className="amendments-prototype alert-center-page">
     <AmendmentsDashboardBanner titleId="alert-center-title" eyebrow="Monitoramento do mandato" title="Alertas" description="Emendas, programas, publicações oficiais e notícias em um só lugar. A leitura pertence apenas à sua conta." status={<>
         <Button variant="outline" disabled={busy} onClick={()=>void markAll()}>{busy?'Marcando…':'Marcar alertas de todas as origens como lidos'}</Button>
@@ -119,15 +134,14 @@ export function AlertCenter({tenantId,userId}:{tenantId:string;userId:string}){
     {error&&<p role="alert" className="rounded-xl border border-destructive p-4 text-sm text-destructive">{error}</p>}
     <nav aria-label="Origem dos alertas" className="alert-center-navigation flex flex-wrap gap-2">
       {choices.map(choice=>{
-        const amendmentCounts=amendmentAlerts.data?notificationCounts(amendmentAlerts.data):null;
-        const count=choice.id==='amendments'?(amendmentCounts?.amendments||0)+testAlerts.events.filter(event=>event.kind==='amendments'&&!event.readAt).length:choice.id==='programs'?amendmentCounts?.programs:choice.id==='tests'?testAlerts.events.filter(event=>!event.readAt).length:publicationsUnread;
-        return <Button key={choice.id} type="button" variant="outline" aria-current={source===choice.id?'page':undefined} onClick={()=>{setSource(choice.id);setVisited(current=>current.includes(choice.id)?current:[...current,choice.id]);}}>{choice.label}{typeof count==='number'&&count>0?<span className="alert-unread-count" aria-label={`${count} não lidos`}>{count>99?'99+':count}</span>:null}</Button>;
+        const count=unreadBySource[choice.id];
+        return <Button key={choice.id} type="button" variant="outline" aria-current={source===choice.id?'page':undefined} onClick={()=>openSource(choice.id)}>{choice.label}{typeof count==='number'&&count>0?<span className="alert-unread-count" aria-label={`${count} não lidos`}>{count>99?'99+':count}</span>:null}</Button>;
       })}
     </nav>
     <div className="alert-center-panel amendments-standard-card p-4 sm:p-6">
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-        <div><p className="eyebrow">Origem dos alertas</p><h2 className="text-xl font-black">{choices.find(choice=>choice.id===source)?.label}</h2><p className="mt-1 text-sm text-muted-foreground">{sectionDescriptions[source]}</p></div>
-        <Button type="button" variant="outline" disabled={busy} onClick={()=>void markSource()}>{busy?'Marcando…':'Marcar todos'}</Button>
+        <div><p className="eyebrow">Origem dos alertas</p><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-black">{sourceLabel}</h2>{typeof unreadBySource[source]==='number'&&<Badge variant={unreadBySource[source]?'secondary':'outline'}>{unreadBySource[source]} não lidos</Badge>}</div><p className="mt-1 text-sm text-muted-foreground">{sectionDescriptions[source]}</p></div>
+        <Button type="button" variant="outline" aria-label={`Marcar todos os alertas de ${sourceLabel} como lidos`} title={`Marcar todos os alertas de ${sourceLabel} como lidos`} disabled={busy} onClick={()=>void markSource()}>{busy?'Marcando…':'Marcar todos'}</Button>
       </header>
       <div hidden={source!=='amendments'}><AmendmentsAlertsPage key={`amendments:${revision}`} tenantId={tenantId} cacheUserId={userId} kind="amendments" embedded/></div>
       {visited.includes('programs')&&<div hidden={source!=='programs'}><AmendmentsAlertsPage key={`programs:${revision}`} tenantId={tenantId} cacheUserId={userId} kind="programs" programView="alerts" embedded/></div>}

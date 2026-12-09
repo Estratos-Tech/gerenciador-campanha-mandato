@@ -8,6 +8,7 @@ import {prepareLocalFunctionsIdentity} from './functions-local-identity.mjs';
 import {createLocalLifetime} from './functions-local-lifetime.mjs';
 import {localFunctionsCommand} from './functions-local.mjs';
 import {resolveFirebaseConfig} from '../lib/firebase-config.mjs';
+import {resolveAppCheckSiteKey} from '../lib/firebase-app-check-config.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 export async function launchCompose(env=process.env,dependencies={}){
@@ -19,12 +20,13 @@ export async function launchCompose(env=process.env,dependencies={}){
     const port=selected.DEV_PORT||'5173';
     if(!/^\d+$/.test(port)||Number(port)<1024||Number(port)>65535)throw Error('DEV_PORT deve estar entre 1024 e 65535.');
     resolveFirebaseConfig({VITE_DEPLOY_ENVIRONMENT:'homologacao',VITE_FIREBASE_CONFIG:selected.HOMOLOG_FIREBASE_WEB_CONFIG,DEV:true});
+    const appCheckSiteKey=resolveAppCheckSiteKey(selected.VITE_APP_CHECK_SITE_KEY,{required:false});
     const backendFile=selected.FUNCTIONS_LOCAL_ENV_FILE;
     if(!backendFile||!isAbsolute(backendFile)||!(dependencies.isFile||((file)=>statSync(file).isFile()))(backendFile))throw Error('FUNCTIONS_LOCAL_ENV_FILE deve apontar para um arquivo HML existente, por caminho absoluto.');
     const identity=await (dependencies.prepareIdentity||prepareLocalFunctionsIdentity)({...env,FUNCTIONS_LOCAL_ACCOUNT_ID:selected.FUNCTIONS_LOCAL_ACCOUNT_ID},{lifetime});
     lifetime.register(identity.cleanup);
     lifetime.signal.throwIfAborted();
-    const childEnv={...env,HOMOLOG_FIREBASE_WEB_CONFIG:selected.HOMOLOG_FIREBASE_WEB_CONFIG,DEV_PORT:port,FUNCTIONS_LOCAL_ENV_FILE:backendFile,FUNCTIONS_LOCAL_CREDENTIAL_DIR:dirname(identity.path)};
+    const childEnv={...env,HOMOLOG_FIREBASE_WEB_CONFIG:selected.HOMOLOG_FIREBASE_WEB_CONFIG,VITE_APP_CHECK_SITE_KEY:appCheckSiteKey??'',DEV_PORT:port,FUNCTIONS_LOCAL_ENV_FILE:backendFile,FUNCTIONS_LOCAL_CREDENTIAL_DIR:dirname(identity.path)};
     delete childEnv.FIREBASE_TOKEN;
     console.log(`Compose FNS: frontend http://127.0.0.1:${port}/emendas; Functions 5011; Emulator UI http://127.0.0.1:4011. Auth/Firestore/Storage remotos em HML.`);
     const child=(dependencies.spawn||spawn)('docker',['compose','--env-file','.env.homologacao','up','--build','--abort-on-container-exit'],{cwd:root,env:childEnv,stdio:'inherit'});

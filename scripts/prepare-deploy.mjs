@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { resolveFirebaseConfig } from '../lib/firebase-config.mjs';
+import { resolveAppCheckSiteKey } from '../lib/firebase-app-check-config.mjs';
 
 const PRODUCTION_PROJECT = 'campanha-ulissis-lima';
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -31,6 +32,7 @@ export function prepareDeploy(source, env) {
     throw new Error('FIREBASE_HOSTING_SITES must be a nonempty JSON array of unique valid site IDs');
   }
   const webConfig = parse(requireValue(env, 'FIREBASE_WEB_CONFIG'), 'FIREBASE_WEB_CONFIG');
+  const appCheckSiteKey = resolveAppCheckSiteKey(requireValue(env, 'FIREBASE_APP_CHECK_SITE_KEY'), { label: 'FIREBASE_APP_CHECK_SITE_KEY' });
   if (!object(webConfig) || webConfig.projectId !== project) throw new Error('Web config projectId must equal FIREBASE_PROJECT_ID');
   for (const key of ['apiKey', 'authDomain', 'appId']) {
     if (typeof webConfig[key] !== 'string' || !webConfig[key].trim() || /[\r\n]/.test(webConfig[key])) throw new Error(`Web config requires ${key}`);
@@ -57,7 +59,7 @@ export function prepareDeploy(source, env) {
   if (templates.some((template) => !isDeepStrictEqual(template, templates[0]))) throw new Error('Hosting templates differ; explicit template selection is required');
   return {
     config: { ...structuredClone(source), hosting: sites.map((site) => ({ ...structuredClone(templates[0]), site })) },
-    project, sites, environment, webConfig,
+    project, sites, environment, webConfig, appCheckSiteKey,
   };
 }
 
@@ -67,6 +69,7 @@ export function main(env = process.env) {
   if (env.GITHUB_ENV) {
     // Compact JSON keeps public config on one line; never export credentials or tokens.
     writeFileSync(env.GITHUB_ENV, `VITE_FIREBASE_CONFIG=${JSON.stringify(prepared.webConfig)}\n`, { flag: 'a' });
+    writeFileSync(env.GITHUB_ENV, `VITE_APP_CHECK_SITE_KEY=${prepared.appCheckSiteKey}\n`, { flag: 'a' });
   }
   const sha = env.GITHUB_SHA || 'local';
   if (!/^(?:[a-f0-9]{40}|local)$/.test(sha)) throw new Error('Invalid SHA');

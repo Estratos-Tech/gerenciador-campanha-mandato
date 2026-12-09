@@ -80,3 +80,5 @@ devenv.local.yaml
 /firebase-app/.vite-cache/
 
 !.env.homologacao.example
+!.env.producao.example
+/firebase.manual-*.json

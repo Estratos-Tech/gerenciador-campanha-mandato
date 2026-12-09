@@ -115,12 +115,12 @@ function Profile({profile,onNavigate}:{profile:BeneficiaryProfile|MultiYearBenef
   ];
   return <div className="amendments-beneficiary-profile">
     <section className="amendments-beneficiary-summary" aria-labelledby="beneficiary-summary-title">
-      <header className="amendments-beneficiary-summary-head"><div><p className="eyebrow">Leitura financeira</p><h2 id="beneficiary-summary-title">Valores vinculados ao beneficiário</h2><p>Somente fatos publicados para este CNPJ{multi?` nos exercícios ${profile.selectedYears.join(', ')}`:''}. Cada indicador considera apenas sua própria etapa financeira. Etapas e fontes diferentes não são somadas entre si.</p></div></header>
-      <div className="beneficiary-summary-grid">{indicators.map(([label,metric],index)=><article className="card kpi beneficiary-summary-card" key={label} style={{"--tone":["var(--primary)","var(--violet)","var(--success)","var(--primary-strong)","var(--warning)","var(--muted)"][index]} as CSSProperties}>
-        <div className="kpi-label"><span>{label}</span><span>—</span></div>
+      <header className="amendments-beneficiary-summary-head"><div><p className="eyebrow">Leitura financeira</p><h2 id="beneficiary-summary-title">Valores vinculados ao beneficiário</h2><p>Somente fatos publicados para este CNPJ {multi?`nos exercícios ${profile.selectedYears.join(', ')}`:`no exercício ${profile.year}`}. Cada indicador considera apenas sua própria etapa financeira. Etapas e fontes diferentes não são somadas entre si.</p></div></header>
+      <div className="beneficiary-summary-grid">{indicators.map(([label,metric],index)=><article className="card kpi beneficiary-summary-card" key={label} data-metric-tone={index>=4?"success":"primary"} style={{"--tone":index>=4?"var(--success)":"var(--primary)"} as CSSProperties}>
+        <div className="kpi-label"><span>{label}</span><span aria-hidden="true">—</span></div>
         <p className={`kpi-value${metric.amount===null?" unavailable":""}`}>{beneficiaryMoney(metric.amount)}</p>
         <span className="amendment-metric-coverage" data-coverage={metric.coverage}>{coverageLabel(metric.coverage)}</span>
-        <details className="kpi-explanation"><summary>Entenda o indicador</summary><p>{metric.note}</p></details>
+        <details className="kpi-explanation"><summary aria-label={`Entenda o indicador ${label}`}>Entenda o indicador</summary><p>{metric.note}</p></details>
       </article>)}</div>
     </section>
     <section className="amendments-beneficiary-company">
@@ -181,11 +181,16 @@ export function AmendmentsBeneficiariesPage({tenantId}:{tenantId:string}){
   const [input,setInput]=useState("");const [selectedYears,setSelectedYears]=useState<number[]>(cachedContext?.years||[]);
   const [profile,setProfile]=useState<BeneficiaryProfile|MultiYearBeneficiaryProfile|null>(null);const [loading,setLoading]=useState(false);const [error,setError]=useState("");
   const [yearsError,setYearsError]=useState("");
+  const [contextFailed,setContextFailed]=useState(false);
+  const [contextLoading,setContextLoading]=useState(!cachedContext);
+  const [contextRetry,setContextRetry]=useState(0);
   const requestId=useRef(0);
+  const previousTenantId=useRef(tenantId);
   const deepLink=useRef(readBeneficiaryDeepLink());
-  useEffect(()=>{requestId.current++;setProfile(null);setInput("");setLoading(false);},[tenantId]);
+  useEffect(()=>{if(previousTenantId.current===tenantId)return;previousTenantId.current=tenantId;requestId.current++;setProfile(null);setInput("");setLoading(false);},[tenantId]);
   useEffect(()=>{
     let active=true;
+    setContextLoading(true);setContextFailed(false);setYearsError("");
     void cachedAmendmentsRead("context",contextScope,async()=>
       (await requestAmendments<BeneficiaryContext>(tenantId,"context")).data
     ).then(data=>{
@@ -193,9 +198,10 @@ export function AmendmentsBeneficiariesPage({tenantId}:{tenantId:string}){
       setContext(data);
       setSelectedYears(current=>current.length?current.filter(year=>data.years.includes(year)):data.years);
       setYearsError(data.years.length?"":"Nenhum exercício autorizado disponível.");
-    }).catch(()=>{if(active)setYearsError("Não foi possível carregar os exercícios.");});
+    }).catch(()=>{if(active){setContextFailed(true);setYearsError("Não foi possível carregar os exercícios.");}})
+      .finally(()=>{if(active)setContextLoading(false);});
     return()=>{active=false;};
-  },[tenantId,contextScope[0]]);
+  },[tenantId,contextScope[0],contextRetry]);
   const queryProfile=useCallback((cnpj:string,years:number[])=>{
     const id=++requestId.current;
     const selected=[...new Set(years)].sort((a,b)=>b-a);
@@ -234,11 +240,11 @@ export function AmendmentsBeneficiariesPage({tenantId}:{tenantId:string}){
     <AmendmentsDashboardBanner titleId="beneficiary-page-title" className="amendments-beneficiary-hero" eyebrow="Consulta de emendas" title="Consulta de beneficiários" description="Consulte um CNPJ e veja seu cadastro empresarial e somente os vínculos publicados para ele nas emendas do parlamentar deste cliente." status={<><span className="chip">CNPJ exato</span><span className="chip">Exercícios selecionáveis</span><span className="chip warning">Sem somar fontes</span></>} visual={<BeneficiaryNeuralMap/>}/>
     <form className="topbar amendments-beneficiary-search amendments-search-panel" onSubmit={submit} aria-busy={loading}>
       <label htmlFor="beneficiary-cnpj">CNPJ<input id="beneficiary-cnpj" value={input} onChange={event=>setInput(event.target.value)} inputMode="numeric" autoComplete="off" placeholder="00.000.000/0000-00" maxLength={18} aria-invalid={!!error} aria-describedby={error?"beneficiary-query-error":undefined}/></label>
-      <div className="beneficiary-years-field"><span id="beneficiary-years-label">Exercícios</span>{context?.years.length?<details className="beneficiary-years-picker"><summary aria-label={`Exercícios selecionados: ${selectedYears.length?selectedYears.join(', '):'nenhum'}`}><span>{selectedYears.length===context.years.length?`Todos os exercícios (${selectedYears.length})`:selectedYears.length?selectedYears.join(', '):'Selecione os exercícios'}</span></summary><div className="beneficiary-years-options"><button type="button" onClick={()=>{setSelectedYears(context.years);setError("");}}>Selecionar todos</button>{context.years.map(item=><label key={item}><input type="checkbox" checked={selectedYears.includes(item)} onChange={event=>{setSelectedYears(current=>event.target.checked?[...current,item].sort((a,b)=>b-a):current.filter(year=>year!==item));setError("");}}/>{item}</label>)}</div></details>:<div className="beneficiary-years-unavailable" role="status" aria-labelledby="beneficiary-years-label">{yearsError?"Indisponível":"Carregando exercícios…"}</div>}</div>
-      <button type="submit" disabled={loading||!selectedYears.length||selectedYears.some(year=>!context?.years.includes(year))}>{loading?"Consultando…":"Consultar CNPJ"}</button>
+      <div className="beneficiary-years-field"><span id="beneficiary-years-label">Exercícios</span>{context?.years.length&&!contextFailed?<details className="beneficiary-years-picker"><summary aria-label={`Exercícios selecionados: ${selectedYears.length?selectedYears.join(', '):'nenhum'}`}><span>{selectedYears.length===context.years.length?`Todos os exercícios (${selectedYears.length})`:selectedYears.length?selectedYears.join(', '):'Selecione os exercícios'}</span></summary><div className="beneficiary-years-options"><button type="button" onClick={()=>{setSelectedYears(context.years);setError("");}}>Selecionar todos</button>{context.years.map(item=><label key={item}><input type="checkbox" checked={selectedYears.includes(item)} onChange={event=>{setSelectedYears(current=>event.target.checked?[...current,item].sort((a,b)=>b-a):current.filter(year=>year!==item));setError("");}}/>{item}</label>)}</div></details>:<div className="beneficiary-years-unavailable" role="status" aria-labelledby="beneficiary-years-label">{contextLoading?"Carregando exercícios…":"Indisponível"}</div>}</div>
+      <button type="submit" disabled={loading||contextFailed||!selectedYears.length||selectedYears.some(year=>!context?.years.includes(year))}>{loading?"Consultando…":"Consultar CNPJ"}</button>
     </form>
     {profile&&selectionPending&&<p className="amendments-beneficiary-pending" role="status">Seleção alterada. O resultado abaixo ainda corresponde ao CNPJ {formatCnpj(profile.cnpj)} nos exercícios {displayedYears.join(", ")}. Clique em “Consultar CNPJ” para aplicar a nova seleção.</p>}
-    {yearsError&&<p className="amendments-beneficiary-context-error" role="status">{yearsError}</p>}
+    {yearsError&&<div className="amendments-beneficiary-context-error" role={contextFailed?"alert":"status"}><span>{yearsError}</span>{contextFailed&&<button type="button" className="beneficiary-context-retry" onClick={()=>setContextRetry(current=>current+1)} disabled={contextLoading}>Tentar carregar exercícios novamente</button>}</div>}
     {error&&<p id="beneficiary-query-error" className="amendments-beneficiary-error" role="alert">{error}</p>}
     {profile&&<Profile profile={profile}/>}
   </div>;

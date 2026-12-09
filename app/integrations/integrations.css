@@ -1,0 +1,15 @@
+.mp-integration-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--mp-space-4); margin-bottom: var(--mp-space-6); }
+.mp-integration-toolbar label { min-width: 150px; font-size: var(--mp-text-xs); }
+.mp-integration-guide { display: flex; gap: var(--mp-space-4); padding: var(--mp-space-6); margin-block: var(--mp-space-5); }
+.mp-integration-guide > svg { color: var(--mp-accent); flex-shrink: 0; }
+.mp-integration-guide h2 { font-size: var(--mp-text-sm); font-weight: 650; margin: 0 0 var(--mp-space-2); }
+.mp-integration-guide p { font-size: var(--mp-text-xs); line-height: 1.6; color: var(--mp-muted); max-width: 65ch; margin: 0; text-wrap: pretty; }
+.mp-source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mp-space-5); }
+.mp-source-card { min-width: 0; padding: var(--mp-space-6); }
+.mp-source-heading { display: flex; justify-content: space-between; align-items: start; gap: var(--mp-space-3); }
+.mp-source-card h2 { font-size: 1.125rem; font-weight: 650; margin: 0 0 var(--mp-space-3); text-wrap: balance; }
+.mp-source-card small { font-size: var(--mp-text-xs); color: var(--mp-muted); line-height: 1.6; }
+.mp-source-card .mp-console-dl { font-variant-numeric: tabular-nums; }
+.mp-integration-footnote { display: flex; align-items: start; gap: var(--mp-space-3); margin-top: var(--mp-space-6); }
+@media (max-width: 1000px) { .mp-source-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .mp-source-card { padding: var(--mp-space-5); } .mp-source-card .mp-dialog-actions { flex-direction: row; } .mp-source-card .mp-dialog-actions button { flex: 1 1 130px; } }

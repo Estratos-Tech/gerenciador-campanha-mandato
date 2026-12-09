@@ -30,6 +30,16 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 - Estado OAuth deve ser de uso único, ter validade e estar vinculado ao tenant/usuário que iniciou o fluxo.
 - Tokens Meta e chaves de IA ficam em configuração protegida e nunca retornam ao frontend.
 - Métricas devem exibir período, limitações e indisponibilidades da API.
+- Na visão geral, a falha no carregamento ou a ausência de um indicador mostra “—”; zero aparece somente quando o valor zero foi recebido ou calculado de dados disponíveis. Listas não carregadas mostram falha de consulta, distinta de uma lista vazia confirmada. A legenda de origem não afirma conexão com o Instagram nem carregamento do TSE quando esses dados faltam.
+- Na estratégia individual, a lista de posts distingue consulta falha de ausência confirmada de posts e oferece nova tentativa de leitura. A seleção continua limitada a 100 posts e expõe o estado escolhido no controle.
+- A consulta ao histórico de uma estratégia preserva as mensagens se o Instagram não fornecer os posts; a resposta indica separadamente que os posts não foram carregados. A consulta isolada de posts propaga a falha para permitir nova tentativa na interface.
+- Erros internos genéricos da integração recebem uma orientação da operação na interface; mensagens específicas e úteis devolvidas pelo serviço permanecem visíveis.
+- Se a carga inicial falhar, a visão geral oferece nova tentativa e mantém indisponíveis as ações de salvar perfil, criar estratégia ou consultar a IA até os dados serem carregados.
+- Para uma estratégia existente, falha ao buscar o histórico da conversa aparece separada de uma conversa vazia, com nova tentativa; análise e envio de mensagens aguardam a leitura do histórico. Uma estratégia recém-criada começa com histórico vazio válido.
+- A análise individual salva o contexto editado antes de consultar a IA. Se o salvamento falhar, a consulta não é enviada e a mensagem digitada permanece disponível para nova tentativa.
+- A interface adiciona pergunta e resposta ao histórico visível somente após o retorno bem-sucedido da operação de conversa ou pesquisa. Em falha, não mostra pergunta isolada como histórico concluído e preserva o texto digitado para nova tentativa.
+- Em Meu Resultado, a conversa sobre o candidato pode ser carregada sem métricas ou conexão ativa do Instagram. Falha na leitura do histórico oferece nova tentativa e bloqueia o envio até a leitura concluir; falha no envio preserva o texto digitado e não cria uma pergunta isolada na interface. O contexto da IA inclui métricas do Instagram somente quando disponíveis.
+- Falhas genéricas das operações de Instagram recebem mensagens específicas da ação e estado de erro acessível. Se a consulta de outro período falhar, as últimas métricas carregadas permanecem identificadas pelo período original; a ausência de uma primeira consulta bem-sucedida oferece nova tentativa.
 - Dados eleitorais, financeiros e sociais mantêm sua origem; agregação não transforma estimativa em fato.
 - A IA não recebe autoridade para alterar dados, publicar conteúdo ou consultar outro tenant.
 - Links e IDs citados pela IA devem ser validados contra o contexto permitido quando usados como evidência.
@@ -37,6 +47,7 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 ## Implementação e testes
 
 - Interface: `app/strategy-view.tsx`, `app/instagram-analytics-settings.tsx`.
+- A tela `/estrategias` e seus detalhes usam controles e superfícies Stitch em `components/stitch/strategy.css`, com cores semânticas em `components/stitch/tokens.css`. A navegação entre lista, criação e detalhe usa React Router, inclusive links diretos e histórico do navegador. O destino C02 v2 e as ações de leitura, escrita e análise estão descritos no [contrato da estratégia](../specs/estrategia-e-instagram.md#6-contrato-de-api); o fluxo legado continua administrativo. A conexão OAuth do Instagram permanece em Configurações para a política legada, e suas métricas em Meu Resultado seguem seu fluxo atual.
 - Backend: `functions/src/instagram-analytics.ts` e roteamento administrativo em `functions/src/index.ts`.
 - Agendamento: `snapshotInstagramAnalytics`.
 

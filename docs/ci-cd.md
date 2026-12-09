@@ -47,7 +47,7 @@ A fixture de compilação nunca é usada por `dev`, Compose ou publicação. O j
 
 O job `deploy` depende dos dois jobs anteriores, roda apenas após push em `developer`, faz checkout do mesmo SHA e usa o environment `homologacao`. Ele:
 
-1. Valida todas as variáveis obrigatórias antes de autenticar.
+1. Valida todas as variáveis obrigatórias antes de autenticar, incluindo a chave pública do App Check.
 2. Gera `firebase.ci.json`, preservando regras/índices/Functions e o template de Hosting de `firebase.json`, mas substituindo os sites pelos explicitamente configurados no environment. Templates de Hosting divergentes são rejeitados, em vez de escolher silenciosamente um deles.
 3. Exporta a configuração pública do frontend em `VITE_FIREBASE_CONFIG` e recompila para o ambiente selecionado. O artefato é reconstruído a partir do SHA validado; não se promove o bundle de homologação para produção.
 4. Autentica com `google-github-actions/auth` por OIDC/WIF e Application Default Credentials, sem chave JSON permanente.
@@ -93,6 +93,7 @@ Usar **Environment variables** (`vars`), com valores próprios para cada ambient
 | `FIREBASE_PROJECT_ID` | ID real do projeto. Produção exige `campanha-ulissis-lima`; homologação rejeita esse ID e projetos `demo-*` |
 | `FIREBASE_HOSTING_SITES` | Array JSON não vazio de IDs de sites já criados, por exemplo `["site-homologacao"]`; o exemplo não é um recurso provisionado |
 | `FIREBASE_WEB_CONFIG` | Objeto JSON público fornecido pelo app web Firebase, com `apiKey`, `authDomain`, `projectId`, `appId`, `storageBucket` e `messagingSenderId` obrigatórios |
+| `FIREBASE_APP_CHECK_SITE_KEY` | Chave **pública** reCAPTCHA v3 do app web daquele ambiente; obrigatória para preparar/publicar o bundle |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Recurso completo `projects/NUMERO/locations/global/workloadIdentityPools/POOL/providers/PROVIDER` |
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | E-mail da conta de serviço de deploy daquele ambiente |
 
@@ -180,3 +181,13 @@ O procedimento remoto de recuperação ainda não foi ensaiado. Validá-lo prime
 - [GitHub: deployments, environments e regras de proteção](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
 - [Google Cloud: Workload Identity Federation para pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
 - [Action oficial de autenticação Google Cloud](https://github.com/google-github-actions/auth)
+
+O grupo principal do roteiro de integração inicia Auth e Firestore emulados no projeto demo; o grupo de governança conserva seu Firestore isolado. Isso permite verificar cadastro/login local e o ciclo C02 sem identidade remota, sem alterar gates ou a exigência de App Check das Callables. Escopo e comando direcionado em [Testes](testing.md#login-convite-e-onboarding-com-auth-local).
+
+## App Check no bundle de homologação
+
+O GitHub Environment `homologacao` fornece `vars.FIREBASE_APP_CHECK_SITE_KEY`. O job de deploy entrega esse valor ao preflight; `prepare-deploy.mjs` o valida e exporta `VITE_APP_CHECK_SITE_KEY` por `GITHUB_ENV`, antes de `npm run check:deploy`. Configuração ausente, vazia, com whitespace/controles ou formato inseguro impede a preparação antes da autenticação de deploy. O build Vite também exige a variável diretamente, cobrindo builds manuais que não passam pelo preflight. A validação de formato não comprova registro no provedor nem correspondência com o app.
+
+O provisionamento externo segue [Operação — App Check](operations.md#app-check-para-equipe-c02-em-homologação). A chave pública pertence a Environment variables, não a Secret Manager nem à coleção cifrada de credenciais backend. A chave secreta do provedor não entra em `VITE_*`, YAML, `GITHUB_ENV` ou bundle. Não substituir uma pela outra.
+
+`npm run check:build` injeta uma chave pública sintética de compilação, separada do fluxo de deploy; ela não atesta requisições. Nenhuma fixture é fallback para a variável real do job. O workflow não fornece debug token, não desativa `enforceAppCheck` e não habilita os gates C02. A passagem para E2E está no [roteiro de ambiente](specs/mandato-prime-backend-readiness.md#e2e-autenticado-de-equipe-em-homologação).

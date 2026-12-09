@@ -13,6 +13,177 @@ const req=(data,tenantId=a)=>({auth:{uid,token:{email:'admin@example.test'}},dat
 let contact;
 before(async()=>{await db.collection('users').doc(uid).set({active:true,role:'admin',tenantId:a});for(const id of [a,b])await db.collection('tenants').doc(id).set({status:'active'});});
 after(()=>{global.fetch=originalFetch;authFixture.getUser=originalGetUser;return db.terminate();});
+
+test('resumo executivo C05 usa projeção do gabinete sem envelope e respeita revogação e autoria',async()=>{
+ const {Timestamp}=require('firebase-admin/firestore');
+ const {amendmentIdentityFingerprint,amendmentScopeHash}=require('../lib/amendment-cache');
+ const {mergeAmendments}=require('../lib/amendments-unified');
+ const {executiveBudgetContinuation,renderBudgetExecutive,renderBudgetExecutivePage}=require('../lib/whatsapp-budget-executive');
+ const tenantId=prefix+'-executive',userId=prefix+'-executive-user';
+ const owner={source:'camara',id:'99998888',name:'AUTORIA SINTÉTICA',budgetAuthorCode:'9999'};
+ const user=db.collection('users').doc(userId),tenantRef=db.collection('tenants').doc(tenantId);
+ await tenantRef.set({status:'active',parliamentarian:owner});
+ await user.set({active:true,role:'admin',tenantId});
+ const saved=await handleWhatsAppAssistant({auth:{uid:userId,token:{}},data:{tenantId,assistantAction:'saveContact',
+  contact:{userId,name:'Equipe Sintética',phone:'5561999994444',modules:['emendas'],enabled:true,consent:true}}});
+ const linked=saved.contacts[0];
+ const monitor=db.collection('amendmentMonitors').doc(tenantId);
+ const amendment='202699990001',year=2026;
+ const raw=(source,id,extra)=>({source,id,amendment,year,beneficiary:'',status:'',date:'',amount:null,payment:false,detail:'',...extra});
+ const rows=[raw('siop','siop-synthetic',{budgetAmount:100,beneficiaryAmount:100,committed:50,budgetProgrammingCode:'p',budgetClassificationCode:'c',
+  beneficiaryDocument:'00000000000001',municipality:'Cidade Sintética',uf:'RO',budgetUnit:'36901'}),
+  raw('transparencia','portal-synthetic',{committed:50,paid:20,remainsPaid:0})];
+ const sources=[{source:'siop',status:'ok'},{source:'transparencia',status:'ok'}];
+ const scope=monitor.collection('scopes').doc(amendmentScopeHash(year,'9999'));
+ const batch=db.batch();
+ batch.set(monitor,{identityFingerprint:amendmentIdentityFingerprint(owner),
+  activeScopes:[{year,authorCode:'9999',scope:'a'.repeat(64),verified:true}],sourceMode:'public'});
+ batch.set(scope,{year,authorCode:'9999',schemaVersion:2,generatedAt:Timestamp.now(),sourceStatuses:{siop:'ok',transparencia:'ok'}});
+ batch.set(scope.collection('amendments').doc(amendment),{active:true,row:mergeAmendments(rows,year,'9999',sources)[0]});
+ for(const source of sources)batch.set(scope.collection('sources').doc(source.source),{...source,successAt:Timestamp.now()});
+ await batch.commit();
+ const query={module:'emendas',view:'executive',year};
+ const result=await assistantData(linked,'emendas',query);
+ assert.equal(result.executiveSummary.amendments,1);
+ assert.equal(result.executiveSummary.funnel.comparisons.find(item=>item.key==='paid').ratePercent,40);
+ assert.match(renderBudgetExecutive(result),/Pago total \/ Empenhado: 40%/);
+ assert.equal((await monitor.get()).get('encrypted'),undefined);
+ const oldYear=2025,oldCode='202599990001';
+ const oldRows=rows.map(row=>({...row,year:oldYear,amendment:oldCode,
+   ...(row.source==='siop'?{budgetAmount:200,beneficiaryAmount:200,committed:100}:{committed:100,paid:90,remainsPaid:0})}));
+ const oldScope=monitor.collection('scopes').doc(amendmentScopeHash(oldYear,'9999'));
+ const next=db.batch();
+ next.update(monitor,{activeScopes:[
+  {year,authorCode:'9999',scope:'a'.repeat(64),verified:true},
+  {year:oldYear,authorCode:'9999',scope:'b'.repeat(64),verified:true},
+ ]});
+ next.set(oldScope,{year:oldYear,authorCode:'9999',schemaVersion:2,generatedAt:Timestamp.fromDate(new Date('2025-12-01T12:00:00Z')),
+  sourceStatuses:{siop:'ok',transparencia:'ok'}});
+ next.set(oldScope.collection('amendments').doc(oldCode),{active:true,row:mergeAmendments(oldRows,oldYear,'9999',sources)[0]});
+ for(const source of sources)next.set(oldScope.collection('sources').doc(source.source),{...source,successAt:Timestamp.now()});
+ await next.commit();
+ const multiple=await assistantData(linked,'emendas',{module:'emendas',view:'executive',years:[2025,2026]});
+ assert.deepEqual(multiple.executiveSummary.years,[2025,2026]);
+ assert.equal(multiple.executiveSummary.metrics.find(item=>item.key==='paid').amount,110);
+ assert.equal(multiple.executiveSummary.funnel.comparisons.find(item=>item.key==='paid').ratePercent,73.33);
+ assert.equal(multiple.exercises.length,2);
+ assert.equal(multiple.executiveSummary.territory.states[0].uf,'RO');
+ assert.equal(multiple.executiveSummary.territory.states[0].metrics.find(item=>item.key==='indications').knownAmount,300);
+ assert.equal(multiple.executiveSummary.territory.states[0].metrics.find(item=>item.key==='indications').amount,null);
+ const municipal=await assistantData(linked,'emendas',{module:'emendas',view:'executive',years:[2025,2026],groupBy:'municipality',uf:'RO',municipality:'Cidade Sintética'});
+ assert.match(renderBudgetExecutive(municipal),/Cidade Sintética\/RO: 2 emenda/);
+ assert.match(renderBudgetExecutive(municipal),/Indicações: R\$\s*300,00 de parcelas conhecidas/);
+ const ministerial=await assistantData(linked,'emendas',{module:'emendas',view:'executive',years:[2025,2026],groupBy:'ministry'});
+ assert.deepEqual(ministerial.executiveSummary.ministries.organs.map(item=>item.key),['2025:36000','2026:36000']);
+ assert.match(renderBudgetExecutive(ministerial),/2025 — 36000/);
+ const territorialQuery={module:'emendas',view:'executive',years:[2025,2026],groupBy:'uf',uf:'RO'};
+ const territorial=await assistantData(linked,'emendas',territorialQuery);
+ const territorialText=renderBudgetExecutive(territorial);
+ assert.match(territorialText,/RO: 2 emenda/);
+ assert.match(territorialText,/Indicações: R\$\s*300,00 de parcelas conhecidas/);
+ assert.match(territorialText,/Pago: indisponível/);
+ assert.match(territorialText,/total completo da UF e taxas de execução indisponíveis/);
+ assert.doesNotMatch(territorialText,/Pago total: R\$\s*110,00|73,33%/);
+ const missingTerritory=await assistantData(linked,'emendas',{...territorialQuery,uf:'SC'});
+ assert.match(renderBudgetExecutive(missingTerritory),/SC: projeção territorial indisponível/);
+ for(const invalid of [{...territorialQuery,uf:'XX'},{...territorialQuery,rp:'RP6'},
+  {...territorialQuery,groupBy:undefined},{...territorialQuery,municipality:'1100205'}]){
+  const invalidResult=await assistantData(linked,'emendas',invalid);
+  assert.equal(invalidResult.executiveSummary,undefined);
+ }
+ // Run the real conversation/job path with provider mocks: no model arithmetic or live sends.
+ const {processAssistantWhatsApp}=require('../lib/whatsapp-assistant');
+ const {hash}=require('../lib/whatsapp-assistant-core');
+ process.env.BB_BANK_CONFIG_KEY=Buffer.alloc(32,7).toString('base64');
+ await user.update({platformRole:'platform_admin'});
+ const stateRequest={auth:{uid:userId,token:{}},data:{tenantId,assistantAction:'state'}};
+ const configuration=await handleWhatsAppAssistant(stateRequest);
+ await handleWhatsAppAssistant({...stateRequest,data:{tenantId,assistantAction:'saveIntegration',version:configuration.integration.version,
+  values:{enabled:true,businessPhone:'5561999990001',accountId:'a'.repeat(32),aiToken:'test',phoneNumberId:'123',metaToken:'test',appSecret:'test-secret',verifyToken:'verify'}}});
+ const fetchBefore=global.fetch,sent=[],files=[];
+ global.fetch=async(url,options)=>{
+  if(String(url).endsWith('/media')){
+   files.push(await options.body.get('file').text());return Response.json({id:'1234'});
+  }
+  assert.match(String(url),/graph\.facebook\.com\/v23\.0\/123\/messages$/);
+  const payload=JSON.parse(options.body);assert.equal(payload.to,linked.phone);sent.push(payload);
+  return Response.json({messages:[{id:'synthetic-budget-'+sent.length}]});
+ };
+ try{
+  for(const [index,text] of ['Resumo de emendas por UF em RO 2025 e 2026',
+   'Resumo de emendas por UF em RO 2025 e 2026 em arquivo TXT',
+   'Resumo de emendas no ro e sc em 2025 e 2026',
+   'Resumo de emendas do município de Cidade Sintética em RO em 2025 e 2026',
+   'Resumo de emendas por ministério em 2025 e 2026'].entries()){
+   const job=db.collection('whatsappAssistantJobs').doc(prefix+'-territorial-'+index);
+   await job.set({tenantId,contactId:hash(linked.phone),contactVersion:linked.version,status:'queued',kind:'reply',text,createdAt:Timestamp.now()});
+   await processAssistantWhatsApp.run({data:await job.get()});
+   assert.equal((await job.get()).get('status'),'accepted');
+  }
+  assert.match(sent[0].text.body,/RO: 2 emenda/);assert.match(sent[0].text.body,/Pago: indisponível/);
+  assert.equal(sent[1].type,'document');assert.equal(files.length,1);
+  assert.match(files[0],/Indicações: R\$\s*300,00 de parcelas conhecidas/);
+  assert.match(files[0],/2025: posição/);assert.match(files[0],/2026: posição/);
+  assert.match(sent[2].text.body,/todas as UFs ou uma UF válida/);
+  assert.doesNotMatch(sent[2].text.body,/Indicações:|Pago:/);
+  assert.match(sent[3].text.body,/Cidade Sintética\/RO: 2 emenda/);
+  assert.match(sent[4].text.body,/2025 — 36000/);
+ }finally{global.fetch=fetchBefore;}
+ assert.match(renderBudgetExecutive(multiple),/2025: pago/);
+ assert.match(renderBudgetExecutive(multiple),/2026: pago/);
+ const change=multiple.executiveSummary.yearComparisons[0].metrics.find(item=>item.key==='paid');
+ assert.equal(change.amountChange,-70);
+ assert.equal(change.changePercent,-77.78);
+ assert.match(renderBudgetExecutive(multiple),/variação nominal do pago vs 2025: -R\$\s*70,00 \(-77,78%\)/);
+ const all=await assistantData(linked,'emendas',{module:'emendas',view:'executive'});
+ assert.deepEqual(all.executiveSummary,multiple.executiveSummary);
+ assert.deepEqual(all.query.years,[2025,2026]);
+ const broad=await assistantData(linked,'emendas',{module:'emendas',view:'executive',years:[2021,2022,2023,2024,2025,2026]});
+ const firstPage=renderBudgetExecutivePage(broad);
+ assert.equal(firstPage.nextOffset,5);
+ assert.match(firstPage.body,/2025: pago/);
+ assert.doesNotMatch(firstPage.body,/2026: pago/);
+ assert.match(firstPage.body,/Exercícios sem retrato confirmado/);
+ const nextQuery=executiveBudgetContinuation('mais',broad.query,firstPage.nextOffset);
+ const nextData=await assistantData(linked,'emendas',nextQuery);
+ const lastPage=renderBudgetExecutivePage(nextData);
+ assert.equal(lastPage.nextOffset,0);
+ assert.match(lastPage.body,/2026: pago/);
+ assert.doesNotMatch(lastPage.body,/2025: pago/);
+ assert.match(lastPage.body,/Exercícios sem retrato confirmado/);
+ assert.ok(firstPage.body.length<4000&&lastPage.body.length<4000);
+ const partial=await assistantData(linked,'emendas',{module:'emendas',view:'executive',years:[2024,2025,2026]});
+ assert.deepEqual(partial.unavailableYears,[2024]);
+ assert.equal(partial.executiveSummary.metrics.find(item=>item.key==='paid').amount,null);
+ assert.equal(partial.executiveSummary.metrics.find(item=>item.key==='paid').knownAmount,110);
+ assert.equal(partial.executiveSummary.funnel.comparisons.find(item=>item.key==='paid').ratePercent,null);
+ assert.equal(partial.executiveSummary.yearComparisons[0].metrics.find(item=>item.key==='paid').reason,'MISSING_EXERCISE');
+ assert.equal(partial.executiveSummary.yearComparisons[1].metrics.find(item=>item.key==='paid').changePercent,-77.78);
+ const territorialPartial=await assistantData(linked,'emendas',{...territorialQuery,years:[2024,2025,2026]});
+ assert.match(renderBudgetExecutive(territorialPartial),/Exercícios sem retrato confirmado: 2024/);
+ assert.match(renderBudgetExecutive(territorialPartial),/Indicações: R\$\s*300,00 de parcelas conhecidas/);
+ const oldDocument=oldScope.collection('amendments').doc(oldCode);
+ const originalOld=(await oldDocument.get()).data();
+ await oldDocument.update({'row.amendment':'202588880001'});
+ const failedYear=await assistantData(linked,'emendas',{module:'emendas',view:'executive',years:[2025,2026]});
+ assert.deepEqual(failedYear.unavailableYears,[2025]);
+ assert.equal(failedYear.executiveSummary.metrics.find(item=>item.key==='paid').amount,null);
+ assert.equal(failedYear.executiveSummary.metrics.find(item=>item.key==='paid').knownAmount,20);
+ assert.equal(failedYear.executiveSummary.yearComparisons[0].metrics.find(item=>item.key==='paid').amountChange,null);
+ assert.match(renderBudgetExecutive(failedYear),/percentual indisponível; exercício sem retrato confirmado/);
+ await oldDocument.set(originalOld);
+ const unsupported=await assistantData(linked,'emendas',{...query,rp:'RP6'});
+ assert.equal(unsupported.executiveSummary,undefined);
+ await user.update({active:false});
+ await assert.rejects(assistantData(linked,'emendas',query),/não autorizado/);
+ await assert.rejects(assistantData(linked,'emendas',territorialQuery),/não autorizado/);
+ await user.update({active:true});
+ await tenantRef.update({'parliamentarian.id':'99998887'});
+ const unknown=await assistantData(linked,'emendas',query);
+ assert.equal(unknown.executiveSummary,undefined);
+ assert.match(unknown.notice,/Autoria materializada indisponível/);
+ await assert.rejects(assistantData({...linked,tenantId:b},'emendas',query));
+});
 test('configuração e consultas isoladas por cliente',async()=>{
  const result=await handleWhatsAppAssistant(req({assistantAction:'saveContact',contact:{userId:uid,name:'Teste',phone:'5561999995555',modules:['financeiro'],enabled:true,consent:true}}));contact=result.contacts[0];assert.equal(contact.tenantId,a);
  await assert.rejects(handleWhatsAppAssistant(req({assistantAction:'state'},b)),{code:'permission-denied'});

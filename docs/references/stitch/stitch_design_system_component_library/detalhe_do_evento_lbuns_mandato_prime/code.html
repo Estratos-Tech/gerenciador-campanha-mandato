@@ -1,0 +1,1041 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalhe do Evento &amp; Álbuns — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style data-stitch-css-vh="b3c9a80127745622===
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  ">
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(1024px - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-[1024px] flex flex-col frosted-screen-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" onclick="selectMacro(this, &#39;Gestão do Gabinete&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Gestão do Gabinete</span></button>
+          <button type="button" onclick="selectMacro(this, &#39;Legislativo&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Legislativo</span></button>
+          <button type="button" onclick="selectMacro(this, &#39;Orçamento&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Orçamento</span></button>
+          <button type="button" onclick="selectMacro(this, &#39;Atuação Política&#39;)" aria-current="page" class="macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg"><span data-design-text-token="label-lg">Atuação Política</span></button>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Notificações" class="relative inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full prime-gradient"></span>
+        <span id="subtop-context" data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Atuação Política</span>
+        <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">•</span>
+        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Detalhe do Evento &amp; Álbuns</span>
+      </div>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="inline-flex p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2024</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2025</button>
+          <button type="button" onclick="selectYear(this)" class="year-btn px-2.5 py-1 rounded-sm text-label-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn tabular-nums">2026</button>
+        </div>
+        <button type="button" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">refresh</span>
+          <span data-design-text-token="label-sm">Atualizar</span>
+        </button>
+        <button type="button" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-sm">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">download</span>
+          <span data-design-text-token="label-sm">Exportar PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- CORPO -->
+    <div class="flex-1 flex items-start gap-gutter-md p-gutter-md">
+      <aside id="sidebar" class="sticky top-32 w-60 shrink-0 min-h-[640px] rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl shadow-soft-premium atomic-border flex flex-col justify-between p-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2.5 py-2 mb-1">
+            <span class="sidebar-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Atuação Política</span>
+            <button type="button" onclick="toggleSidebar()" aria-label="Recolher menu lateral" class="inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span id="sidebar-chevron" class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+          </div>
+          <a href="../diretorio-liderancas/DiretorioLiderancas.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">groups</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Diretório &amp; Carômetro</span></a>
+          <a href="../mapa-territorial/MapaTerritorial.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">map</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Mapa Territorial</span></a>
+          <a href="../modo-recepcao/ModoRecepcao.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">support_agent</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Recepção &amp; Visitas</span></a>
+          <a href="../agenda-eventos/AgendaEventos.html" aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">event</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Agenda &amp; Eventos</span></a>
+          <a href="../acervo-fotos/AcervoFotos.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">photo_library</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Acervo de Fotos</span></a>
+          <a href="../comunicacao-segmentada/ComunicacaoSegmentada.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">campaign</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Comunicação</span></a>
+          <div class="my-2 border-t border-light-outline-variant dark:border-dark-outline-variant"></div>
+          <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">dashboard</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Painel Orçamentário</span></a>
+        </div>
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="../gestao-acessos/GestaoAcessos.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">admin_panel_settings</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Equipe &amp; Permissões</span></a>
+        </div>
+      </aside>
+
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <main class="p-gutter-md flex-1 flex flex-col gap-gutter-lg min-w-0">
+
+          <!-- CABEÇALHO DO EVENTO -->
+          <section class="rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl p-gutter-lg shadow-soft-premium atomic-border flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <a href="../agenda-eventos/AgendaEventos.html" class="inline-flex items-center gap-1.5 text-label-sm text-light-primary dark:text-dark-primary hover:underline">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                <span>Voltar para Agenda &amp; Eventos</span>
+              </a>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">Em andamento</span>
+                <span class="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm tabular-nums">142 inscritos • 118 presentes</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-end justify-between gap-4">
+              <div class="flex flex-col gap-1.5 max-w-prose">
+                <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">Encontro Regional de Saúde — Campinas/SP</h1>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span class="inline-flex items-center gap-1.5 tabular-nums"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_today</span>03/12/2026 • 09:30–12:00</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">location_on</span>Teatro Municipal Castro Mendes • Campinas/SP</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">photo_library</span><span id="total-albums-badge">3 álbuns • 9 fotos</span></span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="../anotacoes-evento/AnotacoesEvento.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-soft-btn text-label-sm whitespace-nowrap hover:bg-light-surface-variant/70">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+                  <span>Anotações do Evento</span>
+                </a>
+                <a href="../portaria-checkin/PortariaCheckin.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-soft-btn text-label-sm whitespace-nowrap">
+                  <span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+                  <span>Portaria &amp; Check-in</span>
+                </a>
+                <button type="button" onclick="focusAlbumCreator()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-sm whitespace-nowrap">
+                  <span class="material-symbols-outlined" aria-hidden="true">add_photo_alternate</span>
+                  <span>Novo Álbum de Fotos</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- CRIADOR DE ÁLBUNS DO EVENTO -->
+          <section id="album-creator-card" class="rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Criar Álbum de Fotos do Evento</h2>
+                <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Defina o nome do álbum e adicione múltiplas fotos para marcação da equipe e lideranças.</p>
+              </div>
+              <span id="album-toast" class="hidden px-2.5 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container text-label-sm">Álbum criado e selecionado</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+              <div class="lg:col-span-5 flex flex-col gap-1">
+                <label for="new-album-name" class="text-label-sm text-light-on-surface dark:text-dark-on-surface">Nome do álbum</label>
+                <input id="new-album-name" type="text" placeholder="Ex.: Entrega de Homenagens e Encerramento" class="w-full px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-body-sm text-light-on-surface dark:text-dark-on-surface">
+              </div>
+              <div class="lg:col-span-4 flex flex-col gap-1">
+                <label class="text-label-sm text-light-on-surface dark:text-dark-on-surface">Fotos do álbum</label>
+                <label class="cursor-pointer inline-flex items-center justify-between gap-2 px-3 py-2 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant border border-dashed border-light-outline dark:border-dark-outline text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant">
+                  <span class="inline-flex items-center gap-2 min-w-0 truncate">
+                    <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">upload_file</span>
+                    <span id="selected-files-label" class="truncate">Selecionar várias fotos (JPG, PNG)</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface text-label-sm text-light-primary dark:text-dark-primary shrink-0">Escolher</span>
+                  <input id="album-file-input" type="file" multiple accept="image/*" class="sr-only" onchange="handleFilesPicked(this)">
+                </label>
+              </div>
+              <div class="lg:col-span-3 flex items-center gap-2">
+                <button type="button" onclick="createAlbum()" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">create_new_folder</span>
+                  <span>Criar Álbum</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ABAS DOS ÁLBUNS + AÇÕES DO ÁLBUM ATIVO -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="album-tabs" role="tablist" aria-label="Álbuns do evento" class="flex flex-wrap items-center gap-2">
+              <button type="button" role="tab" aria-selected="true" onclick="selectAlbum(&#39;abertura&#39;, this)" class="album-tab px-3.5 py-2 rounded-full prime-gradient text-light-on-primary dark:text-dark-on-primary text-label-sm shadow-soft-btn inline-flex items-center gap-2">
+                <span>Abertura &amp; Mesa Diretora</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-light-surface/20 text-[11px] tabular-nums">4</span>
+              </button>
+              <button type="button" role="tab" aria-selected="false" onclick="selectAlbum(&#39;liderancas&#39;, this)" class="album-tab px-3.5 py-2 rounded-full bg-light-surface/75 dark:bg-dark-surface/75 text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm inline-flex items-center gap-2 hover:bg-light-surface-variant">
+                <span>Atendimento às Lideranças</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-[11px] tabular-nums">3</span>
+              </button>
+              <button type="button" role="tab" aria-selected="false" onclick="selectAlbum(&#39;encerramento&#39;, this)" class="album-tab px-3.5 py-2 rounded-full bg-light-surface/75 dark:bg-dark-surface/75 text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm inline-flex items-center gap-2 hover:bg-light-surface-variant">
+                <span>Encerramento &amp; Imprensa</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-[11px] tabular-nums">2</span>
+              </button>
+            </div>
+            <button type="button" onclick="addSamplePhotoToActiveAlbum()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface/75 dark:bg-dark-surface/75 text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm shadow-soft-btn">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add_a_photo</span>
+              <span>Adicionar foto ao álbum</span>
+            </button>
+          </div>
+
+          <!-- CARROSSEL DO ÁLBUM (CLICÁVEL PARA AMPLIAR) -->
+          <section aria-label="Carrossel de fotos do álbum" id="album-carousel-section" class="rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+            <!-- Renderizado dinamicamente via JS -->
+          </section>
+
+          <!-- GALERIA DE FOTOS COM MARCADOR MULTISELECT DE PESSOAS -->
+          <section aria-label="Fotos do álbum selecionado" id="photos-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
+            <!-- Renderizado dinamicamente via JS e pré-populado com estado inicial fiel -->
+          </section>
+
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="mt-4 px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl flex flex-wrap items-center justify-between gap-3 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="uppercase font-semibold">SAÚDE DAS FONTES OFICIAIS</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-light-secondary"></span>Agenda &amp; Eventos <span class="font-mono">Sincronizado</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-light-secondary"></span>Acervo &amp; Marcações <span class="font-mono">Ativo</span></span>
+          </div>
+          <span>Mandato Prime • Campinas/SP</span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- AI MANDATO COACH WIDGET -->
+    <a href="../ai-mandato-coach/AiMandatoCoach.html" aria-label="Abrir AI Mandato Coach" class="fixed bottom-16 right-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full prime-gradient text-light-on-primary dark:text-dark-on-primary shadow-soft-premium hover:opacity-95 transition-opacity">
+      <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+      <span data-design-text-token="label-lg" class="text-label-lg">AI Mandato Coach</span>
+      <span class="w-5 h-5 rounded-full bg-light-error text-light-on-error text-label-sm flex items-center justify-center tabular-nums">3</span>
+    </a>
+
+    <!-- LIGHTBOX DE AMPLIAÇÃO DA FOTO -->
+    <div id="lightbox-modal" role="dialog" aria-modal="true" aria-label="Visualização ampliada da foto" class="hidden fixed inset-0 z-50 bg-dark-background/85 backdrop-blur-xl flex items-center justify-center p-6">
+      <div class="relative w-full max-w-5xl rounded-lg bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur-xl shadow-soft-premium atomic-border overflow-hidden flex flex-col">
+        <div class="px-gutter-md py-3 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-3">
+          <div class="flex flex-col min-w-0">
+            <h3 id="lightbox-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate"></h3>
+            <span id="lightbox-meta" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="lightbox-counter" class="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm tabular-nums"></span>
+            <button type="button" onclick="closeLightbox()" aria-label="Fechar ampliação" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface hover:opacity-80">
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+        <div class="relative bg-dark-background flex items-center justify-center">
+          <img id="lightbox-img" src alt class="w-full max-h-[696px] object-contain" data-stitch-vh="max-h-[696px]===max-h-[68vh]">
+          <button type="button" onclick="lightboxPrev()" aria-label="Foto anterior" class="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-light-surface/85 dark:bg-dark-surface/85 text-light-on-surface dark:text-dark-on-surface shadow-soft-btn flex items-center justify-center hover:scale-105 transition-transform">
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+          </button>
+          <button type="button" onclick="lightboxNext()" aria-label="Próxima foto" class="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-light-surface/85 dark:bg-dark-surface/85 text-light-on-surface dark:text-dark-on-surface shadow-soft-btn flex items-center justify-center hover:scale-105 transition-transform">
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+        <div class="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3">
+          <div id="lightbox-tags" class="flex flex-wrap items-center gap-1.5"></div>
+          <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Pressione ESC para fechar ou use as setas para navegar</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script data-stitch-original-script="c557292577fbc653===../../images/avatar_ricardo.jpg|||0c38342519531f65===../../images/avatar_helena.jpg|||960651e5b7220adb===../../images/avatar_marcos.jpg|||e0bcaec4abec357c===../../images/avatar_carlos.jpg|||42fa54e20f733040===../../images/avatar_elena.jpg|||a21be5c18fc64bf7===../../images/evento_abertura_palco.jpg|||27e0526b95e9819e===../../images/evento_mesa_saude.jpg|||28ea74c0006c7ba2===../../images/evento_liderancas_conversa.jpg|||1642b25b6819de8f===../../images/evento_auditorio_cheio.jpg|||28ea74c0006c7ba2===../../images/evento_liderancas_conversa.jpg|||27e0526b95e9819e===../../images/evento_mesa_saude.jpg|||a21be5c18fc64bf7===../../images/evento_abertura_palco.jpg|||1642b25b6819de8f===../../images/evento_auditorio_cheio.jpg|||a21be5c18fc64bf7===../../images/evento_abertura_palco.jpg|||a21be5c18fc64bf7===../../images/evento_abertura_palco.jpg|||28ea74c0006c7ba2===../../images/evento_liderancas_conversa.jpg|||27e0526b95e9819e===../../images/evento_mesa_saude.jpg|||1642b25b6819de8f===../../images/evento_auditorio_cheio.jpg|||28ea74c0006c7ba2===../../images/evento_liderancas_conversa.jpg|||27e0526b95e9819e===../../images/evento_mesa_saude.jpg|||a21be5c18fc64bf7===../../images/evento_abertura_palco.jpg|||1642b25b6819de8f===../../images/evento_auditorio_cheio.jpg">
+    const PEOPLE = [
+      { id: 'ricardo', name: 'Pref. Ricardo Nogueira', username: '@ricardo.nogueira', role: 'Prefeito • Campinas', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDdyPNCmlnu2y8e31S6uUlRwpLBibvJoqoB01mxLM0j8DfamDp8K166zoLinzCP7AJiZqBpSbaDV_EtLEHpqgfTouQ2zb9DVsSQR61_vSREWfCjXyfLfvX8ZB2xb3SmIND2S3E2OyK9ZqPeEBlIg41lOyeXu5RWE0cnPFK0PZBaCK9bim2XGx60rJLi9cYcDOdeIzd-fGXWWBEbQ0FnHp0YGhvrMZ4ABqOmXFViy8b71eGcxImrkmrD' },
+      { id: 'helena', name: 'Dra. Helena Prado', username: '@helena.prado', role: 'Dir. Santa Casa', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrAfcN-rt0GU9__IguFENy-LS1_taGeLxFukMX0WVRVAoMIZeySELR4K_CsYKfOJ1cZgN1nlkszhUSNra3-x9IBUW956Iu1SPj6lzNXrU3el0i46kAuh0tmJHhP5lULEovwIM6jx2rHXhEoif2pBUUSo4wewP9Go-k2AUs8Mo70ipRQPcaHmy4nnwAwYwucjArliBXGX8OVJvj2hU1EceaXSiac3cgOSiA-lcfeKn0oAFa1doNQwzQ' },
+      { id: 'marcos', name: 'Ver. Marcos Tavares', username: '@marcos.tavares', role: 'Vereador • PL', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDo-KH4gZk3KIscKPh1IokZg4neXoR2nYijMd6bep-mz5bqRlFrpR4bf0fWvu_24lt3Ki6PZwmVaExp8f_EAZhrDjZdKYelNlDEeWJb7tbmMy8j5FUiMPXiohE7JgbkDHtVeXzZ1vEjz-5Fncgf2WfAoPsWxrH6gOPgLDR5PWc1ChBr3loGYo8h2dJcyvGKUplb3VTobzTA6s-VkMdHIOeUbKnqRo6QsH2Bit0KEU6UiLONrviCpQ' },
+      { id: 'carlos', name: 'Carlos Mendes', username: '@carlos.mendes', role: 'Assessor Regional', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrB9ou8-lv6c6LSTynk68n5jKOW_pX4GRrjh7-xidzDX-ySuqv7_MYqlz3B_lI7I7POGXOPjKn_MWwrjRVboAg8rZuoYPSEOg7buRTPFXb6PInuZSJ8wdsxYn80Uunjx06vuJ0Hqm4ckOEQnM2OL3bo6XwwcjrBF3mWE0Ryr7pm-7pLJc4Tsq4OnZ7WbOWyJjnlenBEXsyNE3K-K_rlsD2uxfGGuvmI6858LVP4yL7uWdurccP5gpg' },
+      { id: 'elena', name: 'Dep. Elena Vance', username: '@elena.vance', role: 'Deputada Federal', avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrD81SsFdQNyUyTVR7PKiNDKiHhr934lxJf9f3u834UoPwnxLp2vVX6oBLspbml6Yfrhqxc9SB7_pHmsJtG1cbCVbIuk1-EqmBVSV4yVWzy16JO7YQJU3ua48tVwwieovO4yf8KGwgpUZLRElMjTRHkmbxvlTvmOTPJ8uoEPlL7RR5ziRgCIr8rp_0tN_Yo4sHT_jw33-XpdKIq5aXbhygR7x1xsjt9ocfrFafBoR0K66cbs1cHU' }
+    ];
+
+    const ALBUMS = {
+      abertura: {
+        title: 'Abertura & Mesa Diretora',
+        photos: [
+          {
+            id: 'foto-1',
+            title: 'Abertura oficial no palco principal',
+            time: '09:42 • IMG_4012.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrCfX-2ap5AXHai_UgTGdVT60QVmQ0bd8njgzoKh_vfvLlDFb3jZ-IBMu5yJ7bgNq1OW2lrIpqdnxfQAn6J3WBduwQ5lLhIYoBxY2jKR1sXt1sOsbmzxII05TgS3crVSKx6yQ-aFghdccKBuMnmo83Ts9kTgVVcjhyNCqJHFNVa3xWXXBc5YUcja2v1rRQcXvWrBbWTI8l_MbXkVxidorf5BJGhBm3RSpY5Ex-DGVY5bYtBxKjE3oq2CimpYp6apKg',
+            tagged: ['elena', 'ricardo', 'helena'],
+            dropdownOpen: true,
+            query: ''
+          },
+          {
+            id: 'foto-2',
+            title: 'Mesa técnica de saúde regional',
+            time: '10:15 • IMG_4028.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrDyxUsUcWdlku0ZYADs-55ubLgxu4GST3i4dSzlL1Q_FslB3oYf_YXvy-u1TFDS2UwVSpmNTiGooe99_ASDk992o2ibEdwQDptNc5oYdBVUSFCsxfkPFj_t5Mff-cFpgmdOwlMxXZvdal9dnMvEjU1pKYwF0Wyvhy_iI-z5hkG6e0lqJK-OtzO7Z4fRIpWQqDFlWr6d3ERcILrLlkoAO_BSsCqaozTcMnKvtmDnYqKZnb_xJlYb-YAwjrnW',
+            tagged: ['helena', 'marcos'],
+            dropdownOpen: false,
+            query: ''
+          },
+          {
+            id: 'foto-3',
+            title: 'Recepção às lideranças no foyer',
+            time: '10:48 • IMG_4051.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrCGSXLIwaOu_BTFFTwHe-T42c3Zrb9ARsMOZFpOBUjydr2Cb793m7U2HB5AiH_vepOMFoLgSkIC2kJgXeqPTg2Q1D2IZBo9U0KRuj5u3TybsaUqIXqyCKHZyFpcIEeXIcgheccSss1N04trfnPIu5NkEGx43PiIQDMTin_n3daQhWHRV5JZtFPyqwEfcKirifOC6Fc9Eqd5xtlJC6T0SU3iXOp9wiLX8sn391Dlzp1xRJ3D0aJMH1khHTQuy4ljUFiHGZQ',
+            tagged: ['ricardo', 'carlos'],
+            dropdownOpen: false,
+            query: ''
+          },
+          {
+            id: 'foto-4',
+            title: 'Plenária com prefeitos e vereadores',
+            time: '11:10 • IMG_4079.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrABu7hA1uxAP21nUzoGJ4bKEaSHUIoIH4nePZGaxZ8CyklJGP519HChSVwXYX4UBWs4S5Bjt7oTE73uQM2pIhCsHIVJqFv6n67jfgrttJT5hZ2sWaZ7fMyxCJaerVE6fZkDdNZxxCrHZYJrSIB4jb4V2jDSDByHjxNLJ3tqUu-ZJlrwxoD6-N8P4yGfI2su0YkScXA1kdzJiPWCp1ImmMEzAB5Q8lppu2BWgcl9nX3Hllg1kRxe47QHHnN1tinVAP0',
+            tagged: ['elena', 'marcos'],
+            dropdownOpen: false,
+            query: ''
+          }
+        ]
+      },
+      liderancas: {
+        title: 'Atendimento às Lideranças',
+        photos: [
+          {
+            id: 'foto-5',
+            title: 'Atendimento ao Prefeito Ricardo e equipe',
+            time: '11:25 • IMG_4102.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrCGSXLIwaOu_BTFFTwHe-T42c3Zrb9ARsMOZFpOBUjydr2Cb793m7U2HB5AiH_vepOMFoLgSkIC2kJgXeqPTg2Q1D2IZBo9U0KRuj5u3TybsaUqIXqyCKHZyFpcIEeXIcgheccSss1N04trfnPIu5NkEGx43PiIQDMTin_n3daQhWHRV5JZtFPyqwEfcKirifOC6Fc9Eqd5xtlJC6T0SU3iXOp9wiLX8sn391Dlzp1xRJ3D0aJMH1khHTQuy4ljUFiHGZQ',
+            tagged: ['ricardo', 'carlos', 'elena'],
+            dropdownOpen: true,
+            query: ''
+          },
+          {
+            id: 'foto-6',
+            title: 'Alinhamento de emendas da Santa Casa',
+            time: '11:40 • IMG_4118.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrDyxUsUcWdlku0ZYADs-55ubLgxu4GST3i4dSzlL1Q_FslB3oYf_YXvy-u1TFDS2UwVSpmNTiGooe99_ASDk992o2ibEdwQDptNc5oYdBVUSFCsxfkPFj_t5Mff-cFpgmdOwlMxXZvdal9dnMvEjU1pKYwF0Wyvhy_iI-z5hkG6e0lqJK-OtzO7Z4fRIpWQqDFlWr6d3ERcILrLlkoAO_BSsCqaozTcMnKvtmDnYqKZnb_xJlYb-YAwjrnW',
+            tagged: ['helena', 'elena'],
+            dropdownOpen: false,
+            query: ''
+          },
+          {
+            id: 'foto-7',
+            title: 'Registro com vereadores da região',
+            time: '11:52 • IMG_4134.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrCfX-2ap5AXHai_UgTGdVT60QVmQ0bd8njgzoKh_vfvLlDFb3jZ-IBMu5yJ7bgNq1OW2lrIpqdnxfQAn6J3WBduwQ5lLhIYoBxY2jKR1sXt1sOsbmzxII05TgS3crVSKx6yQ-aFghdccKBuMnmo83Ts9kTgVVcjhyNCqJHFNVa3xWXXBc5YUcja2v1rRQcXvWrBbWTI8l_MbXkVxidorf5BJGhBm3RSpY5Ex-DGVY5bYtBxKjE3oq2CimpYp6apKg',
+            tagged: ['marcos'],
+            dropdownOpen: false,
+            query: ''
+          }
+        ]
+      },
+      encerramento: {
+        title: 'Encerramento & Imprensa',
+        photos: [
+          {
+            id: 'foto-8',
+            title: 'Foto oficial de encerramento',
+            time: '12:05 • IMG_4160.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrABu7hA1uxAP21nUzoGJ4bKEaSHUIoIH4nePZGaxZ8CyklJGP519HChSVwXYX4UBWs4S5Bjt7oTE73uQM2pIhCsHIVJqFv6n67jfgrttJT5hZ2sWaZ7fMyxCJaerVE6fZkDdNZxxCrHZYJrSIB4jb4V2jDSDByHjxNLJ3tqUu-ZJlrwxoD6-N8P4yGfI2su0YkScXA1kdzJiPWCp1ImmMEzAB5Q8lppu2BWgcl9nX3Hllg1kRxe47QHHnN1tinVAP0',
+            tagged: ['elena', 'ricardo', 'marcos', 'helena'],
+            dropdownOpen: true,
+            query: ''
+          },
+          {
+            id: 'foto-9',
+            title: 'Coletiva com imprensa regional',
+            time: '12:18 • IMG_4174.jpg',
+            src: 'https://lh3.googleusercontent.com/aida/ALJJyrCfX-2ap5AXHai_UgTGdVT60QVmQ0bd8njgzoKh_vfvLlDFb3jZ-IBMu5yJ7bgNq1OW2lrIpqdnxfQAn6J3WBduwQ5lLhIYoBxY2jKR1sXt1sOsbmzxII05TgS3crVSKx6yQ-aFghdccKBuMnmo83Ts9kTgVVcjhyNCqJHFNVa3xWXXBc5YUcja2v1rRQcXvWrBbWTI8l_MbXkVxidorf5BJGhBm3RSpY5Ex-DGVY5bYtBxKjE3oq2CimpYp6apKg',
+            tagged: ['elena', 'carlos'],
+            dropdownOpen: false,
+            query: ''
+          }
+        ]
+      }
+    };
+
+    let activeAlbumKey = 'abertura';
+    let pickedFilesCount = 0;
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    function toggleSidebar() {
+      const aside = document.getElementById('sidebar');
+      const labels = aside.querySelectorAll('.sidebar-label');
+      const chevron = document.getElementById('sidebar-chevron');
+      const collapsed = aside.classList.toggle('w-16');
+      aside.classList.toggle('w-60', !collapsed);
+      labels.forEach(el => el.classList.toggle('hidden', collapsed));
+      chevron.textContent = collapsed ? 'chevron_right' : 'chevron_left';
+    }
+
+    function selectMacro(btn, name) {
+      document.querySelectorAll('.macro-btn').forEach(b => {
+        b.classList.remove('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container', 'text-label-lg');
+        b.classList.add('text-body-sm', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+        b.removeAttribute('aria-current');
+      });
+      btn.classList.add('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container', 'text-label-lg');
+      btn.classList.remove('text-body-sm', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+      btn.setAttribute('aria-current', 'page');
+      document.getElementById('subtop-context').textContent = name;
+    }
+
+    function selectYear(btn) {
+      document.querySelectorAll('.year-btn').forEach(b => {
+        b.classList.remove('bg-light-surface', 'dark:bg-dark-surface', 'text-light-primary', 'dark:text-dark-primary', 'shadow-soft-btn');
+        b.classList.add('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+      });
+      btn.classList.add('bg-light-surface', 'dark:bg-dark-surface', 'text-light-primary', 'dark:text-dark-primary', 'shadow-soft-btn');
+      btn.classList.remove('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+    }
+
+    function focusAlbumCreator() {
+      const input = document.getElementById('new-album-name');
+      input.focus();
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function handleFilesPicked(input) {
+      pickedFilesCount = input.files ? input.files.length : 0;
+      const label = document.getElementById('selected-files-label');
+      label.textContent = pickedFilesCount > 0 ? `${pickedFilesCount} foto(s) selecionada(s)` : 'Selecionar várias fotos (JPG, PNG)';
+    }
+
+    function createAlbum() {
+      const input = document.getElementById('new-album-name');
+      const name = input.value.trim() || 'Novo Álbum do Evento';
+      const key = 'album_' + Date.now();
+      const count = Math.max(2, pickedFilesCount || 2);
+      const sampleSrcs = [
+        'https://lh3.googleusercontent.com/aida/ALJJyrCfX-2ap5AXHai_UgTGdVT60QVmQ0bd8njgzoKh_vfvLlDFb3jZ-IBMu5yJ7bgNq1OW2lrIpqdnxfQAn6J3WBduwQ5lLhIYoBxY2jKR1sXt1sOsbmzxII05TgS3crVSKx6yQ-aFghdccKBuMnmo83Ts9kTgVVcjhyNCqJHFNVa3xWXXBc5YUcja2v1rRQcXvWrBbWTI8l_MbXkVxidorf5BJGhBm3RSpY5Ex-DGVY5bYtBxKjE3oq2CimpYp6apKg',
+        'https://lh3.googleusercontent.com/aida/ALJJyrCGSXLIwaOu_BTFFTwHe-T42c3Zrb9ARsMOZFpOBUjydr2Cb793m7U2HB5AiH_vepOMFoLgSkIC2kJgXeqPTg2Q1D2IZBo9U0KRuj5u3TybsaUqIXqyCKHZyFpcIEeXIcgheccSss1N04trfnPIu5NkEGx43PiIQDMTin_n3daQhWHRV5JZtFPyqwEfcKirifOC6Fc9Eqd5xtlJC6T0SU3iXOp9wiLX8sn391Dlzp1xRJ3D0aJMH1khHTQuy4ljUFiHGZQ',
+        'https://lh3.googleusercontent.com/aida/ALJJyrDyxUsUcWdlku0ZYADs-55ubLgxu4GST3i4dSzlL1Q_FslB3oYf_YXvy-u1TFDS2UwVSpmNTiGooe99_ASDk992o2ibEdwQDptNc5oYdBVUSFCsxfkPFj_t5Mff-cFpgmdOwlMxXZvdal9dnMvEjU1pKYwF0Wyvhy_iI-z5hkG6e0lqJK-OtzO7Z4fRIpWQqDFlWr6d3ERcILrLlkoAO_BSsCqaozTcMnKvtmDnYqKZnb_xJlYb-YAwjrnW',
+        'https://lh3.googleusercontent.com/aida/ALJJyrABu7hA1uxAP21nUzoGJ4bKEaSHUIoIH4nePZGaxZ8CyklJGP519HChSVwXYX4UBWs4S5Bjt7oTE73uQM2pIhCsHIVJqFv6n67jfgrttJT5hZ2sWaZ7fMyxCJaerVE6fZkDdNZxxCrHZYJrSIB4jb4V2jDSDByHjxNLJ3tqUu-ZJlrwxoD6-N8P4yGfI2su0YkScXA1kdzJiPWCp1ImmMEzAB5Q8lppu2BWgcl9nX3Hllg1kRxe47QHHnN1tinVAP0'
+      ];
+      const photos = [];
+      for (let i = 0; i < count; i++) {
+        photos.push({
+          id: `${key}_f${i + 1}`,
+          title: `${name} — Foto ${i + 1}`,
+          time: `12:${10 + i * 4} • IMG_420${i}.jpg`,
+          src: sampleSrcs[i % sampleSrcs.length],
+          tagged: i === 0 ? ['elena'] : [],
+          dropdownOpen: i === 0,
+          query: ''
+        });
+      }
+      ALBUMS[key] = { title: name, photos };
+      activeAlbumKey = key;
+      input.value = '';
+      pickedFilesCount = 0;
+      document.getElementById('selected-files-label').textContent = 'Selecionar várias fotos (JPG, PNG)';
+      const toast = document.getElementById('album-toast');
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2600);
+      renderAlbumTabs();
+      renderPhotos();
+    }
+
+    function addSamplePhotoToActiveAlbum() {
+      const album = ALBUMS[activeAlbumKey];
+      const idx = album.photos.length + 1;
+      const sampleSrcs = [
+        'https://lh3.googleusercontent.com/aida/ALJJyrCGSXLIwaOu_BTFFTwHe-T42c3Zrb9ARsMOZFpOBUjydr2Cb793m7U2HB5AiH_vepOMFoLgSkIC2kJgXeqPTg2Q1D2IZBo9U0KRuj5u3TybsaUqIXqyCKHZyFpcIEeXIcgheccSss1N04trfnPIu5NkEGx43PiIQDMTin_n3daQhWHRV5JZtFPyqwEfcKirifOC6Fc9Eqd5xtlJC6T0SU3iXOp9wiLX8sn391Dlzp1xRJ3D0aJMH1khHTQuy4ljUFiHGZQ',
+        'https://lh3.googleusercontent.com/aida/ALJJyrDyxUsUcWdlku0ZYADs-55ubLgxu4GST3i4dSzlL1Q_FslB3oYf_YXvy-u1TFDS2UwVSpmNTiGooe99_ASDk992o2ibEdwQDptNc5oYdBVUSFCsxfkPFj_t5Mff-cFpgmdOwlMxXZvdal9dnMvEjU1pKYwF0Wyvhy_iI-z5hkG6e0lqJK-OtzO7Z4fRIpWQqDFlWr6d3ERcILrLlkoAO_BSsCqaozTcMnKvtmDnYqKZnb_xJlYb-YAwjrnW',
+        'https://lh3.googleusercontent.com/aida/ALJJyrCfX-2ap5AXHai_UgTGdVT60QVmQ0bd8njgzoKh_vfvLlDFb3jZ-IBMu5yJ7bgNq1OW2lrIpqdnxfQAn6J3WBduwQ5lLhIYoBxY2jKR1sXt1sOsbmzxII05TgS3crVSKx6yQ-aFghdccKBuMnmo83Ts9kTgVVcjhyNCqJHFNVa3xWXXBc5YUcja2v1rRQcXvWrBbWTI8l_MbXkVxidorf5BJGhBm3RSpY5Ex-DGVY5bYtBxKjE3oq2CimpYp6apKg',
+        'https://lh3.googleusercontent.com/aida/ALJJyrABu7hA1uxAP21nUzoGJ4bKEaSHUIoIH4nePZGaxZ8CyklJGP519HChSVwXYX4UBWs4S5Bjt7oTE73uQM2pIhCsHIVJqFv6n67jfgrttJT5hZ2sWaZ7fMyxCJaerVE6fZkDdNZxxCrHZYJrSIB4jb4V2jDSDByHjxNLJ3tqUu-ZJlrwxoD6-N8P4yGfI2su0YkScXA1kdzJiPWCp1ImmMEzAB5Q8lppu2BWgcl9nX3Hllg1kRxe47QHHnN1tinVAP0'
+      ];
+      album.photos.unshift({
+        id: `${activeAlbumKey}_add_${Date.now()}`,
+        title: `Registro adicional #${idx}`,
+        time: `12:3${idx % 9} • IMG_430${idx}.jpg`,
+        src: sampleSrcs[idx % sampleSrcs.length],
+        tagged: [],
+        dropdownOpen: true,
+        query: ''
+      });
+      renderAlbumTabs();
+      renderPhotos();
+    }
+
+    function selectAlbum(key, btn) {
+      activeAlbumKey = key;
+      renderAlbumTabs();
+      renderPhotos();
+    }
+
+    function renderAlbumTabs() {
+      const tabsEl = document.getElementById('album-tabs');
+      let totalPhotos = 0;
+      const keys = Object.keys(ALBUMS);
+      tabsEl.innerHTML = keys.map(key => {
+        const alb = ALBUMS[key];
+        totalPhotos += alb.photos.length;
+        const isActive = key === activeAlbumKey;
+        const cls = isActive
+          ? 'album-tab px-3.5 py-2 rounded-full prime-gradient text-light-on-primary dark:text-dark-on-primary text-label-sm shadow-soft-btn inline-flex items-center gap-2'
+          : 'album-tab px-3.5 py-2 rounded-full bg-light-surface/75 dark:bg-dark-surface/75 text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm inline-flex items-center gap-2 hover:bg-light-surface-variant';
+        const badgeCls = isActive
+          ? 'px-1.5 py-0.5 rounded-full bg-light-surface/20 text-[11px] tabular-nums'
+          : 'px-1.5 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-[11px] tabular-nums';
+        return `<button type="button" role="tab" aria-selected="${isActive}" onclick="selectAlbum('${key}', this)" class="${cls}"><span>${alb.title}</span><span class="${badgeCls}">${alb.photos.length}</span></button>`;
+      }).join('');
+      document.getElementById('total-albums-badge').textContent = `${keys.length} álbuns • ${totalPhotos} fotos`;
+    }
+
+    function toggleDropdown(photoId) {
+      const photo = ALBUMS[activeAlbumKey].photos.find(p => p.id === photoId);
+      if (!photo) return;
+      photo.dropdownOpen = !photo.dropdownOpen;
+      renderPhotos();
+    }
+
+    function updateSearch(photoId, value) {
+      const photo = ALBUMS[activeAlbumKey].photos.find(p => p.id === photoId);
+      if (!photo) return;
+      photo.query = value;
+      photo.dropdownOpen = true;
+      renderDropdownOptions(photoId);
+    }
+
+    function togglePersonTag(photoId, personId) {
+      const photo = ALBUMS[activeAlbumKey].photos.find(p => p.id === photoId);
+      if (!photo) return;
+      if (photo.tagged.includes(personId)) {
+        photo.tagged = photo.tagged.filter(id => id !== personId);
+      } else {
+        photo.tagged.push(personId);
+      }
+      renderPhotos();
+    }
+
+    function renderDropdownOptions(photoId) {
+      const photo = ALBUMS[activeAlbumKey].photos.find(p => p.id === photoId);
+      const listEl = document.getElementById(`dropdown-list-${photoId}`);
+      if (!photo || !listEl) return;
+      const q = (photo.query || '').trim().toLowerCase();
+      const filtered = PEOPLE.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || p.username.toLowerCase().includes(q)
+      );
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="px-3 py-3 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma pessoa encontrada para "${photo.query}".</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(person => {
+        const selected = photo.tagged.includes(person.id);
+        return `
+          <button type="button" onclick="togglePersonTag('${photo.id}', '${person.id}')" class="w-full px-3 py-2 flex items-center justify-between gap-2.5 text-left hover:bg-light-primary-container/60 dark:hover:bg-dark-primary-container/50 transition-colors ${selected ? 'bg-light-primary-container/45 dark:bg-dark-primary-container/40' : ''}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="${person.avatar}" alt="${person.name}" class="w-8 h-8 rounded-full object-cover shrink-0 border border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-col min-w-0">
+                <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface truncate leading-tight">${person.name}</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">${person.username}</span>
+              </div>
+            </div>
+            <span class="w-5 h-5 rounded-sm flex items-center justify-center shrink-0 ${selected ? 'prime-gradient text-light-on-primary dark:text-dark-on-primary' : 'border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface'}">
+              ${selected ? '<span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>' : ''}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPhotos() {
+      const grid = document.getElementById('photos-grid');
+      const album = ALBUMS[activeAlbumKey];
+      grid.innerHTML = album.photos.map((photo, idx) => {
+        const taggedPeople = photo.tagged.map(id => PEOPLE.find(p => p.id === id)).filter(Boolean);
+        const chipsHtml = taggedPeople.length
+          ? taggedPeople.map(person => `
+              <span class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">
+                <img src="${person.avatar}" alt="${person.name}" class="w-5 h-5 rounded-full object-cover">
+                <span>${person.name}</span>
+                <span class="font-mono opacity-80">${person.username}</span>
+                <button type="button" onclick="togglePersonTag('${photo.id}', '${person.id}')" aria-label="Remover ${person.name}" class="ml-0.5 hover:opacity-70 inline-flex items-center">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
+                </button>
+              </span>
+            `).join('')
+          : `<span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma pessoa marcada nesta foto.</span>`;
+
+        const dropdownHtml = photo.dropdownOpen ? `
+          <div class="mt-2 rounded-md bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur-xl shadow-soft-premium atomic-border overflow-hidden">
+            <div class="px-3 py-2 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-2 bg-light-surface-variant/45 dark:bg-dark-surface-variant/45">
+              <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">search</span>
+              <input type="text" value="${photo.query || ''}" oninput="updateSearch('${photo.id}', this.value)" placeholder="Pesquisar por nome ou @usuário..." class="w-full bg-transparent border-0 p-0 text-body-sm text-light-on-surface dark:text-dark-on-surface focus:ring-0">
+            </div>
+            <div id="dropdown-list-${photo.id}" class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60 max-h-60 overflow-y-auto"></div>
+          </div>
+        ` : '';
+
+        return `
+          <article class="rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl shadow-soft-premium atomic-border flex flex-col overflow-visible">
+            <button type="button" onclick="openLightbox(${idx})" aria-label="Ampliar foto ${photo.title}" class="group relative overflow-hidden rounded-t-lg text-left block w-full">
+              <img src="${photo.src}" alt="${photo.title}" class="w-full aspect-[16/10] object-cover transition-transform duration-300 group-hover:scale-[1.02]">
+              <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-dark-background/75 backdrop-blur-md text-dark-on-background text-label-sm inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">zoom_in</span>
+                <span>Ampliar</span>
+              </div>
+              <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-dark-background/75 backdrop-blur-md text-dark-on-background text-label-sm tabular-nums">
+                ${taggedPeople.length} marcada(s)
+              </div>
+            </button>
+            <div class="p-gutter-md flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">${photo.title}</h3>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${photo.time}</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <span class="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Pessoas marcadas</span>
+                <div class="flex flex-wrap items-center gap-1.5">${chipsHtml}</div>
+              </div>
+
+              <div class="pt-2 border-t border-light-outline-variant/80 dark:border-dark-outline-variant/80">
+                <button type="button" onclick="toggleDropdown('${photo.id}')" class="w-full px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2 text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant/60">
+                  <span class="inline-flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">person_add</span>
+                    <span>Marcar pessoas nesta foto (multiselect)</span>
+                  </span>
+                  <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">${photo.dropdownOpen ? 'expand_less' : 'expand_more'}</span>
+                </button>
+                ${dropdownHtml}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      album.photos.forEach(p => {
+        if (p.dropdownOpen) renderDropdownOptions(p.id);
+      });
+    }
+
+    let activeSlideIdx = 0;
+    let lightboxIdx = 0;
+
+    function renderCarousel() {
+      const container = document.getElementById('album-carousel-section');
+      const album = ALBUMS[activeAlbumKey];
+      if (!container || !album || !album.photos.length) return;
+      if (activeSlideIdx >= album.photos.length) activeSlideIdx = 0;
+      const current = album.photos[activeSlideIdx];
+      const taggedPeople = current.tagged.map(id => PEOPLE.find(p => p.id === id)).filter(Boolean);
+
+      const thumbsHtml = album.photos.map((p, idx) => {
+        const isActive = idx === activeSlideIdx;
+        return `
+          <button type="button" onclick="goToSlide(${idx})" aria-label="Ver foto ${idx + 1}: ${p.title}" class="relative shrink-0 w-24 h-16 rounded overflow-hidden border-2 transition-all ${isActive ? 'border-light-primary dark:border-dark-primary shadow-soft-btn' : 'border-transparent opacity-70 hover:opacity-100'}">
+            <img src="${p.src}" alt="${p.title}" class="w-full h-full object-cover">
+          </button>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" aria-hidden="true">view_carousel</span>
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Carrossel do Álbum — ${album.title}</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm tabular-nums">${activeSlideIdx + 1} / ${album.photos.length}</span>
+            <button type="button" onclick="openLightbox(${activeSlideIdx})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded prime-gradient text-light-on-primary dark:text-dark-on-primary text-label-sm shadow-soft-btn">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">fullscreen</span>
+              <span>Ampliar foto</span>
+            </button>
+          </div>
+        </div>
+        <div class="relative rounded-md overflow-hidden bg-dark-background group">
+          <button type="button" onclick="openLightbox(${activeSlideIdx})" aria-label="Clique para ampliar ${current.title}" class="block w-full text-left cursor-zoom-in">
+            <img src="${current.src}" alt="${current.title}" class="w-full h-80 object-cover transition-transform duration-300 group-hover:scale-[1.01]">
+            <div class="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-dark-background/90 via-dark-background/45 to-transparent flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p class="font-headline text-title-md text-dark-on-background">${current.title}</p>
+                <p class="font-mono text-mono-sm text-dark-on-surface-variant">${current.time} • ${taggedPeople.length} pessoa(s) marcada(s)</p>
+              </div>
+              <span class="px-3 py-1.5 rounded-full bg-light-surface/90 text-light-on-surface text-label-sm inline-flex items-center gap-1.5 shadow-soft-btn">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">zoom_in</span>
+                <span>Clique para ampliar</span>
+              </span>
+            </div>
+          </button>
+          <button type="button" onclick="prevSlide()" aria-label="Slide anterior" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-light-surface/85 dark:bg-dark-surface/85 text-light-on-surface dark:text-dark-on-surface shadow-soft-btn flex items-center justify-center hover:scale-105 transition-transform">
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+          </button>
+          <button type="button" onclick="nextSlide()" aria-label="Próximo slide" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-light-surface/85 dark:bg-dark-surface/85 text-light-on-surface dark:text-dark-on-surface shadow-soft-btn flex items-center justify-center hover:scale-105 transition-transform">
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-2 overflow-x-auto pt-1">${thumbsHtml}</div>
+      `;
+    }
+
+    function prevSlide() {
+      const photos = ALBUMS[activeAlbumKey].photos;
+      activeSlideIdx = (activeSlideIdx - 1 + photos.length) % photos.length;
+      renderCarousel();
+    }
+
+    function nextSlide() {
+      const photos = ALBUMS[activeAlbumKey].photos;
+      activeSlideIdx = (activeSlideIdx + 1) % photos.length;
+      renderCarousel();
+    }
+
+    function goToSlide(idx) {
+      activeSlideIdx = idx;
+      renderCarousel();
+    }
+
+    function openLightbox(idx) {
+      lightboxIdx = idx;
+      renderLightbox();
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox-modal').classList.add('hidden');
+    }
+
+    function lightboxPrev() {
+      const photos = ALBUMS[activeAlbumKey].photos;
+      lightboxIdx = (lightboxIdx - 1 + photos.length) % photos.length;
+      renderLightbox();
+    }
+
+    function lightboxNext() {
+      const photos = ALBUMS[activeAlbumKey].photos;
+      lightboxIdx = (lightboxIdx + 1) % photos.length;
+      renderLightbox();
+    }
+
+    function renderLightbox() {
+      const photos = ALBUMS[activeAlbumKey].photos;
+      const photo = photos[lightboxIdx];
+      if (!photo) return;
+      document.getElementById('lightbox-title').textContent = photo.title;
+      document.getElementById('lightbox-meta').textContent = photo.time;
+      document.getElementById('lightbox-counter').textContent = `${lightboxIdx + 1} / ${photos.length}`;
+      const img = document.getElementById('lightbox-img');
+      img.src = photo.src;
+      img.alt = photo.title;
+      const taggedPeople = photo.tagged.map(id => PEOPLE.find(p => p.id === id)).filter(Boolean);
+      document.getElementById('lightbox-tags').innerHTML = taggedPeople.length
+        ? taggedPeople.map(person => `
+            <span class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">
+              <img src="${person.avatar}" alt="${person.name}" class="w-5 h-5 rounded-full object-cover">
+              <span>${person.name}</span>
+              <span class="font-mono opacity-80">${person.username}</span>
+            </span>
+          `).join('')
+        : `<span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma pessoa marcada nesta foto.</span>`;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('lightbox-modal');
+      if (modal.classList.contains('hidden')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') lightboxPrev();
+      if (e.key === 'ArrowRight') lightboxNext();
+    });
+
+    const _origSelectAlbum = selectAlbum;
+    selectAlbum = function(key, btn) {
+      activeSlideIdx = 0;
+      _origSelectAlbum(key, btn);
+      renderCarousel();
+    };
+
+    const _origTogglePersonTag = togglePersonTag;
+    togglePersonTag = function(photoId, personId) {
+      _origTogglePersonTag(photoId, personId);
+      renderCarousel();
+    };
+
+    renderAlbumTabs();
+    renderCarousel();
+    renderPhotos();
+  </script>
+
+
+</body></html>

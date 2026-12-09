@@ -3,7 +3,7 @@ export type Role = 'admin' | 'leader';
 export const ULISSIS_TENANT_ID = 'ulissis-lima-2026';
 export type PlatformRole = 'platform_admin' | 'tenant_admin' | 'member';
 export type SystemMode = 'campaign' | 'mandate';
-export type TenantStatus = 'active' | 'paused' | 'onboarding';
+export type TenantStatus = 'active' | 'paused' | 'onboarding' | 'cancelled';
 export type ClientPersonType = 'PF' | 'PJ';
 
 export interface TenantBranding {
@@ -36,6 +36,7 @@ export interface Tenant {
   email?: string;
   phone?: string;
   status: TenantStatus;
+  revision?: number;
   serviceValue: number;
   paymentMethod?: string;
   paymentNotes?: string;

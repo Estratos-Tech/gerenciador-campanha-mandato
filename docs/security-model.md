@@ -62,6 +62,16 @@ As contagens e páginas de notificações de Emendas passam pela autorização a
 
 As ações de acompanhamento de emendas usam a mesma autorização administrativa da Callable. O número deve corresponder ao exercício e autor do parlamentar do tenant; uma emenda só pode entrar na lista após existir na visão materializada autorizada. Lista e anotações são filtradas novamente pelo autor e exercício vigentes. Leituras paginadas, resumos e dossiês exigem identidade e autoria verificadas no monitor; gravações revalidam a autorização e a identidade na transação. Revisões e recibos impedem sobrescritas concorrentes e repetições de operações. O navegador não lê nem escreve diretamente `trackedAmendments`, anotações, histórico ou recibos; o fechamento do acompanhamento preserva o histórico interno, sem alterar fontes oficiais. A sondagem SIOP usa apenas a credencial salva, tem intervalo mínimo de 60 segundos por tenant e retorna status resumido sem token ou payload.
 
+As gravações de acompanhamento revalidam a autorização administrativa na transação que aplica a mudança ou confirma uma repetição. O perfil, o gabinete e a identidade parlamentar participam da leitura transacional. Trocas de identidade depois da confirmação da autoria interrompem a operação.
+
+A listagem `trackedPage` revalida perfil, gabinete e autoria materializada em cada página. A consulta e a âncora ficam sob o mesmo gabinete e são restritas a exercício, código de autor e estado ativo. A projeção lê somente os retratos oficiais das emendas selecionadas.
+
+`trackedSummary` aplica a mesma autorização transacional e os mesmos filtros de gabinete, exercício, autor e estado ativo às contagens agregadas.
+
+`trackedOperation` confere um vínculo privado do recibo ao operador e à identidade parlamentar vigente. Recibos sem esse vínculo retornam o mesmo estado desconhecido de uma operação ausente. A resposta permite confirmar revisão e horário e mantém os hashes privados no servidor.
+
+`dossierTracking` revalida perfil administrativo, gabinete ativo e autoria confirmada no monitor na mesma leitura que projeta o acompanhamento. A ação acessa somente o recorte da emenda solicitada, com prévias limitadas e sem os IDs internos de autores.
+
 As ações de leitura de Emendas, Programas e Comunicação gravam recibos em `alertReadTenants`, sempre sob o UID autenticado. O backend verifica o evento e seu escopo antes de gravar; o navegador não pode ler nem escrever recibos diretamente. Contagens e páginas são projetadas para o usuário autenticado, preservando os estados dos demais usuários do mesmo tenant. A página `/alertas` é visível somente a administradores do Mandato; ela não amplia a autorização das Callables.
 
 `alertDeliveryOutbox` e `alertDeliveryTenants` também são privadas do backend. A outbox não concede acesso ao evento: o processador relê sua origem e valida tenant, inscrição, perfil e identidade antes de enfileirar ou enviar. As opções centrais são alteradas somente pelas Callables autorizadas de Comunicação e de configuração do assistente; os registros legados são lidos durante a transição descrita no [ADR 018](adr/ADR-018-preferencias-e-entregas-de-alertas.md).
@@ -90,6 +100,8 @@ São sensíveis, entre outros: CPF, telefone, endereço, credenciais BB/SIOP/Met
 
 ## Invariantes obrigatórios
 
+Sessão temporária de suporte da plataforma é vinculada a um único gabinete ativo, UID, justificativa, prazo e permissões canônicas selecionadas. Cada Callable adaptada confirma a sessão ainda válida e a permissão específica antes de ler ou alterar dados. Revogação é imediata. A sessão não muda o vínculo permanente e não autoriza acesso direto ao Firestore/Storage ou consumidores legados sem integração. Regras completas em [ADR 021](adr/ADR-021-sessoes-temporarias-de-suporte.md) e [C02](specs/mandato-prime-governance-contract.md#sessões-temporárias-de-suporte-da-plataforma).
+
 - Consultas e mutações nunca atravessam tenants por parâmetro controlado pelo cliente.
 - A identidade do candidato/parlamentar vem do cadastro do tenant.
 - Líder não acessa árvores de outros líderes.
@@ -104,6 +116,26 @@ São sensíveis, entre outros: CPF, telefone, endereço, credenciais BB/SIOP/Met
 - Há verificações específicas de compatibilidade para administração de plataforma e acesso musical nas regras/handlers atuais. Novos fluxos não devem reproduzir identificação por email ou nome; devem usar papel ou permissão explícita.
 
 Remover essas exceções exige migração dos perfis existentes, testes de acesso e implantação coordenada de frontend, backend e regras.
+
+O [inventário de caminhos legados do C02](specs/mandato-prime-governance-contract.md#inventário-dos-caminhos-legados-que-bloqueiam-ativação) identifica writers de identidade/vínculo/estado, riscos de contorno e a proposta de transição. É uma auditoria estática do código; não comprova exploração nem migração de contas. A matriz de reconciliação e os testes futuros ali listados continuam bloqueadores de ativação granular.
+
+A [correção local de `createStaff`](specs/mandato-prime-governance-contract.md#correção-local-da-fronteira-legada-de-equipe) acrescenta validação de tenant ativo e vínculo de source/owner, nega ampliação de escopo territorial e impede esse writer de alterar perfis já marcados com política C02. A [exclusão transacional](specs/mandato-prime-governance-contract.md#exclusão-legada--etapa-firestore-transacional) relê autorização e recursos no commit Firestore, com pessoas/fallback do próprio tenant. A [criação transacional](specs/mandato-prime-governance-contract.md#criação-legada--confirmação-transacional-do-vínculo) confirma perfil/source/auditoria sem tomar vínculo ou sobrescrever perfil existente. O [convite legado transacional](specs/mandato-prime-governance-contract.md#convite-legado--confirmação-transacional) revalida também a conta-alvo e preserva Auth em resultado incerto. A [atualização transacional](specs/mandato-prime-governance-contract.md#atualização-legada--confirmação-transacional) exige o proprietário original e a mesma versão da source no commit; preserva Auth anterior e sinaliza incerteza em falhas. Efeitos parciais e compensação Auth/Firestore continuam sem saga. A política granular permanece desabilitada.
+
+A [compensação de criação](specs/mandato-prime-governance-contract.md#compensação-de-criação--controle-de-resultado-incerto) não apaga a conta Auth quando o commit é incerto, a observação falha ou há perfil/claim do UID. Falha na limpeza é pendência explícita sanitizada, sem apagar evidência ou declarar rollback. Essa proteção não é recuperação durável nem bloqueia writers posteriores à observação.
+
+O provisionamento legado exige vínculo persistido para redefinir credenciais de uma conta existente e protege perfis de plataforma e perfis geridos pelo C02. A transação revalida o operador, o gabinete e as contas envolvidas. A etapa externa do Auth continua sujeita a conciliação. [Contrato de provisionamento legado](specs/mandato-prime-governance-contract.md#provisionamento-legado-de-administrador)
+
+A inicialização legada de plataforma registra seu UID uma única vez e preserva perfis existentes. `platformBootstrap/initialAdmin` é privado ao backend. A recuperação de um administrador que foi removido ou desativado exige revisão administrativa. [Contrato de inicialização legada](specs/mandato-prime-governance-contract.md#inicialização-legada-da-plataforma)
+
+O bootstrap inicial por CLI é uma operação remota de alto privilégio, separada do login e do C02. Os comandos têm projetos fixos HML/produção, exigem ADC, confirmação do destino e senha interativa sem eco. Criam somente o primeiro perfil global sem vínculo de gabinete; não redefinem a senha de uma conta Auth existente nem promovem perfil Firestore preexistente. A reserva e o perfil usam o marcador privado `platformBootstrap/initialAdmin`; outros casos exigem conciliação autorizada.
+
+A migração histórica exige autorização de plataforma persistida em cada página e preserva vínculos existentes e perfis protegidos. Antes de repetir uma operação interrompida, confira as páginas que já podem ter sido gravadas. [Contrato da migração histórica](specs/mandato-prime-governance-contract.md#migração-histórica-de-isolamento)
+
+A listagem administrativa local relê a autorização a cada página e restringe a resposta a ID, nome de exibição, estado e revisão. Seu cursor só vale para o operador e o filtro que o geraram. [Contrato da listagem de gabinetes](specs/mandato-prime-governance-contract.md#listagem-local-de-gabinetes-da-plataforma)
+
+A consulta local de membro exige `gabinete.equipe.read` no gabinete e devolve o perfil administrativo resumido. Cadastro ausente, estrangeiro ou com política inválida produz a mesma negativa. [Contrato da consulta individual](specs/mandato-prime-governance-contract.md#consulta-individual-da-equipe)
+
+A listagem de equipe aplica a mesma autorização por gabinete e mantém o cursor vinculado ao operador e ao filtro usados. [Contrato da listagem paginada](specs/mandato-prime-governance-contract.md#listagem-paginada-da-equipe)
 
 ## Revisão de segurança
 
@@ -126,3 +158,59 @@ Um input secreto vazio não indica ausência: os painéis usam apenas flags de a
 ### Diagnóstico local de Emendas
 
 A ação `diagnostics` exige `FUNCTIONS_EMULATOR=true`, usuário autenticado, perfil persistido ativo com papel admin, escopo permitido e tenant ativo. Apenas `platform_admin` explícito autoriza outro tenant; não existe exceção por email. Exercício e autor são resolvidos a partir dos escopos materializados e identidade atual. Cursores de emendas, operações e etapas são relidos no escopo autorizado. O DTO técnico permite somente campos estruturados; referências de registros e deduplicação recebem hash ligado ao tenant. Endpoints usam host catalogado e hash da rota, sem parâmetros. Evidência bruta não faz parte desse DTO. Ver [ADR 019](adr/ADR-019-diagnostico-dev-emendas.md).
+
+### Entrada da nova interface Mandato Prime
+
+A Callable aditiva `getMandatoAccess` tem seu DTO, erros e limites definidos no [contrato de acesso v1](specs/mandato-prime-access-contract.md). Sua resposta orienta a entrada e não substitui verificações por operação nas Callables/regras legadas. Perfis granulares e recepção ainda exigem contratos próprios.
+
+O núcleo de [política C02](specs/mandato-prime-governance-contract.md#primeira-fatia-executável--política-local) valida grants explícitos sem inferi-los de papéis legados. O [serviço transacional local](specs/mandato-prime-governance-contract.md#integração-local--atribuição-transacional) aplica atribuição, revisão, contador de gestores, recibo e auditoria em um commit. Continua sem Callable registrada e com fronteira desabilitada por padrão. `mandatoGovernance` é backend-only com negação recursiva explícita, inclusive para plataforma; o serviço não cria nem ativa o guard. As regras de `users` e os handlers antigos conservam seu comportamento e precisam convergir antes de qualquer ativação granular.
+
+O [alcance do superadmin](specs/mandato-prime-governance-contract.md#alcance-do-superadmin) separa navegação global C01 de grants operacionais C02. Seleção de contexto não muda vínculo e não autoriza dados financeiros/pessoais automaticamente. Bootstrap, recuperação, delegação global e transição das exceções por e-mail têm [propostas e bloqueios explícitos](specs/mandato-prime-governance-contract.md#propostas-de-superadmin-e-transição--ainda-sem-ativação); nenhum papel persistido foi migrado ou privilégio legado removido nesta entrega.
+
+## Legislativo C06
+
+A Callable `mandatoLegislative` permanece desativada por padrão e deriva o gabinete exclusivamente do perfil persistido. Exige governança pronta e grants específicos para leitura, minutas e monitores; administrador de plataforma não os contorna. `mandatoLegislative/{document=**}` e `mandatoLegislativeJobs/{document=**}` negam acesso direto. Jobs mantêm o tenant fixado e são cancelados quando o vínculo muda; produção oficial revalida identidade também no cache e antes de servir o último resultado após falha. A publicação de uma coleta relê grants, configuração e posse do lease; revogação ou resposta tardia impede persistir evidências/eventos daquela operação. Recibos são privados por operador. Detalhes e limites ficam no [contrato C06](specs/mandato-prime-legislative-contract.md).
+
+## Diretório e recepção C07
+
+A Callable `mandatoPolitical` permanece desativada por padrão, exige grants C02 e preserva a restrição legada de líderes por raiz. A recepção usa projeção própria, sem contatos, documentos, notas ou finanças. A coleção interna é negada no cliente. O serviço não amplia regras legadas nem dispensa sua migração antes da ativação. Contrato: [C07](specs/mandato-prime-political-contract.md).
+
+## Eventos e exportações C08–C09
+
+Os [contratos C08](specs/mandato-prime-events-contract.md) e [C09](specs/mandato-prime-briefs-contract.md) derivam identidade do perfil persistido e exigem grants C02 por seção. Convite público não permite escolher tenant ou emissor; retirada só reduz consentimentos. Acervo revalida declarações/consentimentos atuais e emite links de até 60 segundos para geração imutável, sem token permanente. Relatórios são privados por operador e revalidam identidade/grants na exportação. As novas árvores Firestore e todos os objetos Storage negam acesso direto. Flags permanecem desativadas; handlers não dispensam convergência das entradas legadas, App Check e homologação.
+
+Exportações assíncronas C09 fixam dono, tenant e hash da origem. Fila nega acesso direto inclusive à plataforma; o worker e o download revalidam os grants do relatório. Arquivos por geração ficam no bucket do próprio projeto e recebem URL de até 60 segundos após nova conferência de acesso. Validade e retenção são distintas no [contrato C09](specs/mandato-prime-briefs-contract.md#exportações-assíncronas).
+
+O perfil próprio C02 grava apenas o complemento privado `mandatoSelf`, com UID/tenant derivados da sessão e grants self. Preserva nomes/papéis/scopes legados usados na autorização e não configura contato, Auth ou consentimento. A API não aceita alvo de outro usuário; comportamento no [C02](specs/mandato-prime-governance-contract.md#equipe-perfis-e-perfil-próprio).
+
+Captação por assessor revalida emissor/tenant/raiz/link, limita consultas ao próprio operador e recusa origem escolhida no formulário. Pesquisa operacional usa credencial própria vinculada à inscrição, com grants de comunicação e consentimento específico. Gestão pública só reduz finalidades/retira registros, inclusive com as features desativadas. Novos índices e respostas são backend-only; detalhes nos [C07](specs/mandato-prime-political-contract.md#captação-por-credencial-do-assessor-rf-06) e [C08](specs/mandato-prime-events-contract.md#pesquisas-operacionais-rf-29). App Check no adaptador precisa de homologação real; supressão de estatísticas pequenas não promete anonimização.
+
+O backend C02 v2 exige guard v2 pronto, marca explícita de convergência e vínculo coincidente de membro/tenant, sem fallback v1 ou inferência por nome/papel global. Atribuições verificam diferenças delegáveis; perfis próprios/de sistema são protegidos, nomes têm reserva transacional e retirada de gestor confirma outro gestor ativo. Recibos e cursores são privados/vinculados ao operador. Preparar plano não migra nem concede ações. Gate global segue desativado; consumidores legados ainda exigem convergência antes de aplicar qualquer plano. Detalhes no [C02 v2](specs/mandato-prime-governance-contract.md#implementação-local-do-backend-v2).
+
+A [fronteira operacional v1/v2](specs/mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2) relê membro, guard e perfis dentro das transações dos consumidores; DTOs forjados não são contextos válidos. Serviços convertidos mantêm grants específicos e revalidação antes de publicar resultados. Entradas legadas cercadas pela fronteira são negadas para conta/gabinete v2, mesmo com papel global. Regras de SDK preservam bootstrap próprio e fecham coleções operacionais legadas para v2 ou membro v1 em gabinete migrado. Esses bloqueios locais não comprovam inventário completo de todas as entradas nem autorizam ativação.
+
+O [ciclo C02 v2](specs/mandato-prime-governance-contract.md#ciclo-de-membros-v2-e-transporte-de-plataforma) usa identidade Firebase/e-mail verificado no aceite; convites não criam contas Auth nem reassociam perfis existentes. `onboardingOnly` fecha os acessos legados e o SDK até a conclusão. `mandatoActivation`, `mandatoOnboarding` e as Callables de membros exigem App Check e mantêm gates desativados; `mandatoPlatform` exige Firebase Auth e autorização de plataforma no backend, mas não App Check (ADR 022). O executor de corte/rollback é restrito a projeto demo emulado. Escritores globais ambíguos são bloqueados em coexistência com v2; tráfego/tarefas em andamento exigem drenagem na operação real. Cancelamento de tenant é soft-delete terminal: não apaga dados, bloqueia o acesso operacional pelo guard de tenant ativo e só libera a identidade oficial para novo cadastro quando os registros anteriores estiverem cancelados.
+
+## Teto comercial C10
+
+[Planos Mandato](specs/mandato-prime-platform-billing-contract.md) nunca concedem plataforma. Autorização v2 e suporte intersectam grants com o plano efetivo em transação, sem fallback quando o acordo marcado falta. Ações de plataforma relêem o perfil persistido; aceite inicial exige e-mail verificado, token atual e UID sem perfil/vínculo anterior. Coleções comerciais negam SDK direto inclusive plataforma; tenants C10 negam edição/criação pelo SDK legado. Justificativas ficam no domínio privado, sem duplicação em logs/auditoria. O [ADR 024](adr/ADR-024-planos-implantacao-faturamento-mandato.md) limita a exceção administrativa de App Check; aceite mantém enforcement.
+
+A recuperação do endereço de implantação segue o [ADR 025](adr/ADR-025-destinatario-recuperavel-implantacao.md): cifra autenticada com AAD do gabinete, chave derivada com domínio separado, validação contra HMAC e exposição somente em `getDeployment` sob autorização persistida de plataforma. Não expor em listagem, auditoria, recibos ou logs; não usar o endereço retornado como prova de verificação ou de aceite.
+
+O [ADR 027](adr/ADR-027-email-do-convite-na-ativacao.md) permite consultar o destinatário pelo token válido do convite C10. A ativação preenche e bloqueia o endereço retornado; tokens indisponíveis não revelam e-mail. Sem envelope em cadastro antigo, reemitir o convite. O aceite continua exigindo e-mail verificado e correspondente ao HMAC.
+
+O [ADR 028](adr/ADR-028-email-no-fragmento-do-convite.md) define o e-mail codificado no fragmento do link C10. A inspeção valida o endereço contra HMAC antes de retornar ou preencher o campo; alteração na URL não altera o destinatário nem concede acesso. Aceite usa exclusivamente identidade Auth verificada. Sem envelope em acordo antigo, o endereço fornecido no link e correspondente ao HMAC permite recuperar o campo sem migrar dados.
+
+O [ADR 029](adr/ADR-029-app-check-ativacao-emulador.md) dispensa App Check somente em `mandatoDeploymentActivation` e `mandatoActivation` no emulador HML com as três variáveis de execução validadas. Em HML remoto/produção o enforcement permanece. A inspeção continua validando o convite e o aceite exige Auth/e-mail verificado; login CLI não autentica o navegador.
+
+O [ADR 030](adr/ADR-030-ativacao-automatica-apos-aceite.md) ativa automaticamente implantações C10 prontas no aceite verificado. Convites já aceitos podem retomar a ativação por uma mutação autenticada exclusiva do administrador vinculado; o login relê C01 após sucesso. C01 permanece read-only e implantação incompleta/pausada/cancelada não libera acesso. A data de ativação efetiva conserva a regra comercial da primeira competência no mês seguinte.
+
+O [ADR 031](adr/ADR-031-reutilizacao-conta-gabinete-cancelado.md) permite reutilizar a conta Auth do administrador de gabinete C10 cancelado somente pelo novo aceite verificado. Perfil/binding são substituídos atomicamente, sem herdar permissões antigas; o vínculo anterior é arquivado em `mandatoBillingAgreements/{oldTenant}/formerAdministrators/{actorHash}`. Contador de gestores antigo é ajustado e histórico financeiro permanece preservado. Não reassociar conta de gabinete ativo, onboarding ou pausado, plataforma, legado, perfil desativado ou vínculo inconsistente.
+
+O CPF da identidade parlamentar C10 é cifrado no acordo privado e só é devolvido a um superadmin autorizado por `getDeployment`. O tenant, listagens, recibos, auditorias e logs não carregam CPF em claro. Validação de dígitos verificadores não substitui confirmação em fonte oficial; ver [ADR 032](adr/ADR-032-cpf-parlamentar-implantacao.md).
+
+A exceção local de App Check de `mandatoTeam` segue o [ADR 033](adr/ADR-033-app-check-governanca-emulador.md). Ela não altera o gate C02 nem validação de membro, plano, tenant ou permissões; o transporte HTTP continua recusando ausência de Auth.
+
+### Formulários públicos de feedback
+
+As coleções `mandatoFeedback`, `mandatoFeedbackLinks` e `mandatoFeedbackWithdrawals` negam acesso direto. A Callable revalida o emissor, tenant, raiz, grants e estado antes de acesso público positivo; uma capacidade independente permite retirada sem conceder leitura ou contato. Formulários não criam consentimento para mensagens. Limites e lacunas de ativação constam no [contrato C08](specs/mandato-prime-events-contract.md#formulários-públicos-e-campanhas-rf-29).

@@ -1,6 +1,6 @@
 "use client";
 
-import { monthBounds, dateInPeriod, validDate } from '@/lib/finance-period';
+import { monthBounds, dateInPeriod, validDate, validOptionalDateRange } from '@/lib/finance-period';
 import { useEffect, useMemo, useState } from "react";
 import {
   addDoc,
@@ -31,7 +31,6 @@ import {
   Settings2,
   UsersRound,
   WalletCards,
-  XCircle,
 } from "lucide-react";
 import { db, functions } from "@/lib/firebase";
 import type {
@@ -57,6 +56,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -466,7 +466,22 @@ const blankExpense: ExpenseDraft = {
   notes: "",
 };
 
+const blankVehicleDraft = {
+  plate: "",
+  model: "",
+  owner: "",
+  link: "Cedido",
+  contractNumber: "",
+  startDate: "",
+  endDate: "",
+  driver: "",
+  rentalValue: "",
+  notes: "",
+};
+
 export function FinanceView({
+  initialTab = "overview",
+  onTabChange,
   expenses,
   fuelEntries,
   vehicles,
@@ -476,6 +491,8 @@ export function FinanceView({
   profile,
   tenantId,
 }: {
+  onTabChange?: (tab: "overview" | "forecast" | "expenses" | "contractors" | "fuel" | "vehicles" | "pix") => void;
+  initialTab?: "overview" | "forecast" | "expenses" | "contractors" | "fuel" | "vehicles" | "pix";
   expenses: CampaignExpense[];
   fuelEntries: FuelEntry[];
   vehicles: CampaignVehicle[];
@@ -507,7 +524,7 @@ export function FinanceView({
 
   const [tab, setTab] = useState<
     "overview" | "forecast" | "expenses" | "contractors" | "fuel" | "vehicles" | "pix"
-  >("overview");
+  >(initialTab);
   const [lastSync, setLastSync] = useState(new Date());
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -551,18 +568,8 @@ export function FinanceView({
     receiptUrl: "",
     notes: "",
   });
-  const [vehicleDraft, setVehicleDraft] = useState({
-    plate: "",
-    model: "",
-    owner: "",
-    link: "Cedido",
-    contractNumber: "",
-    startDate: "",
-    endDate: "",
-    driver: "",
-    rentalValue: "",
-    notes: "",
-  });
+  const [vehicleDraft, setVehicleDraft] = useState(blankVehicleDraft);
+  const vehicleDateInvalid = !validOptionalDateRange(vehicleDraft.startDate, vehicleDraft.endDate);
   const [forecast, setForecast] = useState({
     people: "",
     costPerPerson: "",
@@ -786,7 +793,11 @@ export function FinanceView({
     budgetTotal,
   ]);
 
-  function openExpense(item?: CampaignExpense) {
+  const draftExpectedTotal = (numberValue(draft.quantity) || 1) * numberValue(draft.unitValue);
+  const draftPhaseTotal = numberValue(draft.phase1Value) + numberValue(draft.phase2Value);
+  const draftPhaseMismatch = draftExpectedTotal > 0 && Math.abs(draftExpectedTotal - draftPhaseTotal) > 0.01;
+
+  function openExpense(item?: CampaignExpense, initialStatus: CampaignExpense["status"] = blankExpense.status) {
     setEditing(item || null);
     setMessage("");
     setDraft(
@@ -816,7 +827,7 @@ export function FinanceView({
             receiptUrl: item.receiptUrl || "",
             notes: item.notes || "",
           }
-        : blankExpense,
+        : { ...blankExpense, status: initialStatus },
     );
     setExpenseOpen(true);
   }
@@ -1017,6 +1028,8 @@ export function FinanceView({
       !vehicleDraft.owner.trim()
     )
       return setMessage("Informe placa, modelo e proprietário do veículo.");
+    if (vehicleDateInvalid)
+      return setMessage("Informe datas válidas e um fim igual ou posterior ao início.");
     setBusy(true);
     setMessage("");
     try {
@@ -1573,7 +1586,7 @@ export function FinanceView({
         </div>
         <p className="mt-3 text-sm text-muted-foreground">{categories.join(" · ")}</p>
       </section>
-      <div className="mt-7 flex gap-2 overflow-x-auto pb-1">
+      <div className="finance-section-tabs mt-7 flex gap-2 overflow-x-auto pb-1">
         {[
           ["overview", "Visão geral", Gauge],
           ["forecast", "Previsão de custos", Calculator],
@@ -1584,9 +1597,11 @@ export function FinanceView({
           ["pix", "Pagamentos", FlaskConical],
         ].map(([value, label, Icon]: any) => (
           <button
+            type="button"
             key={value}
-            onClick={() => setTab(value)}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold ${tab === value ? "bg-primary text-primary-foreground" : "border bg-card"}`}
+            aria-pressed={tab === value}
+            onClick={() => { setTab(value); onTabChange?.(value); }}
+            className={`mandate-action flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold ${tab === value ? "bg-primary text-primary-foreground" : "border bg-card"}`}
           >
             <Icon className="size-4" />
             {label}
@@ -1597,7 +1612,7 @@ export function FinanceView({
       {tab === "overview" && (
         <div className="mt-6 space-y-6">
           {duplicateReviews.length > 0 && (
-            <section className="rounded-2xl border border-amber-400/60 bg-amber-50 p-5 text-amber-950">
+            <section className="mandate-source-warning rounded-2xl border border-amber-400/60 bg-amber-50 p-5 text-amber-950">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="mt-0.5 size-5" />
                 <div>
@@ -1607,7 +1622,7 @@ export function FinanceView({
               </div>
               <div className="mt-4 space-y-3">
                 {duplicateReviews.map((item) => (
-                  <article key={item.id} className="rounded-xl border border-amber-300 bg-white p-4">
+                  <article key={item.id} className="mandate-surface rounded-xl border border-amber-300 bg-white p-4">
                     <p className="font-bold">Novo contrato: {item.incomingName}</p>
                     <p className="text-sm">Já existe: {item.possibleName} · semelhança de {Math.round(item.similarity * 100)}%</p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -1860,7 +1875,7 @@ export function FinanceView({
       )}
       {tab === "forecast" && (
         <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_1.1fr]">
-          <section className="rounded-2xl border border-primary/25 bg-primary/5 p-5 xl:col-span-2">
+          <section className="mandate-surface rounded-2xl border border-primary/25 bg-primary/5 p-5 xl:col-span-2">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-xl font-black">Previsões cadastradas</h2>
@@ -1868,9 +1883,10 @@ export function FinanceView({
                   Parcelas ainda não pagas, separando o que sai dos recursos da campanha do que será pago por fora.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">Previsão: {money(campaignForecastTotal)}</Badge>
                 <Badge variant="destructive">Fora da campanha: {money(outsideCampaignForecastTotal)}</Badge>
+                <Button onClick={() => openExpense(undefined, "planned")}><Plus /> Cadastrar previsão</Button>
               </div>
             </div>
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -1878,11 +1894,11 @@ export function FinanceView({
                 ["Previsão", campaignPlannedExpenses, "border-amber-400/60 bg-amber-50/40", "text-amber-700"],
                 ["Previsão fora da campanha", outsideCampaignExpenses, "border-destructive/50 bg-destructive/5", "text-destructive"],
               ] as const).map(([title, items, panelClass, titleClass]) => (
-                <div key={title} className={`rounded-2xl border p-4 ${panelClass}`}>
+                <div key={title} className={`mandate-forecast-panel rounded-2xl border p-4 ${panelClass}`}>
                   <h3 className={`font-black ${titleClass}`}>{title}</h3>
                   <div className="mt-3 space-y-3">
                     {items.map((item) => (
-                      <article key={item.id} className="rounded-xl border bg-card p-4">
+                      <article key={item.id} className="mandate-forecast-item rounded-xl border bg-card p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="font-black">{item.supplier || item.description}</p>
@@ -1903,7 +1919,7 @@ export function FinanceView({
                       </article>
                     ))}
                     {!items.length && (
-                      <p className="rounded-xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">Nenhuma despesa nesta categoria.</p>
+                      <p className="mandate-forecast-empty rounded-xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">Nenhuma despesa nesta categoria.</p>
                     )}
                   </div>
                 </div>
@@ -1928,7 +1944,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Custo por pessoa">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1939,7 +1955,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Material gráfico">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1950,7 +1966,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Serviços e impulsionamento">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1961,7 +1977,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Nova locação de veículos">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -1972,7 +1988,7 @@ export function FinanceView({
                 />
               </Field>
               <Field label="Combustível previsto">
-                <Input
+                <MoneyInput
                   type="number"
                   min="0"
                   step="0.01"
@@ -2076,9 +2092,9 @@ export function FinanceView({
       )}
       {tab === "expenses" && (
         <div className="mt-6">
-          <div className="mb-4 grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
-            <label className="text-sm font-semibold">Período das despesas<select className="block w-full rounded border bg-background p-2" value={periodMode} onChange={e=>setPeriodMode(e.target.value as typeof periodMode)}><option value="all">Todo o período</option><option value="month">Mês completo</option><option value="custom">Período personalizado</option></select></label>
-            <label className="text-sm font-semibold">Filtrar pela data de<select className="block w-full rounded border bg-background p-2" value={dateBasis} onChange={e=>setDateBasis(e.target.value as typeof dateBasis)}><option value="dueDate">Vencimento</option><option value="paymentDate">Pagamento</option></select></label>
+          <div className="mandate-surface mb-4 grid gap-3 rounded-xl border p-4 sm:grid-cols-3">
+            <label className="text-sm font-semibold">Período das despesas<select className="mandate-control block w-full rounded border bg-background p-2" value={periodMode} onChange={e=>setPeriodMode(e.target.value as typeof periodMode)}><option value="all">Todo o período</option><option value="month">Mês completo</option><option value="custom">Período personalizado</option></select></label>
+            <label className="text-sm font-semibold">Filtrar pela data de<select className="mandate-control block w-full rounded border bg-background p-2" value={dateBasis} onChange={e=>setDateBasis(e.target.value as typeof dateBasis)}><option value="dueDate">Vencimento</option><option value="paymentDate">Pagamento</option></select></label>
             {periodMode==='month'&&<label className="text-sm font-semibold">Mês<Input type="month" value={periodMonth} onChange={e=>setPeriodMonth(e.target.value)}/></label>}
             {periodMode==='custom'&&<><label className="text-sm font-semibold">Data inicial<Input type="date" value={periodStart} onChange={e=>setPeriodStart(e.target.value)}/></label><label className="text-sm font-semibold">Data final<Input type="date" value={periodEnd} onChange={e=>setPeriodEnd(e.target.value)}/></label></>}
             {periodInvalid?<p role="alert" className="text-sm text-destructive sm:col-span-3">Informe um período válido, com a data final igual ou posterior à inicial.</p>:period&&<p className="text-sm sm:col-span-3">De {period.start.split('-').reverse().join('/')} até {period.end.split('-').reverse().join('/')} — inclui os dois dias. Despesas sem a data escolhida não entram neste período.</p>}
@@ -2089,6 +2105,7 @@ export function FinanceView({
               <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
               <Input
                 className="pl-9"
+                aria-label="Buscar despesa, fornecedor ou categoria"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar despesa, fornecedor ou categoria"
@@ -2098,7 +2115,7 @@ export function FinanceView({
               value={statusFilter}
               onValueChange={(v) => setStatusFilter(v || "all")}
             >
-              <SelectTrigger className="sm:w-48">
+              <SelectTrigger aria-label="Filtrar despesas por situação" className="sm:w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2114,7 +2131,7 @@ export function FinanceView({
           <p className="mt-4 text-sm font-semibold">{filtered.length} despesas exibidas · Total sem canceladas: {money(filtered.filter(i=>i.status!=='canceled').reduce((sum,i)=>sum+Number(i.totalValue||0),0))}</p>
           <div className="mt-4 space-y-3">
             {filtered.map((item) => (
-              <article key={item.id} className="rounded-2xl border bg-card p-4">
+              <article key={item.id} className="mandate-surface rounded-2xl border bg-card p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -2162,7 +2179,7 @@ export function FinanceView({
               </article>
             ))}
             {!filtered.length && (
-              <p className="rounded-2xl border p-8 text-center text-sm text-muted-foreground">
+              <p role="status" className="mandate-surface rounded-2xl border p-8 text-center text-sm text-muted-foreground">
                 Nenhuma despesa encontrada.
               </p>
             )}
@@ -2278,6 +2295,7 @@ export function FinanceView({
             <Button
               onClick={() => {
                 setMessage("");
+                setVehicleDraft({ ...blankVehicleDraft });
                 setVehicleOpen(true);
               }}
             >
@@ -2326,15 +2344,18 @@ export function FinanceView({
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
-              {editing ? "Editar despesa" : "Nova despesa"}
+              {editing ? "Editar despesa" : draft.status === "planned" ? "Cadastrar previsão" : "Nova despesa"}
             </DialogTitle>
             <DialogDescription>
-              Os saldos e limites são recalculados assim que você salvar.
+              {draft.status === "planned"
+                ? "Esta previsão registra uma estimativa no planejamento. Salvar não registra pagamento nem envia uma remessa ao banco."
+                : "Os saldos e limites são recalculados assim que você salvar."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Descrição *" wide>
               <Input
+                aria-label="Descrição da previsão ou despesa"
                 value={draft.description}
                 onChange={(e) =>
                   setDraft({ ...draft, description: e.target.value })
@@ -2348,8 +2369,8 @@ export function FinanceView({
                   setDraft({ ...draft, category: v || "Outros" })
                 }
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger aria-label="Categoria da despesa">
+                  <SelectValue>{draft.category}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((item) => (
@@ -2360,6 +2381,25 @@ export function FinanceView({
                 </SelectContent>
               </Select>
             </Field>
+            <Field label="Origem da previsão">
+              <Select
+                value={draft.forecastFunding}
+                onValueChange={(v) =>
+                  setDraft({
+                    ...draft,
+                    forecastFunding: (v || "campaign") as NonNullable<CampaignExpense["forecastFunding"]>,
+                  })
+                }
+              >
+                <SelectTrigger aria-label="Origem da previsão">
+                  <SelectValue>{draft.forecastFunding === "outside_campaign" ? "Previsão fora da campanha" : "Previsão da campanha"}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="campaign">Previsão da campanha</SelectItem>
+                  <SelectItem value="outside_campaign">Previsão fora da campanha</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Tipo">
               <Select
                 value={draft.partyType}
@@ -2367,8 +2407,8 @@ export function FinanceView({
                   setDraft({ ...draft, partyType: (v || "PF") as "PF" | "PJ" })
                 }
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger aria-label="Tipo de fornecedor">
+                  <SelectValue>{draft.partyType === "PJ" ? "Pessoa jurídica" : "Pessoa física"}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="PF">Pessoa física</SelectItem>
@@ -2378,6 +2418,7 @@ export function FinanceView({
             </Field>
             <Field label="Fornecedor/beneficiário">
               <Input
+                aria-label="Fornecedor ou beneficiário"
                 value={draft.supplier}
                 onChange={(e) =>
                   setDraft({ ...draft, supplier: e.target.value })
@@ -2386,13 +2427,14 @@ export function FinanceView({
             </Field>
             <Field label="CPF/CNPJ">
               <Input
+                aria-label="CPF ou CNPJ"
                 value={draft.cpfCnpj}
                 onChange={(e) =>
                   setDraft({ ...draft, cpfCnpj: e.target.value })
                 }
               />
             </Field>
-            <Field label="Tipo de chave Pix">
+            {(draft.status !== "planned" || editing) && <><Field label="Tipo de chave Pix">
               <select className="w-full rounded-md border bg-background p-2" value={draft.pixKeyType} onChange={(e) => setDraft({ ...draft, pixKeyType: e.target.value, pixKey: "" })}>
                 <option value="">Sem chave cadastrada</option>
                 <option value="cpfCnpj">CPF/CNPJ</option>
@@ -2404,9 +2446,10 @@ export function FinanceView({
             <Field label="Chave Pix do beneficiário">
               <Input value={draft.pixKey} disabled={!draft.pixKeyType} maxLength={77} autoComplete="off" onChange={(e) => setDraft({ ...draft, pixKey: e.target.value })} />
               <p className="mt-1 text-xs text-muted-foreground">Confira a titularidade antes do envio ao BB. Cadastrar a chave não envia o pagamento.</p>
-            </Field>
+            </Field></>}
             <Field label="Quantidade">
               <Input
+                aria-label="Quantidade"
                 type="number"
                 min="0"
                 step="1"
@@ -2416,8 +2459,9 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Valor unitário">
-              <Input
+            <Field label="Valor unitário (R$)">
+              <MoneyInput
+                aria-label="Valor unitário em reais"
                 type="number"
                 min="0"
                 step="0.01"
@@ -2427,8 +2471,11 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Valor na 1ª fase">
-              <Input
+            <Field label="Valor na 1ª fase (R$)">
+              <MoneyInput
+                aria-label="Valor na primeira fase em reais"
+                aria-invalid={draftPhaseMismatch}
+                aria-describedby={draftPhaseMismatch ? "forecast-phase-mismatch" : undefined}
                 type="number"
                 min="0"
                 step="0.01"
@@ -2438,8 +2485,11 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Valor na 2ª fase">
-              <Input
+            <Field label="Valor na 2ª fase (R$)">
+              <MoneyInput
+                aria-label="Valor na segunda fase em reais"
+                aria-invalid={draftPhaseMismatch}
+                aria-describedby={draftPhaseMismatch ? "forecast-phase-mismatch" : undefined}
                 type="number"
                 min="0"
                 step="0.01"
@@ -2502,8 +2552,12 @@ export function FinanceView({
                 Dividir 50/50
               </Button>
             </div>
+            <div className="mandate-forecast-check rounded-xl border p-3 text-sm sm:col-span-2" data-mismatch={draftPhaseMismatch}>
+              <p>Quantidade × valor unitário: <strong>{draftExpectedTotal > 0 ? money(draftExpectedTotal) : "Não informado"}</strong> · Soma das fases: <strong>{money(draftPhaseTotal)}</strong></p>
+              {draftPhaseMismatch && <p id="forecast-phase-mismatch" role="alert" className="mt-1 font-semibold">A soma das fases precisa ser igual ao valor calculado.</p>}
+            </div>
             <Field label="Parte de locação de veículo">
-              <Input
+              <MoneyInput
                 type="number"
                 min="0"
                 step="0.01"
@@ -2534,8 +2588,8 @@ export function FinanceView({
                   })
                 }
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger aria-label="Status da despesa">
+                  <SelectValue>{statusLabel(draft.status)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="planned">Previsto</SelectItem>
@@ -2545,32 +2599,13 @@ export function FinanceView({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Origem da previsão">
-              <Select
-                value={draft.forecastFunding}
-                onValueChange={(v) =>
-                  setDraft({
-                    ...draft,
-                    forecastFunding: (v || "campaign") as NonNullable<CampaignExpense["forecastFunding"]>,
-                  })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="campaign">Previsão da campanha</SelectItem>
-                  <SelectItem value="outside_campaign">Previsão fora da campanha</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
             <Field label="Vencimento">
               <DateFields
                 value={draft.dueDate}
                 onChange={(dueDate) => setDraft({ ...draft, dueDate })}
               />
             </Field>
-            <Field label="Data do pagamento">
+            {(draft.status !== "planned" || editing) && <><Field label="Data do pagamento">
               <DateFields
                 value={draft.paymentDate}
                 onChange={(paymentDate) =>
@@ -2625,7 +2660,7 @@ export function FinanceView({
                 />
                 2ª fase paga
               </label>
-            </div>
+            </div></>}
             <Field label="Observações" wide>
               <Textarea
                 value={draft.notes}
@@ -2639,7 +2674,7 @@ export function FinanceView({
               Cancelar
             </Button>
             <Button onClick={saveExpense} disabled={busy}>
-              {busy && <LoaderCircle className="animate-spin" />}Salvar despesa
+              {busy && <LoaderCircle className="animate-spin" />}{draft.status === "planned" ? "Salvar previsão" : "Salvar despesa"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2654,7 +2689,7 @@ export function FinanceView({
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Recursos da 1ª fase">
-              <Input
+              <MoneyInput
                 type="number"
                 value={settingsDraft.phase1Budget}
                 onChange={(e) =>
@@ -2666,7 +2701,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Recursos da 2ª fase">
-              <Input
+              <MoneyInput
                 type="number"
                 value={settingsDraft.phase2Budget}
                 onChange={(e) =>
@@ -2702,7 +2737,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Limite de combustível">
-              <Input
+              <MoneyInput
                 type="number"
                 value={settingsDraft.fuelLimit}
                 onChange={(e) =>
@@ -2843,7 +2878,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Valor por litro">
-              <Input
+              <MoneyInput
                 type="number"
                 step="0.001"
                 value={fuelDraft.valuePerLiter}
@@ -2853,7 +2888,7 @@ export function FinanceView({
               />
             </Field>
             <Field label="Valor total">
-              <Input
+              <MoneyInput
                 type="number"
                 step="0.01"
                 value={fuelDraft.totalValue}
@@ -2975,27 +3010,33 @@ export function FinanceView({
                 }
               />
             </Field>
-            <Field label="Início">
-              <DateFields
-                value={vehicleDraft.startDate}
-                onChange={(startDate) =>
-                  setVehicleDraft({
-                    ...vehicleDraft,
-                    startDate,
-                  })
-                }
-              />
-            </Field>
-            <Field label="Fim">
-              <DateFields
-                value={vehicleDraft.endDate}
-                onChange={(endDate) =>
-                  setVehicleDraft({ ...vehicleDraft, endDate })
-                }
-              />
-            </Field>
+            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+              <Field label="Início do vínculo">
+                <Input
+                  className="mandate-vehicle-date"
+                  aria-label="Início do vínculo do veículo"
+                  type="date"
+                  value={vehicleDraft.startDate}
+                  aria-invalid={vehicleDateInvalid}
+                  onChange={(event) => setVehicleDraft({ ...vehicleDraft, startDate: event.target.value })}
+                />
+              </Field>
+              <Field label="Fim do vínculo">
+                <Input
+                  className="mandate-vehicle-date"
+                  aria-label="Fim do vínculo do veículo"
+                  type="date"
+                  min={vehicleDraft.startDate || undefined}
+                  value={vehicleDraft.endDate}
+                  aria-invalid={vehicleDateInvalid}
+                  onChange={(event) => setVehicleDraft({ ...vehicleDraft, endDate: event.target.value })}
+                />
+              </Field>
+              <p className="text-xs text-muted-foreground sm:col-span-2">Datas opcionais. Se informar as duas, o fim deve ser igual ou posterior ao início.</p>
+              {vehicleDateInvalid && <p role="alert" className="text-sm text-destructive sm:col-span-2">Informe datas válidas e um fim igual ou posterior ao início.</p>}
+            </div>
             <Field label="Valor de locação">
-              <Input
+              <MoneyInput
                 type="number"
                 step="0.01"
                 value={vehicleDraft.rentalValue}

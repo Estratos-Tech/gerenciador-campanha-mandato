@@ -1,5 +1,41 @@
+import { activationAppCheckRequired } from './mandato-activation-app-check';
+import { mandatoAppCheckRequired } from './mandato-app-check';
+import { handleMandatoPlatformBilling, handleMandatoDeploymentActivation } from './mandato-platform-billing';
+import {createHmac} from 'node:crypto';
+import {listMandatoPlatformIdentityCatalog,listMandatoPlatformTenants,setMandatoPlatformTenantStatus} from './mandato-platform';
+import {handleMandatoActivation} from './mandato-activation';
+import {handleMandatoOnboarding} from './mandato-onboarding';
+import {initializeMandatoGovernance} from './mandato-initial-governance';
+import {handleMandatoMembershipV2} from './mandato-membership-v2';
+import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant,requireLegacyMandatoGlobal} from './mandato-authorization';
 import {auditCallable,callableAuditStage,callableAuditScope} from './callable-audit';
-import { integrationSecretValue, integrationSecretBindings, assertLegacyContractSyncAllowed } from './integration-credentials';
+import { resolveMandatoAccess } from './mandato-access';
+import {handleMandatoSelf} from './mandato-self';
+import {handleMandatoTeamV2} from './mandato-team-v2';
+import {V2_PERMISSIONS} from './mandato-policy-v2';
+import {createMandatoSupportSession,listMandatoSupportPermissions,revokeMandatoSupportSession} from './mandato-platform-support';
+import {onSchedule} from 'firebase-functions/v2/scheduler';
+import {onDocumentCreated} from 'firebase-functions/v2/firestore';
+import {queueLegislativeMonitors,processLegislativeMonitorJob} from './mandato-legislative-scheduler';
+import {handleMandatoPolitical} from './mandato-political';
+import {handleMandatoIntake} from './mandato-intake';
+import {handleMandatoPoliticalRelations} from './mandato-political-relations';
+import {handleMandatoEvents} from './mandato-events';
+import {handleMandatoEventMedia} from './mandato-event-media';
+import {handleMandatoBriefs} from './mandato-briefs';
+import {handleMandatoCoach} from './mandato-coach';
+import {handleMandatoBriefExports,processMandatoBriefExport,recoverMandatoBriefExports} from './mandato-brief-exports';
+import {handleMandatoEventNotices} from './mandato-event-notices';
+import {handleMandatoEventSurveys} from './mandato-event-surveys';
+import {handleMandatoFeedback} from './mandato-feedback';
+import {handleMandatoLegislative} from './mandato-legislative';
+import { handleMandatoIntegrations } from './mandato-integrations';
+import { resolveLegacyStaffTenant, assertLegacyStaffSource, assertLegacyStaffInviteTarget } from './legacy-staff-access';
+import { deleteLegacyStaffLeader } from './legacy-staff-delete';
+import { provisionLegacyTenantAdmin } from './legacy-tenant-provisioning';
+import { initializeLegacyPlatformAdmin } from './legacy-platform-bootstrap';
+import { migrateLegacyTenantIsolation } from './legacy-tenant-isolation';
+import { integrationSecretValue, integrationSecretBindings, integrationCredentialParam, assertLegacyContractSyncAllowed } from './integration-credentials';
 import { handleLegislativeResearch } from './legislative-research';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
@@ -20,7 +56,7 @@ import {
   Timestamp,
 } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { defineSecret } from 'firebase-functions/params';
+import { defineBoolean, defineSecret } from 'firebase-functions/params';
 import {
   catholicCommunities,
   type CatholicCommunity,
@@ -70,6 +106,144 @@ const aiCallableOptions = {
   ...callableOptions,
   timeoutSeconds: 180,
 };
+/** Additive login contract; existing Callables continue authorizing their own actions. */
+export const getMandatoAccess = onCall(callableOptions, request =>
+  db.runTransaction(tx => resolveMandatoAccess(request.auth?.uid, request.data, {
+    user: async uid => (await tx.get(db.collection('users').doc(uid))).data(),
+    tenant: async tenantId => (await tx.get(db.collection('tenants').doc(tenantId))).data(),
+    governance: async tenantId => (await tx.get(db.collection('mandatoGovernance').doc(tenantId))).data(),
+  }), { readOnly: true }),
+);
+const mandatoPlatformEnabled=defineBoolean('MANDATO_PLATFORM_ENABLED',{default:false});
+const mandatoPlatformKey=integrationCredentialParam('MANDATO_PLATFORM_KEY');
+const mandatoSupportPermissionIds=new Set(['gabinete.equipe.read','gabinete.perfis.read']);
+async function platformKey(purpose:string){
+ const value=await integrationSecretValue(mandatoPlatformKey);
+ if(!/^[A-Za-z0-9_-]{43}$/.test(value))throw new HttpsError('failed-precondition','Credencial de plataforma indisponível.');
+ return createHmac('sha256',Buffer.from(value,'base64url')).update(purpose).digest();
+}
+const billingOptions=async()=>({enabled:mandatoPlatformEnabled.value(),recipientKey:await platformKey('platform.deployment.v1'),resolveIdentity:async(source:'camara'|'senado',id:string)=>{
+ const row=(await parliamentarianCatalog(source)).rows.find(row=>String(row.id)===id);
+ return row?{source,id,name:row.name,uf:row.uf,party:row.party??''}:null;
+}});
+export const mandatoPlatformBilling=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+ if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Plataforma indisponível.');
+ return handleMandatoPlatformBilling(db,request.auth?.uid,request.data,await billingOptions());
+});
+export const mandatoDeploymentActivation=onCall({...callableOptions,enforceAppCheck:activationAppCheckRequired(),secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+ if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Ativação indisponível.');
+ return handleMandatoDeploymentActivation(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,await billingOptions());
+});
+export const mandatoPlatform=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+ if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Plataforma indisponível.');
+ if(request.data?.action==='listTenants')return listMandatoPlatformTenants(db,request.auth?.uid,request.data,{enabled:true,cursorKey:await platformKey('platform.cursor.v1')});
+ if(request.data?.action==='setTenantStatus')return setMandatoPlatformTenantStatus(db,request.auth?.uid,request.data);
+ if(request.data?.action==='listIdentityCatalog')return listMandatoPlatformIdentityCatalog(db,request.auth?.uid,request.data,parliamentarianCatalog);
+ if(request.data?.action==='listSupportPermissions')return listMandatoSupportPermissions(db,request.auth?.uid,request.data,V2_PERMISSIONS,mandatoSupportPermissionIds);
+ if(request.data?.action==='createSupportSession')return createMandatoSupportSession(db,request.auth?.uid,request.data,{key:await platformKey('platform.support.session.v1'),allowedPermissions:mandatoSupportPermissionIds});
+ if(request.data?.action==='revokeSupportSession')return revokeMandatoSupportSession(db,request.auth?.uid,request.data);
+ if(request.data?.action==='initializeGovernance')return initializeMandatoGovernance(db,request.auth?.uid,request.data,true);
+ if(request.data?.action==='accept'||request.data?.action==='inspect')throw new HttpsError('invalid-argument','Use a operação de ativação.');
+ return handleMandatoActivation(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
+ {enabled:true,recipientKey:await platformKey('platform.recipient.v1'),resolveIdentity:async(source,id)=>{
+  const selected=(await parliamentarianCatalog(source)).rows.find(row=>row.id===id);
+  return selected?{source,id,name:selected.name,uf:selected.uf,party:selected.party??''}:null;
+ }});
+});
+export const mandatoActivation=onCall({...callableOptions,enforceAppCheck:activationAppCheckRequired(),secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+ if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Ativação indisponível.');
+ if(!['accept','inspect'].includes(request.data?.action))throw new HttpsError('invalid-argument','Operação inválida.');
+ return handleMandatoActivation(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
+ {enabled:true,recipientKey:await platformKey('platform.recipient.v1'),resolveIdentity:async()=>null});
+});
+export const mandatoOnboarding=onCall({...callableOptions,enforceAppCheck:true},request=>handleMandatoOnboarding(db,request.auth?.uid,request.data,mandatoPlatformEnabled.value()));
+const mandatoIntegrationsEnabled = defineBoolean('MANDATO_INTEGRATIONS_ENABLED', { default: false });
+const mandatoSelfEnabled=defineBoolean('MANDATO_SELF_ENABLED',{default:false});
+const mandatoTeamV2Enabled=defineBoolean('MANDATO_TEAM_V2_ENABLED',{default:false});
+const mandatoGovernanceCursorKey=integrationCredentialParam('MANDATO_GOVERNANCE_CURSOR_KEY');
+export const mandatoTeam=onCall({...callableOptions,enforceAppCheck:mandatoAppCheckRequired(),secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},request=>
+  handleMandatoTeamV2(db,request.auth?.uid,request.data,{enabled:mandatoTeamV2Enabled.value(),availableDestinationIds:[
+    'office.team','budget.dashboard','budget.housePosition','budget.amendments','budget.tracking','budget.beneficiaries','budget.programs','budget.executionAlerts',
+    ...(mandatoSelfEnabled.value()?['office.self']:[]),...(mandatoIntegrationsEnabled.value()?['office.integrations']:[]),
+    ...(mandatoLegislativeEnabled.value()?['legislative.production','legislative.drafts','legislative.monitors']:[]),
+    ...(mandatoPoliticalEnabled.value()?['political.leaders','political.reception']:[]),
+    ...(mandatoEventsEnabled.value()?['political.events','political.eventCheckIn','political.communications']:[]),
+    ...(mandatoBriefsEnabled.value()?['budget.coach','political.reports']:[]),
+  ],loadCursorKey:async()=>{
+    const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+    if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+    return Buffer.from(configured,'base64url');
+  }}));
+const mandatoMembershipKey=integrationCredentialParam('MANDATO_MEMBERSHIP_KEY');
+export const mandatoMembership=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoMembershipKey])},request=>
+ handleMandatoMembershipV2(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
+ {enabled:mandatoTeamV2Enabled.value(),loadTokenKey:async()=>{
+  const configured=await integrationSecretValue(mandatoMembershipKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de convite indisponível.');
+  return Buffer.from(configured,'base64url');
+ }}));
+export const mandatoSelf=onCall(callableOptions,request=>handleMandatoSelf(db,request.auth?.uid,request.data,mandatoSelfEnabled.value()));
+export const mandatoIntegrations = onCall({
+  ...callableOptions,
+  timeoutSeconds: 90,
+  secrets: [defineSecret('BB_BANK_CONFIG_KEY')],
+}, request => handleMandatoIntegrations(db, request.auth?.uid, request.data, {
+  enabled: mandatoIntegrationsEnabled.value(),
+}));
+const mandatoLegislativeEnabled = defineBoolean('MANDATO_LEGISLATIVE_ENABLED', { default: false });
+export const mandatoLegislative = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',concurrency:4}, request =>
+  handleMandatoLegislative(db, request.auth?.uid, request.data, mandatoLegislativeEnabled.value()));
+export const scheduleLegislativeMonitors = onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 15 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:120},
+  () => queueLegislativeMonitors(db,mandatoLegislativeEnabled.value()).then(()=>undefined));
+export const processLegislativeMonitor = onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoLegislativeJobs/{jobId}',timeoutSeconds:540,memory:'512MiB',concurrency:4,maxInstances:4,retry:true},
+  event => processLegislativeMonitorJob(db,event.params.jobId,mandatoLegislativeEnabled.value()).then(()=>undefined));
+const mandatoPoliticalEnabled = defineBoolean('MANDATO_POLITICAL_ENABLED', { default: false });
+const mandatoIntakeTokenKey=integrationCredentialParam('MANDATO_INTAKE_TOKEN_KEY');
+export const mandatoIntake=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoIntakeTokenKey])},request=>
+  handleMandatoIntake(db,request.auth?.uid,request.data,{enabled:mandatoPoliticalEnabled.value(),loadTokenKey:async()=>{
+    const configured=await integrationSecretValue(mandatoIntakeTokenKey);
+    if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de captação indisponível.');
+    return Buffer.from(configured,'base64url');
+  }}));
+export const mandatoPolitical = onCall(callableOptions, request =>
+  handleMandatoPolitical(db, request.auth?.uid, request.data, mandatoPoliticalEnabled.value()));
+export const mandatoPoliticalRelations=onCall(callableOptions,request=>
+  handleMandatoPoliticalRelations(db,request.auth?.uid,request.data,mandatoPoliticalEnabled.value()));
+const mandatoEventsEnabled=defineBoolean('MANDATO_EVENTS_ENABLED',{default:false});
+const mandatoEventTokenKey=integrationCredentialParam('MANDATO_EVENT_TOKEN_KEY');
+export const mandatoEvents=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+  handleMandatoEvents(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
+    const configured=await integrationSecretValue(mandatoEventTokenKey);
+    if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de inscrição pública indisponível.');
+    return Buffer.from(configured,'base64url');
+  }}));
+export const mandatoEventMedia=onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',concurrency:4,maxInstances:4},request=>
+  handleMandatoEventMedia(db,request.auth?.uid,request.data,mandatoEventsEnabled.value()));
+export const mandatoEventNotices=onCall(callableOptions,request=>
+  handleMandatoEventNotices(db,request.auth?.uid,request.data,mandatoEventsEnabled.value()));
+export const mandatoEventSurveys=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+  handleMandatoEventSurveys(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
+    const configured=await integrationSecretValue(mandatoEventTokenKey);
+    if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de pesquisa indisponível.');
+    return Buffer.from(configured,'base64url');
+  }}));
+export const mandatoFeedback=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+  handleMandatoFeedback(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
+    const configured=await integrationSecretValue(mandatoEventTokenKey);
+    if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de formulário indisponível.');
+    return Buffer.from(configured,'base64url');
+  }}));
+const mandatoBriefsEnabled=defineBoolean('MANDATO_BRIEFS_ENABLED',{default:false});
+export const mandatoBriefs=onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',concurrency:4},request=>
+  handleMandatoBriefs(db,request.auth?.uid,request.data,{enabled:mandatoBriefsEnabled.value()}));
+export const mandatoCoach=onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',concurrency:2,secrets:[defineSecret('BB_BANK_CONFIG_KEY')]},request=>
+  handleMandatoCoach(db,request.auth?.uid,request.data,{enabled:mandatoBriefsEnabled.value()}));
+export const mandatoBriefExports=onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',concurrency:4},request=>
+  handleMandatoBriefExports(db,request.auth?.uid,request.data,mandatoBriefsEnabled.value()));
+export const processMandatoBriefExportJob=onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoBriefExportJobs/{jobId}',timeoutSeconds:540,memory:'1GiB',concurrency:2,maxInstances:4,retry:true},
+  event=>processMandatoBriefExport(db,event.params.jobId,mandatoBriefsEnabled.value()).then(()=>undefined));
+export const recoverMandatoBriefExportJobs=onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 5 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:540,memory:'1GiB'},
+  ()=>recoverMandatoBriefExports(db,mandatoBriefsEnabled.value()).then(()=>undefined));
 const financeSyncToken = defineSecret('FINANCE_SYNC_TOKEN');
 const whatsappPhoneNumberId = defineSecret('META_PHONE_NUMBER_ID');
 const whatsappTemplateName = 'confirmacao_dados_equipe_musical';
@@ -119,6 +293,7 @@ function cleanText(value: unknown, max = 120) {
 
 async function publicTenantBranding(tenantIdValue: unknown) {
   const tenantId = cleanText(tenantIdValue, 100) || 'ulissis-lima-2026';
+  await requireLegacyMandatoTenant(db,tenantId);
   const snapshot = await db.collection('tenants').doc(tenantId).get();
   const tenant = snapshot.data() || {};
   const branding = tenant.branding || {};
@@ -774,12 +949,13 @@ function resolveChurchLocation(value: unknown): ChurchLocation {
   };
 }
 
-async function currentProfile(uid?: string) {
+async function currentProfile(uid?: string, allowManaged=false) {
   if (!uid)
     throw new HttpsError('unauthenticated', 'Faça login para continuar.');
   const snap = await db.collection('users').doc(uid).get();
   if (!snap.exists || snap.data()?.active !== true)
     throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+  if(!allowManaged)await requireLegacyMandatoBoundary(db,uid);
   return { id: snap.id, ...snap.data() } as {
     id: string;
     role: AppRole;
@@ -1065,6 +1241,7 @@ async function createPersonRecord(input: {
   church?: ChurchLocation;
   neighborhood?: string;
 }) {
+  await requireLegacyMandatoTenant(db,input.origin.tenantId);
   const duplicate = await db
     .collection('people')
     .where('phoneHash', '==', phoneHash(input.phone))
@@ -1087,7 +1264,9 @@ async function createPersonRecord(input: {
     ? `${slugify(input.name)}-${personDisplayId.toLowerCase()}`
     : null;
   const clickToken = db.collection('_tokens').doc().id;
-  await ref.set({
+  await db.runTransaction(async tx=>{
+    await requireLegacyMandatoTenant(db,input.origin.tenantId,tx);
+    tx.set(ref,{
     displayId: personDisplayId,
     name: input.name,
     phone: input.phone,
@@ -1111,6 +1290,7 @@ async function createPersonRecord(input: {
     createdBy: input.createdBy,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
+  });
   });
   return {
     personId: ref.id,
@@ -1287,6 +1467,7 @@ async function findSupporterCompletion(request: any) {
   let completedContractName = '';
   const requestedTenantId =
     cleanText(request.data?.tenantId, 100) || 'ulissis-lima-2026';
+  await requireLegacyMandatoTenant(db,requestedTenantId);
   const cpfInput = cleanText(request.data?.cpf, 30);
   const phoneInput = cleanText(request.data?.phone, 30);
   if (!cpfInput && !phoneInput)
@@ -1508,6 +1689,7 @@ async function verifiedCompletionPerson(
   if (!snapshot.exists)
     throw new HttpsError('not-found', 'Cadastro não encontrado.');
   const data = snapshot.data()!;
+  await requireLegacyMandatoTenant(db,String(data.tenantId||'ulissis-lima-2026'));
   const tokenHash = completionTokenHash(token);
   const sharedSessionRef = db
     .collection('publicCompletionSessions')
@@ -1572,7 +1754,10 @@ async function saveSupporterCompletion(request: {
       throw new HttpsError('invalid-argument', 'Informe o bairro onde mora.');
     patch.neighborhood = neighborhood;
   }
-  const batch = db.batch();
+  await db.runTransaction(async batch=>{
+    const current=await batch.get(ref);
+    if(!current.exists||current.get('tenantId')!==data.tenantId)throw new HttpsError('aborted','O vínculo do cadastro mudou. Reabra o atendimento.');
+    await requireLegacyMandatoTenant(db,String(data.tenantId||'ulissis-lima-2026'),batch);
   batch.update(ref, {
     ...patch,
     ...(personalToken ? { completionTokenHash: null } : {}),
@@ -1587,7 +1772,7 @@ async function saveSupporterCompletion(request: {
     updatedFields: Object.keys(patch),
     createdAt: FieldValue.serverTimestamp(),
   });
-  await batch.commit();
+  });
   await markProfileCompletionNotification(ref.id, {
     completedAt: FieldValue.serverTimestamp(),
   });
@@ -1639,9 +1824,11 @@ export const createPerson = onCall(
   },
   auditCallable('createPerson', async (request) => {
     callableAuditStage('profile');
-    const profile = await currentProfile(request.auth?.uid);
+    const profile = await currentProfile(request.auth?.uid,request.data?.action==='amendments');
     callableAuditScope(profile.tenantId);
     callableAuditStage('dispatch');
+    if(request.data?.action==='amendments')return handleAmendments({...request,data:{...request.data,action:request.data.amendmentsAction}});
+    await requireLegacyMandatoBoundary(db,request.auth?.uid,typeof request.data?.tenantId==='string'?request.data.tenantId:undefined);
     if (request.data?.action === 'compliance') return runComplianceCheck(profile, request.data);
     if (request.data?.action === 'parliamentarianCatalog') {
       if(profile.role !== 'admin') throw new HttpsError('permission-denied','Acesso restrito ao administrador.');
@@ -1650,7 +1837,7 @@ export const createPerson = onCall(
     if (request.data?.action === 'legislativeResearch') return handleLegislativeResearch(request);
     if (request.data?.action === 'whatsappAssistant') return handleWhatsAppAssistant(request);
     if (request.data?.action === 'reimbursements') return handleReimbursements(request);
-    if (request.data?.action === 'amendments') return handleAmendments({...request, data:{...request.data,action:request.data.amendmentsAction}});
+
     if (request.data?.action === 'syncContractRosterFromPlatform')
       return requestContractRosterSync(profile);
     if (request.data?.action === 'getCampaignDashboardSummary')
@@ -4030,25 +4217,12 @@ export const bootstrapAdmin = onCall(
     return runBootstrapTenantIsolation(request);
   if (action === 'provisionTenantAdmin')
     return runProvisionTenantAdmin(request);
-  const users = await db.collection('users').limit(1).get();
-  if (!users.empty && !users.docs.some((doc) => doc.id === request.auth!.uid))
-    throw new HttpsError(
-      'failed-precondition',
-      'O administrador inicial já foi criado.',
-    );
-  await db.collection('users').doc(request.auth.uid).set(
-    {
-      name: 'Gabriel',
-      email: 'gabrielols381@gmail.com',
-      role: 'admin',
-      tenantId: 'ulissis-lima-2026',
-      platformRole: 'platform_admin',
-      active: true,
-      createdAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
-  return { ok: true };
+  return initializeLegacyPlatformAdmin(db, {
+    uid: request.auth.uid,
+    name: 'Gabriel',
+    email: request.auth.token.email,
+    tenantId: 'ulissis-lima-2026',
+  });
   },
 );
 
@@ -4080,102 +4254,34 @@ const legacyTenantCollections = [
 ];
 
 async function runBootstrapTenantIsolation(request: any) {
-    const profile = await currentProfile(request.auth?.uid);
-    if (request.auth?.token.email !== 'gabrielols381@gmail.com')
-      throw new HttpsError(
-        'permission-denied',
-        'Somente o administrador da plataforma pode preparar os tenants.',
-      );
-    const tenantId = 'ulissis-lima-2026';
-    await db
-      .collection('tenants')
-      .doc(tenantId)
-      .set(
-        {
-          clientName: 'Ulissis Lima',
-          personType: 'PF',
-          email: 'ulissislima2026@gmail.com',
-          status: 'active',
-          serviceValue: 0,
-          paymentMethod: 'A definir',
-          tseCandidateNumber: '2211',
-          tseCandidateSequence: '70002550320',
-          tseOfficeCode: '6',
-          tseElectionCode: '6259',
-          tseUf: 'df',
-          branding: {
-            displayName: 'Campanha Ulissis',
-            shortName: 'Ulissis',
-            candidateNumber: '2211',
-            electionLabel: 'Operação 2026',
-            publicTheme: 'ulissis',
-          },
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true },
-      );
-
-    const legacyFinanceSettings = await db
-      .collection('financeSettings')
-      .doc('current')
-      .get();
-    if (legacyFinanceSettings.exists) {
-      await db
-        .collection('financeSettings')
-        .doc(`${tenantId}--current`)
-        .set(
-          {
-            ...legacyFinanceSettings.data(),
-            tenantId,
-            tenantMigratedAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true },
-        );
-    }
-
-    let updated = 0;
-    let alreadyTagged = 0;
-    const writer = db.bulkWriter();
-    for (const name of legacyTenantCollections) {
-      const snapshot = await db.collection(name).get();
-      for (const record of snapshot.docs) {
-        const existingTenant = cleanText(record.data().tenantId, 100);
-        if (existingTenant) {
-          alreadyTagged += 1;
-          continue;
-        }
-        writer.set(
-          record.ref,
-          { tenantId, tenantMigratedAt: FieldValue.serverTimestamp() },
-          { merge: true },
-        );
-        updated += 1;
-      }
-    }
-    const users = await db.collection('users').get();
-    for (const record of users.docs) {
-      const data = record.data();
-      const patch: Record<string, any> = {
-        tenantId: cleanText(data.tenantId, 100) || tenantId,
-        tenantMigratedAt: FieldValue.serverTimestamp(),
-      };
-      if (record.id === request.auth?.uid)
-        patch.platformRole = 'platform_admin';
-      if (cleanText(data.tenantId, 100)) alreadyTagged += 1;
-      else updated += 1;
-      writer.set(record.ref, patch, { merge: true });
-    }
-    await writer.close();
-    await db.collection('auditLogs').add({
-      action: 'tenant.ulissis_legacy_migrated',
-      tenantId,
-      updated,
-      alreadyTagged,
-      actorId: profile.id,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    return { ok: true, tenantId, updated, alreadyTagged };
+  const actorUid = request.auth?.uid;
+  if (!actorUid || request.auth?.token.email !== 'gabrielols381@gmail.com')
+    throw new HttpsError('permission-denied', 'Somente o administrador da plataforma pode preparar os tenants.');
+  return migrateLegacyTenantIsolation(db, {
+    actorUid,
+    tenantId: 'ulissis-lima-2026',
+    collections: legacyTenantCollections,
+    tenantSeed: {
+      clientName: 'Ulissis Lima',
+      personType: 'PF',
+      email: 'ulissislima2026@gmail.com',
+      status: 'active',
+      serviceValue: 0,
+      paymentMethod: 'A definir',
+      tseCandidateNumber: '2211',
+      tseCandidateSequence: '70002550320',
+      tseOfficeCode: '6',
+      tseElectionCode: '6259',
+      tseUf: 'df',
+      branding: {
+        displayName: 'Campanha Ulissis',
+        shortName: 'Ulissis',
+        candidateNumber: '2211',
+        electionLabel: 'Operação 2026',
+        publicTheme: 'ulissis',
+      },
+    },
+  });
 }
 
 export const bootstrapTenantIsolation = onCall(
@@ -4184,91 +4290,23 @@ export const bootstrapTenantIsolation = onCall(
 );
 
 async function runProvisionTenantAdmin(request: any) {
-  const profile = await currentProfile(request.auth?.uid);
-  if (
-    profile.platformRole !== 'platform_admin' &&
-    request.auth?.token.email !== 'gabrielols381@gmail.com'
-  )
-    throw new HttpsError(
-      'permission-denied',
-      'Somente o administrador da plataforma pode criar o acesso do cliente.',
-    );
-
+  const actorUid = request.auth?.uid;
+  if (!actorUid) throw new HttpsError('unauthenticated', 'Faça login para continuar.');
   const tenantId = cleanText(request.data?.tenantId, 100);
   const name = cleanText(request.data?.name, 160);
   const email = cleanText(request.data?.email, 240).toLowerCase();
   const password = String(request.data?.password ?? '');
-  if (!tenantId || !name || !email.includes('@') || password.length < 8)
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(tenantId) || !name || !email.includes('@') || password.length < 8)
     throw new HttpsError(
       'invalid-argument',
       'Informe campanha, nome, e-mail e senha com pelo menos 8 caracteres.',
     );
 
-  const tenantRef = db.collection('tenants').doc(tenantId);
-  const tenantSnapshot = await tenantRef.get();
-  if (!tenantSnapshot.exists)
-    throw new HttpsError('not-found', 'Campanha não encontrada.');
-
-  let user;
-  let created = false;
-  try {
-    user = await getAuth().getUserByEmail(email);
-    const existingProfile = await db.collection('users').doc(user.uid).get();
-    const existingTenantId = cleanText(existingProfile.data()?.tenantId, 100);
-    if (existingTenantId && existingTenantId !== tenantId)
-      throw new HttpsError(
-        'already-exists',
-        'Este e-mail já pertence a outra campanha.',
-      );
-    await getAuth().updateUser(user.uid, {
-      password,
-      displayName: name,
-      disabled: false,
-    });
-  } catch (error: any) {
-    if (error instanceof HttpsError) throw error;
-    if (error?.code !== 'auth/user-not-found') throw error;
-    user = await getAuth().createUser({ email, password, displayName: name });
-    created = true;
-  }
-
-  const batch = db.batch();
-  batch.set(
-    db.collection('users').doc(user.uid),
-    {
-      tenantId,
-      name,
-      email,
-      role: 'admin',
-      platformRole: 'tenant_admin',
-      accessScope: 'full',
-      active: true,
-      updatedAt: FieldValue.serverTimestamp(),
-      ...(created
-        ? { createdAt: FieldValue.serverTimestamp(), createdBy: profile.id }
-        : {}),
-    },
-    { merge: true },
-  );
-  batch.set(
-    tenantRef,
-    {
-      ownerUserId: user.uid,
-      email,
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
-  batch.set(db.collection('auditLogs').doc(), {
-    action: created ? 'tenant.admin_created' : 'tenant.admin_updated',
-    tenantId,
-    targetId: user.uid,
-    email,
-    actorId: profile.id,
-    createdAt: FieldValue.serverTimestamp(),
+  return provisionLegacyTenantAdmin(db, getAuth(), {
+    actorUid,
+    legacyBootstrapAccount: request.auth.token.email === 'gabrielols381@gmail.com',
+    tenantId, name, email, password,
   });
-  await batch.commit();
-  return { ok: true, uid: user.uid, email, created };
 }
 
 export const provisionTenantAdmin = onCall(
@@ -4283,10 +4321,17 @@ export const createStaff = onCall(callableOptions, async (request) => {
       'permission-denied',
       'Somente administradores podem criar acessos.',
     );
+  const staffReader = {
+    tenant: async (id: string) => (await db.collection('tenants').doc(id).get()).data(),
+    user: async (uid: string) => (await db.collection('users').doc(uid).get()).data(),
+  };
+  // Use the persisted document, including policy fields omitted by the legacy TS projection.
+  const staffTenantId = await resolveLegacyStaffTenant(profile, staffReader);
   if (request.data?.action === 'adminUpdateLeader') {
     const sourceId = cleanText(request.data?.sourceId, 120);
     const sourceRef = db.collection('sources').doc(sourceId);
     const sourceSnapshot = await sourceRef.get();
+    await assertLegacyStaffSource(staffTenantId, sourceId, sourceSnapshot.data() ?? {}, staffReader);
     if (
       !sourceSnapshot.exists ||
       sourceSnapshot.data()?.type !== 'leader' ||
@@ -4317,130 +4362,68 @@ export const createStaff = onCall(callableOptions, async (request) => {
           churchRegion: null,
           churchParentParishName: null,
         };
-    const ownerUserId = cleanText(sourceData.ownerUserId, 120);
+    const ownerUserId = typeof sourceData.ownerUserId === 'string' ? sourceData.ownerUserId : '';
+    const updateUncertain = () => new HttpsError('unavailable',
+      'O resultado da atualização requer conciliação antes de nova tentativa.',
+      { reason: 'STAFF_UPDATE_OUTCOME_UNCERTAIN' });
     if (ownerUserId) {
-      const authPatch: { displayName: string; email?: string } = {
-        displayName: name,
-      };
+      const authPatch: { displayName: string; email?: string } = { displayName: name };
       if (email) authPatch.email = email;
-      await getAuth().updateUser(ownerUserId, authPatch);
+      // Keep the legacy identity order; no external Auth call belongs in an SDK retry.
+      try { await getAuth().updateUser(ownerUserId, authPatch); }
+      catch { throw updateUncertain(); }
     }
-    const batch = db.batch();
-    batch.set(
-      sourceRef,
-      {
-        name,
-        ...(cpf ? { cpf, cpfCnpj: cpf } : {}),
-        phone,
-        email: email || null,
-        ...churchPatch,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedBy: profile.id,
-      },
-      { merge: true },
-    );
-    if (ownerUserId) {
-      batch.set(
-        db.collection('users').doc(ownerUserId),
-        {
-          name,
-          ...(cpf ? { cpf } : {}),
-          phone,
-          ...(email ? { email } : {}),
-          ...churchPatch,
-          updatedAt: FieldValue.serverTimestamp(),
-          updatedBy: profile.id,
-        },
-        { merge: true },
-      );
+    const updateAuditRef = db.collection('auditLogs').doc();
+    try {
+      await db.runTransaction(async tx => {
+        const txReader = {
+          tenant: async (id: string) => (await tx.get(db.collection('tenants').doc(id))).data(),
+          user: async (uid: string) => (await tx.get(db.collection('users').doc(uid))).data(),
+        };
+        const actor = await txReader.user(request.auth!.uid);
+        const tenantId = await resolveLegacyStaffTenant(actor ?? {}, txReader);
+        if (tenantId !== staffTenantId)
+          throw new HttpsError('permission-denied', 'Não foi possível autorizar a operação da equipe.', { reason: 'STAFF_SCOPE_FORBIDDEN' });
+        const currentSource = await tx.get(sourceRef);
+        const currentData = currentSource.data() ?? {};
+        await assertLegacyStaffSource(tenantId, sourceId, currentData, txReader);
+        if (currentData.type !== 'leader' || currentData.active === false)
+          throw new HttpsError('failed-precondition', 'Liderança indisponível.', { reason: 'STAFF_SOURCE_UNAVAILABLE' });
+        const currentOwnerId = typeof currentData.ownerUserId === 'string' ? currentData.ownerUserId : '';
+        if (currentOwnerId !== ownerUserId || !sourceSnapshot.updateTime ||
+            !currentSource.updateTime?.isEqual(sourceSnapshot.updateTime))
+          throw new HttpsError('aborted', 'O cadastro foi alterado. Recarregue antes de tentar novamente.', { reason: 'STAFF_REVISION_CONFLICT' });
+        const at = FieldValue.serverTimestamp();
+        tx.update(sourceRef, {
+          name, ...(cpf ? { cpf, cpfCnpj: cpf } : {}), phone, email: email || null,
+          ...churchPatch, updatedAt: at, updatedBy: request.auth!.uid,
+        });
+        if (ownerUserId) tx.update(db.collection('users').doc(ownerUserId), {
+          name, ...(cpf ? { cpf } : {}), phone, ...(email ? { email } : {}),
+          ...churchPatch, updatedAt: at, updatedBy: request.auth!.uid,
+        });
+        tx.create(updateAuditRef, { action: 'leader.updated_by_admin', tenantId,
+          targetId: sourceId, actorId: request.auth!.uid, createdAt: at });
+      });
+    } catch (error) {
+      // Auth may already have changed, or a transport error may follow a committed write.
+      if (ownerUserId || !(error instanceof HttpsError)) throw updateUncertain();
+      throw error;
     }
-    batch.set(db.collection('auditLogs').doc(), {
-      action: 'leader.updated_by_admin',
-      targetId: sourceRef.id,
-      actorId: profile.id,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    await batch.commit();
     return { ok: true };
   }
   if (request.data?.action === 'adminDeleteLeader') {
     requireRecentLogin(request);
     const sourceId = cleanText(request.data?.sourceId, 120);
-    const sourceRef = db.collection('sources').doc(sourceId);
-    const sourceSnapshot = await sourceRef.get();
-    if (
-      !sourceSnapshot.exists ||
-      sourceSnapshot.data()?.type !== 'leader' ||
-      sourceSnapshot.data()?.active === false
-    )
-      throw new HttpsError('not-found', 'Liderança não encontrada.');
-    const sourceData = sourceSnapshot.data()!;
-    const fallbackRef = db.collection('sources').doc('cadastros-auditados');
-    const linkedPeople = await db
-      .collection('people')
-      .where('sourceId', '==', sourceId)
-      .get();
-    if (linkedPeople.size > 450)
-      throw new HttpsError(
-        'resource-exhausted',
-        'Esta liderança possui muitos vínculos para exclusão automática.',
-      );
-    const batch = db.batch();
-    batch.set(
-      fallbackRef,
-      {
-        name: 'Cadastros auditados',
-        slug: 'cadastros-auditados',
-        type: 'other',
-        active: true,
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-    linkedPeople.docs.forEach((person) =>
-      batch.update(person.ref, {
-        sourceId: fallbackRef.id,
-        sourceName: 'Cadastros auditados',
-        sourceType: 'other',
-        rootLeaderId: null,
-        parentId: null,
-        referrerPersonId: null,
-        ancestorIds: [],
-        depth: 1,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedBy: profile.id,
-      }),
-    );
-    batch.update(sourceRef, {
-      active: false,
-      ownerUserId: null,
-      deletedAt: FieldValue.serverTimestamp(),
-      deletedBy: profile.id,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    const ownerUserId = cleanText(sourceData.ownerUserId, 120);
-    if (ownerUserId)
-      batch.set(
-        db.collection('users').doc(ownerUserId),
-        {
-          active: false,
-          deletedAt: FieldValue.serverTimestamp(),
-          deletedBy: profile.id,
-        },
-        { merge: true },
-      );
-    batch.set(db.collection('auditLogs').doc(), {
-      action: 'leader.deleted_by_admin',
-      targetId: sourceRef.id,
-      actorId: profile.id,
-      previousName: cleanText(sourceData.name),
-      reassignedPeople: linkedPeople.size,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    await batch.commit();
-    if (ownerUserId)
-      await getAuth().updateUser(ownerUserId, { disabled: true });
-    return { ok: true, reassignedPeople: linkedPeople.size };
+    const result = await deleteLegacyStaffLeader(db, request.auth!.uid, staffTenantId, sourceId);
+    // Auth is an external step after the Firestore commit, not part of its transaction.
+    if (result.ownerUserId) {
+      try { await getAuth().updateUser(result.ownerUserId, { disabled: true }); }
+      catch {
+        throw new HttpsError('unavailable', 'A exclusão foi registrada. A desativação da conta requer conciliação.', { reason: 'STAFF_AUTH_PENDING' });
+      }
+    }
+    return { ok: true, reassignedPeople: result.reassignedPeople };
   }
   if (request.data?.action === 'inviteLeaderAccess') {
     const sourceId = cleanText(request.data?.sourceId, 120);
@@ -4452,6 +4435,7 @@ export const createStaff = onCall(callableOptions, async (request) => {
       );
     const sourceRef = db.collection('sources').doc(sourceId);
     const sourceSnapshot = await sourceRef.get();
+    await assertLegacyStaffSource(staffTenantId, sourceId, sourceSnapshot.data() ?? {}, staffReader);
     if (
       !sourceSnapshot.exists ||
       sourceSnapshot.data()?.type !== 'leader' ||
@@ -4460,60 +4444,76 @@ export const createStaff = onCall(callableOptions, async (request) => {
       throw new HttpsError('not-found', 'Liderança não encontrada.');
     const sourceData = sourceSnapshot.data()!;
     let invitedUser;
+    let createdInvitedAuth = false;
     try {
       invitedUser = await getAuth().getUserByEmail(email);
+      assertLegacyStaffInviteTarget(staffTenantId, sourceId, await staffReader.user(invitedUser.uid));
     } catch (error: any) {
       if (error?.code !== 'auth/user-not-found') throw error;
+      if (sourceData.ownerUserId) throw new HttpsError('permission-denied', 'Não foi possível autorizar a operação da equipe.', { reason: 'STAFF_SCOPE_FORBIDDEN' });
       invitedUser = await getAuth().createUser({
         email,
         displayName: cleanText(sourceData.name),
         password: randomBytes(24).toString('base64url'),
       });
+      createdInvitedAuth = true;
     }
     if (sourceData.ownerUserId && sourceData.ownerUserId !== invitedUser.uid)
       throw new HttpsError(
         'already-exists',
         'Esta liderança já possui outro acesso vinculado.',
       );
-    const batch = db.batch();
-    batch.set(
-      sourceRef,
-      {
-        ownerUserId: invitedUser.uid,
-        accessScope: 'territory_agenda',
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedBy: profile.id,
-      },
-      { merge: true },
-    );
-    batch.set(
-      db.collection('users').doc(invitedUser.uid),
-      {
-        name: cleanText(sourceData.name),
-        email,
-        phone: cleanText(sourceData.phone, 30) || null,
-        role: 'leader',
-        leaderId: sourceRef.id,
-        sourceId: sourceRef.id,
-        accessScope: 'territory_agenda',
-        active: true,
-        invitedAt: FieldValue.serverTimestamp(),
-        invitedBy: profile.id,
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-    batch.set(db.collection('auditLogs').doc(), {
-      action: 'leader.access_invited',
-      targetId: invitedUser.uid,
-      sourceId: sourceRef.id,
-      email,
-      accessScope: 'territory_agenda',
-      actorId: profile.id,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    await batch.commit();
-    return { uid: invitedUser.uid, email, sourceId: sourceRef.id };
+    const invitedUid = invitedUser.uid;
+    const invitationAuditRef = db.collection('auditLogs').doc();
+    try {
+      await db.runTransaction(async tx => {
+        const txReader = {
+          tenant: async (id: string) => (await tx.get(db.collection('tenants').doc(id))).data(),
+          user: async (uid: string) => (await tx.get(db.collection('users').doc(uid))).data(),
+        };
+        const actor = await txReader.user(request.auth!.uid);
+        const tenantId = await resolveLegacyStaffTenant(actor ?? {}, txReader);
+        if (tenantId !== staffTenantId)
+          throw new HttpsError('permission-denied', 'Não foi possível autorizar a operação da equipe.', { reason: 'STAFF_SCOPE_FORBIDDEN' });
+        const currentSource = await tx.get(sourceRef);
+        const currentData = currentSource.data() ?? {};
+        await assertLegacyStaffSource(tenantId, sourceId, currentData, txReader);
+        if (currentData.type !== 'leader' || currentData.active === false)
+          throw new HttpsError('failed-precondition', 'Liderança indisponível.', { reason: 'STAFF_SOURCE_UNAVAILABLE' });
+        if (currentData.ownerUserId && currentData.ownerUserId !== invitedUid)
+          throw new HttpsError('already-exists', 'Esta liderança já possui outro acesso vinculado.');
+        if (!sourceSnapshot.updateTime || !currentSource.updateTime?.isEqual(sourceSnapshot.updateTime))
+          throw new HttpsError('aborted', 'O cadastro foi alterado. Recarregue antes de tentar novamente.', { reason: 'STAFF_REVISION_CONFLICT' });
+        const targetRef = db.collection('users').doc(invitedUid);
+        const target = await tx.get(targetRef);
+        if (createdInvitedAuth) {
+          if (target.exists) throw new HttpsError('already-exists', 'A conta já possui perfil.');
+        } else {
+          assertLegacyStaffInviteTarget(tenantId, sourceId, target.data());
+        }
+        const at = FieldValue.serverTimestamp();
+        tx.set(sourceRef, { ownerUserId: invitedUid, accessScope: 'territory_agenda',
+          updatedAt: at, updatedBy: request.auth!.uid }, { merge: true });
+        const targetPatch = {
+          tenantId, name: cleanText(sourceData.name), email,
+          phone: cleanText(sourceData.phone, 30) || null, role: 'leader', leaderId: sourceId,
+          sourceId, accessScope: 'territory_agenda', active: true,
+          invitedAt: at, invitedBy: request.auth!.uid, updatedAt: at,
+        };
+        if (createdInvitedAuth) tx.create(targetRef, targetPatch);
+        else tx.set(targetRef, targetPatch, { merge: true });
+        tx.create(invitationAuditRef, { action: 'leader.access_invited', tenantId,
+          targetId: invitedUid, sourceId, accessScope: 'territory_agenda',
+          actorId: request.auth!.uid, createdAt: at });
+      });
+    } catch (error) {
+      // A new Auth identity can exist even when no workspace binding was confirmed.
+      if (createdInvitedAuth || !(error instanceof HttpsError))
+        throw new HttpsError('unavailable', 'O resultado do convite requer conciliação antes de nova tentativa.',
+          { reason: 'STAFF_INVITE_OUTCOME_UNCERTAIN' });
+      throw error;
+    }
+    return { uid: invitedUid, email, sourceId: sourceRef.id };
   }
   const name = cleanText(request.data?.name);
   const email = cleanText(request.data?.email).toLowerCase();
@@ -4523,6 +4523,8 @@ export const createStaff = onCall(callableOptions, async (request) => {
     role === 'leader' && request.data?.accessScope === 'territory_agenda'
       ? 'territory_agenda'
       : 'full';
+  if (profile.accessScope === 'territory_agenda' && accessScope !== 'territory_agenda')
+    throw new HttpsError('permission-denied', 'Não foi possível autorizar a operação da equipe.', { reason: 'STAFF_SCOPE_FORBIDDEN' });
   const existingLeaderSourceId =
     role === 'leader'
       ? cleanText(request.data?.existingLeaderSourceId, 120)
@@ -4530,16 +4532,19 @@ export const createStaff = onCall(callableOptions, async (request) => {
   const existingLeaderSource = existingLeaderSourceId
     ? await db.collection('sources').doc(existingLeaderSourceId).get()
     : null;
+  if (existingLeaderSource) await assertLegacyStaffSource(staffTenantId, existingLeaderSourceId, existingLeaderSource.data() ?? {}, staffReader);
   if (
     existingLeaderSource &&
     (!existingLeaderSource.exists ||
-      existingLeaderSource.data()?.type !== 'leader')
+      existingLeaderSource.data()?.type !== 'leader' ||
+      existingLeaderSource.data()?.active === false)
   )
     throw new HttpsError(
       'invalid-argument',
       'Selecione uma liderança existente válida.',
     );
   const existingData = existingLeaderSource?.data();
+  if (existingData?.ownerUserId) throw new HttpsError('already-exists', 'Esta liderança já possui acesso vinculado.');
   const cpfInput = cleanText(request.data?.cpf, 30);
   const phoneInput = cleanText(request.data?.phone, 30);
   const churchIdInput = cleanText(request.data?.churchCommunityId, 120);
@@ -4576,76 +4581,80 @@ export const createStaff = onCall(callableOptions, async (request) => {
     password,
     displayName: name,
   });
+  const createdSourceRef = existingLeaderSource?.exists
+    ? existingLeaderSource.ref : db.collection('sources').doc();
+  const staffAuditRef = db.collection('auditLogs').doc();
   try {
-    let leaderId: string | null = null;
-    let sourceId: string | null = null;
-    const batch = db.batch();
-    if (existingLeaderSource?.exists) {
-      const sourceRef = existingLeaderSource.ref;
-      sourceId = sourceRef.id;
-      leaderId = sourceRef.id;
-      batch.set(
-        sourceRef,
-        {
-          tenantId: profile.tenantId || 'ulissis-lima-2026',
-          ownerUserId: user.uid,
-          accessScope,
-          updatedAt: FieldValue.serverTimestamp(),
-          updatedBy: profile.id,
-        },
-        { merge: true },
-      );
-    } else if (role === 'leader' || role === 'admin') {
-      const sourceRef = db.collection('sources').doc();
-      sourceId = sourceRef.id;
-      if (role === 'leader') leaderId = sourceRef.id;
-      const slug = `${slugify(name)}-${sourceRef.id.slice(0, 5).toLowerCase()}`;
-      batch.set(sourceRef, {
-        tenantId: profile.tenantId || 'ulissis-lima-2026',
-        name,
-        slug,
-        type: role === 'leader' ? 'leader' : 'administrator',
-        active: true,
-        leaderId: role === 'leader' ? leaderId : null,
-        rootLeaderId: role === 'leader' ? leaderId : null,
-        ownerUserId: user.uid,
-        cpf,
-        phone,
-        ...(church ?? {}),
-        accessScope,
-        createdAt: FieldValue.serverTimestamp(),
-        createdBy: profile.id,
+    return await db.runTransaction(async tx => {
+      const txReader = {
+        tenant: async (id: string) => (await tx.get(db.collection('tenants').doc(id))).data(),
+        user: async (uid: string) => (await tx.get(db.collection('users').doc(uid))).data(),
+      };
+      const currentActor = await txReader.user(request.auth!.uid);
+      const currentTenantId = await resolveLegacyStaffTenant(currentActor ?? {}, txReader);
+      if (currentTenantId !== staffTenantId ||
+          (currentActor?.accessScope === 'territory_agenda' && accessScope !== 'territory_agenda'))
+        throw new HttpsError('permission-denied', 'Não foi possível autorizar a operação da equipe.', { reason: 'STAFF_SCOPE_FORBIDDEN' });
+      const userRef = db.collection('users').doc(user.uid);
+      if ((await tx.get(userRef)).exists)
+        throw new HttpsError('already-exists', 'A conta já possui perfil.');
+      if (existingLeaderSource) {
+        const currentSource = await tx.get(existingLeaderSource.ref);
+        await assertLegacyStaffSource(staffTenantId, existingLeaderSourceId, currentSource.data() ?? {}, txReader);
+        if (currentSource.data()?.ownerUserId)
+          throw new HttpsError('already-exists', 'Esta liderança já possui acesso vinculado.');
+        if (currentSource.data()?.type !== 'leader' || currentSource.data()?.active === false)
+          throw new HttpsError('failed-precondition', 'Liderança indisponível.', { reason: 'STAFF_SOURCE_UNAVAILABLE' });
+        // Derived contact/church fields came from this exact preflight snapshot.
+        if (!existingLeaderSource.updateTime || !currentSource.updateTime?.isEqual(existingLeaderSource.updateTime))
+          throw new HttpsError('aborted', 'O cadastro foi alterado. Recarregue antes de tentar novamente.', { reason: 'STAFF_REVISION_CONFLICT' });
+      }
+      const sourceId = createdSourceRef.id;
+      const leaderId = role === 'leader' ? sourceId : null;
+      const at = FieldValue.serverTimestamp();
+      if (existingLeaderSource) {
+        tx.set(createdSourceRef, { tenantId: staffTenantId, ownerUserId: user.uid,
+          accessScope, updatedAt: at, updatedBy: request.auth!.uid }, { merge: true });
+      } else {
+        tx.create(createdSourceRef, {
+          tenantId: staffTenantId, name,
+          slug: `${slugify(name)}-${sourceId.slice(0, 5).toLowerCase()}`,
+          type: role === 'leader' ? 'leader' : 'administrator', active: true,
+          leaderId, rootLeaderId: leaderId, ownerUserId: user.uid, cpf, phone,
+          ...(church ?? {}), accessScope, createdAt: at, createdBy: request.auth!.uid,
+        });
+      }
+      tx.create(userRef, {
+        tenantId: staffTenantId, name, email, cpf, phone, role, leaderId, sourceId,
+        ...(church ?? {}), accessScope, active: true, createdAt: at, createdBy: request.auth!.uid,
       });
-    }
-    batch.set(db.collection('users').doc(user.uid), {
-      tenantId: profile.tenantId || 'ulissis-lima-2026',
-      name,
-      email,
-      cpf,
-      phone,
-      role,
-      leaderId,
-      sourceId,
-      ...(church ?? {}),
-      accessScope,
-      active: true,
-      createdAt: FieldValue.serverTimestamp(),
-      createdBy: profile.id,
+      tx.create(staffAuditRef, { action: 'staff.created', tenantId: staffTenantId,
+        targetId: user.uid, actorId: request.auth!.uid, role, accessScope, createdAt: at });
+      return { uid: user.uid, leaderId, sourceId };
     });
-    batch.set(db.collection('auditLogs').doc(), {
-      action: 'staff.created',
-      targetId: user.uid,
-      actorId: profile.id,
-      role,
-      accessScope,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    await batch.commit();
-    return { uid: user.uid, leaderId, sourceId };
   } catch (error) {
-    await getAuth()
-      .deleteUser(user.uid)
-      .catch(() => undefined);
+    const uncertain = () => new HttpsError('unavailable',
+      'O resultado da criação requer conciliação antes de nova tentativa.',
+      { reason: 'STAFF_CREATE_OUTCOME_UNCERTAIN' });
+    // Transport/commit failures do not prove that Firestore rejected the write.
+    if (!(error instanceof HttpsError) ||
+        !['permission-denied', 'failed-precondition', 'already-exists', 'aborted', 'invalid-argument', 'not-found'].includes(error.code))
+      throw uncertain();
+    let canCleanup = false;
+    try {
+      canCleanup = await db.runTransaction(async tx => {
+        const [savedProfile, savedSource] = await tx.getAll(db.collection('users').doc(user.uid), createdSourceRef);
+        return !savedProfile.exists && savedSource.data()?.ownerUserId !== user.uid;
+      });
+    } catch { throw uncertain(); }
+    // A profile or source claim may belong to a confirmed/parallel operation.
+    if (!canCleanup) throw uncertain();
+    try { await getAuth().deleteUser(user.uid); }
+    catch (cleanupError) {
+      if ((cleanupError as { code?: string })?.code !== 'auth/user-not-found')
+        throw new HttpsError('unavailable', 'A criação requer conciliação da conta antes de nova tentativa.',
+          { reason: 'STAFF_AUTH_CLEANUP_PENDING' });
+    }
     throw error;
   }
 });
@@ -4755,6 +4764,7 @@ export const trackGroupClick = onCall(callableOptions, async (request) => {
     )
       throw new HttpsError('not-found', 'Link inválido.');
     const person = personSnap.data()!;
+    await requireLegacyMandatoTenant(db,String(person.tenantId||'ulissis-lima-2026'),tx);
     if (person.groupId) {
       const groupRef = db.collection('groups').doc(person.groupId);
       const groupSnap = await tx.get(groupRef);
@@ -6041,6 +6051,7 @@ export const syncCompletedContractToFinance = onCall(
   async (request) => {
     if (!(await validFinanceSyncToken(request.data?.syncToken)))
       throw new HttpsError('unauthenticated', 'Integração não autorizada.');
+    await requireLegacyMandatoGlobal(db);
     return syncCompletedContractRecord(
       request.data?.contract,
       cleanText(request.data?.allocationPhase, 20),

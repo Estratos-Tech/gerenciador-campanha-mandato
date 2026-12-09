@@ -4,6 +4,91 @@ process.env.GCLOUD_PROJECT='demo-campanha-bb';process.env.BB_BANK_CONFIG_KEY=ran
 const amendmentScope=require('../lib/amendment-scope');let authorCalls=0;amendmentScope.clientMandates=async()=>({years:[2026,2025]});amendmentScope.clientAuthor=async(_identity,year)=>{authorCalls++;return {name:'TEST AUTHOR',authorCode:'9999',year};};
 const {handleAmendments}=require('../lib/amendments');const {getFirestore}=require('firebase-admin/firestore');const db=getFirestore();const prefix='am-auth-'+Date.now(),a=prefix+'a',b=prefix+'b',uid=prefix+'u';
 const req=data=>({auth:{uid,token:{email:'test@example.test'}},data:{tenantId:a,...data}});
+test('benchmark C05 revalida identidade e acesso e usa somente cota RP6 confirmada',async()=>{
+ const {Timestamp}=require('firebase-admin/firestore');
+ const {amendmentScopeHash}=require('../lib/amendment-cache');
+ const {mergeAmendments}=require('../lib/amendments-unified');
+ const position=require('../lib/amendments-house-position'),original=position.housePosition;
+ const tenant=prefix+'benchmark',operator=prefix+'benchmark-user';
+ const tenantRef=db.collection('tenants').doc(tenant),user=db.collection('users').doc(operator);
+ await tenantRef.set({status:'active',parliamentarian:{name:'AUTORIA SINTÉTICA',budgetAuthorCode:'9999'}});
+ await user.set({active:true,role:'admin',tenantId:tenant});
+ const scope=db.collection('amendmentMonitors').doc(tenant).collection('scopes').doc(amendmentScopeHash(2026,'9999'));
+ await scope.set({year:2026,authorCode:'9999',schemaVersion:2,generatedAt:Timestamp.now(),sourceStatuses:{siop:'ok'}});
+ await scope.collection('sources').doc('siop').set({status:'ok'});
+ for(const [i,rp,budgetAmount] of [[1,'RP6',100],[2,'RP7',900]]){
+  const amendment=`20269999000${i}`,row={source:'siop',id:'budget-'+i,amendment,year:2026,rp,budgetAmount,
+   budgetProgrammingCode:'p',budgetClassificationCode:'c',beneficiary:'',status:'Indicada',date:'',amount:null,payment:false,detail:''};
+  await scope.collection('amendments').doc(amendment).set({active:true,row:mergeAmendments([row],2026,'9999',[{source:'siop',status:'ok'}])[0]});
+ }
+ const request={auth:{uid:operator,token:{}},data:{tenantId:tenant,action:'housePosition',year:2026}};
+ let calls=0;
+ position.housePosition=async(year,current,author,quota)=>{calls++;assert.equal(quota,100);assert.equal(author,'9999');return {status:'available',rank:1};};
+ try{
+  const result=await handleAmendments(request);assert.equal(result.rank,1);assert.ok(result.quotaGeneratedAt);
+  position.housePosition=async()=>{await user.update({active:false});return {status:'available',rank:1};};
+  await assert.rejects(handleAmendments(request),{code:'permission-denied'});
+  await user.update({active:true});
+  position.housePosition=async()=>{await tenantRef.update({'parliamentarian.name':'IDENTIDADE ALTERADA'});return {status:'available',rank:1};};
+  await assert.rejects(handleAmendments(request),{code:'failed-precondition'});
+  position.housePosition=async()=>{throw Error('Fonte simulada indisponível');};
+  assert.equal((await handleAmendments(request)).status,'unavailable');
+  await scope.update({sourceStatuses:{siop:'partial'}});
+  position.housePosition=async()=>{calls++;throw Error('Não deve consultar comparação com cota parcial');};
+  assert.equal((await handleAmendments(request)).rank,null);assert.equal(calls,1);
+ }finally{position.housePosition=original;}
+});
+test('resumo territorial C05 cobre todo o recorte antes da paginação e respeita filtros e tenant',async()=>{
+ const {Timestamp}=require('firebase-admin/firestore');
+ const {amendmentScopeHash}=require('../lib/amendment-cache');
+ const {mergeAmendments}=require('../lib/amendments-unified');
+ const tenant=prefix+'territory',operator=prefix+'territory-user',other=prefix+'territory-other';
+ await db.collection('tenants').doc(tenant).set({status:'active',parliamentarian:{name:'AUTORIA SINTÉTICA',budgetAuthorCode:'9999',uf:'RO'}});
+ await db.collection('users').doc(operator).set({active:true,role:'admin',tenantId:tenant});
+ const root=db.collection('amendmentMonitors').doc(tenant),scope=root.collection('scopes').doc(amendmentScopeHash(2026,'9999'));
+ const sources=[{source:'siop',status:'ok'},{source:'transparencia',status:'ok'}];
+ const batch=db.batch();
+ batch.set(root,{sourceMode:'public'});
+ batch.set(scope,{year:2026,authorCode:'9999',schemaVersion:2,generatedAt:Timestamp.now(),sourceStatuses:{siop:'ok',transparencia:'ok'}});
+ for(const source of sources)batch.set(scope.collection('sources').doc(source.source),{...source,successAt:Timestamp.now()});
+ for(let i=0;i<21;i++){
+  const amendment=`20269999${String(i).padStart(4,'0')}`;
+  const raw={source:'siop',id:`indication-${i}`,amendment,year:2026,beneficiaryDocument:String(i+1).padStart(14,'0'),
+   beneficiary:'',beneficiaryAmount:0.1,committed:0,budgetAmount:1000,budgetProgrammingCode:'p',budgetClassificationCode:'c',
+   municipality:'Cidade Sintética',uf:i===20?'SC':'RO',status:'Indicada',date:'',amount:null,payment:false,detail:''};
+  const rows=[raw,{...raw,source:'transparencia',id:`portal-${i}`,beneficiaryAmount:undefined,paid:i===0?10:0,remainsPaid:0}];
+  // Firestore does not accept undefined fields; use a clean synthetic source row.
+  delete rows[1].beneficiaryAmount;
+  batch.set(scope.collection('amendments').doc(amendment),{active:true,row:mergeAmendments(rows,2026,'9999',sources)[0]});
+ }
+ const alienScope=db.collection('amendmentMonitors').doc(other).collection('scopes').doc(amendmentScopeHash(2026,'9999'));
+ batch.set(alienScope,{year:2026,authorCode:'9999',schemaVersion:2,generatedAt:Timestamp.now()});
+ batch.set(alienScope.collection('amendments').doc('202699990000'),{active:true,row:{amendment:'202699990000',rows:[]}});
+ await batch.commit();
+ const request=filter=>({auth:{uid:operator,token:{}},data:{tenantId:tenant,action:'unifiedSearch',filter:{year:2026,...filter}}});
+ const first=await handleAmendments(request({page:1})),second=await handleAmendments(request({page:2}));
+ assert.equal(first.rows.length,20);
+ assert.equal(second.rows.length,1);
+ assert.deepEqual(first.executiveSummary.territory,second.executiveSummary.territory);
+ assert.deepEqual(first.executiveSummary.municipalTerritory,second.executiveSummary.municipalTerritory);
+ assert.equal(first.executiveSummary.municipalTerritory.municipalities[0].metrics.find(item=>item.key==='indications').knownAmount,2);
+ assert.equal(first.executiveSummary.territory.amendments,21);
+ const metric=(summary,uf,key)=>summary.territory.states.find(state=>state.uf===uf).metrics.find(item=>item.key===key);
+ assert.equal(metric(first.executiveSummary,'RO','indications').knownAmount,2);
+ assert.equal(metric(first.executiveSummary,'SC','indications').knownAmount,0.1);
+ assert.equal(metric(first.executiveSummary,'RO','paid').knownAmount,null);
+ const paid=await handleAmendments(request({onlyPaid:true}));
+ assert.equal(paid.executiveSummary.territory.amendments,1);
+ assert.equal(metric(paid.executiveSummary,'RO','indications').knownAmount,0.1);
+ assert.equal(paid.executiveSummary.territory.states.length,1);
+ await assert.rejects(handleAmendments({...request({}),data:{...request({}).data,tenantId:other}}),{code:'permission-denied'});
+ await db.collection('tenants').doc(tenant).update({'parliamentarian.budgetAuthorCode':'8888'});
+ const changed=await handleAmendments(request({}));
+ assert.equal(changed.total,0);
+ assert.deepEqual(changed.executiveSummary.territory.states,[]);
+ await db.collection('users').doc(operator).update({active:false});
+ await assert.rejects(handleAmendments(request({})),{code:'permission-denied'});
+});
 test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores',async()=>{
  const pageTenant=prefix+'pages',pageUser=prefix+'pages-user',otherUser=prefix+'pages-other';
  const req=data=>({auth:{uid:pageUser,token:{email:'pages@example.test'}},data:{tenantId:pageTenant,...data}});
@@ -13,7 +98,7 @@ test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores
  await db.collection('users').doc(otherUser).set({active:true,role:'admin',tenantId:pageTenant});
  const {Timestamp}=require('firebase-admin/firestore');
  const parent=db.collection('amendmentMonitors').doc(pageTenant);
- await parent.set({sourceMode:'public',activeScopes:[{scope:'current',authorCode:'9999',year:2026},{scope:'history',authorCode:'9999',year:2025},{scope:'retired',authorCode:'8888',year:2026}],programScope:'program-current'});
+ await parent.set({sourceMode:'public',lockUntil:Timestamp.fromMillis(Date.now()+60_000),refreshProgress:{status:'running',year:2026,source:'transparencia',statusLabel:'Consultando fontes',completed:3,total:12,updatedAt:Timestamp.fromMillis(1000)},activeScopes:[{scope:'current',authorCode:'9999',year:2026},{scope:'history',authorCode:'9999',year:2025},{scope:'retired',authorCode:'8888',year:2026}],programScope:'program-current'});
  const id=i=>i.toString(16).padStart(64,'0'),batch=db.batch();
  for(let i=0;i<125;i++)batch.set(parent.collection('notifications').doc(id(i)),{scope:i%2?'current':'history',read:i%3===0,createdAt:Timestamp.fromMillis(1000),title:'Alerta',row:{amendment:'202699990001',source:'fixture',detail:'Teste'}});
  for(let i=200;i<320;i++)batch.set(parent.collection('notifications').doc(id(i)),{scope:'retired',read:false,createdAt:Timestamp.fromMillis(2000)});
@@ -21,6 +106,9 @@ test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores
  batch.set(db.collection('amendmentMonitors').doc(b).collection('notifications').doc(id(999)),{scope:'current',read:false,createdAt:Timestamp.fromMillis(3000)});
  await batch.commit();
  const state=await handleAmendments(req({action:'state'}));
+ const progress=await handleAmendments(req({action:'refreshProgress'}));
+ assert.equal(progress.refreshing,true);assert.deepEqual(progress.progress,{status:'running',year:2026,source:'transparencia',statusLabel:'Consultando fontes',completed:3,total:12,updatedAt:new Date(1000).toISOString()});
+ await assert.rejects(handleAmendments(req({action:'refreshProgress',tenantId:b})),{code:'permission-denied'});
  assert.deepEqual(state.unreadCounts,{amendments:83,programs:32,total:115});
  assert.ok(state.notifications.length<125,'o contador global independe do retrato legado');
  const seen=new Set();let after;
@@ -72,7 +160,7 @@ test('monitor obrigatório de todos os mandatos isola ano indisponível e estabe
  scope.clientMandates=async()=>({years:[2026,2025]});scope.clientAuthor=async(_identity,year)=>{if(year===2026)throw Error('Autor ausente em 2026');return {name:'TEST AUTHOR',authorCode:'9999',year};};
  core.json=async()=>({data_ultima_atualizacao:'2025-01-01T00:00:00Z'});core.transferPages=core.siop=core.transferegov=collective.collectiveMonitor=parcerias.operationalParcerias=discricionarias.collectDiscretionaryProposals=async()=>[];publicTransfers.publicPlanHistory=async()=>[];impedimentos.publicImpediments=async()=>({rows:[],sourcePublishedAt:'2025-01-01',reportUrl:'https://example.invalid'});publicPortal.collectPublicPortal=async()=>({rows:[{id:'doc-test',source:'transparencia',amendment:'202599990001',status:'Pagamento',payment:true,date:'2025-01-01',amount:10}],sourceVersions:[],sourcePublishedAt:'2025-01-01'});
  programs.transferPrograms=async()=>[];programs.addExplicitProgramMatches=async rows=>rows;
- try{const state=await handleAmendments(req({action:'state'}));await handleAmendments(req({action:'save',version:state.settings.version,values:{sourceMode:'enriched',enabled:false,monitorAllYears:false}}));const result=await handleAmendments(req({action:'sync'}));assert.equal(result.sources.find(s=>s.year===2026&&s.source==='siop').status,'error');const source=result.sources.find(s=>s.year===2025&&s.source==='transparencia');assert.equal('rows' in source,false);assert.equal((await db.collection('amendmentMonitors').doc(a).collection('sources').doc('2025-transparencia').get()).data().rows.length,1);assert.equal(result.notifications.length,0);assert.equal(result.settings.enabled,true);assert.equal(result.settings.monitorAllYears,true);}finally{scope.clientAuthor=original.author;scope.clientMandates=original.mandates;Object.assign(core,{json:original.json,transferPages:original.transferPages,siop:original.siop,transferegov:original.transferegov});publicPortal.collectPublicPortal=original.collectPublicPortal;publicTransfers.publicPlanHistory=original.publicPlanHistory;collective.collectiveMonitor=original.collective;parcerias.operationalParcerias=original.parcerias;discricionarias.collectDiscretionaryProposals=original.discricionarias;impedimentos.publicImpediments=original.impedimentos;Object.assign(programs,{transferPrograms:original.transferPrograms,addExplicitProgramMatches:original.addExplicitProgramMatches});}
+ try{const state=await handleAmendments(req({action:'state'}));await handleAmendments(req({action:'save',version:state.settings.version,values:{sourceMode:'enriched',enabled:false,monitorAllYears:false}}));const result=await handleAmendments(req({action:'sync'}));assert.equal(result.sources.some(s=>s.year===2026&&s.source==='siop'),false);const monitor=(await db.collection('amendmentMonitors').doc(a).get()).data();assert.equal(monitor.activeScopes.find(s=>s.year===2026).verified,false);assert.equal((await db.collection('amendmentMonitors').doc(a).collection('sources').doc('2026-siop').get()).exists,false);const source=result.sources.find(s=>s.year===2025&&s.source==='transparencia');assert.equal('rows' in source,false);assert.equal((await db.collection('amendmentMonitors').doc(a).collection('sources').doc('2025-transparencia').get()).data().rows.length,1);assert.equal(result.notifications.length,0);assert.equal(result.settings.enabled,true);assert.equal(result.settings.monitorAllYears,true);}finally{scope.clientAuthor=original.author;scope.clientMandates=original.mandates;Object.assign(core,{json:original.json,transferPages:original.transferPages,siop:original.siop,transferegov:original.transferegov});publicPortal.collectPublicPortal=original.collectPublicPortal;publicTransfers.publicPlanHistory=original.publicPlanHistory;collective.collectiveMonitor=original.collective;parcerias.operationalParcerias=original.parcerias;discricionarias.collectDiscretionaryProposals=original.discricionarias;impedimentos.publicImpediments=original.impedimentos;Object.assign(programs,{transferPrograms:original.transferPrograms,addExplicitProgramMatches:original.addExplicitProgramMatches});}
 });
 test('payment notifications preserve read state on repeated events and carry the official date',async()=>{
  const core=require('../lib/amendments-core'),collective=require('../lib/amendments-collective'),programs=require('../lib/transfer-programs'),parcerias=require('../lib/amendments-parcerias'),discricionarias=require('../lib/amendments-discricionarias'),impedimentos=require('../lib/amendments-public-impediments'),publicPortal=require('../lib/amendments-public-portal'),publicTransfers=require('../lib/amendments-public-transfers');
@@ -85,7 +173,7 @@ test('payment notifications preserve read state on repeated events and carry the
  try{
   await call({action:'save',values:{sourceMode:'enriched',year:2025,enabled:true}});await call({action:'sync'});assert.equal((await root.collection('notifications').get()).size,0);
   const originalFetch=global.fetch;global.fetch=async()=>{throw new Error('A busca em cache não pode chamar fonte externa.');};
-  try{const before=authorCalls,cached=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(cached.total,1);assert.equal(cached.rows[0].amendment,row.amendment);assert.equal(cached.cacheStatus,'partial');assert.equal(authorCalls,before,'busca em cache não deve consultar novamente o catálogo oficial de autores');}finally{global.fetch=originalFetch;}
+  try{const before=authorCalls,cached=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(cached.total,1);assert.equal(cached.executiveSummary.amendments,1);assert.equal(Object.values(cached.executiveSummary.bands.counts).reduce((sum,count)=>sum+count,0),1);assert.equal(cached.executiveSummary.scopeComplete,false);assert.equal(cached.executiveSummary.metrics.find(item=>item.key==='settled').amount,null);assert.equal(cached.rows[0].amendment,row.amendment);assert.equal(cached.cacheStatus,'partial');assert.equal(authorCalls,before,'busca em cache não deve consultar novamente o catálogo oficial de autores');}finally{global.fetch=originalFetch;}
   await db.collection('tenants').doc(tenant).update({'parliamentarian.budgetAuthorCode':'8888'});
   try{const otherAuthor=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(otherAuthor.cacheStatus,'miss');assert.equal(otherAuthor.total,0);}finally{await db.collection('tenants').doc(tenant).update({'parliamentarian.budgetAuthorCode':'9999'});}
   const {amendmentScopeHash}=require('../lib/amendment-cache');const scopeRef=root.collection('scopes').doc(amendmentScopeHash(2025,'9999')),amendmentRef=scopeRef.collection('amendments').doc(row.amendment);

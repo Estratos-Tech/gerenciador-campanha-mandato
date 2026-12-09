@@ -1,0 +1,496 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadastro de Nova Liderança — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style data-stitch-css-vh="b3c9a80127745622===
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  ">
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(1024px - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 12px 40px rgba(10, 42, 114, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow:
+        0 16px 48px rgba(2, 6, 21, 0.55),
+        inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(10, 42, 114, 0.08),
+        0px 8px 20px rgba(10, 42, 114, 0.06),
+        0px 22px 42px rgba(10, 42, 114, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow:
+        0px 1px 2px rgba(2, 6, 21, 0.65),
+        0px 10px 24px rgba(2, 6, 21, 0.5),
+        0px 24px 48px rgba(10, 42, 114, 0.18),
+        inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border {
+      border: 1px solid rgba(10, 42, 114, 0.10);
+    }
+    .dark .atomic-border {
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .prime-gradient {
+      background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%);
+    }
+    .dark .prime-gradient {
+      background: linear-gradient(135deg, #EFF6FF 0%, #A4C5FF 100%);
+    }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-[1024px] flex flex-col frosted-screen-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn"><span class="material-symbols-outlined" aria-hidden="true">account_balance</span></span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" onclick="selectMacro(this, &#39;Gestão do Gabinete&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Gestão do Gabinete</span></button>
+          <button type="button" onclick="selectMacro(this, &#39;Legislativo&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Legislativo</span></button>
+          <button type="button" onclick="selectMacro(this, &#39;Orçamento&#39;)" class="macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Orçamento</span></button>
+          <button type="button" onclick="selectMacro(this, &#39;Atuação Política&#39;)" aria-current="page" class="macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg"><span data-design-text-token="label-lg">Atuação Política</span></button>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Notificações" class="relative inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant"><span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span></button>
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <a href="../diretorio-liderancas/DiretorioLiderancas.html" class="inline-flex items-center gap-1 text-label-sm text-light-primary dark:text-dark-primary hover:underline">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+          <span>Voltar ao Diretório</span>
+        </a>
+        <span class="text-light-outline dark:text-dark-outline">•</span>
+        <span id="subtop-context" data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Atuação Política</span>
+        <span class="text-light-outline dark:text-dark-outline">•</span>
+        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nova Liderança</span>
+      </div>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span class="px-2.5 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ficha 05 • Cadastro</span>
+      </div>
+    </div>
+
+    <!-- CORPO -->
+    <div class="flex-1 flex items-start gap-gutter-md p-gutter-md">
+      <aside id="sidebar" class="sticky top-32 w-60 shrink-0 min-h-[640px] rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md shadow-soft-premium atomic-border flex flex-col justify-between p-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2.5 py-2 mb-1">
+            <span class="sidebar-label text-label-sm uppercase text-light-outline dark:text-dark-outline">Atuação Política</span>
+            <button type="button" onclick="toggleSidebar()" aria-label="Recolher menu lateral" class="inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline dark:text-dark-outline"><span id="sidebar-chevron" class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+          </div>
+          <a href="../diretorio-liderancas/DiretorioLiderancas.html" aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">groups</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Diretório &amp; Carômetro</span></a>
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">support_agent</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Recepção &amp; Visitas</span></a>
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">event</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Agenda &amp; Eventos</span></a>
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">photo_library</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Acervo de Fotos</span></a>
+          <a href="#" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">campaign</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Comunicação</span></a>
+          <div class="my-2 border-t border-light-outline-variant dark:border-dark-outline-variant"></div>
+          <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">dashboard</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Painel Orçamentário</span></a>
+        </div>
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="../gestao-acessos/GestaoAcessos.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">admin_panel_settings</span><span class="sidebar-label min-w-0 truncate" data-design-text-token="body-sm">Equipe &amp; Permissões</span></a>
+        </div>
+      </aside>
+
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <main class="p-gutter-md flex-1 flex flex-col gap-gutter-lg max-w-4xl w-full">
+
+          <!-- CABEÇALHO -->
+          <div class="flex flex-col gap-1 max-w-prose">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Cadastro de Nova Liderança</h1>
+            <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+              Registre os dados da liderança, vincule ao município e organização e defina a origem do contato para compor o histórico do mandato.
+            </p>
+          </div>
+
+          <form class="flex flex-col gap-gutter-md">
+
+            <!-- BLOCO 1: IDENTIFICAÇÃO & FOTO DO CARÔMETRO -->
+            <section class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-gutter-md">
+              <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">1. Identificação &amp; Foto (Carômetro)</h2>
+
+              <div class="flex flex-wrap items-center gap-gutter-md p-3 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="w-16 h-16 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-headline-md shrink-0">NL</span>
+                <div class="flex-1 min-w-[200px] flex flex-col gap-0.5">
+                  <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Foto para identificação no Carômetro</span>
+                  <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Opcional no cadastro inicial; ajuda no reconhecimento antes de visitas e marcação no acervo.</span>
+                </div>
+                <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm whitespace-nowrap">
+                  <span class="material-symbols-outlined" aria-hidden="true">add_a_photo</span>
+                  <span>Enviar Foto</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <label for="cad-nome" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nome completo</label>
+                  <input id="cad-nome" type="text" placeholder="Ex.: Dra. Beatriz Almeida" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="cad-cargo" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargo / Papel Político</label>
+                  <select id="cad-cargo" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                    <option>Secretária Municipal de Saúde</option>
+                    <option>Prefeito(a)</option>
+                    <option>Vereador(a)</option>
+                    <option>Presidente de Entidade / Associação</option>
+                    <option>Liderança Comunitária</option>
+                  </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="cad-whatsapp" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">WhatsApp</label>
+                  <input id="cad-whatsapp" type="tel" placeholder="(19) 99999-0000" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant font-mono text-mono-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0 tabular-nums">
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="cad-email" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">E-mail (opcional)</label>
+                  <input id="cad-email" type="email" placeholder="contato@entidade.org.br" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                </div>
+              </div>
+            </section>
+
+            <!-- BLOCO 2: TERRITÓRIO, ENTIDADE & PAUTAS -->
+            <section class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-gutter-md">
+              <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">2. Território, Organização &amp; Pautas</h2>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <label for="cad-municipio" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Município / UF</label>
+                  <input id="cad-municipio" type="text" placeholder="Ex.: Campinas / SP" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="cad-entidade" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Organização / Entidade vinculada</label>
+                  <input id="cad-entidade" type="text" placeholder="Ex.: Santa Casa ou Prefeitura Municipal" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Temas de atuação</span>
+                <div class="flex flex-wrap gap-2">
+                  <label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-body-sm"><input type="checkbox" checked class="rounded border-light-outline text-light-primary focus:ring-0"><span>Saúde</span></label>
+                  <label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-body-sm"><input type="checkbox" class="rounded border-light-outline text-light-primary focus:ring-0"><span>Educação</span></label>
+                  <label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-body-sm"><input type="checkbox" class="rounded border-light-outline text-light-primary focus:ring-0"><span>Infraestrutura</span></label>
+                  <label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-body-sm"><input type="checkbox" class="rounded border-light-outline text-light-primary focus:ring-0"><span>Agricultura</span></label>
+                </div>
+              </div>
+            </section>
+
+            <!-- BLOCO 3: ORIGEM & PRIVACIDADE -->
+            <section class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-gutter-md">
+              <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">3. Origem do Registro &amp; Consentimento</h2>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <label for="cad-origem" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Como conheceu / Origem</label>
+                  <select id="cad-origem" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                    <option>Atendimento na Recepção</option>
+                    <option>QR do Assessor em Evento</option>
+                    <option>Visita Municipal</option>
+                    <option>Indicação de Emenda / Ofício</option>
+                  </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="cad-assessor" data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Assessor responsável</label>
+                  <select id="cad-assessor" class="px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary focus:ring-0">
+                    <option>Carlos Mendes</option>
+                    <option>Juliana Rocha</option>
+                    <option>Dep. Elena Vance</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="flex items-start gap-2.5 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+                <input type="checkbox" checked class="mt-0.5 rounded border-light-outline text-light-primary focus:ring-0">
+                <span>Pessoa ciente do registro para acompanhamento institucional do mandato (LGPD).</span>
+              </label>
+            </section>
+
+            <!-- RODAPÉ DE AÇÕES -->
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <a href="../diretorio-liderancas/DiretorioLiderancas.html" class="px-4 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">Cancelar</a>
+              <button type="button" class="inline-flex items-center gap-1.5 px-5 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn text-label-lg">
+                <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                <span>Salvar Liderança</span>
+              </button>
+            </div>
+
+          </form>
+
+        </main>
+
+        <footer class="bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-4">
+          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Saúde das Fontes Oficiais</span>
+          <div class="flex flex-wrap items-center gap-6">
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">Portal da Transparência</span><span class="font-mono text-mono-sm text-light-outline tabular-nums">38ms</span></div>
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">SIOP (Orçamento)</span><span class="font-mono text-mono-sm text-light-outline">Cert A1 OK</span></div>
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">Transferegov</span><span class="font-mono text-mono-sm text-light-outline tabular-nums">142 sinc.</span></div>
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-paid animate-pulse"></span><span class="text-body-sm">FNS (Saúde)</span><span class="font-mono text-mono-sm text-light-secondary tabular-nums">100%</span></div>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <a href="../ai-mandato-coach/AiMandatoCoach.html" aria-label="Abrir AI Mandato Coach" class="fixed bottom-16 right-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-premium hover:opacity-95">
+      <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+      <span data-design-text-token="label-lg" class="text-label-lg">AI Mandato Coach</span>
+      <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm tabular-nums">3</span>
+    </a>
+  </div>
+
+  <script>
+    function toggleTheme() { const isDark = document.documentElement.classList.toggle('dark'); document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode'; }
+    function selectMacro(btn, label) { document.querySelectorAll('.macro-btn').forEach(b => { b.removeAttribute('aria-current'); b.className = 'macro-btn px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant'; }); btn.setAttribute('aria-current', 'page'); btn.className = 'macro-btn px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg'; document.getElementById('subtop-context').textContent = label; }
+    let collapsed = false;
+    function toggleSidebar() { collapsed = !collapsed; const sidebar = document.getElementById('sidebar'); const chevron = document.getElementById('sidebar-chevron'); sidebar.classList.toggle('w-60', !collapsed); sidebar.classList.toggle('w-16', collapsed); chevron.textContent = collapsed ? 'chevron_right' : 'chevron_left'; document.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed)); }
+  </script>
+
+
+</body></html>

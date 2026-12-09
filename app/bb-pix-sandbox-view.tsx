@@ -18,6 +18,7 @@ import { db, functions } from '@/lib/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { MoneyInput } from '@/components/ui/money-input';
 import {
   Dialog,
   DialogContent,
@@ -29,7 +30,7 @@ import {
 function LazyDetails({summary,children,className,initialOpen=false}: {summary:React.ReactNode;children:()=>React.ReactNode;className?:string;initialOpen?:boolean}) {
   const [open,setOpen]=useState(initialOpen);
   return <details className={className} open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer text-sm font-semibold">{summary}</summary>
+    <summary className="mandate-payment-report-summary cursor-pointer text-sm font-semibold">{summary}</summary>
     {open ? children() : null}
   </details>;
 }
@@ -189,7 +190,7 @@ export function BbPixSandboxView({
   const [search, setSearch] = useState('');
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(0);
-  const [selectionCount, setSelectionCount] = useState('250');
+  const [selectionCount, setSelectionCount] = useState('7');
   const visiblePayables = payables.filter(
     (item) =>
       (category === 'all' || item.category === category) &&
@@ -200,6 +201,11 @@ export function BbPixSandboxView({
 
   const [status, setStatus] = useState<Status | null>(null);
   const real=status?.environment==='production';
+  useEffect(() => {
+    if (status?.environment) {
+      setSelectionCount(status.environment === 'production' ? '250' : '7');
+    }
+  }, [status?.environment]);
   const pageCount=Math.max(1,Math.ceil(visiblePayables.length/pageSize));
   const currentPage=Math.min(page,pageCount-1);
   const pagePayables=visiblePayables.slice(currentPage*pageSize,(currentPage+1)*pageSize);
@@ -431,7 +437,7 @@ export function BbPixSandboxView({
 
   return (
     <section className="mt-6 space-y-6">
-      <div className="rounded-2xl border border-amber-400/50 bg-amber-400/10 p-5">
+      <div className="mandate-source-warning rounded-2xl border border-amber-400/50 bg-amber-400/10 p-5">
         <div className="flex items-center gap-2 font-black">
           <FlaskConical className="size-5" /> Pix em lote BB — {real?'Produção':'Sandbox'}
         </div>
@@ -443,11 +449,11 @@ export function BbPixSandboxView({
         </p>
       </div>
       {message && (
-        <output className="block rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap">
+        <output className="mandate-surface block rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap">
           {message}
         </output>
       )}
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-black">Conexão com o Banco do Brasil</h2>
@@ -468,7 +474,7 @@ export function BbPixSandboxView({
           </Button>
         </div>
       </article>
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="flex flex-wrap justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black">Pagamentos</h1>
@@ -490,7 +496,7 @@ export function BbPixSandboxView({
             Categoria
             <select
               aria-label="Filtrar pagamentos por categoria"
-              className="h-10 rounded-md border bg-background px-3"
+              className="mandate-control h-10 rounded-md border bg-background px-3"
               value={category}
               onChange={(event) => {
                 setCategory(event.target.value);
@@ -551,23 +557,24 @@ export function BbPixSandboxView({
           <Button variant="outline" disabled={busy || !selected.length} onClick={() => {setSelected([]); setRequestId(crypto.randomUUID());}}>Limpar seleção</Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">A seleção usa os primeiros pagamentos de todo o filtro, na ordem cadastrada, mesmo que só 10 estejam visíveis. Selecionar não envia ao banco. Limite: {real?250:7}.</p>
-        <label className="mt-4 flex items-center gap-2 text-sm">Exibir por página<select aria-label="Pagamentos por página" className="h-10 rounded-md border bg-background px-3" value={pageSize} onChange={event=>{setPageSize(Number(event.target.value));setPage(0);}}>{[10,25,50,100,250].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <label className="mt-4 flex items-center gap-2 text-sm">Exibir por página<select aria-label="Pagamentos por página" className="mandate-control h-10 rounded-md border bg-background px-3" value={pageSize} onChange={event=>{setPageSize(Number(event.target.value));setPage(0);}}>{[10,25,50,100,250].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
+        <div className="mandate-payments-table mt-4 overflow-x-auto rounded-xl border" role="region" aria-label="Despesas disponíveis para pagamento" tabIndex={0}>
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="border-b">
-                <th className="p-2">Selecionar</th>
-                <th className="p-2">Despesa / favorecido</th>
-                <th className="p-2">Categoria</th>
-                <th className="p-2">Vencimento</th>
-                <th className="p-2">Saldo</th>
+                <th scope="col" className="p-2">Selecionar</th>
+                <th scope="col" className="p-2">Despesa / favorecido</th>
+                <th scope="col" className="p-2">Categoria</th>
+                <th scope="col" className="p-2">Vencimento</th>
+                <th scope="col" className="p-2">Saldo</th>
               </tr>
             </thead>
             <tbody>
               {pagePayables.map((item) => (
-                <tr key={item.id} className="border-b">
+                <tr key={item.id} className="border-b" data-selected={selected.includes(item.id)}>
                   <td className="p-2">
                     <input
+                      className="mandate-native-checkbox"
                       type="checkbox"
                       aria-label={`Selecionar ${item.description}`}
                       checked={selected.includes(item.id)}
@@ -596,15 +603,17 @@ export function BbPixSandboxView({
                   </td>
                 </tr>
               ))}
+              {!pagePayables.length && (
+                <tr>
+                  <td colSpan={5} className="p-6 text-center text-muted-foreground">
+                    <span role="status">Nenhuma despesa disponível neste filtro.</span>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         {visiblePayables.length>0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><p>Exibindo {currentPage*pageSize+1}–{Math.min((currentPage+1)*pageSize,visiblePayables.length)} de {visiblePayables.length} · Página {currentPage+1} de {pageCount}</p><div className="flex gap-2"><Button variant="outline" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Anterior</Button><Button variant="outline" disabled={currentPage+1>=pageCount} onClick={()=>setPage(currentPage+1)}>Próxima</Button></div></div>}
-        {!visiblePayables.length && (
-          <p className="py-6 text-sm text-muted-foreground">
-            Nenhuma despesa disponível neste filtro.
-          </p>
-        )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="font-bold">
             {selected.length} selecionada(s) ·{' '}
@@ -628,11 +637,11 @@ export function BbPixSandboxView({
           </Button>
         </div>
       </article>
-      {!real&&<details className="rounded-2xl border bg-card p-5">
-        <summary className="cursor-pointer font-bold">
+      {!real&&<details className="mandate-surface rounded-2xl border bg-card p-5">
+        <summary className="mandate-payment-summary cursor-pointer font-bold">
           Teste avulso com dados fictícios
         </summary>
-        <article className="mt-4">
+        <div className="mt-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="font-black">Novo lote de teste</h2>
@@ -662,12 +671,12 @@ export function BbPixSandboxView({
             {rows.map((row, index) => (
               <div
                 key={index}
-                className="grid items-end gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_160px_auto]"
+                className="mandate-payment-test-row grid items-end gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_160px_auto]"
               >
                 <label className="grid min-w-0 gap-1 text-sm font-bold">
                   Beneficiário fictício {index + 1}
                   <select
-                    className="h-10 max-w-full rounded-md border bg-background px-3 text-sm"
+                    className="mandate-control h-10 max-w-full rounded-md border bg-background px-3 text-sm"
                     value={row.keyIndex}
                     onChange={(event) => {
                       setRows(
@@ -692,7 +701,7 @@ export function BbPixSandboxView({
                   className="grid gap-1 text-sm font-bold"
                 >
                   Valor (R$)
-                  <Input
+                  <MoneyInput
                     id={`bb-amount-${index}`}
                     type="number"
                     min="0.01"
@@ -759,9 +768,9 @@ export function BbPixSandboxView({
               </Button>
             </div>
           </div>
-        </article>
+        </div>
       </details>}
-      <article className="rounded-2xl border bg-card p-5">
+      <article className="mandate-surface rounded-2xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-black">Histórico de {real?'pagamentos':'testes'}</h2>
           <Button
@@ -778,24 +787,24 @@ export function BbPixSandboxView({
             Atualizar histórico
           </Button>
         </div>
-        {real && <div className="mt-4 rounded-xl border p-4">
+        {real && <div className="mandate-payment-conference mt-4 rounded-xl border p-4">
           <h3 className="font-bold">Conferência dos lotes enviados</h3>
           <p className="my-2 text-sm text-muted-foreground">{pendingConferences.length ? 'Último lote aguardando conferência. O relatório fica salvo por lote; divergências permanecem sinalizadas.' : 'Nenhuma conferência pendente para o último lote. Um novo envio terá sua própria conferência.'}</p>
           {pendingConferences[0] && <Button disabled={busy} onClick={()=>void openConference(pendingConferences[0])}><FileText/>Conferir último lote · {pendingConferences[0].requestNumber}</Button>}
           <p className="mt-2 text-xs text-muted-foreground">A conferência consulta dados do BB e não libera pagamentos nem comprova chave Pix ativa.</p>
         </div>}
         {real && <div className="mt-4 flex gap-2">
-          <Button variant={showPaid ? 'outline' : 'default'} onClick={() => setShowPaid(false)}>Em acompanhamento</Button>
-          <Button variant={showPaid ? 'default' : 'outline'} onClick={() => setShowPaid(true)}>Pagos e comprovantes</Button>
+          <Button aria-pressed={!showPaid} variant={showPaid ? 'outline' : 'default'} onClick={() => setShowPaid(false)}>Em acompanhamento</Button>
+          <Button aria-pressed={showPaid} variant={showPaid ? 'default' : 'outline'} onClick={() => setShowPaid(true)}>Pagos e comprovantes</Button>
         </div>}
         {!displayedBatches.length && (
-          <p className="mt-4 text-sm text-muted-foreground">
+          <p role="status" className="mandate-payment-empty mt-4 rounded-xl border p-4 text-sm text-muted-foreground">
             {real ? (showPaid ? 'Nenhum lote pago neste ambiente.' : 'Nenhum lote pendente de conclusão. Os pagamentos concluídos ficam em Pagos e comprovantes.') : 'Nenhum lote registrado neste ambiente.'}
           </p>
         )}
         <div className="mt-4 space-y-4">
           {displayedBatches.map((summary) => { const batch=batchDetails[summary.id] ? {...batchDetails[summary.id],...summary,bankResponse:batchDetails[summary.id].bankResponse,expenseSources:batchDetails[summary.id].expenseSources} : summary; return (
-            <div key={batch.id} className="rounded-xl border p-4">
+            <div key={batch.id} className="mandate-payment-batch rounded-xl border p-4">
               <div className="flex flex-wrap justify-between gap-3">
                 <div>
                   <p className="font-black">
@@ -859,15 +868,15 @@ export function BbPixSandboxView({
                 </div>
               </div>
               <details className="mt-3" open={!!openBatches[batch.id]} onToggle={event=>void expandBatch(summary,event.currentTarget.open)}>
-              <summary className="cursor-pointer text-sm font-semibold">Ver pessoas, situação e comprovantes ({batch.paymentCount ?? batch.payments.length})</summary>
+              <summary className="mandate-payment-summary cursor-pointer text-sm font-semibold">Ver pessoas, situação e comprovantes ({batch.paymentCount ?? batch.payments.length})</summary>
               {openBatches[batch.id] && <>
               {loadingBatches[batch.id] && <p role="status">Carregando pessoas e comprovantes…</p>}
-              {batchErrors[batch.id] && <p role="alert">{batchErrors[batch.id]} <button onClick={()=>void expandBatch(summary,true)}>Tentar novamente</button></p>}
+              {batchErrors[batch.id] && <p role="alert" className="mt-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{batchErrors[batch.id]} <button type="button" className="mandate-action ml-2 rounded-md border px-2 py-1" onClick={()=>void expandBatch(summary,true)}>Tentar novamente</button></p>}
               {batch.status === 'released' && (
                 <p className="mt-2 text-sm text-muted-foreground">Liberação solicitada ao BB. Aguarde o processamento e consulte a situação de cada pagamento. O comprovante depende da disponibilização pelo banco.</p>
               )}
               {batch.lastError && (
-                <p className="mt-2 text-sm text-amber-600">
+                <p className="mandate-source-warning mt-2 rounded-xl border p-3 text-sm text-amber-600">
                   Última ocorrência: {batch.lastError}
                 </p>
               )}
@@ -876,7 +885,7 @@ export function BbPixSandboxView({
                   (payment, index) => (
                     <div
                       key={payment.identificadorPagamento || index}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-3 text-sm"
+                      className="mandate-payment-entry flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-3 text-sm"
                     >
                       <div>
                         <p className="font-bold">{(() => {
@@ -948,9 +957,9 @@ export function BbPixSandboxView({
         <DialogContent className="flex max-h-[85vh] min-w-0 flex-col overflow-y-auto sm:max-w-6xl">
           <DialogHeader><DialogTitle>Relatório {outcome?.final ? 'final' : 'parcial'} de erros e cancelamentos · {outcome?.requestNumber}</DialogTitle><DialogDescription>Ocorrências retornadas pelo BB. Cancelamentos permanecem no histórico e não voltam automaticamente à fila de pagamentos.</DialogDescription></DialogHeader>
           {outcome && <><p>{outcome.total} lançamentos · {outcome.paid} pagos · {outcome.pending} pendentes ou com situação ainda não conclusiva. Atualizado em {new Date(outcome.generatedAtIso).toLocaleString('pt-BR')}.</p>
-          <div className="flex gap-2"><Button disabled={busy} onClick={()=>outcomeBatch && void openOutcome(outcomeBatch,true)}>Atualizar relatório</Button><Button variant="outline" onClick={()=>void downloadOutcome(outcome)}>Baixar XLSX</Button></div>
-          {!outcome.rows.length && <p>Nenhum erro ou cancelamento retornado nesta consulta.{!outcome.final && ' Ainda há pagamentos aguardando conclusão.'}</p>}
-          {outcome.rows.map(row=><div key={row.paymentId} className="rounded border p-3"><strong>{row.name}</strong><p>CPF/CNPJ: {row.cpf} · {money(row.amountCents)} · {row.bankState}</p><p><strong>Motivo:</strong> {row.reason}</p><small>Lançamento BB: {row.paymentId}</small></div>)}</>}
+          <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>outcomeBatch && void openOutcome(outcomeBatch,true)}>Atualizar relatório</Button><Button variant="outline" onClick={()=>void downloadOutcome(outcome)}>Baixar XLSX</Button></div>
+          {!outcome.rows.length && <p role="status" className="mandate-payment-report-empty rounded-xl border p-3 text-sm">Nenhum erro ou cancelamento retornado nesta consulta.{!outcome.final && ' Ainda há pagamentos aguardando conclusão.'}</p>}
+          {outcome.rows.map(row=><div key={row.paymentId} className="mandate-payment-report-item rounded-xl border p-3 text-sm"><strong>{row.name}</strong><p>CPF/CNPJ: {row.cpf} · {money(row.amountCents)} · {row.bankState}</p><p><strong>Motivo:</strong> {row.reason}</p><small>Lançamento BB: {row.paymentId}</small></div>)}</>}
         </DialogContent>
       </Dialog>
       <Dialog open={!!conference} onOpenChange={open=>{if(!open)setConference(null);}}>
@@ -959,8 +968,8 @@ export function BbPixSandboxView({
           {conference && <>
             <p className="text-sm">{conference.counts.exact} correspondências exatas · {conference.counts.similar} nomes semelhantes/cortados · {conference.counts.attention} casos de atenção. Salva em {new Date(conference.generatedAtIso).toLocaleString('pt-BR')}.</p>
             <Button onClick={()=>void downloadConference(conference).catch(error=>setMessage(messageOf(error)))}><FileText/>Baixar relatório Excel</Button>
-            {(['attention','similar','exact'] as const).map(category=><LazyDetails key={category} initialOpen={category==='attention'} className="rounded-lg border p-3" summary={<>{category==='attention'?'Precisam de atenção':category==='similar'?'Nomes semelhantes / cortados':'Nome e documento correspondem'} ({conference.counts[category]})</>}>{()=>(
-              <div className="overflow-x-auto"><table className="mt-3 w-full text-left text-sm"><thead><tr><th className="p-2">Despesa</th><th className="p-2">Nome BB</th><th className="p-2">CPF/CNPJ (despesa / BB)</th><th className="p-2">Situação / observação</th></tr></thead><tbody>{conference.rows.filter(r=>r.category===category).map(r=><tr key={r.paymentId} className="border-t"><td className="p-2">{r.expectedName}<div className="text-xs">{money(r.amountCents)} · ordem {r.order}</div></td><td className="p-2">{r.bankName||'Não informado'}</td><td className="p-2">{r.expectedCpf||'Sem referência'}<br/>{r.bankCpf||'Não informado'}</td><td className="p-2">{r.bankState}<p>{r.reason}</p></td></tr>)}</tbody></table></div>
+            {(['attention','similar','exact'] as const).map(category=><LazyDetails key={category} initialOpen={category==='attention'} className="mandate-payment-report-group rounded-xl border p-3" summary={<>{category==='attention'?'Precisam de atenção':category==='similar'?'Nomes semelhantes / cortados':'Nome e documento correspondem'} ({conference.counts[category]})</>}>{()=>(
+              <div className="overflow-x-auto"><table className="mandate-payment-report-table mt-3 w-full min-w-[640px] text-left text-sm"><thead><tr><th className="p-2">Despesa</th><th className="p-2">Nome BB</th><th className="p-2">CPF/CNPJ (despesa / BB)</th><th className="p-2">Situação / observação</th></tr></thead><tbody>{conference.rows.filter(r=>r.category===category).map(r=><tr key={r.paymentId} className="border-t"><td className="p-2">{r.expectedName}<div className="text-xs">{money(r.amountCents)} · ordem {r.order}</div></td><td className="p-2">{r.bankName||'Não informado'}</td><td className="p-2">{r.expectedCpf||'Sem referência'}<br/>{r.bankCpf||'Não informado'}</td><td className="p-2">{r.bankState}<p>{r.reason}</p></td></tr>)}</tbody></table></div>
             )}</LazyDetails>)}
           </>}
         </DialogContent>
@@ -990,11 +999,11 @@ export function BbPixSandboxView({
             {money((review || releaseBatch)?.totalCents || 0)} ·{' '}
             {(review || releaseBatch)?.date}
           </p>
-          <div className="max-h-56 space-y-2 overflow-auto">
+          <ul className="max-h-56 space-y-2 overflow-auto">
             {(review || releaseBatch)?.payments.map((payment, index) => (
-              <p
+              <li
                 key={index}
-                className="break-all rounded-lg bg-muted p-3 text-sm"
+                className="mandate-payment-review-item rounded-lg border p-3 text-sm"
               >
                 {(review || releaseBatch)?.expenseSources?.[index] && (
                   <span className="mb-1 block font-bold">
@@ -1006,11 +1015,11 @@ export function BbPixSandboxView({
                     {(review || releaseBatch)?.expenseSources?.[index].category}
                   </span>
                 )}
-                {real?'Chave Pix do favorecido':'Favorecido fictício'}: {payment.keyType === 'account' ? 'BB · agência 4267 · conta 1704959-8' : payment.key} ·{' '}
-                {money(payment.amountCents)}
-              </p>
+                <span className="block break-words">{real?'Chave Pix do favorecido':'Favorecido fictício'}: {payment.keyType === 'account' ? 'BB · agência 4267 · conta 1704959-8' : payment.key}</span>
+                <strong className="mt-1 block tabular-nums">{money(payment.amountCents)}</strong>
+              </li>
             ))}
-          </div>
+          </ul>
           <label className="grid gap-2 text-sm font-bold">
             Digite {releaseBatch ? 'LIBERAR TESTE' : sendConfirmation} para
             confirmar
@@ -1050,11 +1059,12 @@ export function BbPixSandboxView({
               Retorno do Banco do Brasil — {real?'produção':'teste'}.
             </DialogDescription>
           </DialogHeader>
-          <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-all rounded-xl bg-muted p-4 text-xs">
+          <pre className="mandate-payment-detail max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-xl border p-4 text-sm leading-relaxed">
             {detail?.body}
           </pre>
           {detail?.downloadable && <Button onClick={() => {
-            const url = URL.createObjectURL(new Blob(['COMPROVANTE DE TESTE — SEM VALIDADE FINANCEIRA\n\n' + detail.body], { type: 'text/plain;charset=utf-8' }));
+            const heading = real ? 'COMPROVANTE RETORNADO PELO BANCO DO BRASIL' : 'COMPROVANTE DE TESTE — SEM VALIDADE FINANCEIRA';
+            const url = URL.createObjectURL(new Blob([heading + '\n\n' + detail.body], { type: 'text/plain;charset=utf-8' }));
             const link = document.createElement('a'); link.href = url; link.download = real?'comprovante-bb.txt':'comprovante-bb-sandbox.txt'; link.click(); URL.revokeObjectURL(url);
           }}>Baixar comprovante (.txt)</Button>}
         </DialogContent>

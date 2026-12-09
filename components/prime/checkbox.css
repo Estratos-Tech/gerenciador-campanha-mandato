@@ -1,0 +1,24 @@
+.mp-theme input.mp-checkbox[type="checkbox"] {
+  appearance: auto;
+  box-sizing: border-box;
+  display: inline-block;
+  flex: 0 0 var(--mp-checkbox-size);
+  width: var(--mp-checkbox-size);
+  height: var(--mp-checkbox-size);
+  min-width: var(--mp-checkbox-size);
+  min-height: var(--mp-checkbox-size);
+  max-width: var(--mp-checkbox-size);
+  max-height: var(--mp-checkbox-size);
+  margin: .125rem 0 0;
+  padding: 0;
+  accent-color: var(--mp-accent);
+  cursor: pointer;
+}
+.mp-theme input.mp-checkbox:focus-visible {
+  outline: 2px solid var(--mp-focus);
+  outline-offset: 3px;
+}
+.mp-theme input.mp-checkbox:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}

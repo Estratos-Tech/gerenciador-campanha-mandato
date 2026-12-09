@@ -481,6 +481,10 @@ test("atualização de todas as fontes fica fora da configuração do SIOP", () 
   );
   assert.equal((html.match(/Atualizar todas as fontes/g) || []).length, 1);
   assert.ok(html.indexOf("Atualizar todas as fontes") < html.indexOf('class="siop-settings"'));
+  const dashboardSource = readFileSync(resolve("app/amendments-dashboard.tsx"), "utf8");
+  assert.match(dashboardSource, /"refreshProgress"/);
+  assert.match(dashboardSource, /Progresso da atualização das fontes/);
+  assert.match(dashboardSource, /completed\/sourceRefreshProgress\.total/);
 });
 
 test("execução vigente mostra skeleton desde a leitura inicial do contexto", () => {
@@ -2043,4 +2047,69 @@ test('detalhamento usa seletor de foco qualificado por UF sem geometria ou filtr
  const html=renderToStaticMarkup(React.createElement(AmendmentsMap,{rows:[located],selection:{uf:'RO',municipality:''},onSelectionChange:()=>{},loading:false}));
  assert.match(html,/aria-label="Território em foco"/);assert.match(html,/Cidade · RO/);assert.match(html,/Cidade · SC/);assert.match(html,/Detalhamento estadual · RO/);
  assert.doesNotMatch(html,/<svg|GeometryMap|Mapa territorial|Distribuição das emendas no mapa|type="checkbox"/);
+});
+
+test('apresentação Stitch preserva resumo e cobertura do legado e fecha ações sem suporte', async () => {
+  const {samples,toUnified}=await server.ssrLoadModule('/firebase-app/stitch-consultation-data.ts');
+  const sample=toUnified(samples[0]),view=prototypeAmendment(sample);
+  const html=renderToStaticMarkup(React.createElement(AmendmentResultCard,{row:sample,stitchLayout:true,collapsible:true,initiallyExpanded:true,tracked:true,trackingLinkAvailable:false}));
+  const text=html.replace(/<[^>]*>/g,'').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+  assert.ok(text.includes(view.summary));
+  assert.match(html,/disabled=""[^>]*title="Acompanhamento indisponível nesta prévia"/);
+  assert.match(html,/disabled=""[^>]*title="Votações LOA indisponíveis nesta prévia"/);
+  assert.doesNotMatch(html,/href="\/emendas\/acompanhamento"/);
+  assert.match(text,/Restos pagos:.*Não informado/);
+  assert.match(text,/Propostas vigentes/);
+  assert.match(text,/Sem indicação/);
+  assert.equal((html.match(/<th scope="col"/g)||[]).length,9);
+});
+
+test('fixture do relatório preserva 12 emendas e 89 operações sem resumos prontos', async()=>{
+  const report=JSON.parse(readFileSync('app/stitch-test/fixtures/consultation-report.json','utf8'));
+  assert.equal(report.amendments.length,12);
+  assert.equal(report.amendments.reduce((sum,entry)=>sum+entry.records.length,0),89);
+  assert.equal(report.provenance.snapshotDate,'2026-11-13');
+  assert.match(report.provenance.sha256,/^[a-f0-9]{64}$/);
+  for(const entry of report.amendments){
+    assert.equal(entry.rp,'RP6');
+    assert.deepEqual(Object.keys(entry.observedTotals).sort(),['budget','committed','paid']);
+    for(const record of entry.records){assert.ok(record.status);assert.ok(!record.documentCode);}
+  }
+  assert.doesNotMatch(JSON.stringify(report),/"(?:summary|recommendation|recommendations|narrative|withoutCommitment|withoutIndication|proposalsTotal)"\s*:/);
+  const records=report.amendments.flatMap(entry=>entry.records);
+  assert.ok(records.some(record=>record.proposalNumber==='33193/2026'&&record.status.includes('Complementação')));
+  assert.ok(records.some(record=>record.proposalNumber==='09032026-097484'));
+});
+
+test('fixture deduplica indicações de grupos e mantém composição do pago indisponível',async()=>{
+  const {samples,toUnified}=await server.ssrLoadModule('/firebase-app/stitch-consultation-data.ts');
+  const health=toUnified(samples.find(item=>item.code==='202643600007'));
+  assert.equal(health.financial.metrics.indications.amount,9350000);
+  assert.equal(health.financial.metrics.proposals.amount,9200000);
+  assert.equal(health.financial.metrics.paid.amount,7200000);
+  assert.equal(health.financial.metrics.paidInYear.amount,null);
+  assert.equal(health.financial.metrics.remainsPaid.amount,null);
+  const unknown=toUnified(samples.find(item=>item.code==='202643600004'));
+  assert.equal(unknown.financial.metrics.withoutIndication.amount,null);
+  const fund=toUnified(samples.find(item=>item.code==='202643600012'));
+  assert.equal(fund.financial.metrics.withoutIndication.amount,null);
+  assert.equal(prototypeAmendment(fund).proposal.fundTransferOnly,true);
+  assert.ok(fund.rows.some(record=>record.paymentPublishedMonth==='06/2026'&&!record.date&&!record.instrumentId));
+  const markup=renderToStaticMarkup(React.createElement(AmendmentReportTable,{view:prototypeAmendment(fund),amendment:fund.amendment}));
+  assert.match(markup,/OB número não informado/);
+  assert.match(markup,/mês publicado:.*06\/2026/);
+});
+
+test('operações importadas aparecem na tabela e mudanças de evidência recalculam o resumo',async()=>{
+  const {samples,toUnified}=await server.ssrLoadModule('/firebase-app/stitch-consultation-data.ts');
+  const original=toUnified(samples[0]),before=prototypeAmendment(original);
+  const markup=renderToStaticMarkup(React.createElement(AmendmentReportTable,{view:before,amendment:original.amendment}));
+  assert.match(markup,/8716\/2026/);
+  assert.match(markup,/1\.730\.516,84/);
+  assert.match(markup,/1\.730\.696,00/);
+  const updated={...original,rows:original.rows.map(record=>record.proposalNumber==='8716/2026'?{...record,status:'Pago',paid:1500000,proposalPublishedPaid:1500000}:record)};
+  const after=prototypeAmendment(updated);
+  assert.notEqual(after.summary,before.summary);
+  assert.match(before.summary,/aguarda pagamento/);
+  assert.match(after.summary,/pagamento.*publicad/);
 });

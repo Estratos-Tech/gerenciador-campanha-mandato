@@ -1,9 +1,11 @@
 import { fileURLToPath, URL } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import react from '@vitejs/plugin-react';
+import { legacyPreviewPlugin } from './scripts/legacy-preview-plugin';
 import tailwindcss from '@tailwindcss/postcss';
 import { defineConfig, loadEnv } from 'vite';
 import { resolveFirebaseConfig } from './lib/firebase-config.mjs';
+import { resolveAppCheckSiteKey } from './lib/firebase-app-check-config.mjs';
 
 // Mirror Firebase Hosting's public homepage and SPA fallback in local previews.
 function servePanelRoutes(req: IncomingMessage, _res: ServerResponse, next: () => void) {
@@ -21,12 +23,15 @@ function servePanelRoutes(req: IncomingMessage, _res: ServerResponse, next: () =
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('./firebase-app', import.meta.url)), 'VITE_');
   resolveFirebaseConfig({ ...env, DEV: command === 'serve' });
+  // A published bundle must not defer a missing App Check key until the first protected request.
+  resolveAppCheckSiteKey(env.VITE_APP_CHECK_SITE_KEY, { required: command === 'build' });
   return {
   root: 'firebase-app',
   cacheDir: '../node_modules/.vite-fns',
   publicDir: '../public',
   css: { postcss: { plugins: [tailwindcss()] } },
   plugins: [
+    legacyPreviewPlugin(),
     react(),
     {
       name: 'mandato-prime-panel-routes',

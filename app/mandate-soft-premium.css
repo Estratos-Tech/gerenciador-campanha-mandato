@@ -1,0 +1,897 @@
+/* Mandato Prime foundations. Higher root specificity bridges legacy styles
+   while keeping Campaign and public pages outside this migration. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/mandate-soft-premium/PlusJakartaSans.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/mandate-soft-premium/Inter.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/mandate-soft-premium/SourceCodePro.ttf') format('truetype');
+}
+
+html:root[data-system-mode="mandate"],
+html:root[data-system-mode="mandate"] .mandate-shell {
+  --mp-background: var(--mp-palette-light-background);
+  --mp-surface: var(--mp-palette-light-surface);
+  --mp-surface-soft: var(--mp-palette-light-surface-soft);
+  --mp-ink: var(--mp-palette-light-ink);
+  --mp-muted: var(--mp-palette-light-muted);
+  --mp-primary: var(--mp-palette-light-primary);
+  --mp-on-primary: var(--mp-palette-light-on-primary);
+  --mp-primary-container: var(--mp-palette-light-primary-container);
+  --mp-line: var(--mp-palette-light-line);
+  --mp-input: var(--mp-palette-light-input);
+  --mp-paid: var(--mp-palette-light-paid);
+  --mp-paid-container: var(--mp-palette-light-paid-container);
+  --mp-formalized: var(--mp-palette-light-formalized);
+  --mp-formalized-container: var(--mp-palette-light-formalized-container);
+  --mp-danger: var(--mp-palette-light-danger);
+  --mp-danger-container: var(--mp-palette-light-danger-container);
+  --mp-success: var(--mp-paid);
+  --mp-success-bg: var(--mp-paid-container);
+  --mp-warning: var(--mp-formalized);
+  --mp-warning-bg: var(--mp-formalized-container);
+  --mp-error: var(--mp-danger);
+  --mp-error-bg: var(--mp-danger-container);
+  --mp-error-border: var(--mp-danger);
+  --mp-focus-border: var(--mp-primary);
+  --mp-focus-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 38%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 22%, transparent);
+  --mp-selection-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 24%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 12%, transparent);
+  --mp-text-confirmed: var(--mp-success);
+  --mp-text-attention: var(--mp-warning);
+  --mp-text-conflict: var(--mp-error);
+  --mp-text-neutral: var(--mp-muted);
+  --mp-text-information: var(--mp-primary);
+  --mp-text-simulation: #654493;
+  --mp-space-1: 4px;
+  --mp-space-2: 8px;
+  --mp-space-4: 16px;
+  --mp-space-6: 24px;
+  --mp-space-8: 32px;
+  --mp-duration-state: 120ms;
+  --mp-duration-menu: 200ms;
+  --mp-duration-surface: 280ms;
+  --mp-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --mp-font-body: "Inter", Manrope, Arial, sans-serif;
+  --mp-font-heading: "Plus Jakarta Sans", Manrope, Arial, sans-serif;
+  --mp-font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-manrope: var(--mp-font-body);
+  --mp-shadow: 0 1px 2px rgb(15 23 42 / 0.08),
+    0 6px 12px rgb(15 23 42 / 0.05), 0 18px 36px rgb(15 23 42 / 0.03);
+  --mp-edge: inset 0 1px rgb(255 255 255 / 0.6);
+  --background: var(--mp-background);
+  --foreground: var(--mp-ink);
+  --card: var(--mp-surface);
+  --card-foreground: var(--mp-ink);
+  --popover: var(--mp-surface);
+  --popover-foreground: var(--mp-ink);
+  --primary: var(--mp-primary);
+  --primary-foreground: var(--mp-on-primary);
+  --secondary: var(--mp-surface-soft);
+  --secondary-foreground: var(--mp-ink);
+  --muted: var(--mp-surface-soft);
+  --muted-foreground: var(--mp-muted);
+  --accent: var(--mp-primary-container);
+  --accent-foreground: var(--mp-primary);
+  --border: var(--mp-line);
+  --input: var(--mp-input);
+  --ring: var(--mp-primary);
+  --destructive: var(--mp-danger);
+  --sidebar: var(--mp-surface);
+  --sidebar-foreground: var(--mp-ink);
+  --sidebar-primary: var(--mp-primary);
+  --sidebar-primary-foreground: var(--mp-on-primary);
+  --sidebar-accent: var(--mp-surface-soft);
+  --sidebar-accent-foreground: var(--mp-ink);
+  --sidebar-border: var(--mp-line);
+  --sidebar-ring: var(--mp-primary);
+}
+
+html:root.dark[data-system-mode="mandate"],
+html:root.dark[data-system-mode="mandate"] .mandate-shell {
+  --mp-background: var(--mp-palette-dark-background);
+  --mp-surface: var(--mp-palette-dark-surface);
+  --mp-surface-soft: var(--mp-palette-dark-surface-soft);
+  --mp-ink: var(--mp-palette-dark-ink);
+  --mp-muted: var(--mp-palette-dark-muted);
+  --mp-primary: var(--mp-palette-dark-primary);
+  --mp-on-primary: var(--mp-palette-dark-on-primary);
+  --mp-primary-container: var(--mp-palette-dark-primary-container);
+  --mp-line: var(--mp-palette-dark-line);
+  --mp-input: var(--mp-palette-dark-input);
+  --mp-paid: var(--mp-palette-dark-paid);
+  --mp-paid-container: var(--mp-palette-dark-paid-container);
+  --mp-formalized: var(--mp-palette-dark-formalized);
+  --mp-formalized-container: var(--mp-palette-dark-formalized-container);
+  --mp-danger: var(--mp-palette-dark-danger);
+  --mp-danger-container: var(--mp-palette-dark-danger-container);
+  --mp-success: var(--mp-paid);
+  --mp-success-bg: var(--mp-paid-container);
+  --mp-warning: var(--mp-formalized);
+  --mp-warning-bg: var(--mp-formalized-container);
+  --mp-error: var(--mp-danger);
+  --mp-error-bg: var(--mp-danger-container);
+  --mp-error-border: var(--mp-danger);
+  --mp-focus-border: var(--mp-primary);
+  --mp-focus-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 48%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 28%, transparent);
+  --mp-selection-glow: 0 0 8px color-mix(in srgb, var(--mp-primary) 36%, transparent), inset 0 0 3px color-mix(in srgb, var(--mp-primary) 18%, transparent);
+  --mp-text-confirmed: var(--mp-success);
+  --mp-text-attention: var(--mp-warning);
+  --mp-text-conflict: var(--mp-error);
+  --mp-text-neutral: var(--mp-muted);
+  --mp-text-information: var(--mp-primary);
+  --mp-text-simulation: #e6ccff;
+  --mp-shadow: 0 1px 2px rgb(5 5 6 / 0.3),
+    0 6px 12px rgb(5 5 6 / 0.2), 0 18px 36px rgb(5 5 6 / 0.12);
+  --mp-edge: inset 0 1px rgb(255 255 255 / 0.08);
+}
+
+html:root[data-system-mode="mandate"] body,
+html:root[data-system-mode="mandate"] .mandate-shell {
+  font-family: var(--mp-font-body);
+  font-optical-sizing: auto;
+}
+
+html:root[data-system-mode="mandate"] :is(h1, h2, h3, h4, h5, h6, [data-slot="card-title"], [data-slot="dialog-title"]) {
+  font-family: var(--mp-font-heading);
+}
+
+html:root[data-system-mode="mandate"] :is(button, input, select, textarea) {
+  font-family: var(--mp-font-body);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  code, kbd, samp, pre, .amendments-cnpj-link,
+  .amendment-number-link, .beneficiary-amendment-year
+) {
+  font-family: var(--mp-font-mono);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(
+  code, kbd, samp, pre, .amendments-cnpj-link,
+  .amendment-number-link, .beneficiary-amendment-year
+) {
+  font-family: var(--mp-font-mono);
+}
+
+html:root[data-system-mode="mandate"] :is(table, .kpi-value, .mandate-result-stat, .result-metrics) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* data-slot selectors also reach Base UI portals mounted under body. */
+html:root[data-system-mode="mandate"] [data-slot="card"] {
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="button"], [data-slot="input"], [data-slot="textarea"],
+  [data-slot="select-trigger"], [data-slot="native-select"]
+) {
+  border-radius: var(--mp-radius-control);
+  transition-duration: var(--mp-duration-state);
+  transition-timing-function: var(--mp-ease);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="button"][data-variant="default"] {
+  background: linear-gradient(125deg, #071e52, #0a2a72);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12), 0 5px 12px rgb(15 23 42 / 0.1);
+}
+
+html:root.dark[data-system-mode="mandate"] [data-slot="button"][data-variant="default"] {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="button"][data-variant="outline"] {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="button"]:is(:disabled, [data-disabled]) {
+  box-shadow: none;
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+):is(:focus-visible, [data-popup-open]) {
+  border-color: var(--mp-focus-border);
+  outline: none;
+  outline-offset: 0;
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+)[aria-invalid="true"] {
+  border-color: var(--mp-danger);
+  box-shadow: 0 0 0 2px var(--mp-danger-container);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="checkbox"] {
+  border-radius: 6px;
+}
+
+/* Form controls share the catalogue's surface, atomic edge and clear states.
+   Native inputs are scoped to forms so legacy data displays keep their layout. */
+html:root[data-system-mode="mandate"] :where(
+  [data-slot="input"]:not([type="file"]), [data-slot="textarea"],
+  [data-slot="select-trigger"], [data-slot="native-select"],
+  .mandate-control, form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  form select, form textarea
+) {
+  border-color: var(--mp-line);
+  background-color: var(--mp-surface);
+  color: var(--mp-ink);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  transition: border-color var(--mp-duration-state) var(--mp-ease),
+    box-shadow var(--mp-duration-state) var(--mp-ease),
+    background-color var(--mp-duration-state) var(--mp-ease);
+}
+
+html:root.dark[data-system-mode="mandate"] :where(
+  [data-slot="input"]:not([type="file"]), [data-slot="textarea"],
+  [data-slot="select-trigger"], [data-slot="native-select"],
+  .mandate-control, form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  form select, form textarea
+) { background-color: var(--mp-surface-soft); }
+
+html:root[data-system-mode="mandate"] :is(input, textarea)::placeholder { color: var(--mp-input); opacity: 1; }
+html:root[data-system-mode="mandate"] :is(input, select, textarea):disabled {
+  background-color: var(--mp-surface-soft);
+  color: var(--mp-muted);
+  box-shadow: none;
+}
+html:root[data-system-mode="mandate"] :is(form input, form select, form textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+html:root[data-system-mode="mandate"] :is(form input, form select, form textarea)[aria-invalid="true"] {
+  border-color: var(--mp-danger);
+  box-shadow: 0 0 0 2px var(--mp-danger-container);
+}
+html:root[data-system-mode="mandate"] :is(input[type="date"], input[type="number"], [data-slot="money-field"] input) {
+  font-variant-numeric: tabular-nums;
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"] {
+  position: relative;
+  border: 2px dashed var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  background: var(--mp-surface);
+  box-shadow: var(--mp-shadow);
+  transition: border-color var(--mp-duration-state) var(--mp-ease);
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"] input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"]:is(:hover, :focus-within) {
+  border-color: var(--mp-primary);
+}
+html:root[data-system-mode="mandate"] [data-slot="file-upload"]:focus-within {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="skeleton"] {
+  background-color: var(--mp-surface-soft);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] [data-slot="badge"] {
+  border-radius: 9999px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native controls in the older Mandato views keep their behavior and gain
+   the same visual states as the shared Base UI controls. */
+html:root[data-system-mode="mandate"] .mandate-control {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-input);
+  border-radius: var(--mp-radius-control);
+  font-family: var(--mp-font-body);
+}
+
+html:root[data-system-mode="mandate"] .mandate-control:focus-visible,
+html:root[data-system-mode="mandate"] .mandate-action:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] .mandate-control:disabled {
+  background: var(--mp-surface-soft);
+  color: var(--mp-muted);
+}
+
+html:root[data-system-mode="mandate"] .mandate-native-checkbox {
+  accent-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-native-checkbox:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] .mandate-vehicle-date {
+  color-scheme: light;
+}
+
+html:root.dark[data-system-mode="mandate"] .mandate-vehicle-date {
+  color-scheme: dark;
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-reimbursement-row, .mandate-public-expense, .mandate-reimbursement-empty
+) {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status {
+  background: var(--mp-surface);
+  color: var(--mp-muted);
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status[data-status="review"] {
+  background: var(--mp-formalized-container);
+  color: var(--mp-formalized);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status[data-status="approved"] {
+  background: var(--mp-primary-container);
+  color: var(--mp-primary);
+  border-color: color-mix(in srgb, var(--mp-primary) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .mandate-reimbursement-status[data-status="rejected"] {
+  background: var(--mp-danger-container);
+  color: var(--mp-danger);
+  border-color: color-mix(in srgb, var(--mp-danger) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .mandate-action {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-control);
+  transition: background-color var(--mp-duration-state) var(--mp-ease),
+    border-color var(--mp-duration-state) var(--mp-ease);
+}
+
+html:root[data-system-mode="mandate"] .mandate-action:is(.bg-primary, [aria-pressed="true"]) {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .publication-alert-filters .mandate-action.publication-apply-button {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-action:hover:not(:disabled) {
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-state-picker > button {
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .mandate-state-picker > button:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] .mandate-state-picker > button[aria-pressed="true"] {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-source-warning {
+  color: var(--mp-formalized);
+  background: var(--mp-formalized-container);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-surface {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-forecast-panel, .mandate-forecast-item, .mandate-forecast-empty
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-shell :is(
+  .result-metrics > article, .mandate-result-panel
+) {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .mandate-shell .result-metrics > article {
+  border-top-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-empty {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-stat {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table thead {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table tbody tr {
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table tbody tr:hover {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table tbody tr[data-selected="true"] {
+  background: var(--mp-primary-container);
+}
+
+html:root[data-system-mode="mandate"] .mandate-result-table button:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+  border-radius: 2px;
+}
+
+html:root[data-system-mode="mandate"] .mandate-forecast-check {
+  background: var(--mp-surface-soft);
+  color: var(--mp-ink);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] .mandate-forecast-check[data-mismatch="true"] {
+  background: var(--mp-danger-container);
+  color: var(--mp-danger);
+  border-color: color-mix(in srgb, var(--mp-danger) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .mandate-payments-table {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payments-table:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payments-table thead {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payments-table tr {
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payments-table tbody tr[data-selected="true"] {
+  background: var(--mp-primary-container);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-payment-conference, .mandate-payment-batch,
+  .mandate-payment-entry, .mandate-payment-empty
+) {
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-payment-conference, .mandate-payment-batch, .mandate-payment-empty
+) {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-entry {
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-review-item {
+  background: transparent;
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  overflow-wrap: anywhere;
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-test-row {
+  background: transparent;
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-payment-report-empty, .mandate-payment-report-item,
+  .mandate-payment-report-group
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  overflow-wrap: anywhere;
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-report-table thead {
+  background: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-report-table tbody tr {
+  border-color: var(--mp-line);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-report-summary:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-detail {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  color: var(--mp-ink);
+  border-radius: var(--mp-radius-panel);
+  overflow-wrap: anywhere;
+}
+
+html:root[data-system-mode="mandate"] .mandate-payment-summary:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .mandate-strategy-panel {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .mandate-strategy-stats > div,
+html:root[data-system-mode="mandate"] .mandate-strategy-chat,
+html:root[data-system-mode="mandate"] .mandate-strategy-notice,
+html:root[data-system-mode="mandate"] .mandate-strategy-empty {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] .mandate-strategy-stats > div {
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-strategy-card, .mandate-strategy-post
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-strategy-card, .mandate-strategy-post
+):hover {
+  background: var(--mp-surface-soft);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .mandate-strategy-post[aria-pressed="true"] {
+  background: var(--mp-primary-container);
+  border-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  .mandate-strategy-card, .mandate-strategy-post
+):focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+/* The Web News period has an explicit white field in both themes. */
+html:root[data-system-mode="mandate"] .mandate-news-date {
+  background: #ffffff;
+  color: #000000;
+  border-color: #5a6b89;
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .mandate-news-date:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] .publication-alert-state.is-read {
+  color: var(--mp-primary);
+  background: var(--mp-primary-container);
+  border-color: color-mix(in srgb, var(--mp-primary) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] .publication-alert-state.is-unread {
+  color: var(--mp-formalized);
+  background: var(--mp-formalized-container);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+) {
+  background-color: var(--mp-surface);
+  color: var(--mp-ink);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]
+):is(:disabled, [data-disabled]) {
+  background-color: var(--mp-surface-soft);
+}
+
+html:root[data-system-mode="mandate"] :is(
+  [data-slot="dialog-content"], [data-slot="sheet-content"],
+  [data-slot="select-content"], [data-slot="dropdown-menu-content"]
+) {
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+/* Pilot: reuse the current dashboard and consultation DOM and contracts. */
+html:root[data-system-mode="mandate"] :is(.amendments-prototype, .amendments-neural) {
+  --background: var(--mp-background);
+  --surface: var(--mp-surface);
+  --surface-strong: var(--mp-surface);
+  --surface-soft: var(--mp-surface-soft);
+  --text: var(--mp-ink);
+  --muted: var(--mp-muted);
+  --line: var(--mp-line);
+  --primary: var(--mp-primary);
+  --primary-strong: var(--mp-primary);
+  --success: var(--mp-paid);
+  --warning: var(--mp-formalized);
+  --danger: var(--mp-danger);
+  --radius: var(--mp-radius-card);
+  --neural-ink: var(--mp-ink);
+  --neural-accent: var(--mp-primary);
+  --neural-line: var(--mp-line);
+  --neural-surface: var(--mp-surface);
+  --neural-raised: var(--mp-surface-soft);
+  --neural-muted: var(--mp-muted);
+  --amendment-warning: var(--mp-formalized);
+  --amendment-success: var(--mp-paid);
+  font-family: var(--mp-font-body);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype {
+  background: var(--mp-background);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype::before {
+  display: none;
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(.card, .topbar),
+html:root[data-system-mode="mandate"] .amendments-search-panel {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(
+  .panel, .consultation-filters, .amendments-beneficiary-company,
+  .amendments-beneficiary-links, .amendments-beneficiary-search
+) {
+  background: var(--mp-surface);
+  border-color: var(--mp-line);
+  border-radius: var(--mp-radius-panel);
+  box-shadow: var(--mp-shadow), var(--mp-edge);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(
+  .consultation-filters, .amendments-beneficiary-search,
+  .amendments-beneficiary-company, .amendments-beneficiary-links
+) {
+  border-left-color: var(--mp-primary);
+}
+
+html:root[data-system-mode="mandate"] .amendments-beneficiary-search :is(
+  input, select, .beneficiary-years-picker summary
+) {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-input);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .amendments-beneficiary-search button[type="submit"] {
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .amendments-beneficiary-search button[type="submit"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mp-primary) 86%, var(--mp-ink));
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(.filter, .ghost-button) {
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  border-color: var(--mp-input);
+  border-radius: var(--mp-radius-control);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype :is(.filter, .ghost-button):focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--mp-focus-border);
+  box-shadow: var(--mp-focus-glow);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype .kpi-value {
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype .chip.warning {
+  color: var(--mp-formalized);
+  border-color: color-mix(in srgb, var(--mp-formalized) 30%, var(--mp-line));
+  background: var(--mp-formalized-container);
+}
+
+html:root[data-system-mode="mandate"] .amendments-prototype .chip.success {
+  color: var(--mp-paid);
+  border-color: color-mix(in srgb, var(--mp-paid) 30%, var(--mp-line));
+  background: var(--mp-paid-container);
+}
+
+html:root[data-system-mode="mandate"] .mandate-agenda-public-event {
+  min-width: 0;
+}
+
+html:root[data-system-mode="mandate"] .mandate-agenda-public-event > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  html:root[data-system-mode="mandate"] .mandate-agenda-public-event {
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  html:root[data-system-mode="mandate"] .mandate-agenda-calendar {
+    gap: 4px;
+  }
+
+  html:root[data-system-mode="mandate"] .mandate-agenda-calendar > button {
+    padding: 4px;
+    font-size: 12px;
+  }
+
+  html:root[data-system-mode="mandate"] .mandate-agenda-day-count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    margin: 0;
+    min-width: 14px;
+    padding: 0 2px;
+    font-size: 9px;
+    line-height: 14px;
+  }
+}
+
+/* One focus treatment wins over feature-level legacy outlines in Mandate mode. */
+html:root:root[data-system-mode="mandate"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+html:root:root[data-system-mode="mandate"] .mandate-shell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  border-color: var(--mp-focus-border);
+  outline: none;
+  outline-offset: 0;
+  box-shadow: var(--mp-focus-glow);
+}
+
+@media (forced-colors: active) {
+  html:root:root[data-system-mode="mandate"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+  html:root:root[data-system-mode="mandate"] .mandate-shell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-system-mode="mandate"],
+  html:root[data-system-mode="mandate"] .mandate-shell {
+    --mp-duration-state: 0ms;
+    --mp-duration-menu: 0ms;
+    --mp-duration-surface: 0ms;
+  }
+  html:root[data-system-mode="mandate"] *,
+  html:root[data-system-mode="mandate"] *::before,
+  html:root[data-system-mode="mandate"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

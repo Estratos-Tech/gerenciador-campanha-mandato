@@ -1,3 +1,4 @@
+import {requireLegacyMandatoBoundary} from './mandato-authorization';
 import { CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -11,6 +12,7 @@ async function authorized(req:CallableRequest){
  const tenantId=String(req.data?.tenantId||'');
  if(!/^[\w-]{1,100}$/.test(tenantId))throw new HttpsError('invalid-argument','Cliente inválido.');
  const profile=(await db.collection('users').doc(req.auth.uid).get()).data();
+ await requireLegacyMandatoBoundary(db,req.auth.uid,tenantId);
  if(!profile?.active||profile.role!=='admin'||profile.accessScope==='territory_agenda'||(profile.tenantId!==tenantId&&profile.platformRole!=='platform_admin'&&req.auth.token.email!=='gabrielols381@gmail.com'))throw new HttpsError('permission-denied','Cliente não autorizado.');
  const tenant=(await db.collection('tenants').doc(tenantId).get()).data();
  if(tenant?.status!=='active'||tenant.systemMode!=='mandate')throw new HttpsError('failed-precondition','Disponível para clientes ativos no modo Mandato.');
