@@ -69,6 +69,12 @@ Integração opcional do [Módulo Mandato](modules/mandate.md#notícias-na-web--
 - Proveniência persistida no cache inclui fonte, URL do feed, frase/período, identidade resolvida e instante de sucesso. Não há armazenamento de RSS bruto ou artigos. O cache limita o resultado normalizado a 800.000 bytes UTF-8 serializados; os limites de 100 itens e comprimento de campos sozinhos não garantem documento menor que 1 MiB, especialmente com Unicode. Exceder o orçamento retorna `resource-exhausted`, preservando o último sucesso, sem truncamento silencioso.
 - Reutilização e concorrência seguem a [política de cache do Mandato](modules/mandate.md#notícias-na-web--cache-e-cooldown-passos-1-a-4); estrutura e retenção estão no [Modelo de domínio](domain-model.md#cache-de-notícias-na-web). Disponibilidade e formato do feed externo podem mudar; a integração não pressupõe SLA nem confirma a identidade de pessoas mencionadas nas notícias.
 
+## Assistência IA de emendas
+
+`functions/src/amendment-assistance.ts` reutiliza `legislativeAI` de `functions/src/whatsapp-assistant.ts`, com a configuração protegida existente de conta e token Workers AI. Não exige nova chave no navegador. O modelo utilizado é `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, com orçamento de saída de 2.500 tokens herdado do adaptador. O envio ocorre somente na geração autorizada; leituras de assistência salva não chamam o provedor.
+
+O prompt recebe a emenda normalizada persistida, suas evidências e cobertura/frescor, sem credenciais ou configuração do cliente. Trata registros como dados não confiáveis, não como instruções. A saída precisa ser JSON válido com texto e referências pertencentes ao conjunto enviado; saída inválida ou falha do provedor gera erro, sem fallback heurístico. O texto é orientação revisável, não confirmação financeira ou jurídica. Limites, autorização e política de persistência estão no [Módulo Emendas](modules/amendments.md#assistência-ia-sobre-o-retrato-da-emenda).
+
 ## Fonte normativa por área
 
 - Emendas e pesquisa: [Módulo Emendas](modules/amendments.md).

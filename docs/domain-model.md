@@ -63,6 +63,8 @@ Consultas de beneficiários por CNPJ são persistidas em `complianceCnpjQueries`
 
 A visão de busca em `amendmentMonitors/{tenantId}/scopes/{scopeHash}` contém subcoleções `amendments` (uma emenda por documento, com versões por hash) e `sources` (cobertura e linhas normalizadas). O hash usa versão do esquema, ano e código oficial do autor; o tenant está no caminho. O navegador acessa a visão somente pela callable autorizada, conforme o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
+Nos documentos `amendments/{amendmentCode}`, a assistência opcional fica em `aiAssistance.whatToDo` e `aiAssistance.queryLimits`. Cada resultado contém `text`, `kind`, `generatedAt` e `sourceUpdatedAt` (ISO), `contentHash`, `snapshotFingerprint` (SHA-256 do retrato e metadados usados no prompt), `model`, `disclaimer`, `evidenceIds` e `evidence` (ID interno, fonte e ID do registro). Não integra os valores oficiais nem as versões históricas da fonte. `aiAssistanceLocks.{kind}` contém `owner` aleatório, `snapshotFingerprint` e `until` em milissegundos; os campos do lock são internos e não são devolvidos pela Callable. Ambos permanecem sob o acesso exclusivo do backend já aplicado ao monitor. Reutilização, exclusão e concorrência seguem o [contrato de assistência IA](modules/amendments.md#assistência-ia-sobre-o-retrato-da-emenda).
+
 ### Cache de notícias na web
 
 `mandateWebNewsCache/{tenantId}/queries/{queryHash}` é privado do backend, acessível somente pela callable autorizada. O SHA-256 usa versão do esquema, tenant, nome normalizado (NFC, espaços consolidados e minúsculas), identificador oficial `id`, `source`, datas inclusivas e consulta normalizada. Datas e identidade são validadas antes de calcular a chave ou acessar documentos. Campos:

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
 import { AmendmentDocumentView } from './amendment-document-view';
+import { AmendmentAssistance } from './amendment-assistance';
 import {AmendmentClientCache, amendmentCacheKey} from './amendment-client-cache';
 import {AmendmentDetailList} from './amendment-detail-pagination';
 import {AmendmentRawPayloads} from './amendment-raw-payloads';
@@ -137,6 +138,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
   const [results,setResults]=useState<SearchResult|null>(null);
   const [consultedAt,setConsultedAt]=useState('');
   const [amendmentType,setAmendmentType]=useState('all'),[refreshVersion,setRefreshVersion]=useState(0);
+  const [assistanceVersion,setAssistanceVersion]=useState(0);
   const [movementPage,setMovementPage]=useState(1);
   const [collectiveConflicts,setCollectiveConflicts]=useState<AmendmentConflict[]>([]);
   const [credentialSource,setCredentialSource]=useState<'transparencia'|'siop'|'transferegov'|'parcerias'|'obrasgov'|'investsus-fns'>('transparencia');
@@ -154,7 +156,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
   function updateSector(source:SectorKey,patch:Partial<SectorDraft>){setSectorDraft(old=>({...old,[source]:{...old[source],...patch}}));}
   async function call(action:string,extra:Record<string,unknown>={}){
     const configurationAction=action==='save'||action==='sync';
-    if(configurationAction){detailCache.current.clear();detailsRequest.current++;setDetails(null);setDetailTrail([]);}
+    if(configurationAction){setAssistanceVersion(version=>version+1);detailCache.current.clear();detailsRequest.current++;setDetails(null);setDetailTrail([]);}
     if(configurationAction)setConfigurationBusy(action);else setBusy(action);setError('');
     try{
       const response=await httpsCallable<unknown,State>(functions,'createPerson',{timeout:540000})({tenantId,action:'amendments',amendmentsAction:action,clientRequestId:crypto.randomUUID(),...extra});
@@ -258,7 +260,7 @@ export function AmendmentsView({tenantId,defaultName,defaultAuthorCode=''}:{tena
         <div className="rounded-xl bg-muted/50 p-4"><p className="text-2xl font-bold">{results.cacheStatus==='miss'?'Coleta ainda não disponível':`${results.total} ${results.total===1?'emenda individual':'emendas individuais'} em ${filter.year}`}</p><p className="mt-1 text-sm text-muted-foreground">Valores publicados são destinados aos beneficiários; documentos e planos não são somados nem comprovam crédito em conta. Itens de orçamento e documentos estão nos detalhes.</p><p className="mt-2 text-xs text-muted-foreground">{results.generatedAt?`Atualizado em ${new Date(results.generatedAt).toLocaleString('pt-BR')}. `:'Sem coleta concluída. '}{results.lastSuccessAt?`Última coleta completa em ${new Date(results.lastSuccessAt).toLocaleString('pt-BR')}. `:''}{results.cacheAgeMs!==null?`Idade do cache: ${Math.floor(results.cacheAgeMs/60000)} min. `:''}Consulta local em {consultedAt}.</p></div>
         {(results.partial||results.stale||results.cacheStatus==='refreshing')&&<p role="status" className="rounded-xl border border-amber-300 p-3 text-sm text-amber-700">{results.cacheStatus==='miss'?results.message:results.cacheStatus==='refreshing'?'Atualização em andamento; resultado anterior preservado.':results.stale?'Cache vencido; resultado anterior preservado.': 'Cobertura parcial; fontes indisponíveis não significam ausência de dados.'}</p>}
         {results.sources.filter(s=>s.status!=='ok').map(s=><p key={s.source} className="text-sm text-amber-700">{labels[s.source]}: {s.message}</p>)}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{results.rows.map(row=><AmendmentResultCard key={row.id} row={row} disabled={!!busy||configurationBusy==='sync'} onOpen={()=>void showDetails(row)} onBeneficiary={value=>{void showDetails(row);navigateDetail({kind:'beneficiary',key:value});}}/>)}</div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{results.rows.map(row=><div key={row.id} className="space-y-2"><AmendmentResultCard row={row} disabled={!!busy||configurationBusy==='sync'} onOpen={()=>void showDetails(row)} onBeneficiary={value=>{void showDetails(row);navigateDetail({kind:'beneficiary',key:value});}}/>{!configurationBusy&&initialRequests.current?.tenantId===tenantId&&Number(row.amendment.slice(0,4))===filter.year&&<AmendmentAssistance tenantId={tenantId} year={filter.year} amendment={row.amendment} scopeVersion={JSON.stringify([state?.settings?.version||'',assistanceVersion,results.contentHash,results.generatedAt,defaultAuthorCode])}/>}</div>)}</div>
         <p className="text-xs text-muted-foreground">“Pagamento não informado” não significa “não paga”. Um pagamento registrado pode ser parcial ou de restos a pagar; não confirma o crédito na conta do beneficiário. Os valores das três fontes não são somados.</p>
         {!results.rows.length&&results.cacheStatus!=='miss'&&<p>Nenhuma emenda no último snapshot. Fontes pendentes podem conter outros registros.</p>}
         <ListPagination page={results.page} pageSize={20} total={results.total} label="emendas individuais" disabled={!!busy} onPageChange={page=>void search(page)}/>

@@ -62,6 +62,20 @@ test('cache de notícias é backend-only inclusive para admin de plataforma e ou
   }
   await db.collection('users').doc(uid).update({platformRole:'client'});
 });
+test('assistência de emendas é backend-only para todos os tenants e administradores',async()=>{
+  for(const platformRole of ['client','platform_admin']){
+    await db.collection('users').doc(uid).update({platformRole});
+    for(const tenant of [tenantA,tenantB]){
+      const path=`amendmentMonitors/${tenant}/scopes/test-scope/amendments/202699990001`;
+      await db.doc(path).set({amendment:'202699990001',aiAssistance:{whatToDo:{text:'Assistência de teste'}}});
+      const target=doc(client,path);
+      await assert.rejects(getDoc(target),{code:'permission-denied'});
+      await assert.rejects(setDoc(target,{aiAssistance:{whatToDo:{text:'Injeção cliente'}}}),{code:'permission-denied'});
+      await assert.rejects(deleteDoc(target),{code:'permission-denied'});
+    }
+  }
+  await db.collection('users').doc(uid).update({platformRole:'client'});
+});
 test('cliente pausado e usuário desativado não alteram dados financeiros',async()=>{
   const target=doc(client,'campaignExpenses',`${prefix}-blocked`);
   await db.collection('users').doc(uid).update({active:false});

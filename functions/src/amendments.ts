@@ -1,4 +1,5 @@
 import { runtimeServiceAccount } from './runtime-environment';
+import {amendmentAssistance,assistanceInput} from './amendment-assistance';
 import {PaymentDateCache} from './amendment-payments';
 import {executionDocument} from './amendment-documents';
 import { collectiveSearch, collectiveMonitor, collectiveDocuments, collectiveDocumentDetail } from './amendments-collective';
@@ -10,7 +11,7 @@ import { legislativeEvidence } from './amendment-legislative';
 import { amendmentVotes } from './amendment-votes';
 import { createCipheriv, createDecipheriv, randomBytes, createHash, randomUUID } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { onCall, HttpsError, CallableRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
@@ -80,7 +81,7 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
     await ref.collection('versions').doc(hash).set({...document,updatedAt:now});
   }
   const primaryComplete=['transferegov','transparencia','siop'].every(source=>sourceStatuses[source]==='ok');
-  if(primaryComplete)for(const doc of existing.docs)if(!changed.has(doc.id)&&doc.data().active!==false)await doc.ref.update({active:false,updatedAt:now});
+  if(primaryComplete)for(const doc of existing.docs)if(!changed.has(doc.id)&&doc.data().active!==false)await doc.ref.update({active:false,updatedAt:now,aiAssistance:FieldValue.delete(),aiAssistanceLocks:FieldValue.delete()});
   const before=(await scope.get()).data();
   await scope.set({year:config.year,authorCode:config.authorCode,schemaVersion:AMENDMENT_CACHE_SCHEMA_VERSION,generatedAt:now,lastAttemptAt:now,lastSuccessAt:primaryComplete?now:before?.lastSuccessAt||null,nextScheduledRefreshAt:Timestamp.fromMillis(now.toMillis()+AMENDMENT_SOURCE_TTL_MS),cacheStatus:primaryComplete?'fresh':'partial',sourceStatuses,sourceConfigVersion,contentHash:digest(merged.map(row=>[row.amendment,digest(row)]))});
   recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'monitor',refreshKey:scope.id,sourceStatus:primaryComplete?'fresh':'partial',recordsRead:allRows.length,recordsWritten:merged.filter(row=>previous.get(row.amendment)?.contentHash!==digest(row)).length,durationMs:Date.now()-startedAt});
@@ -165,12 +166,12 @@ async function cachedSearchAuthor(tenant:string,year:number){
   if(/^\d{4}$/.test(authorCode))return {name:owner.name,authorCode,year};
   return scopedAuthor(tenant,year);
 }
-async function authorize(req:CallableRequest) {
+async function authorize(req:CallableRequest,strict=false) {
   if (!req.auth) throw new HttpsError('unauthenticated','Entre no sistema.');
   const p=(await db.collection('users').doc(req.auth.uid).get()).data();
   const tenant=String(req.data?.tenantId || '');
   if(!/^[\w-]{1,100}$/.test(tenant)||!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda')throw new HttpsError('permission-denied','Acesso restrito ao administrador do mandato.');
-  if(p.platformRole!=='platform_admin' && req.auth.token.email!=='gabrielols381@gmail.com' && p.tenantId!==tenant)throw new HttpsError('permission-denied','Cliente não autorizado.');
+  if(p.platformRole!=='platform_admin' && (strict||req.auth.token.email!=='gabrielols381@gmail.com') && p.tenantId!==tenant)throw new HttpsError('permission-denied','Cliente não autorizado.');
   const t=(await db.collection('tenants').doc(tenant).get()).data();
   if(t?.status!=='active')throw new HttpsError('failed-precondition','Disponível para clientes ativos.');
   return tenant;
@@ -425,9 +426,18 @@ export async function syncAmendments(tenant:string) {
  });
 }
 export async function handleAmendments(req:CallableRequest) {
-  const tenant=await authorize(req), action=req.data?.action;
+  const action=req.data?.action,assistanceAction=action==='assistanceGet'||action==='assistanceGenerate';
+  const tenant=await authorize(req,assistanceAction);
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
   return runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId},async()=>{
+  if(assistanceAction){
+    const {year,amendment,kind}=assistanceInput(req.data),own=await cachedSearchAuthor(tenant,year);
+    if(!new RegExp(`^${year}${own.authorCode}\\d{4}$`).test(amendment))throw new HttpsError('permission-denied','Emenda fora do escopo do parlamentar.');
+    return amendmentAssistance({db,scope:root(tenant).collection('scopes').doc(amendmentScopeHash(year,own.authorCode)),year,authorCode:own.authorCode,amendment,kind,generate:action==='assistanceGenerate',reauthorize:async()=>{
+      await authorize(req,true);
+      if((await cachedSearchAuthor(tenant,year)).authorCode!==own.authorCode)throw new HttpsError('failed-precondition','Parlamentar alterado durante a geração.');
+    }});
+  }
   if(action==='context'){try{return await clientMandates(await identity(tenant));}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
   if(action==='programAlerts')return programAlertsState(tenant,String(req.data.periodStart||''),String(req.data.periodEnd||''));
   if(action==='programDetails'){

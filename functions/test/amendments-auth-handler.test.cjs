@@ -15,6 +15,70 @@ async function withoutExternalSources(work) {
  global.fetch=async()=>{calls.push('fetch');throw new Error('Cache cannot use external Fetch');};
  try{return await work();}finally{global.fetch=originalFetch;for(const [module,name,original] of restored)module[name]=original;assert.deepEqual(calls,[],'cache hit/miss must not invoke any external source, even if errors are caught');}
 }
+test('assistência IA autoriza perfil/tenant em toda leitura e geração, sem exceção por email',async()=>{
+ const {Timestamp}=require('firebase-admin/firestore'),{amendmentScopeHash}=require('../lib/amendment-cache');
+ const tenant=prefix+'assist',user=prefix+'assist-user',code='202699990001';
+ const profile=db.collection('users').doc(user),tenantRef=db.collection('tenants').doc(tenant);
+ const scope=db.collection('amendmentMonitors').doc(tenant).collection('scopes').doc(amendmentScopeHash(2026,'9999'));
+ await tenantRef.set({status:'active',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999'}});
+ await profile.set({active:true,role:'admin',tenantId:tenant});
+ await scope.set({year:2026,authorCode:'9999',schemaVersion:1,sourceStatuses:{siop:'ok'},generatedAt:Timestamp.now()});
+ const row={amendment:code,rows:[{id:'test-evidence',source:'siop',amendment:code,status:'Empenhado'}]};
+ await scope.collection('amendments').doc(code).set({amendment:code,row,contentHash:'fixture-hash',updatedAt:Timestamp.fromMillis(1000),active:true});
+ const payload={action:'assistanceGet',tenantId:tenant,year:2026,amendment:code,kind:'whatToDo'},call=(data={},auth={uid:user,token:{}})=>handleAmendments({auth,data:{...payload,...data}});
+ await withoutExternalSources(async()=>{assert.equal((await call()).status,'missing');});
+ await assert.rejects(handleAmendments({data:payload}),{code:'unauthenticated'});
+ for(const patch of [{active:false},{role:'leader'},{accessScope:'territory_agenda'},{tenantId:b}]){
+  await profile.set({active:true,role:'admin',tenantId:tenant,...patch});
+  for(const action of ['assistanceGet','assistanceGenerate'])await assert.rejects(call({action}),{code:'permission-denied'});
+ }
+ await assert.rejects(call({}, {uid:user,token:{email:'gabrielols381@gmail.com'}}),{code:'permission-denied'});
+ await profile.set({active:true,role:'admin',tenantId:b,platformRole:'platform_admin'});assert.equal((await call()).status,'missing');
+ await tenantRef.update({status:'paused'});await assert.rejects(call(),{code:'failed-precondition'});await tenantRef.update({status:'active'});
+ await assert.rejects(call({amendment:'202688880001'}),{code:'permission-denied'});
+ await scope.update({authorCode:'8888'});await assert.rejects(call(),{code:'failed-precondition'});await scope.update({authorCode:'9999'});
+ await assert.rejects(call({year:'2026'}),{code:'invalid-argument'});
+ const ai=require('../lib/whatsapp-assistant'),original=ai.legislativeAI;let count=0;
+ ai.legislativeAI=async messages=>{count++;assert.ok(!JSON.stringify(messages).includes('CLIENT-INJECTION'));return JSON.stringify({text:'Conferir a evidência SIOP antes de qualquer conclusão financeira.',evidenceIds:['e1']});};
+ try{
+  const result=await withoutExternalSources(()=>call({action:'assistanceGenerate',snapshot:{text:'CLIENT-INJECTION'},authorCode:'8888'}));assert.equal(result.status,'ready');assert.equal(result.assistance.evidence[0].id,'test-evidence');assert.equal((await call()).status,'ready');assert.equal((await call({action:'assistanceGenerate'})).status,'ready');assert.equal(count,1);
+  await profile.update({active:false});await assert.rejects(call(),{code:'permission-denied'});await profile.update({active:true});
+  const doc=scope.collection('amendments').doc(code);await doc.update({updatedAt:Timestamp.now()});assert.equal((await call()).status,'missing');assert.equal((await doc.get()).data().aiAssistance.whatToDo,undefined);
+  ai.legislativeAI=async()=>{await profile.update({active:false});return JSON.stringify({text:'Conferir registro.',evidenceIds:['e1']});};
+  await assert.rejects(call({action:'assistanceGenerate'}),{code:'permission-denied'});assert.equal((await doc.get()).data().aiAssistance.whatToDo,undefined);
+ }finally{ai.legislativeAI=original;}
+});
+
+test('assistência concorre em Firestore e materialização preserva apenas a versão inalterada',async()=>{
+ const {Timestamp}=require('firebase-admin/firestore'),{amendmentScopeHash}=require('../lib/amendment-cache'),{materializeAmendments}=require('../lib/amendments');
+ const tenant=prefix+'assist-cache',user=prefix+'assist-cache-user',code='202699990001',root=db.collection('amendmentMonitors').doc(tenant);
+ await db.collection('users').doc(user).set({active:true,role:'admin',tenantId:tenant});await db.collection('tenants').doc(tenant).set({status:'active',parliamentarian:{name:'TEST AUTHOR',budgetAuthorCode:'9999'}});
+ const config={year:2026,authorCode:'9999',name:'TEST AUTHOR'},sourceScope='test-scope';
+ const sourceRow={id:'test-record',source:'siop',amendment:code,status:'Empenhado',amount:10,date:'',detail:'Evidência orçamentária'};
+ for(const source of ['siop','transparencia','transferegov'])await root.collection('sources').doc(source).set({source,scope:sourceScope,year:2026,status:'ok',rows:source==='siop'?[sourceRow]:[],successAt:Timestamp.now()});
+ const materialize=()=>materializeAmendments(tenant,config,sourceScope,'v1');await materialize();
+ const ref=root.collection('scopes').doc(amendmentScopeHash(2026,'9999')).collection('amendments').doc(code),originalDoc=(await ref.get()).data();
+ const call=(action='assistanceGenerate')=>handleAmendments({auth:{uid:user,token:{}},data:{action,tenantId:tenant,year:2026,amendment:code,kind:'whatToDo'}});
+ const ai=require('../lib/whatsapp-assistant'),original=ai.legislativeAI;let release,started,count=0;
+ const start=new Promise(r=>started=r),gate=new Promise(r=>release=r);
+ ai.legislativeAI=async()=>{count++;started();await gate;return JSON.stringify({text:'Conferir o registro oficial.',evidenceIds:['e1']});};
+ try{
+  const first=call();await start;assert.equal((await call()).status,'generating');release();assert.equal((await first).status,'ready');assert.equal(count,1);
+  assert.equal((await call('assistanceGet')).status,'ready');assert.equal(count,1);
+  await materialize();assert.equal((await call('assistanceGet')).status,'missing');assert.equal(count,1);assert.equal((await ref.get()).data().aiAssistance.whatToDo,undefined);assert.equal((await ref.get()).data().updatedAt.toMillis(),originalDoc.updatedAt.toMillis());
+  assert.equal((await call()).status,'ready');assert.equal(count,2);
+  const beforeCoverage=(await ref.get()).data();
+  await root.collection('sources').doc('siop').update({status:'error'});await materialize();assert.equal((await call('assistanceGet')).status,'missing');assert.equal(count,2);assert.equal((await ref.get()).data().contentHash,beforeCoverage.contentHash);
+  ai.legislativeAI=async()=>{await root.collection('sources').doc('siop').update({status:'ok'});await materialize();return JSON.stringify({text:'Conferir cobertura.',evidenceIds:['e1']});};
+  assert.equal((await call()).status,'obsolete');assert.equal((await ref.get()).data().aiAssistance.whatToDo,undefined);
+  await root.collection('sources').doc('siop').update({rows:[{...sourceRow,amount:20}]});await materialize();assert.equal((await ref.get()).data().aiAssistance,undefined);assert.equal((await call('assistanceGet')).status,'missing');
+  ai.legislativeAI=async()=>{await root.collection('sources').doc('siop').update({rows:[{...sourceRow,amount:30}]});await materialize();return JSON.stringify({text:'Conferir registro.',evidenceIds:['e1']});};
+  assert.equal((await call()).status,'obsolete');assert.equal((await ref.get()).data().aiAssistance,undefined);
+  ai.legislativeAI=async()=>JSON.stringify({text:'Conferir registro.',evidenceIds:['e1']});assert.equal((await call()).status,'ready');
+  await root.collection('sources').doc('siop').update({rows:[]});await materialize();const inactive=(await ref.get()).data();assert.equal(inactive.active,false);assert.equal(inactive.aiAssistance,undefined);assert.equal(inactive.aiAssistanceLocks,undefined);
+ }finally{release();ai.legislativeAI=original;}
+});
+
 test('encrypted per-client save, secret-free responses, preservation and removal',async()=>{
  const values={year:2025,portalKey:'test-portal-secret',siopCpf:'12345678901',siopPassword:'test-siop-secret'};
  const result=await handleAmendments(req({action:'save',values:{...values,enabled:false,monitorAllYears:false}}));assert.equal(result.settings.siopLoginStored,true);assert.equal(result.settings.enabled,true);assert.equal(result.settings.monitorAllYears,true);assert.equal(result.settings.year,2026);

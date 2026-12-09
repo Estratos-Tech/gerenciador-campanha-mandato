@@ -56,6 +56,8 @@ flowchart LR
 
 A busca individual lê a visão materializada em `amendmentMonitors/{tenantId}/scopes/{scopeHash}/amendments` em vez de consultar as fontes ao vivo. O monitor grava snapshots por fonte, reconcilia pelo código completo, calcula hashes e preserva versões. O estado do escopo registra cobertura e frescor; evidências brutas continuam em `rawPayloads`, fora do TTL da lista. Veja o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
+Na assistência de emendas, `amendment-assistance.ts` lê a emenda materializada e metadados do escopo autorizado → monta o contexto normalizado → chama Workers AI via `legislativeAI` somente por solicitação explícita → valida IDs de evidências → grava `aiAssistance.{kind}` no mesmo documento → `app/amendment-assistance.tsx` apresenta texto, datas e referências. A saída gerada não é evidência oficial, não modifica os valores de origem e não recebe payload fornecido pelo navegador. Regras de validade e exclusão: [Assistência IA sobre o retrato](modules/amendments.md#assistência-ia-sobre-o-retrato-da-emenda).
+
 ### 2.2 Financeiro e integrações operacionais
 
 | ID | Fonte e dados | Entrada/adaptador | Transformação e persistência | Consumidores | Atualização e limites |
