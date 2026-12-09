@@ -1,7 +1,7 @@
 import { ParticipantPicker } from "./participant-picker";
 import { Camera, Search, Send, Landmark } from "lucide-react";
 import { Tag, Unavailable } from "./layout";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import QRCode from "react-qr-code";
 import { Plus, CalendarDays } from "lucide-react";
@@ -381,16 +381,12 @@ function EventForm({
               {invite && (
                 <>
                   <p>Expira em {displayDate(String(invite.expiresAt))}.</p>
-                  <a
+                  <Link
                     className="sp-work-link"
-                    href={`/stitch-shell-preview.html#/political/inscricao?convite=${encodeURIComponent(String(invite.token))}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      window.location.href = e.currentTarget.href;
-                    }}
+                    to={`/eventos/inscricao?convite=${encodeURIComponent(String(invite.token))}`}
                   >
                     Abrir formulário do convite
-                  </a>
+                  </Link>
                   <div
                     className="sp-issued-qr"
                     style={{
@@ -402,14 +398,11 @@ function EventForm({
                   >
                     <QRCode
                       size={160}
-                      value={`${window.location.origin}/stitch-shell-preview.html#/political/inscricao?convite=${encodeURIComponent(String(invite.token))}`}
+                      value={`${window.location.origin}/eventos/inscricao?convite=${encodeURIComponent(String(invite.token))}`}
                       title="QR do convite sintético"
                     />
                   </div>
-                  <p className="sp-field-hint">
-                    Prévia: o convite é sintético e permanece somente na memória desta sessão. Não é
-                    um convite real.
-                  </p>
+                  <p className="sp-field-hint">O convite é vinculado à revisão atual do evento e expira em 24 horas.</p>
                 </>
               )}
             </section>
@@ -433,9 +426,11 @@ export function EventRegistrations({
   write,
   scope,
   onCheckIn,
+  surveyPath = '/political/pesquisas',
 }: {
   mode?: "all" | "checkin" | "communication";
   onCheckIn?: () => void;
+  surveyPath?: string;
   eventId: string;
   source: ContractSource;
   write: boolean;
@@ -681,7 +676,7 @@ export function EventRegistrations({
         <div className="sp-panel-actions">
           <Link
             className="stitch-button"
-            to={`/political/pesquisas?event=${encodeURIComponent(eventId)}`}
+            to={`${surveyPath}?event=${encodeURIComponent(eventId)}`}
           >
             Pesquisa do evento
           </Link>
@@ -1052,10 +1047,12 @@ export function EventPhotos({
     </div>
   );
 }
-export function PublicRegistrationPage({ source }: { source: ContractSource }) {
-  const hash = new URLSearchParams(location.hash.split("?")[1] ?? ""),
-    token = hash.get("convite") ?? "",
-    management = hash.get("gestao") ?? "";
+export function PublicRegistrationPage({ source, preview = true }: { source: ContractSource; preview?: boolean }) {
+  const route = useLocation(),
+    params = new URLSearchParams(route.search),
+    token = params.get("convite") ?? "",
+    management = params.get("gestao") ?? "";
+  useEffect(() => { window.scrollTo(0, 0); }, [token, management]);
   const resource = useResource(
     () =>
       management
@@ -1403,12 +1400,12 @@ export function PublicRegistrationPage({ source }: { source: ContractSource }) {
           </p>
           {manageToken && (
             <>
-              <a
+              <Link
                 className="sp-public-registration-manage-link"
-                href={`/stitch-shell-preview.html#/political/inscricao?gestao=${encodeURIComponent(manageToken)}`}
+                to={`/eventos/inscricao?gestao=${encodeURIComponent(manageToken)}`}
               >
                 Guardar acesso à gestão
-              </a>
+              </Link>
               <div className="sp-public-registration-manage-actions">
                 <Button disabled={busy} className="sp-console-secondary" onClick={() => revoke()}>
                   Revogar autorizações opcionais
@@ -1431,7 +1428,7 @@ export function PublicRegistrationPage({ source }: { source: ContractSource }) {
         </p>
       )}
       <footer className="sp-public-registration-footer">
-        Mandato Prime <span>·</span> Prévia sintética de inscrição
+        Mandato Prime {preview && <><span>·</span> Prévia sintética de inscrição</>}
       </footer>
     </main>
   );

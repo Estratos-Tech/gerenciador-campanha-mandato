@@ -46,8 +46,8 @@ export const V2_DESTINATIONS: ReadonlyArray<readonly [string, readonly string[]]
   ["political.leaders", ["politica.liderancas.read"]],
   ["political.reception", ["politica.recepcao.read"]],
   ["political.events", ["politica.eventos.read"]],
-  ["political.eventCheckIn", ["politica.eventos.write"]],
-  ["political.communications", ["politica.segmentos.read"]],
+  ["political.eventCheckIn", ["politica.eventos.read", "politica.eventos.write"]],
+  ["political.communications", ["politica.segmentos.read", "politica.eventos.read"]],
   ["political.reports", ["orcamento.emendas.read"]],
 ];
 type Context = Awaited<ReturnType<typeof readMandatoV2Context>>;
@@ -280,7 +280,9 @@ export async function handleMandatoTeamV2(
           memberRevision: c.member.revision,
           destinationIds: V2_DESTINATIONS.filter(
             ([id, actions]) =>
-              available.has(id) && actions.some((a) => c.permissionIds.includes(a)),
+              available.has(id) && (["political.communications", "political.eventCheckIn"].includes(id)
+                ? actions.every((a) => c.permissionIds.includes(a))
+                : actions.some((a) => c.permissionIds.includes(a))),
           ).map(([id]) => id),
           effectivePermissionIds: c.permissionIds,
         };

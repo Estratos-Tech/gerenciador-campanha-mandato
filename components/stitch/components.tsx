@@ -1,3 +1,4 @@
+import './loading.css';
 import { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 export function Icon({ name }: { name: string }) {
@@ -48,4 +49,11 @@ export function DialogExample() {
       <form method="dialog" onSubmit={event => { event.preventDefault(); close(); }} className="flex justify-end gap-2"><Button variant="secondary" type="submit">Voltar</Button><Button type="submit">Confirmar</Button></form>
     </dialog>
   </>;
+}
+
+export function StitchPageLoading({ label = 'Carregando…', size = 'page', className = '' }: { label?: string; size?: 'page' | 'compact' | 'viewport'; className?: string }) {
+  return <div role="status" aria-live="polite" aria-busy="true" className={`stitch-page-loading is-${size} ${className}`}>
+    <span className="stitch-page-spinner" aria-hidden="true" />
+    <span>{label}</span>
+  </div>;
 }

@@ -5,6 +5,7 @@ import { SurveysPage, PublicSurveyPage } from "./surveys";
 import { useLocation } from "react-router-dom";
 import { LeaderProfile, ReceptionPage } from "./political";
 import { PublicRegistrationPage } from "./events";
+import { PublicOperationalSurvey } from "./operational-surveys";
 import { BriefsPage } from "./briefs";
 import { Empty, stitchColorVariables } from "./ui";
 import { hasGrant } from "../../lib/mandato-workbench";
@@ -14,11 +15,13 @@ export function PoliticalSuite({
   source,
   scope,
   onDenied = () => {},
+  preview = true,
 }: {
   page: string;
   source: ContractSource;
   scope: WorkbenchScope;
   onDenied?: () => void;
+  preview?: boolean;
 }) {
   const location = useLocation(),
     params = new URLSearchParams(location.search),
@@ -54,7 +57,8 @@ export function PoliticalSuite({
           "detalhe",
         ].includes(page) ? (
         hasGrant(scope, "politica.eventos.read") ? (
-          <EventWorkspace mode={page} source={source} scope={scope} />
+          <EventWorkspace mode={page} source={source} scope={scope}
+            surveyPath="/eventos/pesquisas" preview={preview} />
         ) : (
           <Empty title="Consulta de eventos indisponível">
             Este acesso precisa da permissão de leitura de eventos para selecionar um evento
@@ -66,19 +70,21 @@ export function PoliticalSuite({
       ) : page === "conferencia" ? (
         <BriefsPage source={source} scope={scope} coach />
       ) : page === "pesquisas" ? (
-        <SurveysPage source={source} scope={scope} />
+        <SurveysPage source={source} scope={scope} preview={preview} />
       ) : page === "pesquisa-publica" ? (
-        <PublicSurveyPage source={source} />
+        <PublicSurveyPage source={source} preview={preview} />
+      ) : page === "avaliacao-publica" ? (
+        <PublicOperationalSurvey key={location.search} source={source} preview={preview} />
       ) : page === "inscricao" ? (
-        <PublicRegistrationPage source={source} />
+        <PublicRegistrationPage key={location.search} source={source} preview={preview} />
       ) : (
         <Empty title="Etapa com contrato pendente">
           A implementação deste recorte exige operações versionadas e dados autorizados próprios.
         </Empty>
       )}
-      <p className="sp-preview-note">
+      {preview && <p className="sp-preview-note">
         Prévia TEST · dados sintéticos, operações somente nesta sessão.
-      </p>
+      </p>}
     </div>
   );
 }

@@ -40,7 +40,7 @@ export const mandateDestinations = [
   ["political.territory", "political", "Território", "/mapa-territorial"],
   ["political.events", "political", "Agenda e eventos", "/eventos"],
   ["political.eventCheckIn", "political", "Portaria", "/eventos/portaria"],
-  ["political.communications", "political", "Comunicação e pesquisas", "/comunicacao"],
+  ["political.communications", "political", "Comunicação e pesquisas", "/eventos/comunicacao"],
   ["political.reports", "political", "Retrospectiva e relatórios", "/relatorios"],
 ] as const;
 const destinationsByPath = [...mandateDestinations].sort((a, b) => b[3].length - a[3].length);

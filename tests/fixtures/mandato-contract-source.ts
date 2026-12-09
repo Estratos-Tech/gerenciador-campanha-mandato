@@ -1,3 +1,4 @@
+import {stateByIbgeCode} from '../../functions/src/amendment-territory';
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import {
   object,
@@ -7,6 +8,7 @@ import {
   type Service,
   type Wire,
   type WorkbenchScope,
+  type Leader,
 } from "../../lib/mandato-workbench";
 const timestamp = "2026-12-04T12:00:00.000Z";
 export const fixtureId = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -46,6 +48,7 @@ const allowed: Record<string, string[]> = {
     "uf",
     "municipalityCodeDeclared",
   ],
+  "political.createLeader": ["operationId", "fields"],
   "political.getLeader": ["leaderId"],
   "political.getLeaderContacts": ["leaderId"],
   "political.saveLeader": ["leaderId", "operationId", "expectedRevision", "fields"],
@@ -79,6 +82,7 @@ const allowed: Record<string, string[]> = {
     "email",
     "consents",
     "consentVersion",
+    "municipality","topic","organization",
   ],
   "events.withdrawRegistration": ["token"],
   "events.revokeConsent": ["token", "purposes"],
@@ -109,6 +113,11 @@ const allowed: Record<string, string[]> = {
 };
 function fail(code: string): never {
   throw Object.assign(new Error("Synthetic contract error"), { code });
+}
+function validateLeaderFields(value:unknown):asserts value is Wire {
+ if(!object(value)||typeof value.name!=='string'||!value.name.trim()||value.name.length>200||typeof value.active!=='boolean'||Object.keys(value).some(k=>!['name','active','officeDeclared','partyDeclared','uf','municipalityCodeDeclared','municipalityNameDeclared','phone','email'].includes(k)))fail('invalid-argument');
+ const f=value;
+ if(f.officeDeclared!=null&&!['mayor','vice_mayor','councillor','deputy','community','other'].includes(String(f.officeDeclared))||f.partyDeclared!=null&&(typeof f.partyDeclared!=='string'||!/^[A-Z0-9.-]{1,20}$/.test(f.partyDeclared))||f.uf!=null&&!Object.values(stateByIbgeCode).includes(String(f.uf))||f.municipalityCodeDeclared!=null&&(typeof f.municipalityCodeDeclared!=='string'||!/^\d{7}$/.test(f.municipalityCodeDeclared)||stateByIbgeCode[f.municipalityCodeDeclared.slice(0,2)]!==f.uf)||f.municipalityNameDeclared!=null&&(typeof f.municipalityNameDeclared!=='string'||!f.municipalityNameDeclared.trim()||f.municipalityNameDeclared.length>120)||f.phone!=null&&(typeof f.phone!=='string'||!/^\+?\d{10,15}$/.test(f.phone))||f.email!=null&&(typeof f.email!=='string'||f.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)))fail('invalid-argument');
 }
 const clone = <T>(x: T): T => structuredClone(x);
 const hash = async (x: unknown) =>
@@ -157,6 +166,7 @@ export const allWorkbenchGrants = [
 export function createContractFixture(
   scope: WorkbenchScope,
   scenario = "",
+  seedLeaders: Leader[] = [],
 ): { source: ContractSource; audit: { service: Service; input: Wire }[] } {
   const drafts = new Map<string, Wire>(),
     draftVersions = new Map<string, Wire[]>(),
@@ -181,7 +191,7 @@ export function createContractFixture(
     reports = new Map<string, Wire>(),
     jobs = new Map<string, Wire>(),
     receipts = new Map<string, { request: string; result: Wire }>(),
-    invites = new Map<string, { id: string; revision: number }>(),
+    invites = new Map<string, { id: string; revision: number; expiresAt?:number }>(),
     management = new Map<string, { id: string; registrationId: string }>(),
     audit: { service: Service; input: Wire }[] = [];
   const count = scenario === "empty" ? 0 : 23;
@@ -256,6 +266,7 @@ export function createContractFixture(
       })),
     );
   }
+  if(seedLeaders.length){leaders.clear();for(const item of seedLeaders)leaders.set(item.id,clone(item) as unknown as Wire);}
   invites.set("synthetic-invite", { id: fixtureId(1), revision: 1 });
   function grant(service: Service, action: string) {
     if (
@@ -267,6 +278,7 @@ export function createContractFixture(
       "saveDraft",
       "saveMonitor",
       "runMonitor",
+      "createLeader",
       "saveLeader",
       "addLeaderNote",
       "getLeaderContacts",
@@ -340,6 +352,7 @@ export function createContractFixture(
       grant(service, action);
       audit.push({ service, input: clone(q) });
       await new Promise((r) => setTimeout(r, scenario === "slow" ? 650 : 35));
+      grant(service, action);
       if (scenario === "read-error" && !q.operationId) fail("unavailable");
       if (scenario === "denied") fail("permission-denied");
       if (scenario === "policy") fail("failed-precondition");
@@ -549,6 +562,14 @@ export function createContractFixture(
           result = slice(monitorEvents.get(String(q.monitorId)) ?? [], q);
       }
       if (service === "political") {
+        if(action==='createLeader'){
+          const f=q.fields;validateLeaderFields(f);
+          const newId=await hash([scope.tenantId,scope.uid,q.operationId]);grant(service,action);
+          const replay=receipts.get(operationKey);if(replay){if(replay.request!==JSON.stringify(q))fail('aborted');return clone(replay.result);}
+          leaders.set(newId,{id:newId,name:String(f.name).trim(),active:f.active,revision:1,officeDeclared:f.officeDeclared??null,partyDeclared:f.partyDeclared??null,uf:f.uf??null,municipalityCodeDeclared:f.municipalityCodeDeclared??null,municipalityNameDeclared:f.municipalityNameDeclared??null,provenance:'CABINET_DECLARATION',updatedAt:timestamp});
+          contacts.set(newId,{phone:f.phone??null,email:f.email??null});
+          result={version:1,status:'completed',operationId:q.operationId,resourceId:newId,recordId:newId,revision:1};
+        }
         const id = String(q.leaderId),
           leader = leaders.get(id);
         if (action === "listLeaders")
@@ -611,6 +632,7 @@ export function createContractFixture(
           if (leader!.revision !== q.expectedRevision) fail("aborted");
           const revision = Number(q.expectedRevision) + 1;
           if (action === "saveLeader") {
+            validateLeaderFields(q.fields);
             if (
               !object(q.fields) ||
               typeof q.fields.name !== "string" ||
@@ -771,7 +793,7 @@ export function createContractFixture(
         if (action === "listEvents")
           result = slice(
             [...events.values()].map(
-              ({ registrationCount: _, checkInCount: __, capabilities: ___, ...v }) => v,
+              ({ registrationCount: _, checkInCount: __, capabilities: ___, requester: __r, officeResponsible: __o, assessors: __a, amendmentReferences: __m, ...v }) => v,
             ),
             q,
           );
@@ -788,6 +810,7 @@ export function createContractFixture(
               Date.parse(String(q.fields.endsAt)) < Date.parse(q.fields.startsAt))
           )
             fail("invalid-argument");
+          if(object(q.fields)&&Object.keys(q.fields).some(k=>!['title','startsAt','endsAt','location','active','publicRegistrationEnabled','requester','officeResponsible','assessors','amendmentReferences'].includes(k)))fail('invalid-argument');
           if ((ev?.revision ?? 0) !== q.expectedRevision) fail("aborted");
           const revision = Number(q.expectedRevision) + 1;
           events.set(id, {
@@ -813,8 +836,9 @@ export function createContractFixture(
           result = slice(registrations.get(id) ?? fail("not-found"), q);
         if (action === "createInvite") {
           if (!ev?.active || !ev.publicRegistrationEnabled) fail("failed-precondition");
+          const expiresAt=Date.parse(String(q.expiresAt));if(!Number.isFinite(expiresAt)||expiresAt<=Date.now()||expiresAt>Date.now()+7*86400000)fail('invalid-argument');
           const token = `synthetic-${q.operationId}`;
-          invites.set(token, { id, revision: Number(ev.revision) });
+          invites.set(token, { id, revision: Number(ev.revision), expiresAt });
           result = {
             version: 1,
             status: "completed",
@@ -827,8 +851,9 @@ export function createContractFixture(
         if (action === "getPublicEvent" || action === "registerPublic") {
           const invite = invites.get(String(q.token)) ?? fail("not-found"),
             event = events.get(invite.id) ?? fail("not-found");
+          if(!scope.permissions.includes('politica.eventos.write'))fail('permission-denied');
           if (
-            !event.active ||
+            invite.expiresAt!==undefined&&invite.expiresAt<=Date.now() || !event.active ||
             !event.publicRegistrationEnabled ||
             invite.revision !== event.revision
           )
@@ -858,9 +883,10 @@ export function createContractFixture(
               (q.consents.email && !q.email)
             )
               fail("invalid-argument");
+            const requestHash=await hash([q.name,q.phone??null,q.email??null,q.consentVersion,q.consents,q.municipality??null,q.topic??null,q.organization??null]);
             const rows = registrations.get(invite.id) ?? [],
               existing = rows.find((r) => r.id === q.registrationId);
-            if (existing && existing.name !== q.name) fail("aborted");
+            if (existing && registrationDetails.get(`${invite.id}:${q.registrationId}`)?.requestHash!==requestHash) fail("aborted");
             const managementToken = `management-${q.registrationId}`;
             if (!existing) {
               rows.push({
@@ -872,6 +898,8 @@ export function createContractFixture(
               });
               registrations.set(invite.id, rows);
               registrationDetails.set(`${invite.id}:${q.registrationId}`, {
+                requestHash,
+                municipality:q.municipality??null,topic:q.topic??null,organization:q.organization??null,
                 consents: { version: "v1", ...clone(q.consents) },
                 phone: q.phone ?? null,
                 email: q.email ?? null,

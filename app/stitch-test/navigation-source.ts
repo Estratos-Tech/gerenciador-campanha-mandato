@@ -11,6 +11,14 @@ export function createTestNavigationSource(scenario: AccessScenario, tenantId?: 
       if (scenario === 'navigation-denied') throw { code: 'functions/permission-denied' };
       if (scenario === 'navigation-invalid') return { ...fixture, tenantId: 'other-office' };
       if (scenario === 'navigation-empty') return { ...fixture, destinationIds: [], effectivePermissionIds: [] };
+      if (scenario === 'available' && typeof window !== 'undefined' &&
+        (window as unknown as { __stitchTestC08Revoked?: boolean }).__stitchTestC08Revoked)
+        return { ...fixture, destinationIds: [], effectivePermissionIds: [] };
+      if (scenario === 'navigation-agenda-readonly') return { ...fixture, destinationIds: ['political.events'], effectivePermissionIds: ['politica.eventos.read'] };
+      if (scenario === 'navigation-news') return { ...fixture, destinationIds: ['political.officialNews'], effectivePermissionIds: ['politica.noticias.read'] };
+      if (scenario === 'navigation-research') return { ...fixture, destinationIds: ['legislative.research'], effectivePermissionIds: ['legislativo.pesquisa.read'] };
+      if (scenario === 'navigation-c08') return { ...fixture, destinationIds: ['political.communications'], effectivePermissionIds: ['politica.segmentos.read', 'politica.eventos.read'] };
+      if (scenario === 'navigation-c08-no-events') return { ...fixture, destinationIds: ['political.communications'], effectivePermissionIds: ['politica.segmentos.read'] };
       if (scenario === 'navigation-readonly') return { ...fixture, effectivePermissionIds: ['politica.liderancas.read'] };
       return structuredClone(fixture);
     },

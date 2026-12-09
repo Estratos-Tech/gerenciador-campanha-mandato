@@ -2,7 +2,7 @@ import { createMandatoSession } from '../../lib/mandato-session';
 import { testInvitedEmailMatches } from './platform-source';
 import { createStitchAccessSource } from '../../lib/stitch-access-source';
 
-export type AccessScenario = 'available' | 'invited' | 'platform' | 'unbound' | 'tenant-unavailable' | 'credentials' | 'blocked' | 'unavailable' | 'incompatible' | 'navigation-unavailable' | 'navigation-denied' | 'navigation-invalid' | 'navigation-empty' | 'navigation-readonly';
+export type AccessScenario = 'available' | 'invited' | 'platform' | 'unbound' | 'tenant-unavailable' | 'credentials' | 'blocked' | 'unavailable' | 'incompatible' | 'navigation-unavailable' | 'navigation-denied' | 'navigation-invalid' | 'navigation-empty' | 'navigation-readonly' | 'navigation-agenda-readonly' | 'navigation-news' | 'navigation-research' | 'navigation-c08' | 'navigation-c08-no-events';
 
 /** Synthetic identity and C01 responses stay in memory and never reach Firebase. */
 export function createTestAccessSession(scenario: AccessScenario) {

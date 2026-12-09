@@ -513,3 +513,18 @@ test("C02 v2 histórico arquivado libera nome e paginação de perfis conserva f
     [created.resourceId],
   );
 });
+
+test("C02 v2 exige leitura e escrita para Portaria e leitura conjunta para comunicação C08", async () => {
+  const f = await setupV2(db);
+  const availableDestinationIds = ["political.eventCheckIn", "political.communications"];
+  for (const [grants, expected] of [
+    [["politica.eventos.read"], []],
+    [["politica.eventos.write"], []],
+    [["politica.segmentos.read"], []],
+    [["politica.eventos.read", "politica.eventos.write"], ["political.eventCheckIn"]],
+    [["politica.eventos.read", "politica.segmentos.read"], ["political.communications"]],
+  ]) {
+    const user = await f.user([await f.custom("c08-" + randomUUID(), grants)]);
+    assert.deepEqual((await f.as(user, {action: "getNavigationContext"}, {availableDestinationIds})).destinationIds, expected);
+  }
+});

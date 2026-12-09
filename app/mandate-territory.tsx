@@ -1,9 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import {
-  queryMandatePublic,
-  type MandatePublicQuery,
-} from '@/lib/mandate-public-client';
+import type { MandatePublicQuery } from '@/lib/mandate-public-client';
+const queryMandatePublic: MandatePublicQuery = async data =>
+  (await import('@/lib/mandate-public-client')).queryMandatePublic(data);
 import { latestGeneralElectionYear, loadTerritoryPoliticians } from '@/lib/mandate-territory-data';
 import { BRAZIL_STATES } from '@/lib/tse-results';
 import { ELECTION_YEARS, loadMandateHistory } from '@/lib/mandate-history';

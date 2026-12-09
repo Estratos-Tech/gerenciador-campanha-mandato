@@ -6,9 +6,11 @@ export type Service =
   | "events"
   | "media"
   | "notices"
+  | "surveys"
   | "briefs"
   | "exports"
-  | "coach";
+  | "coach"
+  | "feedback";
 export interface ContractSource {
   request(
     service: Service,
@@ -256,6 +258,10 @@ export interface CabinetEvent {
   revision: number;
   active: boolean;
   publicRegistrationEnabled: boolean;
+  requester?:string|null;
+  officeResponsible?:string|null;
+  assessors?:string|null;
+  amendmentReferences?:string|null;
   registrationCount?: number;
   checkInCount?: number;
   consentPolicy: Record<string, string>;

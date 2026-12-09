@@ -1,14 +1,16 @@
+export function initializeMandatoLanding(root: Document | ShadowRoot = document) {
+const abort = new AbortController();
 if (['mandato-prime-public.web.app', 'mandato-prime-public.firebaseapp.com'].includes(location.hostname)) {
-  document.querySelectorAll<HTMLAnchorElement>('a[href="https://login.mandatoprime.com.br/"]').forEach((link) => {
+  root.querySelectorAll<HTMLAnchorElement>('a[href="https://login.mandatoprime.com.br/"]').forEach((link) => {
     link.href = 'https://mandato-prime-login.web.app/';
   });
 }
 
-const tablist = document.querySelector<HTMLElement>('.dash-modules');
+const tablist = root.querySelector<HTMLElement>('.dash-modules');
 
 if (tablist) {
   const tabs = Array.from(tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-  const panels = tabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls') ?? ''));
+  const panels = tabs.map((tab) => root.getElementById(tab.getAttribute('aria-controls') ?? ''));
 
   function selectTab(index: number, focus = false) {
     tabs.forEach((tab, position) => {
@@ -22,7 +24,7 @@ if (tablist) {
   }
 
   tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => selectTab(index));
+    tab.addEventListener('click', () => selectTab(index), { signal: abort.signal });
     tab.addEventListener('keydown', (event) => {
       let next: number;
       switch (event.key) {
@@ -43,13 +45,14 @@ if (tablist) {
       }
       event.preventDefault();
       selectTab(next, true);
-    });
+    }, { signal: abort.signal });
   });
   tablist.hidden = false;
 }
 
+let reveal: IntersectionObserver | undefined;
 if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const reveal = new IntersectionObserver((entries, observer) => {
+  reveal = new IntersectionObserver((entries, observer) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       entry.target.classList.add('reveal-active');
@@ -57,5 +60,10 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
     }
   }, { threshold: 0.12 });
 
-  document.querySelectorAll('[data-reveal]').forEach((element) => reveal.observe(element));
+  root.querySelectorAll('[data-reveal]').forEach((element) => reveal!.observe(element));
 }
+
+return () => { abort.abort(); reveal?.disconnect(); };
+}
+
+initializeMandatoLanding();

@@ -28,6 +28,8 @@
 
 ## Specs reconstruídas
 
+- [Migração completa Stitch — plano e passagem atual](specs/stitch-migracao-completa.md)
+  - [Matriz de paridade Stitch](specs/stitch-matriz-paridade.md)
 - [Contrato de acesso Mandato Prime v1](specs/mandato-prime-access-contract.md)
 - [Mandato Prime — matriz de requisitos e dependências](specs/mandato-prime-requirements-matrix.md)
 - [Mandato Prime — matriz enxuta de permissões](specs/mandato-prime-permission-matrix.md)

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CalendarDays, Search, QrCode, FileText } from "lucide-react";
 import QRCode from "react-qr-code";
 import { EventEditor, EventRegistrations, EventPhotos } from "./events";
+import { OperationalSurveys } from "./operational-surveys";
 import {
   Button,
   Hero,
@@ -40,10 +41,14 @@ export function EventWorkspace({
   mode,
   source,
   scope,
+  surveyPath = '/political/pesquisas',
+  preview = true,
 }: {
   mode: string;
   source: ContractSource;
   scope: WorkbenchScope;
+  surveyPath?: string;
+  preview?: boolean;
 }) {
   const location = useLocation(),
     navigate = useNavigate(),
@@ -79,7 +84,7 @@ export function EventWorkspace({
   const choose = (id: string) =>
     navigate(`${location.pathname}?event=${encodeURIComponent(id)}`, { replace: true });
   const href = (page: string) =>
-    `/political/${page}${id ? `?event=${encodeURIComponent(id)}` : ""}`;
+    `${page === 'agenda' || page === 'eventos' ? '/eventos' : `/eventos/${page}`}${id ? `?event=${encodeURIComponent(id)}` : ""}`;
   return (
     <>
       {mode !== "detalhe" && (
@@ -88,12 +93,12 @@ export function EventWorkspace({
           title={headings[mode] ?? headings.agenda}
           action={
             <div className="sp-work-actions">
-              {agenda && (
+              {agenda && hasGrant(scope, "politica.eventos.write") && (
                 <Link className="stitch-button" to={href("portaria")}>
                   Portaria & Check-in
                 </Link>
               )}
-              {agenda && hasGrant(scope, "politica.eventos.write") && (
+              {(agenda || mode === "comunicacao") && hasGrant(scope, "politica.eventos.write") && (
                 <Button className="sp-console-primary" onClick={() => setEditing("new")}>
                   Novo evento
                 </Button>
@@ -182,6 +187,8 @@ export function EventWorkspace({
                   scope={scope}
                   href={href}
                   onEdit={() => setEditing(id)}
+                  surveyPath={surveyPath}
+                  preview={preview}
                 />
               ) : (
                 !list.loading && (
@@ -236,6 +243,8 @@ export function EventWorkspace({
               scope={scope}
               href={href}
               onEdit={() => setEditing(id)}
+              surveyPath={surveyPath}
+              preview={preview}
             />
           ) : (
             !list.loading && (
@@ -265,7 +274,9 @@ export function EventWorkspace({
             onSaved={(id) => {
               setEditing(null);
               setRefresh((v) => v + 1);
-              navigate(`/political/detalhe?event=${encodeURIComponent(id)}`);
+              navigate(mode === "comunicacao"
+                ? `/eventos/comunicacao?event=${encodeURIComponent(id)}`
+                : `/eventos/detalhe?event=${encodeURIComponent(id)}`);
             }}
           />
         </WorkModal>
@@ -280,6 +291,8 @@ function EventSurface({
   scope,
   href,
   onEdit,
+  surveyPath,
+  preview,
 }: {
   id: string;
   mode: string;
@@ -287,6 +300,8 @@ function EventSurface({
   scope: WorkbenchScope;
   href: (page: string) => string;
   onEdit: () => void;
+  surveyPath: string;
+  preview: boolean;
 }) {
   const data = useResource(
     () => source.request("events", { version: 1, action: "getEvent", eventId: id }),
@@ -386,7 +401,7 @@ function EventSurface({
                 </section>
                 <section className="sp-console-panel sp-stack">
                   <h2>QR de Inscrição no Evento</h2>
-                  <EventInvite event={e} source={source} scope={scope} compact />
+                  <EventInvite event={e} source={source} scope={scope} compact preview={preview} />
                 </section>
               </div>
               <section className="sp-console-panel sp-stack">
@@ -408,17 +423,31 @@ function EventSurface({
               write={hasGrant(scope, "politica.eventos.write")}
             />
           ) : mode === "comunicacao" ? (
-            <EventRegistrations
-              eventId={id}
-              source={source}
-              scope={scope}
-              write={false}
-              mode="communication"
-            />
+            <div className="sp-stack">
+              <div className="sp-subhead"><h2>{e.title}</h2><Tag>{e.active ? "Evento ativo" : "Evento inativo"}</Tag></div>
+              {hasGrant(scope, "politica.eventos.write") && (
+                <div className="sp-work-actions"><Button onClick={onEdit}>Editar evento</Button></div>
+              )}
+              <EventRegistrations
+                eventId={id}
+                source={source}
+                scope={scope}
+                write={false}
+                mode="communication"
+                surveyPath={surveyPath}
+              />
+              <OperationalSurveys key={id} eventId={id} source={source} scope={scope} />
+              {hasGrant(scope, "politica.eventos.write") && (
+                <section className="sp-console-panel sp-stack">
+                  <h2>Convite público do evento</h2>
+                  <EventInvite event={e} source={source} scope={scope} preview={preview} />
+                </section>
+              )}
+            </div>
           ) : mode === "qr-evento" ? (
             <section className="sp-console-panel sp-qr-focus">
               <h2>{e.title}</h2>
-              <EventInvite event={e} source={source} scope={scope} />
+              <EventInvite event={e} source={source} scope={scope} preview={preview} />
             </section>
           ) : (
             <>
@@ -439,9 +468,11 @@ function EventSurface({
                   <Link className="stitch-button" to={href("agenda")}>
                     Voltar à Agenda
                   </Link>
-                  <Link className="stitch-button" to={href("portaria")}>
-                    Portaria & Check-in
-                  </Link>
+                  {hasGrant(scope, "politica.eventos.write") && (
+                    <Link className="stitch-button" to={href("portaria")}>
+                      Portaria & Check-in
+                    </Link>
+                  )}
                   <Button disabled title="Operação versionada de anotações ainda indisponível">
                     <FileText aria-hidden="true" />
                     Anotações do Evento
@@ -514,11 +545,13 @@ export function EventInvite({
   source,
   scope,
   compact = false,
+  preview = true,
 }: {
   event: CabinetEvent;
   source: ContractSource;
   scope: WorkbenchScope;
   compact?: boolean;
+  preview?: boolean;
 }) {
   const [invite, setInvite] = useState<{ token: string; expiresAt: string } | null>(null);
   const operation = useOperation(source, "events", (r) => {
@@ -526,7 +559,7 @@ export function EventInvite({
     setInvite({ token: r.token, expiresAt: r.expiresAt });
   });
   const href = invite
-    ? `/stitch-shell-preview.html#/political/inscricao?convite=${encodeURIComponent(invite.token)}`
+    ? `/eventos/inscricao?convite=${encodeURIComponent(invite.token)}`
     : "";
   return (
     <div className="sp-stack sp-invite">
@@ -540,7 +573,7 @@ export function EventInvite({
       </div>
       <p className="sp-field-hint">
         {invite
-          ? "Convite sintético · válido nesta sessão."
+          ? preview ? "Convite sintético · válido nesta sessão." : "Convite válido até o vencimento indicado."
           : "Gere o convite para disponibilizar o formulário de inscrição."}
       </p>
       <Button
@@ -567,9 +600,9 @@ export function EventInvite({
       <OperationState operation={operation} />
       {invite && (
         <>
-          <a className="sp-work-link" href={href}>
+          <Link className="sp-work-link" to={href}>
             Abrir formulário do convite
-          </a>
+          </Link>
           <small>Expira em {displayDate(invite.expiresAt)}. Não é credencial de presença.</small>
         </>
       )}

@@ -1,6 +1,6 @@
 import { Tag, Unavailable } from "./layout";
 import { EventPicker } from "./event-picker";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button, Input, Hero, Empty, Pager, useCursor, useResource, ResourceState } from "./ui";
 import {
@@ -40,7 +40,7 @@ const validForm = (v: unknown): v is Form =>
   integer(v.activeResponses) &&
   v.sendCount === 0 &&
   v.messaging === "not_configured";
-export function SurveysPage({ source, scope }: { source: ContractSource; scope: WorkbenchScope }) {
+export function SurveysPage({ source, scope, preview = true }: { source: ContractSource; scope: WorkbenchScope; preview?: boolean }) {
   const route = useLocation();
   const requestedEvent = new URLSearchParams(route.search).get("event");
   const cursor = useCursor(),
@@ -93,7 +93,7 @@ export function SurveysPage({ source, scope }: { source: ContractSource; scope: 
       work.accept(result);
       pending.current = null;
       setLocked(false);
-      setMessage("Operação confirmada na simulação. Nenhuma mensagem foi enviada.");
+      setMessage("Operação confirmada. Nenhuma mensagem foi enviada.");
       setRefresh((v) => v + 1);
     } catch (e) {
       const f = failure(e);
@@ -258,13 +258,12 @@ export function SurveysPage({ source, scope }: { source: ContractSource; scope: 
               <section className="sp-work-section">
                 <Link
                   className="sp-work-link"
-                  to={`/political/pesquisa?token=${encodeURIComponent(link.token)}`}
+                  to={`/eventos/pesquisa?token=${encodeURIComponent(link.token)}`}
                 >
                   Abrir pesquisa pública
                 </Link>
                 <p>
-                  Validade: {new Date(link.expiresAt).toLocaleString("pt-BR")} · link sintético da
-                  sessão.
+                  Validade: {new Date(link.expiresAt).toLocaleString("pt-BR")}{preview ? ' · link sintético da sessão.' : ' · guarde o link para compartilhar.'}
                 </p>
                 <div
                   className="sp-issued-qr"
@@ -272,7 +271,7 @@ export function SurveysPage({ source, scope }: { source: ContractSource; scope: 
                 >
                   <QRCode
                     size={160}
-                    value={`${location.origin}/stitch-shell-preview.html#/political/pesquisa?token=${encodeURIComponent(link.token)}`}
+                    value={`${location.origin}/eventos/pesquisa?token=${encodeURIComponent(link.token)}`}
                   />
                 </div>
                 <Button
@@ -340,7 +339,7 @@ export function SurveysPage({ source, scope }: { source: ContractSource; scope: 
                     </Button>
                   </article>
                 ))}
-                {!forms.data.items.length && <p>Nenhuma pesquisa cadastrada nesta sessão.</p>}
+                {!forms.data.items.length && <p>Nenhuma pesquisa cadastrada neste gabinete.</p>}
               </section>
               <Pager
                 {...cursor}
@@ -360,7 +359,7 @@ export function SurveysPage({ source, scope }: { source: ContractSource; scope: 
     </>
   );
 }
-export function PublicSurveyPage({ source }: { source: ContractSource }) {
+export function PublicSurveyPage({ source, preview = true }: { source: ContractSource; preview?: boolean }) {
   const location = useLocation(),
     token = new URLSearchParams(location.search).get("token") ?? "",
     resource = useResource(
@@ -373,6 +372,7 @@ export function PublicSurveyPage({ source }: { source: ContractSource }) {
         typeof v.consentText === "string",
       [source, token],
     );
+  useEffect(() => { window.scrollTo(0, 0); }, [token]);
   const [name, setName] = useState(""),
     [email, setEmail] = useState(""),
     [phone, setPhone] = useState(""),
@@ -441,7 +441,7 @@ export function PublicSurveyPage({ source }: { source: ContractSource }) {
         }
       }
       setWithdrawal(v.withdrawalToken);
-      setMessage("Resposta recebida na simulação. Isso não autoriza comunicações.");
+      setMessage(preview ? "Resposta recebida na simulação. Isso não autoriza comunicações." : "Resposta recebida. Isso não autoriza comunicações.");
     } catch (e) {
       const f = failure(e);
       setMessage(f.message);
@@ -468,7 +468,7 @@ export function PublicSurveyPage({ source }: { source: ContractSource }) {
       setAnswer("");
       setFeedback("");
       pending.current = null;
-      setMessage("Resposta retirada nesta simulação.");
+      setMessage(preview ? "Resposta retirada nesta simulação." : "Resposta retirada.");
     } catch {
       setMessage("Não foi possível confirmar a retirada. Tente novamente.");
     } finally {
@@ -478,7 +478,7 @@ export function PublicSurveyPage({ source }: { source: ContractSource }) {
   return (
     <main className="sp-public-registration">
       <header>
-        <p className="sp-eyebrow">Mandato Prime · Formulário público demonstrativo</p>
+        <p className="sp-eyebrow">{preview ? 'Mandato Prime · Formulário público demonstrativo' : 'Mandato Prime · Formulário público'}</p>
         <h1>{String(resource.data?.title ?? "Pesquisa do gabinete")}</h1>
       </header>
       <ResourceState {...resource} />
@@ -573,7 +573,7 @@ export function PublicSurveyPage({ source }: { source: ContractSource }) {
               {String(resource.data.consentText)}
             </label>
             <Button className="sp-console-primary" type="submit">
-              Enviar resposta na simulação
+              {preview ? 'Enviar resposta na simulação' : 'Enviar resposta'}
             </Button>
           </fieldset>
           {uncertain && (
