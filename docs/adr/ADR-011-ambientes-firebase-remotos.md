@@ -26,6 +26,8 @@ Firestore efêmero continua permitido exclusivamente como ferramenta de testes i
 
 ## Consequências
 
+Complemento posterior: o [ADR 014](ADR-014-previa-assistente-emuladores.md) substitui parcialmente a restrição de emuladores para uma prévia isolada e explícita do Assistente, autorizada pelo usuário em 11/12/2026. A configuração padrão dos ambientes e o fluxo de publicação desta decisão permanecem vigentes.
+
 - Desenvolvimento depende da disponibilidade, configuração e contas de homologação.
 - Configuração incompleta impede iniciar a aplicação; nenhuma conta demo substitui o acesso.
 - Homologação exige recursos e integrações próprios e não recebe credenciais/dados de produção.

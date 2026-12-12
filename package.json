@@ -31,7 +31,10 @@
     "check:build": "node scripts/validate-build.mjs",
     "test:monitor-evidence": "npm --prefix functions run build && firebase emulators:exec --only firestore,storage --config firebase.json --project demo-campanha-bb \"node --require ./functions/test/helpers/integration-network.cjs --test functions/test/legislative-monitor-dou-storage.integration.cjs\"",
     "preview:monitor": "node scripts/local-preview/server.mjs",
-    "preview:site": "node scripts/local-preview/site-server.mjs"
+    "preview:site": "node scripts/local-preview/site-server.mjs",
+    "preview:assistant:emulator": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore --config firebase.assistant-local.test.json --project demo-campanha-bb \"node scripts/local-preview/assistant-emulator-server.mjs\"",
+    "preview:assistant:emulator:fixture": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore --config firebase.assistant-local.test.json --project demo-campanha-bb \"node scripts/local-preview/assistant-emulator-server.mjs --fixture\"",
+    "preview:assistant:openai": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore --config firebase.assistant-local.test.json --project demo-campanha-bb \"node scripts/local-preview/assistant-emulator-server.mjs --openai\""
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

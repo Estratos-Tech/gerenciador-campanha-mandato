@@ -92,7 +92,7 @@ import {
   Vote,
   X,
 } from 'lucide-react';
-import { auth, db, functions } from '@/lib/firebase';
+import { auth, db, functions,assistantEmulator } from '@/lib/firebase';
 import type {
   CampaignExpense,
   CampaignEvent,
@@ -303,6 +303,7 @@ function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  if(assistantEmulator)return <main className="grid min-h-[60vh] place-items-center bg-background p-6 text-foreground"><section className="max-w-xl rounded-2xl border bg-card p-7"><h1 className="text-2xl font-bold">Assistente em teste local</h1><p className="mt-3">Entre em um dos gabinetes fictícios pelos botões no topo. Nenhuma conta real é necessária.</p></section></main>;
   const loginHost = window.location.hostname;
   const homeUrl = loginHost === 'login.mandatoprime.com.br'
     ? 'https://mandatoprime.com.br/'

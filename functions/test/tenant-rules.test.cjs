@@ -21,6 +21,27 @@ before(async()=>{
   await db.collection('users').doc(uid).set({tenantId:tenantA,role:'admin',active:true,platformRole:'client',accessScope:'full'});
 });
 after(async()=>{await deleteApp(app);await db.terminate();});
+
+test('login do gabinete lê perfil e tenant mas não lê política interna nem deduz ausência',async()=>{
+ assert.equal((await getDoc(doc(client,'users',uid))).exists(),true);
+ assert.equal((await getDoc(doc(client,'tenants',tenantA))).exists(),true);
+ await db.doc('mandatoGovernance/'+tenantA).set({policyVersion:2,state:'ready'});
+ await assert.rejects(getDoc(doc(client,'mandatoGovernance',tenantA)),{code:'permission-denied'});
+ await db.doc('mandatoGovernance/'+tenantA).delete();
+ await assert.rejects(getDoc(doc(client,'mandatoGovernance',tenantA)),{code:'permission-denied'});
+ await assert.rejects(getDoc(doc(client,'mandatoGovernance',tenantB)),{code:'permission-denied'});
+});
+
+test('cadastro protegido Gemini não pode ser lido ou alterado pelo navegador',async()=>{
+ const target=doc(client,'integrationCredentials','GEMINI_API_KEY');
+ await db.doc('integrationCredentials/GEMINI_API_KEY').set({projectId:'demo-campanha-bb',enabled:true,encrypted:{ciphertext:'synthetic-only'}});
+ try{for(const platformRole of ['client','platform_admin']){
+  await db.doc('users/'+uid).update({platformRole});
+  await assert.rejects(getDoc(target),{code:'permission-denied'});
+  await assert.rejects(setDoc(target,{enabled:false}),{code:'permission-denied'});
+  await assert.rejects(deleteDoc(target),{code:'permission-denied'});
+ }}finally{await db.doc('users/'+uid).update({platformRole:'client'});}
+});
 test('CRUD próprio permitido; leitura, apropriação e exclusão de outro cliente bloqueadas', async()=>{
   for(const name of writable) {
     const own = doc(client,name,`${prefix}-own`), other=doc(client,name,`${prefix}-other`);

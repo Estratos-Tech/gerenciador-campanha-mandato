@@ -6,7 +6,9 @@ Aplicação React/TypeScript com frontend Vite, autenticação e banco no Fireba
 
 Requisitos: Node.js 22.13+ da linha 22, npm e Git; ou Docker Engine com Compose v2.
 
-O desenvolvimento usa exclusivamente o **Firebase remoto de homologação** (`campanha-ulissis-lima-hml`). Não há emuladores, contas demo, seed ou cópia automática de dados de produção; um recorte sanitizado exige solicitação explícita e operação separada. A configuração pública real do app web é obrigatória; a aplicação recusa iniciar sem ela e recusa produção em desenvolvimento ou em hostname loopback.
+O fluxo padrão de desenvolvimento usa o **Firebase remoto de homologação** (`campanha-ulissis-lima-hml`), sem seed ou cópia automática de dados de produção; um recorte sanitizado exige solicitação explícita e operação separada. Nesse fluxo, a configuração pública real do app web é obrigatória; a aplicação recusa iniciar sem ela e recusa produção em desenvolvimento ou em hostname loopback.
+
+Exceção isolada para testar o Assistente: `npm run preview:assistant:emulator` abre a mesma SPA em `http://127.0.0.1:5175/assistente`, com Auth/Firestore locais e gabinetes fictícios. Usa a configuração Gemini protegida deste computador; `preview:assistant:emulator:fixture` identifica explicitamente respostas simuladas. Não altera a nuvem ou o modo padrão. Requisitos e comandos em [Testes](docs/testing.md), decisão no [ADR 014](docs/adr/ADR-014-previa-assistente-emuladores.md).
 
 Homologação remota: [abrir painel](https://campanha-ulissis-lima-hml.web.app/painel). Hosting, regras/índices Firestore, Storage e a Function `mandatePublicData` foram publicados. As demais Functions e o CI/CD automático continuam pendentes. Verificações e limites estão no [registro de validações](docs/validation-log.md).
 
@@ -31,7 +33,11 @@ npm run dev
 
 Detalhes, requisitos externos e limitações atuais: [Operação](docs/operations.md).
 
+Para experimentar OpenAI no Assistente isolado, execute `npm run preview:assistant:openai`, configure uma chave na página local `http://127.0.0.1:5175/__preview/openai` e abra `/assistente`. Use os botões de gabinetes fictícios, sem senha real. Essa opção não ativa OpenAI na nuvem; limites e proteção da chave estão no [contrato local](docs/chat-leitura-contrato-local.md#implementação-local--openai-na-prévia-isolada).
+
 ## Artefato de produção com Docker
+
+O backend do Assistente também aceita seleção explícita de OpenAI na Callable existente, conforme o [ADR 017](docs/adr/ADR-017-openai-callable-assistente.md). A [configuração de ativação](docs/chat-leitura-contrato-local.md#integração-preparada--openai-no-backend-do-site) usa segredo backend e flags separadas da prévia. Publicar uma branch não configura nem ativa o serviço no site remoto.
 
 ```bash
 cp .env.producao.example .env.producao

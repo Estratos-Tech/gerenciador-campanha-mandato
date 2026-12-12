@@ -19,6 +19,8 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 
 O desenvolvimento local usa homologação Firebase remota com configuração explícita, conforme [Operação](operations.md) e [ADR 011](adr/ADR-011-ambientes-firebase-remotos.md).
 
+A prévia isolada do Assistente com dados fictícios locais é a exceção explícita do [ADR 014](adr/ADR-014-previa-assistente-emuladores.md), sem mudar a configuração padrão ou autorizar publicação.
+
 ## Mapa da documentação
 
 | Assunto | Documento canônico |

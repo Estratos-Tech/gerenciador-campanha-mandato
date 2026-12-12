@@ -52,12 +52,12 @@ export function makeRestrictedFetch(nativeFetch, { kind, maxRequests = 500, time
   };
 }
 
-export function createLocalApi(backend, { origin = 'http://127.0.0.1:4175', loadBackend, credentials: configuredCredentials, authorizeResearch } = {}) {
+export function createLocalApi(backend, { origin = 'http://127.0.0.1:4175', loadBackend, credentials: configuredCredentials, authorizeResearch, fetcher = globalThis.fetch } = {}) {
   const base = new URL(origin);
   if (base.protocol !== 'http:' || base.hostname !== '127.0.0.1' || !base.port || Number(base.port) < 1024 || base.pathname !== '/' || base.search || base.hash || base.username || base.password) throw Error('Origem de prévia inválida.');
   const credentials = configuredCredentials || createLocalInlabsCredentials();
   const storage = new AsyncLocalStorage();
-  const nativeFetch = globalThis.fetch;
+  const nativeFetch = fetcher;
   globalThis.fetch = (input, init) => {
     const transport = storage.getStore();
     if (!transport) return Promise.reject(Error('Rede fora de uma consulta autorizada foi bloqueada.'));
@@ -77,7 +77,7 @@ export function createLocalApi(backend, { origin = 'http://127.0.0.1:4175', load
     for await (const chunk of req) { size += chunk.length; if (size > 16000) throw Error('Consulta muito grande.'); parts.push(chunk); }
     return JSON.parse(Buffer.concat(parts).toString('utf8'));
   }
-  return async (req, res, next) => {
+  const handler = async (req, res, next) => {
     const url = new URL(req.url, origin);
     if (!url.pathname.startsWith('/__preview/')) return next();
     if (req.headers.host !== base.host || req.headers.origin && req.headers.origin !== origin) return send(res, 403, { error: 'Origem não autorizada.' });
@@ -178,4 +178,5 @@ export function createLocalApi(backend, { origin = 'http://127.0.0.1:4175', load
       return send(res, 404, { error: 'Rota de leitura não encontrada.' });
     } catch (error) { return send(res, [401, 403].includes(error.httpStatus) ? error.httpStatus : 400, { error: String(error.message || 'Falha na consulta.').slice(0, 1500) }); }
   };
+  return Object.assign(handler, { withOfficialRead: work => run('official', work) });
 }

@@ -1,0 +1,11 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {build} from 'esbuild';
+async function client(local){const result=await build({entryPoints:['lib/read-chat-api.ts'],bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.env.DEV':'true','import.meta.env.VITE_LOCAL_CHAT':JSON.stringify(local),'import.meta.env.VITE_LOCAL_RESEARCH':'"true"'},plugins:[{name:'fixture-firebase',setup(b){b.onResolve({filter:/firebase\/functions|lib\/firebase$/},()=>({path:'fixture',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const auth={currentUser:{getIdToken:async()=>"synthetic-id"}},functions={};export const httpsCallable=()=>async()=>({data:globalThis.fixtureReply});'}));}}]});return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));}
+test('chat local independe da flag de pesquisa e consulta o modo informado pelo servidor',async()=>{
+ const api=await client('true'),before=global.fetch,calls=[];const result={status:'empty',data:null,asOf:null,evidence:[],warnings:[]};
+ global.fetch=async(url,init)=>{calls.push({url,init});return Response.json(String(url).endsWith('/status')?{mode:'gemini',configured:false,verified:false}:{version:1,answer:'Fixture',tool:'none',result,toolResults:[],simulation:false,provider:'gemini'});};
+ try{assert.equal((await api.readChatStatus(new AbortController().signal)).mode,'gemini');await api.requestReadChat('Pergunta',new AbortController().signal,'tenant-a');assert.equal(calls[1].url,'/__preview/chat');assert.equal(calls[1].init.headers.Authorization,'Bearer synthetic-id');assert.doesNotMatch(calls[1].init.body,/apiKey|whatsapp/);}finally{global.fetch=before;}
+});
+test('prévia antiga não desvia uma pergunta para a Callable remota durante atualização',async()=>{
+ const api=await client('false'),before=global.fetch;let local=0;const result={status:'empty',data:null,asOf:null,evidence:[],warnings:[]},reply={version:1,answer:'Fixture',tool:'none',result,toolResults:[]};global.fixtureReply=reply;
+ global.fetch=async()=>{local++;return Response.json(reply);};try{await api.requestReadChat('Pergunta',new AbortController().signal,'a');assert.equal(local,1);}finally{global.fetch=before;delete global.fixtureReply;}
+});

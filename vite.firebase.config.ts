@@ -20,7 +20,7 @@ function servePanelRoutes(req: IncomingMessage, _res: ServerResponse, next: () =
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('./firebase-app', import.meta.url)), 'VITE_');
-  resolveFirebaseConfig({ ...env, DEV: command === 'serve' });
+  resolveFirebaseConfig({ ...env, DEV: command === 'serve' },command==='serve'?'127.0.0.1':'');
   return {
   root: 'firebase-app',
   publicDir: '../public',

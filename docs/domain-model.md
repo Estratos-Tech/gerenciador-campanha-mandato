@@ -23,6 +23,7 @@ Os tipos compartilhados de frontend ficam em `lib/campaign-types.ts`. Tipos loca
 | `tenants` | cliente, status, modo, marca e identidade eleitoral/parlamentar | leitura do próprio tenant; escrita de plataforma |
 | `users` | perfil, papel, escopo, vínculo com tenant e líder | leitura controlada; escrita pelo backend |
 | `auditLogs` | eventos administrativos e operacionais | plataforma ou administrador do tenant |
+| `integrationCredentials/GEMINI_API_KEY` | configuração global cifrada do Gemini, somente no projeto HML explícito | leitura exclusiva do backend do Assistente; sem escrita neste fluxo e sem acesso direto do navegador; [contrato](chat-leitura-contrato-local.md#configuração-gemini-por-ambiente) |
 
 Estados de tenant: `active`, `paused` e `onboarding`. Tenant pausado não deve continuar oferecendo acesso operacional normal.
 

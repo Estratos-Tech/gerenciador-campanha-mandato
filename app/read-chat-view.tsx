@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createReadChatRunner} from '@/lib/read-chat-runner.mjs';
-export type ChatReadResponse={version:1;answer:string;tool:string;result:any;toolResults:{tool:string;result:{status:string;data:unknown;asOf:string|null;evidence:{source:string;url?:string;checkedAt?:string}[];warnings:string[]}}[];simulation?:boolean};
+export type ChatReadResponse={version:1;answer:string;tool:string;result:any;toolResults:{tool:string;result:{status:string;data:unknown;asOf:string|null;evidence:{source:string;url?:string;checkedAt?:string}[];warnings:string[]}}[];simulation?:boolean;provider?:'gemini'|'openai';metrics?:{requests:number;inputTokens?:number;outputTokens?:number;totalTokens?:number;durationMs:number}};
 type Request=(message:string,signal:AbortSignal)=>Promise<ChatReadResponse>;
 const labels:Record<string,string>={get_my_workspace:'Gabinete',get_budget_summary:'Resumo de emendas',search_amendments:'Emendas',consult_records:'Registros do gabinete',get_proposition:'Tramitação oficial',search_official_sources:'Pesquisa em fontes oficiais'};
 const statuses:Record<string,string>={ok:'Leitura disponível',empty:'Nenhum registro no recorte',partial:'Cobertura parcial',stale:'Posição desatualizada',unavailable:'Dados indisponíveis'};

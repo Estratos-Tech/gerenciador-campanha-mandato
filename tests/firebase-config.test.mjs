@@ -9,6 +9,14 @@ const configFor = environment => {
 };
 const resolve = (environment='homologacao', patch={}, config=configFor(environment), hostname='') => resolveFirebaseConfig({VITE_DEPLOY_ENVIRONMENT:environment,VITE_FIREBASE_CONFIG:JSON.stringify(config),...patch},hostname);
 
+test('prévia do Assistente aceita emulador somente por opção explícita em desenvolvimento e loopback',()=>{
+ const config={apiKey:'local-emulator-only',projectId:'demo-campanha-bb',authDomain:'demo-campanha-bb.firebaseapp.com',storageBucket:'demo-campanha-bb.appspot.com',messagingSenderId:'1234567890',appId:'1:1234567890:web:localtest'};
+ const env={DEV:true,VITE_ASSISTANT_EMULATOR:'true',VITE_FIREBASE_CONFIG:JSON.stringify(config)};
+ assert.equal(resolveFirebaseConfig(env,'127.0.0.1').useEmulators,true);
+ for(const patch of [{DEV:false},{VITE_FIREBASE_CONFIG:JSON.stringify(configFor('homologacao'))},{VITE_DEPLOY_ENVIRONMENT:'producao'},{VITE_ASSISTANT_EMULATOR:'yes'}])assert.throws(()=>resolveFirebaseConfig({...env,...patch},'127.0.0.1'));
+ assert.throws(()=>resolveFirebaseConfig(env,'mandatoprime.com.br'));assert.throws(()=>resolveFirebaseConfig(env,'127.0.0.1.evil.test'));
+});
+
 test('default is remote homologacao and missing configuration fails without fallback',()=>{
   assert.throws(()=>resolveFirebaseConfig({}),/required/);
   const result=resolveFirebaseConfig({DEV:true,VITE_FIREBASE_CONFIG:JSON.stringify(configFor('homologacao'))},'localhost');

@@ -26,5 +26,9 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 
 - [ADR 012 — Consultas temáticas efêmeras](ADR-012-consultas-tematicas-efemeras.md)
 - [ADR 013 — Ciclo efêmero e acesso técnico](ADR-013-ciclo-efemero-e-acesso-tecnico.md)
+- [ADR 014 — Prévia isolada do Assistente com emuladores](ADR-014-previa-assistente-emuladores.md)
+- [ADR 015 — OpenAI na prévia local do Assistente](ADR-015-openai-previa-assistente.md)
+- [ADR 016 — Esquema estrito das ferramentas OpenAI](ADR-016-openai-schema-estrito.md)
+- [ADR 017 — OpenAI na Callable do Assistente](ADR-017-openai-callable-assistente.md)
 
 Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome curto em kebab-case.

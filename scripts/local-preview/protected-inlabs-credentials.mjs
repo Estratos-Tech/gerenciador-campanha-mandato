@@ -18,6 +18,7 @@ function dpapi(action, input) {
     child.stdin.end(input, 'utf8');
   });
 }
+export {dpapi as localDpapi};
 
 function validate(value) {
   if (!value || typeof value.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email.trim()) || value.email.length > 254 || typeof value.password !== 'string' || !value.password || value.password.length > 1024) throw Error('Configuração INLABS indisponível ou inválida.');

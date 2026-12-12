@@ -1,5 +1,11 @@
 # Mapa de Fontes de Dados e Linhagem
 
+No caminho Callable OpenAI preparado pelo [ADR 017](adr/ADR-017-openai-callable-assistente.md), a identidade Firebase recebida pela Callable resolve perfil/tenant/política antes de recuperar a configuração backend. Projeções autorizadas em RAM vão à Responses API e retornam como texto e evidências à SPA. A chave vem do Secret Manager do projeto conferido e não integra as ferramentas ou respostas. Publicação de branch não executa esse fluxo no ambiente remoto nem transporta a chave local.
+
+Com a opção OpenAI do [ADR 015](adr/ADR-015-openai-previa-assistente.md), o mesmo fluxo local envia a pergunta e as projeções fictícias autorizadas à Responses API, em duas etapas sem histórico remoto de aplicação. A chave OpenAI vem de proteção local separada; somente metadados vão ao emulador. Não há importação HML, banco remoto, persistência de respostas no projeto ou fallback para outro provedor. Os controles e limites de retenção do provedor estão no [contrato local](chat-leitura-contrato-local.md#implementação-local--openai-na-prévia-isolada).
+
+Na prévia isolada do [ADR 014](adr/ADR-014-previa-assistente-emuladores.md), o servidor cria somente fixtures conhecidas de Auth, perfil, tenant, política, agenda e metadados IA no projeto demo local. A tela autentica no Auth emulado e envia a pergunta ao mesmo motor do Assistente, que lê dados do Firestore emulado. Gemini real recebe apenas a pergunta e projeções fictícias autorizadas, com `store:false`; a chave vem da proteção local e não integra os registros ou respostas. A conversa fica na memória da tela e é removida ao limpar/trocar de gabinete. Não há importação HML, escrita remota ou exportação de documentos. Ensaios e limites ficam no [registro de validações](validation-log.md).
+
 **Status:** reconstruído do código
 **Versão:** 1.0
 **Data da análise:** 2026-11-01
@@ -300,6 +306,10 @@ Os seguintes domínios aparecem também como destino de navegação, evidência 
 11. **Token Instagram sem cifra de aplicação:** `instagramConnections` armazena o token diretamente; adotar cifra com chave gerenciada, rotação e migração dos documentos existentes.
 
 ## 10. Guardrail para novas fontes
+
+A prévia real do Gemini segue [o contrato local do site](chat-leitura-contrato-local.md#implementação-local--gemini-somente-no-site): ID token → validação Auth → autorização/leitura REST HML → projeção mínima em RAM → Gemini → evidências na tela. A credencial técnica local é cifrada fora do Git e vai somente ao header do provedor; conversas/documentos não são escritos em banco/arquivo. Métricas opcionais limitam-se a contagens/duração; não são auditoria de faturamento. O diagnóstico inicial usa pergunta sintética, sem dados de gabinete.
+
+Para o Gemini do Assistente, o [contrato por ambiente](chat-leitura-contrato-local.md#configuração-gemini-por-ambiente) rastreia configuração protegida → validação de projeto/escopo/versão → autenticação do envelope → header da API. O valor não é dado de ferramenta, não compõe o prompt e não é enviado ao navegador/logs. Em HML, a futura execução real somente lê o registro global existente; esta rodada usa fixtures e não criou/alterou credenciais remotas.
 
 O [chat de leitura](chat-leitura-contrato-local.md) é consumidor de projeções autorizadas dos módulos, retratos de emendas já existentes e serviços de consulta oficial efêmera. Não materializa fontes nem salva pesquisas; respostas mantêm fontes, posição e limitações. A futura execução real envia pergunta/projeções necessárias ao Gemini com `store:false`, cujo limite é explicado no contrato. A fila técnica WhatsApp conserva seu ciclo operacional separado. Os ensaios desta entrega usam somente fixtures.
 

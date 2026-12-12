@@ -1,6 +1,12 @@
 # Integrações
 
+O [ADR 017](adr/ADR-017-openai-callable-assistente.md) prepara OpenAI na entrada `createPerson/readChat` do site por seleção explícita de runtime, com segredo backend e modelo separado do Gemini. [Ativação e limites](chat-leitura-contrato-local.md#integração-preparada--openai-no-backend-do-site) permanecem separados de publicação de código. O worker WhatsApp não muda de provedor e não é habilitado por essa seleção.
+
+OpenAI Responses API está disponível somente por seleção explícita na [prévia local isolada](chat-leitura-contrato-local.md#implementação-local--openai-na-prévia-isolada). Reutiliza o motor do Assistente e as ferramentas de leitura; não substitui Gemini remoto nem integra WhatsApp. O endpoint é `https://api.openai.com/v1/responses`, modelo inicial `gpt-5.4-mini`; limites, autenticação técnica, erros e retenção estão no contrato e no [ADR 015](adr/ADR-015-openai-previa-assistente.md). Referências: [function calling](https://developers.openai.com/api/docs/guides/function-calling), [modelo](https://developers.openai.com/api/docs/models/gpt-5.4-mini) e [controles de dados](https://developers.openai.com/api/docs/guides/your-data).
+
 O [contrato local do chat de leitura](chat-leitura-contrato-local.md) documenta a nova integração Gemini Interactions API, configuração protegida, flags, ferramentas e limites de compatibilidade. Os testes desta entrega usam transporte simulado, sem validar a configuração de HML ou adicionar um servidor MCP. Os conectores oficiais existentes são reutilizados, sem persistir resultados por meio do chat.
+
+A adaptação local ao commit `f32a996` mantém o backend do Assistente existente e acrescenta o [leitor protegido Gemini por ambiente](chat-leitura-contrato-local.md#configuração-gemini-por-ambiente). Não substitui o backend pela outra base de código, não expõe `mandatoAiChat` nem provisiona segredos. A consulta ao repositório/documentação não comprova operação do modelo real.
 
 O inventário detalhado de endpoints, arquivos materializados, coleções intermediárias e telas consumidoras está no [Mapa de fontes e linhagem de dados](data-lineage.md). Este documento mantém as regras normativas das integrações; o mapa mantém a rastreabilidade ponta a ponta.
 

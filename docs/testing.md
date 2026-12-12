@@ -4,7 +4,50 @@
 
 Os testes são parte da fonte de verdade porque protegem regras que não podem depender apenas de revisão visual ou memória operacional.
 
+A montagem conjunta da pesquisa e do chat local tem regressão em `tests/site-chat-network.test.mjs`: Gemini/Auth usam o transporte explícito, tramitação recebe o contexto de fontes oficiais e rede fora de consulta e destinos de escrita permanecem bloqueados. Usa serviços externos fictícios; não comprova acesso/cota do Gemini real. Os resultados dos ensaios Python reais ficam no [registro de validações](validation-log.md).
+
+## OpenAI no Assistente local
+
+Antes de publicar a integração do site, `chat-provider-config.test.cjs` verifica seleção e chave/projeto/modelo inválidos, sem acesso remoto. `chat-runtime.integration.test.cjs` chama a exportação real `createPerson.run` com action `readChat`, confere o segredo vinculado sem duplicata, duas chamadas OpenAI fictícias, leitura só do próprio gabinete, negativa entre tenants, flag independente de WhatsApp e ausência de fallback Gemini. O fluxo remoto preparado está no [ADR 017](adr/ADR-017-openai-callable-assistente.md). Esses ensaios não ativam ou validam uma implantação HML real.
+
+Ao iniciar a prévia, cada gabinete fictício recebe dois compromissos: um no dia de início e outro no dia seguinte, calculados pelo calendário de São Paulo. O evento de amanhã é identificado no título; Alfa às 09h e Beta às 14h, com offset explícito nos dados. “Sem filtros” retorna dois registros do gabinete; “amanhã” deve retornar somente o evento do dia seguinte. Os dados são recriados ao reiniciar a prévia; após virar o dia, reinicie para preparar o próximo cenário de amanhã. Isso não cria compromissos no produto ou no Firebase remoto.
+
+`tests/assistant-emulator-agenda.test.mjs` usa o leitor de filtros existente para conferir separação dos dias, horário de São Paulo próximo da meia-noite UTC, virada de ano e ano bissexto. Não precisa de chave de IA nem cria registros em banco.
+
+`npm run preview:assistant:openai` inicia o modo isolado dos ADRs [014](adr/ADR-014-previa-assistente-emuladores.md) e [015](adr/ADR-015-openai-previa-assistente.md). Abra `http://127.0.0.1:5175/__preview/openai`, cadastre a chave no campo protegido e abra `/assistente`. Use o botão Alfa e pergunte “Liste os registros da minha agenda interna, sem filtros”; confira a reunião fictícia Alfa e as evidências. Ao trocar para Beta, a conversa anterior deve desaparecer e a mesma pergunta deve mostrar somente Beta. Não use senha real nem dados HML nesse ensaio.
+
+Os testes `functions/test/chat-openai.test.cjs`, `tests/openai-local-credentials.test.mjs` e `tests/assistant-openai-api.test.mjs` cobrem duas chamadas, ferramentas permitidas, descarte de plano, limites, erros sanitizados, seleção explícita, configuração separada e anti-CSRF. A integração `chat-runtime.integration.test.cjs` usa Firestore local e provedor fictício para conferir o isolamento pelo handler nativo. O teste real do navegador é separado: falha do provedor não permite resposta simulada ou alegação de sucesso. Nenhuma chave pertence aos testes ou seus logs. As contas fictícias ficam ativas somente durante a prévia e são removidas ao encerrar normalmente.
+
+A regressão de etapas em `chat-openai.test.cjs` distingue instruções de planejamento e resumo. O teste real deve incluir pergunta natural de agenda, sem exigir que o usuário saiba o nome da ferramenta, e conferir o tipo de leitura e os dados retornados. Uma resposta correta sobre a identidade do gabinete não aprova uma pergunta que pedia agenda. Cancelamento deve ser acionado durante uma consulta ainda ativa; um clique tardio após ela terminar não comprova cancelamento nem caracteriza falha do botão.
+
+## Diagnóstico manual do Assistente no emulador
+
+A solicitação posterior de conectar a tela autorizou também a prévia do [ADR 014](adr/ADR-014-previa-assistente-emuladores.md): `npm run preview:assistant:emulator` inicia Auth/Firestore e a SPA em `http://127.0.0.1:5175/assistente`, usando Gemini real com dados fictícios. `npm run preview:assistant:emulator:fixture` é o modo explicitamente simulado. Os comandos compilam Functions antes de iniciar. Use os botões Alfa/Beta, sem senha real; trocar de gabinete descarta a conversa da tela. Ao encerrar, não se exportam dados dos emuladores.
+
+O modo de frontend é recusado em build, sem DEV, fora de 127.0.0.1 e com configuração Firebase divergente. `tests/assistant-emulator-firebase.test.mjs` comprova destinos locais dos SDKs e ausência de verificação Auth remota. `tests/assistant-emulator-api.test.mjs` cobre token, tenant, origem e bloqueio de operações arbitrárias. A API usa o motor nativo e até 55 s por interação Gemini, dentro dos 120 s totais. A regressão em `functions/test/chat-gemini.test.cjs` distingue timeout de cancelamento; o padrão dos outros ambientes permanece 25 s. O prazo maior não resolve por si só indisponibilidade do provedor nem comprova aceite real.
+
+Por solicitação explícita de 11/12/2026, `scripts/test-assistant-emulator.mjs` permite um ensaio isolado do backend com Auth e Firestore locais. Não serve a aplicação nem troca o frontend normal de homologação por emuladores. O projeto deve ser exatamente `demo-campanha-bb`, Auth `127.0.0.1:9099` e Firestore `127.0.0.1:8180`; configurações divergentes, alvos remotos e ADC explícito são recusados antes de inicializar os SDKs.
+
+Primeiro compile e rode com respostas fictícias:
+
+```powershell
+npm --prefix functions run build
+npx firebase emulators:exec --only auth,firestore --config firebase.assistant-local.test.json --project demo-campanha-bb "node scripts/test-assistant-emulator.mjs"
+```
+
+O ensaio cria configurações de ativação/modelo, política, dois gabinetes, uma conta Auth e duas agendas fictícias somente no emulador. Confirma login com token local, isolamento pelas regras e pelo backend, recusa de usuário inativo e execução do handler `handleReadChat`. Remove os registros conhecidos e a conta local no encerramento; não exporta dados do emulador. Os resumos em `.local/assistant-emulator-*-summary.json` contêm somente modo, contagens, códigos e resultados de verificações.
+
+O modo real é manual e exige autorização para a chamada Gemini:
+
+```powershell
+npx firebase emulators:exec --only auth,firestore --config firebase.assistant-local.test.json --project demo-campanha-bb "node scripts/test-assistant-emulator.mjs --real-gemini"
+```
+
+A chave/modelo vêm da configuração protegida local existente. Apenas metadados de ativação e modelo são gravados no emulador; a chave entra no ambiente do processo durante o ensaio e é removida ao terminar. Não se copia credencial da homologação nem se altera seu leitor protegido. A única chamada externa prevista é Gemini, com `store:false`, dados fictícios e limite de chamadas; pode consumir cota. O teste padrão continua sem rede externa, e `tests/assistant-emulator-diagnostic.test.mjs` protege os alvos e métodos permitidos. Falha do provedor não vira resposta simulada no modo real.
+
 ## Camadas
+
+A regressão local em `tests/site-chat-real.test.mjs` distingue política sem leitura técnica (409) de acesso negado ao perfil (403), sem fallback de autorização nem consulta extra ao Gemini. Em `functions/test/tenant-rules.test.cjs`, o emulador confirma leitura permitida do próprio perfil/tenant e leitura negada de política existente, ausente e de outro gabinete, sem modificar as regras.
 
 | Camada | Local | Finalidade |
 | --- | --- | --- |
@@ -51,7 +94,7 @@ Testes específicos podem ser executados com `node --test`, depois da compilaç�
 
 Consulte [CI/CD](ci-cd.md) para o fluxo de branches e ambientes e [Registro de validações](validation-log.md) para o resultado efetivamente obtido. A validação local de 2026-11-09 encontrou bloqueios nos testes de certificado legado e sincronização de emendas; eles não foram ignorados pelo workflow.
 
-O frontend local usa somente homologação remota, sem seed ou emuladores. Fixtures unitárias permanecem em memória. A suíte de integração usa Firestore efêmero e projeto fictício exclusivamente como ferramenta de testes no CI, sem credenciais ou dados reais. Não apontar testes destrutivos para homologação ou produção. Smoke autenticado exige conta apropriada e não deve executar pagamentos ou mensagens.
+O frontend padrão usa homologação remota, sem seed ou emuladores; a prévia isolada do Assistente é a exceção do ADR 014. Fixtures unitárias permanecem em memória. A suíte de integração padrão usa Firestore efêmero e projeto fictício, sem credenciais ou dados reais. O diagnóstico manual Gemini real depende da autorização descrita acima. Não apontar testes destrutivos para homologação ou produção. Smoke autenticado exige conta apropriada e não deve executar pagamentos ou mensagens.
 
 O snapshot remoto manual tem regressões em `tests/firestore-lean-snapshot.test.mjs`, incluídas automaticamente nos unitários. Usam transporte simulado e diretórios temporários: verificam isolamento de tenant/projeto, remoção de segredos e dados privados, reescrita de referências, seleção lean, mínimo de identidade Auth, conflito sem sobrescrita, resultado parcial por Auth ausente, retomada idempotente e ausência de retentativa após commit incerto. Não leem nem escrevem Firebase real. A operação autorizada e suas verificações de leitura posterior devem ser registradas separadamente no [Registro de validações](validation-log.md).
 
@@ -181,7 +224,11 @@ O backend integrado valida o ID token no Firebase Auth de HML e lê perfil e ten
 
 ## Evidência e atualização
 
+O modo Gemini local do site tem testes em `site-chat-{client,store,real}.test.mjs`, `gemini-local-credentials.test.mjs` e `chat-shared-readers.test.cjs`. Eles verificam transporte sem fallback remoto durante atualização da prévia, modos informados pelo servidor, origem/CSRF, segredo ausente da resposta, gate do diagnóstico, revisão de credencial, ID token, tenant, REST sem escrita, paginação/cursor, transação read-only e política negada sem vazio falso. O teste HTTP usa o motor/adaptador reais com serviços externos fictícios. A prova DPAPI Windows e o teste Gemini real devem ser registrados separadamente; teste sintético não confirma chave, login ou regra HML reais.
+
 O [chat de leitura local](chat-leitura-contrato-local.md) tem testes em `functions/test/chat-*.test.cjs`, `tests/read-chat-*.test.mjs` e `tests/chat-simulation.test.mjs`. A suite unitária exclui `chat-runtime.integration.test.cjs`, executado por `npm run test:integration` no emulador. O teste de worker WhatsApp também simula Gemini/Meta para comprovar recusa de escrita e deduplicação, sem mensagem real. A prévia oferece os dois canais simulados; isso não substitui teste de configuração Gemini, entrega Meta ou navegação autenticada no ambiente publicado.
+
+`chat-gemini-config.test.cjs` testa o leitor com cadastro/AES-GCM/chave sintéticos, rotação/desativação entre perguntas, recusa de projeto/AAD/versão/segredo inválidos, origem de credenciais e ausência de fallback. O handler do site também é exercitado com o adaptador Gemini real e transporte HTTP fictício, sem injetar um modelo alternativo no motor. Os testes do provedor conferem três resultados/assinaturas no segundo turno e erros de chave, saldo, cota, modelo e corpo excessivo; isso não valida a credencial ou o acesso real de HML.
 
 O número de testes aprovados é uma evidência datada, não uma propriedade permanente do módulo. Registre execuções relevantes em [validation-log.md](validation-log.md), informando data, ambiente, comando ou cenário e limitações.
 

@@ -2,6 +2,7 @@ import { postContractRosterSync } from './contract-roster-sync';
 import { runtimeServiceAccount, applicationOrigin } from './runtime-environment';
 import { handleLegislativeResearch } from './legislative-research';
 import { handleReadChat } from './chat-runtime';
+import {siteChatSecretNames} from './chat-provider-config';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
 import { handleReimbursements } from './reimbursements';
@@ -1636,7 +1637,7 @@ export const getInvitation = onCall(callableOptions, async (request) => {
 export const createPerson = onCall(
   {
     ...callableOptions,
-    secrets: [...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY'), ...inlabsResearchSecrets, ...(process.env.MANDATO_AI_CHAT_ENABLED==='true'?[defineSecret('GEMINI_API_KEY')]:[])],
+    secrets: [...musicMonitorSecrets, whatsappPhoneNumberId, financeSyncToken, defineSecret('BB_BANK_CONFIG_KEY'), ...inlabsResearchSecrets, ...siteChatSecretNames().filter(name=>name!=='BB_BANK_CONFIG_KEY'&&!musicMonitorSecrets.some(secret=>secret.name===name)).map(name=>defineSecret(name))],
     timeoutSeconds: 540,
     memory: '1GiB',
   },

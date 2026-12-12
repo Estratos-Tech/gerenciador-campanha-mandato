@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import Home from '../app/page';
-import { auth } from '../lib/firebase';
+import { auth,assistantEmulator } from '../lib/firebase';
 import { initializeBrowserSession, isPublicPanelRoute } from './browser-session';
 import '../app/globals.css';
 
@@ -41,12 +41,14 @@ class AppErrorBoundary extends React.Component<
 }
 
 const root = createRoot(document.getElementById('root')!);
+const EmulatorNotice=assistantEmulator?React.lazy(()=>import('../app/assistant-emulator-notice')):null;
 
 async function startPanel() {
   if (!isPublicPanelRoute(window.location.pathname)) await initializeBrowserSession(auth);
   root.render(
     <React.StrictMode>
       <AppErrorBoundary>
+        {EmulatorNotice&&<React.Suspense fallback={<p>Carregando ambiente local…</p>}><EmulatorNotice/></React.Suspense>}
         <BrowserRouter>
           <Home />
         </BrowserRouter>

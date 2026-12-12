@@ -1,6 +1,12 @@
 # Modelo de segurança
 
+OpenAI na prévia do Assistente segue o [contrato local](chat-leitura-contrato-local.md#implementação-local--openai-na-prévia-isolada) e o [ADR 015](adr/ADR-015-openai-previa-assistente.md): configuração DPAPI própria, origem fixa do provedor, CSP/anti-CSRF no formulário técnico e nenhuma mudança de permissões na nuvem. O token emulado determina o gabinete e o modelo não pode escolher tenant ou escrita. A configuração não é permitida durante consulta ativa; há até uma consulta por UID e oito por instância. `store:false` não comprova retenção zero pelo provedor.
+
 ## Princípios
+
+Na Callable do site, o [ADR 017](adr/ADR-017-openai-callable-assistente.md) usa somente `OPENAI_API_KEY` injetado no backend, com deduplicação do vínculo existente. O leitor verifica projeto/runtime/SDK e rejeita HML/produção emulados, modelo inválido ou configuração incompleta. Não recebe chave do navegador, não lê DPAPI no serviço remoto e não tenta outra credencial. Seleção de provedor e autorização do ator são controles distintos; o provedor não concede grants. Este trabalho não configura o segredo nem altera IAM na nuvem.
+
+No transporte estrito OpenAI do [ADR 016](adr/ADR-016-openai-schema-estrito.md), normalizar `null` não significa ampliar acesso: somente campos opcionais declarados são omitidos. Campo desconhecido, inclusive `tenantId:null`, continua chegando ao validador e é rejeitado. O motor valida todas as chamadas antes de ler qualquer fonte.
 
 1. Negar por padrão.
 2. Autorizar com base na identidade autenticada e no perfil persistido.
@@ -72,6 +78,8 @@ As contas de execução e URLs públicas das Functions são resolvidas pelo cont
 
 ## Dados sensíveis
 
+Na prévia isolada do [ADR 014](adr/ADR-014-previa-assistente-emuladores.md), o servidor exige projeto demo e Auth/Firestore em loopback antes de inicializar os SDKs. Tokens emulados só são aceitos nesse processo e os UIDs devem pertencer às fixtures criadas por ele. O modo não pode compilar ou iniciar remotamente. O login fictício exige origem e Host exatos, não recebe UID arbitrário e não expõe a chave Gemini. A página restringe conexões a serviços locais; Gemini é chamado pelo backend. Não houve abertura de regras HML, IAM, ADC ou reaproveitamento de sessão de produção.
+
 São sensíveis, entre outros: CPF, telefone, endereço, credenciais BB/SIOP/Meta, certificados A1, tokens, conteúdo de mensagens e arquivos financeiros.
 
 - Credenciais globais ficam no Secret Manager.
@@ -98,6 +106,10 @@ São sensíveis, entre outros: CPF, telefone, endereço, credenciais BB/SIOP/Met
 Remover essas exceções exige migração dos perfis existentes, testes de acesso e implantação coordenada de frontend, backend e regras.
 
 ## Revisão de segurança
+
+Na prévia Gemini do site, o [contrato local](chat-leitura-contrato-local.md#implementação-local--gemini-somente-no-site) separa a manutenção técnica em loopback do chat autenticado. O cadastro da chave usa DPAPI, origem/Host exatos e anti-CSRF; o chat não recebe segredo do navegador ou tenant escolhido pelo modelo. O cliente de dados não possui escrita/Admin SDK, nem converte negativa de governança em ausência. Os leitores existentes foram compartilhados; WhatsApp/Meta não foram habilitados.
+
+A [configuração Gemini por ambiente](chat-leitura-contrato-local.md#configuração-gemini-por-ambiente) é uma leitura técnica exclusiva do backend após a autorização do chat. O leitor HML fixa nome/projeto/escopo/versão e autentica o envelope cifrado; falha ou ausência não permite fallback para outra chave. Esta entrega não cria operações de configuração nem altera regras, IAM, App Check ou política de acesso de outras Functions. Os testes usam segredos fictícios; não foi lida credencial real.
 
 Para o novo chat, consulte a [matriz e o contrato de autorização de leitura](chat-leitura-contrato-local.md). O servidor resolve identidade/tenant/permissões, valida todas as ferramentas antes de ler e reautoriza durante a execução e antes da entrega WhatsApp. A autorização C02 canônica não libera coleções legadas por equivalência presumida. O payload do modelo/cliente não pode escolher outro tenant, segredo ou operação de escrita. Esta entrega não modifica regras de acesso direto nem publica novo endpoint MCP.
 

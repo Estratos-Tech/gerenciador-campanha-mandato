@@ -38,6 +38,8 @@ O frontend usa `BrowserRouter`; a URL é a fonte de verdade da seção ativa. `l
 
 O [chat de leitura local](chat-leitura-contrato-local.md) acrescenta `/assistente` à SPA e a action `createPerson/readChat` ao backend modular existente. Site e worker WhatsApp compartilham executor/autorização/leitores, com Gemini configurável e flags desligadas por padrão. Não introduz servidor MCP, plataforma adicional ou publicação remota; a compatibilidade C02 está limitada ao adaptador de orçamento descrito no contrato.
 
+A [prévia Gemini somente do site](chat-leitura-contrato-local.md#implementação-local--gemini-somente-no-site) reutiliza esse motor com um transporte local autenticado e REST somente de leitura, sem Admin SDK, mantendo a arquitetura publicada. O modo real, a configuração técnica protegida e o diagnóstico são exclusivos de loopback; a integração WhatsApp fica adiada. Não há segundo backend implantável nem persistência de conversas/documentos nessa preparação.
+
 ## Modos do produto
 
 Um tenant pode operar em `campaign` ou `mandate`, conforme `Tenant.systemMode`.
@@ -102,7 +104,15 @@ A Câmara reutiliza esse mecanismo por meio de `legislative-monitor-camara-docum
 
 `scripts/local-preview/` é ferramenta de teste de componentes e consultas públicas, restrita a loopback, com configuração/env Firebase desativados e APIs de persistência bloqueadas. Não substitui o desenvolvimento autenticado em homologação do ADR 011 nem integra o bundle publicado. O fluxo de publicação abaixo permanece sujeito à autorização e aos gates vigentes.
 
+O [ADR 015](adr/ADR-015-openai-previa-assistente.md) acrescenta OpenAI como escolha explícita somente nessa prévia, com `preview:assistant:openai`. `chat-openai.ts` implementa o mesmo `ChatModel` e reaproveita motor, autorização e catálogo de ferramentas; não há novo backend implantável. Configuração DPAPI e página do operador são separadas do Gemini, sem fallback automático ou mudança em Functions remotas. O [contrato local](chat-leitura-contrato-local.md#implementação-local--openai-na-prévia-isolada) define limites e retenção.
+
+O [ADR 016](adr/ADR-016-openai-schema-estrito.md) alinha as opções de visualização do catálogo e adota transporte OpenAI estrito com normalização somente dos nulos opcionais conhecidos. O mesmo motor continua validando argumentos e autorização; não há mudança de fronteira por tenant ou novos leitores.
+
 ## Implantação
+
+O [ADR 017](adr/ADR-017-openai-callable-assistente.md) prepara seleção OpenAI na Callable `createPerson/readChat`, mantendo o mesmo motor e os leitores. `chat-provider-config.ts` resolve provedor/segredo/modelo do site e valida o projeto. A seleção não afeta o worker WhatsApp ou o modo padrão de desenvolvimento. Provisionamento e implantação continuam operações separadas autorizadas; não há novo backend ou persistência de conversas.
+
+O [ADR 014](adr/ADR-014-previa-assistente-emuladores.md) permite uma prévia isolada da mesma SPA para o Assistente em 127.0.0.1:5175. `assistant-emulator-server.mjs` usa Auth/Firestore locais e `askWorkspaceChat`, sem substituir o contrato Callable implantado. O frontend recusa o modo em build e fora de loopback, exibe fixtures identificadas e não faz a verificação pública da chave Firebase remota nesse modo. A conta técnica HML não é usada ou provisionada. O padrão de desenvolvimento/publicação continua no ADR 011.
 
 `npm run deploy -- --environment=homologacao|producao --ci-run=ID` exige checkout limpo na branch correta e CI de push completo aprovado para o mesmo SHA, e solicita publicação pelo workflow protegido. Não invoca Firebase localmente. O Actions repete as validações, exige aprovação de produção, compila com configuração real e confere a identidade dos arquivos antes de publicar. Contrato, aprovação externa do workflow e limites IAM estão em [CI/CD](ci-cd.md). O Firebase não garante atomicidade entre serviços; em falha parcial, conferir recursos e preservar evidências antes de repetir.
 
