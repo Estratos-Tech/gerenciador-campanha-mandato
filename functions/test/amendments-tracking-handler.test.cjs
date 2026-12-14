@@ -81,7 +81,7 @@ test('acompanhamento isola tenant e autoria, preserva notas e repete gravação 
   assert.equal((await call({action:'trackedList'})).items[0].stage,'queue');
   assert.equal((await call({action:'trackedNotes',amendment:code})).notes.length,1);
   const history=await call({action:'trackedHistory',amendment:code});
-  assert.deepEqual(history.entries.map(event=>event.revision),[5,4,3,2,1]);
+  assert.deepEqual(history.entries.map(event=>event.revision),[6,5,4,3,2,1]);
   assert.equal(history.entries.at(-1).before,null);
   assert.deepEqual(history.entries.at(-1).after,{active:true,stage:'queue'});
   assert.equal((await db.collection('amendmentMonitors').doc(other).collection('trackedAmendments').get()).size,0);

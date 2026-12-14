@@ -87,3 +87,5 @@ Os formulários `/political/inscricao?convite=…` e `/political/pesquisa?token=
 
 
 No submenu **Agenda e eventos**, **Agenda Oficial** (`/political/agenda-oficial`) usa a mesma interface da agenda operacional, com estilos Stitch e dados sintéticos. **Agenda Interna** (`/political/agenda`, também acessível por `/political/eventos`) mantém o fluxo C08 de organização de eventos. A entrada de Agenda Oficial em TEST exige `political.events` e `politica.eventos.read`. Quem tem somente leitura consulta os compromissos e as fontes oficiais simuladas. Em TEST, criação, edição e a área de mobilização exigem também `politica.eventos.write`. Veja a [passagem da Agenda Oficial](specs/mandato-prime-political-stitch-progress.md#agenda-oficial-do-legado-no-stitch-test).
+
+A gestão de equipe aguarda a restauração da sessão e a leitura das permissões antes de avaliar o acesso. Uma falha transitória de consulta oferece nova tentativa. A entrada pelo convite de equipe permite autenticar e aceitar o vínculo antes de abrir a navegação do gabinete. O catálogo de perfis inicia pelo filtro Ativos e agrupa permissões por área na visualização e na edição.

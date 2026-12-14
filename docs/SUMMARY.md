@@ -160,3 +160,5 @@
 - [ADR 048 — Desativação do App Check nas Callables](adr/ADR-048-desativacao-app-check.md)
 
 - [Central de e-mails](specs/platform-email-delivery-contract.md)
+
+- [ADR 049 — Arquivamento de perfis de sistema](adr/ADR-049-arquivamento-perfis-sistema.md)

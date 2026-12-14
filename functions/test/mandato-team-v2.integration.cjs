@@ -115,6 +115,23 @@ test("C02 v2 nomes não autorizam; catálogo/grants desconhecidos, tenant e auto
     reason("POLICY_UNAVAILABLE"),
   );
 });
+test("arquiva perfil de sistema sem vínculos e preserva gestor e ações", async () => {
+  const f = await setupV2(db);
+  const profileId = Object.keys(MANDATO_PROFILES).find(id => id !== "gestor_gabinete");
+  const before = (await f.call({ action: "getProfile", profileId })).profile;
+  await f.custom("substituto", before.permissionIds);
+  const actor = db.doc(`users/${f.a}`);
+  const current = (await actor.get()).get("profileIds");
+  await actor.update({ profileIds: [...current.filter(id => id !== profileId), "substituto"].sort() });
+  const request = { action: "archiveProfile", profileId, operationId: randomUUID(), expectedRevision: before.revision, expectedPolicyRevision: 1 };
+  const receipt = await f.call(request);
+  assert.deepEqual(await f.call(request), receipt);
+  const after = (await f.call({ action: "getProfile", profileId })).profile;
+  assert.equal(after.status, "archived");
+  assert.deepEqual(after.permissionIds, before.permissionIds);
+  const available = await f.call({ action: "listAssignableProfiles" });
+  assert.equal(available.items.some(profile => profile.id === profileId), false);
+});
 test("C02 v2 protege sistema e perfil próprio, revalida delegação atual e resultante", async () => {
   const f = await setupV2(db);
   await assert.rejects(

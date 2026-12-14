@@ -175,3 +175,5 @@ A prévia Stitch TEST contém as rotas de Consulta e Alertas de Programas (`/bud
 ## Adoção política no Stitch TEST
 
 O shell React/Vite TEST compõe diretório e suíte C07–C09 com componentes Stitch, paleta central e estado sintético por sessão/tenant. A seleção da fonte mantém a prévia separada das Callables reais e revalida permissões nas operações simuladas. `feedback` mapeia a Callable existente `mandatoFeedback`; não introduz novo endpoint ou arquitetura. [Etapas, rotas, validação e limites](specs/mandato-prime-political-stitch-progress.md). Os gates e a infraestrutura remota permanecem inalterados por essa adoção.
+
+O arquivamento de perfis de sistema sem vínculos ativos segue o [ADR 049](adr/ADR-049-arquivamento-perfis-sistema.md).

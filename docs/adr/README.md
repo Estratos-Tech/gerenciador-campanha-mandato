@@ -81,3 +81,5 @@ Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome c
 - [ADR 047 — Aceite do gabinete antes da confirmação do e-mail](ADR-047-aceite-antes-da-confirmacao.md)
 
 - [ADR 048 — Desativação do App Check nas Callables](ADR-048-desativacao-app-check.md)
+
+- [ADR 049 — Arquivamento de perfis de sistema](ADR-049-arquivamento-perfis-sistema.md)

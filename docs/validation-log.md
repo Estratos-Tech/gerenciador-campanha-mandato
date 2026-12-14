@@ -1,5 +1,10 @@
 # Registro de validações
 
+## 2026-12-14 — Jornada 2, equipe e perfis
+
+A tela permite emitir e copiar convite de equipe, aceitar em outra sessão e carregar o gabinete. O carregamento e a falha transitória de consulta têm estados próprios. As permissões são agrupadas por área e o filtro inicial mostra perfis ativos. O arquivamento de perfis de sistema segue o ADR 049. Foram publicados em homologação os serviços mandatoMembership e mandatoTeam e confirmados ativos. Nesta entrega passaram 13 cenários Playwright com Firebase sintético, 26 testes de governança/vínculos no emulador, o build das Functions, TypeScript do frontend e check:docs. A validação do percurso com duas contas reais continua pendente.
+
+
 ## 2026-12-05 — App Check do console da plataforma
 
 `mandatoPlatform` deixou de exigir App Check; autenticação Firebase, autorização persistida de plataforma e validação de cada ação continuam no backend. `mandatoTeam` e as demais Functions mantêm a exigência. A mudança está registrada no [ADR 022](adr/ADR-022-app-check-plataforma.md).
