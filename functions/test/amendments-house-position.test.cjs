@@ -31,7 +31,7 @@ test('projects the current Chamber position without mixing a Senate author',()=>
   assert.equal(result.universe.matched,500);
 });
 
-test('benchmark requires complete unique Chamber membership and handles ties without alphabetical rank',()=>{
+test('benchmark requires unique Chamber membership and handles ties without alphabetical rank',()=>{
  const deputies=Array.from({length:500},(_,i)=>({name:`Pessoa Sintética ${i}`,state:'RO'}));
  const authors=deputies.map((deputy,i)=>({code:String(i).padStart(4,'0'),name:deputy.name,paid:100,committed:200}));
  const input={year:2026,executionYear:2026,authorCode:'0007',quota:1000,authors,deputies,senateNames:new Set(),sourcePublishedAt:'2026-12-01T00:00:00Z'};
@@ -39,7 +39,7 @@ test('benchmark requires complete unique Chamber membership and handles ties wit
  const result=projectHousePosition({...input,authors:[...authors,extra]});
  assert.equal(result.rank,1);assert.equal(result.projectedRank,1);assert.equal(result.totalDeputies,500);
  assert.equal(result.universe.excludedAuthors,1);assert.equal(result.houseAveragePaid,100);
- for(const invalid of [{authors:authors.slice(1)},{authors:[...authors,{...authors[0],code:'9998'}]},
+ for(const invalid of [{authors:[...authors,{...authors[0],code:'9998'}]},
   {authors:[...authors,authors[0]]},{deputies:[...deputies.slice(1),deputies[1]]},{sourcePublishedAt:null},
   {authors:authors.map((author,i)=>i?author:{...author,paid:Number.MAX_SAFE_INTEGER})}])
   assert.throws(()=>projectHousePosition({...input,...invalid}));
@@ -49,11 +49,11 @@ test('benchmark CSV aggregation validates scope and duplicates and sums cents wi
  const {aggregateHouseExecutions}=require('../lib/amendments-house-position');
  const row={anodaemenda:'2026',codigodaemenda:'202699990001',codigodoautordaemenda:'9999',nomedoautordaemenda:'Pessoa Sintética',
   tipodeemenda:'Individual',valorpago:'0,10',valorrestosapagarpagos:'0,20',valorempenhado:'0,50'};
- assert.equal(aggregateHouseExecutions([row],2026)[0].paid,0.3);
+ assert.equal(aggregateHouseExecutions([row],2026).authors[0].paid,0.3);
  assert.throws(()=>aggregateHouseExecutions([row,row],2026),/repetida/);
  for(const invalid of [{anodaemenda:'2025'},{codigodaemenda:'202688880001'},{valorpago:''},{tipodeemenda:'Bancada'}])
   assert.throws(()=>aggregateHouseExecutions([{...row,...invalid}],2026));
- assert.equal(aggregateHouseExecutions([row,{...row,codigodaemenda:'202699990002',valorpago:'-0,10',valorrestosapagarpagos:'0,00'}],2026)[0].paid,0.2);
+ assert.equal(aggregateHouseExecutions([row,{...row,codigodaemenda:'202699990002',valorpago:'-0,10',valorrestosapagarpagos:'0,00'}],2026).authors[0].paid,0.2);
 });
 
 test('does not project a report scenario outside the current execution',()=>{

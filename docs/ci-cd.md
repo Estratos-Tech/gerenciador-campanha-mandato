@@ -40,7 +40,7 @@ A fixture de compilação nunca é usada por `dev`, Compose ou publicação. O j
 
 - Usa Node.js 22 e Java 21.
 - Executa `npm run test:integration`: compila Functions e inicia apenas o emulador Firestore por `emulators:exec`, com `firebase.test.json` e projeto fictício `demo-campanha-bb`.
-- Executa os cinco arquivos existentes: handlers bancários, regras multi-tenant, WhatsApp, pesquisa legislativa e autorização de emendas.
+- Executa os arquivos legados de integração, incluindo a cota RP6, e descobre as suítes `*.integration.cjs` conforme [Testes](testing.md).
 - Não executa `test:bb:connection`, seed em projeto real ou testes externos de pagamento/mensagens.
 
 ### Publicação em homologação

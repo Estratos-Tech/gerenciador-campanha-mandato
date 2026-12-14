@@ -62,7 +62,7 @@ async function executions(year:number){
       'codigodaemenda','anodaemenda','codigodoautordaemenda','nomedoautordaemenda',
       'tipodeemenda','valorempenhado','valorpago','valorrestosapagarpagos',
     ]);
-  return {authors:aggregateHouseExecutions(result.rows,year),sourcePublishedAt:version.publishedAt,provenance:{url:version.url,etag:version.etag,memberHash:result.memberHash}};
+  return {...aggregateHouseExecutions(result.rows,year),sourcePublishedAt:version.publishedAt,provenance:{url:version.url,etag:version.etag,memberHash:result.memberHash}};
 }
 
 function cents(value:number){
@@ -70,8 +70,8 @@ function cents(value:number){
   if(!Number.isFinite(value)||!Number.isSafeInteger(result))throw new Error('Valor comparativo acima da precisão segura.');
   return result;
 }
-export function aggregateHouseExecutions(rows:readonly Record<string,string>[],year:number):AuthorExecution[]{
-  const authors=new Map<string,AuthorExecution>(),seen=new Set<string>();
+export function aggregateHouseExecutions(rows:readonly Record<string,string>[],year:number):{authors:AuthorExecution[];ambiguousCodes:string[]}{
+  const authors=new Map<string,AuthorExecution>(),seen=new Set<string>(),ambiguousCodes=new Set<string>();
   for(const row of rows){
     const code=String(row.codigodoautordaemenda||''),name=String(row.nomedoautordaemenda||'').trim();
     if(!/^\d{4}$/.test(code)||!name||row.anodaemenda!==String(year)||
@@ -80,13 +80,13 @@ export function aggregateHouseExecutions(rows:readonly Record<string,string>[],y
     const identity=JSON.stringify(Object.entries(row).sort(([a],[b])=>a.localeCompare(b)));
     if(seen.has(identity))throw new Error('Linha repetida no arquivo comparativo.');seen.add(identity);
     const current=authors.get(code)||{code,name,paid:0,committed:0};
-    if(normalize(current.name)!==normalize(name))throw new Error('Autoria comparativa ambígua.');
+    if(normalize(current.name)!==normalize(name))ambiguousCodes.add(code);
     const paid=cents(current.paid)+cents(safeMoney(row.valorpago))+cents(safeMoney(row.valorrestosapagarpagos));
     const committed=cents(current.committed)+cents(safeMoney(row.valorempenhado));
     if(!Number.isSafeInteger(paid)||!Number.isSafeInteger(committed))throw new Error('Total comparativo acima da precisão segura.');
     authors.set(code,{code,name:current.name,paid:paid/100,committed:committed/100});
   }
-  return [...authors.values()];
+  return {authors:[...authors.values()].filter(author=>!ambiguousCodes.has(author.code)),ambiguousCodes:[...ambiguousCodes].sort()};
 }
 
 export function projectHousePosition(input:{
@@ -105,12 +105,12 @@ export function projectHousePosition(input:{
   // Only positive exact matches to the current Chamber roster enter the universe.
   const chamber=input.authors.filter(author=>deputyNames.has(normalize(author.name)));
   const matches=new Set(chamber.map(author=>normalize(author.name)));
-  if(chamber.length!==input.deputies.length||matches.size!==chamber.length)
-    throw new Error('Composição da Câmara sem correspondência financeira unívoca e completa.');
+  if(matches.size!==chamber.length)
+    throw new Error('Composição da Câmara sem correspondência financeira unívoca.');
   for(const author of chamber){cents(author.paid);cents(author.committed);}
   const own=chamber.find(author=>author.code===input.authorCode);
   const ownDeputy=own&&deputyNames.get(normalize(own.name));
-  if(!own||!ownDeputy)throw new Error('Parlamentar fora do universo comparativo confirmado da Câmara.');
+  if(input.ambiguousCodes?.includes(input.authorCode)||!own||!ownDeputy)throw new Error('Parlamentar fora do universo comparativo confirmado da Câmara.');
   const quota=cents(input.quota);if(quota<=0)throw new Error('Cota comparativa sem base positiva.');
   const stateAuthors=chamber.filter(author=>deputyNames.get(normalize(author.name))!.state===ownDeputy.state);
   const ownPaid=cents(own.paid),awaiting=Math.max(0,cents(own.committed)-ownPaid),projectedPaid=ownPaid+awaiting;
@@ -121,20 +121,21 @@ export function projectHousePosition(input:{
     let total=0;for(const author of authors){total+=cents(author.paid);if(!Number.isSafeInteger(total))throw new Error('Média acima da precisão segura.');}
     return Math.round(total/authors.length)/100;
   };
-  return {year:input.year,executionYear:input.executionYear,currentExecution:true,status:'available' as const,coverage:'confirmed' as const,rank,
+  const partial=chamber.length<input.deputies.length;
+  return {year:input.year,executionYear:input.executionYear,currentExecution:true,status:'available' as const,coverage:partial?'partial' as const:'confirmed' as const,rank,
     totalDeputies:chamber.length,paidPercentage:Number((ownPaid/quota*100).toFixed(2)),
     houseAveragePercentage:null,stateAveragePercentage:null,state:ownDeputy.state,committedAwaitingPayment:awaiting/100,
     projectedRank,quota:quota/100,sourcePublishedAt:input.sourcePublishedAt,checkedAt,
     rankingBasis:'PUBLISHED_RP6_PAID_INCLUDING_REMAINS' as const,houseAveragePaid:average(chamber),stateAveragePaid:average(stateAuthors),
-    universe:{definition:'CURRENT_DEPUTIES_EXACT_NAME' as const,expected:input.deputies.length,matched:chamber.length,excludedAuthors:input.authors.length-chamber.length},
+    universe:{definition:'CURRENT_DEPUTIES_EXACT_NAME' as const,expected:input.deputies.length,matched:chamber.length,excludedAuthors:input.authors.length-chamber.length+(input.ambiguousCodes?.length||0)},
     scenario:{kind:'SIMULATION' as const,additionalPaid:awaiting/100,projectedPaid:projectedPaid/100,rank:projectedRank},provenance:null,
-    message:'RP6 do exercício vigente: pago no exercício mais restos pagos, na posição publicada. Universo: composição atual da Câmara, com correspondência exata e unívoca de nome no arquivo oficial. Empates compartilham posição. Médias em reais; percentuais médios indisponíveis sem cotas individuais dos pares. O cenário simula pagamento do saldo empenhado e não altera a posição oficial nem prevê pagamento.'};
+    message:`RP6 do exercício vigente: pago no exercício mais restos pagos, na posição publicada. Universo: composição atual da Câmara, com correspondência exata e unívoca de nome no arquivo oficial. ${partial?'Cobertura parcial: posição e médias somente entre os deputados conciliados, não a classificação completa da Câmara. ':''}Empates compartilham posição. Médias em reais; percentuais médios indisponíveis sem cotas individuais dos pares. O cenário simula pagamento do saldo empenhado e não altera a posição oficial nem prevê pagamento.`};
 }
 
 async function loadHousePosition(year:number,executionYear:number,authorCode:string,quota:number):Promise<HousePosition>{
   if(year!==executionYear)return projectHousePosition({year,executionYear,authorCode,quota,authors:[],deputies:[],senateNames:new Set(),sourcePublishedAt:null});
   const [execution,deputyRows]=await Promise.all([executions(year),deputies()]);
-  return {...projectHousePosition({year,executionYear,authorCode,quota,authors:execution.authors,deputies:deputyRows.rows,senateNames:new Set(),sourcePublishedAt:execution.sourcePublishedAt}),
+  return {...projectHousePosition({year,executionYear,authorCode,quota,authors:execution.authors,ambiguousCodes:execution.ambiguousCodes,deputies:deputyRows.rows,senateNames:new Set(),sourcePublishedAt:execution.sourcePublishedAt}),
     provenance:{archive:execution.provenance,chamber:deputyRows.provenance}};
 }
 
