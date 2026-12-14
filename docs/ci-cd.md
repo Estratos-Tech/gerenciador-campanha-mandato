@@ -191,3 +191,7 @@ O GitHub Environment `homologacao` fornece `vars.FIREBASE_APP_CHECK_SITE_KEY`. O
 O provisionamento externo segue [Operação — App Check](operations.md#app-check-para-equipe-c02-em-homologação). A chave pública pertence a Environment variables, não a Secret Manager nem à coleção cifrada de credenciais backend. A chave secreta do provedor não entra em `VITE_*`, YAML, `GITHUB_ENV` ou bundle. Não substituir uma pela outra.
 
 `npm run check:build` injeta uma chave pública sintética de compilação, separada do fluxo de deploy; ela não atesta requisições. Nenhuma fixture é fallback para a variável real do job. O workflow não fornece debug token, não desativa `enforceAppCheck` e não habilita os gates C02. A passagem para E2E está no [roteiro de ambiente](specs/mandato-prime-backend-readiness.md#e2e-autenticado-de-equipe-em-homologação).
+
+## Publicação da Jornada 1
+
+Um push em `developer` com `[deploy:jornada-1]` na mensagem do commit final executa as validações usuais e publica em homologação as seis Callables de acesso, plataforma, IAM, faturamento, ativação e confirmação da conta. O workflow lê os dois gates de plataforma da Function de faturamento já publicada e interrompe a publicação se não conseguir determinar seus valores. O frontend Next.js desta etapa pode ser executado pelo [roteiro local](../frontend/README.md).

@@ -1,0 +1,3439 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { updatePassword } from "firebase/auth";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  Landmark,
+  Layers,
+  Lock,
+  LogOut,
+  MailCheck,
+  Moon,
+  RefreshCw,
+  Send,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  UserCheck,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { ShellScenario, useMandato } from "@/components/MandatoProvider";
+import { getFirebaseServices } from "@/lib/firebase";
+import { SuperadminConsolePanel } from "@/components/screens/SuperadminConsolePanel";
+import {
+  BackendCallableError,
+  callCallable,
+  generateOperationId,
+  mapFirebaseAuthErrorToPtBr,
+  mapReasonToPtBr,
+} from "@/lib/backend/callables";
+import {
+  AvatarInitials,
+  Badge,
+  CursorCard,
+  GlassPanel,
+  Modal,
+  PageHeader,
+} from "@/components/ui/SpatialPrimitives";
+
+interface TeamMemberDto {
+  uid: string;
+  displayName?: string;
+  name?: string;
+  active: boolean;
+  revision: number;
+  profileIds: string[];
+  role?: string;
+}
+
+interface TeamProfileDto {
+  id: string;
+  name: string;
+  kind: "system" | "custom";
+  status: "active" | "archived";
+  revision: number;
+  permissionIds?: string[];
+  permissionCount?: number;
+}
+
+interface PermissionCatalogItemDto {
+  id: string;
+  areaId: string;
+  label: string;
+  delegable: boolean;
+}
+
+interface SessionInvitationRecord {
+  invitationId: string;
+  recipientMasked: string;
+  profileIds: string[];
+  revision: number;
+  state: "pending" | "accepted" | "revoked" | "expired";
+  expiresAt: string;
+  token?: string;
+}
+
+function maskEmail(email: string): string {
+  const [local, domain] = email.trim().split("@");
+  if (!local || !domain) return email;
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
+export function GestaoAcessosView() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const inviteTeamTokenParam = searchParams.get("conviteEquipe");
+
+  const {
+    user,
+    authReady,
+    accessContext,
+    navigationContext,
+    supportToken,
+    hasPermission,
+    signInWithEmail,
+    signInWithGoogle,
+    registerWithEmail,
+    sendVerification,
+    reloadCurrentUser,
+    refreshSessionContext,
+    markSessionRevoked,
+    logOut,
+    showToast,
+  } = useMandato();
+
+  const [tab, setTab] = useState<"membros" | "perfis" | "convites">(
+    inviteTeamTokenParam ? "convites" : "membros",
+  );
+  const [loading, setLoading] = useState(false);
+  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
+  const [loadingMoreProfiles, setLoadingMoreProfiles] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [policyRevision, setPolicyRevision] = useState<number>(
+    navigationContext?.policyRevision ?? 1,
+  );
+
+  // Team members, profiles, permissions & cursors
+  const [members, setMembers] = useState<TeamMemberDto[]>([]);
+  const [membersNextCursor, setMembersNextCursor] = useState<string | null>(null);
+  const [memberActiveFilter, setMemberActiveFilter] = useState<"all" | "active" | "inactive">("all");
+  const [profiles, setProfiles] = useState<TeamProfileDto[]>([]);
+  const [profilesNextCursor, setProfilesNextCursor] = useState<string | null>(null);
+  const [profileStatusFilter, setProfileStatusFilter] = useState<"all" | "active" | "archived">("all");
+  const [assignableProfiles, setAssignableProfiles] = useState<TeamProfileDto[]>([]);
+  const [permCatalog, setPermCatalog] = useState<PermissionCatalogItemDto[]>([]);
+
+  // Assign profiles modal
+  const [editingMember, setEditingMember] = useState<TeamMemberDto | null>(null);
+  const [selectedProfileIds, setSelectedProfileIds] = useState<string[]>([]);
+
+  // Create/Edit custom profile modal
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [editingProfile, setEditingProfile] = useState<TeamProfileDto | null>(null);
+  const [profileName, setProfileName] = useState("");
+  const [profilePermIds, setProfilePermIds] = useState<string[]>([]);
+
+  // Team Invitation Creation
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteProfileIds, setInviteProfileIds] = useState<string[]>([]);
+  const [inviteDays, setInviteDays] = useState<number>(3);
+  const [sessionInvites, setSessionInvites] = useState<SessionInvitationRecord[]>([]);
+  const [inspectInviteId, setInspectInviteId] = useState("");
+  const [inspectedInvite, setInspectedInvite] = useState<SessionInvitationRecord | null>(null);
+
+  // Team Invitation Acceptance state (?conviteEquipe=...)
+  const [acceptTokenInput, setAcceptTokenInput] = useState(inviteTeamTokenParam || "");
+  const [acceptCreatingPassword, setAcceptCreatingPassword] = useState(false);
+  const [acceptEmail, setAcceptEmail] = useState("");
+  const [acceptPassword, setAcceptPassword] = useState("");
+  const [acceptConfirmPassword, setAcceptConfirmPassword] = useState("");
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [teamInviteAccepted, setTeamInviteAccepted] = useState(false);
+  const [pendingTeamOp, setPendingTeamOp] = useState<{
+    kind: "team" | "membership";
+    operationId: string;
+    label: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (inviteTeamTokenParam) {
+      setAcceptTokenInput(inviteTeamTokenParam);
+      setTab("convites");
+    }
+  }, [inviteTeamTokenParam]);
+
+  const effectiveSupportToken = supportToken || undefined;
+  const isV2 = accessContext?.workspace?.authorizationMode === "c02-v2";
+  const isLegacyWorkspace = Boolean(accessContext?.workspace) && !isV2;
+  const canReadMembers = Boolean(effectiveSupportToken) || hasPermission("gabinete.equipe.read");
+  const canReadProfiles = Boolean(effectiveSupportToken) || hasPermission("gabinete.perfis.read");
+  const canAssign = !effectiveSupportToken && hasPermission("gabinete.perfis.assign");
+  const canInvite = !effectiveSupportToken && hasPermission("gabinete.equipe.invite") && canAssign;
+  const canToggleActive =
+    !effectiveSupportToken &&
+    (hasPermission("gabinete.equipe.update") || hasPermission("gabinete.equipe.deactivate"));
+  const canManageProfiles =
+    !effectiveSupportToken &&
+    (hasPermission("gabinete.perfis.create") ||
+      hasPermission("gabinete.perfis.update") ||
+      hasPermission("gabinete.perfis.archive"));
+
+  const loadTeamData = useCallback(async () => {
+    if (!user || (!isV2 && !effectiveSupportToken)) return;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const supportPayload = effectiveSupportToken ? { supportToken: effectiveSupportToken } : {};
+
+      if (canReadMembers) {
+        const membersRes = await callCallable<
+          Record<string, unknown>,
+          { policyRevision: number; items: TeamMemberDto[]; nextCursor: string | null }
+        >("mandatoTeam", {
+          version: 2,
+          action: "listMembers",
+          pageSize: 20,
+          ...(memberActiveFilter !== "all" ? { active: memberActiveFilter === "active" } : {}),
+          ...supportPayload,
+        });
+        setMembers(membersRes.items || []);
+        setMembersNextCursor(membersRes.nextCursor ?? null);
+        setPolicyRevision(membersRes.policyRevision);
+      }
+
+      if (canReadProfiles) {
+        try {
+          const profRes = await callCallable<
+            Record<string, unknown>,
+            { policyRevision: number; items: TeamProfileDto[]; nextCursor: string | null }
+          >("mandatoTeam", {
+            version: 2,
+            action: "listProfiles",
+            pageSize: 20,
+            ...(profileStatusFilter !== "all" ? { status: profileStatusFilter } : {}),
+            ...supportPayload,
+          });
+          setProfiles(profRes.items || []);
+          setProfilesNextCursor(profRes.nextCursor ?? null);
+          setPolicyRevision(profRes.policyRevision);
+        } catch (profErr) {
+          // Em modo suporte, a sessão pode conter apenas leitura de equipe sem leitura de perfis
+          if (!effectiveSupportToken) throw profErr;
+        }
+      }
+
+      if (canAssign) {
+        const collectPaged = async <T,>(action: string): Promise<T[]> => {
+          const all: T[] = [];
+          let cursor: string | undefined;
+          for (let page = 0; page < 10; page++) {
+            const res = await callCallable<
+              Record<string, unknown>,
+              { items: T[]; nextCursor: string | null }
+            >("mandatoTeam", {
+              version: 2,
+              action,
+              pageSize: 50,
+              ...(cursor ? { cursor } : {}),
+            });
+            all.push(...(res.items || []));
+            if (!res.nextCursor) break;
+            cursor = res.nextCursor;
+          }
+          return all;
+        };
+
+        const [assignItems, catalogItems] = await Promise.all([
+          collectPaged<TeamProfileDto>("listAssignableProfiles"),
+          collectPaged<PermissionCatalogItemDto>("listPermissionCatalog"),
+        ]);
+        setAssignableProfiles(assignItems);
+        setPermCatalog(catalogItems);
+      }
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao carregar equipe.");
+      if (n.reason === "ACTION_FORBIDDEN" && !effectiveSupportToken) {
+        markSessionRevoked(n.reason);
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    canAssign,
+    canReadMembers,
+    canReadProfiles,
+    effectiveSupportToken,
+    isV2,
+    markSessionRevoked,
+    memberActiveFilter,
+    profileStatusFilter,
+    user,
+  ]);
+
+  useEffect(() => {
+    void loadTeamData();
+  }, [loadTeamData]);
+
+  async function handleLoadMoreMembers() {
+    if (!membersNextCursor || loadingMoreMembers) return;
+    setLoadingMoreMembers(true);
+    setErrorMsg(null);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { policyRevision: number; items: TeamMemberDto[]; nextCursor: string | null }
+      >("mandatoTeam", {
+        version: 2,
+        action: "listMembers",
+        pageSize: 20,
+        cursor: membersNextCursor,
+        ...(memberActiveFilter !== "all" ? { active: memberActiveFilter === "active" } : {}),
+        ...(effectiveSupportToken ? { supportToken: effectiveSupportToken } : {}),
+      });
+      setMembers((prev) => [...prev, ...(res.items || [])]);
+      setMembersNextCursor(res.nextCursor ?? null);
+      setPolicyRevision(res.policyRevision);
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao carregar mais membros.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+      if (n.reason === "REVISION_CONFLICT") {
+        await loadTeamData();
+      }
+    } finally {
+      setLoadingMoreMembers(false);
+    }
+  }
+
+  async function handleLoadMoreProfiles() {
+    if (!profilesNextCursor || loadingMoreProfiles) return;
+    setLoadingMoreProfiles(true);
+    setErrorMsg(null);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { policyRevision: number; items: TeamProfileDto[]; nextCursor: string | null }
+      >("mandatoTeam", {
+        version: 2,
+        action: "listProfiles",
+        pageSize: 20,
+        cursor: profilesNextCursor,
+        ...(profileStatusFilter !== "all" ? { status: profileStatusFilter } : {}),
+        ...(effectiveSupportToken ? { supportToken: effectiveSupportToken } : {}),
+      });
+      setProfiles((prev) => [...prev, ...(res.items || [])]);
+      setProfilesNextCursor(res.nextCursor ?? null);
+      setPolicyRevision(res.policyRevision);
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao carregar mais perfis.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+      if (n.reason === "REVISION_CONFLICT") {
+        await loadTeamData();
+      }
+    } finally {
+      setLoadingMoreProfiles(false);
+    }
+  }
+
+  const inviteTeamUrl = (token: string) => {
+    if (typeof window === "undefined") return `?conviteEquipe=${token}`;
+    return `${window.location.origin}/gestao-acessos?conviteEquipe=${encodeURIComponent(token)}`;
+  };
+
+  async function handleInspectPendingOperation() {
+    if (!pendingTeamOp) return;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      if (pendingTeamOp.kind === "team") {
+        const res = await callCallable<Record<string, unknown>, { status: string; revision?: number }>(
+          "mandatoTeam",
+          { version: 2, action: "inspectOperation", operationId: pendingTeamOp.operationId },
+        );
+        showToast(`Operação (${pendingTeamOp.label}): status ${res.status}.`, "info");
+      } else {
+        const res = await callCallable<Record<string, unknown>, { status: string; revision?: number }>(
+          "mandatoMembership",
+          {
+            version: 2,
+            action: "inspectMembershipOperation",
+            operationId: pendingTeamOp.operationId,
+          },
+        );
+        showToast(`Convite/Membro (${pendingTeamOp.label}): status ${res.status}.`, "info");
+      }
+      setPendingTeamOp(null);
+      await loadTeamData();
+      await refreshSessionContext();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Não foi possível consultar recibo.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAssignProfilesSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingMember || selectedProfileIds.length === 0) return;
+    const operationId = generateOperationId();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await callCallable("mandatoTeam", {
+        version: 2,
+        action: "assignProfiles",
+        uid: editingMember.uid,
+        profileIds: [...selectedProfileIds].sort(),
+        operationId,
+        expectedPolicyRevision: policyRevision,
+        expectedRevision: editingMember.revision,
+      });
+      const memberLabel = editingMember.displayName || editingMember.name || "Membro";
+      setEditingMember(null);
+      showToast(`Perfis de ${memberLabel} atualizados.`, "success");
+      await loadTeamData();
+      await refreshSessionContext();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao atribuir perfis.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "team", operationId, label: "Atribuir perfis" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleToggleMemberActive(m: TeamMemberDto) {
+    const operationId = generateOperationId();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await callCallable("mandatoMembership", {
+        version: 2,
+        action: "setMemberActive",
+        uid: m.uid,
+        active: !m.active,
+        expectedRevision: m.revision,
+        expectedPolicyRevision: policyRevision,
+        operationId,
+      });
+      const memberLabel = m.displayName || m.name || "Membro";
+      showToast(
+        `${memberLabel} foi ${m.active ? "desativado(a)" : "reativado(a)"} no gabinete.`,
+        "success",
+      );
+      await loadTeamData();
+      await refreshSessionContext();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao alterar estado do membro.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "membership", operationId, label: "Alterar status membro" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCreateTeamInvite(e: React.FormEvent) {
+    e.preventDefault();
+    if (!inviteEmail.trim() || inviteProfileIds.length === 0) {
+      setErrorMsg("Informe o e-mail do destinatário e pelo menos um perfil delegável.");
+      return;
+    }
+    const operationId = generateOperationId();
+    const expiresAt = new Date(Date.now() + inviteDays * 86400000).toISOString();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { resourceId: string; revision: number; policyRevision: number; token?: string }
+      >("mandatoMembership", {
+        version: 2,
+        action: "createInvitation",
+        recipient: inviteEmail.trim().toLowerCase(),
+        profileIds: [...inviteProfileIds].sort(),
+        expiresAt,
+        operationId,
+        expectedPolicyRevision: policyRevision,
+      });
+      setSessionInvites((prev) => [
+        {
+          invitationId: res.resourceId,
+          recipientMasked: maskEmail(inviteEmail),
+          profileIds: [...inviteProfileIds].sort(),
+          revision: res.revision,
+          state: "pending",
+          expiresAt,
+          token: res.token,
+        },
+        ...prev,
+      ]);
+      setPolicyRevision(res.policyRevision);
+      setInviteModalOpen(false);
+      setInviteEmail("");
+      setInviteProfileIds([]);
+      setTab("convites");
+      showToast("Convite de equipe emitido! Copie e envie o link ao assessor.", "success");
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao emitir convite de equipe.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "membership", operationId, label: "Emitir convite equipe" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleReissueTeamInvite(inv: SessionInvitationRecord) {
+    const operationId = generateOperationId();
+    const expiresAt = new Date(Date.now() + 3 * 86400000).toISOString();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { resourceId: string; revision: number; policyRevision: number; token?: string }
+      >("mandatoMembership", {
+        version: 2,
+        action: "reissueInvitation",
+        invitationId: inv.invitationId,
+        expectedRevision: inv.revision,
+        expiresAt,
+        operationId,
+        expectedPolicyRevision: policyRevision,
+      });
+      setPolicyRevision(res.policyRevision);
+      const updatedRecord: SessionInvitationRecord = {
+        ...inv,
+        revision: res.revision,
+        expiresAt,
+        state: "pending",
+        token: res.token,
+      };
+      setSessionInvites((prev) => {
+        const exists = prev.some((item) => item.invitationId === inv.invitationId);
+        return exists
+          ? prev.map((item) => (item.invitationId === inv.invitationId ? updatedRecord : item))
+          : [updatedRecord, ...prev];
+      });
+      if (inspectedInvite?.invitationId === inv.invitationId) {
+        setInspectedInvite(updatedRecord);
+      }
+      showToast("Convite de equipe reemitido com novo link.", "success");
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Erro ao reemitir convite.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "membership", operationId, label: "Reemitir convite equipe" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRevokeTeamInvite(inv: SessionInvitationRecord) {
+    const operationId = generateOperationId();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { resourceId: string; revision: number; policyRevision: number }
+      >("mandatoMembership", {
+        version: 2,
+        action: "revokeInvitation",
+        invitationId: inv.invitationId,
+        expectedRevision: inv.revision,
+        operationId,
+        expectedPolicyRevision: policyRevision,
+      });
+      setPolicyRevision(res.policyRevision);
+      setSessionInvites((prev) =>
+        prev.map((item) =>
+          item.invitationId === inv.invitationId
+            ? { ...item, revision: res.revision, state: "revoked", token: undefined }
+            : item,
+        ),
+      );
+      if (inspectedInvite?.invitationId === inv.invitationId) {
+        setInspectedInvite({ ...inv, revision: res.revision, state: "revoked", token: undefined });
+      }
+      showToast("Convite de equipe revogado.", "info");
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Erro ao revogar convite.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "membership", operationId, label: "Revogar convite equipe" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAcceptTeamInvite() {
+    const cleanToken = acceptTokenInput.trim();
+    if (!cleanToken) {
+      setErrorMsg("Abra o link completo de convite recebido do administrador do gabinete.");
+      return;
+    }
+    const operationId = generateOperationId();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await callCallable("mandatoMembership", {
+        version: 2,
+        action: "acceptInvitation",
+        token: cleanToken,
+        operationId,
+      });
+      setTeamInviteAccepted(true);
+      showToast("Convite de equipe aceito! Carregando seu acesso ao gabinete...", "success");
+      await refreshSessionContext();
+      await loadTeamData();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao aceitar convite de equipe.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "membership", operationId, label: "Aceitar convite equipe" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSaveCustomProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!profileName.trim() || profilePermIds.length === 0) {
+      setErrorMsg("Informe o nome do perfil e selecione ao menos uma permissão.");
+      return;
+    }
+    const operationId = generateOperationId();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      if (editingProfile) {
+        await callCallable("mandatoTeam", {
+          version: 2,
+          action: "updateProfile",
+          profileId: editingProfile.id,
+          name: profileName.trim(),
+          permissionIds: [...profilePermIds].sort(),
+          operationId,
+          expectedPolicyRevision: policyRevision,
+          expectedRevision: editingProfile.revision,
+        });
+        showToast("Perfil customizado atualizado.", "success");
+      } else {
+        await callCallable("mandatoTeam", {
+          version: 2,
+          action: "createProfile",
+          name: profileName.trim(),
+          permissionIds: [...profilePermIds].sort(),
+          operationId,
+          expectedPolicyRevision: policyRevision,
+        });
+        showToast("Novo perfil criado com sucesso.", "success");
+      }
+      setProfileModalOpen(false);
+      setEditingProfile(null);
+      setProfileName("");
+      setProfilePermIds([]);
+      await loadTeamData();
+      await refreshSessionContext();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Erro ao salvar perfil.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "team", operationId, label: "Salvar perfil" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleArchiveProfile(p: TeamProfileDto) {
+    const operationId = generateOperationId();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await callCallable("mandatoTeam", {
+        version: 2,
+        action: "archiveProfile",
+        profileId: p.id,
+        operationId,
+        expectedPolicyRevision: policyRevision,
+        expectedRevision: p.revision,
+      });
+      showToast(`Perfil ${p.name} arquivado.`, "info");
+      await loadTeamData();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Não foi possível arquivar o perfil.");
+      if (n.isUncertain) {
+        setPendingTeamOp({ kind: "team", operationId, label: "Arquivar perfil" });
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      <PageHeader
+        eyebrow={`Governança do Gabinete · Política rev. ${policyRevision}`}
+        title="Gestão de Equipe, Perfis e Convites"
+        description="Gerencie assessores do gabinete, perfis por permissão e convites de equipe (distintos dos convites de implantação inicial)."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void loadTeamData()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>Atualizar</span>
+            </button>
+            {canInvite && (
+              <button
+                type="button"
+                onClick={() => setInviteModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Convidar Assessor</span>
+              </button>
+            )}
+          </div>
+        }
+      />
+
+      {effectiveSupportToken && (
+        <div
+          role="status"
+          className="p-3.5 rounded-md bg-light-tertiary-container/50 dark:bg-dark-tertiary-container/40 atomic-border text-body-sm flex items-center justify-between gap-2"
+        >
+          <span>
+            <strong>Modo Suporte ativo (somente leitura):</strong> consultando membros via{" "}
+            <code>supportToken</code> auditado. Alterações de equipe ficam desabilitadas.
+          </span>
+          <Badge tone="tertiary">Leitura Auditada</Badge>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-body-sm flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>{errorMsg}</span>
+          {pendingTeamOp && (
+            <button
+              type="button"
+              onClick={() => void handleInspectPendingOperation()}
+              className="px-3 py-1 rounded bg-light-surface dark:bg-dark-surface text-label-sm"
+            >
+              Consultar recibo ({pendingTeamOp.operationId.slice(0, 8)})
+            </button>
+          )}
+        </div>
+      )}
+
+      {isLegacyWorkspace && !effectiveSupportToken && !inviteTeamTokenParam && (
+        <div className="p-4 rounded-md bg-light-tertiary-container/40 atomic-border text-body-sm">
+          Este gabinete ainda opera no modo legado e não possui a gestão granular de equipe e perfis habilitada.
+        </div>
+      )}
+
+      {/* Navigation Tabs (ocultar abas do gabinete quando visitante sem vínculo abre convite) */}
+      {(isV2 || Boolean(effectiveSupportToken)) && (
+        <div className="inline-flex self-start p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant">
+          {(
+            [
+              { id: "membros", label: `Membros (${members.length})` },
+              { id: "perfis", label: `Perfis (${profiles.length})` },
+              { id: "convites", label: "Convites de Equipe" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={
+                tab === t.id
+                  ? "px-3.5 py-1.5 rounded-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn text-label-sm"
+                  : "px-3.5 py-1.5 rounded-sm text-label-sm text-light-on-surface-variant"
+              }
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* TAB 1: MEMBERS */}
+      {tab === "membros" && (isV2 || Boolean(effectiveSupportToken)) && (
+        <GlassPanel className="overflow-hidden flex flex-col">
+          {canReadMembers && (
+            <div className="p-3.5 border-b border-light-outline-variant/60 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex p-0.5 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant/70">
+                {(
+                  [
+                    { id: "all", label: "Todos" },
+                    { id: "active", label: "Ativos" },
+                    { id: "inactive", label: "Inativos" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setMemberActiveFilter(f.id)}
+                    className={
+                      memberActiveFilter === f.id
+                        ? "px-3 py-1 rounded-sm bg-light-surface dark:bg-dark-surface text-light-primary text-label-sm shadow-soft-btn"
+                        : "px-3 py-1 rounded-sm text-label-sm text-light-on-surface-variant"
+                    }
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[12px] text-light-outline">
+                Exibindo {members.length} membro(s)
+              </span>
+            </div>
+          )}
+          {!canReadMembers ? (
+            <div className="p-6 text-body-sm text-light-on-surface-variant">
+              Seu perfil atual não possui permissão para consultar membros ou você está aceitando um convite de equipe na aba{" "}
+              <strong>Convites de Equipe</strong>.
+            </div>
+          ) : members.length === 0 ? (
+            <div className="p-6 text-body-sm text-light-outline">
+              {loading ? "Carregando membros do gabinete..." : "Nenhum membro encontrado para o filtro selecionado."}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-body-sm">
+                <thead>
+                  <tr className="bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border-b border-light-outline-variant dark:border-dark-outline-variant text-label-sm uppercase text-light-outline">
+                    <th className="px-4 py-3">Membro</th>
+                    <th className="px-4 py-3">Perfis Atribuídos</th>
+                    <th className="px-4 py-3">Revisão</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+                  {members.map((m) => {
+                    const isSelf = m.uid === user?.uid;
+                    const memberName = m.displayName || m.name || "Membro";
+                    return (
+                      <tr key={m.uid}>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <AvatarInitials name={memberName} size="sm" />
+                            <div>
+                              <span className="font-medium block">
+                                {memberName} {isSelf ? "(Você)" : ""}
+                              </span>
+                              <span className="font-mono text-[11px] text-light-outline">{m.uid}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {m.profileIds.map((pid) => (
+                              <Badge key={pid} tone={pid === "gestor_gabinete" ? "primary" : "neutral"}>
+                                {profiles.find((p) => p.id === pid)?.name ?? pid}
+                              </Badge>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-mono-sm tabular-nums">rev. {m.revision}</td>
+                        <td className="px-4 py-3">
+                          <Badge tone={m.active ? "secondary" : "error"}>
+                            {m.active ? "Ativo" : "Inativo"}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex gap-1.5">
+                            {canAssign && !isSelf && m.active && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMember(m);
+                                  setSelectedProfileIds(m.profileIds);
+                                }}
+                                className="px-2.5 py-1 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container text-label-sm"
+                              >
+                                Alterar Perfis
+                              </button>
+                            )}
+                            {canToggleActive && !isSelf && (
+                              <button
+                                type="button"
+                                disabled={loading}
+                                onClick={() => void handleToggleMemberActive(m)}
+                                className="px-2.5 py-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
+                              >
+                                {m.active ? "Desativar" : "Reativar"}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {membersNextCursor && (
+                <div className="p-3 border-t border-light-outline-variant/60 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={loadingMoreMembers}
+                    onClick={() => void handleLoadMoreMembers()}
+                    className="px-4 py-2 rounded bg-light-surface-variant text-label-sm"
+                  >
+                    {loadingMoreMembers ? "Carregando..." : "Carregar mais membros"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </GlassPanel>
+      )}
+
+      {/* TAB 2: RBAC PROFILES */}
+      {tab === "perfis" && (isV2 || Boolean(effectiveSupportToken)) && (
+        <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-title-md">Perfis do Gabinete</h2>
+              <p className="text-body-sm text-light-on-surface-variant">
+                Perfis de sistema são protegidos e não podem ser editados. Perfis customizados respeitam a delegação máxima do seu usuário e o plano do gabinete.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex p-0.5 rounded bg-light-surface-variant/70">
+                {(
+                  [
+                    { id: "all", label: "Todos" },
+                    { id: "active", label: "Ativos" },
+                    { id: "archived", label: "Arquivados" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setProfileStatusFilter(f.id)}
+                    className={
+                      profileStatusFilter === f.id
+                        ? "px-3 py-1 rounded-sm bg-light-surface text-light-primary text-label-sm shadow-soft-btn"
+                        : "px-3 py-1 rounded-sm text-label-sm text-light-on-surface-variant"
+                    }
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              {canManageProfiles && hasPermission("gabinete.perfis.create") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProfile(null);
+                    setProfileName("");
+                    setProfilePermIds([]);
+                    setProfileModalOpen(true);
+                  }}
+                  className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                >
+                  Novo Perfil Customizado
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {profiles.map((p) => (
+              <div
+                key={p.id}
+                className="p-4 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 atomic-border flex flex-col gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-headline text-title-md block">{p.name}</span>
+                    <span className="font-mono text-[11px] text-light-outline">
+                      {p.id} · rev. {p.revision}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone={p.kind === "system" ? "primary" : "secondary"}>
+                      {p.kind === "system" ? "Sistema" : "Custom"}
+                    </Badge>
+                    <Badge tone={p.status === "active" ? "secondary" : "neutral"}>
+                      {p.status === "active" ? "Ativo" : "Arquivado"}
+                    </Badge>
+                  </div>
+                </div>
+                <p className="text-[12px] text-light-on-surface-variant">
+                  Permissões: {p.permissionIds ? p.permissionIds.length : p.permissionCount ?? "—"}
+                </p>
+                {p.kind === "custom" && p.status === "active" && canManageProfiles && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {hasPermission("gabinete.perfis.update") && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const detail = await callCallable<
+                              Record<string, unknown>,
+                              { profile: TeamProfileDto }
+                            >("mandatoTeam", {
+                              version: 2,
+                              action: "getProfile",
+                              profileId: p.id,
+                            });
+                            setEditingProfile(detail.profile);
+                            setProfileName(detail.profile.name);
+                            setProfilePermIds(detail.profile.permissionIds || []);
+                            setProfileModalOpen(true);
+                          } catch (err) {
+                            const n =
+                              err instanceof BackendCallableError
+                                ? err
+                                : new BackendCallableError("unknown", "Erro.");
+                            setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                      >
+                        Editar
+                      </button>
+                    )}
+                    {hasPermission("gabinete.perfis.archive") && (
+                      <button
+                        type="button"
+                        onClick={() => void handleArchiveProfile(p)}
+                        className="px-2.5 py-1 rounded text-light-error text-label-sm"
+                      >
+                        Arquivar
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          {profilesNextCursor && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                disabled={loadingMoreProfiles}
+                onClick={() => void handleLoadMoreProfiles()}
+                className="px-4 py-2 rounded bg-light-surface-variant text-label-sm"
+              >
+                {loadingMoreProfiles ? "Carregando..." : "Carregar mais perfis"}
+              </button>
+            </div>
+          )}
+        </GlassPanel>
+      )}
+
+      {/* TAB 3: TEAM INVITATIONS & ACCEPTANCE */}
+      {(tab === "convites" || Boolean(inviteTeamTokenParam && !isV2 && !effectiveSupportToken)) && (
+        <div
+          className={`grid grid-cols-1 ${
+            isV2 || canReadMembers ? "lg:grid-cols-12" : "max-w-xl"
+          } gap-gutter-lg`}
+        >
+          {/* Accept Team Invitation Card */}
+          <GlassPanel className={`${isV2 || canReadMembers ? "lg:col-span-6" : ""} p-gutter-lg flex flex-col gap-4`}>
+            <div>
+              <Badge tone="primary">Convite de Equipe</Badge>
+              <h2 className="font-headline text-title-md mt-2">
+                Aceitar Convite de Assessor / Membro
+              </h2>
+              <p className="text-body-sm text-light-on-surface-variant mt-1">
+                Este aceite vincula sua conta ao gabinete. Exige e-mail verificado idêntico ao destinatário do convite.
+              </p>
+            </div>
+
+            <div
+              className={`p-3 rounded atomic-border text-body-sm ${
+                acceptTokenInput
+                  ? "bg-light-secondary-container/30 text-light-on-surface"
+                  : "bg-light-surface-variant/50 text-light-on-surface-variant"
+              }`}
+            >
+              {acceptTokenInput
+                ? "Convite de equipe detectado automaticamente pelo link."
+                : "Abra o link completo de convite de equipe enviado pelo administrador do gabinete."}
+            </div>
+
+            {teamInviteAccepted ? (
+              <div className="p-4 rounded-md bg-light-secondary-container/35 atomic-border flex flex-col gap-3 text-body-sm">
+                <div className="flex items-center gap-2 font-semibold text-light-secondary">
+                  <CheckCircle2 className="w-5 h-5" />
+                  <span>Convite aceito e vínculo ativado no gabinete!</span>
+                </div>
+                <p className="text-light-on-surface-variant">
+                  Suas permissões já foram carregadas. Acesse o sistema para visualizar as páginas liberadas ao seu perfil.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => router.push("/dashboard")}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                  >
+                    <span>Abrir Gabinete</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/meu-perfil")}
+                    className="px-4 py-2.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                  >
+                    Meu Perfil
+                  </button>
+                </div>
+              </div>
+            ) : !authReady ? (
+              <p className="text-body-sm text-light-outline">Verificando sessão...</p>
+            ) : !user ? (
+              <div className="p-3.5 rounded-md bg-light-surface-variant/50 atomic-border flex flex-col gap-3">
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-surface border border-light-outline-variant text-label-sm shadow-soft-btn"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>Entrar com Google</span>
+                </button>
+                <div className="flex items-center gap-2 text-[11px] text-light-outline">
+                  <span className="h-px flex-1 bg-light-outline-variant" />
+                  <span>ou com e-mail e senha</span>
+                  <span className="h-px flex-1 bg-light-outline-variant" />
+                </div>
+                {acceptCreatingPassword ? (
+                  <div className="flex flex-col gap-2.5">
+                    <input
+                      type="email"
+                      value={acceptEmail}
+                      onChange={(e) => setAcceptEmail(e.target.value)}
+                      placeholder="E-mail convidado"
+                      className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="password"
+                        value={acceptPassword}
+                        onChange={(e) => setAcceptPassword(e.target.value)}
+                        placeholder="Criar senha (mín. 6 caracteres)"
+                        className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                      />
+                      <input
+                        type="password"
+                        value={acceptConfirmPassword}
+                        onChange={(e) => setAcceptConfirmPassword(e.target.value)}
+                        placeholder="Confirmar senha"
+                        className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setErrorMsg(null);
+                          if (!acceptEmail.trim() || acceptPassword.length < 6) {
+                            setErrorMsg("Informe um e-mail válido e senha com no mínimo 6 caracteres.");
+                            return;
+                          }
+                          if (acceptPassword !== acceptConfirmPassword) {
+                            setErrorMsg("A confirmação da senha não confere.");
+                            return;
+                          }
+                          try {
+                            await registerWithEmail(acceptEmail, acceptPassword);
+                            setVerificationSent(true);
+                            showToast("Conta criada e e-mail de verificação enviado! Confirme no seu e-mail e revalide.", "info");
+                          } catch (err) {
+                            if ((err as {code?:string})?.code === 'auth/email-already-in-use') {
+                              setAcceptCreatingPassword(false);setAcceptPassword('');setAcceptConfirmPassword('');
+                            }
+                            setErrorMsg(mapFirebaseAuthErrorToPtBr(err));
+                          }
+                        }}
+                        className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
+                      >
+                        Criar Senha e Verificar E-mail
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAcceptCreatingPassword(false);
+                          setErrorMsg(null);
+                        }}
+                        className="text-label-sm text-light-outline hover:underline"
+                      >
+                        Voltar para entrar com e-mail e senha
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    <input
+                      type="email"
+                      value={acceptEmail}
+                      onChange={(e) => setAcceptEmail(e.target.value)}
+                      placeholder="E-mail convidado"
+                      className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    />
+                    <input
+                      type="password"
+                      value={acceptPassword}
+                      onChange={(e) => setAcceptPassword(e.target.value)}
+                      placeholder="Senha"
+                      className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setErrorMsg(null);
+                          try {
+                            await signInWithEmail(acceptEmail, acceptPassword);
+                          } catch (err) {
+                            setErrorMsg(mapFirebaseAuthErrorToPtBr(err));
+                          }
+                        }}
+                        className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
+                      >
+                        Entrar com E-mail e Senha
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAcceptCreatingPassword(true);
+                          setErrorMsg(null);
+                        }}
+                        className="text-label-sm text-light-primary hover:underline"
+                      >
+                        Primeiro acesso? Criar senha
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : !user.emailVerified ? (
+              <div className="p-3.5 rounded-md bg-light-tertiary-container/40 atomic-border flex flex-col gap-2 text-body-sm">
+                <p>
+                  Conta <strong>{user.email}</strong> conectada, mas ainda sem e-mail verificado.
+                  {verificationSent ? " Verifique sua caixa de entrada e retorne por este link." : ""}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await sendVerification();
+                      setVerificationSent(true);
+                      showToast("Link de verificação reenviado com retorno ao convite.", "info");
+                    }}
+                    className="px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                  >
+                    Enviar / Reenviar Verificação
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const refreshed = await reloadCurrentUser();
+                      if (refreshed?.emailVerified) {
+                        showToast("E-mail verificado com sucesso!", "success");
+                      } else {
+                        showToast("Ainda aguardando confirmação do link de e-mail.", "warning");
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm"
+                  >
+                    Já verifiquei meu e-mail (Revalidar)
+                  </button>
+                  <Link href="/entrar" className="self-center px-3 py-1.5 text-label-sm underline">
+                    Continuar com a conta conectada
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="p-3 rounded bg-light-secondary-container/30 text-body-sm flex items-center justify-between gap-2">
+                  <span>
+                    Autenticado como <strong>{user.email}</strong> (e-mail verificado ✓).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void logOut()}
+                    className="text-label-sm text-light-error hover:underline shrink-0"
+                  >
+                    Trocar conta
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={loading || !acceptTokenInput.trim()}
+                  onClick={() => void handleAcceptTeamInvite()}
+                  className="px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
+                >
+                  {loading ? "Vinculando..." : "Confirmar Entrada no Gabinete"}
+                </button>
+              </div>
+            )}
+          </GlassPanel>
+
+          {/* Issued Invitations in Memory + Lookup by ID */}
+          {(isV2 || canReadMembers) && (
+            <GlassPanel className="lg:col-span-6 p-gutter-lg flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-title-md">
+                  Convites Emitidos na Sessão
+                </h2>
+                {canInvite && (
+                  <button
+                    type="button"
+                    onClick={() => setInviteModalOpen(true)}
+                    className="px-3 py-1.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
+                  >
+                    + Novo Convite
+                  </button>
+                )}
+              </div>
+
+              {sessionInvites.length === 0 ? (
+                <p className="text-body-sm text-light-outline">
+                  Links de convite recém-criados ficam disponíveis apenas durante esta sessão por segurança. Você também pode consultar um convite pelo ID abaixo.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {sessionInvites.map((inv) => (
+                    <div
+                      key={inv.invitationId}
+                      className="p-3 rounded-md bg-light-surface-variant/40 atomic-border flex flex-col gap-2 text-body-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <strong>{inv.recipientMasked}</strong> · perfis: {inv.profileIds.join(", ")}
+                          <div className="font-mono text-[11px] text-light-outline">
+                            ID: {inv.invitationId} · rev. {inv.revision}
+                          </div>
+                        </div>
+                        <Badge
+                          tone={
+                            inv.state === "accepted"
+                              ? "secondary"
+                              : inv.state === "revoked" || inv.state === "expired"
+                                ? "error"
+                                : "tertiary"
+                          }
+                        >
+                          {inv.state === "pending"
+                            ? "Pendente"
+                            : inv.state === "accepted"
+                              ? "Aceito"
+                              : inv.state === "revoked"
+                                ? "Revogado"
+                                : "Expirado"}
+                        </Badge>
+                      </div>
+                      {inv.token && inv.state === "pending" && (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={inviteTeamUrl(inv.token)}
+                            className="flex-1 px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant font-mono text-[11px]"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await navigator.clipboard?.writeText(inviteTeamUrl(inv.token!));
+                              showToast("Link de convite de equipe copiado.", "info");
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copiar</span>
+                          </button>
+                        </div>
+                      )}
+                      {canInvite && inv.state === "pending" && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleReissueTeamInvite(inv)}
+                            className="px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                          >
+                            Reemitir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeTeamInvite(inv)}
+                            className="px-2.5 py-1 rounded text-light-error text-label-sm"
+                          >
+                            Revogar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {canReadMembers && (
+                <div className="pt-3 border-t border-light-outline-variant flex flex-col gap-2">
+                  <label className="text-label-sm text-light-outline">
+                    Consultar status por ID do Convite
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={inspectInviteId}
+                      onChange={(e) => setInspectInviteId(e.target.value)}
+                      placeholder="ID do convite"
+                      className="flex-1 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!inspectInviteId.trim()) return;
+                        try {
+                          const res = await callCallable<
+                            Record<string, unknown>,
+                            {
+                              invitationId: string;
+                              revision: number;
+                              profileIds: string[];
+                              state: "pending" | "accepted" | "revoked" | "expired";
+                              expiresAt: string;
+                            }
+                          >("mandatoMembership", {
+                            version: 2,
+                            action: "getInvitation",
+                            invitationId: inspectInviteId.trim(),
+                          });
+                          setInspectedInvite({
+                            ...res,
+                            recipientMasked: "(oculto no servidor)",
+                          });
+                        } catch (err) {
+                          const n =
+                            err instanceof BackendCallableError
+                              ? err
+                              : new BackendCallableError("unknown", "Erro ao consultar convite.");
+                          setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded bg-light-surface-variant text-label-sm"
+                    >
+                      Consultar
+                    </button>
+                  </div>
+                  {inspectedInvite && (
+                    <div className="p-3 rounded bg-light-surface-variant/50 text-[12px] flex flex-col gap-2">
+                      <div className="font-mono">
+                        {inspectedInvite.invitationId} · status: {inspectedInvite.state} · rev.{" "}
+                        {inspectedInvite.revision} · expira em:{" "}
+                        {new Date(inspectedInvite.expiresAt).toLocaleString("pt-BR")}
+                      </div>
+                      {canInvite && inspectedInvite.state === "pending" && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleReissueTeamInvite(inspectedInvite)}
+                            className="px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                          >
+                            Reemitir novo link
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeTeamInvite(inspectedInvite)}
+                            className="px-2.5 py-1 rounded text-light-error text-label-sm"
+                          >
+                            Revogar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </GlassPanel>
+          )}
+        </div>
+      )}
+
+      {/* Modal: Assign Profiles */}
+      <Modal
+        open={Boolean(editingMember)}
+        onClose={() => setEditingMember(null)}
+        title={`Perfis de ${editingMember?.displayName || editingMember?.name || ""}`}
+      >
+        <form onSubmit={(e) => void handleAssignProfilesSubmit(e)} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
+            {assignableProfiles.map((p) => {
+              const checked = selectedProfileIds.includes(p.id);
+              return (
+                <label key={p.id} className="flex items-center gap-2 text-body-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) =>
+                      setSelectedProfileIds((prev) =>
+                        e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id),
+                      )
+                    }
+                  />
+                  <span>
+                    {p.name} (<code className="text-[11px]">{p.id}</code>)
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <button
+            type="submit"
+            disabled={loading || selectedProfileIds.length === 0}
+            className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
+          >
+            Salvar Atribuição
+          </button>
+        </form>
+      </Modal>
+
+      {/* Modal: Create Team Invitation */}
+      <Modal
+        open={inviteModalOpen}
+        onClose={() => setInviteModalOpen(false)}
+        title="Convidar Assessor para a Equipe"
+      >
+        <form onSubmit={(e) => void handleCreateTeamInvite(e)} className="flex flex-col gap-3">
+          <input
+            type="email"
+            required
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+            placeholder="E-mail institucional do assessor"
+            className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+          />
+          <div className="flex flex-col gap-1">
+            <label className="text-label-sm text-light-outline">Validade (dias, máximo 7)</label>
+            <input
+              type="number"
+              min={1}
+              max={7}
+              value={inviteDays}
+              onChange={(e) => setInviteDays(Math.max(1, Math.min(7, Number(e.target.value) || 3)))}
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
+            <span className="text-label-sm text-light-outline">Perfis delegáveis</span>
+            {assignableProfiles.map((p) => (
+              <label key={p.id} className="flex items-center gap-2 text-body-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={inviteProfileIds.includes(p.id)}
+                  onChange={(e) =>
+                    setInviteProfileIds((prev) =>
+                      e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id),
+                    )
+                  }
+                />
+                <span>{p.name}</span>
+              </label>
+            ))}
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+          >
+            Emitir Convite de Equipe
+          </button>
+        </form>
+      </Modal>
+
+      {/* Modal: Custom Profile */}
+      <Modal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        title={editingProfile ? `Editar ${editingProfile.name}` : "Novo Perfil RBAC"}
+      >
+        <form onSubmit={(e) => void handleSaveCustomProfile(e)} className="flex flex-col gap-3">
+          <input
+            type="text"
+            required
+            value={profileName}
+            onChange={(e) => setProfileName(e.target.value)}
+            placeholder="Nome do perfil (ex.: Assessoria de Emendas)"
+            className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+          />
+          <div className="max-h-56 overflow-y-auto flex flex-col gap-1.5 border border-light-outline-variant rounded p-2.5">
+            {permCatalog
+              .filter((item) => item.delegable)
+              .map((item) => (
+                <label key={item.id} className="flex items-center gap-2 text-[12px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={profilePermIds.includes(item.id)}
+                    onChange={(e) =>
+                      setProfilePermIds((prev) =>
+                        e.target.checked
+                          ? [...prev, item.id]
+                          : prev.filter((x) => x !== item.id),
+                      )
+                    }
+                  />
+                  <span>
+                    {item.label} (<code className="text-[10px]">{item.id}</code>)
+                  </span>
+                </label>
+              ))}
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+          >
+            {editingProfile ? "Salvar Alterações" : "Criar Perfil"}
+          </button>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+export function MeuPerfilView() {
+  const {
+    user,
+    darkMode,
+    setDarkMode,
+    accessContext,
+    hasDestination,
+    hasPermission,
+    sendVerification,
+    reloadCurrentUser,
+    showToast,
+  } = useMandato();
+
+  const canReadSelf = hasDestination("office.self");
+  const canUpdateSelf = hasPermission("gabinete.perfil.self.update");
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark" | "system">("system");
+  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [revision, setRevision] = useState<number>(0);
+  const [provenance, setProvenance] = useState<string>("PROFILE_RECORD");
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [pendingOpId, setPendingOpId] = useState<string | null>(null);
+
+  const loadSelf = useCallback(async () => {
+    if (!user || !canReadSelf) return;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await callCallable<
+        { version: 1; action: "get" },
+        {
+          version: 1;
+          uid: string;
+          revision: number;
+          displayName: string;
+          preferences: {
+            theme: "light" | "dark" | "system";
+            density: "comfortable" | "compact";
+            reduceMotion: boolean;
+          };
+          updatedAt: string | null;
+          provenance: string;
+        }
+      >("mandatoSelf", { version: 1, action: "get" });
+
+      setDisplayName(res.displayName);
+      setTheme(res.preferences.theme);
+      setDensity(res.preferences.density);
+      setReduceMotion(res.preferences.reduceMotion);
+      setRevision(res.revision);
+      setUpdatedAt(res.updatedAt);
+      setProvenance(res.provenance);
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Erro ao carregar perfil próprio.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }, [user, canReadSelf]);
+
+  useEffect(() => {
+    void loadSelf();
+  }, [loadSelf]);
+
+  async function handleSaveSelf(e: React.FormEvent) {
+    e.preventDefault();
+    if (!displayName.trim()) {
+      setErrorMsg("Informe um nome de exibição válido.");
+      return;
+    }
+    const operationId = generateOperationId();
+    setSaving(true);
+    setErrorMsg(null);
+    setPendingOpId(null);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { revision: number; status: string }
+      >("mandatoSelf", {
+        version: 1,
+        action: "update",
+        operationId,
+        expectedRevision: revision,
+        displayName: displayName.trim(),
+        preferences: { theme, density, reduceMotion },
+      });
+      setRevision(res.revision);
+      if (theme === "dark") setDarkMode(true);
+      if (theme === "light") setDarkMode(false);
+      showToast("Preferências e nome de exibição salvos.", "success");
+      await loadSelf();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao atualizar perfil.");
+      if (n.isUncertain) setPendingOpId(operationId);
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      <PageHeader
+        eyebrow="Conta & Preferências"
+        title="Meu Perfil"
+        description="Gerencie seu nome de exibição e preferências visuais no gabinete sem alterar cargos nem permissões."
+      />
+
+      <GlassPanel className="p-gutter-lg flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-headline text-title-md">E-mail da conta</h2>
+            <p className="text-body-sm text-light-on-surface-variant">{user?.email || "E-mail indisponível"}</p>
+          </div>
+          <Badge tone={user?.emailVerified ? "secondary" : "tertiary"}>
+            {user?.emailVerified ? "Confirmado" : "Confirmação pendente"}
+          </Badge>
+        </div>
+        {!user?.emailVerified && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={verificationBusy} onClick={async () => {
+              setVerificationBusy(true); setVerificationError(null);
+              try { await sendVerification(); showToast("Solicitação de confirmação registrada. Confira sua caixa de entrada.", "info"); }
+              catch (error) { setVerificationError(mapFirebaseAuthErrorToPtBr(error)); }
+              finally { setVerificationBusy(false); }
+            }} className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">
+              Enviar confirmação
+            </button>
+            <button type="button" disabled={verificationBusy} onClick={async () => {
+              setVerificationBusy(true); setVerificationError(null);
+              try {
+                const refreshed = await reloadCurrentUser();
+                showToast(refreshed?.emailVerified ? "E-mail confirmado." : "A confirmação ainda está pendente.", refreshed?.emailVerified ? "success" : "info");
+              } catch (error) { setVerificationError(mapFirebaseAuthErrorToPtBr(error)); }
+              finally { setVerificationBusy(false); }
+            }} className="px-4 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm disabled:opacity-50">
+              Já confirmei · Atualizar
+            </button>
+          </div>
+        )}
+        {verificationError && <p role="alert" className="text-body-sm text-light-error">{verificationError}</p>}
+      </GlassPanel>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="p-3 rounded bg-light-error-container text-light-on-error-container text-body-sm flex items-center justify-between gap-2"
+        >
+          <span>{errorMsg}</span>
+          {pendingOpId && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  const res = await callCallable<Record<string, unknown>, { status: string }>(
+                    "mandatoSelf",
+                    { version: 1, action: "inspectOperation", operationId: pendingOpId },
+                  );
+                  showToast(
+                    res.status === "completed"
+                      ? "Atualização confirmada pelo servidor."
+                      : "Nenhuma gravação anterior encontrada; tente salvar novamente.",
+                    "info",
+                  );
+                  setPendingOpId(null);
+                  await loadSelf();
+                } catch (err) {
+                  const n =
+                    err instanceof BackendCallableError
+                      ? err
+                      : new BackendCallableError("unknown", "Não foi possível verificar recibo.");
+                  setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="px-3 py-1 rounded bg-light-surface text-label-sm"
+            >
+              Verificar recibo
+            </button>
+          )}
+        </div>
+      )}
+
+      {canReadSelf ? <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+        <CursorCard className="lg:col-span-4 p-gutter-lg flex flex-col items-center text-center gap-3">
+          <AvatarInitials name={displayName || user?.email || "Membro"} size="xl" tone="primary" />
+          <h2 className="font-headline text-headline-md">{displayName || "—"}</h2>
+          <p className="text-body-sm text-light-on-surface-variant">{user?.email}</p>
+          <Badge tone="secondary">
+            Gabinete: {accessContext?.workspace?.tenantId ?? "—"} · rev. {revision}
+          </Badge>
+          <span className="text-[11px] text-light-outline">
+            Origem: {provenance === "SELF_DECLARED_DISPLAY" ? "Editado por você" : "Cadastro do gabinete"}
+            {updatedAt ? ` · Atualizado em ${new Date(updatedAt).toLocaleString("pt-BR")}` : ""}
+          </span>
+        </CursorCard>
+
+        <GlassPanel className="lg:col-span-8 p-gutter-lg flex flex-col gap-4">
+          <form onSubmit={(e) => void handleSaveSelf(e)} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <label className="text-label-sm text-light-outline">Nome de Exibição *</label>
+              <input
+                type="text"
+                required
+                maxLength={200}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                disabled={loading}
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-label-sm text-light-outline">Tema</label>
+                <select
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value as "light" | "dark" | "system")}
+                  className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                >
+                  <option value="system">Seguir sistema</option>
+                  <option value="light">Claro (Glacial Slate)</option>
+                  <option value="dark">Escuro (Deep Space)</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-label-sm text-light-outline">Densidade</label>
+                <select
+                  value={density}
+                  onChange={(e) => setDensity(e.target.value as "comfortable" | "compact")}
+                  className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                >
+                  <option value="comfortable">Confortável</option>
+                  <option value="compact">Compacta</option>
+                </select>
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between gap-3 p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 cursor-pointer">
+              <div>
+                <p className="font-medium text-body-sm">Reduzir Animações</p>
+                <p className="text-[12px] text-light-outline">
+                  Diminui transições visuais no navegador para maior conforto.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={reduceMotion}
+                onChange={(e) => setReduceMotion(e.target.checked)}
+                className="w-4 h-4 accent-light-primary"
+              />
+            </label>
+
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={() => setDarkMode(!darkMode)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface atomic-border text-label-sm"
+              >
+                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                <span>Prévia imediata</span>
+              </button>
+              <button
+                type="submit"
+                disabled={saving || loading || !canUpdateSelf}
+                className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
+              >
+                {saving ? "Salvando..." : "Salvar Alterações"}
+              </button>
+            </div>
+          </form>
+        </GlassPanel>
+      </div> : <p className="text-body-sm text-light-on-surface-variant">As preferências de perfil não estão incluídas neste plano. A confirmação do e-mail permanece disponível acima.</p>}
+    </div>
+  );
+}
+
+export function AiMandatoCoachView() {
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState<{ role: "user" | "assistant"; text: string }[]>([
+    {
+      role: "assistant",
+      text: "Bem-vinda ao AI Mandato Coach. Utilize a geração estruturada (mandatoCoach) ou envie um briefing guiado.",
+    },
+  ]);
+
+  async function askCoach(promptText: string) {
+    if (!promptText.trim() || loading) return;
+    setMessages((prev) => [...prev, { role: "user", text: promptText }]);
+    setInput("");
+    setLoading(true);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        {
+          mode?: string;
+          summary?: string;
+          sections?: Array<{ title: string; body: string }>;
+          citations?: Array<{ label?: string; source?: string }>;
+        }
+      >("mandatoCoach", {
+        version: 1,
+        action: "generate",
+        years: [new Date().getUTCFullYear()],
+        focus: promptText.trim(),
+        operationId: generateOperationId(),
+      });
+      const textParts = [
+        res.summary || "",
+        ...(res.sections || []).map((s) => `${s.title}:\n${s.body}`),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: textParts || `Briefing concluído (modo: ${res.mode ?? "padrão"}).`,
+        },
+      ]);
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha no AI Mandato Coach.");
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", text: mapReasonToPtBr(n.reason, n.message) },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      <PageHeader
+        eyebrow="Copiloto Estratégico"
+        title="AI Mandato Coach"
+        description="Geração de briefings guiados via assistente estratégico."
+      />
+      <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+        <div className="flex flex-col gap-3 max-h-[380px] overflow-y-auto pr-1">
+          {messages.map((m, i) => (
+            <div
+              key={i}
+              className={`p-3.5 rounded-md text-body-sm whitespace-pre-wrap ${
+                m.role === "user"
+                  ? "ml-auto max-w-xl prime-gradient text-light-on-primary"
+                  : "mr-auto max-w-2xl bg-light-surface-variant/70 dark:bg-dark-surface-variant/70 atomic-border"
+              }`}
+            >
+              {m.text}
+            </div>
+          ))}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void askCoach(input);
+          }}
+          className="flex gap-2 pt-2 border-t border-light-outline-variant"
+        >
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Descreva o foco do briefing..."
+            className="flex-1 px-3 py-2.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            <span>{loading ? "Gerando..." : "Gerar Briefing"}</span>
+          </button>
+        </form>
+      </GlassPanel>
+    </div>
+  );
+}
+
+export function AppShellC02View() {
+  const { scenario, setScenario, accessContext, navigationContext, refreshSessionContext } =
+    useMandato();
+
+  const scenarios: { id: ShellScenario; label: string; desc: string }[] = [
+    {
+      id: "real",
+      label: "Contexto Real (Servidor)",
+      desc: "Aplica estritamente os destinos e permissões efetivas retornados pelo servidor.",
+    },
+    {
+      id: "carregando",
+      label: "Resolução Inicial",
+      desc: "Simula estado de espera enquanto o servidor resolve o vínculo de acesso.",
+    },
+    {
+      id: "revogado",
+      label: "Acesso Revogado",
+      desc: "Simula sessão revogada com remoção imediata dos dados privados.",
+    },
+    {
+      id: "expirada",
+      label: "Sessão Expirada",
+      desc: "Simula bloqueio de sessão expirada com botão de reentrada.",
+    },
+    {
+      id: "sem_paginas",
+      label: "Sem Páginas",
+      desc: "Simula usuário autenticado sem destinos liberados na projeção.",
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      <PageHeader
+        eyebrow="Shell & Projeção de Permissões"
+        title="Diagnóstico do App Shell e Contexto Real"
+        description="Compare o estado real do servidor com as restrições de segurança e permissões ativas."
+        actions={
+          <button
+            type="button"
+            onClick={() => void refreshSessionContext()}
+            className="px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
+          >
+            Revalidar no Servidor
+          </button>
+        }
+      />
+
+      <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+        <div className="flex flex-wrap gap-2">
+          {scenarios.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => setScenario(sc.id)}
+              className={
+                scenario === sc.id
+                  ? "px-3 py-1.5 rounded-full prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                  : "px-3 py-1.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
+              }
+            >
+              {sc.label}
+            </button>
+          ))}
+        </div>
+
+        <p className="text-body-sm text-light-on-surface-variant">
+          {scenarios.find((s) => s.id === scenario)?.desc}
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="p-4 rounded bg-light-surface-variant/60 atomic-border">
+            <span className="text-label-sm uppercase text-light-outline">
+              Capacidades do Usuário
+            </span>
+            <p className="font-mono text-mono-sm mt-1">
+              {accessContext?.capabilities.join(", ") || "nenhuma"}
+            </p>
+          </div>
+          <div className="p-4 rounded bg-light-surface-variant/60 atomic-border">
+            <span className="text-label-sm uppercase text-light-outline">
+              Destinos Liberados ({navigationContext?.destinationIds.length ?? 0})
+            </span>
+            <p className="font-mono text-[11px] mt-1 break-all">
+              {navigationContext?.destinationIds.join(", ") || "não aplicável / vazio"}
+            </p>
+          </div>
+          <div className="p-4 rounded bg-light-surface-variant/60 atomic-border">
+            <span className="text-label-sm uppercase text-light-outline">
+              Revisão de Política / Membro
+            </span>
+            <p className="font-mono text-mono-sm mt-1">
+              policyRevision: {navigationContext?.policyRevision ?? "—"} · memberRevision:{" "}
+              {navigationContext?.memberRevision ?? "—"}
+            </p>
+          </div>
+        </div>
+      </GlassPanel>
+    </div>
+  );
+}
+
+export function LoginMandatoView() {
+  const router = useRouter();
+  const {
+    firebaseConfigured,
+    user,
+    authReady,
+    accessLoading,
+    accessContext,
+    accessError,
+    darkMode,
+    toggleDarkMode,
+    signInWithGoogle,
+    signInWithEmail,
+    refreshSessionContext,
+    logOut,
+    showToast,
+  } = useMandato();
+
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  async function handleEmailLogin(e: React.FormEvent) {
+    e.preventDefault();
+    if (signingIn) return;
+    setErrorMsg("");
+    setSigningIn(true);
+    try {
+      const signed = await signInWithEmail(emailInput, passwordInput);
+      if (signed) {
+        const ctx = await refreshSessionContext();
+        if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
+          router.push("/superadmin-console");
+        } else if (ctx?.capabilities.includes("workspace.enter")) {
+          router.push("/dashboard");
+        }
+      }
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthErrorToPtBr(err));
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  async function handleGoogleLogin() {
+    if (signingIn) return;
+    setErrorMsg("");
+    setSigningIn(true);
+    try {
+      const signed = await signInWithGoogle();
+      if (signed) {
+        const ctx = await refreshSessionContext();
+        if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
+          router.push("/superadmin-console");
+        } else if (ctx?.capabilities.includes("workspace.enter")) {
+          router.push("/dashboard");
+        }
+      }
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthErrorToPtBr(err));
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  async function handleResumeActivation() {
+    setResuming(true);
+    setErrorMsg("");
+    try {
+      const res = await callCallable<
+        { version: 1; action: "resume"; operationId: string },
+        { tenantStatus: string; resourceId: string }
+      >("mandatoDeploymentActivation", {
+        version: 1,
+        action: "resume",
+        operationId: generateOperationId(),
+      });
+      showToast(`Gabinete ${res.resourceId} retomado (${res.tenantStatus === "active" ? "ativo" : "em configuração inicial"}).`, "success");
+      await refreshSessionContext();
+      if (res.tenantStatus === "active") {
+        router.push("/dashboard");
+      } else {
+        router.push("/ativar-mandato");
+      }
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao retomar ativação.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setResuming(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen p-4 sm:p-8 flex items-center justify-center">
+      <div className="w-full max-w-lg frosted-screen-container !min-h-0 p-gutter-xl flex flex-col gap-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
+              <Landmark className="w-5 h-5" />
+            </span>
+            <div>
+              <h1 className="font-headline text-headline-md leading-none">
+                Gerenciador de Campanha e Mandato
+              </h1>
+              <span className="text-label-sm text-light-outline">
+                Entrada Institucional
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"}
+            className="w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant flex items-center justify-center"
+          >
+            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {!firebaseConfigured && (
+          <div className="p-3.5 rounded bg-light-error-container text-light-on-error-container text-body-sm">
+            Configuração de autenticação do ambiente pendente. Verifique as variáveis de conexão do projeto.
+          </div>
+        )}
+
+        {!authReady || accessLoading ? (
+          <div className="p-6 rounded-md bg-light-surface-variant/50 atomic-border flex flex-col items-center gap-3 text-center">
+            <RefreshCw className="w-5 h-5 animate-spin text-light-primary" />
+            <p className="text-body-sm text-light-on-surface-variant">
+              Verificando seu vínculo e acesso ao gabinete...
+            </p>
+          </div>
+        ) : user ? (
+          <div className="flex flex-col gap-4">
+            <div className="p-4 rounded-md bg-light-secondary-container/30 atomic-border flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <AvatarInitials
+                  name={user.displayName || user.email || "Usuário"}
+                  size="md"
+                  tone="primary"
+                />
+                <div className="min-w-0">
+                  <p className="font-semibold text-body-sm truncate">
+                    {user.displayName || "Conta Autenticada"}
+                  </p>
+                  <p className="text-[12px] text-light-outline truncate">{user.email}</p>
+                </div>
+              </div>
+              <Badge tone={user.emailVerified ? "secondary" : "tertiary"}>
+                {user.emailVerified ? "E-mail verificado" : "E-mail com confirmação pendente"}
+              </Badge>
+            </div>
+
+            {accessContext?.workspace && accessContext.capabilities.includes("workspace.enter") ? (
+              <div className="p-4 rounded-md bg-light-surface-variant/50 atomic-border flex flex-col gap-3">
+                <span className="text-label-sm uppercase text-light-primary">
+                  Acesso Autorizado
+                </span>
+                <p className="text-body-sm">
+                  Gabinete: <strong className="font-mono">{accessContext.workspace.tenantId}</strong>{" "}
+                  · modo: {accessContext.workspace.authorizationMode === "c02-v2" ? "Mandato" : accessContext.workspace.systemMode}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => router.push("/dashboard")}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                >
+                  <span>Entrar no Gabinete</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            ) : accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter") && !accessError ? (
+              <div className="p-4 rounded-md bg-light-primary-container/30 atomic-border flex flex-col gap-3">
+                <div className="flex items-center gap-2 text-light-primary dark:text-dark-primary">
+                  <Shield className="w-4 h-4 shrink-0" />
+                  <span className="font-semibold text-body-sm">
+                    Acesso de Plataforma Autorizado (Superadmin)
+                  </span>
+                </div>
+                <p className="text-body-sm text-light-on-surface-variant">
+                  Sua conta possui autorização administrativa global, sem gabinete operacional vinculado.
+                </p>
+                <Link
+                  href="/superadmin-console"
+                  className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                >
+                  <Shield className="w-4 h-4" />
+                  <span>Abrir Console Superadmin</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            ) : (
+              <div className="p-4 rounded-md bg-light-tertiary-container/40 atomic-border flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span className="font-semibold text-body-sm">
+                    {accessError?.isUncertain
+                      ? "Verificação de acesso temporariamente indisponível"
+                      : accessError?.reason === "PROFILE_UNAVAILABLE"
+                        ? "Conta sem vínculo ativo com gabinete"
+                        : accessError?.reason === "PROFILE_UNSUPPORTED"
+                          ? "Acesso não liberado para esta conta"
+                        : accessError?.reason === "TENANT_UNAVAILABLE"
+                          ? "Ativação do Gabinete em Configuração Inicial"
+                          : accessError?.reason === "TENANT_UNBOUND"
+                            ? "Conta sem vínculo de gabinete"
+                            : "Vínculo de gabinete pendente"}
+                  </span>
+                </div>
+                <p className="text-body-sm text-light-on-surface-variant">
+                  {accessError?.reason === "PROFILE_UNAVAILABLE"
+                    ? "A conta foi autenticada, mas ainda não possui acesso ativo a um gabinete. Se você criou a senha pelo convite, abra novamente o link completo e conclua a etapa “Aceitar Convite e Ativar Gabinete” com esta mesma conta. Se já aceitou, solicite ao Superadmin a conferência do vínculo. A confirmação do e-mail pode ser feita depois."
+                    : accessError?.message ||
+                      "Use o convite recebido para ativar seu mandato ou retome uma ativação já aceita."}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void refreshSessionContext()}
+                    className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                  >
+                    Tentar novamente
+                  </button>
+                  {accessError?.reason !== "PROFILE_UNAVAILABLE" &&
+                    accessError?.reason !== "PROFILE_UNSUPPORTED" && (
+                      <Link
+                        href="/ativar-mandato"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
+                      >
+                        <span>Ir para Ativação</span>
+                      </Link>
+                    )}
+                  {accessError?.reason === "TENANT_UNAVAILABLE" && (
+                    <button
+                      type="button"
+                      disabled={resuming}
+                      onClick={() => void handleResumeActivation()}
+                      className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                    >
+                      {resuming ? "Retomando..." : "Retomar Ativação"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {accessContext?.platformAdmin &&
+              accessContext.capabilities.includes("platform.enter") &&
+              accessContext?.workspace && (
+                <Link
+                  href="/superadmin-console"
+                  className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded bg-light-error-container/75 text-light-on-error-container text-label-sm"
+                >
+                  <Shield className="w-4 h-4" />
+                  <span>Abrir Console Superadmin</span>
+                </Link>
+              )}
+
+            {errorMsg && (
+              <div role="alert" className="p-3 rounded bg-light-error-container text-light-on-error-container text-body-sm">
+                {errorMsg}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void logOut()}
+              className="inline-flex items-center justify-center gap-1.5 py-2 rounded bg-light-surface-variant text-label-sm"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Encerrar Sessão</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {errorMsg && (
+              <div role="alert" className="p-3 rounded bg-light-error-container text-light-on-error-container text-body-sm">
+                {errorMsg}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={signingIn || !firebaseConfigured}
+              onClick={() => void handleGoogleLogin()}
+              className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-lg shadow-soft-btn disabled:opacity-50"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Entrar com Google</span>
+            </button>
+
+            <div className="flex items-center gap-2 text-label-sm text-light-outline">
+              <span className="h-px flex-1 bg-light-outline-variant" />
+              <span>ou entre com e-mail e senha</span>
+              <span className="h-px flex-1 bg-light-outline-variant" />
+            </div>
+
+            <form onSubmit={(e) => void handleEmailLogin(e)} className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-label-sm text-light-outline">E-mail institucional</label>
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="nome@gabinete.leg.br"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-label-sm text-light-outline">Senha</label>
+                <input
+                  type="password"
+                  required
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="••••••••"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={signingIn || !firebaseConfigured}
+                className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded prime-gradient text-light-on-primary text-label-lg shadow-soft-btn disabled:opacity-50"
+              >
+                <Lock className="w-4 h-4" />
+                <span>{signingIn ? "Entrando..." : "Entrar com E-mail e Senha"}</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        <div className="pt-3 border-t border-light-outline-variant flex flex-wrap items-center justify-end gap-2 text-label-sm">
+          <Link href="/gestao-acessos" className="text-light-outline hover:underline">
+            Convite de equipe →
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface OnboardingStateDto {
+  tenantId: string;
+  status: "onboarding" | "active" | string;
+  revision: number;
+  step: string;
+  data: {
+    identity: { source: string; id: string; name: string; uf: string } | null;
+    baseYear: number | null;
+    sourceMode: "public" | "authenticated" | "both" | null;
+  };
+  requirements: Array<{ code: string; status: "ready" | "pending" }>;
+}
+
+const ONBOARDING_REQUIREMENT_LABELS: Record<string, string> = {
+  official_identity: "Identidade parlamentar oficial",
+  exercise: "Exercício base do mandato",
+  integration_preferences: "Modo de integração inicial",
+  initial_manager: "Administrador inicial vinculado",
+};
+
+export function OnboardingMandatoView() {
+  const router = useRouter();
+  const {
+    firebaseConfigured,
+    user,
+    authReady,
+    accessContext,
+    signInWithEmail,
+    signInWithGoogle,
+    registerWithEmail,
+    refreshSessionContext,
+    logOut,
+    showToast,
+  } = useMandato();
+
+  // Hash fragment parameters: #convite=<token>&email=<recipient>
+  const [inviteToken, setInviteToken] = useState("");
+  const [inviteEmailHint, setInviteEmailHint] = useState("");
+  const [inviteCheckedOnMount, setInviteCheckedOnMount] = useState(false);
+  const [inspectState, setInspectState] = useState<"idle" | "checking" | "available" | "unavailable" | "error">("idle");
+  const [inviteChannel, setInviteChannel] = useState<"deployment" | "legacy">("deployment");
+  const [inspectedRecipient, setInspectedRecipient] = useState<string | null>(null);
+
+  // Auth branch for accepting deployment invitation (Google or email/password; optional first-access password setup)
+  const [creatingPassword, setCreatingPassword] = useState(true);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authConfirmPassword, setAuthConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+
+  // Accept / Onboarding runtime state
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingAcceptOpId, setPendingAcceptOpId] = useState<string | null>(null);
+  const [acceptUncertain, setAcceptUncertain] = useState(false);
+  const [acceptedResult, setAcceptedResult] = useState<{
+    resourceId: string;
+    revision: number;
+    tenantStatus: string;
+  } | null>(null);
+
+  // Onboarding review state
+  const [onboarding, setOnboarding] = useState<OnboardingStateDto | null>(null);
+  const [onboardingLoading, setOnboardingLoading] = useState(false);
+  const [onboardingSaveOpId, setOnboardingSaveOpId] = useState<string | null>(null);
+  const [onboardingCompleteOpId, setOnboardingCompleteOpId] = useState<string | null>(null);
+  const [onboardingUncertain, setOnboardingUncertain] = useState(false);
+  const [baseYear, setBaseYear] = useState<number>(2026);
+  const [sourceMode, setSourceMode] = useState<"public" | "authenticated" | "both">("public");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rawHash = window.location.hash.replace(/^#/, "");
+    const hashParams = new URLSearchParams(rawHash);
+    const searchParams = new URLSearchParams(window.location.search);
+    const token = hashParams.get("convite") || searchParams.get("convite") || "";
+    const recipient = hashParams.get("email") || "";
+    if (token) setInviteToken(token);
+    if (recipient) {
+      setInviteEmailHint(recipient);
+      setAuthEmail(recipient);
+    }
+    setInviteCheckedOnMount(true);
+  }, []);
+
+  const inspectDeploymentInvite = useCallback(async (token: string, recipientHint?: string) => {
+    if (!token.trim()) return;
+    setInspectState("checking");
+    setInspectedRecipient(null);
+    setErrorMsg(null);
+    const payload = {
+      version: 1,
+      action: "inspect",
+      token: token.trim(),
+      ...(recipientHint?.trim() ? { recipient: recipientHint.trim().toLowerCase() } : {}),
+    };
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { version: 1; state: "available" | "unavailable"; recipient: string | null }
+      >("mandatoDeploymentActivation", payload);
+      if (res?.version === 1 && res.state === "available") {
+        setInviteChannel("deployment");
+        setInspectState("available");
+        setInspectedRecipient(res.recipient ?? null);
+        setAuthEmail(res.recipient ?? "");
+        return;
+      }
+
+      if (res?.version !== 1 || res.state !== "unavailable") throw new Error("Resposta de convite incompatível.");
+
+      // Legacy accepts the token only, without the C10 recipient field.
+      const legacyRes = await callCallable<
+        Record<string, unknown>,
+        { kind?: "activation"; version?: 1; state: "available" | "unavailable"; recipient?: string | null }
+      >("mandatoActivation", { version: 1, action: "inspect", token: token.trim() });
+      const validLegacyResponse = legacyRes.kind === "activation" || legacyRes.version === 1;
+      if (validLegacyResponse && legacyRes.state === "available") {
+        setInviteChannel("legacy");
+        setInspectState("available");
+        setInspectedRecipient(legacyRes.recipient ?? null);
+        if (legacyRes.recipient) {
+          setAuthEmail((prev) => prev || legacyRes.recipient!);
+        }
+        return;
+      }
+      if (!validLegacyResponse || legacyRes.state !== "unavailable") throw new Error("Resposta de convite incompatível.");
+
+      setInspectState("unavailable");
+      setInspectedRecipient(null);
+    } catch (err) {
+      setInspectState("error");
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Não foi possível consultar o convite. Tente validar novamente.");
+      setErrorMsg(n.code === "unauthenticated"
+        ? "Não foi possível consultar o convite com a sessão atual. Atualize a página ou troque a conta e tente novamente."
+        : mapReasonToPtBr(n.reason, n.message));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (inviteToken) {
+      void inspectDeploymentInvite(inviteToken, inviteEmailHint);
+    }
+  }, [inspectDeploymentInvite, inviteEmailHint, inviteToken]);
+
+  const loadOnboardingStatus = useCallback(async () => {
+    if (!user) return;
+    setOnboardingLoading(true);
+    try {
+      const res = await callCallable<
+        { version: 1; action: "get" },
+        OnboardingStateDto
+      >("mandatoOnboarding", { version: 1, action: "get" });
+      setOnboarding(res);
+      setOnboardingUncertain(false);
+      if (res.data.baseYear) setBaseYear(res.data.baseYear);
+      if (res.data.sourceMode) setSourceMode(res.data.sourceMode);
+    } catch {
+      // May not have an onboarding binding yet before accepting invite
+    } finally {
+      setOnboardingLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) {
+      void loadOnboardingStatus();
+    } else {
+      setOnboarding(null);
+    }
+  }, [acceptedResult, accessContext?.workspace, loadOnboardingStatus, user]);
+
+  useEffect(() => {
+    setChangingPassword(false);
+    setNewPassword("");
+    setConfirmNewPassword("");
+  }, [user?.uid]);
+
+  async function handleSetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || busy) return;
+    if (newPassword.length < 6 || newPassword !== confirmNewPassword) {
+      setErrorMsg("Informe uma senha com pelo menos 6 caracteres e confirme-a corretamente.");
+      return;
+    }
+    const currentUser = getFirebaseServices().auth?.currentUser;
+    if (!currentUser || currentUser.uid !== user.uid) {
+      setErrorMsg("A sessão mudou. Entre novamente na sua conta antes de definir a senha.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await updatePassword(currentUser, newPassword);
+      setChangingPassword(false);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      showToast("Senha definida para a conta conectada.", "success");
+    } catch (err) {
+      setErrorMsg((err as { code?: string })?.code === "auth/requires-recent-login"
+        ? "Por segurança, entre novamente na sua conta antes de definir a senha."
+        : mapFirebaseAuthErrorToPtBr(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateNewAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (inspectState !== "available") {
+      setErrorMsg("Valide o convite antes de criar a senha.");
+      return;
+    }
+    if (!authEmail.trim() || authPassword.length < 6) {
+      setErrorMsg("Informe um e-mail válido e senha com no mínimo 6 caracteres.");
+      return;
+    }
+    if (authPassword !== authConfirmPassword) {
+      setErrorMsg("A confirmação da senha não confere.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await registerWithEmail(authEmail.trim(), authPassword, { sendVerification: false });
+      showToast("Senha criada. Agora aceite o convite para entrar no gabinete.", "success");
+    } catch (err) {
+      if ((err as {code?:string})?.code === 'auth/email-already-in-use') {
+        setCreatingPassword(false);setAuthPassword('');setAuthConfirmPassword('');
+      }
+      setErrorMsg(mapFirebaseAuthErrorToPtBr(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleExistingEmailSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await signInWithEmail(authEmail.trim(), authPassword);
+      showToast("Autenticação concluída.", "success");
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthErrorToPtBr(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGoogleOnboardingSignIn() {
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthErrorToPtBr(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAcceptDeploymentInvitation() {
+    if (!inviteToken.trim()) {
+      setErrorMsg("Link de convite ausente ou inválido.");
+      return;
+    }
+    const operationId = pendingAcceptOpId || generateOperationId();
+    setPendingAcceptOpId(operationId);
+    setBusy(true);
+    setErrorMsg(null);
+    setAcceptUncertain(false);
+    try {
+      const callableName =
+        inviteChannel === "legacy" ? "mandatoActivation" : "mandatoDeploymentActivation";
+      const res = await callCallable<
+        { version: 1; action: "accept"; token: string; operationId: string },
+        { resourceId: string; revision: number; tenantStatus: string; status: string }
+      >(callableName, {
+        version: 1,
+        action: "accept",
+        token: inviteToken.trim(),
+        operationId,
+      });
+      setPendingAcceptOpId(null);
+      setAcceptedResult({
+        resourceId: res.resourceId,
+        revision: res.revision,
+        tenantStatus: res.tenantStatus,
+      });
+      await refreshSessionContext();
+      await loadOnboardingStatus();
+      if (res.tenantStatus === "active") router.replace("/dashboard");
+      showToast(
+        res.tenantStatus === "active"
+          ? `Gabinete ${res.resourceId} ativado com sucesso!`
+          : `Convite aceito! Conclua a configuração inicial do gabinete ${res.resourceId}.`,
+        "success",
+      );
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao aceitar convite de implantação.");
+      if (n.isUncertain) {
+        setAcceptUncertain(true);
+      } else {
+        setPendingAcceptOpId(null);
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResumeDeploymentActivation() {
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await callCallable<
+        Record<string, unknown>,
+        { tenantStatus?: string; resourceId?: string }
+      >("mandatoDeploymentActivation", {
+        version: 1,
+        action: "resume",
+        operationId: generateOperationId(),
+      });
+      setAcceptUncertain(false);
+      setPendingAcceptOpId(null);
+      await refreshSessionContext();
+      await loadOnboardingStatus();
+      if (res.tenantStatus) {
+        setAcceptedResult({
+          resourceId: res.resourceId || "",
+          revision: 1,
+          tenantStatus: res.tenantStatus,
+        });
+      }
+      showToast("Estado de ativação atualizado.", "success");
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Não foi possível retomar a ativação.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveOnboardingStep(stepName: "exercise" | "integration") {
+    if (!onboarding) return;
+    const operationId = onboardingSaveOpId || generateOperationId();
+    setOnboardingSaveOpId(operationId);
+    setBusy(true);
+    setErrorMsg(null);
+    setOnboardingUncertain(false);
+    try {
+      await callCallable("mandatoOnboarding", {
+        version: 1,
+        action: "save",
+        operationId,
+        expectedRevision: onboarding.revision,
+        step: stepName,
+        data: stepName === "exercise" ? { baseYear } : { sourceMode },
+      });
+      setOnboardingSaveOpId(null);
+      showToast("Configuração salva no servidor.", "success");
+      await loadOnboardingStatus();
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao salvar configuração inicial.");
+      if (n.isUncertain) {
+        setOnboardingUncertain(true);
+      } else {
+        setOnboardingSaveOpId(null);
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCompleteOnboarding() {
+    if (!onboarding) return;
+    const operationId = onboardingCompleteOpId || generateOperationId();
+    setOnboardingCompleteOpId(operationId);
+    setBusy(true);
+    setErrorMsg(null);
+    setOnboardingUncertain(false);
+    try {
+      await callCallable("mandatoOnboarding", {
+        version: 1,
+        action: "complete",
+        operationId,
+        expectedRevision: onboarding.revision,
+      });
+      setOnboardingCompleteOpId(null);
+      await refreshSessionContext();
+      await loadOnboardingStatus();
+      showToast("Configuração inicial concluída e gabinete ativo!", "success");
+      router.push("/dashboard");
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Não foi possível ativar o gabinete.");
+      if (n.isUncertain) {
+        setOnboardingUncertain(true);
+      } else {
+        setOnboardingCompleteOpId(null);
+      }
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const showInviteStep = Boolean(inviteToken) || (!onboarding && !accessContext?.workspace && !acceptedResult);
+  const allOnboardingReady =
+    Boolean(onboarding?.requirements?.length) &&
+    onboarding!.requirements.every((r) => r.status === "ready");
+  const currentTenantStatus = onboarding?.status ?? acceptedResult?.tenantStatus ?? null;
+
+  return (
+    <div className="min-h-screen p-4 sm:p-8 flex items-center justify-center">
+      <div className="w-full max-w-2xl frosted-screen-container !min-h-0 p-gutter-xl flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Badge tone="primary">Ativação do Gabinete</Badge>
+          <div className="flex items-center gap-3 text-label-sm">
+            <Link href="/entrar" className="text-light-outline hover:underline">
+              Ir para Login
+            </Link>
+            {accessContext?.workspace && (
+              <Link href="/dashboard" className="text-light-primary hover:underline">
+                Abrir Gabinete
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <h1 className="font-headline text-headline-lg">
+            Ativar Implantação do Gabinete
+          </h1>
+          <p className="text-body-sm text-light-on-surface-variant mt-1">
+            O convite é validado automaticamente ao abrir o link. Entre com sua conta Google ou e-mail institucional autorizado para concluir a ativação.
+          </p>
+        </div>
+
+        {!firebaseConfigured && (
+          <div className="p-3 rounded bg-light-error-container text-light-on-error-container text-body-sm">
+            Configuração de autenticação do ambiente pendente antes de executar a ativação real.
+          </div>
+        )}
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="p-3.5 rounded bg-light-error-container text-light-on-error-container text-body-sm flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>{errorMsg}</span>
+            <div className="flex flex-wrap gap-2">
+              {acceptUncertain && inviteChannel === "deployment" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleResumeDeploymentActivation()}
+                  className="px-3 py-1 rounded bg-light-surface text-label-sm disabled:opacity-50"
+                >
+                  Tentar retomar ativação
+                </button>
+              )}
+              {onboardingUncertain && (
+                <button
+                  type="button"
+                  disabled={busy || onboardingLoading}
+                  onClick={() => void loadOnboardingStatus()}
+                  className="px-3 py-1 rounded bg-light-surface text-label-sm disabled:opacity-50"
+                >
+                  Consultar estado atual
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Step 1: Automatic Invite Status (hidden when resuming active/onboarding workspace without URL token) */}
+        {showInviteStep && (
+          <GlassPanel className="p-gutter-md flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-headline text-title-md">1. Convite de Ativação</span>
+              <Badge
+                tone={
+                  inspectState === "available"
+                    ? "secondary"
+                    : inspectState === "unavailable" || (inviteCheckedOnMount && !inviteToken)
+                      ? "error"
+                      : "neutral"
+                }
+              >
+                {inspectState === "available"
+                  ? "Convite válido"
+                  : inspectState === "error"
+                    ? "Validação não concluída"
+                  : inspectState === "unavailable"
+                    ? "Indisponível / Expirado"
+                    : !inviteCheckedOnMount || inspectState === "checking"
+                      ? "Validando automaticamente..."
+                      : "Link incompleto"}
+              </Badge>
+            </div>
+            {!inviteCheckedOnMount || inspectState === "checking" ? (
+              <p className="text-body-sm text-light-on-surface-variant flex items-center gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                <span>Validando convite recebido...</span>
+              </p>
+            ) : !inviteToken ? (
+              <p className="text-body-sm text-light-error">
+                Link de convite ausente ou incompleto. Abra o link completo enviado pelo administrador da plataforma.
+              </p>
+            ) : inspectState === "available" ? (
+              <p className="text-body-sm text-light-on-surface-variant">
+                Convite validado automaticamente
+                {inspectedRecipient ? (
+                  <>
+                    {" "}
+                    para <strong>{inspectedRecipient}</strong>.
+                  </>
+                ) : (
+                  "."
+                )}
+              </p>
+            ) : inspectState === "unavailable" ? (
+              <p className="text-body-sm text-light-error">
+                Este convite não está mais disponível, expirou ou já foi utilizado. Solicite a reemissão ao administrador da plataforma.
+              </p>
+            ) : (
+              <div className="flex flex-col items-start gap-2 text-body-sm">
+                <p>A consulta do convite falhou. Tente validar novamente após conferir o acesso ao serviço.</p>
+                <button
+                  type="button"
+                  onClick={() => void inspectDeploymentInvite(inviteToken, inviteEmailHint)}
+                  className="px-3 py-2 rounded bg-light-primary-container text-light-on-primary-container"
+                >
+                  Validar convite novamente
+                </button>
+              </div>
+            )}
+          </GlassPanel>
+        )}
+
+        {/* Step 2: Account Authentication (Google or Email/Password — no 'Já tenho conta') */}
+        {!authReady ? (
+          <div className="p-6 text-center text-body-sm text-light-outline">
+            Verificando sessão Auth...
+          </div>
+        ) : !user ? (
+          <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+            <h2 className="font-headline text-title-md">
+              2. Identificação do Administrador
+            </h2>
+
+            <button
+              type="button"
+              disabled={busy || !firebaseConfigured}
+              onClick={() => void handleGoogleOnboardingSignIn()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-lg shadow-soft-btn disabled:opacity-50"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Entrar com Google</span>
+            </button>
+
+            <div className="flex items-center gap-2 text-label-sm text-light-outline">
+              <span className="h-px flex-1 bg-light-outline-variant" />
+              <span>ou crie uma senha</span>
+              <span className="h-px flex-1 bg-light-outline-variant" />
+            </div>
+
+            {creatingPassword ? (
+              <form onSubmit={(e) => void handleCreateNewAccount(e)} className="flex flex-col gap-3">
+                <input
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  readOnly={inviteChannel === "deployment" && Boolean(inspectedRecipient)}
+                  placeholder="E-mail autorizado no convite"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder="Criar senha (mín. 6 caracteres)"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={authConfirmPassword}
+                    onChange={(e) => setAuthConfirmPassword(e.target.value)}
+                    placeholder="Confirmar senha"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="submit"
+                    disabled={busy || inspectState !== "available" || Boolean(inspectedRecipient && authEmail.toLowerCase() !== inspectedRecipient.toLowerCase())}
+                    className="px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                  >
+                    {busy ? "Criando conta..." : "Criar senha e continuar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreatingPassword(false);
+                      setErrorMsg(null);
+                    }}
+                    className="text-label-sm text-light-outline hover:underline"
+                  >
+                    Já tenho senha
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={(e) => void handleExistingEmailSignIn(e)} className="flex flex-col gap-3">
+                <input
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  readOnly={inviteChannel === "deployment" && Boolean(inspectedRecipient)}
+                  placeholder="E-mail institucional"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                />
+                <input
+                  type="password"
+                  required
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="Senha"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                  >
+                    {busy ? "Entrando..." : "Entrar com E-mail e Senha"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreatingPassword(true);
+                      setErrorMsg(null);
+                    }}
+                    className="text-label-sm text-light-primary hover:underline"
+                  >
+                    Primeiro acesso? Criar senha
+                  </button>
+                </div>
+              </form>
+            )}
+          </GlassPanel>
+        ) : (
+          <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserCheck className="w-5 h-5 text-light-secondary" />
+                <div>
+                  <span className="font-semibold text-body-sm block">{user.email}</span>
+                  <span className="text-[11px] text-light-outline">Conta conectada</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3 text-label-sm">
+                <button type="button" disabled={busy} onClick={async () => { await logOut(); await handleGoogleOnboardingSignIn(); }} className="text-light-primary hover:underline disabled:opacity-50">
+                  Entrar com Google
+                </button>
+                <button type="button" onClick={() => void logOut()} className="text-light-error hover:underline">
+                  Trocar conta
+                </button>
+              </div>
+            </div>
+
+            {inspectState === "available" && inspectedRecipient?.toLowerCase() === user.email?.toLowerCase() && (
+              <div className="p-4 rounded bg-light-surface-variant/40 atomic-border flex flex-col gap-3 text-body-sm">
+                <p>Se desejar entrar também com e-mail e senha, defina uma senha para esta conta.</p>
+                {changingPassword ? (
+                  <form onSubmit={(e) => void handleSetPassword(e)} className="flex flex-col gap-3">
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      aria-label="Nova senha"
+                      placeholder="Nova senha (mín. 6 caracteres)"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      aria-label="Confirmar nova senha"
+                      placeholder="Confirmar nova senha"
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button type="submit" disabled={busy} className="px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">
+                        {busy ? "Salvando senha..." : "Salvar nova senha"}
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => { setChangingPassword(false); setNewPassword(""); setConfirmNewPassword(""); }} className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm">
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <button type="button" onClick={() => setChangingPassword(true)} className="self-start px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm">
+                    Definir nova senha
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!acceptedResult && !accessContext?.workspace && !onboarding && inviteToken ? (
+              <div className="flex flex-col gap-3">
+                {inspectedRecipient &&
+                  user.email &&
+                  inspectedRecipient.toLowerCase() !== user.email.toLowerCase() && (
+                    <div className="p-3 rounded bg-light-error-container text-light-on-error-container text-body-sm">
+                      A conta conectada (<strong>{user.email}</strong>) difere do destinatário autorizado no convite (
+                      <strong>{inspectedRecipient}</strong>). Troque para a conta correta antes de aceitar.
+                    </div>
+                  )}
+                <button
+                  type="button"
+                  disabled={busy || inspectState !== "available" || !inspectedRecipient || inspectedRecipient.toLowerCase() !== user.email?.toLowerCase()}
+                  onClick={() => void handleAcceptDeploymentInvitation()}
+                  className="px-5 py-3 rounded prime-gradient text-light-on-primary text-label-lg shadow-soft-btn disabled:opacity-50"
+                >
+                  {busy
+                    ? "Vinculando administrador..."
+                    : pendingAcceptOpId
+                      ? "Tentar novamente aceitação"
+                      : "3. Aceitar Convite e Ativar Gabinete"}
+                </button>
+              </div>
+            ) : null}
+
+            {onboardingLoading && !onboarding && (
+              <div className="p-4 rounded bg-light-surface-variant/40 atomic-border flex items-center gap-2 text-body-sm text-light-on-surface-variant">
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Carregando progresso da ativação...</span>
+              </div>
+            )}
+
+            {/* Post-accept / Onboarding Progress */}
+            {(acceptedResult || onboarding) && (
+              <div className="pt-3 border-t border-light-outline-variant flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-headline text-title-md">
+                    Gabinete: {onboarding?.tenantId ?? acceptedResult?.resourceId}
+                  </h2>
+                  <Badge
+                    tone={currentTenantStatus === "active" ? "secondary" : "tertiary"}
+                  >
+                    {currentTenantStatus === "active"
+                      ? "Ativo"
+                      : currentTenantStatus === "onboarding"
+                        ? "Configuração inicial"
+                        : currentTenantStatus || "Em processamento"}
+                  </Badge>
+                </div>
+
+                {onboarding?.data.identity && (
+                  <div className="p-3 rounded bg-light-surface-variant/50 atomic-border text-body-sm flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-label-sm uppercase text-light-outline block">
+                        Identidade Oficial Vinculada
+                      </span>
+                      <strong>
+                        {onboarding.data.identity.name} ({onboarding.data.identity.uf})
+                      </strong>
+                    </div>
+                    <Badge tone="neutral">
+                      {onboarding.data.identity.source.toUpperCase()} · #{onboarding.data.identity.id}
+                    </Badge>
+                  </div>
+                )}
+
+                {onboarding && onboarding.requirements.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {onboarding.requirements.map((req) => (
+                      <div
+                        key={req.code}
+                        className="px-3 py-2 rounded bg-light-surface-variant/30 atomic-border flex items-center justify-between gap-2 text-[12px]"
+                      >
+                        <span>{ONBOARDING_REQUIREMENT_LABELS[req.code] || req.code}</span>
+                        <Badge tone={req.status === "ready" ? "secondary" : "tertiary"}>
+                          {req.status === "ready" ? "Pronto" : "Pendente"}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {onboarding && onboarding.status === "onboarding" && (
+                  <div className="flex flex-col gap-3 p-3.5 rounded bg-light-surface-variant/40 atomic-border">
+                    <p className="text-body-sm">
+                      Confirme o exercício base e o modo inicial das integrações oficiais para liberar o acesso completo ao gabinete:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          min={2000}
+                          max={2100}
+                          value={baseYear}
+                          onChange={(e) => setBaseYear(Number(e.target.value) || 2026)}
+                          className="w-28 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                        />
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleSaveOnboardingStep("exercise")}
+                          className="px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm disabled:opacity-50"
+                        >
+                          Salvar Exercício
+                        </button>
+                      </div>
+                      <div className="flex gap-2">
+                        <select
+                          value={sourceMode}
+                          onChange={(e) =>
+                            setSourceMode(e.target.value as "public" | "authenticated" | "both")
+                          }
+                          className="flex-1 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                        >
+                          <option value="public">Público</option>
+                          <option value="authenticated">Autenticado (SIOP)</option>
+                          <option value="both">Ambos (Público e Autenticado)</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleSaveOnboardingStep("integration")}
+                          className="px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm disabled:opacity-50"
+                        >
+                          Salvar Fonte
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={busy || !allOnboardingReady}
+                        onClick={() => void handleCompleteOnboarding()}
+                        className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50"
+                      >
+                        {busy
+                          ? "Concluindo..."
+                          : onboardingCompleteOpId
+                            ? "Tentar concluir novamente"
+                            : "Concluir Ativação do Mandato"}
+                      </button>
+                      {!allOnboardingReady && (
+                        <span className="text-[12px] text-light-outline">
+                          Salve os requisitos pendentes acima para habilitar a conclusão.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {currentTenantStatus === "active" && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => router.push("/dashboard")}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Abrir Dashboard Executivo</span>
+                    </button>
+                    <Link
+                      href="/gestao-acessos"
+                      className="px-4 py-2.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                    >
+                      Gerir Equipe
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+          </GlassPanel>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function SuperadminConsoleView({ initialTab }: { initialTab?: string }) {
+  return <SuperadminConsolePanel initialTab={initialTab} />;
+}

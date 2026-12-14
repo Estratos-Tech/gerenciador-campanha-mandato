@@ -6,7 +6,7 @@ service cloud.firestore {
     function legacyCabinet(id) { return (id == '' || !exists(/databases/$(database)/documents/tenants/$(id)) || get(/databases/$(database)/documents/tenants/$(id)).data.get('platformBillingVersion', 0) == 0) && (id == '' || !exists(/databases/$(database)/documents/mandatoGovernance/$(id)) || get(/databases/$(database)/documents/mandatoGovernance/$(id)).data.get('policyVersion', 1) == 1); }
     function legacyClient() { return signedIn() && profile().data.get('onboardingOnly', false) == false && profile().data.get('policyVersion', 1) == 1 && legacyCabinet(profile().data.get('tenantId', '')); }
     function admin() { return legacyClient() && profile().data.active == true && profile().data.role == 'admin'; }
-    function platformAdmin() { return admin() && (profile().data.platformRole == 'platform_admin' || request.auth.token.email == 'gabrielols381@gmail.com'); }
+    function platformAdmin() { return false; }
     function masterAdmin() { return platformAdmin(); }
     function leader() { return legacyClient() && profile().data.active == true && profile().data.role == 'leader'; }
     function territoryAccess() { return legacyClient() && profile().data.active == true && profile().data.accessScope == 'territory_agenda'; }
@@ -113,6 +113,10 @@ service cloud.firestore {
     match /mandatoPlans/{document=**} { allow read, write: if false; }
     match /mandatoBillingAgreements/{document=**} { allow read, write: if false; }
     match /mandatoBillingCharges/{document=**} { allow read, write: if false; }
+    match /platformEmailTestRateLimits/{document=**} { allow read, write: if false; }
+    match /platformEmailDeliveries/{document=**} { allow read, write: if false; }
+    match /accountEmailOperations/{document=**} { allow read, write: if false; }
+    match /accountEmailRateLimits/{document=**} { allow read, write: if false; }
     match /mandatoBillingOperations/{document=**} { allow read, write: if false; }
     match /mandatoBillingAudit/{document=**} { allow read, write: if false; }
     match /mandatoDeploymentTokens/{document=**} { allow read, write: if false; }

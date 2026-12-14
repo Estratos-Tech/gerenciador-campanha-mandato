@@ -6,6 +6,22 @@ export const V2_ADMIN_ACTIONS = [
   "gabinete.perfis.update",
   "gabinete.perfis.archive",
 ] as const;
+export const V2_STRATEGY_ACTIONS = [
+  "politica.estrategias.read",
+  "politica.estrategias.write",
+  "politica.estrategias.analyze",
+] as const;
+export const V2_TERRITORY_ACTIONS = ["politica.territorio.read"] as const;
+export const V2_ELECTORAL_PLAN_ACTIONS = ["legislativo.planos-eleitorais.read"] as const;
+export const V2_LEGISLATIVE_RESEARCH_ACTIONS = ["legislativo.pesquisa.read", "legislativo.pesquisa.analyze"] as const;
+export const V2_NEWS_ACTIONS = ["politica.noticias.read", "politica.noticias.mark_read", "politica.noticias.collect", "politica.noticias.preferences.write", "politica.noticias.web.read", "politica.noticias.diagnostics.read"] as const;
+// Reserved for the separate C02 Official Agenda adapter; no existing profile or plan receives these.
+export const V2_OFFICIAL_AGENDA_ACTIONS = ["politica.agenda.read", "politica.agenda.write"] as const;
+// Reserved for mobilization; no profile or plan receives these automatically.
+export const V2_AGENDA_MOBILIZATION_ACTIONS = ["politica.agenda.mobilizacao.read", "politica.agenda.contatos.read", "politica.agenda.mobilizacao.write"] as const;
+export const V2_ALERT_CENTER_ACTIONS = ["orcamento.alertas.mark_read"] as const;
+// Internal finance adapters only; no Callable, route, profile or plan receives these automatically.
+export const V2_FINANCE_ACTIONS = ["orcamento.financeiro.read", "orcamento.financeiro.write", "orcamento.financeiro.settings.manage"] as const;
 const legacyActions = [...new Set(Object.values(MANDATO_PROFILES).flatMap((p) => [...p]))];
 const area = (id: string) =>
   id.startsWith("gabinete.")
@@ -33,6 +49,24 @@ const labels: Record<string, string> = {
   "gabinete.onboarding.update": "Atualizar onboarding",
   "gabinete.onboarding.complete": "Concluir onboarding",
   "legislativo.proposicoes.read": "Consultar produção legislativa",
+  "legislativo.planos-eleitorais.read": "Consultar planos eleitorais do TSE",
+  "legislativo.pesquisa.read": "Consultar histórico e evidências de pesquisas legislativas",
+  "legislativo.pesquisa.analyze": "Analisar evidências da pesquisa legislativa com IA",
+  "politica.noticias.read": "Consultar notícias e alertas do mandato",
+  "politica.noticias.mark_read": "Marcar notícias e alertas como lidos",
+  "politica.noticias.collect": "Solicitar coleta de notícias e alertas do mandato",
+  "politica.noticias.preferences.write": "Alterar as próprias preferências de e-mail de notícias",
+  "politica.noticias.web.read": "Consultar metadados de notícias na web",
+  "politica.noticias.diagnostics.read": "Consultar resumo operacional das buscas de notícias",
+  "politica.agenda.read": "Consultar compromissos e fontes da Agenda Oficial",
+  "politica.agenda.write": "Gerenciar compromissos da Agenda Oficial",
+  "politica.agenda.mobilizacao.read": "Consultar elenco e atribuições da Agenda Oficial",
+  "politica.agenda.contatos.read": "Consultar telefones na mobilização da Agenda Oficial",
+  "politica.agenda.mobilizacao.write": "Gerenciar atribuições da Agenda Oficial",
+  "orcamento.alertas.mark_read": "Marcar alertas de emendas e programas como lidos",
+  "orcamento.financeiro.read": "Consultar despesas financeiras",
+  "orcamento.financeiro.write": "Criar e editar despesas financeiras",
+  "orcamento.financeiro.settings.manage": "Gerenciar limites e categorias financeiros",
   "legislativo.minutas.write": "Gerenciar minutas",
   "legislativo.monitores.manage": "Gerenciar monitores",
   "orcamento.emendas.read": "Consultar emendas",
@@ -40,15 +74,19 @@ const labels: Record<string, string> = {
   "orcamento.relatorios.export": "Exportar relatórios",
   "politica.liderancas.read": "Consultar lideranças",
   "politica.liderancas.write": "Gerenciar lideranças",
+  "politica.territorio.read": "Consultar mapa territorial e eleitos",
   "politica.eventos.read": "Consultar eventos",
   "politica.eventos.write": "Gerenciar eventos",
   "politica.recepcao.read": "Consultar recepção",
   "politica.atendimentos.create": "Registrar atendimento",
   "politica.segmentos.read": "Consultar segmentos",
   "politica.comunicacao.send": "Preparar comunicação autorizada",
+  "politica.estrategias.read": "Consultar estratégias e métricas sociais",
+  "politica.estrategias.write": "Gerenciar estratégias e conversas",
+  "politica.estrategias.analyze": "Consultar IA de estratégias",
 };
 export const V2_PERMISSIONS = Object.freeze(
-  [...legacyActions, ...V2_ADMIN_ACTIONS].sort().map((id) =>
+  [...legacyActions, ...V2_ADMIN_ACTIONS, ...V2_STRATEGY_ACTIONS, ...V2_TERRITORY_ACTIONS, ...V2_ELECTORAL_PLAN_ACTIONS, ...V2_LEGISLATIVE_RESEARCH_ACTIONS, ...V2_NEWS_ACTIONS, ...V2_OFFICIAL_AGENDA_ACTIONS, ...V2_AGENDA_MOBILIZATION_ACTIONS, ...V2_ALERT_CENTER_ACTIONS, ...V2_FINANCE_ACTIONS].sort().map((id) =>
     Object.freeze({
       id,
       areaId: area(id),

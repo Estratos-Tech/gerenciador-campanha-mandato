@@ -1,5 +1,13 @@
 {
   "indexes": [
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "type", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}, {"fieldPath": "__name__", "order": "DESCENDING"}]},
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "tenantId", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}, {"fieldPath": "__name__", "order": "DESCENDING"}]},
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}, {"fieldPath": "__name__", "order": "DESCENDING"}]},
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "type", "order": "ASCENDING"}, {"fieldPath": "tenantId", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}, {"fieldPath": "__name__", "order": "DESCENDING"}]},
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "type", "order": "ASCENDING"}, {"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}, {"fieldPath": "__name__", "order": "DESCENDING"}]},
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "tenantId", "order": "ASCENDING"}, {"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}, {"fieldPath": "__name__", "order": "DESCENDING"}]},
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "type", "order": "ASCENDING"}, {"fieldPath": "tenantId", "order": "ASCENDING"}, {"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "DESCENDING"}, {"fieldPath": "__name__", "order": "DESCENDING"}]},
+    {"collectionGroup": "platformEmailDeliveries", "queryScope": "COLLECTION", "fields": [{"fieldPath": "status", "order": "ASCENDING"}, {"fieldPath": "leaseUntil", "order": "ASCENDING"}]},
     {"collectionGroup":"trackedAmendments","queryScope":"COLLECTION","fields":[{"fieldPath":"year","order":"ASCENDING"},{"fieldPath":"authorCode","order":"ASCENDING"},{"fieldPath":"active","order":"ASCENDING"}]},
     {"collectionGroup":"trackedAmendments","queryScope":"COLLECTION","fields":[{"fieldPath":"year","order":"ASCENDING"},{"fieldPath":"authorCode","order":"ASCENDING"},{"fieldPath":"active","order":"ASCENDING"},{"fieldPath":"stage","order":"ASCENDING"}]},
     {

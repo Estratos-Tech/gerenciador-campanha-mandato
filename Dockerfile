@@ -11,6 +11,7 @@ FROM dependencies AS functions-emulator
 COPY functions/package.json functions/package-lock.json ./functions/
 RUN npm --prefix functions ci --no-audit --no-fund
 COPY functions/src ./functions/src
+COPY functions/assets ./functions/assets
 COPY functions/tsconfig.json ./functions/tsconfig.json
 COPY firebase.functions-local.json ./firebase.functions-local.json
 RUN npm --prefix functions run build

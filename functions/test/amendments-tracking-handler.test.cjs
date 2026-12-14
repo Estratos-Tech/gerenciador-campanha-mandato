@@ -68,8 +68,8 @@ test('acompanhamento isola tenant e autoria, preserva notas e repete gravação 
   assert.equal((await call({action:'trackedOperation',amendment:code,operationId})).status,'completed');
   await assert.rejects(call({...request,stage:'queue'}),{code:'aborted'});
   await assert.rejects(call({action:'moveTrackedAmendment',amendment:code,stage:'waiting',expectedRevision:currentRevision,operationId:'33333333-3333-4333-8333-333333333333'}),{code:'aborted'});
-  const history=await call({action:'trackedHistory',amendment:code});
-  assert.equal(history.entries[0].kind,'stage');
+  const moveHistory=await call({action:'trackedHistory',amendment:code});
+  assert.equal(moveHistory.entries[0].kind,'stage');
   const notes=await call({action:'trackedNotes',amendment:code});
   assert.equal(notes.notes.length,1);assert.equal(notes.notes[0].authorName,'Equipe Teste');
   assert.equal(notes.notes[0].text,'Cobrar retorno do município.');

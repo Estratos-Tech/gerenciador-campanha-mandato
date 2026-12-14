@@ -1,3 +1,4 @@
+import {emailDeliveryId,emailHistoryRef,emailHistoryRecord,ensureEmailHistory,updateEmailHistory,emailFailure,recoverEmailHistory} from './platform-email-history';
 import {requireLegacyMandatoBoundary} from './mandato-authorization';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldPath, getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -5,7 +6,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
-import { integrationCredentialParam, integrationSecretBindings, integrationSecretValue } from './integration-credentials';
+import { configurationEncryptionKey, integrationCredentialParam, integrationSecretBindings, integrationSecretValue } from './integration-credentials';
 import {hostingerSender,sendHostingerEmail} from './hostinger-email';
 import {renderAlertEmail} from './alert-email-template';
 import { communicationQuery } from './mandate-communication';
@@ -272,8 +273,12 @@ async function queueEmail(tenantId: string, eventId: string, event: FirebaseFire
     if (user?.tenantId !== tenantId || user.active !== true || user.role !== 'admin' ||
         user.accessScope === 'territory_agenda' || typeof user.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) continue;
     const ref = emailJobs.doc(alertHash([tenantId, eventId, uid]));
-    try { await ref.create({ tenantId, eventId, identityKey: event.identityKey, userId: uid,
-      category: event.category, status: 'queued', attempts: 0, readyAt: Timestamp.now(), createdAt: Timestamp.now() }); }
+    try {
+      const id=emailDeliveryId(`alert:${ref.path}:1`),batch=db.batch();
+      batch.create(ref,{tenantId,eventId,identityKey:event.identityKey,userId:uid,category:event.category,status:'queued',attempts:0,readyAt:Timestamp.now(),createdAt:Timestamp.now()});
+      batch.create(emailHistoryRef(db,id),emailHistoryRecord(id,{type:event.category==='news'?'news_alert':'official_alert',tenantId,recipient:user.email,templateId:'alert'},configurationEncryptionKey(),'queued'));
+      await batch.commit();
+    }
     catch (error: any) { if (error.code !== 6 && error.code !== 'already-exists') throw error; }
   }
 }
@@ -334,15 +339,20 @@ export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
     return data;
   });
   if (!job) return;
+  const attempt=(Number.isSafeInteger(job.attempts)?job.attempts:0)+1;
+  const historyId=emailDeliveryId(`alert:${ref.path}:${attempt}`);
+  async function markHistory(status: import('./platform-email-history').EmailState,errorCode: string|null=null) {
+    if((await emailHistoryRef(db,historyId).get()).exists)await updateEmailHistory(db,historyId,status,{errorCode});
+  }
   const [tenant, event, user, preference, centralPreference, authUser] = await Promise.all([
     tenants.doc(job.tenantId).get(), monitorRoots.doc(job.tenantId).collection('events').doc(job.eventId).get(),
     db.collection('users').doc(job.userId).get(), monitorRoots.doc(job.tenantId).collection('preferences').doc(job.userId).get(),
     emailPreferenceRef(db,job.tenantId,job.userId).get(),
     getAuth().getUser(job.userId).catch(() => null),
   ]);
-  try{await requireLegacyMandatoBoundary(db,job.userId,job.tenantId);}catch(error){
+  try { await requireLegacyMandatoBoundary(db,job.userId,job.tenantId); } catch(error){
     if(error instanceof HttpsError&&['permission-denied','unauthenticated','failed-precondition'].includes(error.code))
-      await ref.update({status:'cancelled',processedAt:Timestamp.now()});
+      {await ref.update({status:'cancelled',processedAt:Timestamp.now()});await markHistory('cancelled');}
     else await ref.update({status:'queued',readyAt:Timestamp.fromMillis(Date.now()+2*60_000),leaseUntil:Timestamp.fromMillis(0),
       error:'Autorização temporariamente indisponível; envio não iniciado.'});
     return;
@@ -350,19 +360,22 @@ export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
   const profile = user.data(), alert = event.data();
   const subscription=emailPreference(centralPreference.data(),preference.data(),job.category==='news'?'news':'official');
   if (tenant.data()?.status !== 'active' || !alert || !profile || profile.tenantId !== job.tenantId ||
-      profile.active !== true || profile.role !== 'admin' || profile.accessScope === 'territory_agenda' ||
+      profile.active !== true || (profile.role !== 'admin' || profile.accessScope === 'territory_agenda') ||
       !authUser || authUser.disabled || authUser.email?.toLowerCase() !== String(profile.email || '').toLowerCase() ||
       !subscription.enabled || !subscription.enabledAt ||
       subscription.enabledAt.toMillis() > alert.observedAt.toMillis() ||
       monitorIdentity(tenant.data()?.parliamentarian).key !== job.identityKey) {
-    await ref.update({ status: 'cancelled', processedAt: Timestamp.now() }); return;
+    await ref.update({ status: 'cancelled', processedAt: Timestamp.now() }); await markHistory('cancelled'); return;
   }
   const to = String(profile.email || '');
+  try {await ensureEmailHistory(db,historyId,{type:job.category==='news'?'news_alert':'official_alert',tenantId:job.tenantId,recipient:to,templateId:'alert'},configurationEncryptionKey(),'sending');await ref.update({attempts:attempt});}
+  catch {await ref.update({status:'blocked_configuration',error:'Histórico protegido de e-mail indisponível.'});await markHistory('blocked_configuration','HISTORY_UNAVAILABLE');return;}
+
   const sender = hostingerSender();
   let password = '';
   try { password = await integrationSecretValue(emailPassword); } catch { /* Missing configuration is visible in job status. */ }
   if (!password || !sender || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-    await ref.update({ status: 'blocked_configuration', error: 'Configure a caixa remetente, a senha SMTP da Hostinger e o destinatário.' }); return;
+    await ref.update({ status: 'blocked_configuration', error: 'Configure a caixa remetente, a senha SMTP da Hostinger e o destinatário.' }); await markHistory('blocked_configuration','EMAIL_CONFIGURATION_UNAVAILABLE'); return;
   }
   const category = job.category === 'news' ? 'Notícia encontrada pelo nome' : 'Comunicação oficial';
   const title = String(alert.title || '').slice(0, 240);
@@ -373,8 +386,10 @@ export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
   try {
     const messageId=await sendHostingerEmail({from:sender.from,to,subject:`${category} · ${title}`.slice(0,240),html:body,password});
     await ref.update({ status: 'accepted', providerId:messageId, processedAt: Timestamp.now(), error: '' });
+    await updateEmailHistory(db,historyId,'accepted',{providerId:messageId});
   } catch(error) {
     const code=(error as {code?:string})?.code;
+    const failure=emailFailure(error);await markHistory(failure.status,failure.errorCode);
     // SMTP has no provider idempotency key. An ambiguous result must never be resent.
     await ref.update({ status:code==='EAUTH'||code==='EENVELOPE'?'failed':'delivery_unknown',
       error:code==='EAUTH'?'A Hostinger recusou a autenticação SMTP.':code==='EENVELOPE'?'A Hostinger recusou o destinatário.':'Resultado SMTP incerto; confira o envio antes de repetir.',processedAt:Timestamp.now() });
@@ -382,6 +397,7 @@ export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
 }
 
 export const sendMandateAlertEmails = onSchedule({ ...options, secrets: integrationSecretBindings([emailPassword, protectionKey]), schedule: 'every 2 minutes', retryCount: 0 }, async () => {
+  await recoverEmailHistory(db);
   const uncertain = await emailJobs.where('status', '==', 'sending').where('leaseUntil', '<=', Timestamp.now()).orderBy('leaseUntil').limit(20).get();
   for (const doc of uncertain.docs)
     await doc.ref.update({ status: 'delivery_unknown', error: 'Processamento interrompido após iniciar o envio; confira no provedor.' });

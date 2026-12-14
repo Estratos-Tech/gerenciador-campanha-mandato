@@ -20,7 +20,7 @@ export function hostingerSender(from=process.env.MANDATE_ALERT_EMAIL_FROM??(
 export async function sendHostingerEmail(input:{from:string;to:string;subject:string;html:string;password:string},
   transportFactory:typeof nodemailer.createTransport=nodemailer.createTransport):Promise<string>{
   const sender=hostingerSender(input.from);
-  if(!sender||!emailPattern.test(input.to)||!input.password)throw new Error('Configuração SMTP da Hostinger incompleta.');
+  if(!sender||!emailPattern.test(input.to)||!input.password)throw Object.assign(new Error('Configuração SMTP da Hostinger incompleta.'),{code:'EINVAL',beforeSmtp:true});
   const transport=transportFactory({host:'smtp.hostinger.com',port:465,secure:true,
     auth:{user:sender.mailbox,pass:input.password},connectionTimeout:20_000,greetingTimeout:20_000,socketTimeout:20_000});
   try{

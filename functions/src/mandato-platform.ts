@@ -1,3 +1,4 @@
+import { assertIamPlatformGrant, type IamPlatformProof } from './mandato-platform-iam-admin';
 import { createHash } from 'node:crypto';
 import { FieldPath, FieldValue, type DocumentData, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -10,7 +11,7 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 
 /** Changes a tenant's operational status with a revision check and immutable operation receipt. */
 export async function setMandatoPlatformTenantStatus(
-  db: Firestore, uid: string | undefined, input: unknown,
+  db: Firestore, uid: string | undefined, input: unknown, iamProof?: IamPlatformProof,
 ) {
   if (!uid || !isCursorDocumentId(uid))
     throw new HttpsError('unauthenticated', 'Faça login para continuar.', { reason: 'AUTH_REQUIRED' });
@@ -29,10 +30,13 @@ export async function setMandatoPlatformTenantStatus(
   const requestHash = digest(JSON.stringify([tenantId, nextStatus, data.expectedRevision]));
   try {
     return await db.runTransaction(async tx => {
-      const profile = (await tx.get(db.collection('users').doc(uid))).data();
-      if (profile?.active !== true || profile.role !== 'admin' || profile.platformRole !== 'platform_admin' ||
-          (profile.accessScope !== undefined && profile.accessScope !== 'full'))
-        throw new HttpsError('permission-denied', 'A ação exige acesso de plataforma.', { reason: 'ACTION_FORBIDDEN' });
+      if (iamProof) await assertIamPlatformGrant(db, tx, uid, iamProof);
+      else {
+        const profile = (await tx.get(db.collection('users').doc(uid))).data();
+        if (profile?.active !== true || profile.role !== 'admin' || profile.platformRole !== 'platform_admin' ||
+            (profile.accessScope !== undefined && profile.accessScope !== 'full'))
+          throw new HttpsError('permission-denied', 'A ação exige acesso de plataforma.', { reason: 'ACTION_FORBIDDEN' });
+      }
       const [previous, tenantSnapshot] = await Promise.all([tx.get(operationRef), tx.get(tenantRef)]);
       if (previous.exists) {
         const saved = previous.data()!;
@@ -95,6 +99,7 @@ export interface MandatoPlatformTenantPage {
 interface LocalPlatformOptions {
   enabled?: boolean;
   cursorKey?: Uint8Array;
+  iamProof?: IamPlatformProof;
 }
 
 export interface MandatoPlatformIdentityOption {
@@ -111,6 +116,7 @@ export async function listMandatoPlatformIdentityCatalog(
   uid: string | undefined,
   input: unknown,
   resolveCatalog: (source: 'camara' | 'senado') => Promise<{ rows: Array<Record<string, unknown>> }>,
+  iamProof?: IamPlatformProof,
 ) {
   if (!uid || uid.includes('/'))
     throw new HttpsError('unauthenticated', 'Faça login para continuar.', { reason: 'AUTH_REQUIRED' });
@@ -119,10 +125,13 @@ export async function listMandatoPlatformIdentityCatalog(
   if (Object.keys(data).some(key => !['version', 'action', 'source'].includes(key)) ||
       data.version !== 1 || data.action !== 'listIdentityCatalog' ||
       (data.source !== 'camara' && data.source !== 'senado')) invalidRequest();
-  const user = (await db.collection('users').doc(uid).get()).data();
-  if (user?.active !== true || user.role !== 'admin' || user.platformRole !== 'platform_admin' ||
-      (user.accessScope !== undefined && user.accessScope !== 'full'))
-    throw new HttpsError('permission-denied', 'A consulta exige acesso de plataforma.', { reason: 'ACTION_FORBIDDEN' });
+  if (iamProof) await db.runTransaction(tx => assertIamPlatformGrant(db, tx, uid, iamProof), {readOnly:true});
+  else {
+    const user = (await db.collection('users').doc(uid).get()).data();
+    if (user?.active !== true || user.role !== 'admin' || user.platformRole !== 'platform_admin' ||
+        (user.accessScope !== undefined && user.accessScope !== 'full'))
+      throw new HttpsError('permission-denied', 'A consulta exige acesso de plataforma.', { reason: 'ACTION_FORBIDDEN' });
+  }
   try {
     const result = await resolveCatalog(data.source);
     if (!result || !Array.isArray(result.rows)) throw new Error('Invalid official catalog.');
@@ -178,10 +187,13 @@ export async function listMandatoPlatformTenants(
   const { status, pageSize, cursor } = parseRequest(input);
   try {
     return await db.runTransaction(async tx => {
-      const profile = (await tx.get(db.collection('users').doc(uid))).data();
-      if (profile?.active !== true || profile.role !== 'admin' || profile.platformRole !== 'platform_admin' ||
-          (profile.accessScope !== undefined && profile.accessScope !== 'full'))
-        throw new HttpsError('permission-denied', 'A listagem exige acesso de plataforma.', { reason: 'ACTION_FORBIDDEN' });
+      if (options.iamProof) await assertIamPlatformGrant(db, tx, uid, options.iamProof);
+      else {
+        const profile = (await tx.get(db.collection('users').doc(uid))).data();
+        if (profile?.active !== true || profile.role !== 'admin' || profile.platformRole !== 'platform_admin' ||
+            (profile.accessScope !== undefined && profile.accessScope !== 'full'))
+          throw new HttpsError('permission-denied', 'A listagem exige acesso de plataforma.', { reason: 'ACTION_FORBIDDEN' });
+      }
 
       const tenants = db.collection('tenants');
       const cursorScope = ['mandatoPlatform.listTenants.v1', uid, status ?? null];

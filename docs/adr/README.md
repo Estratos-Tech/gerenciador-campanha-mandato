@@ -65,3 +65,19 @@ Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome c
 - [ADR 036 — Gemini no chat factual](ADR-036-gemini-chat-factual.md)
 
 - [ADR 037 — Leituras múltiplas no chat factual](ADR-037-leituras-multiplas-chat-factual.md)
+
+- [ADR 041 — Administração global vinculada ao IAM](ADR-041-superadmin-iam.md)
+
+- [ADR 042 — Gestão delegada do IAM do projeto](ADR-042-gestao-iam-delegada.md)
+
+- [ADR 043 — Inspeção de convite sem App Check](ADR-043-inspecao-convite-sem-app-check.md)
+
+- [ADR 044 — Envio por e-mail do convite de implantação](ADR-044-envio-email-convite-implantacao.md)
+
+- [ADR 045 — Central de e-mails pela Hostinger](ADR-045-central-emails-hostinger.md)
+
+- [ADR 046 — Contato parlamentar e contas da implantação](ADR-046-contato-parlamentar-contas-implantacao.md)
+
+- [ADR 047 — Aceite do gabinete antes da confirmação do e-mail](ADR-047-aceite-antes-da-confirmacao.md)
+
+- [ADR 048 — Desativação do App Check nas Callables](ADR-048-desativacao-app-check.md)

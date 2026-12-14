@@ -23,6 +23,7 @@ const governance = new Set([
   "mandato-team.integration.cjs",
   "mandato-integration-health.integration.cjs",
 ]);
+const billingCatalog = "functions/test/mandato-platform-billing.integration.cjs";
 const targets = Object.freeze({
   "demo-campanha-bb": {
     host: "127.0.0.1:8180",
@@ -97,7 +98,12 @@ async function main() {
       }
     } else {
       await reset();
-      run([...nodeArgs, ...files]);
+      run([...nodeArgs, ...files.filter((file) => file !== billingCatalog)]);
+      // Billing lists the entire catalog. Finance fixtures intentionally seed partial agreements.
+      if (files.includes(billingCatalog)) {
+        await reset();
+        run([...nodeArgs, billingCatalog]);
+      }
     }
     return;
   }

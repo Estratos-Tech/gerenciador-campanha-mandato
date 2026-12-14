@@ -142,3 +142,21 @@
 - [Consulta e alertas de programas — C04-P1 v1](specs/mandato-prime-programs-contract.md)
 
 - [Atuação Política — passagem do Stitch TEST](specs/mandato-prime-political-stitch-progress.md)
+
+- [ADR 041 — Administração global vinculada ao IAM](adr/ADR-041-superadmin-iam.md)
+
+- [ADR 042 — Gestão delegada do IAM do projeto](adr/ADR-042-gestao-iam-delegada.md)
+
+- [ADR 043 — Inspeção de convite sem App Check](adr/ADR-043-inspecao-convite-sem-app-check.md)
+
+- [ADR 044 — Envio por e-mail do convite de implantação](adr/ADR-044-envio-email-convite-implantacao.md)
+
+- [ADR 045 — Central de e-mails pela Hostinger](adr/ADR-045-central-emails-hostinger.md)
+
+- [ADR 046 — Contato parlamentar e contas da implantação](adr/ADR-046-contato-parlamentar-contas-implantacao.md)
+
+- [ADR 047 — Aceite do gabinete antes da confirmação do e-mail](adr/ADR-047-aceite-antes-da-confirmacao.md)
+
+- [ADR 048 — Desativação do App Check nas Callables](adr/ADR-048-desativacao-app-check.md)
+
+- [Central de e-mails](specs/platform-email-delivery-contract.md)

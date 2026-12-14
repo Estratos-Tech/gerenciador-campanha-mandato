@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 import {spawn} from 'node:child_process';
-import {readFileSync,statSync} from 'node:fs';
+import {existsSync,readFileSync,statSync} from 'node:fs';
 import {dirname,isAbsolute,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {parseEnv} from 'node:util';
 import {prepareLocalFunctionsIdentity} from './functions-local-identity.mjs';
 import {createLocalLifetime} from './functions-local-lifetime.mjs';
 import {localFunctionsCommand} from './functions-local.mjs';
-import {resolveFirebaseConfig} from '../lib/firebase-config.mjs';
-import {resolveAppCheckSiteKey} from '../lib/firebase-app-check-config.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 export async function launchCompose(env=process.env,dependencies={}){
@@ -17,18 +15,18 @@ export async function launchCompose(env=process.env,dependencies={}){
     localFunctionsCommand(env);
     const config=dependencies.config||parseEnv(readFileSync(resolve(root,'.env.homologacao'),'utf8'));
     const selected={...config,...env};
-    const port=selected.DEV_PORT||'5173';
-    if(!/^\d+$/.test(port)||Number(port)<1024||Number(port)>65535)throw Error('DEV_PORT deve estar entre 1024 e 65535.');
-    resolveFirebaseConfig({VITE_DEPLOY_ENVIRONMENT:'homologacao',VITE_FIREBASE_CONFIG:selected.HOMOLOG_FIREBASE_WEB_CONFIG,DEV:true});
-    const appCheckSiteKey=resolveAppCheckSiteKey(selected.VITE_APP_CHECK_SITE_KEY,{required:false});
     const backendFile=selected.FUNCTIONS_LOCAL_ENV_FILE;
     if(!backendFile||!isAbsolute(backendFile)||!(dependencies.isFile||((file)=>statSync(file).isFile()))(backendFile))throw Error('FUNCTIONS_LOCAL_ENV_FILE deve apontar para um arquivo HML existente, por caminho absoluto.');
+    const frontendFile=resolve(root,selected.FRONTEND_DEV_ENV_FILE||'frontend/.env.local');
+    const frontendConfig=dependencies.frontendConfig??(existsSync(frontendFile)?parseEnv(readFileSync(frontendFile,'utf8')):{});
+    if(Object.keys(frontendConfig).some(key=>!key.startsWith('NEXT_PUBLIC_')&&key!=='APP_URL'))throw Error('O arquivo do frontend dev deve conter somente configuração pública do navegador.');
+    if(frontendConfig.NEXT_PUBLIC_FIREBASE_PROJECT_ID&&frontendConfig.NEXT_PUBLIC_FIREBASE_PROJECT_ID!=='campanha-ulissis-lima-hml')throw Error('O frontend do Compose dev deve usar o projeto Firebase de homologacao.');
     const identity=await (dependencies.prepareIdentity||prepareLocalFunctionsIdentity)({...env,FUNCTIONS_LOCAL_ACCOUNT_ID:selected.FUNCTIONS_LOCAL_ACCOUNT_ID},{lifetime});
     lifetime.register(identity.cleanup);
     lifetime.signal.throwIfAborted();
-    const childEnv={...env,HOMOLOG_FIREBASE_WEB_CONFIG:selected.HOMOLOG_FIREBASE_WEB_CONFIG,VITE_APP_CHECK_SITE_KEY:appCheckSiteKey??'',DEV_PORT:port,FUNCTIONS_LOCAL_ENV_FILE:backendFile,FUNCTIONS_LOCAL_CREDENTIAL_DIR:dirname(identity.path)};
+    const childEnv={...env,...(selected.FRONTEND_DEV_PORT?{FRONTEND_DEV_PORT:selected.FRONTEND_DEV_PORT}:{}),...(selected.FRONTEND_DEV_ENV_FILE?{FRONTEND_DEV_ENV_FILE:selected.FRONTEND_DEV_ENV_FILE}:{}),FUNCTIONS_LOCAL_ENV_FILE:backendFile,FUNCTIONS_LOCAL_CREDENTIAL_DIR:dirname(identity.path)};
     delete childEnv.FIREBASE_TOKEN;
-    console.log(`Compose FNS: frontend http://127.0.0.1:${port}/emendas; Functions 5011; Emulator UI http://127.0.0.1:4011. Auth/Firestore/Storage remotos em HML.`);
+    console.log('Frontend em http://127.0.0.1:'+(selected.FRONTEND_DEV_PORT||'5173')+'. Functions em 127.0.0.1:5011 e Emulator UI em http://127.0.0.1:4011. Auth, Firestore e Storage remotos em HML.');
     const child=(dependencies.spawn||spawn)('docker',['compose','--env-file','.env.homologacao','up','--build','--abort-on-container-exit'],{cwd:root,env:childEnv,stdio:'inherit'});
     lifetime.register(()=>new Promise(accept=>{
       if(child.exitCode!==null||child.signalCode!==null)return accept();

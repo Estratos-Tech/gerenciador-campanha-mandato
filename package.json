@@ -6,6 +6,8 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
     "dev": "node scripts/functions-compose-local.mjs",
     "build": "npm run build:firebase",
     "build:firebase": "vite build --config vite.firebase.config.ts",

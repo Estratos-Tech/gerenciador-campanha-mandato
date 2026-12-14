@@ -1,0 +1,27 @@
+import type { NextConfig } from "next";
+
+const appHost = (() => {
+  try {
+    return process.env.APP_URL ? new URL(process.env.APP_URL).hostname : null;
+  } catch {
+    return null;
+  }
+})();
+
+const nextConfig: NextConfig = {
+  output: "standalone",
+  logging: { incomingRequests: false },
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  turbopack: { root: process.cwd() },
+  allowedDevOrigins: [
+    "**.run.app",
+    "**.googleusercontent.com",
+    "127.0.0.1",
+    ...(appHost ? [appHost] : []),
+  ],
+  images: {
+    unoptimized: true,
+  },
+};
+
+export default nextConfig;

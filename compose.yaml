@@ -1,37 +1,5 @@
 name: campanha-fns-fontes-publicas
 services:
-  frontend:
-    build:
-      context: .
-      target: development
-    init: true
-    environment:
-      VITE_DEPLOY_ENVIRONMENT: homologacao
-      VITE_FIREBASE_CONFIG: ${HOMOLOG_FIREBASE_WEB_CONFIG:?Configure the homologacao web app JSON}
-      VITE_APP_CHECK_SITE_KEY: ${VITE_APP_CHECK_SITE_KEY:-}
-      VITE_USE_FUNCTIONS_EMULATOR: "true"
-      CHOKIDAR_USEPOLLING: "true"
-      CHOKIDAR_INTERVAL: "750"
-    ports:
-      - "127.0.0.1:${DEV_PORT:-5173}:5173"
-    volumes:
-      - ./app:/workspace/app:ro
-      - ./components:/workspace/components:ro
-      - ./hooks:/workspace/hooks:ro
-      - ./lib:/workspace/lib:ro
-      - ./firebase-app:/workspace/firebase-app:ro
-      - ./public:/workspace/public:ro
-      - ./functions/src/firebase-environments.json:/workspace/functions/src/firebase-environments.json:ro
-      - ./vite.firebase.config.ts:/workspace/vite.firebase.config.ts:ro
-    depends_on:
-      functions:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/painel.html',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 5s
-      timeout: 5s
-      start_period: 30s
-      retries: 12
   functions:
     build:
       context: .
@@ -63,3 +31,29 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 24
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: development
+    init: true
+    ports:
+      - "${FRONTEND_DEV_BIND_IP:-127.0.0.1}:${FRONTEND_DEV_PORT:-5173}:3000"
+    env_file:
+      - path: ${FRONTEND_DEV_ENV_FILE:-./frontend/.env.local}
+        required: false
+    environment:
+      NEXT_PUBLIC_USE_EMULATORS: "false"
+      NEXT_PUBLIC_USE_FUNCTIONS_EMULATOR: "true"
+      NEXT_PUBLIC_FUNCTIONS_EMULATOR_PORT: "5011"
+    depends_on:
+      functions:
+        condition: service_healthy
+    volumes:
+      - ./frontend/src:/workspace/frontend/src:ro
+      - ./frontend/public:/workspace/frontend/public:ro
+      - ./frontend/next.config.ts:/workspace/frontend/next.config.ts:ro
+      - ./frontend/tsconfig.json:/workspace/frontend/tsconfig.json:ro
+      - frontend_dev_next:/workspace/frontend/.next
+volumes:
+  frontend_dev_next:

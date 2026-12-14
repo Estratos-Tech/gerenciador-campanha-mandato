@@ -2,8 +2,6 @@ import {authorizeMandatoLegacyBoundary,mandatoAuthorizationError} from './mandat
 import {handleCollectiveSnapshot} from './amendment-collective-snapshot';
 import {recordMandatoSourceObservation} from './mandato-integration-health';
 import {projectStateFinancials,stateFinancialSummaries} from './amendment-state-financials';
-import {municipalBudgetParcels} from './mandato-budget-municipalities';
-import {projectMandatoBudgetSummary} from './mandato-budget-summary';
 import {reconstructPortalDocuments,withReconstructedDocuments,documentReconstructionStatus} from './amendment-document-reconstruction';
 import {projectMunicipalityFinancials,municipalFinancialSummaries} from './amendment-municipality-financials';
 import {projectMunicipalityIndications,municipalIndicationSummaries} from './amendment-municipality-indications';
@@ -187,7 +185,6 @@ export async function readMaterializedAmendments(tenant:string,config:MonitorCon
   const ordered=paidAmendments(rows,row=>row.paymentStatus==='Pagamento registrado',false);
   const {matchedRows,...selected}=amendmentProgramPage(ordered,programs,{programKey,page,onlyPaid});
   const conflicts=matchedRows.flatMap(row=>row.conflicts||[]);
-  const executiveSummary=projectMandatoBudgetSummary(config,matchedRows,!freshness.partial);
   recordCacheObservation({cacheHit:true,cacheAgeMs:freshness.cacheAgeMs,staleServed:freshness.stale,refreshReason:freshness.cacheStatus,refreshKey:scope.id,sourceStatus:freshness.cacheStatus,recordsRead:documents.size,recordsWritten:0,durationMs:Date.now()-startedAt});
   const executiveSummary=projectMandatoBudgetSummary(config,matchedRows,!freshness.partial);
   return {...selected,executiveSummary,stateFinancialVersion:1,municipalFinancialVersion:1,documentEvidence:documentReconstructionStatus(reconstructed),programFilterVersion:1,programKey,programCatalogAvailable,sources:Object.entries(metadata.sourceStatuses||{}).map(([source,status])=>{
@@ -509,7 +506,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
       tx.update(r,{activeScopes,identityFingerprint});
     });
     for(const {config,error} of resolved){if(!selectedYears.includes(config.year)||Date.now()>deadline)continue;const scope=digest([config.name,config.year,config.authorCode]);
-    const publicProgressStart=progressCompleted;let publicSourceIndex=0;
+
     const collected:AmendmentRow[]=[],capturedPayloads:CapturedPayload[]=[];
     const adapters=publicAdapters.map(([source,adapter])=>[source,source==='parcerias'?(c:MonitorConfig)=>operationalParcerias(c,collected):adapter] as [Source,(c:MonitorConfig)=>Promise<AmendmentRow[]>]);
     const publicProgressStart=progressCompleted;

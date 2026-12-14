@@ -32,8 +32,11 @@ async function setup() {
   let time = Date.parse("2026-01-12T15:00:00Z");
   const options = {
     enabled: true,
+    emailHistoryKey: () => Buffer.alloc(32,1).toString("base64"),
     recipientKey: randomBytes(32),
     now: () => time,
+    lookupAccountByEmail: async () => null,
+    isProjectAdminEmail: async () => false,
     resolveIdentity: async (source, id) => ({
       source,
       id,
@@ -55,7 +58,7 @@ async function setup() {
   const create = () =>
     mut({
       action: "createDeployment",
-      identity: { source: "camara", id: String(Math.floor(Math.random() * 80000000) + 10000000), cpf },
+      identity: { source: "camara", id: String(Math.floor(Math.random() * 80000000) + 10000000), cpf, email: "parliamentarian@example.invalid" },
       planId,
       planRevision: 1,
       baseYear: 2026,
@@ -93,28 +96,52 @@ const accepted = async (f) => {
   return uid;
 };
 
-test("C10 implantação e ativação independem do aceite; primeiro gestor vincula com identidade verificada", async () => {
+test("C10 recusa conta preexistente e identidade IAM; reemite ao destinatário que criou conta após o convite", async () => {
+  const f = await setup();
+  f.options.lookupAccountByEmail = async address => ({ uid: randomUUID(), email: address, emailVerified: false, disabled: false });
+  await assert.rejects(f.create(), reason("INVITED_ACCOUNT_EXISTS"));
+  const revision = (await get(f)).revision;
+  const reissued = await f.mut({ action: "reissueAdministratorInvitation", tenantId: f.deployment.resourceId,
+    expectedRevision: revision, recipient: "fixture@example.invalid" });
+  assert.ok(reissued.token);
+  await assert.rejects(f.mut({ action: "reissueAdministratorInvitation", tenantId: f.deployment.resourceId,
+    expectedRevision: reissued.revision, recipient: "other@example.invalid" }), reason("INVITED_ACCOUNT_EXISTS"));
+  f.options.isProjectAdminEmail = async address => address === "fixture@example.invalid";
+  await assert.rejects(accept(db, { uid: randomUUID(), email: "fixture@example.invalid", emailVerified: false },
+    { version: 1, action: "accept", operationId: randomUUID(), token: reissued.token }, f.options), reason("PLATFORM_IDENTITY_FORBIDDEN"));
+  await assert.rejects(f.create(), reason("PLATFORM_IDENTITY_FORBIDDEN"));
+  f.options.isProjectAdminEmail = async () => { throw Error("IAM unavailable"); };
+  await assert.rejects(f.create(), reason("DEPENDENCY_UNAVAILABLE"));
+});
+
+test("C10 implantação e ativação independem da verificação do e-mail", async () => {
   const f = await setup(),
     tenantId = f.deployment.resourceId;
   assert.equal((await get(f)).administratorUid, null);
   const detail = await get(f);
+  assert.equal(detail.sourceMode, 'both');
   assert.equal(detail.identity.cpf, cpf);
+  assert.equal(detail.identity.email, 'parliamentarian@example.invalid');
   const agreement = (await db.doc(`mandatoBillingAgreements/${tenantId}`).get()).data();
   assert.ok(agreement.parliamentarianCpfEncrypted?.ciphertext);
   assert.doesNotMatch(JSON.stringify(agreement), new RegExp(cpf));
+  assert.ok(agreement.parliamentarianEmailEncrypted?.ciphertext);
+  assert.doesNotMatch(JSON.stringify(agreement), /parliamentarian@example\.invalid/);
+  assert.equal((await db.doc(`tenants/${tenantId}`).get()).get('parliamentarian.email'), undefined);
+  const summaries=await f.call({action:'listDeployments'});
+  assert.ok(summaries.items.every(row=>row.identity.email===undefined));
   assert.equal((await db.doc(`tenants/${tenantId}`).get()).get("parliamentarian.cpf"), undefined);
   await activate(f);
   assert.equal((await get(f)).status, "active");
   const op = randomUUID(),
     actor = { uid: randomUUID(), email: "fixture@example.invalid", emailVerified: false },
     q = { version: 1, action: "accept", operationId: op, token: f.deployment.token };
-  await assert.rejects(accept(db, actor, q, f.options), reason("INVITATION_IDENTITY_MISMATCH"));
   await assert.rejects(
     accept(db, { ...actor, emailVerified: true, email: "other@example.invalid" }, q, f.options),
     reason("INVITATION_IDENTITY_MISMATCH"),
   );
-  const result = await accept(db, { ...actor, emailVerified: true }, q, f.options);
-  assert.deepEqual(await accept(db, { ...actor, emailVerified: true }, q, f.options), result);
+  const result = await accept(db, actor, q, f.options);
+  assert.deepEqual(await accept(db, actor, q, f.options), result);
   const user = (await db.doc(`users/${actor.uid}`).get()).data();
   assert.equal(user.platformRole, null);
   assert.equal(user.onboardingOnly, false);
@@ -148,7 +175,7 @@ test("C10 rejeita CPF inválido antes de criar implantação", async () => {
   const f = await setup();
   await assert.rejects(f.mut({
     action: "createDeployment",
-    identity: { source: "camara", id: String(Math.floor(Math.random() * 80000000) + 10000000), cpf: "11111111111" },
+    identity: { source: "camara", id: String(Math.floor(Math.random() * 80000000) + 10000000), cpf: "11111111111", email: "parliamentarian@example.invalid" },
     planId: f.planId,
     planRevision: 1,
     baseYear: 2026,
@@ -198,6 +225,7 @@ test("C10 autorização persistida, validação, revisão e UUID impedem escalad
       operationId,
     };
   const first = await f.call(q);
+  assert.equal((await get(f)).sourceMode, 'both');
   assert.deepEqual(await f.call(q), first);
   await assert.rejects(f.call({ ...q, baseYear: 2028 }), reason("IDEMPOTENCY_CONFLICT"));
   await assert.rejects(
@@ -338,7 +366,7 @@ test("C10 cancelamento preserva competência em curso, corta futuras e libera id
   const identity = (await get(f)).identity;
   const next = await f.mut({
     action: "createDeployment",
-    identity: { source: identity.source, id: identity.id, cpf },
+    identity: { source: identity.source, id: identity.id, cpf, email: "parliamentarian@example.invalid" },
     planId: f.planId,
     planRevision: 1,
     baseYear: 2026,
@@ -554,7 +582,7 @@ test("C10 concorrência serializa geração e pagamentos; falha de um selecionad
   });
   const other = await f.mut({
     action: "createDeployment",
-    identity: { source: "camara", id: String(Math.floor(Math.random() * 80000000) + 10000000), cpf },
+    identity: { source: "camara", id: String(Math.floor(Math.random() * 80000000) + 10000000), cpf, email: "parliamentarian@example.invalid" },
     planId: f.planId,
     planRevision: 2,
     baseYear: 2026,
@@ -587,7 +615,7 @@ test("C10 falha de catálogo não cria tenant; limite e calendário inválido n�
         version: 1,
         action: "createDeployment",
         operationId,
-        identity: { source: "camara", id: "99999999", cpf },
+        identity: { source: "camara", id: "99999999", cpf, email: "parliamentarian@example.invalid" },
         planId: f.planId,
         planRevision: 1,
         baseYear: 2026,
@@ -862,7 +890,7 @@ test("C10 destinatário recuperável somente nos detalhes, cifrado por gabinete 
 });
 
 
-test("C10 aceite verificado ativa implantação pronta atomicamente e retry não altera ativação", async () => {
+test("C10 aceite ativa implantação pronta atomicamente e retry não altera ativação", async () => {
   const f=await setup(), uid=randomUUID();
   const actor={uid,email:'fixture@example.invalid',emailVerified:true};
   const request={version:1,action:'accept',operationId:randomUUID(),token:f.deployment.token};
@@ -884,9 +912,9 @@ test("C10 retomada de convite já aceito exige identidade, preparo e vínculo; n
   await agreement.update({activatedAt:null});await tenant.update({status:'onboarding'});
   await user.update({onboardingOnly:true});
   await db.doc(`mandatoActivation/v1/bindings/${uid}`).update({status:'onboarding'});
-  const actor={uid,email:'fixture@example.invalid',emailVerified:true}, request={version:1,action:'resume',operationId:randomUUID()};
+  const actor={uid,email:'fixture@example.invalid',emailVerified:false}, request={version:1,action:'resume',operationId:randomUUID()};
   await assert.rejects(accept(db,undefined,request,f.options),reason('AUTH_REQUIRED'));
-  await assert.rejects(accept(db,{...actor,emailVerified:false},request,f.options),reason('INVITATION_IDENTITY_MISMATCH'));
+  await assert.rejects(accept(db,{...actor,email:undefined},request,f.options),reason('INVITATION_IDENTITY_MISMATCH'));
   await assert.rejects(accept(db,{...actor,email:'foreign@example.invalid'},request,f.options),reason('INVITATION_IDENTITY_MISMATCH'));
   await assert.rejects(accept(db,{...actor,uid:randomUUID()},request,f.options),reason('ACTION_FORBIDDEN'));
   await assert.rejects(accept(db,actor,{...request,tenantId:'foreign'},f.options),reason('INVALID_REQUEST'));
@@ -960,4 +988,152 @@ test("C10 disputa entre novos convites mantém exatamente um vínculo para a con
   assert.equal(results.find(item=>item.status==='rejected').reason.details.reason,'IDENTITY_ALREADY_BOUND');
   assert.equal((await db.doc(`mandatoGovernance/${oldTenant}`).get()).get('managerCount'),0);
   assert.equal((await db.collection(`mandatoBillingAgreements/${oldTenant}/formerAdministrators`).get()).size,1);
+});
+
+test('envio do convite valida destinatário persistido, origem e token atual; recibo evita duplicação', async () => {
+  const f = await setup();
+  f.options.invitationOrigins = ['http://127.0.0.1:5173'];
+  const sends = [];
+  f.options.deliverInvitation = async (to, url) => { sends.push({to,url}); };
+  const request = {action:'sendAdministratorInvitation',tenantId:f.deployment.resourceId,token:f.deployment.token,
+    origin:'http://127.0.0.1:5173',operationId:randomUUID()};
+  const results = await Promise.all([f.call(request),f.call(request)]);
+  assert.equal(sends.length,1);
+  assert.ok(results.some(r=>r.deliveryState==='accepted'));
+  assert.equal(sends[0].to,'fixture@example.invalid');
+  const url = new URL(sends[0].url);
+  assert.equal(url.pathname,'/ativar-mandato');
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get('convite'),f.deployment.token);
+  const receipt = await f.call({action:'inspectOperation',operationId:request.operationId});
+  assert.equal(receipt.deliveryState,'accepted');
+  assert.equal((await f.call(request)).deliveryState,'accepted');
+  assert.equal(sends.length,1);
+  const persisted = JSON.stringify((await db.doc(`mandatoBillingOperations/${f.uid}/operations/${request.operationId}`).get()).data());
+  assert.ok(!persisted.includes(f.deployment.token));
+  assert.ok(!persisted.includes(sends[0].to));
+  await assert.rejects(f.call({...request,origin:'https://attacker.invalid'}),reason('INVALID_REQUEST'));
+  await assert.rejects(f.call({...request,token:'B'.repeat(43)}),reason('IDEMPOTENCY_CONFLICT'));
+  await assert.rejects(f.call({...request,operationId:randomUUID()}),reason('EMAIL_RATE_LIMIT'));
+});
+
+test('resultado SMTP incerto não reenvia automaticamente nem expõe erro do provedor', async () => {
+  const f = await setup(); let sends=0;
+  f.options.invitationOrigins=['http://127.0.0.1:5173'];
+  f.options.deliverInvitation=async()=>{sends++;throw Error('Erro sintético privado');};
+  const request={action:'sendAdministratorInvitation',tenantId:f.deployment.resourceId,token:f.deployment.token,
+    origin:'http://127.0.0.1:5173',operationId:randomUUID()};
+  assert.equal((await f.call(request)).deliveryState,'delivery_unknown');
+  assert.equal((await f.call(request)).deliveryState,'delivery_unknown');
+  assert.equal(sends,1);
+  assert.ok(!JSON.stringify(await f.call(request)).includes('privado'));
+});
+
+test('falha antes de SMTP é explícita; token expirado ou ator sem autoridade não envia', async () => {
+  const f=await setup(); let sends=0;
+  f.options.invitationOrigins=['http://127.0.0.1:5173'];
+  f.options.deliverInvitation=async()=>{sends++;throw Object.assign(Error('sem configuração'),{beforeSmtp:true});};
+  const request={action:'sendAdministratorInvitation',tenantId:f.deployment.resourceId,token:f.deployment.token,
+    origin:'http://127.0.0.1:5173',operationId:randomUUID()};
+  assert.equal((await f.call(request)).deliveryState,'failed');
+  assert.equal(sends,1);
+  await assert.rejects(handle(db,'unauthorized-fixture',{version:1,...request,operationId:randomUUID()},f.options),reason('ACTION_FORBIDDEN'));
+  f.setTime('2026-02-12T15:00:00Z');
+  await assert.rejects(f.call({...request,operationId:randomUUID()}),reason('INVITATION_UNAVAILABLE'));
+  assert.equal(sends,1);
+});
+
+test('central de e-mails filtra tipo/gabinete/status e mantém destinatário histórico cifrado',async()=>{
+ const f=await setup();const {emailDeliveryId,emailHistoryRecord}=require('../lib/platform-email-history');
+ const key=f.options.emailHistoryKey(),at=Date.parse('2026-01-15T12:00:00Z');
+ const id=emailDeliveryId(randomUUID());
+ await db.doc(`platformEmailDeliveries/${id}`).set(emailHistoryRecord(id,{type:'invitation',tenantId:f.deployment.resourceId,recipient:'original@example.invalid',templateId:'onboarding'},key,'accepted',at));
+ const query={action:'listEmailDeliveries',type:'invitation',tenantId:f.deployment.resourceId,status:'accepted',from:'2026-01-01T00:00:00.000Z',to:'2026-02-01T00:00:00.000Z'};
+ const result=await f.call(query);assert.equal(result.items.length,1);assert.equal(result.items[0].recipient,'original@example.invalid');
+ assert.equal((await f.call({...query,status:'failed'})).items.length,0);
+ assert.equal((await f.call({...query,tenantId:null})).items.length,0);
+ await assert.rejects(f.call({...query,from:'2026-02-31T00:00:00.000Z',to:'2026-04-01T00:00:00.000Z'}),e=>e.code==='invalid-argument');
+ const saved=JSON.stringify((await db.doc(`platformEmailDeliveries/${id}`).get()).data());assert.ok(!saved.includes('original@example.invalid'));
+ await assert.rejects(handle(db,'unauthorized-email-reader',{version:1,...query},f.options),reason('ACTION_FORBIDDEN'));
+});
+
+test('central pagina 50 itens com cursor opaco vinculado ao operador e aos filtros',async()=>{
+ const f=await setup();const {emailDeliveryId,emailHistoryRecord}=require('../lib/platform-email-history');
+ const tenantId=randomUUID(),batch=db.batch();
+ for(let n=0;n<52;n++){const id=emailDeliveryId(randomUUID());batch.create(db.doc(`platformEmailDeliveries/${id}`),emailHistoryRecord(id,{type:'delivery_test',tenantId,recipient:'test@example.invalid',templateId:'delivery-test'},f.options.emailHistoryKey(),'accepted',Date.parse('2026-01-15T12:00:00Z')));}
+ await batch.commit();const q={action:'listEmailDeliveries',tenantId,from:'2026-01-01T00:00:00.000Z',to:'2026-02-01T00:00:00.000Z'};
+ const first=await f.call(q);assert.equal(first.items.length,50);assert.ok(first.nextCursor);
+ const second=await f.call({...q,cursor:first.nextCursor});assert.equal(second.items.length,2);assert.equal(second.nextCursor,null);
+ assert.equal(new Set([...first.items,...second.items].map(r=>r.id)).size,52);
+ await assert.rejects(f.call({...q,status:'accepted',cursor:first.nextCursor}),e=>e.code==='invalid-argument');
+ const other=await setup();await assert.rejects(other.call({...q,cursor:first.nextCursor}),e=>e.code==='invalid-argument');
+});
+
+test('teste de entrega da plataforma usa template pronto, histórico cifrado e recibo idempotente',async()=>{
+ const f=await setup();let sends=0;
+ f.options.deliverEmail=async(to,subject,html)=>{sends++;assert.equal(to,'destination@example.invalid');assert.match(subject,/teste/);assert.ok(html.includes('TESTE DE ENTREGA'));return 'synthetic-test-message';};
+ const q={action:'sendEmailDeliveryTest',operationId:randomUUID(),recipient:'Destination@example.invalid',tenantId:f.deployment.resourceId};
+ const before=(await db.doc(`mandatoBillingAgreements/${f.deployment.resourceId}`).get()).data();
+ const results=await Promise.all([f.call(q),f.call(q)]);assert.ok(results.some(r=>r.deliveryState==='accepted'));assert.equal(sends,1);
+ const result=await f.call(q);assert.equal(result.deliveryState,'accepted');assert.equal((await f.call({action:'inspectOperation',operationId:q.operationId})).deliveryState,'accepted');
+ const record=await db.doc(`platformEmailDeliveries/${result.resourceId}`).get();assert.equal(record.get('type'),'delivery_test');assert.equal(record.get('tenantId'),f.deployment.resourceId);assert.equal(record.get('status'),'accepted');
+ assert.ok(!JSON.stringify(record.data()).includes('destination@example.invalid'));
+ assert.deepEqual((await db.doc(`mandatoBillingAgreements/${f.deployment.resourceId}`).get()).data(),before);
+ await assert.rejects(f.call({...q,recipient:'different@example.invalid'}),reason('IDEMPOTENCY_CONFLICT'));
+ await assert.rejects(f.call({...q,operationId:randomUUID()}),reason('EMAIL_RATE_LIMIT'));
+ assert.equal(sends,1);
+});
+test('teste de entrega exige plataforma, valida entrada e gabinete sem iniciar SMTP',async()=>{
+ const f=await setup();let sends=0;f.options.deliverEmail=async()=>{sends++;};
+ const q={version:1,action:'sendEmailDeliveryTest',operationId:randomUUID(),recipient:'test@example.invalid'};
+ await assert.rejects(handle(db,'non-platform-test-user',q,f.options),reason('ACTION_FORBIDDEN'));
+ await assert.rejects(f.call({...q,recipient:'invalid'}),reason('INVALID_REQUEST'));
+ await assert.rejects(f.call({...q,body:'mensagem arbitrária'}),reason('INVALID_REQUEST'));
+ await assert.rejects(f.call({...q,tenantId:randomUUID()}),reason('TENANT_UNAVAILABLE'));
+ assert.equal(sends,0);
+});
+test('teste com timeout permanece incerto sem reenvio; falha de configuração fica visível',async()=>{
+ const f=await setup();let sends=0;f.options.deliverEmail=async()=>{sends++;throw Error('Timeout sintético privado');};
+ const q={action:'sendEmailDeliveryTest',operationId:randomUUID(),recipient:'test@example.invalid',tenantId:null};
+ const result=await f.call(q);assert.equal(result.deliveryState,'delivery_unknown');assert.equal((await f.call(q)).deliveryState,'delivery_unknown');assert.equal(sends,1);
+ assert.equal((await db.doc(`platformEmailDeliveries/${result.resourceId}`).get()).get('status'),'delivery_unknown');
+ const other=await setup();other.options.deliverEmail=async()=>{throw Object.assign(Error('Configuração sintética'),{beforeSmtp:true,code:'EMAIL_CONFIGURATION_UNAVAILABLE'});};
+ const failed=await other.mut({action:'sendEmailDeliveryTest',recipient:'test@example.invalid'});assert.equal(failed.deliveryState,'failed');
+ assert.equal((await db.doc(`platformEmailDeliveries/${failed.resourceId}`).get()).get('status'),'blocked_configuration');
+});
+
+test('C10 exige email do parlamentar, protege listagens e admite detalhes legados',async()=>{
+ const f=await setup();
+ for(const address of [undefined,'','sem-email','nome <mail@example.invalid>'])await assert.rejects(f.mut({action:'createDeployment',identity:{source:'camara',id:'99999998',cpf,email:address},planId:f.planId,planRevision:1,baseYear:2026,sourceMode:'public',recipient:'admin@example.invalid'}),reason('INVALID_REQUEST'));
+ await db.doc(`mandatoBillingAgreements/${f.deployment.resourceId}`).update({parliamentarianEmailEncrypted:require('firebase-admin/firestore').FieldValue.delete()});
+ assert.equal((await get(f)).identity.email,null);
+});
+
+test('C10 contas da implantação: escopo, paginação e convite com conta existente',async()=>{
+ const f=await setup(),tenantId=f.deployment.resourceId,other=await f.create();
+ const users=Array.from({length:51},(_,i)=>({uid:`member-${String(i).padStart(3,'0')}-${f.uid}`,email:`member${i}@example.invalid`,displayName:'Conta sintética',emailVerified:i!==0,disabled:i===1}));
+ const batch=db.batch();for(const user of users)batch.set(db.doc(`users/${user.uid}`),{tenantId,active:user.uid!==users[2].uid});
+ batch.set(db.doc(`users/other-${f.uid}`),{tenantId:other.resourceId,active:true});await batch.commit();
+ f.options.lookupAccounts=async ids=>users.filter(u=>ids.includes(u.uid));
+ f.options.lookupAccountByEmail=async email=>({uid:'unbound',email,emailVerified:false,disabled:false});
+ const first=await f.call({action:'listDeploymentAccounts',tenantId});
+ assert.equal(first.items.length,50);assert.ok(first.nextCursor);
+ assert.equal(first.invitedAdministrator.authState,'registered');
+ assert.equal(first.invitedAdministrator.email,'fixture@example.invalid');
+ assert.ok(!first.items.some(u=>u.uid===`other-${f.uid}`));
+ const second=await f.call({action:'listDeploymentAccounts',tenantId,cursor:first.nextCursor});
+ assert.equal(second.items.length,1);assert.equal(second.nextCursor,null);
+ await assert.rejects(f.call({action:'listDeploymentAccounts',tenantId:other.resourceId,cursor:first.nextCursor}),reason('INVALID_REQUEST'));
+ const intruder=require('node:crypto').randomUUID();
+ await db.doc(`users/${intruder}`).set({tenantId,active:true,role:'admin'});
+ await assert.rejects(handle(db,intruder,{version:1,action:'listDeploymentAccounts',tenantId},f.options),reason('ACTION_FORBIDDEN'));
+ await assert.rejects(handle(db,undefined,{version:1,action:'listDeploymentAccounts',tenantId},f.options),reason('AUTH_REQUIRED'));
+});
+
+test('C10 consulta de contas falha fechada após revogação ou erro Auth',async()=>{
+ const f=await setup(),tenantId=f.deployment.resourceId;
+ f.options.lookupAccounts=async()=>[];
+ f.options.lookupAccountByEmail=async()=>{throw Error('Falha sintética Auth');};
+ await assert.rejects(f.call({action:'listDeploymentAccounts',tenantId}),reason('DEPENDENCY_UNAVAILABLE'));
+ f.options.lookupAccountByEmail=async()=>{await db.doc(`users/${f.uid}`).update({active:false});return null;};
+ await assert.rejects(f.call({action:'listDeploymentAccounts',tenantId}),reason('ACTION_FORBIDDEN'));
 });

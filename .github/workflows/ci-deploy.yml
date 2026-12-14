@@ -127,11 +127,24 @@ jobs:
           service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
           create_credentials_file: true
           export_environment_variables: true
-      - name: Deploy Hosting, Functions, Firestore rules and indexes
+      - name: Deploy selected Firebase targets
+        env:
+          JOURNEY_ONE: ${{ contains(github.event.head_commit.message, '[deploy:jornada-1]') }}
         run: |
           # Explicit endpoints avoid Firebase CLI's non-interactive deletion of
           # remote Functions absent from this revision. Retire them separately.
-          targets="$(node scripts/firebase-deploy-targets.mjs)"
+          if [ "$JOURNEY_ONE" = "true" ]; then
+            targets="functions:getMandatoAccess,functions:mandatoPlatform,functions:mandatoPlatformIam,functions:mandatoPlatformBilling,functions:mandatoDeploymentActivation,functions:mandatoAccountEmail"
+            # Preserve the platform gates already active in homologation for these endpoints.
+            test "$FIREBASE_PROJECT_ID" = campanha-ulissis-lima-hml
+            for gate in MANDATO_PLATFORM_ENABLED MANDATO_PLATFORM_IAM_ENABLED; do
+              value="$(gcloud functions describe mandatoPlatformBilling --gen2 --region=southamerica-east1 --project="$FIREBASE_PROJECT_ID" --format="value(serviceConfig.environmentVariables.$gate)")"
+              case "$value" in true|false) ;; *) exit 1 ;; esac
+              echo "$gate=$value" >> "functions/.env.$FIREBASE_PROJECT_ID"
+            done
+          else
+            targets="$(node scripts/firebase-deploy-targets.mjs)"
+          fi
           npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.ci.json --only "$targets" --non-interactive
       - name: Summarize successful deployment
         run: |

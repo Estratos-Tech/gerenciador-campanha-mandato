@@ -1,3 +1,4 @@
+import type { IamPlatformProof } from "./mandato-platform-iam-admin";
 import { type Firestore, type Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { MANDATO_PROFILES } from "./mandato-policy";
@@ -129,15 +130,15 @@ export async function readMandatoV2Context(
   db: Firestore,
   tx: Transaction,
   uid: string | undefined,
-  support?: { token: unknown; operation: string },
+  support?: { token: unknown; operation: string; iamProof?: IamPlatformProof },
 ) {
   if (!isCursorDocumentId(uid)) v2Fail("AUTH_REQUIRED", "unauthenticated");
   const user = (await tx.get(db.doc(`users/${uid}`))).data();
   const supportAccess = support
-    ? await readMandatoSupportSession(db, tx, uid, support.token, undefined, support.operation)
+    ? await readMandatoSupportSession(db, tx, uid, support.token, undefined, support.operation, support.iamProof)
     : null;
   const tenantId = supportAccess?.tenantId ?? user?.tenantId;
-  if (!isCursorDocumentId(tenantId) || !user || user.active !== true)
+  if (!isCursorDocumentId(tenantId) || (!supportAccess && (!user || user.active !== true)))
     v2Fail("ACTION_FORBIDDEN", "permission-denied");
   const [tenantSnapshot, guardSnapshot] = await tx.getAll(
       db.doc(`tenants/${tenantId}`),
@@ -177,7 +178,7 @@ export async function readMandatoV2Context(
         active: true,
         revision: guard.policyRevision,
         profileIds: [],
-        name: typeof user.name === "string" ? user.name : "Suporte da plataforma",
+        name: typeof user?.name === "string" ? user.name : "Suporte da plataforma",
       },
       guard,
       root: db.doc(`mandatoGovernance/${tenantId}`),

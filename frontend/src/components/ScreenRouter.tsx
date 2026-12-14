@@ -1,0 +1,317 @@
+"use client";
+
+import React, { Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, Landmark, LogOut, Moon, Shield, Sun } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { useMandato } from "@/components/MandatoProvider";
+import { ALL_SCREENS } from "@/lib/navigation";
+import { GlassPanel } from "@/components/ui/SpatialPrimitives";
+import {
+  AcompanhamentoKanbanView,
+  BeneficiariosEntidadesView,
+  ConsultaEmendasView,
+  ConsultaProgramasView,
+  DashboardExecutivoView,
+  DetalheEmendaView,
+  PosicaoCamaraView,
+  RestosAPagarView,
+} from "@/components/screens/BudgetCoreViews";
+import {
+  AlertasExecucaoView,
+  AlertasProgramasView,
+  CertificadoApisView,
+  EmpenhosOrdensView,
+  FinanceiroView,
+  PagamentosView,
+  ReembolsosView,
+  RegistrosManuaisView,
+} from "@/components/screens/FinanceAndOpsViews";
+import {
+  CadastroProposicaoView,
+  MonitoramentoLegislativoView,
+  ProducaoLegislativaView,
+  PropostasView,
+} from "@/components/screens/LegislativeViews";
+import {
+  MapaTerritorialView,
+  MeuResultadoView,
+  Resultados2026View,
+} from "@/components/screens/ResultsAndMapViews";
+import {
+  AgendaEventosView,
+  AgendaOficialView,
+  AnotacoesEventoView,
+  CadastroEventoView,
+  CartaoQrAssessorView,
+  DetalheEventoView,
+  InscricaoPublicaView,
+  ModoRecepcaoView,
+  PortariaCheckinView,
+} from "@/components/screens/EventsAndAgendaViews";
+import {
+  AcervoFotosView,
+  CadastroLiderancaView,
+  ComunicacaoSegmentadaView,
+  DiretorioLiderancasView,
+  EstrategiasView,
+  PerfilLiderancaView,
+  ResumoTerritorialDiscursoView,
+  RetrospectivaRelatoriosView,
+} from "@/components/screens/OutreachAndCommsViews";
+import {
+  AiMandatoCoachView,
+  AppShellC02View,
+  GestaoAcessosView,
+  LoginMandatoView,
+  MeuPerfilView,
+  OnboardingMandatoView,
+  SuperadminConsoleView,
+} from "@/components/screens/CabinetAndSystemViews";
+
+function GestaoAcessosEntry() {
+  const searchParams = useSearchParams();
+  const inviteTeamToken = searchParams.get("conviteEquipe");
+  const { user, accessContext, hasDestination, darkMode, toggleDarkMode, logOut, supportToken } = useMandato();
+
+  const hasWorkspaceTeamAccess =
+    Boolean(user) &&
+    Boolean(accessContext?.workspace) &&
+    Boolean(accessContext?.capabilities.includes("workspace.enter")) &&
+    hasDestination("office.team");
+
+  const useStandaloneShell =
+    (Boolean(inviteTeamToken) && !hasWorkspaceTeamAccess) ||
+    (Boolean(supportToken) && !hasWorkspaceTeamAccess);
+
+  if (useStandaloneShell) {
+    return (
+      <div className="min-h-screen flex flex-col frosted-screen-container">
+        <header className="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
+              <Landmark className="w-4 h-4" />
+            </span>
+            <div className="flex flex-col">
+              <span className="font-headline text-title-md leading-none">Mandato Prime</span>
+              <span className="text-label-sm text-light-outline leading-none mt-0.5">
+                {supportToken ? "Suporte Auditado (Somente Leitura)" : "Convite de Equipe"}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {supportToken && (
+              <Link
+                href="/superadmin-console"
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <Shield className="w-3.5 h-3.5" />
+                <span>Console Superadmin</span>
+              </Link>
+            )}
+            {!supportToken && (
+              <Link
+                href="/entrar"
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
+              >
+                <span>Ir para Login</span>
+              </Link>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => void logOut()}
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm text-light-on-surface-variant hover:text-light-error"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sair</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"}
+              className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant"
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+        </header>
+        <main className="flex-1 max-w-5xl w-full mx-auto p-gutter-lg">
+          <GestaoAcessosView />
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <AppShell>
+      <GestaoAcessosView />
+    </AppShell>
+  );
+}
+
+// The imported screens that still use fixtures or lack a compatible API remain
+// available in source for their integration stages.
+const pendingScreens = new Set([
+  "inscricao-publica", "cartao-qr-assessor", "portaria-checkin", "modo-recepcao",
+  "agenda-eventos", "cadastro-evento", "detalhe-evento", "anotacoes-evento",
+  "acervo-fotos", "comunicacao-segmentada", "diretorio-liderancas",
+  "cadastro-lideranca", "perfil-lideranca", "financeiro", "pagamentos", "reembolsos",
+  "meu-resultado", "meu-resultado-dark", "meu-resultado-estados", "meu-resultado-mobile",
+  "resultados-2026", "mapa-territorial", "resumo-territorial-discurso",
+  "producao-legislativa", "registros-manuais", "consulta-programas",
+  "acompanhamento-kanban", "ai-mandato-coach", "estrategias",
+]);
+
+function UnavailableScreen({ denied = false }: { denied?: boolean }) {
+  return (
+    <main className="min-h-screen grid place-items-center p-4">
+      <GlassPanel className="w-full max-w-lg p-6">
+        <h1 className="font-headline text-headline-md">{denied ? "Acesso indisponível" : "Tela em integração"}</h1>
+        <Link className="mt-4 inline-block underline" href="/entrar">Voltar à entrada</Link>
+      </GlassPanel>
+    </main>
+  );
+}
+
+export function ScreenRouter({
+  slug,
+  routeParams,
+}: {
+  slug: string;
+  routeParams?: Record<string, string>;
+}) {
+  const { user, accessContext, navigationContext, supportToken } = useMandato();
+  const verified = Boolean(user && accessContext?.uid === user.uid);
+  const platform = verified && accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter");
+  const screen = ALL_SCREENS.find(item => item.id === slug);
+  const workspace = Boolean(verified && accessContext?.workspace?.authorizationMode === "c02-v2" &&
+    accessContext.capabilities.includes("workspace.enter") &&
+    accessContext.workspace.tenantId === navigationContext?.tenantId &&
+    screen && (slug === "meu-perfil" || (screen.destinationId ? navigationContext?.destinationIds.includes(screen.destinationId) : slug === "app-shell")));
+
+  switch (slug) {
+    case "entrar":
+    case "login-mandato":
+      return <LoginMandatoView />;
+    case "ativar-mandato":
+    case "onboarding-mandato":
+      return <OnboardingMandatoView />;
+    case "gestao-acessos":
+      if (!workspace && !(platform && supportToken)) return <UnavailableScreen denied />;
+      return (
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center p-8 text-body-sm text-light-outline">
+              Carregando gestão de equipe e convites...
+            </div>
+          }
+        >
+          <GestaoAcessosEntry />
+        </Suspense>
+      );
+    case "superadmin-console":
+      return <SuperadminConsoleView key={user?.uid ?? "anonymous"} initialTab={routeParams?.tab} />;
+  }
+
+  if (pendingScreens.has(slug)) return <UnavailableScreen />;
+  if (!workspace) return <UnavailableScreen denied />;
+
+  // Telas internas dentro do AppShell
+  const content = (() => {
+    switch (slug) {
+      case "dashboard":
+      case "dashboard-executivo":
+        return <DashboardExecutivoView />;
+      case "posicao-camara":
+        return <PosicaoCamaraView />;
+      case "consulta-emendas":
+        return <ConsultaEmendasView />;
+      case "detalhe-emenda":
+        return <DetalheEmendaView />;
+      case "consulta-programas":
+        return <ConsultaProgramasView />;
+      case "restos-a-pagar":
+        return <RestosAPagarView />;
+      case "acompanhamento-kanban":
+        return <AcompanhamentoKanbanView />;
+      case "beneficiarios-entidades":
+        return <BeneficiariosEntidadesView />;
+      case "empenhos-ordens":
+        return <EmpenhosOrdensView />;
+      case "registros-manuais":
+        return <RegistrosManuaisView />;
+      case "alertas-execucao":
+        return <AlertasExecucaoView />;
+      case "alertas-programas":
+        return <AlertasProgramasView />;
+      case "financeiro":
+        return <FinanceiroView />;
+      case "pagamentos":
+        return <PagamentosView />;
+      case "reembolsos":
+        return <ReembolsosView />;
+      case "certificado-apis":
+        return <CertificadoApisView />;
+      case "producao-legislativa":
+        return <ProducaoLegislativaView />;
+      case "cadastro-proposicao":
+        return <CadastroProposicaoView />;
+      case "monitoramento-legislativo":
+        return <MonitoramentoLegislativoView />;
+      case "propostas":
+        return <PropostasView />;
+      case "meu-resultado":
+        return <MeuResultadoView />;
+      case "meu-resultado-dark":
+        return <MeuResultadoView initialDark />;
+      case "meu-resultado-estados":
+        return <MeuResultadoView showStatesBar />;
+      case "meu-resultado-mobile":
+        return <MeuResultadoView initialMobile />;
+      case "resultados-2026":
+        return <Resultados2026View />;
+      case "mapa-territorial":
+        return <MapaTerritorialView />;
+      case "agenda-oficial":
+        return <AgendaOficialView />;
+      case "agenda-eventos":
+        return <AgendaEventosView />;
+      case "cadastro-evento":
+        return <CadastroEventoView />;
+      case "detalhe-evento":
+        return <DetalheEventoView />;
+      case "anotacoes-evento":
+        return <AnotacoesEventoView />;
+      case "diretorio-liderancas":
+        return <DiretorioLiderancasView />;
+      case "cadastro-lideranca":
+        return <CadastroLiderancaView />;
+      case "perfil-lideranca":
+        return <PerfilLiderancaView />;
+      case "acervo-fotos":
+        return <AcervoFotosView />;
+      case "comunicacao-segmentada":
+        return <ComunicacaoSegmentadaView />;
+      case "resumo-territorial-discurso":
+        return <ResumoTerritorialDiscursoView />;
+      case "retrospectiva-relatorios":
+        return <RetrospectivaRelatoriosView />;
+      case "estrategias":
+        return <EstrategiasView />;
+      case "meu-perfil":
+        return <MeuPerfilView />;
+      case "ai-mandato-coach":
+        return <AiMandatoCoachView />;
+      case "app-shell":
+        return <AppShellC02View />;
+      default:
+        return <UnavailableScreen />;
+    }
+  })();
+
+  return <AppShell>{content}</AppShell>;
+}

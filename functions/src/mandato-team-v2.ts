@@ -1,3 +1,4 @@
+import type { IamPlatformProof } from "./mandato-platform-iam-admin";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { FieldPath, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -52,6 +53,7 @@ export const V2_DESTINATIONS: ReadonlyArray<readonly [string, readonly string[]]
 ];
 type Context = Awaited<ReturnType<typeof readMandatoV2Context>>;
 type Options = {
+  iamProof?: IamPlatformProof;
   enabled?: boolean;
   cursorKey?: Uint8Array;
   loadCursorKey?: () => Promise<Uint8Array>;
@@ -268,7 +270,7 @@ export async function handleMandatoTeamV2(
           db,
           tx,
           uid,
-          supportToken === undefined ? undefined : { token: supportToken, operation: q.action },
+          supportToken === undefined ? undefined : { token: supportToken, operation: q.action, iamProof: options.iamProof },
         ),
         generation = c.guard.policyRevision as number;
       if (q.action === "getNavigationContext") {

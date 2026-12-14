@@ -8,6 +8,8 @@
 !functions/tsconfig.json
 !functions/src/
 !functions/src/**
+!functions/assets/
+!functions/assets/**
 !app/
 !app/**
 !components/
@@ -36,3 +38,25 @@
 
 !firebase.functions-local.json
 **/.vite-cache
+
+!frontend/
+!frontend/Dockerfile
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/next.config.ts
+!frontend/tsconfig.json
+!frontend/postcss.config.mjs
+!frontend/src/
+!frontend/src/**
+!frontend/public/
+!frontend/public/**
+**/.env*
+**/.secret*
+**/node_modules
+**/*credential*.json
+**/*service-account*
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12
+**/.git

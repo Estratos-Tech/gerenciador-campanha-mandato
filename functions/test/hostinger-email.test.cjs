@@ -40,3 +40,9 @@ test('SMTP seguro aceita somente o destinatário confirmado e fecha a conexão',
  await assert.rejects(sendHostingerEmail({from:'alertas@example.test',to:'destino@example.test',subject:'Teste',html:'<p>Teste</p>',password:'senha-de-teste'},()=>({sendMail:async()=>({accepted:[],messageId:''}),close:()=>{closed++;}})),{code:'EENVELOPE'});
  assert.equal(closed,2);
 });
+
+test('configuração inválida falha antes de criar o transporte SMTP',async()=>{
+ let transports=0;
+ await assert.rejects(sendHostingerEmail({from:'invalid',to:'recipient@example.invalid',subject:'Teste',html:'Teste',password:'synthetic'},()=>{transports++;throw Error('Não deve iniciar');}),error=>error.code==='EINVAL'&&error.beforeSmtp===true);
+ assert.equal(transports,0);
+});
