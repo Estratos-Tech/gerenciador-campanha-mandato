@@ -194,4 +194,6 @@ O provisionamento externo segue [Operação — App Check](operations.md#app-che
 
 ## Publicação da Jornada 1
 
-Um push em `developer` com `[deploy:jornada-1]` na mensagem do commit final executa as validações usuais e publica em homologação as seis Callables de acesso, plataforma, IAM, faturamento, ativação e confirmação da conta. O workflow lê os dois gates de plataforma da Function de faturamento já publicada e interrompe a publicação se não conseguir determinar seus valores. O frontend Next.js desta etapa pode ser executado pelo [roteiro local](../frontend/README.md).
+Antes de qualquer publicação de Functions, o workflow consulta as Functions ativas em HML pela identidade federada, exige concordância nos nove gates `MANDATO_*_ENABLED` e grava os valores confirmados em `functions/.env.campanha-ulissis-lima-hml` para o Firebase CLI. Falha de leitura, valor ausente/inválido ou divergência entre Functions interrompe o deploy; o CI não habilita gates por padrão.
+
+Um push em `developer` com `[deploy:jornada-1]` na mensagem do commit final executa as validações usuais e publica em homologação as seis Callables de acesso, plataforma, IAM, faturamento, ativação e confirmação da conta. A preservação dos gates também se aplica a esse recorte. O frontend Next.js desta etapa pode ser executado pelo [roteiro local](../frontend/README.md).
