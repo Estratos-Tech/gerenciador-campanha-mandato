@@ -459,7 +459,7 @@ export async function handleMandatoTeamV2(
         if (q.action !== "createProfile") {
           if (!old) v2Fail("ACTION_FORBIDDEN", "not-found");
           v2ReadProfile(resourceId, old, c.tenantId);
-          if (old.kind === "system") v2Fail("PROFILE_PROTECTED");
+          if (old.kind === "system" && (q.action !== "archiveProfile" || resourceId === "gestor_gabinete")) v2Fail("PROFILE_PROTECTED");
           if (c.member.profileIds.includes(resourceId))
             v2Fail("SELF_ESCALATION", "permission-denied");
           if (old.status !== "active") v2Fail("PROFILE_PROTECTED");

@@ -82,9 +82,8 @@ export function v2ReadProfile(id: string, data: V2Data | undefined, tenantId: st
   if (
     system !== (data.kind === "system") ||
     (system &&
-      (data.status !== "active" ||
-        JSON.stringify(data.permissionIds) !==
-          JSON.stringify([...MANDATO_PROFILES[id as keyof typeof MANDATO_PROFILES]].sort())))
+      JSON.stringify(data.permissionIds) !==
+        JSON.stringify([...MANDATO_PROFILES[id as keyof typeof MANDATO_PROFILES]].sort()))
   )
     v2Fail("POLICY_UNAVAILABLE");
   return data;

@@ -70,22 +70,17 @@ import {
   SuperadminConsoleView,
 } from "@/components/screens/CabinetAndSystemViews";
 
-function GestaoAcessosEntry() {
+function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; support: boolean }) {
   const searchParams = useSearchParams();
   const inviteTeamToken = searchParams.get("conviteEquipe");
-  const { user, accessContext, hasDestination, darkMode, toggleDarkMode, logOut, supportToken } = useMandato();
+  const { user, authReady, accessLoading, accessError, darkMode, toggleDarkMode, logOut } = useMandato();
+  const invitation = Boolean(inviteTeamToken && /^[A-Za-z0-9_-]{43}$/.test(inviteTeamToken));
 
-  const hasWorkspaceTeamAccess =
-    Boolean(user) &&
-    Boolean(accessContext?.workspace) &&
-    Boolean(accessContext?.capabilities.includes("workspace.enter")) &&
-    hasDestination("office.team");
+  if (!invitation && (!authReady || accessLoading)) return <AccessStatus />;
+  if (!invitation && accessError) return <AccessStatus failed />;
+  if (!invitation && !workspace && !support) return <UnavailableScreen denied />;
 
-  const useStandaloneShell =
-    (Boolean(inviteTeamToken) && !hasWorkspaceTeamAccess) ||
-    (Boolean(supportToken) && !hasWorkspaceTeamAccess);
-
-  if (useStandaloneShell) {
+  if (invitation || (support && !workspace)) {
     return (
       <div className="min-h-screen flex flex-col frosted-screen-container">
         <header className="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
@@ -96,12 +91,12 @@ function GestaoAcessosEntry() {
             <div className="flex flex-col">
               <span className="font-headline text-title-md leading-none">Mandato Prime</span>
               <span className="text-label-sm text-light-outline leading-none mt-0.5">
-                {supportToken ? "Suporte Auditado (Somente Leitura)" : "Convite de Equipe"}
+                {support && !invitation ? "Suporte Auditado (Somente Leitura)" : "Convite de Equipe"}
               </span>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {supportToken && (
+            {support && !invitation && (
               <Link
                 href="/superadmin-console"
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
@@ -111,7 +106,7 @@ function GestaoAcessosEntry() {
                 <span>Console Superadmin</span>
               </Link>
             )}
-            {!supportToken && (
+            {(!support || invitation) && (
               <Link
                 href="/entrar"
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
@@ -140,7 +135,7 @@ function GestaoAcessosEntry() {
           </div>
         </header>
         <main className="flex-1 max-w-5xl w-full mx-auto p-gutter-lg">
-          <GestaoAcessosView />
+          <GestaoAcessosView key={user?.uid ?? "visitante"} invitationOnly={invitation} />
         </main>
       </div>
     );
@@ -148,7 +143,7 @@ function GestaoAcessosEntry() {
 
   return (
     <AppShell>
-      <GestaoAcessosView />
+      <GestaoAcessosView key={user?.uid} />
     </AppShell>
   );
 }
@@ -165,6 +160,31 @@ const pendingScreens = new Set([
   "producao-legislativa", "registros-manuais", "consulta-programas",
   "acompanhamento-kanban", "ai-mandato-coach", "estrategias",
 ]);
+
+function AccessStatus({ failed = false }: { failed?: boolean }) {
+  const { accessError, refreshSessionContext } = useMandato();
+  const denied = accessError?.code === "permission-denied";
+  return (
+    <main className="min-h-screen grid place-items-center p-4">
+      <GlassPanel className="w-full max-w-lg p-6">
+        <h1 className="font-headline text-headline-md">
+          {failed ? (denied ? "Acesso indisponível" : "Não foi possível verificar seu acesso") : "Verificando acesso ao gabinete…"}
+        </h1>
+        {failed ? (
+          <div className="mt-3 flex flex-col gap-4">
+            <p role="alert" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {denied ? accessError?.message : "A consulta da sessão ou das permissões falhou. Tente novamente."}
+            </p>
+            <button type="button" onClick={() => void refreshSessionContext()} className="self-start rounded prime-gradient px-4 py-2 text-label-sm text-light-on-primary">
+              Tentar novamente
+            </button>
+            <Link href="/entrar" className="underline text-body-sm">Voltar à entrada</Link>
+          </div>
+        ) : <p role="status" className="mt-3 text-body-sm">Carregando sessão e permissões...</p>}
+      </GlassPanel>
+    </main>
+  );
+}
 
 function UnavailableScreen({ denied = false }: { denied?: boolean }) {
   return (
@@ -184,7 +204,7 @@ export function ScreenRouter({
   slug: string;
   routeParams?: Record<string, string>;
 }) {
-  const { user, accessContext, navigationContext, supportToken } = useMandato();
+  const { user, authReady, accessLoading, accessError, accessContext, navigationContext, supportToken } = useMandato();
   const verified = Boolean(user && accessContext?.uid === user.uid);
   const platform = verified && accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter");
   const screen = ALL_SCREENS.find(item => item.id === slug);
@@ -201,7 +221,6 @@ export function ScreenRouter({
     case "onboarding-mandato":
       return <OnboardingMandatoView />;
     case "gestao-acessos":
-      if (!workspace && !(platform && supportToken)) return <UnavailableScreen denied />;
       return (
         <Suspense
           fallback={
@@ -210,7 +229,7 @@ export function ScreenRouter({
             </div>
           }
         >
-          <GestaoAcessosEntry />
+          <GestaoAcessosEntry workspace={workspace} support={Boolean(platform && supportToken)} />
         </Suspense>
       );
     case "superadmin-console":
@@ -218,6 +237,8 @@ export function ScreenRouter({
   }
 
   if (pendingScreens.has(slug)) return <UnavailableScreen />;
+  if (!authReady || accessLoading) return <AccessStatus />;
+  if (accessError) return <AccessStatus failed />;
   if (!workspace) return <UnavailableScreen denied />;
 
   // Telas internas dentro do AppShell

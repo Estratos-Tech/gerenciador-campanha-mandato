@@ -8,6 +8,8 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  Archive,
   Copy,
   KeyRound,
   Landmark,
@@ -72,6 +74,50 @@ interface PermissionCatalogItemDto {
   delegable: boolean;
 }
 
+const permissionAreaNames: Record<string, string> = {
+  gabinete: "Gabinete",
+  legislativo: "Legislativo",
+  orcamento: "Orçamento",
+  politica: "Atuação Política",
+};
+
+function PermissionGroups({ items, selected, onChange }: {
+  items: PermissionCatalogItemDto[];
+  selected?: string[];
+  onChange?: (id: string, checked: boolean) => void;
+}) {
+  const groups = new Map<string, PermissionCatalogItemDto[]>();
+  for (const item of items) {
+    const area = item.id.split(".")[0];
+    groups.set(area, [...(groups.get(area) || []), item]);
+  }
+  if (!items.length) return <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma permissão disponível.</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      {[...groups].map(([area, permissions]) => (
+        <details key={area} className="group overflow-hidden rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface-variant/60">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container/40 dark:hover:bg-dark-primary-container/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+            <span>{permissionAreaNames[area] || area}</span>
+            <span className="flex items-center gap-2 text-light-outline dark:text-dark-outline">
+              <span>{onChange ? `${permissions.filter(item => selected?.includes(item.id)).length}/` : ""}{permissions.length}</span>
+              <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
+            </span>
+          </summary>
+          <div className="flex flex-col gap-2 border-t border-light-outline-variant dark:border-dark-outline-variant px-4 py-3">
+            {permissions.map(item => onChange ? (
+              <label key={item.id} className="flex cursor-pointer items-start gap-2 text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                <input type="checkbox" className="mt-1 accent-light-primary" checked={selected?.includes(item.id) || false}
+                  onChange={event => onChange(item.id, event.target.checked)} />
+                <span>{item.label}</span>
+              </label>
+            ) : <p key={item.id} className="text-body-sm text-light-on-surface dark:text-dark-on-surface">{item.label}</p>)}
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 interface SessionInvitationRecord {
   invitationId: string;
   recipientMasked: string;
@@ -89,7 +135,7 @@ function maskEmail(email: string): string {
   return `${visible}***@${domain}`;
 }
 
-export function GestaoAcessosView() {
+export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?: boolean } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inviteTeamTokenParam = searchParams.get("conviteEquipe");
@@ -129,7 +175,7 @@ export function GestaoAcessosView() {
   const [memberActiveFilter, setMemberActiveFilter] = useState<"all" | "active" | "inactive">("all");
   const [profiles, setProfiles] = useState<TeamProfileDto[]>([]);
   const [profilesNextCursor, setProfilesNextCursor] = useState<string | null>(null);
-  const [profileStatusFilter, setProfileStatusFilter] = useState<"all" | "active" | "archived">("all");
+  const [profileStatusFilter, setProfileStatusFilter] = useState<"all" | "active" | "archived">("active");
   const [assignableProfiles, setAssignableProfiles] = useState<TeamProfileDto[]>([]);
   const [permCatalog, setPermCatalog] = useState<PermissionCatalogItemDto[]>([]);
 
@@ -138,6 +184,8 @@ export function GestaoAcessosView() {
   const [selectedProfileIds, setSelectedProfileIds] = useState<string[]>([]);
 
   // Create/Edit custom profile modal
+  const [profileToArchive, setProfileToArchive] = useState<TeamProfileDto | null>(null);
+  const [viewProfile, setViewProfile] = useState<TeamProfileDto | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<TeamProfileDto | null>(null);
   const [profileName, setProfileName] = useState("");
@@ -167,18 +215,19 @@ export function GestaoAcessosView() {
   } | null>(null);
 
   useEffect(() => {
+    setTeamInviteAccepted(false);
     if (inviteTeamTokenParam) {
       setAcceptTokenInput(inviteTeamTokenParam);
       setTab("convites");
     }
   }, [inviteTeamTokenParam]);
 
-  const effectiveSupportToken = supportToken || undefined;
-  const isV2 = accessContext?.workspace?.authorizationMode === "c02-v2";
+  const effectiveSupportToken = invitationOnly ? undefined : supportToken || undefined;
+  const isV2 = !invitationOnly && accessContext?.workspace?.authorizationMode === "c02-v2";
   const isLegacyWorkspace = Boolean(accessContext?.workspace) && !isV2;
-  const canReadMembers = Boolean(effectiveSupportToken) || hasPermission("gabinete.equipe.read");
-  const canReadProfiles = Boolean(effectiveSupportToken) || hasPermission("gabinete.perfis.read");
-  const canAssign = !effectiveSupportToken && hasPermission("gabinete.perfis.assign");
+  const canReadMembers = Boolean(effectiveSupportToken) || (!invitationOnly && hasPermission("gabinete.equipe.read"));
+  const canReadProfiles = Boolean(effectiveSupportToken) || (!invitationOnly && hasPermission("gabinete.perfis.read"));
+  const canAssign = !invitationOnly && !effectiveSupportToken && hasPermission("gabinete.perfis.assign");
   const canInvite = !effectiveSupportToken && hasPermission("gabinete.equipe.invite") && canAssign;
   const canToggleActive =
     !effectiveSupportToken &&
@@ -233,7 +282,7 @@ export function GestaoAcessosView() {
         }
       }
 
-      if (canAssign) {
+      if (canAssign || canReadProfiles) {
         const collectPaged = async <T,>(action: string): Promise<T[]> => {
           const all: T[] = [];
           let cursor: string | undefined;
@@ -244,6 +293,7 @@ export function GestaoAcessosView() {
             >("mandatoTeam", {
               version: 2,
               action,
+              ...supportPayload,
               pageSize: 50,
               ...(cursor ? { cursor } : {}),
             });
@@ -255,8 +305,8 @@ export function GestaoAcessosView() {
         };
 
         const [assignItems, catalogItems] = await Promise.all([
-          collectPaged<TeamProfileDto>("listAssignableProfiles"),
-          collectPaged<PermissionCatalogItemDto>("listPermissionCatalog"),
+          canAssign ? collectPaged<TeamProfileDto>("listAssignableProfiles") : Promise.resolve([]),
+          canReadProfiles ? collectPaged<PermissionCatalogItemDto>("listPermissionCatalog") : Promise.resolve([]),
         ]);
         setAssignableProfiles(assignItems);
         setPermCatalog(catalogItems);
@@ -714,6 +764,7 @@ export function GestaoAcessosView() {
         expectedRevision: p.revision,
       });
       showToast(`Perfil ${p.name} arquivado.`, "info");
+      setProfileToArchive(null);
       await loadTeamData();
     } catch (err) {
       const n =
@@ -731,7 +782,7 @@ export function GestaoAcessosView() {
 
   return (
     <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
+      {!invitationOnly && <PageHeader
         eyebrow={`Governança do Gabinete · Política rev. ${policyRevision}`}
         title="Gestão de Equipe, Perfis e Convites"
         description="Gerencie assessores do gabinete, perfis por permissão e convites de equipe (distintos dos convites de implantação inicial)."
@@ -758,7 +809,7 @@ export function GestaoAcessosView() {
             )}
           </div>
         }
-      />
+      />}
 
       {effectiveSupportToken && (
         <div
@@ -1031,9 +1082,21 @@ export function GestaoAcessosView() {
                 <p className="text-[12px] text-light-on-surface-variant">
                   Permissões: {p.permissionIds ? p.permissionIds.length : p.permissionCount ?? "—"}
                 </p>
-                {p.kind === "custom" && p.status === "active" && canManageProfiles && (
+                <button type="button" className="self-start underline text-label-sm" onClick={async () => {
+                  try {
+                    const result = await callCallable<Record<string, unknown>, { profile: TeamProfileDto }>("mandatoTeam", {
+                      version: 2, action: "getProfile", profileId: p.id,
+                      ...(effectiveSupportToken ? { supportToken: effectiveSupportToken } : {}),
+                    });
+                    setViewProfile(result.profile);
+                  } catch (err) {
+                    const error = err instanceof BackendCallableError ? err : new BackendCallableError("unknown", "Não foi possível consultar o perfil.");
+                    setErrorMsg(mapReasonToPtBr(error.reason, error.message));
+                  }
+                }}>Ver permissões</button>
+                {p.status === "active" && canManageProfiles && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {hasPermission("gabinete.perfis.update") && (
+                    {p.kind === "custom" && hasPermission("gabinete.perfis.update") && (
                       <button
                         type="button"
                         onClick={async () => {
@@ -1066,10 +1129,12 @@ export function GestaoAcessosView() {
                     {hasPermission("gabinete.perfis.archive") && (
                       <button
                         type="button"
-                        onClick={() => void handleArchiveProfile(p)}
-                        className="px-2.5 py-1 rounded text-light-error text-label-sm"
+                        onClick={() => { setErrorMsg(null); setProfileToArchive(p); }}
+                        disabled={loading || p.id === "gestor_gabinete"}
+                        title={p.id === "gestor_gabinete" ? "O perfil de gestor é necessário para manter a administração do gabinete." : undefined}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-error/30 text-light-error dark:text-dark-error text-label-sm hover:bg-light-error-container/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-error disabled:opacity-50"
                       >
-                        Arquivar
+                        <Archive className="h-4 w-4" aria-hidden="true" /> Arquivar
                       </button>
                     )}
                   </div>
@@ -1135,7 +1200,7 @@ export function GestaoAcessosView() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => router.push("/dashboard")}
+                    onClick={() => router.push(navigationContext?.destinationIds.includes("budget.dashboard") ? "/dashboard" : "/app-shell")}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                   >
                     <span>Abrir Gabinete</span>
@@ -1399,14 +1464,19 @@ export function GestaoAcessosView() {
                           <input
                             type="text"
                             readOnly
+                            aria-label="Link do convite de equipe"
                             value={inviteTeamUrl(inv.token)}
                             className="flex-1 px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant font-mono text-[11px]"
                           />
                           <button
                             type="button"
                             onClick={async () => {
-                              await navigator.clipboard?.writeText(inviteTeamUrl(inv.token!));
-                              showToast("Link de convite de equipe copiado.", "info");
+                              try {
+                                await navigator.clipboard.writeText(inviteTeamUrl(inv.token!));
+                                showToast("Link de convite de equipe copiado.", "info");
+                              } catch {
+                                showToast("Selecione o link do convite e copie manualmente.", "warning");
+                              }
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                           >
@@ -1612,6 +1682,24 @@ export function GestaoAcessosView() {
         </form>
       </Modal>
 
+      <Modal open={Boolean(profileToArchive)} onClose={() => !loading && setProfileToArchive(null)} title="Arquivar perfil">
+        <div className="flex flex-col gap-4">
+          <p className="text-body-sm text-light-on-surface dark:text-dark-on-surface">Arquivar <strong>{profileToArchive?.name}</strong>? O perfil deixará de estar disponível para atribuição.</p>
+          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Remova os vínculos ativos e os convites pendentes antes de arquivar.</p>
+          {errorMsg && <p role="alert" className="rounded bg-light-error-container dark:bg-dark-error-container p-3 text-body-sm text-light-on-error-container dark:text-dark-on-error-container">{errorMsg}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={loading} onClick={() => setProfileToArchive(null)} className="rounded border border-light-outline-variant px-4 py-2 text-label-sm">Cancelar</button>
+            <button type="button" disabled={loading} onClick={() => profileToArchive && void handleArchiveProfile(profileToArchive)} className="rounded bg-light-error px-4 py-2 text-white text-label-sm disabled:opacity-50">{loading ? "Arquivando..." : "Arquivar perfil"}</button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={Boolean(viewProfile)} onClose={() => setViewProfile(null)} title={`Permissões de ${viewProfile?.name || ""}`}>
+        <PermissionGroups items={(viewProfile?.permissionIds || []).map(id =>
+          permCatalog.find(item => item.id === id) || { id, areaId: id.split(".")[0], label: id, delegable: false }
+        )} />
+      </Modal>
+
       {/* Modal: Custom Profile */}
       <Modal
         open={profileModalOpen}
@@ -1628,26 +1716,8 @@ export function GestaoAcessosView() {
             className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
           />
           <div className="max-h-56 overflow-y-auto flex flex-col gap-1.5 border border-light-outline-variant rounded p-2.5">
-            {permCatalog
-              .filter((item) => item.delegable)
-              .map((item) => (
-                <label key={item.id} className="flex items-center gap-2 text-[12px] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={profilePermIds.includes(item.id)}
-                    onChange={(e) =>
-                      setProfilePermIds((prev) =>
-                        e.target.checked
-                          ? [...prev, item.id]
-                          : prev.filter((x) => x !== item.id),
-                      )
-                    }
-                  />
-                  <span>
-                    {item.label} (<code className="text-[10px]">{item.id}</code>)
-                  </span>
-                </label>
-              ))}
+            <PermissionGroups items={permCatalog.filter(item => item.delegable)} selected={profilePermIds}
+              onChange={(id, checked) => setProfilePermIds(prev => checked ? [...prev, id] : prev.filter(value => value !== id))} />
           </div>
           <button
             type="submit"

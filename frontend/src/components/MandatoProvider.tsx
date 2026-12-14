@@ -241,6 +241,12 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
                 ? navErr
                 : new BackendCallableError("unknown", "Falha ao carregar contexto de navegação.");
             setNavigationContext(null);
+            setAccessError({
+              code: normalized.code,
+              reason: normalized.reason,
+              message: mapReasonToPtBr(normalized.reason, normalized.message),
+              isUncertain: normalized.isUncertain,
+            });
             if (normalized.code === "permission-denied" || normalized.reason === "ACTION_FORBIDDEN") {
               setSessionRevoked(true);
             }
@@ -276,6 +282,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
   const markSessionRevoked = useCallback(
     (reason?: string) => {
       clearAuthorizedState();
+      setAccessLoading(false);
       setSessionRevoked(true);
       setAccessError({
         code: "permission-denied",
