@@ -373,16 +373,23 @@ test("Auth local → convite → onboarding → C02 v2 → revogação exclusiva
   await assert.rejects(access(memberAuth), reason("AUTH_REQUIRED"));
 });
 
-test("C10 cadastro de senha pelo convidado, login, verificação e aceite com acesso real emulado", async () => {
+test("C10 cadastro de senha pelo convidado, aceite antes da confirmação com acesso real emulado", async () => {
   const {handleMandatoPlatformBilling,handleMandatoDeploymentActivation} = require('../lib/mandato-platform-billing');
   const adminUid = randomUUID(), email = `invited-${randomUUID()}@example.test`, password = randomBytes(24).toString('base64url');
   await db.doc(`users/${adminUid}`).set({active:true,role:'admin',platformRole:'platform_admin'});
   const options = {enabled:true,recipientKey:randomBytes(32),resolveIdentity:async(source,id)=>({source,id,name:'Pessoa de teste',uf:'sp',party:'TESTE'})};
+  options.isProjectAdminEmail = async () => false;
+  options.lookupAccountByEmail = async address => {
+    try { return await adminAuth.getUserByEmail(address); }
+    catch (error) {
+      if (error.code === 'auth/user-not-found') return null;
+      throw error;
+    }
+  };
   const mutate = q=>handleMandatoPlatformBilling(db,adminUid,{version:1,operationId:randomUUID(),...q},options);
   const planId = randomUUID();
   await mutate({action:'savePlan',planId,expectedRevision:null,status:'active',plan:{name:'Teste',description:'',monthlyAmountCents:10000,permissionIds:V2_PERMISSIONS.map(item=>item.id)}});
-  const deployment = await mutate({action:'createDeployment',identity:{source:'camara',id:String(Math.floor(Math.random()*80000000)+10000000),cpf:'52998224725'},planId,planRevision:1,baseYear:2026,sourceMode:'public',recipient:email});
-  // The verified invitation acceptance now performs the activation itself.
+  const deployment = await mutate({action:'createDeployment',identity:{source:'camara',id:String(Math.floor(Math.random()*80000000)+10000000),cpf:'52998224725',email:'parliamentarian@example.invalid'},planId,planRevision:1,baseYear:2026,sourceMode:'public',recipient:email});
   const auth = browser();
   const created = await client.createUserWithEmailAndPassword(auth,email,password);
   const uid = created.user.uid;
@@ -393,7 +400,9 @@ test("C10 cadastro de senha pelo convidado, login, verificação e aceite com ac
   await assert.rejects(client.signInWithEmailAndPassword(auth,email,'incorrect-password'));
   await client.signInWithEmailAndPassword(auth,email,password);
   const request = {version:1,action:'accept',operationId:randomUUID(),token:deployment.token};
-  await assert.rejects(handleMandatoDeploymentActivation(db,await identity(auth),request,options),reason('INVITATION_IDENTITY_MISMATCH'));
+  await handleMandatoDeploymentActivation(db,await identity(auth),request,options);
+  assert.equal(auth.currentUser.emailVerified,false);
+  assert.equal((await access(auth)).linkedTenantId,deployment.resourceId);
   await client.sendEmailVerification(auth.currentUser);
   const response = await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-campanha-bb/oobCodes');
   const codes = await response.json();
@@ -408,11 +417,6 @@ test("C10 cadastro de senha pelo convidado, login, verificação e aceite com ac
   assert.equal(context.linkedTenantId,deployment.resourceId);
   const detail=await handleMandatoPlatformBilling(db,adminUid,{version:1,action:'getDeployment',tenantId:deployment.resourceId},options);
   await mutate({action:'cancelDeployment',tenantId:deployment.resourceId,expectedRevision:detail.revision,reason:'Teste local de reutilização'});
-  const next=await mutate({action:'createDeployment',identity:{source:'camara',id:String(Math.floor(Math.random()*80000000)+10000000),cpf:'52998224725'},planId,planRevision:1,baseYear:2026,sourceMode:'public',recipient:email});
-  await client.signOut(auth);
-  await client.signInWithEmailAndPassword(auth,email,password);
-  assert.equal(auth.currentUser.uid,uid);
-  await handleMandatoDeploymentActivation(db,await identity(auth),{version:1,action:'accept',operationId:randomUUID(),token:next.token},options);
-  assert.equal((await access(auth)).linkedTenantId,next.resourceId);
+  await assert.rejects(mutate({action:'createDeployment',identity:{source:'camara',id:String(Math.floor(Math.random()*80000000)+10000000),cpf:'52998224725',email:'parliamentarian@example.invalid'},planId,planRevision:1,baseYear:2026,sourceMode:'public',recipient:email}),reason('INVITED_ACCOUNT_EXISTS'));
   assert.equal((await db.doc(`tenants/${deployment.resourceId}`).get()).get('status'),'cancelled');
 });
