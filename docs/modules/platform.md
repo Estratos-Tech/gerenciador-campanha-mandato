@@ -6,6 +6,8 @@ Administrar clientes, modos do produto, identidade eleitoral/parlamentar, marca,
 
 ## Acesso
 
+O modelo aprovado de transição para autoridade global por IAM, bootstrap e limpeza está no [ADR 041](../adr/ADR-041-superadmin-iam.md). Até o corte remoto, o comportamento efetivo continua definido pelo código implantado; não presumir que os grants locais estejam ativos.
+
 Somente `platform_admin` pode listar e administrar todos os tenants. Administradores de cliente operam exclusivamente o próprio tenant. Provisionamento de conta e mudança de status são operações privilegiadas, mesmo quando iniciadas pela interface.
 
 ## Dados principais
@@ -16,7 +18,7 @@ Somente `platform_admin` pode listar e administrar todos os tenants. Administrad
 
 ## Ciclo do tenant
 
-Os formulários de administração e de acesso usam a mesma apresentação dos controles Soft Premium definida em `app/globals.css`, com estados de foco, erro e desabilitado. A identidade visual não muda as operações privilegiadas nem a validação do backend.
+Os formulários de administração e de acesso usam a mesma apresentação dos controles Soft Premium definida em `frontend/src/app/globals.css`, com estados de foco, erro e desabilitado. A identidade visual não muda as operações privilegiadas nem a validação do backend.
 
 1. Cadastro em `onboarding` com identidade de campanha ou mandato.
 2. Provisionamento do administrador inicial pelo backend.
@@ -44,22 +46,22 @@ Troca de modo, identidade oficial ou tenant de um usuário pode alterar grande p
 
 ## Implementação e testes
 
-- Interface: `app/platform-admin-view.tsx` e áreas administrativas de `app/production-page.tsx`.
+- Interface vigente: `SuperadminConsoleView` em `frontend/src/components/screens/CabinetAndSystemViews.tsx`, painéis em `SuperadminPanels.tsx` e transporte em `frontend/src/components/integration/usePlatformConsole.ts`. [Aderência por etapa e limites locais](../specs/mandato-prime-frontend-integration.md#jornada-do-superadmin). As referências restantes a componentes `app/` descrevem a interface anterior retirada pelo ADR 039.
 - Backend: `bootstrapAdmin`, `bootstrapTenantIsolation`, `provisionTenantAdmin` e `createStaff` em `functions/src/index.ts`.
 - Regras: `firestore.rules`.
 - Tipos: `Tenant`, `UserProfile`, `PlatformRole` e `SystemMode` em `lib/campaign-types.ts`.
 
 ### Suporte temporário a gabinete
 
-O [Console Superadmin do Stitch](../specs/mandato-prime-governance-contract.md#console-superadmin-integrado-à-rota) está conectado a `/administracao-plataforma` e substitui o shell legado para administradores de plataforma. O adapter usa `mandatoPlatform` para listas, catálogo oficial, convites e recibos. Essa Callable exige Firebase Auth e autorização de plataforma no backend, mas não App Check, conforme o [ADR 022](../adr/ADR-022-app-check-plataforma.md). O gate de plataforma inicia desligado. O painel de suporte C02 v2 consulta equipe e perfis via `mandatoTeam`, que continua exigindo App Check, com gabinete, justificativa, prazo de 15/30/60 minutos e grants de leitura selecionados. Cada chamada revalida a sessão. O token permanece em memória e não habilita acesso direto ao Firestore, mutações ou módulos legados. Consulte o [contrato C02](../specs/mandato-prime-governance-contract.md#sessões-temporárias-de-suporte-da-plataforma) e o [ADR 021](../adr/ADR-021-sessoes-temporarias-de-suporte.md).
+O [contrato do Console Superadmin](../specs/mandato-prime-governance-contract.md#console-superadmin-integrado-à-rota) é consumido no console original recebido, em `/superadmin-console` e no alias `/administracao-plataforma`. O transporte usa `mandatoPlatform` para listas, catálogo oficial, convites e recibos. Essa Callable exige Firebase Auth e autorização de plataforma no backend, mas não App Check, conforme o [ADR 022](../adr/ADR-022-app-check-plataforma.md). O gate de plataforma inicia desligado. O painel de suporte C02 v2 consulta equipe e perfis via `mandatoTeam`, que não exige App Check conforme o [ADR 048](../adr/ADR-048-desativacao-app-check.md), com gabinete, justificativa, prazo de 15/30/60 minutos e grants de leitura selecionados. Cada chamada revalida a sessão. O token permanece em memória e não habilita acesso direto ao Firestore, mutações ou módulos legados. Consulte o [contrato C02](../specs/mandato-prime-governance-contract.md#sessões-temporárias-de-suporte-da-plataforma) e o [ADR 021](../adr/ADR-021-sessoes-temporarias-de-suporte.md).
 
-O painel “Da conexão à atuação” foi removido. O suporte temporário mantém conteúdo e comportamentos, usando o mesmo painel visual Soft Premium do console.
+O painel de suporte usa o GlassPanel original do console, seleciona os escopos retornados pelo servidor e permite consultar equipe/perfis, avançar páginas e revogar a sessão. O token é descartado localmente na expiração ou saída da tela; a saída não afirma revogação no servidor.
 
 ## Contrato de entrada para a nova interface
 
 A resolução aditiva de acesso está definida no [contrato Mandato Prime v1](../specs/mandato-prime-access-contract.md). O documento estabelece entrada, resposta, erros, compatibilidade e condições para consumo pelo frontend; não substitui a autorização operacional existente nem implementa ainda perfis granulares.
 
-A tela de onboarding acessível por convite está em `app/governance/mandato-onboarding-page.tsx`, na rota restrita `/ativar-mandato`. Ela aceita convite com sessão Firebase e e-mail verificado, permite retomar a configuração, salva somente os campos do C02 e conclui via Callable; não cria conta Auth nem abre o painel operacional durante a implantação. A Callable, o Console e os serviços C02 continuam sujeitos aos gates e à configuração de App Check descritos no contrato; a inclusão da tela não declara integração remota homologada. O primeiro gestor continua sendo uma etapa administrativa explícita. A [matriz dos 31 RFs](../specs/mandato-prime-requirements-matrix.md) orienta dependências e refatoração das telas existentes.
+Na interface anterior, a tela de onboarding acessível por convite estava em `app/governance/mandato-onboarding-page.tsx`, na rota restrita `/ativar-mandato`. Ela aceita convite com sessão Firebase e e-mail verificado, permite retomar a configuração, salva somente os campos do C02 e conclui via Callable; não cria conta Auth nem abre o painel operacional durante a implantação. A Callable, o Console e os serviços C02 continuam sujeitos aos gates e à configuração de App Check descritos no contrato; a inclusão da tela não declara integração remota homologada. O primeiro gestor continua sendo uma etapa administrativa explícita. A [matriz dos 31 RFs](../specs/mandato-prime-requirements-matrix.md) orienta dependências e refatoração das telas existentes.
 
 As condições de superadmin, separação entre console e operação e propostas de bootstrap/recuperação/delegação estão no [alcance administrativo C02](../specs/mandato-prime-governance-contract.md#alcance-do-superadmin). Atribuição de perfis locais nunca altera `platformRole`; as propostas não autorizam migração de contas nem abertura de novos endpoints.
 
@@ -87,7 +89,7 @@ Os detalhes de implantação C10 abrem em modal no Console. A prontidão usa os 
 
 O modal de detalhes mostra o link C10 recém-emitido enquanto ele permanecer pendente e válido na sessão atual. Como o backend guarda somente o hash do token, não é possível recuperar o link antigo após recarregar/fechar a sessão; o superadmin pode gerar outro no próprio modal, invalidando o token pendente anterior. O link contém token e endereço no fragmento e deve ser compartilhado em canal privado, conforme ADR 028.
 
-Diagnóstico de verificação: `lib/email-verification-diagnostics.ts` registra até 20 tentativas na memória e no `sessionStorage` da aba, com ID aleatório, horário, duração, estado e código Auth. O componente `EmailVerificationStatus` mostra o mesmo histórico no onboarding e em Gabinetes do Console. Os eventos estruturados aparecem no console do navegador com prefixo `[email-verification]`, sem e-mail, UID, tokens ou URLs. O registro é local e não é uma auditoria do servidor: `accepted` significa somente resposta de sucesso da API Firebase; não comprova entrega, abertura ou identidade verificada. Se a aba for interrompida, uma tentativa pode permanecer sem resultado. Fechar a aba encerra o histórico. Não há acompanhamento entre dispositivos ou usuários.
+Diagnóstico da interface anterior, não reintroduzido no Next: `lib/email-verification-diagnostics.ts` registra até 20 tentativas na memória e no `sessionStorage` da aba, com ID aleatório, horário, duração, estado e código Auth. O componente `EmailVerificationStatus` mostra o mesmo histórico no onboarding e em Gabinetes do Console. Os eventos estruturados aparecem no console do navegador com prefixo `[email-verification]`, sem e-mail, UID, tokens ou URLs. O registro é local e não é uma auditoria do servidor: `accepted` significa somente resposta de sucesso da API Firebase; não comprova entrega, abertura ou identidade verificada. Se a aba for interrompida, uma tentativa pode permanecer sem resultado. Fechar a aba encerra o histórico. Não há acompanhamento entre dispositivos ou usuários.
 
 O campo de reemissão de convite usa `invitation.recipient` do detalhe C10 v1.3, persistido cifrado na implantação ou na última reemissão, inclusive após ativação sem administrador vinculado. Cadastros antigos sem envelope mostram orientação para informar o endereço uma vez. A ativação não exige confirmação de e-mail; o aceite pelo administrador continua exigindo verificação, conforme [ADR 025](../adr/ADR-025-destinatario-recuperavel-implantacao.md).
 

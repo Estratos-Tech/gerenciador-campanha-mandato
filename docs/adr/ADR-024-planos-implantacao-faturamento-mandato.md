@@ -40,3 +40,7 @@ O [ADR 029](ADR-029-app-check-ativacao-emulador.md) cria uma exceção de App Ch
 O [ADR 030](ADR-030-ativacao-automatica-apos-aceite.md) permite ativação automática no aceite verificado ou retomada autenticada, quando o superadmin já deixou a implantação pronta.
 
 O [ADR 031](ADR-031-reutilizacao-conta-gabinete-cancelado.md) permite substituir o vínculo do administrador C10 após cancelamento, somente por novo aceite verificado e com histórico preservado; a regra de UID livre mantém-se para os demais casos.
+
+A autoridade global de plataforma foi revista pelo [ADR 041](ADR-041-superadmin-iam.md); os demais limites deste ADR permanecem. O corte remoto ocorre separadamente.
+
+O [ADR 061](ADR-061-antecipacao-acesso-plano.md) substitui parcialmente a simultaneidade entre competência comercial e teto de acesso quando o próximo plano agendado amplia permissões. Preço, faturas e calendário deste ADR permanecem vigentes.

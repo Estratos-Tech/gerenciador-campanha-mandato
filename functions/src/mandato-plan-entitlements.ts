@@ -1,5 +1,6 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
+import { V2_STRATEGY_ACTIONS } from "./mandato-permission-catalog";
 export const billingZone = "America/Sao_Paulo";
 export function civilDate(at = Date.now()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -24,6 +25,29 @@ export function effectiveTerms(terms: any[], month = civilDate().slice(0, 7)) {
     .filter((t) => typeof t.effectiveCompetence === "string" && t.effectiveCompetence <= month)
     .sort((a, b) => b.effectiveCompetence.localeCompare(a.effectiveCompetence))[0];
 }
+/** The commercial term remains unchanged; a scheduled term may unlock its access ceiling earlier. */
+export function effectiveAccessTerms(agreement: any, month = civilDate().slice(0, 7), at = Date.now()) {
+  const terms = agreement?.terms;
+  const current = Array.isArray(terms) ? effectiveTerms(terms, month) : null;
+  const early = agreement?.earlyAccess;
+  if (early === undefined || early === null) return current;
+  const invalid = () => { throw new HttpsError("failed-precondition", "Plano indisponível.", { reason: "POLICY_UNAVAILABLE" }); };
+  if (!early || typeof early !== "object" || Array.isArray(early) || !Array.isArray(terms) ||
+      typeof early.planId !== "string" || !Number.isSafeInteger(early.planRevision) || early.planRevision < 1 ||
+      typeof early.effectiveCompetence !== "string" || !/^(20\d\d|2100)-(0[1-9]|1[0-2])$/.test(early.effectiveCompetence) ||
+      typeof early.activatedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(early.activatedAt) ||
+      !Number.isFinite(Date.parse(early.activatedAt)) ||
+      Date.parse(early.activatedAt) > at) invalid();
+  const referenced = terms.find((term: any) => term.effectiveCompetence === early.effectiveCompetence &&
+    term.planId === early.planId && term.planRevision === early.planRevision);
+  if (!referenced || !current) invalid();
+  if (early.effectiveCompetence <= month) return current;
+  const pending = terms.filter((term: any) => typeof term.effectiveCompetence === "string" && term.effectiveCompetence > month)
+    .sort((a: any, b: any) => a.effectiveCompetence.localeCompare(b.effectiveCompetence))[0];
+  if (!pending || pending.effectiveCompetence !== early.effectiveCompetence ||
+      pending.planId !== early.planId || pending.planRevision !== early.planRevision) invalid();
+  return pending;
+}
 export async function readMandatoPlanCeiling(
   db: Firestore,
   tx: Transaction,
@@ -36,8 +60,7 @@ export async function readMandatoPlanCeiling(
       reason: "POLICY_UNAVAILABLE",
     });
   const agreement = (await tx.get(db.doc(`mandatoBillingAgreements/${tenantId}`))).data();
-  const terms =
-    agreement && Array.isArray(agreement.terms) ? effectiveTerms(agreement.terms) : null;
+  const terms = effectiveAccessTerms(agreement);
   if (
     !terms ||
     !Array.isArray(terms.permissionIds) ||
@@ -46,5 +69,8 @@ export async function readMandatoPlanCeiling(
     throw new HttpsError("failed-precondition", "Plano indisponível.", {
       reason: "POLICY_UNAVAILABLE",
     });
-  return new Set(terms.permissionIds);
+  // ADR 059: Estratégias is a product entitlement for every active C10 plan.
+  // Keep the commercial term snapshot immutable; the member still needs an
+  // assigned profile carrying these actions.
+  return new Set([...terms.permissionIds, ...V2_STRATEGY_ACTIONS]);
 }

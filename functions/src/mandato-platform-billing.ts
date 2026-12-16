@@ -1,3 +1,6 @@
+import {renderDeliveryTestEmail} from './account-email-templates';
+import {createEmailHistory,emailDeliveryId,emailHistoryRef,emailFailure,listEmailDeliveries} from './platform-email-history';
+import { assertIamPlatformGrant, type IamPlatformProof } from './mandato-platform-iam-admin';
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -10,15 +13,25 @@ import {
   v2PermissionIds,
   v2Revision,
 } from "./mandato-policy-v2";
-import { isCursorDocumentId } from "./mandato-page-cursor";
+import { isCursorDocumentId, encodeScopedCursor, decodeScopedCursor } from "./mandato-page-cursor";
 import { addMonths, civilDate, dueOn, effectiveTerms } from "./mandato-plan-entitlements";
 import type { ActivationIdentity } from "./mandato-activation";
+import { mandateDefaultFields } from "./mandato-my-result-identity";
 type Data = Record<string, any>;
+export type DeploymentAccount = {uid:string;email?:string;displayName?:string;emailVerified:boolean;disabled:boolean};
 export interface BillingOptions {
   enabled?: boolean;
+  iamProof?: IamPlatformProof;
   recipientKey?: Uint8Array;
   now?: () => number;
   resolveIdentity?: (source: "camara" | "senado", id: string) => Promise<ActivationIdentity | null>;
+  invitationOrigins?: string[];
+  deliverInvitation?: (recipient: string, url: string, cabinet?: string) => Promise<string|void>;
+  emailHistoryKey?: () => string;
+  deliverEmail?: (recipient:string,subject:string,html:string) => Promise<string|void>;
+  lookupAccounts?: (uids:string[]) => Promise<DeploymentAccount[]>;
+  lookupAccountByEmail?: (email:string) => Promise<DeploymentAccount|null>;
+  isProjectAdminEmail?: (email:string) => Promise<boolean>;
 }
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -91,10 +104,10 @@ function config(q: Data) {
     !Number.isInteger(q.baseYear) ||
     q.baseYear < 2000 ||
     q.baseYear > 2100 ||
-    !["public", "authenticated"].includes(q.sourceMode)
+    !["public", "authenticated", "both"].includes(q.sourceMode)
   )
     invalid();
-  return { baseYear: q.baseYear, sourceMode: q.sourceMode, dueDay: dueDay(q.dueDay ?? 10) };
+  return { baseYear: q.baseYear, sourceMode: "both", dueDay: dueDay(q.dueDay ?? 10) };
 }
 function planInput(value: unknown) {
   const p = fields(value, [
@@ -119,13 +132,14 @@ function actorValid(user: Data | undefined) {
     (user.accessScope === undefined || user.accessScope === "full")
   );
 }
-async function authorize(db: Firestore, tx: Transaction, uid: string) {
+async function authorize(db: Firestore, tx: Transaction, uid: string, iamProof?: IamPlatformProof) {
+  if (iamProof) return assertIamPlatformGrant(db, tx, uid, iamProof);
   if (!actorValid((await tx.get(db.doc(`users/${uid}`))).data()))
     fail("ACTION_FORBIDDEN", "permission-denied");
 }
 function email(value: unknown) {
   const e = text(value, 254).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) invalid();
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e)) invalid();
   return e;
 }
 function parliamentarianCpf(value: unknown): string {
@@ -174,6 +188,16 @@ function readParliamentarianCpf(key: Uint8Array, tenantId: string, envelope: unk
   if (!envelope) return null;
   const saved = openProtectedConfiguration<{ cpf: string }>(envelope, cpfEncryptionKey(key), `deployment-parliamentarian-cpf:${tenantId}`);
   return parliamentarianCpf(saved.cpf);
+}
+function parliamentarianEmailKey(key:Uint8Array){
+  return createHmac('sha256',key).update('deployment.parliamentarian.email.encryption.v1').digest('base64');
+}
+function protectParliamentarianEmail(key:Uint8Array,tenantId:string,address:string){
+  return sealProtectedConfiguration({email:address},parliamentarianEmailKey(key),`deployment-parliamentarian-email:${tenantId}`);
+}
+function readParliamentarianEmail(key:Uint8Array,tenantId:string,envelope:unknown):string|null{
+  if(!envelope)return null;
+  return email(openProtectedConfiguration<{email:string}>(envelope,parliamentarianEmailKey(key),`deployment-parliamentarian-email:${tenantId}`).email);
 }
 function snapshot(
   planId: string,
@@ -233,6 +257,8 @@ function invitationDto(a: Data, at: number) {
   };
 }
 export const billingActions = new Set([
+  "listDeploymentAccounts",
+  "listEmailDeliveries",
   "listPermissionCatalog",
   "listPlans",
   "listDeployments",
@@ -242,9 +268,12 @@ export const billingActions = new Set([
   "configureDeployment",
   "activateDeployment",
   "reissueAdministratorInvitation",
+  "sendAdministratorInvitation",
+  "sendEmailDeliveryTest",
   "cancelDeployment",
   "previewPlanChange",
   "changePlan",
+  "advancePlanAccess",
   "repriceCabinets",
   "generateInvoice",
   "listInvoices",
@@ -254,6 +283,8 @@ export const billingActions = new Set([
   "inspectOperation",
 ]);
 const specs: Record<string, string[]> = {
+  listDeploymentAccounts: ["tenantId","cursor"],
+  listEmailDeliveries: ["type","tenantId","status","from","to","cursor"],
   listPermissionCatalog: [],
   listPlans: [],
   listDeployments: ["status"],
@@ -282,6 +313,8 @@ const specs: Record<string, string[]> = {
   ],
   activateDeployment: ["operationId", "tenantId", "expectedRevision"],
   reissueAdministratorInvitation: ["operationId", "tenantId", "expectedRevision", "recipient"],
+  sendEmailDeliveryTest: ["operationId","recipient","tenantId"],
+  sendAdministratorInvitation: ["operationId", "tenantId", "token", "origin"],
   cancelDeployment: ["operationId", "tenantId", "expectedRevision", "reason"],
   previewPlanChange: ["tenantId", "planId", "planRevision", "effectiveCompetence"],
   changePlan: [
@@ -292,6 +325,7 @@ const specs: Record<string, string[]> = {
     "planRevision",
     "effectiveCompetence",
   ],
+  advancePlanAccess: ["operationId", "tenantId", "expectedRevision", "planId", "planRevision", "effectiveCompetence"],
   repriceCabinets: [
     "operationId",
     "planId",
@@ -314,6 +348,8 @@ const specs: Record<string, string[]> = {
   reversePayment: ["operationId", "invoiceId", "expectedRevision", "paymentId", "reason"],
 };
 const reads = new Set([
+  "listDeploymentAccounts",
+  "listEmailDeliveries",
   "listPermissionCatalog",
   "listPlans",
   "listDeployments",
@@ -322,7 +358,140 @@ const reads = new Set([
   "listInvoices",
   "getInvoice",
 ]);
-/** All persistent effects, authorization, receipt and minimal audit share one transaction. */
+async function sendAdministratorInvitation(db: Firestore, uid: string, q: Data, operationId: string, options: BillingOptions) {
+  const tenantId = id(q.tenantId);
+  if (typeof q.token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(q.token) ||
+      typeof q.origin !== "string" || !options.invitationOrigins?.includes(q.origin)) invalid();
+  if (!options.deliverInvitation) fail("EMAIL_CONFIGURATION_UNAVAILABLE");
+  const at = (options.now ?? Date.now)(), tokenHash = hash(q.token);
+  const deliveryId=emailDeliveryId(`invitation:${uid}:${operationId}`);
+  if(!options.emailHistoryKey)fail("EMAIL_CONFIGURATION_UNAVAILABLE");
+  const historyKey=options.emailHistoryKey!();
+  const requestHash = hash(["sendAdministratorInvitation", tenantId, tokenHash, q.origin]);
+  const op = db.doc(`mandatoBillingOperations/${uid}/operations/${operationId}`);
+  const claimed = await db.runTransaction(async tx => {
+    await authorize(db, tx, uid, options.iamProof);
+    const saved = (await tx.get(op)).data();
+    if (saved) {
+      if (saved.requestHash !== requestHash) fail("IDEMPOTENCY_CONFLICT", "aborted");
+      return { result: saved.result };
+    }
+    const [agreement, tenant, attempt] = await Promise.all([
+      tx.get(db.doc(`mandatoBillingAgreements/${tenantId}`)), tx.get(db.doc(`tenants/${tenantId}`)),
+      tx.get(db.doc(`mandatoInvitationMail/${tenantId}`)),
+    ]);
+    const a = agreement.data(), t = tenant.data();
+    if (!a || !t || t.status === "cancelled" || a.administratorUid ||
+        a.invitation?.tokenHash !== tokenHash || a.invitation.state !== "pending" || a.invitation.expiresAt <= at)
+      fail("INVITATION_UNAVAILABLE");
+    const address = readRecipient(options.recipientKey!, tenantId, a.invitation);
+    if (!address) fail("EMAIL_RECIPIENT_UNAVAILABLE");
+    if (attempt.data()?.attemptedAt?.toMillis() > at - 60_000) fail("EMAIL_RATE_LIMIT", "resource-exhausted");
+    const result = { version: 1, operationId, status: "completed", resourceId: tenantId,
+      revision: a.revision, deliveryState: "delivery_unknown" };
+    const stamp = Timestamp.fromMillis(at);
+    // Claim before SMTP. A crashed/ambiguous attempt is never automatically resent.
+    createEmailHistory(tx,db,deliveryId,{type:'invitation',tenantId,recipient:address,templateId:'onboarding'},historyKey,'sending',at);
+    tx.create(op, { requestHash, result, createdAt: stamp });
+    tx.set(db.doc(`mandatoInvitationMail/${tenantId}`), { tokenHash, attemptedAt: stamp });
+    tx.create(db.doc(`mandatoBillingAudit/${hash([uid, operationId])}`), {
+      action: "sendAdministratorInvitation", resourceId: tenantId, revision: a.revision, actorHash: hash(uid), at: stamp,
+    });
+    return { result, address, cabinet: String(t.parliamentarian?.name || t.clientName || tenantId) };
+  });
+  if (!claimed.address) return claimed.result;
+  const url = new URL("/ativar-mandato", q.origin);
+  url.hash = new URLSearchParams({ convite: q.token, email: claimed.address }).toString();
+  let deliveryState = "accepted",historyState: import('./platform-email-history').EmailState='accepted',errorCode: string|null=null,providerId: string|null=null;
+  try { providerId=(await options.deliverInvitation!(claimed.address, url.href, claimed.cabinet))||null; }
+  catch (error) {
+    const failure=emailFailure(error);historyState=failure.status;errorCode=failure.errorCode;
+    deliveryState=historyState==='delivery_unknown'?'delivery_unknown':'failed';
+  }
+  const result = { ...claimed.result, deliveryState };
+  const batch=db.batch();batch.update(op,{result});
+  batch.update(emailHistoryRef(db,deliveryId),{status:historyState,errorCode,providerId,updatedAt:Timestamp.now(),leaseUntil:null});
+  await batch.commit();
+  return result;
+}
+
+async function sendEmailDeliveryTest(db: Firestore, uid: string, q: Data, operationId: string, options: BillingOptions) {
+  const address=email(q.recipient),tenantId=q.tenantId===undefined||q.tenantId===null?null:id(q.tenantId);
+  if(/[<>]/.test(address))invalid();
+  if(!options.deliverEmail||!options.emailHistoryKey)fail('EMAIL_CONFIGURATION_UNAVAILABLE');
+  const at=(options.now??Date.now)(),deliveryId=emailDeliveryId(`delivery-test:${uid}:${operationId}`);
+  const requestHash=hash(['sendEmailDeliveryTest',address,tenantId]);
+  const op=db.doc(`mandatoBillingOperations/${uid}/operations/${operationId}`);
+  const claimed=await db.runTransaction(async tx=>{
+    await authorize(db,tx,uid,options.iamProof);
+    const saved=(await tx.get(op)).data();
+    if(saved){if(saved.requestHash!==requestHash)fail('IDEMPOTENCY_CONFLICT','aborted');return {result:saved.result,send:false};}
+    if(tenantId&&!(await tx.get(db.doc(`tenants/${tenantId}`))).exists)fail('TENANT_UNAVAILABLE');
+    const rate=db.doc(`platformEmailTestRateLimits/${uid}`),last=(await tx.get(rate)).data();
+    if(last?.attemptedAt?.toMillis()>at-60_000)fail('EMAIL_RATE_LIMIT','resource-exhausted');
+    const result={version:1,operationId,status:'completed',resourceId:deliveryId,revision:1,deliveryState:'delivery_unknown'};
+    const stamp=Timestamp.fromMillis(at);
+    createEmailHistory(tx,db,deliveryId,{type:'delivery_test',tenantId,recipient:address,templateId:'delivery-test'},options.emailHistoryKey!(),'sending',at);
+    tx.create(op,{requestHash,result,createdAt:stamp});tx.set(rate,{attemptedAt:stamp});
+    tx.create(db.doc(`mandatoBillingAudit/${hash([uid,operationId])}`),{action:'sendEmailDeliveryTest',resourceId:deliveryId,revision:1,actorHash:hash(uid),at:stamp});
+    return {result,send:true};
+  });
+  if(!claimed.send)return claimed.result;
+  let historyState:import('./platform-email-history').EmailState='accepted',errorCode:string|null=null,providerId:string|null=null;
+  try{providerId=(await options.deliverEmail!(address,'Alerta de teste · comunicação oficial',renderDeliveryTestEmail()))||null;}
+  catch(error){const failure=emailFailure(error);historyState=failure.status;errorCode=failure.errorCode;}
+  const result={...claimed.result,deliveryState:historyState==='accepted'?'accepted':historyState==='delivery_unknown'?'delivery_unknown':'failed'};
+  const batch=db.batch();batch.update(op,{result});batch.update(emailHistoryRef(db,deliveryId),{status:historyState,errorCode,providerId,updatedAt:Timestamp.now(),leaseUntil:null});
+  await batch.commit();return result;
+}
+
+async function listDeploymentAccounts(db:Firestore,uid:string,q:Data,options:BillingOptions){
+  const tenantId=id(q.tenantId),scope=['deployment-accounts.v1',uid,tenantId];
+  const after=q.cursor===undefined?undefined:decodeScopedCursor(q.cursor,options.recipientKey!,scope);
+  if(q.cursor!==undefined&&!after)invalid();
+  const agreementRef=db.doc(`mandatoBillingAgreements/${tenantId}`);
+  const page=await db.runTransaction(async tx=>{
+    await authorize(db,tx,uid,options.iamProof);
+    const [agreement,tenant]=await tx.getAll(agreementRef,db.doc(`tenants/${tenantId}`));
+    if(!agreement.exists||tenant.get('platformBillingVersion')!==1)fail('TENANT_UNAVAILABLE');
+    let query=db.collection('users').where('tenantId','==',tenantId).orderBy('__name__');
+    if(after)query=query.startAfter(after);
+    const rows=await tx.get(query.limit(51));
+    return {agreement:agreement.data()!,rows:rows.docs.slice(0,50),more:rows.size>50};
+  });
+  if(!options.lookupAccounts||!options.lookupAccountByEmail)fail('DEPENDENCY_UNAVAILABLE','unavailable');
+  const invitation=page.agreement.invitation;
+  if(!invitation)fail("POLICY_UNAVAILABLE");
+  const invitedEmail=invitation?.state!=='accepted'?readRecipient(options.recipientKey!,tenantId,invitation):null;
+  let accounts:DeploymentAccount[]=[],invited:DeploymentAccount|null=null;
+  try{
+    accounts=page.rows.length?await options.lookupAccounts!(page.rows.map(row=>row.id)):[];
+    invited=invitedEmail?await options.lookupAccountByEmail!(invitedEmail):null;
+  }catch{fail('DEPENDENCY_UNAVAILABLE','unavailable');}
+  if(accounts.some(account=>!page.rows.some(row=>row.id===account.uid))||new Set(accounts.map(a=>a.uid)).size!==accounts.length||
+    (invited&&email(invited.email)!==invitedEmail))fail('DEPENDENCY_UNAVAILABLE','unavailable');
+  await db.runTransaction(async tx=>{
+    await authorize(db,tx,uid,options.iamProof);
+    const latest=await tx.get(agreementRef);
+    if(latest.get('revision')!==page.agreement.revision)fail('REVISION_CONFLICT','aborted');
+    if(page.rows.length){
+      const current=await tx.getAll(...page.rows.map(row=>row.ref));
+      if(current.some((row,i)=>!row.exists||row.get('tenantId')!==tenantId||!row.updateTime?.isEqual(page.rows[i].updateTime!)))
+        fail('DEPENDENCY_UNAVAILABLE','unavailable');
+    }
+  });
+  return {version:1,items:page.rows.map(row=>{
+    const account=accounts.find(a=>a.uid===row.id);
+    return {uid:row.id,email:account?.email??null,name:account?.displayName??null,
+      role:row.id===page.agreement.administratorUid?'initial_administrator':'member',
+      active:row.get('active')===true,emailVerified:account?.emailVerified??false,
+      authState:!account?'missing':account.disabled?'disabled':'registered'};
+  }),invitedAdministrator:invitedEmail?{email:invitedEmail,invitationState:invitationDto(page.agreement,(options.now??Date.now)()).state,
+    authState:!invited?'not_registered':invited.disabled?'disabled':'registered',emailVerified:invited?.emailVerified??false}:null,
+    nextCursor:page.more?encodeScopedCursor(page.rows.at(-1)!.id,options.recipientKey!,scope):null};
+}
+
+/** Billing mutations keep persistent effects, authorization, receipt and audit atomic; SMTP uses a separate claimed attempt. */
 export async function handleMandatoPlatformBilling(
   db: Firestore,
   uid: string | undefined,
@@ -346,40 +515,64 @@ export async function handleMandatoPlatformBilling(
     if (typeof q.operationId !== "string" || !uuid.test(q.operationId)) invalid();
     operationId = q.operationId.toLowerCase();
   }
+  if(action==='sendEmailDeliveryTest')return sendEmailDeliveryTest(db,uid!,q,operationId!,options);
+  if(action==='listDeploymentAccounts')return listDeploymentAccounts(db,uid!,q,options);
+  if (action === "sendAdministratorInvitation")
+    return sendAdministratorInvitation(db, uid!, q, operationId!, options);
+  if(action==='listEmailDeliveries') {
+    await db.runTransaction(tx=>authorize(db,tx,uid!,options.iamProof));
+    if(!options.emailHistoryKey)fail('POLICY_UNAVAILABLE');
+    const result=await listEmailDeliveries(db,uid!,q,options.emailHistoryKey!(),options.recipientKey);
+    await db.runTransaction(tx=>authorize(db,tx,uid!,options.iamProof));
+    return result;
+  }
   const requestHash = hash(
     Object.keys(q)
       .sort()
       .map((k) => {
         if (k === "operationId") return [k, operationId];
         if (action === "createDeployment" && k === "identity") {
-          const identity = fields(q.identity, ["source", "id", "cpf"]);
+          const identity = fields(q.identity, ["source", "id", "cpf", "email"]);
           const cpf = parliamentarianCpf(identity.cpf);
-          return [k, { ...identity, cpf: cpfFingerprint(options.recipientKey!, cpf) }];
+          return [k, { ...identity, cpf: cpfFingerprint(options.recipientKey!, cpf), email: recipient(options.recipientKey!, email(identity.email)) }];
         }
         return [k, q[k]];
       }),
   );
   let official: ActivationIdentity | null = null;
+  let invitedAccount: DeploymentAccount | null = null;
+  if (action === "createDeployment" || action === "reissueAdministratorInvitation") {
+    // Complete retries must not be rejected after the invited person creates an Auth account.
+    const saved = await db.runTransaction(async tx => {
+      await authorize(db, tx, uid!, options.iamProof);
+      return (await tx.get(db.doc(`mandatoBillingOperations/${uid}/operations/${operationId}`))).data();
+    });
+    if (saved) {
+      if (saved.requestHash !== requestHash) fail("IDEMPOTENCY_CONFLICT", "aborted");
+      return saved.result;
+    }
+    if (!options.lookupAccountByEmail || !options.isProjectAdminEmail) fail("DEPENDENCY_UNAVAILABLE", "unavailable");
+    const invitedEmail = email(q.recipient);
+    try {
+      if (await options.isProjectAdminEmail(invitedEmail)) fail("PLATFORM_IDENTITY_FORBIDDEN", "permission-denied");
+      invitedAccount = await options.lookupAccountByEmail(invitedEmail);
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      fail("DEPENDENCY_UNAVAILABLE", "unavailable");
+    }
+    if (action === "createDeployment" && invitedAccount) fail("INVITED_ACCOUNT_EXISTS", "already-exists");
+  }
   // Avoid contacting the official source for an unauthorized actor or a completed retry.
   if (action === "createDeployment") {
-    const selection = fields(q.identity, ["source", "id", "cpf"]);
+    const selection = fields(q.identity, ["source", "id", "cpf", "email"]);
     parliamentarianCpf(selection.cpf);
+    email(selection.email);
     if (
       !["camara", "senado"].includes(selection.source) ||
       typeof selection.id !== "string" ||
       !/^[1-9][0-9]{0,8}$/.test(selection.id)
     )
       invalid();
-    const saved = await db.runTransaction(async (tx) => {
-      await authorize(db, tx, uid!);
-      return (
-        await tx.get(db.doc(`mandatoBillingOperations/${uid}/operations/${operationId}`))
-      ).data();
-    });
-    if (saved) {
-      if (saved.requestHash !== requestHash) fail("IDEMPOTENCY_CONFLICT", "aborted");
-      return saved.result;
-    }
     try {
       official = (await options.resolveIdentity?.(selection.source, selection.id)) ?? null;
     } catch {
@@ -398,7 +591,7 @@ export async function handleMandatoPlatformBilling(
   }
   try {
     return await db.runTransaction(async (tx) => {
-      await authorize(db, tx, uid!);
+      await authorize(db, tx, uid!, options.iamProof);
       const op = operationId
         ? db.doc(`mandatoBillingOperations/${uid}/operations/${operationId}`)
         : null;
@@ -591,11 +784,15 @@ export async function handleMandatoPlatformBilling(
           platformBillingVersion: 1,
           clientName: official!.name,
           parliamentarian: {
-            ...official!,
+            source: official!.source,
+            id: official!.id,
+            name: official!.name,
+            party: official!.party,
             uf: official!.uf.toLowerCase(),
             officeCode: official!.source === "camara" ? "6" : "5",
           },
           identityVerifiedAt: stamp,
+          ...(official!.myResultDefault ? { ...mandateDefaultFields(official!.myResultDefault, 1), myResultUpdatedAt: stamp } : {}),
           createdAt: stamp,
           updatedAt: stamp,
         });
@@ -610,7 +807,8 @@ export async function handleMandatoPlatformBilling(
           activatedAt: null,
           administratorUid: null,
           invitation: { revision: 1, state: "pending", recipientHash, recipientEncrypted: protectRecipient(options.recipientKey!, tenantId, email(q.recipient)), tokenHash, expiresAt },
-          parliamentarianCpfEncrypted: protectParliamentarianCpf(options.recipientKey!, tenantId, parliamentarianCpf(fields(q.identity, ["source", "id", "cpf"]).cpf)),
+          parliamentarianEmailEncrypted: protectParliamentarianEmail(options.recipientKey!, tenantId, email(q.identity.email)),
+          parliamentarianCpfEncrypted: protectParliamentarianCpf(options.recipientKey!, tenantId, parliamentarianCpf(fields(q.identity, ["source", "id", "cpf", "email"]).cpf)),
           createdAt: stamp,
         });
         tx.create(db.doc(`mandatoDeploymentTokens/${tokenHash}`), { tenantId, revision: 1 });
@@ -804,11 +1002,13 @@ export async function handleMandatoPlatformBilling(
           tenantId,
           revision: a.revision,
           status: t.status,
-          identity: { ...t.parliamentarian, cpf: readParliamentarianCpf(options.recipientKey!, tenantId, a.parliamentarianCpfEncrypted) },
+          identity: { ...t.parliamentarian, cpf: readParliamentarianCpf(options.recipientKey!, tenantId, a.parliamentarianCpfEncrypted), email: readParliamentarianEmail(options.recipientKey!, tenantId, a.parliamentarianEmailEncrypted) },
           baseYear: a.baseYear,
           sourceMode: a.sourceMode,
           dueDay: a.dueDay,
           terms: a.terms,
+          earlyAccess: a.earlyAccess ?? null,
+          capabilities: ["advancePlanAccess"],
           activatedAt: a.activatedAt,
           administratorUid: a.administratorUid,
           initialProfiles: a.initialProfiles,
@@ -914,6 +1114,32 @@ export async function handleMandatoPlatformBilling(
         tx.update(ref, { terms, revision: rev });
         return finish(tenantId, rev);
       }
+      if (action === "advancePlanAccess") {
+        const { tenantId, ref, a, t } = await agreement();
+        if (t.status !== "active" || !a.activatedAt || !Array.isArray(a.terms)) fail("TENANT_UNAVAILABLE");
+        const planId = id(q.planId), competence = month(q.effectiveCompetence);
+        const pending = a.terms.filter((term: Data) => term.effectiveCompetence > currentMonth)
+          .sort((left: Data, right: Data) => left.effectiveCompetence.localeCompare(right.effectiveCompetence))[0];
+        const current = effectiveTerms(a.terms, currentMonth);
+        if (!pending || pending.effectiveCompetence !== competence || pending.planId !== planId ||
+            pending.planRevision !== q.planRevision ||
+            (a.earlyAccess && a.earlyAccess.effectiveCompetence > currentMonth)) fail("SCHEDULE_CONFLICT");
+        if (!current || !Array.isArray(current.permissionIds) || !Array.isArray(pending.permissionIds) ||
+            current.permissionIds.some((permission: unknown) => typeof permission !== "string" || !pending.permissionIds.includes(permission)) ||
+            !pending.permissionIds.some((permission: unknown) => typeof permission === "string" && !current.permissionIds.includes(permission)) ||
+            pending.permissionIds.some((permission: unknown) => typeof permission !== "string")) fail("SCHEDULE_CONFLICT");
+        const guardRef = db.doc(`mandatoGovernance/${tenantId}`), guard = (await tx.get(guardRef)).data();
+        if (!guard || guard.policyVersion !== 2 || guard.catalogVersion !== 2 || guard.state !== "ready" ||
+            guard.legacyConverged !== true || !v2Revision(guard.policyRevision) ||
+            !v2Revision(guard.revision) || !v2Revision(guard.policyRevision + 1) ||
+            !v2Revision(guard.revision + 1)) fail("POLICY_UNAVAILABLE");
+        const rev = revision(a);
+        const activatedAt = new Date(at).toISOString();
+        tx.update(ref, { earlyAccess: { planId, planRevision: pending.planRevision,
+          effectiveCompetence: competence, activatedAt }, revision: rev });
+        tx.update(guardRef, { policyRevision: guard.policyRevision + 1, revision: guard.revision + 1 });
+        return finish(tenantId, rev, { accessActivatedAt: activatedAt, billingEffectiveCompetence: competence });
+      }
       const rev = revision(a);
       if (action === "configureDeployment") {
         if (t.status !== "onboarding") fail("TENANT_UNAVAILABLE");
@@ -959,6 +1185,8 @@ export async function handleMandatoPlatformBilling(
           token = randomBytes(32).toString("base64url"),
           tokenHash = hash(token),
           expiresAt = at + 7 * 86400000;
+        if (invitedAccount && a.invitation.recipientHash !== recipientHash)
+          fail("INVITED_ACCOUNT_EXISTS", "already-exists");
         tx.update(ref, {
           revision: rev,
           invitation: {
@@ -1014,7 +1242,7 @@ export async function handleMandatoPlatformBilling(
 function deploymentReady(a: Data, t: Data, guard: Data | undefined, at: number): boolean {
   return t.status === "onboarding" && t.systemMode === "mandate" && t.platformBillingVersion === 1 &&
     !!t.identityVerifiedAt && Number.isInteger(a.baseYear) && a.baseYear >= 2000 && a.baseYear <= 2100 &&
-    ["public", "authenticated"].includes(a.sourceMode) && Number.isInteger(a.dueDay) && a.dueDay >= 1 && a.dueDay <= 31 &&
+    ["public", "authenticated", "both"].includes(a.sourceMode) && Number.isInteger(a.dueDay) && a.dueDay >= 1 && a.dueDay <= 31 &&
     !!effectiveTerms(a.terms, civilDate(at).slice(0, 7)) && guard?.policyVersion === 2 &&
     guard.catalogVersion === 2 && guard.state === "ready" && guard.legacyConverged === true;
 }
@@ -1026,7 +1254,7 @@ async function resumeAcceptedDeployment(db: Firestore, actor: { uid: string; ema
   fields(input, ["version", "action", "operationId"]);
   if (input.version !== 1 || typeof input.operationId !== "string" || !uuid.test(input.operationId)) invalid();
   if (!actor || !isCursorDocumentId(actor.uid)) fail("AUTH_REQUIRED", "unauthenticated");
-  if (!actor.emailVerified || !actor.email) fail("INVITATION_IDENTITY_MISMATCH", "permission-denied");
+  if (!actor.email) fail("INVITATION_IDENTITY_MISMATCH", "permission-denied");
   const uid = actor.uid, operationId = input.operationId.toLowerCase(), at = (options.now ?? Date.now)();
   try {
     return await db.runTransaction(async tx => {
@@ -1073,7 +1301,7 @@ async function resumeAcceptedDeployment(db: Firestore, actor: { uid: string; ema
     fail("DEPENDENCY_UNAVAILABLE", "unavailable");
   }
 }
-/** Identity comes from verified Auth transport; never from input fields. */
+/** Identity comes from Auth transport; invitation possession and recipient HMAC remain required. */
 export async function handleMandatoDeploymentActivation(
   db: Firestore,
   actor: { uid: string; email?: string; emailVerified?: boolean } | undefined,
@@ -1083,7 +1311,18 @@ export async function handleMandatoDeploymentActivation(
   if (!options.enabled || !options.recipientKey || options.recipientKey.byteLength < 32)
     fail("POLICY_UNAVAILABLE");
   const q = fields(input, ["version", "action", "token", "operationId", "recipient"]);
-  if (q.action === "resume") return resumeAcceptedDeployment(db, actor, q, options);
+  if (q.action === "resume") {
+    if (!actor) fail("AUTH_REQUIRED", "unauthenticated");
+    if (!actor?.email) fail("INVITATION_IDENTITY_MISMATCH", "permission-denied");
+    if (!options.isProjectAdminEmail) fail("DEPENDENCY_UNAVAILABLE", "unavailable");
+    try {
+      if (await options.isProjectAdminEmail(email(actor.email))) fail("PLATFORM_IDENTITY_FORBIDDEN", "permission-denied");
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      fail("DEPENDENCY_UNAVAILABLE", "unavailable");
+    }
+    return resumeAcceptedDeployment(db, actor, q, options);
+  }
   if (
     q.version !== 1 ||
     !["inspect", "accept"].includes(q.action) ||
@@ -1097,6 +1336,17 @@ export async function handleMandatoDeploymentActivation(
   if (q.action === "accept" && (typeof q.operationId !== "string" || !uuid.test(q.operationId)))
     invalid();
   if (q.action === "accept" && q.recipient !== undefined) invalid();
+  if (q.action === "accept") {
+    if (!actor?.email) fail("INVITATION_IDENTITY_MISMATCH", "permission-denied");
+    if (!options.isProjectAdminEmail) fail("DEPENDENCY_UNAVAILABLE", "unavailable");
+    try {
+      if (await options.isProjectAdminEmail(email(actor.email)))
+        fail("PLATFORM_IDENTITY_FORBIDDEN", "permission-denied");
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      fail("DEPENDENCY_UNAVAILABLE", "unavailable");
+    }
+  }
   const suppliedRecipient = q.recipient === undefined ? null : email(q.recipient);
   const at = (options.now ?? Date.now)(),
     tokenHash = hash(q.token);
@@ -1124,7 +1374,6 @@ export async function handleMandatoDeploymentActivation(
         ? { version: 1, state: "available", recipient: readRecipient(options.recipientKey!, index!.tenantId, a!.invitation) ?? suppliedRecipient }
         : { version: 1, state: "unavailable" };
       if (
-        !actor!.emailVerified ||
         !actor!.email ||
         !a ||
         a.invitation.recipientHash !== recipient(options.recipientKey!, email(actor!.email))
