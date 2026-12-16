@@ -30,9 +30,7 @@ async function authorize(request: CallableRequest) {
   await requireLegacyMandatoBoundary(db,request.auth.uid,tenantId);
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(tenantId))
     throw new HttpsError('invalid-argument', 'Informe a campanha.');
-  const platformAdmin =
-    profile.platformRole === 'platform_admin';
-  if (!platformAdmin && profile.tenantId !== tenantId)
+  if (profile.tenantId !== tenantId)
     throw new HttpsError(
       'permission-denied',
       'Esta campanha não pertence ao seu acesso.',
