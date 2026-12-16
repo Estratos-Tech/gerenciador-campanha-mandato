@@ -1,5 +1,10 @@
-import { activationAppCheckRequired } from './mandato-activation-app-check';
-import { mandatoAppCheckRequired } from './mandato-app-check';
+import {handleMandatoMyResult} from './mandato-my-result';
+import {resolveMandateDefault} from './mandato-my-result-identity';
+import { readPlatformIamPrincipals } from './mandato-platform-iam';
+import { resolveIamOrCabinetAccess } from './mandato-platform-iam-entry';
+import { handleIamPlatformAdministration, createIamPlatformProof, type IamActor } from './mandato-platform-iam-admin';
+import { projectIamDependencies } from './mandato-project-iam';
+import {handleMandatoAccountEmail} from './mandato-account-email';
 import { handleMandatoPlatformBilling, handleMandatoDeploymentActivation } from './mandato-platform-billing';
 import {createHmac} from 'node:crypto';
 import {listMandatoPlatformIdentityCatalog,listMandatoPlatformTenants,setMandatoPlatformTenantStatus} from './mandato-platform';
@@ -9,7 +14,7 @@ import {initializeMandatoGovernance} from './mandato-initial-governance';
 import {handleMandatoMembershipV2} from './mandato-membership-v2';
 import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant,requireLegacyMandatoGlobal} from './mandato-authorization';
 import {auditCallable,callableAuditStage,callableAuditScope} from './callable-audit';
-import { resolveMandatoAccess } from './mandato-access';
+import { resolveMandatoAccess, rethrowMandatoAccessRuntimeFailure } from './mandato-access';
 import {handleMandatoSelf} from './mandato-self';
 import {handleMandatoTeamV2} from './mandato-team-v2';
 import {V2_PERMISSIONS} from './mandato-policy-v2';
@@ -29,16 +34,24 @@ import {handleMandatoEventNotices} from './mandato-event-notices';
 import {handleMandatoEventSurveys} from './mandato-event-surveys';
 import {handleMandatoFeedback} from './mandato-feedback';
 import {handleMandatoLegislative} from './mandato-legislative';
+import {handleMandatoElectoralPlans} from './mandato-electoral-plans';
+import {handleMandatoLegislativeResearch} from './mandato-legislative-research';
+import {handleMandatoNews} from './mandato-news';
+import {handleMandatoOfficialAgenda} from './mandato-official-agenda';
+import {handleMandatoAgendaMobilization} from './mandato-agenda-mobilization';
+import {handleMandatoAlertCenter} from './mandato-alert-center';
 import { handleMandatoIntegrations } from './mandato-integrations';
 import { resolveLegacyStaffTenant, assertLegacyStaffSource, assertLegacyStaffInviteTarget } from './legacy-staff-access';
 import { deleteLegacyStaffLeader } from './legacy-staff-delete';
 import { provisionLegacyTenantAdmin } from './legacy-tenant-provisioning';
 import { initializeLegacyPlatformAdmin } from './legacy-platform-bootstrap';
 import { migrateLegacyTenantIsolation } from './legacy-tenant-isolation';
-import { integrationSecretValue, integrationSecretBindings, integrationCredentialParam, assertLegacyContractSyncAllowed } from './integration-credentials';
+import { configurationEncryptionKey, integrationSecretValue, integrationSecretBindings, integrationCredentialParam, assertLegacyContractSyncAllowed } from './integration-credentials';
+import { platformInvitationPassword, invitationEmailOrigins, deliverPlatformInvitation, deliverPlatformEmail } from './platform-invitation-email';
 import { handleLegislativeResearch } from './legislative-research';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
+export {mandatoAiChat} from './mandato-ai-chat';
 export {manageAlertDeliveryTest} from './alert-delivery-test';
 import { handleReimbursements } from './reimbursements';
 import { parliamentarianCatalog } from './parliamentarians';
@@ -106,14 +119,43 @@ const aiCallableOptions = {
   ...callableOptions,
   timeoutSeconds: 180,
 };
-/** Additive login contract; existing Callables continue authorizing their own actions. */
-export const getMandatoAccess = onCall(callableOptions, request =>
-  db.runTransaction(tx => resolveMandatoAccess(request.auth?.uid, request.data, {
-    user: async uid => (await tx.get(db.collection('users').doc(uid))).data(),
-    tenant: async tenantId => (await tx.get(db.collection('tenants').doc(tenantId))).data(),
-    governance: async tenantId => (await tx.get(db.collection('mandatoGovernance').doc(tenantId))).data(),
-  }), { readOnly: true }),
-);
+// This gate must stay disabled until every legacy authorization boundary has migrated.
+const mandatoPlatformIamEnabled = defineBoolean('MANDATO_PLATFORM_IAM_ENABLED', {default:false});
+function iamDependencies() {
+ const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT;
+ if (!projectId) throw new HttpsError('failed-precondition','Projeto Firebase indisponível.');
+ const projectAuth = getAuth();
+ const account = async (uid:string) => {
+  const user = await projectAuth.getUser(uid);
+  return {uid:user.uid,email:user.email,emailVerified:user.emailVerified,disabled:user.disabled,
+    googleSubject:user.providerData.find(provider => provider.providerId === 'google.com')?.uid};
+ };
+ return {projectId,principals:()=>readPlatformIamPrincipals(projectId),account,
+  accountByEmail:async (email:string)=>{try {const user=await projectAuth.getUserByEmail(email);return {uid:user.uid,email:user.email,emailVerified:user.emailVerified,disabled:user.disabled};}
+   catch(error:any){if(error?.code==='auth/user-not-found')return null;throw error;}}};
+}
+function iamActor(auth: {uid:string;token:Record<string,any>} | undefined): IamActor {
+ if (!auth) throw new HttpsError('unauthenticated','Autenticação necessária.');
+ return {uid:auth.uid,email:auth.token.email,emailVerified:auth.token.email_verified===true};
+}
+/** New platform entry checks IAM and a separate grant; normal cabinet access retains C02 policy. */
+export const getMandatoAccess = onCall(callableOptions, async request => {
+ try {
+   if (mandatoPlatformIamEnabled.value()) return await resolveIamOrCabinetAccess(db, request.auth ? iamActor(request.auth) : undefined, request.data, iamDependencies());
+   return await db.runTransaction(tx => resolveMandatoAccess(request.auth?.uid, request.data, {
+      user: async uid => (await tx.get(db.collection('users').doc(uid))).data(),
+      tenant: async tenantId => (await tx.get(db.collection('tenants').doc(tenantId))).data(),
+      governance: async tenantId => (await tx.get(db.collection('mandatoGovernance').doc(tenantId))).data(),
+    }), { readOnly: true });
+ } catch (cause) { rethrowMandatoAccessRuntimeFailure(cause); }
+});
+export const mandatoPlatformIam = onCall(callableOptions, async request => {
+ if (!mandatoPlatformIamEnabled.value()) throw new HttpsError('failed-precondition','Administração IAM indisponível.');
+ const deps = iamDependencies();
+ return handleIamPlatformAdministration(db, iamActor(request.auth), request.data, {
+   ...deps, projectIam: projectIamDependencies(deps.projectId),
+ });
+});
 const mandatoPlatformEnabled=defineBoolean('MANDATO_PLATFORM_ENABLED',{default:false});
 const mandatoPlatformKey=integrationCredentialParam('MANDATO_PLATFORM_KEY');
 const mandatoSupportPermissionIds=new Set(['gabinete.equipe.read','gabinete.perfis.read']);
@@ -124,24 +166,47 @@ async function platformKey(purpose:string){
 }
 const billingOptions=async()=>({enabled:mandatoPlatformEnabled.value(),recipientKey:await platformKey('platform.deployment.v1'),resolveIdentity:async(source:'camara'|'senado',id:string)=>{
  const row=(await parliamentarianCatalog(source)).rows.find(row=>String(row.id)===id);
- return row?{source,id,name:row.name,uf:row.uf,party:row.party??''}:null;
+ if(!row)return null;
+ const identity={source,id,name:row.name,uf:row.uf,party:row.party??''};
+ try {
+  const myResultDefault=await resolveMandateDefault(identity);
+  return myResultDefault?{...identity,myResultDefault}:identity;
+ }catch{return identity;}
+},isProjectAdminEmail:async (email:string)=>{
+ const principals=await iamDependencies().principals();
+ return principals.some(principal=>principal.email===email);
 }});
-export const mandatoPlatformBilling=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+export const mandatoPlatformBilling=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey,platformInvitationPassword])},async request=>{
  if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Plataforma indisponível.');
- return handleMandatoPlatformBilling(db,request.auth?.uid,request.data,await billingOptions());
+ const iamProof=mandatoPlatformIamEnabled.value()?await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()):undefined;
+ return handleMandatoPlatformBilling(db,request.auth?.uid,request.data,{...await billingOptions(),iamProof,
+   invitationOrigins:invitationEmailOrigins(),deliverInvitation:deliverPlatformInvitation,deliverEmail:deliverPlatformEmail,emailHistoryKey:configurationEncryptionKey,
+   lookupAccounts:async uids=>(await getAuth().getUsers(uids.map(uid=>({uid})))).users,
+   lookupAccountByEmail:async email=>{try{return await getAuth().getUserByEmail(email);}catch(error){
+     if((error as {code?:string}).code==='auth/user-not-found')return null;throw error;
+   }}});
 });
-export const mandatoDeploymentActivation=onCall({...callableOptions,enforceAppCheck:activationAppCheckRequired(),secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+export const mandatoAccountEmail=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey,platformInvitationPassword])},async request=>{
+ if(!request.auth)throw new HttpsError('unauthenticated','Entre na sua conta.');
+ if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Confirmação indisponível.');
+ return handleMandatoAccountEmail(db,request.auth.uid,request.data,{key:configurationEncryptionKey(),recipientKey:await platformKey('platform.deployment.v1'),
+   origins:invitationEmailOrigins(),getUser:uid=>getAuth().getUser(uid),
+   generateLink:(email,url)=>getAuth().generateEmailVerificationLink(email,{url}),deliver:deliverPlatformEmail});
+});
+export const mandatoDeploymentActivation=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
  if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Ativação indisponível.');
  return handleMandatoDeploymentActivation(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,await billingOptions());
 });
 export const mandatoPlatform=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
  if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Plataforma indisponível.');
- if(request.data?.action==='listTenants')return listMandatoPlatformTenants(db,request.auth?.uid,request.data,{enabled:true,cursorKey:await platformKey('platform.cursor.v1')});
- if(request.data?.action==='setTenantStatus')return setMandatoPlatformTenantStatus(db,request.auth?.uid,request.data);
- if(request.data?.action==='listIdentityCatalog')return listMandatoPlatformIdentityCatalog(db,request.auth?.uid,request.data,parliamentarianCatalog);
- if(request.data?.action==='listSupportPermissions')return listMandatoSupportPermissions(db,request.auth?.uid,request.data,V2_PERMISSIONS,mandatoSupportPermissionIds);
- if(request.data?.action==='createSupportSession')return createMandatoSupportSession(db,request.auth?.uid,request.data,{key:await platformKey('platform.support.session.v1'),allowedPermissions:mandatoSupportPermissionIds});
- if(request.data?.action==='revokeSupportSession')return revokeMandatoSupportSession(db,request.auth?.uid,request.data);
+ const iamProof=mandatoPlatformIamEnabled.value()?await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()):undefined;
+ if(request.data?.action==='listTenants')return listMandatoPlatformTenants(db,request.auth?.uid,request.data,{enabled:true,cursorKey:await platformKey('platform.cursor.v1'),iamProof});
+ if(request.data?.action==='setTenantStatus')return setMandatoPlatformTenantStatus(db,request.auth?.uid,request.data,iamProof);
+ if(request.data?.action==='listIdentityCatalog')return listMandatoPlatformIdentityCatalog(db,request.auth?.uid,request.data,parliamentarianCatalog,iamProof);
+ if(request.data?.action==='listSupportPermissions')return listMandatoSupportPermissions(db,request.auth?.uid,request.data,V2_PERMISSIONS,mandatoSupportPermissionIds,iamProof);
+ if(request.data?.action==='createSupportSession')return createMandatoSupportSession(db,request.auth?.uid,request.data,{key:await platformKey('platform.support.session.v1'),allowedPermissions:mandatoSupportPermissionIds,iamProof});
+ if(request.data?.action==='revokeSupportSession')return revokeMandatoSupportSession(db,request.auth?.uid,request.data,iamProof);
+ if(mandatoPlatformIamEnabled.value())throw new HttpsError('failed-precondition','Operação anterior de plataforma indisponível.');
  if(request.data?.action==='initializeGovernance')return initializeMandatoGovernance(db,request.auth?.uid,request.data,true);
  if(request.data?.action==='accept'||request.data?.action==='inspect')throw new HttpsError('invalid-argument','Use a operação de ativação.');
  return handleMandatoActivation(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
@@ -150,32 +215,39 @@ export const mandatoPlatform=onCall({...callableOptions,secrets:integrationSecre
   return selected?{source,id,name:selected.name,uf:selected.uf,party:selected.party??''}:null;
  }});
 });
-export const mandatoActivation=onCall({...callableOptions,enforceAppCheck:activationAppCheckRequired(),secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+export const mandatoActivation=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
  if(!mandatoPlatformEnabled.value())throw new HttpsError('failed-precondition','Ativação indisponível.');
  if(!['accept','inspect'].includes(request.data?.action))throw new HttpsError('invalid-argument','Operação inválida.');
  return handleMandatoActivation(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
  {enabled:true,recipientKey:await platformKey('platform.recipient.v1'),resolveIdentity:async()=>null});
 });
-export const mandatoOnboarding=onCall({...callableOptions,enforceAppCheck:true},request=>handleMandatoOnboarding(db,request.auth?.uid,request.data,mandatoPlatformEnabled.value()));
+export const mandatoOnboarding=onCall(callableOptions,request=>handleMandatoOnboarding(db,request.auth?.uid,request.data,mandatoPlatformEnabled.value(),!mandatoPlatformIamEnabled.value()));
 const mandatoIntegrationsEnabled = defineBoolean('MANDATO_INTEGRATIONS_ENABLED', { default: false });
 const mandatoSelfEnabled=defineBoolean('MANDATO_SELF_ENABLED',{default:false});
 const mandatoTeamV2Enabled=defineBoolean('MANDATO_TEAM_V2_ENABLED',{default:false});
 const mandatoGovernanceCursorKey=integrationCredentialParam('MANDATO_GOVERNANCE_CURSOR_KEY');
-export const mandatoTeam=onCall({...callableOptions,enforceAppCheck:mandatoAppCheckRequired(),secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},request=>
-  handleMandatoTeamV2(db,request.auth?.uid,request.data,{enabled:mandatoTeamV2Enabled.value(),availableDestinationIds:[
+export const mandatoTeam=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>
+  handleMandatoTeamV2(db,request.auth?.uid,request.data,{iamProof:mandatoPlatformIamEnabled.value() && request.data?.supportToken ? await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()) : undefined,enabled:mandatoTeamV2Enabled.value(),availableDestinationIds:[
+    ...(mandatoMyResultEnabled.value()?['political.myResult']:[]),
     'office.team','budget.dashboard','budget.housePosition','budget.amendments','budget.tracking','budget.beneficiaries','budget.programs','budget.executionAlerts',
+    ...(mandatoAiChatEnabled.value()?['budget.assistant']:[]),
     ...(mandatoSelfEnabled.value()?['office.self']:[]),...(mandatoIntegrationsEnabled.value()?['office.integrations']:[]),
     ...(mandatoLegislativeEnabled.value()?['legislative.production','legislative.drafts','legislative.monitors']:[]),
+    ...(mandatoLegislativeResearchEnabled.value()?['legislative.research']:[]),
+    ...(mandatoNewsEnabled.value()?['political.officialNews']:[]),
+    ...(mandatoElectoralPlansEnabled.value()?['legislative.electoralPlans']:[]),
     ...(mandatoPoliticalEnabled.value()?['political.leaders','political.reception']:[]),
-    ...(mandatoEventsEnabled.value()?['political.events','political.eventCheckIn','political.communications']:[]),
+    'political.territory',
+    ...(mandatoEventsEnabled.value()?['political.events','political.eventCheckIn']:[]),
     ...(mandatoBriefsEnabled.value()?['budget.coach','political.reports']:[]),
+    'political.strategies',
   ],loadCursorKey:async()=>{
     const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
     return Buffer.from(configured,'base64url');
   }}));
 const mandatoMembershipKey=integrationCredentialParam('MANDATO_MEMBERSHIP_KEY');
-export const mandatoMembership=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoMembershipKey])},request=>
+export const mandatoMembership=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoMembershipKey])},request=>
  handleMandatoMembershipV2(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
  {enabled:mandatoTeamV2Enabled.value(),loadTokenKey:async()=>{
   const configured=await integrationSecretValue(mandatoMembershipKey);
@@ -191,6 +263,47 @@ export const mandatoIntegrations = onCall({
   enabled: mandatoIntegrationsEnabled.value(),
 }));
 const mandatoLegislativeEnabled = defineBoolean('MANDATO_LEGISLATIVE_ENABLED', { default: false });
+const mandatoMyResultEnabled = defineBoolean('MANDATO_MY_RESULT_ENABLED', { default: false });
+export const mandatoMyResult = onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',secrets:integrationSecretBindings(instagramAnalyticsSecrets)}, request =>
+  handleMandatoMyResult(db, request.auth?.uid, request.data, {enabled:mandatoMyResultEnabled.value()}));
+const mandatoElectoralPlansEnabled = defineBoolean('MANDATO_ELECTORAL_PLANS_ENABLED', { default: false });
+export const mandatoElectoralPlans = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB'},request=>
+  handleMandatoElectoralPlans(db,request.auth?.uid,request.data,mandatoElectoralPlansEnabled.value()));
+const mandatoLegislativeResearchEnabled = defineBoolean('MANDATO_LEGISLATIVE_RESEARCH_ENABLED', { default: false });
+export const mandatoLegislativeResearch = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',secrets:integrationSecretBindings([defineSecret('BB_BANK_CONFIG_KEY')])},request=>
+  handleMandatoLegislativeResearch(db,request.auth?.uid,request.data,mandatoLegislativeResearchEnabled.value()));
+const mandatoNewsEnabled = defineBoolean('MANDATO_NEWS_ENABLED', { default: false });
+const mandatoOfficialAgendaEnabled = defineBoolean('MANDATO_OFFICIAL_AGENDA_ENABLED', { default: false });
+const mandatoAgendaMobilizationEnabled = defineBoolean('MANDATO_AGENDA_MOBILIZATION_ENABLED', { default: false });
+export const mandatoOfficialAgendaMobilization = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoAgendaMobilizationEnabled.value())throw new HttpsError('failed-precondition','Mobilização indisponível.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoAgendaMobilization(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+});
+export const mandatoOfficialAgenda = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoOfficialAgendaEnabled.value())throw new HttpsError('failed-precondition','Agenda Oficial indisponível.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoOfficialAgenda(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+});
+export const mandatoNews = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoNewsEnabled.value())throw new HttpsError('failed-precondition','Notícias indisponíveis.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoNews(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+});
+const mandatoAlertCenterEnabled = defineBoolean('MANDATO_ALERT_CENTER_ENABLED', { default: false });
+export const mandatoAlertCenter = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoAlertCenterEnabled.value())throw new HttpsError('failed-precondition','Central indisponível.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoAlertCenter(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+});
 export const mandatoLegislative = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',concurrency:4}, request =>
   handleMandatoLegislative(db, request.auth?.uid, request.data, mandatoLegislativeEnabled.value()));
 export const scheduleLegislativeMonitors = onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 15 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:120},
@@ -199,7 +312,7 @@ export const processLegislativeMonitor = onDocumentCreated({region,serviceAccoun
   event => processLegislativeMonitorJob(db,event.params.jobId,mandatoLegislativeEnabled.value()).then(()=>undefined));
 const mandatoPoliticalEnabled = defineBoolean('MANDATO_POLITICAL_ENABLED', { default: false });
 const mandatoIntakeTokenKey=integrationCredentialParam('MANDATO_INTAKE_TOKEN_KEY');
-export const mandatoIntake=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoIntakeTokenKey])},request=>
+export const mandatoIntake=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoIntakeTokenKey])},request=>
   handleMandatoIntake(db,request.auth?.uid,request.data,{enabled:mandatoPoliticalEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoIntakeTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de captação indisponível.');
@@ -211,7 +324,7 @@ export const mandatoPoliticalRelations=onCall(callableOptions,request=>
   handleMandatoPoliticalRelations(db,request.auth?.uid,request.data,mandatoPoliticalEnabled.value()));
 const mandatoEventsEnabled=defineBoolean('MANDATO_EVENTS_ENABLED',{default:false});
 const mandatoEventTokenKey=integrationCredentialParam('MANDATO_EVENT_TOKEN_KEY');
-export const mandatoEvents=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+export const mandatoEvents=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
   handleMandatoEvents(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoEventTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de inscrição pública indisponível.');
@@ -221,19 +334,20 @@ export const mandatoEventMedia=onCall({...callableOptions,timeoutSeconds:120,mem
   handleMandatoEventMedia(db,request.auth?.uid,request.data,mandatoEventsEnabled.value()));
 export const mandatoEventNotices=onCall(callableOptions,request=>
   handleMandatoEventNotices(db,request.auth?.uid,request.data,mandatoEventsEnabled.value()));
-export const mandatoEventSurveys=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+export const mandatoEventSurveys=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
   handleMandatoEventSurveys(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoEventTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de pesquisa indisponível.');
     return Buffer.from(configured,'base64url');
   }}));
-export const mandatoFeedback=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+export const mandatoFeedback=onCall({...callableOptions,invoker:'private',secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
   handleMandatoFeedback(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoEventTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de formulário indisponível.');
     return Buffer.from(configured,'base64url');
   }}));
 const mandatoBriefsEnabled=defineBoolean('MANDATO_BRIEFS_ENABLED',{default:false});
+const mandatoAiChatEnabled=defineBoolean('MANDATO_AI_CHAT_ENABLED',{default:false});
 export const mandatoBriefs=onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',concurrency:4},request=>
   handleMandatoBriefs(db,request.auth?.uid,request.data,{enabled:mandatoBriefsEnabled.value()}));
 export const mandatoCoach=onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',concurrency:2,secrets:[defineSecret('BB_BANK_CONFIG_KEY')]},request=>
@@ -4207,6 +4321,7 @@ export const bootstrapAdmin = onCall(
     return handleInstagramAnalytics(request);
   if (request.data?.namespace === 'strategy')
     return handleCampaignStrategy(request);
+  if (mandatoPlatformIamEnabled.value()) throw new HttpsError('failed-precondition', 'Bootstrap anterior indisponível.');
   if (
     !request.auth?.uid ||
     request.auth.token.email !== 'gabrielols381@gmail.com'
@@ -4254,6 +4369,7 @@ const legacyTenantCollections = [
 ];
 
 async function runBootstrapTenantIsolation(request: any) {
+  if (mandatoPlatformIamEnabled.value()) throw new HttpsError('failed-precondition', 'Migração anterior indisponível.');
   const actorUid = request.auth?.uid;
   if (!actorUid || request.auth?.token.email !== 'gabrielols381@gmail.com')
     throw new HttpsError('permission-denied', 'Somente o administrador da plataforma pode preparar os tenants.');
@@ -4290,6 +4406,7 @@ export const bootstrapTenantIsolation = onCall(
 );
 
 async function runProvisionTenantAdmin(request: any) {
+  if (mandatoPlatformIamEnabled.value()) throw new HttpsError('failed-precondition', 'Provisionamento anterior indisponível.');
   const actorUid = request.auth?.uid;
   if (!actorUid) throw new HttpsError('unauthenticated', 'Faça login para continuar.');
   const tenantId = cleanText(request.data?.tenantId, 100);
