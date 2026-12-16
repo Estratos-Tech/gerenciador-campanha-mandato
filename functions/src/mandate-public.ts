@@ -4,8 +4,9 @@ import photoElections from './data/mandate-photo-elections.json';
 import elected2022 from './data/mandate-elected-2022.json';
 import currentVotes from './data/mandate-votes-current.json';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { parliamentarianCatalog } from './parliamentarians';
+import { requireLegacyMandatoBoundary } from './mandato-authorization';
 const photoCache = new Map<string, { until: number; data: any }>();
 const cache = new Map<string, { until: number; data: any }>();
 const pendingReads = new Map<string, Promise<any>>();
@@ -228,12 +229,16 @@ export const mandatePublicData = onCall(
     if (!user.exists)
       throw new HttpsError('permission-denied', 'Acesso não cadastrado.');
     const data = { ...(request.data || {}) };
+    if (data.action === 'politicians' || data.action === 'photo')
+      return handleMandateTerritoryPublic(getFirestore(), request.auth.uid, user.data()?.tenantId, data);
+    if (['proposalCandidates', 'proposalDocument', 'proposalCities'].includes(data.action))
+      await requireLegacyMandatoBoundary(getFirestore(), request.auth.uid, user.data()?.tenantId);
     if (data.action === 'webNews') {
       const profile = user.data()!;
       const tenantId = data.tenantId ?? profile.tenantId;
       if (typeof tenantId !== 'string' || !/^[\w-]{1,100}$/.test(tenantId) ||
           profile.active !== true || profile.role !== 'admin' || profile.accessScope === 'territory_agenda' ||
-          (profile.tenantId !== tenantId && profile.platformRole !== 'platform_admin'))
+          profile.tenantId !== tenantId)
         throw new HttpsError('permission-denied', 'Cliente não autorizado.');
       const tenant = (await getFirestore().collection('tenants').doc(tenantId).get()).data();
       if (tenant?.status !== 'active' || tenant.systemMode !== 'mandate')
@@ -248,7 +253,7 @@ export const mandatePublicData = onCall(
       if (
         !/^[\w-]{1,100}$/.test(tenantId) ||
         !profile.active ||
-        (profile.tenantId !== tenantId && profile.platformRole !== 'platform_admin')
+        profile.tenantId !== tenantId
       )
         throw new HttpsError('permission-denied', 'Cliente não autorizado.');
       const tenant = (await getFirestore().collection('tenants').doc(tenantId).get()).data();
@@ -259,6 +264,19 @@ export const mandatePublicData = onCall(
     return queryMandatePublicData(data);
   },
 );
+/** Preserve the legacy endpoint while fencing C02 territory reads on both sides of an external query. */
+export async function handleMandateTerritoryPublic(
+  db: Firestore,
+  uid: string,
+  tenantId: string | undefined,
+  data: Record<string, unknown>,
+  query: (input: Record<string, unknown>) => Promise<unknown> = queryMandatePublicData,
+) {
+  await requireLegacyMandatoBoundary(db, uid, tenantId, 'politica.territorio.read');
+  const result = await query(data);
+  await requireLegacyMandatoBoundary(db, uid, tenantId, 'politica.territorio.read');
+  return result;
+}
 export async function queryMandatePublicData(data: any) {
   const { action, source, date, uf, municipality, period } = data;
   try {

@@ -1,3 +1,4 @@
+process.env.BB_BANK_CONFIG_KEY=Buffer.alloc(32,3).toString('base64');
 const {test,after}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
@@ -83,6 +84,8 @@ test('cria notificação de teste, aceita e-mail, evita reenvio e permite leitur
   const second=await call(input);
   assert.equal(second.duplicate,true);
   assert.equal(emails,4);
+  const history=await db.collection('platformEmailDeliveries').where('tenantId','==',tenant).get();
+  assert.equal(history.size,4);assert.ok(history.docs.every(doc=>doc.get('status')==='accepted'&&doc.get('type')==='delivery_test'));
   const before=await call({action:'state'});
   assert.equal(before.events.length,4);
   assert.deepEqual(new Set(before.events.map(item=>item.kind)),new Set(['amendments','programs','official','news']));

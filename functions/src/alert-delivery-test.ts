@@ -1,9 +1,10 @@
+import {emailDeliveryId,emailHistoryRef,emailHistoryRecord,updateEmailHistory,emailFailure} from './platform-email-history';
 import {getApps,initializeApp} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore,Timestamp} from 'firebase-admin/firestore';
 import {defineSecret} from 'firebase-functions/params';
 import {HttpsError,onCall} from 'firebase-functions/v2/https';
-import {integrationCredentialParam,integrationSecretBindings,integrationSecretValue} from './integration-credentials';
+import {configurationEncryptionKey,integrationCredentialParam,integrationSecretBindings,integrationSecretValue} from './integration-credentials';
 import {hostingerMailbox,hostingerSender,sendHostingerEmail} from './hostinger-email';
 import {renderAlertEmail} from './alert-email-template';
 import {canManageMandateAlerts} from './mandate-alert-model';
@@ -81,7 +82,7 @@ async function sendEmail(from:string,to:string,kind:Kind,label?:string,detail?:s
  if(!sender||hostingerMailbox(from)!==sender.mailbox)throw Object.assign(new Error('O remetente deve ser a caixa configurada da Hostinger.'),{code:'EINVAL'});
  let password='';
  try{password=await integrationSecretValue(emailPassword);if(!password)throw new Error('Senha SMTP da Hostinger não configurada.');}
- catch(error){throw Object.assign(new Error(text(error)),{beforeSmtp:true});}
+ catch(error){throw Object.assign(new Error(text(error)),{beforeSmtp:true,code:'EMAIL_CONFIGURATION_UNAVAILABLE'});}
  const title=`Alerta de teste · ${label||labels[kind]}`;
  const html=renderAlertEmail({category:kind==='amendments'?'Inteligência pública · Emendas':labels[kind],
   title:amendmentCode?`Emenda ${amendmentCode}`:label||labels[kind],description:label||labels[kind],badge:'TESTE DE ENTREGA',
@@ -143,6 +144,7 @@ export const manageAlertDeliveryTest=onCall({region:'southamerica-east1',cors:tr
  const input=alertTestInput(request.data);
  const collection=root(tenantId,uid);
  const ref=collection.doc(input.id);
+ const historyId=emailDeliveryId(`test:${ref.path}`);
  if((await ref.get()).exists)return {id:ref.id,duplicate:true};
  const recent=await collection.orderBy('createdAt','desc').limit(32).get();
  if(recent.docs.filter(doc=>doc.data().createdAt?.toMillis?.()>Date.now()-60*60_000).length>=32)
@@ -150,14 +152,21 @@ export const manageAlertDeliveryTest=onCall({region:'southamerica-east1',cors:tr
  const title=`Alerta de teste · ${input.scenario?.label||labels[input.kind]}`;
  const detail=input.amendmentCode?`Emenda ${input.amendmentCode}${input.previousValue||input.currentValue?` · Antes: ${input.previousValue||'não informado'} → Depois: ${input.currentValue||'não informado'}`:''}`:'';
  const createdAt=Timestamp.now();
- try{await ref.create({tenantId,userId:uid,kind:input.kind,scenarioId:input.scenario?.id||null,title,detail,amendmentCode:input.amendmentCode,previousValue:input.previousValue,currentValue:input.currentValue,from:input.from,to:input.to,
-  createdAt,panelEnabled:input.panel,readAt:input.panel?null:createdAt,email:{status:input.email?'sending':'skipped'},whatsapp:{status:input.whatsapp?'sending':'skipped'}});}
+ try{const batch=db.batch();batch.create(ref,{tenantId,userId:uid,kind:input.kind,scenarioId:input.scenario?.id||null,title,detail,amendmentCode:input.amendmentCode,previousValue:input.previousValue,currentValue:input.currentValue,from:input.from,to:input.to,
+  createdAt,panelEnabled:input.panel,readAt:input.panel?null:createdAt,email:{status:input.email?'sending':'skipped'},whatsapp:{status:input.whatsapp?'sending':'skipped'}});
+ if(input.email)batch.create(emailHistoryRef(db,historyId),emailHistoryRecord(historyId,{type:'delivery_test',tenantId,recipient:input.to,templateId:'delivery-test'},configurationEncryptionKey(),'sending'));
+ await batch.commit();}
  catch(error:any){if(error.code===6||error.code==='already-exists')return {id:ref.id,duplicate:true};throw error;}
  const results=await Promise.allSettled([
   input.email?sendEmail(input.from,input.to,input.kind,input.scenario?.label,detail,input.amendmentCode,input.previousValue,input.currentValue):Promise.resolve(null),
   input.whatsapp?sendAlertTestWhatsApp(tenantId,uid,input.contactId,input.kind,String(tenant.clientName||tenant.name||'Cliente'),input.scenario?.label,detail):Promise.resolve(null),
  ]);
  const email=!input.email?{status:'skipped'}:results[0].status==='fulfilled'?{status:'accepted',providerId:results[0].value}:{status:uncertainDelivery(results[0].reason)?'unknown':'failed',message:text(results[0].reason)};
+ if(input.email){
+   const outcome=results[0];
+   if(outcome.status==='fulfilled')await updateEmailHistory(db,historyId,'accepted',{providerId:String(outcome.value)});
+   else {const failure=emailFailure(outcome.reason);await updateEmailHistory(db,historyId,failure.status,{errorCode:failure.errorCode});}
+ }
  const whatsapp=!input.whatsapp?{status:'skipped'}:
   results[1].status==='fulfilled'?{status:'accepted',providerId:String(results[1].value)}:
   {status:'failed',message:text(results[1].reason)};

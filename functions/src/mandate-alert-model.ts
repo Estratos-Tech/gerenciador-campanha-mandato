@@ -7,7 +7,7 @@ export const alertHash = (value: unknown) => createHash('sha256').update(JSON.st
 export function canManageMandateAlerts(profile: Record<string, unknown> | undefined, tenantId: unknown) {
   return typeof tenantId === 'string' && /^[\w-]{1,100}$/.test(tenantId) &&
     profile?.active === true && profile.role === 'admin' && profile.accessScope !== 'territory_agenda' &&
-    (profile.tenantId === tenantId || profile.platformRole === 'platform_admin');
+    profile.tenantId === tenantId;
 }
 
 export function monitorIdentity(identity?: { name?: unknown; id?: unknown; source?: unknown }) {
@@ -36,6 +36,19 @@ export function publicationRange(start: unknown, end: unknown, today: string) {
   const after = new Date(`${end}T12:00:00Z`);
   after.setUTCDate(after.getUTCDate() + 1);
   return { start, end, endExclusive: after.toISOString().slice(0, 10) };
+}
+
+export function publicationCursorMatches(
+  event: Record<string, unknown> | undefined,
+  identityKey: string,
+  range: ReturnType<typeof publicationRange>,
+  archive: boolean,
+  category?: 'official' | 'news',
+) {
+  if (!event || event.identityKey !== identityKey ||
+      (category && event.category !== category) || typeof event.publishedAt !== 'string') return false;
+  return archive ? event.publishedAt < range.start :
+    event.publishedAt >= range.start && event.publishedAt < range.endExclusive;
 }
 
 export function historyBackfillRange(start: unknown, end: unknown, today: string) {

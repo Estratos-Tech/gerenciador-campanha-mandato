@@ -1,3 +1,4 @@
+process.env.BB_BANK_CONFIG_KEY=Buffer.alloc(32,3).toString('base64');
 const {test,after}=require('node:test');
 const assert=require('node:assert/strict');
 if(!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||''))throw Error('Somente emulador.');
@@ -85,6 +86,8 @@ test('envio automático usa o SMTP da Hostinger e registra o aceite sem repetir'
   assert.equal(jobs.size,1);
   assert.equal(jobs.docs[0].data().status,'accepted');
   assert.equal(jobs.docs[0].data().providerId,'hostinger-message-id');
+  const history=await db.collection('platformEmailDeliveries').where('tenantId','==',tenant).get();
+  assert.equal(history.size,1);assert.equal(history.docs[0].get('status'),'accepted');assert.equal(history.docs[0].get('type'),'official_alert');assert.ok(!JSON.stringify(history.docs[0].data()).includes('teste@example.test'));
   assert.equal(sends,1);
  }finally{
   auth.getUser=originalGetUser;

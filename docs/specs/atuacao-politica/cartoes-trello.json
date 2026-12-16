@@ -1,0 +1,1041 @@
+{
+  "version": 2,
+  "cards": [
+    {
+      "id": "AP01",
+      "name": "AP01 · Diretório de Lideranças",
+      "desc": "Objetivo\nEntregar a rota de Diretório de Lideranças, da apresentação à operação integrada.\n\nRota: /diretorio-liderancas. Destino: /liderancas.\nFicha no repositório: docs/specs/atuacao-politica/diretorio-liderancas.md\n\nEtapas e escopo\nAP01-01 — Desenhar busca na página, filtros combinados e alternância entre lista e cartões.\nAP01-INT — Incorporar a versão aprovada de Diretório de Lideranças aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP01-02 — Conectar mandatoPolitical.listLeaders ao cursor e encaminhar leaderId ao clique.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP01-01",
+          "name": "AP01-01 · Diretório de Lideranças · Stitch",
+          "desc": "Desenhar busca na página, filtros combinados e alternância entre lista e cartões.\nRota: /diretorio-liderancas. Destino: /liderancas.",
+          "checklist": [
+            "Voltar do segundo perfil restaura filtro, página e posição.",
+            "Uma página vazia com continuação oferece Próxima página.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP01-INT",
+          "name": "AP01-INT · Diretório de Lideranças · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Diretório de Lideranças aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /diretorio-liderancas. Destino: /liderancas.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP01-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Voltar do segundo perfil restaura filtro, página e posição.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP01-02",
+          "name": "AP01-02 · Diretório de Lideranças · Engenharia",
+          "desc": "Conectar mandatoPolitical.listLeaders ao cursor e encaminhar leaderId ao clique.\nRota: /diretorio-liderancas. Destino: /liderancas.",
+          "checklist": [
+            "Duas lideranças homônimas abrem IDs distintos.",
+            "O leitor básico recebe somente a projeção do diretório, sem telefone.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP01-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP01-01",
+          "name": "AP01-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Voltar do segundo perfil restaura filtro, página e posição.",
+            "Uma página vazia com continuação oferece Próxima página.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP01-INT",
+          "name": "AP01-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Voltar do segundo perfil restaura filtro, página e posição.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP01-02",
+          "name": "AP01-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Duas lideranças homônimas abrem IDs distintos.",
+            "O leitor básico recebe somente a projeção do diretório, sem telefone.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP02",
+      "name": "AP02 · Cadastro de Liderança",
+      "desc": "Objetivo\nEntregar a rota de Cadastro de Liderança, da apresentação à operação integrada.\n\nRota: /cadastro-lideranca. Destino: /liderancas/nova.\nFicha no repositório: docs/specs/atuacao-politica/cadastro-lideranca.md\n\nEtapas e escopo\nAP02-01 — Organizar identificação, cargo declarado, situação e contatos opcionais em preenchimento e revisão.\nAP02-INT — Incorporar a versão aprovada de Cadastro de Liderança aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP02-02 — Conectar mandatoPolitical.createLeader e recuperar o recibo com inspectOperation.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP02-01",
+          "name": "AP02-01 · Cadastro de Liderança · Stitch",
+          "desc": "Organizar identificação, cargo declarado, situação e contatos opcionais em preenchimento e revisão.\nRota: /cadastro-lideranca. Destino: /liderancas/nova.",
+          "checklist": [
+            "Editar na revisão preserva os valores.",
+            "Nome vazio ou município incompatível com a UF impede confirmar.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP02-INT",
+          "name": "AP02-INT · Cadastro de Liderança · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Cadastro de Liderança aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /cadastro-lideranca. Destino: /liderancas/nova.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP02-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Editar na revisão preserva os valores.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP02-02",
+          "name": "AP02-02 · Cadastro de Liderança · Engenharia",
+          "desc": "Conectar mandatoPolitical.createLeader e recuperar o recibo com inspectOperation.\nRota: /cadastro-lideranca. Destino: /liderancas/nova.",
+          "checklist": [
+            "Duplo envio do mesmo pedido produz uma liderança.",
+            "A confirmação abre o resourceId retornado, e falha mantém o rascunho.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP02-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP02-01",
+          "name": "AP02-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Editar na revisão preserva os valores.",
+            "Nome vazio ou município incompatível com a UF impede confirmar.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP02-INT",
+          "name": "AP02-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Editar na revisão preserva os valores.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP02-02",
+          "name": "AP02-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Duplo envio do mesmo pedido produz uma liderança.",
+            "A confirmação abre o resourceId retornado, e falha mantém o rascunho.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP03",
+      "name": "AP03 · Perfil da Liderança",
+      "desc": "Objetivo\nEntregar a rota de Perfil da Liderança, da apresentação à operação integrada.\n\nRota: /perfil-lideranca. Destino: /liderancas/:id.\nFicha no repositório: docs/specs/atuacao-politica/perfil-lideranca.md\n\nEtapas e escopo\nAP03-01 — Desenhar cabeçalho por identidade e abas de notas, visitas, demandas, eventos, emendas, histórico e fotos.\nAP03-INT — Incorporar a versão aprovada de Perfil da Liderança aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP03-02 — Ligar getLeader, getLeaderContacts e mandatoPoliticalRelations por aba. Integrar retiradas quando o contrato da recepção estiver disponível.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP03-01",
+          "name": "AP03-01 · Perfil da Liderança · Stitch",
+          "desc": "Desenhar cabeçalho por identidade e abas de notas, visitas, demandas, eventos, emendas, histórico e fotos.\nRota: /perfil-lideranca. Destino: /liderancas/:id.",
+          "checklist": [
+            "Uma emenda vinculada aparece como declaração do gabinete.",
+            "Uma retirada continua no histórico da liderança após recolocação.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP03-INT",
+          "name": "AP03-INT · Perfil da Liderança · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Perfil da Liderança aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /perfil-lideranca. Destino: /liderancas/:id.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP03-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Uma emenda vinculada aparece como declaração do gabinete.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP03-02",
+          "name": "AP03-02 · Perfil da Liderança · Engenharia",
+          "desc": "Ligar getLeader, getLeaderContacts e mandatoPoliticalRelations por aba. Integrar retiradas quando o contrato da recepção estiver disponível.\nRota: /perfil-lideranca. Destino: /liderancas/:id.",
+          "checklist": [
+            "Leitor básico abre o perfil sem receber dados de contato.",
+            "Alvo indisponível conserva o histórico autorizado, sem mostrar valores financeiros ilustrativos.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP03-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP03-01",
+          "name": "AP03-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Uma emenda vinculada aparece como declaração do gabinete.",
+            "Uma retirada continua no histórico da liderança após recolocação.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP03-INT",
+          "name": "AP03-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Uma emenda vinculada aparece como declaração do gabinete.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP03-02",
+          "name": "AP03-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Leitor básico abre o perfil sem receber dados de contato.",
+            "Alvo indisponível conserva o histórico autorizado, sem mostrar valores financeiros ilustrativos.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP04",
+      "name": "AP04 · Captação QR (Assessor)",
+      "desc": "Objetivo\nEntregar a rota de Captação QR (Assessor), da apresentação à operação integrada.\n\nRota: /cartao-qr-assessor. Destino: /captacao/:token.\nFicha no repositório: docs/specs/atuacao-politica/cartao-qr-assessor.md\n\nEtapas e escopo\nAP04-01 — Desenhar emissão, validade, QR, cópia e revogação no cartão privado e consentimentos no formulário público.\nAP04-INT — Incorporar a versão aprovada de Captação QR (Assessor) aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP04-02 — Ligar mandatoIntake.createLink, getPublicForm, submit, listCaptures, revokeLink e gestão de consentimentos.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP04-01",
+          "name": "AP04-01 · Captação QR (Assessor) · Stitch",
+          "desc": "Desenhar emissão, validade, QR, cópia e revogação no cartão privado e consentimentos no formulário público.\nRota: /cartao-qr-assessor. Destino: /captacao/:token.",
+          "checklist": [
+            "O QR aparece após emissão confirmada.",
+            "Falha de cópia mantém o link disponível para cópia manual.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP04-INT",
+          "name": "AP04-INT · Captação QR (Assessor) · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Captação QR (Assessor) aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /cartao-qr-assessor. Destino: /captacao/:token.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP04-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: O QR aparece após emissão confirmada.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP04-02",
+          "name": "AP04-02 · Captação QR (Assessor) · Engenharia",
+          "desc": "Ligar mandatoIntake.createLink, getPublicForm, submit, listCaptures, revokeLink e gestão de consentimentos.\nRota: /cartao-qr-assessor. Destino: /captacao/:token.",
+          "checklist": [
+            "Abrir o link em outra sessão identifica a origem do assessor pelo token.",
+            "Link revogado impede nova captura, e a captura anterior não cria uma liderança.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP04-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP04-01",
+          "name": "AP04-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "O QR aparece após emissão confirmada.",
+            "Falha de cópia mantém o link disponível para cópia manual.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP04-INT",
+          "name": "AP04-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: O QR aparece após emissão confirmada.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP04-02",
+          "name": "AP04-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Abrir o link em outra sessão identifica a origem do assessor pelo token.",
+            "Link revogado impede nova captura, e a captura anterior não cria uma liderança.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP05",
+      "name": "AP05 · Modo Recepção",
+      "desc": "Objetivo\nEntregar a rota de Modo Recepção, da apresentação à operação integrada.\n\nRota: /modo-recepcao. Destino: /recepcao.\nFicha no repositório: docs/specs/atuacao-politica/modo-recepcao.md\n\nEtapas e escopo\nAP05-01 — Desenhar registro, fila ativa, retirada justificada, recolocação e histórico.\nAP05-INT — Incorporar a versão aprovada de Modo Recepção aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP05-02 — Ligar listReception, listAttendance e createAttendance. Especificar e aprovar transições de chamada, conclusão, retirada e recolocação com histórico durável.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP05-01",
+          "name": "AP05-01 · Modo Recepção · Stitch",
+          "desc": "Desenhar registro, fila ativa, retirada justificada, recolocação e histórico.\nRota: /modo-recepcao. Destino: /recepcao.",
+          "checklist": [
+            "Cancelar a retirada preserva a fila.",
+            "Confirmar exige motivo e mostra Retirado com a justificativa.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP05-INT",
+          "name": "AP05-INT · Modo Recepção · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Modo Recepção aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /modo-recepcao. Destino: /recepcao.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP05-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Cancelar a retirada preserva a fila.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP05-02",
+          "name": "AP05-02 · Modo Recepção · Engenharia",
+          "desc": "Ligar listReception, listAttendance e createAttendance. Especificar e aprovar transições de chamada, conclusão, retirada e recolocação com histórico durável.\nRota: /modo-recepcao. Destino: /recepcao.",
+          "checklist": [
+            "Duas retiradas separadas por recolocação preservam ambos os motivos e horários após recarga.",
+            "Repetir a operação após timeout não duplica a ocorrência.",
+            "O acesso ao histórico respeita gabinete, liderança e autorização para ler a justificativa.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP05-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP05-01",
+          "name": "AP05-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Cancelar a retirada preserva a fila.",
+            "Confirmar exige motivo e mostra Retirado com a justificativa.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP05-INT",
+          "name": "AP05-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Cancelar a retirada preserva a fila.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP05-02",
+          "name": "AP05-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Duas retiradas separadas por recolocação preservam ambos os motivos e horários após recarga.",
+            "Repetir a operação após timeout não duplica a ocorrência.",
+            "O acesso ao histórico respeita gabinete, liderança e autorização para ler a justificativa.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP06",
+      "name": "AP06 · Agenda Oficial",
+      "desc": "Objetivo\nEntregar a rota de Agenda Oficial, da apresentação à operação integrada.\n\nRota: /agenda-oficial. Destino: /agenda.\nFicha no repositório: docs/specs/atuacao-politica/agenda-oficial.md\n\nEtapas e escopo\nAP06-01 — Desenhar recorte por período e calendários de fontes públicas com origem, cobertura e retorno ao dia selecionado.\nAP06-INT — Incorporar a versão aprovada de Agenda Oficial aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP06-02 — Integrar mandatoOfficialAgenda.listCommitments, getCommitment, publicAgenda e saveCommitment sob politica.agenda.read/write conforme operação.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP06-01",
+          "name": "AP06-01 · Agenda Oficial · Stitch",
+          "desc": "Desenhar recorte por período e calendários de fontes públicas com origem, cobertura e retorno ao dia selecionado.\nRota: /agenda-oficial. Destino: /agenda.",
+          "checklist": [
+            "Trocar o período altera as linhas apresentadas.",
+            "Falha de uma fonte aparece como cobertura parcial ou indisponível.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP06-INT",
+          "name": "AP06-INT · Agenda Oficial · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Agenda Oficial aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /agenda-oficial. Destino: /agenda.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP06-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Trocar o período altera as linhas apresentadas.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP06-02",
+          "name": "AP06-02 · Agenda Oficial · Engenharia",
+          "desc": "Integrar mandatoOfficialAgenda.listCommitments, getCommitment, publicAgenda e saveCommitment sob politica.agenda.read/write conforme operação.\nRota: /agenda-oficial. Destino: /agenda.",
+          "checklist": [
+            "O compromisso que atravessa o início da janela aparece na consulta.",
+            "Uma revisão concorrente conserva o rascunho.",
+            "Ter apenas politica.eventos.read não libera a agenda oficial.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP06-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP06-01",
+          "name": "AP06-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Trocar o período altera as linhas apresentadas.",
+            "Falha de uma fonte aparece como cobertura parcial ou indisponível.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP06-INT",
+          "name": "AP06-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Trocar o período altera as linhas apresentadas.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP06-02",
+          "name": "AP06-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "O compromisso que atravessa o início da janela aparece na consulta.",
+            "Uma revisão concorrente conserva o rascunho.",
+            "Ter apenas politica.eventos.read não libera a agenda oficial.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP07",
+      "name": "AP07 · Agenda de Eventos",
+      "desc": "Objetivo\nEntregar a rota de Agenda de Eventos, da apresentação à operação integrada.\n\nRota: /agenda-eventos. Destino: /eventos.\nFicha no repositório: docs/specs/atuacao-politica/agenda-eventos.md\n\nEtapas e escopo\nAP07-01 — Criar lista paginada com título, local, data, estado e ações do evento selecionado.\nAP07-INT — Incorporar a versão aprovada de Agenda de Eventos aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP07-02 — Ligar mandatoEvents.listEvents e propagar eventId ao detalhe, à portaria e ao acervo.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP07-01",
+          "name": "AP07-01 · Agenda de Eventos · Stitch",
+          "desc": "Criar lista paginada com título, local, data, estado e ações do evento selecionado.\nRota: /agenda-eventos. Destino: /eventos.",
+          "checklist": [
+            "O segundo card abre seu próprio detalhe.",
+            "Voltar restaura a página de origem.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP07-INT",
+          "name": "AP07-INT · Agenda de Eventos · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Agenda de Eventos aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /agenda-eventos. Destino: /eventos.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP07-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: O segundo card abre seu próprio detalhe.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP07-02",
+          "name": "AP07-02 · Agenda de Eventos · Engenharia",
+          "desc": "Ligar mandatoEvents.listEvents e propagar eventId ao detalhe, à portaria e ao acervo.\nRota: /agenda-eventos. Destino: /eventos.",
+          "checklist": [
+            "A segunda página continua pelo nextAfterId.",
+            "Um operador de outro gabinete não recebe eventos do primeiro.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP07-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP07-01",
+          "name": "AP07-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "O segundo card abre seu próprio detalhe.",
+            "Voltar restaura a página de origem.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP07-INT",
+          "name": "AP07-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: O segundo card abre seu próprio detalhe.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP07-02",
+          "name": "AP07-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "A segunda página continua pelo nextAfterId.",
+            "Um operador de outro gabinete não recebe eventos do primeiro.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP08",
+      "name": "AP08 · Cadastro de Evento",
+      "desc": "Objetivo\nEntregar a rota de Cadastro de Evento, da apresentação à operação integrada.\n\nRota: /cadastro-evento. Destino: Novo evento em /eventos.\nFicha no repositório: docs/specs/atuacao-politica/cadastro-evento.md\n\nEtapas e escopo\nAP08-01 — Separar salvar evento e emitir convite. Incluir início, fim, local, situação e inscrição pública.\nAP08-INT — Incorporar a versão aprovada de Cadastro de Evento aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP08-02 — Integrar mandatoEvents.saveEvent com eventId estável e revisão, depois createInvite com vencimento.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP08-01",
+          "name": "AP08-01 · Cadastro de Evento · Stitch",
+          "desc": "Separar salvar evento e emitir convite. Incluir início, fim, local, situação e inscrição pública.\nRota: /cadastro-evento. Destino: Novo evento em /eventos.",
+          "checklist": [
+            "Fim anterior ao início apresenta erro no campo.",
+            "Salvar evento não exibe um QR até a emissão do convite.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP08-INT",
+          "name": "AP08-INT · Cadastro de Evento · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Cadastro de Evento aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /cadastro-evento. Destino: Novo evento em /eventos.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP08-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Fim anterior ao início apresenta erro no campo.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP08-02",
+          "name": "AP08-02 · Cadastro de Evento · Engenharia",
+          "desc": "Integrar mandatoEvents.saveEvent com eventId estável e revisão, depois createInvite com vencimento.\nRota: /cadastro-evento. Destino: Novo evento em /eventos.",
+          "checklist": [
+            "Repetir o mesmo pedido de criação produz um evento.",
+            "Conflito de edição pede releitura.",
+            "Revisar o evento invalida o convite da revisão anterior.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP08-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP08-01",
+          "name": "AP08-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Fim anterior ao início apresenta erro no campo.",
+            "Salvar evento não exibe um QR até a emissão do convite.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP08-INT",
+          "name": "AP08-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Fim anterior ao início apresenta erro no campo.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP08-02",
+          "name": "AP08-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Repetir o mesmo pedido de criação produz um evento.",
+            "Conflito de edição pede releitura.",
+            "Revisar o evento invalida o convite da revisão anterior.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP09",
+      "name": "AP09 · Detalhe de Evento",
+      "desc": "Objetivo\nEntregar a rota de Detalhe de Evento, da apresentação à operação integrada.\n\nRota: /detalhe-evento. Destino: /eventos/detalhe?event=<id>.\nFicha no repositório: docs/specs/atuacao-politica/detalhe-evento.md\n\nEtapas e escopo\nAP09-01 — Desenhar resumo com inscrições cumulativas, check-ins internos, ações de convite, portaria, anotações e acervo.\nAP09-INT — Incorporar a versão aprovada de Detalhe de Evento aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP09-02 — Obter o evento com mandatoEvents.getEvent e vincular o convite ao formulário público pelo token emitido.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP09-01",
+          "name": "AP09-01 · Detalhe de Evento · Stitch",
+          "desc": "Desenhar resumo com inscrições cumulativas, check-ins internos, ações de convite, portaria, anotações e acervo.\nRota: /detalhe-evento. Destino: /eventos/detalhe?event=<id>.",
+          "checklist": [
+            "Cada ação mantém o evento atual.",
+            "Uma inscrição sem check-in não aumenta a presença.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP09-INT",
+          "name": "AP09-INT · Detalhe de Evento · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Detalhe de Evento aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /detalhe-evento. Destino: /eventos/detalhe?event=<id>.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP09-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Cada ação mantém o evento atual.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP09-02",
+          "name": "AP09-02 · Detalhe de Evento · Engenharia",
+          "desc": "Obter o evento com mandatoEvents.getEvent e vincular o convite ao formulário público pelo token emitido.\nRota: /detalhe-evento. Destino: /eventos/detalhe?event=<id>.",
+          "checklist": [
+            "Abrir a URL direta carrega o ID solicitado.",
+            "Evento fora do escopo não revela título nem inscritos.",
+            "O formulário público mostra apenas a projeção pública.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP09-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP09-01",
+          "name": "AP09-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Cada ação mantém o evento atual.",
+            "Uma inscrição sem check-in não aumenta a presença.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP09-INT",
+          "name": "AP09-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Cada ação mantém o evento atual.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP09-02",
+          "name": "AP09-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Abrir a URL direta carrega o ID solicitado.",
+            "Evento fora do escopo não revela título nem inscritos.",
+            "O formulário público mostra apenas a projeção pública.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP10",
+      "name": "AP10 · Anotações do Evento",
+      "desc": "Objetivo\nEntregar a rota de Anotações do Evento, da apresentação à operação integrada.\n\nRota: /anotacoes-evento. Destino: Ata acessada pelo detalhe com eventId.\nFicha no repositório: docs/specs/atuacao-politica/anotacoes-evento.md\n\nEtapas e escopo\nAP10-01 — Desenhar editor com Texto, Pauta e Encaminhamento, campo rotulado e controle de conclusão acessível pelo teclado.\nAP10-INT — Incorporar a versão aprovada de Anotações do Evento aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP10-02 — Propor contrato privado de ata com leitura paginada, criação e atualização de bloco, autoria, revisão, recibo e permissões. Integrar após aprovação.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP10-01",
+          "name": "AP10-01 · Anotações do Evento · Stitch",
+          "desc": "Desenhar editor com Texto, Pauta e Encaminhamento, campo rotulado e controle de conclusão acessível pelo teclado.\nRota: /anotacoes-evento. Destino: Ata acessada pelo detalhe com eventId.",
+          "checklist": [
+            "Espaços em branco não criam bloco.",
+            "Ao voltar, o operador retorna ao evento correto.",
+            "Resultado incerto preserva o texto digitado.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP10-INT",
+          "name": "AP10-INT · Anotações do Evento · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Anotações do Evento aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /anotacoes-evento. Destino: Ata acessada pelo detalhe com eventId.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP10-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Espaços em branco não criam bloco.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP10-02",
+          "name": "AP10-02 · Anotações do Evento · Engenharia",
+          "desc": "Propor contrato privado de ata com leitura paginada, criação e atualização de bloco, autoria, revisão, recibo e permissões. Integrar após aprovação.\nRota: /anotacoes-evento. Destino: Ata acessada pelo detalhe com eventId.",
+          "checklist": [
+            "Após recarga, o bloco confirmado conserva conteúdo e estado.",
+            "Duas edições concorrentes geram conflito observável.",
+            "Outro evento ou gabinete não pode ler nem alterar o bloco.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP10-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP10-01",
+          "name": "AP10-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Espaços em branco não criam bloco.",
+            "Ao voltar, o operador retorna ao evento correto.",
+            "Resultado incerto preserva o texto digitado.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP10-INT",
+          "name": "AP10-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Espaços em branco não criam bloco.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP10-02",
+          "name": "AP10-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Após recarga, o bloco confirmado conserva conteúdo e estado.",
+            "Duas edições concorrentes geram conflito observável.",
+            "Outro evento ou gabinete não pode ler nem alterar o bloco.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP11",
+      "name": "AP11 · Acervo de Fotos",
+      "desc": "Objetivo\nEntregar a rota de Acervo de Fotos, da apresentação à operação integrada.\n\nRota: /acervo-fotos. Destino: /eventos/acervo?event=<id>.\nFicha no repositório: docs/specs/atuacao-politica/acervo-fotos.md\n\nEtapas e escopo\nAP11-01 — Desenhar galeria por evento, ampliação, upload e seleção de inscritos por foto.\nAP11-INT — Incorporar a versão aprovada de Acervo de Fotos aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP11-02 — Ligar mandatoEventMedia.listPhotos, uploadPhoto e getPhotoLink. Reservar edição posterior de marcações e galeria por liderança para os contratos aprovados.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP11-01",
+          "name": "AP11-01 · Acervo de Fotos · Stitch",
+          "desc": "Desenhar galeria por evento, ampliação, upload e seleção de inscritos por foto.\nRota: /acervo-fotos. Destino: /eventos/acervo?event=<id>.",
+          "checklist": [
+            "Ao fechar a ampliação, o foco volta à miniatura.",
+            "Imagem indisponível mantém o contexto e oferece nova tentativa.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP11-INT",
+          "name": "AP11-INT · Acervo de Fotos · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Acervo de Fotos aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /acervo-fotos. Destino: /eventos/acervo?event=<id>.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP11-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Ao fechar a ampliação, o foco volta à miniatura.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP11-02",
+          "name": "AP11-02 · Acervo de Fotos · Engenharia",
+          "desc": "Ligar mandatoEventMedia.listPhotos, uploadPhoto e getPhotoLink. Reservar edição posterior de marcações e galeria por liderança para os contratos aprovados.\nRota: /acervo-fotos. Destino: /eventos/acervo?event=<id>.",
+          "checklist": [
+            "Revogar consentimento impede emitir novo link da imagem.",
+            "A marcação usa registrationId do evento.",
+            "Dois homônimos não são vinculados automaticamente ao mesmo dossiê.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP11-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP11-01",
+          "name": "AP11-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Ao fechar a ampliação, o foco volta à miniatura.",
+            "Imagem indisponível mantém o contexto e oferece nova tentativa.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP11-INT",
+          "name": "AP11-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Ao fechar a ampliação, o foco volta à miniatura.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP11-02",
+          "name": "AP11-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Revogar consentimento impede emitir novo link da imagem.",
+            "A marcação usa registrationId do evento.",
+            "Dois homônimos não são vinculados automaticamente ao mesmo dossiê.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AP12",
+      "name": "AP12 · Portaria & Check-in",
+      "desc": "Objetivo\nEntregar a rota de Portaria & Check-in, da apresentação à operação integrada.\n\nRota: /portaria-checkin. Destino: /eventos/portaria?event=<id>.\nFicha no repositório: docs/specs/atuacao-politica/portaria-checkin.md\n\nEtapas e escopo\nAP12-01 — Desenhar busca na página, seleção da inscrição e confirmação nominal no contexto do evento.\nAP12-INT — Incorporar a versão aprovada de Portaria & Check-in aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nAP12-02 — Integrar mandatoEvents.listRegistrations, checkIn e inspectOperation com eventId, registrationId e operationId estáveis.\n\nExecutar Stitch → Integração Codex → Engenharia Codex. A cada etapa, publicar resumo, arquivos, verificações e mensagem sugerida. A pessoa que acompanha faz um commit por etapa.\nDependências específicas da rota constam na ficha e nos contratos.",
+      "stages": [
+        {
+          "id": "AP12-01",
+          "name": "AP12-01 · Portaria & Check-in · Stitch",
+          "desc": "Desenhar busca na página, seleção da inscrição e confirmação nominal no contexto do evento.\nRota: /portaria-checkin. Destino: /eventos/portaria?event=<id>.",
+          "checklist": [
+            "Selecionar a segunda pessoa mantém a primeira intacta.",
+            "Leitura de QR de entrada permanece indisponível enquanto falta validador.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Stitch",
+          "dependsOn": []
+        },
+        {
+          "id": "AP12-INT",
+          "name": "AP12-INT · Portaria & Check-in · Integração Stitch → Codex",
+          "desc": "Incorporar a versão aprovada de Portaria & Check-in aos componentes Next.js, preservando navegação, permissões e integrações existentes.\nRota: /portaria-checkin. Destino: /eventos/portaria?event=<id>.",
+          "executor": "Codex",
+          "dependsOn": [
+            "AP12-01"
+          ],
+          "checklist": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Selecionar a segunda pessoa mantém a primeira intacta.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP12-02",
+          "name": "AP12-02 · Portaria & Check-in · Engenharia",
+          "desc": "Integrar mandatoEvents.listRegistrations, checkIn e inspectOperation com eventId, registrationId e operationId estáveis.\nRota: /portaria-checkin. Destino: /eventos/portaria?event=<id>.",
+          "checklist": [
+            "Duplo clique resulta em um único check-in.",
+            "Inscrição retirada não permite confirmar entrada.",
+            "A contagem do evento reflete o recibo e a releitura.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ],
+          "executor": "Codex",
+          "dependsOn": [
+            "AP12-INT"
+          ]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "AP12-01",
+          "name": "AP12-01 · Stitch",
+          "executor": "Stitch",
+          "items": [
+            "Selecionar a segunda pessoa mantém a primeira intacta.",
+            "Leitura de QR de entrada permanece indisponível enquanto falta validador.",
+            "Entregar o código aprovado do Stitch em ZIP e registrar na ficha da rota o arquivo, a versão e as interações entregues.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP12-INT",
+          "name": "AP12-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            "O Codex comparou o ZIP com a base do Stitch e a árvore atual do projeto, integrou os trechos da task e registrou arquivos alterados, divergências e decisões.",
+            "Na prévia local, a tela corresponde à referência em desktop e celular. Anexar evidência da comparação nos temas claro e escuro.",
+            "Reproduzir na prévia o seguinte aceite de apresentação: Selecionar a segunda pessoa mantém a primeira intacta.",
+            "Ações que aguardam contrato ficam identificadas na prévia. O acesso operacional continua sujeito às permissões e à disponibilidade da integração.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        },
+        {
+          "id": "AP12-02",
+          "name": "AP12-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            "Duplo clique resulta em um único check-in.",
+            "Inscrição retirada não permite confirmar entrada.",
+            "A contagem do evento reflete o recibo e a releitura.",
+            "O Codex entregou o resumo da task, arquivos, verificações e mensagem sugerida para a pessoa responsável fazer o commit individual."
+          ]
+        }
+      ]
+    }
+  ]
+}

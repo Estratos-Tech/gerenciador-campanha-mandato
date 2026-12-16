@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { monitorIdentity, monitorPeriod, monitorEventId, alertTitle, canManageMandateAlerts, publicationRange, historyBackfillRange, historyAgainstDailyJob } = require('../lib/mandate-alert-model');
+const { monitorIdentity, monitorPeriod, monitorEventId, alertTitle, canManageMandateAlerts, publicationCursorMatches, publicationRange, historyBackfillRange, historyAgainstDailyJob } = require('../lib/mandate-alert-model');
 
 const deputy = { name: '  Deputado   Exemplo  ', id: '123', source: 'camara' };
 
@@ -53,6 +53,17 @@ test('publicações são paginadas pela data publicada e histórico limita somen
   assert.throws(() => publicationRange('2026-10-29', '2026-11-29', '2026-11-28'));
   assert.equal(historyBackfillRange('2025-11-27', '2026-11-28', '2026-11-28').start, '2025-11-27');
   assert.throws(() => historyBackfillRange('2025-11-26', '2026-11-28', '2026-11-28'));
+});
+
+test('cursor de publicações permanece no parlamentar, categoria e período consultados', () => {
+  const range = publicationRange('2026-11-01', '2026-11-30', '2026-12-08');
+  const event = { identityKey: 'parlamentar-a', category: 'news', publishedAt: '2026-11-15T12:00:00Z' };
+  assert.equal(publicationCursorMatches(event, 'parlamentar-a', range, false, 'news'), true);
+  assert.equal(publicationCursorMatches(event, 'parlamentar-b', range, false, 'news'), false);
+  assert.equal(publicationCursorMatches(event, 'parlamentar-a', range, false, 'official'), false);
+  assert.equal(publicationCursorMatches(event, 'parlamentar-a', range, true, 'news'), false);
+  assert.equal(publicationCursorMatches(event, 'parlamentar-a', publicationRange('2026-12-01', '2026-12-08', '2026-12-08'), false, 'news'), false);
+  assert.equal(publicationCursorMatches(event, 'parlamentar-a', range, false), true);
 });
 
 test('recuperação histórica aguarda leitura diária sobreposta e dispensa intervalo já concluído', () => {

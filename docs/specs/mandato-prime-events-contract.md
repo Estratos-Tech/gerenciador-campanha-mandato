@@ -4,7 +4,7 @@ Contrato local executável `version:1` para RF-26/27, núcleo de RF-28 e avisos/
 
 ## Ativação e autorização
 
-`mandatoEvents`, `mandatoEventMedia` e `mandatoEventNotices` são Callables aditivas, desativadas por `MANDATO_EVENTS_ENABLED:false`. A primeira exige App Check no adaptador implantável, inclusive no fluxo público. Testes locais de handlers não comprovam a integração App Check de um navegador.
+`mandatoEvents`, `mandatoEventMedia` e `mandatoEventNotices` são Callables aditivas, desativadas por `MANDATO_EVENTS_ENABLED:false`. Nenhuma exige App Check, conforme o [ADR 048](../adr/ADR-048-desativacao-app-check.md). Testes locais de handlers não comprovam o transporte de um navegador.
 
 Operações internas derivam tenant do perfil persistido, exigem governança C02 pronta, usuário/tenant ativos, grants por ação e papel legado conhecido. Líder continua limitado à própria raiz. Não aceitam tenant, emissor, raiz ou caminho de Storage escolhidos pelo cliente. Administração de plataforma não concede os grants.
 
@@ -48,7 +48,7 @@ O envelope continua `version:1`. `saveEvent.fields` aceita opcionalmente `reques
 
 Inscrição exige nome até 200, versão `v1` e quatro escolhas booleanas explícitas: participação obrigatória, WhatsApp, e-mail e fotos opcionais. Opt-in de canal exige o respectivo contato. O servidor registra instante, finalidade/versão, origem e emissor. Contato é autodeclarado: não comprova titularidade, identidade civil ou apoio político. Ausência de opt-in mantém o canal desautorizado.
 
-Mesmo ID/conteúdo de inscrição concilia o resultado; conteúdo diferente retorna conflito. Não se afirma unicidade de pessoa por nome, telefone ou e-mail. O limite local é 5.000 inscrições cumulativas por evento. Retirada não devolve essa cota nem apaga histórico. App Check e esse limite não substituem quotas/observabilidade e homologação do fluxo público.
+Mesmo ID/conteúdo de inscrição concilia o resultado; conteúdo diferente retorna conflito. Não se afirma unicidade de pessoa por nome, telefone ou e-mail. O limite local é 5.000 inscrições cumulativas por evento. Retirada não devolve essa cota nem apaga histórico. Esse limite não substitui quotas/observabilidade e homologação do fluxo público.
 
 Tokens de gestão só permitem retirada/revogação, nunca leitura de contatos, alteração positiva de consentimento ou check-in. Essas ações negativas continuam disponíveis com novas inscrições desativadas e não exigem chave de assinatura. Retirada/revogação repetida é segura; repetição do cadastro original não reativa finalidades revogadas.
 
@@ -82,17 +82,17 @@ Preparação não envia. Não há trigger de transporte implantável nem provedo
 
 Antes de cada tentativa, o processador relê emissor/grants, tenant, raiz, evento/revisão, cancelamento, inscrição, consentimento por canal/versão e prova do contato atual. Revogação bloqueia item pendente. Lease evita concorrência. Resposta incerta, exceção de transporte ou lease vencido após claim não é reenviada automaticamente. Aceite é `accepted`, não entrega/leitura. Revogação após a fronteira de envio não desfaz mensagem já aceita; cancelamento não interrompe um transporte que já começou.
 
-Comunicação livre, pesquisas customizadas, transportes reais, verificação de contato, retenção, migração/ativação e frontend permanecem pendentes. Pesquisas operacionais fixas têm contrato próprio abaixo. Não reutilizar opt-ins de alertas de assessores como consentimento de participantes.
+Comunicação livre, transportes reais, verificação de contato, retenção e migração/ativação permanecem pendentes. O shell Stitch local em `/eventos/comunicacao` usa o DTO C08 de eventos, inscrições e avisos; quem tem `politica.eventos.write` pode criar/editar eventos e emitir convite de inscrição, sem configurar transporte. O formulário público usa `/eventos/inscricao?convite=…`, com gestão por capacidade separada em `?gestao=…`. O percurso foi verificado apenas com fixture TEST na mesma sessão; abertura independente e Callable real ainda não foram verificadas. Pesquisas operacionais fixas têm contrato próprio abaixo e não são substituídas pelos formulários de Feedback montados em `/eventos/pesquisas`. Não reutilizar opt-ins de alertas de assessores como consentimento de participantes.
 
 ## Erros e evidências
 
 Entradas inválidas retornam `invalid-argument`; ausência no escopo `not-found`; grant ausente `permission-denied`; política/consentimento/estado indisponível `failed-precondition`; revisão/conteúdo divergente `aborted`; limite `resource-exhausted`; falha de dependência `unavailable`. Recibos/auditoria não copiam contatos, texto de foto ou token em claro.
 
-Testes: [eventos](../../functions/test/mandato-events.integration.cjs), [acervo](../../functions/test/mandato-event-media.integration.cjs), [avisos](../../functions/test/mandato-event-notices.integration.cjs) e [negação de acesso direto](../../functions/test/mandato-private-rules.integration.cjs), em Firestore emulado com Storage/transportes simulados e bloqueio de rede externa. Assinatura IAM, upload real, App Check, QR visual, entrega e frontend exigem homologação própria.
+Testes: [eventos](../../functions/test/mandato-events.integration.cjs), [acervo](../../functions/test/mandato-event-media.integration.cjs), [avisos](../../functions/test/mandato-event-notices.integration.cjs) e [negação de acesso direto](../../functions/test/mandato-private-rules.integration.cjs), em Firestore emulado com Storage/transportes simulados e bloqueio de rede externa. Assinatura IAM, upload real, QR visual, entrega e frontend exigem homologação própria.
 
 ## Pesquisas operacionais RF-29
 
-`mandatoEventSurveys` possui [serviço local](../../functions/src/mandato-event-surveys.ts), contrato `version:1`, mesmo gate C08 desativado, chave protegida de eventos e App Check no adaptador. Reutiliza a fronteira tenant/raiz C07. Leitura exige `politica.segmentos.read`; gestão/emissão/inspeção também exigem `politica.comunicacao.send`. Plataforma e recepção não recebem acesso implícito. Não consulta nem retorna respostas individuais ao operador.
+`mandatoEventSurveys` possui [serviço local](../../functions/src/mandato-event-surveys.ts), contrato `version:1`, mesmo gate C08 desativado, chave protegida de eventos e sem App Check no adaptador. Reutiliza a fronteira tenant/raiz C07. Leitura exige `politica.segmentos.read`; gestão/emissão/inspeção também exigem `politica.comunicacao.send`. Plataforma e recepção não recebem acesso implícito. Não consulta nem retorna respostas individuais ao operador.
 
 | Ação | Campos adicionais | Resultado |
 | --- | --- | --- |
@@ -117,13 +117,15 @@ Transação concilia mesma resposta; conteúdo divergente dá conflito. Vários 
 
 Retirada da resposta continua possível após fechar/desativar evento, feature ou emissor, sem carregar chave. Consentimento da pesquisa e participação no evento são distintos: retirada da inscrição bloqueia nova resposta, mas não retira automaticamente a resposta já aceita; usar seu comprovante específico. Não há apagamento físico de backups/recibos ou retenção operacional presumida. Rotação impede reconstrução por recibo; não é revogação de capacidades já emitidas. Distribuição automática e transporte real permanecem `not_configured`.
 
-[Testes emulados](../../functions/test/mandato-event-surveys.integration.cjs) verificam inscrição C08 real no emulador, consentimento específico, concorrência, origem mínima, estatística/retirada, revisão/encerramento, revogação, scopes, quotas e rotação. Não comprovam App Check, transporte Callable nem distribuição real.
+[Testes emulados](../../functions/test/mandato-event-surveys.integration.cjs) verificam inscrição C08 real no emulador, consentimento específico, concorrência, origem mínima, estatística/retirada, revisão/encerramento, revogação, scopes, quotas e rotação. Não comprovam transporte Callable nem distribuição real.
+
+No shell Stitch original, a Comunicação C08 monta a avaliação operacional do evento separadamente dos formulários de Feedback. O painel permite configurar o modelo fixo, emitir capacidade individual para inscrição ativa e consultar apenas contagens e histogramas liberados a partir de cinco respostas vigentes. A rota pública `/eventos/avaliacao?token=…` recebe as três notas e o consentimento específico; `?retirada=…` usa a capacidade própria de retirada. O fluxo foi exercitado apenas em TEST com fonte sintética da mesma sessão. Link independente e Callable remota seguem sem verificação.
 
 A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional deste contrato. Resolução, revalidação e limites de convergência seguem a [fronteira operacional C02](mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2). Os gates continuam independentes e desativados.
 
 ## Formulários públicos e campanhas RF-29
 
-A Callable aditiva `mandatoFeedback` implementa o ciclo de formulários descrito abaixo, desativado pelo mesmo gate C08 e protegido por App Check. Não altera a pesquisa operacional v1 acima. Segmentação, campanhas e transporte continuam pendentes; não há integração real homologada. Pesquisas e formulários de feedback podem existir sem evento ou referenciar um evento autorizado do mesmo tenant e raiz. Uma pesquisa contém título, pergunta e resposta obrigatória; ambos exigem feedback, nome, e-mail e telefone. Os contatos e a identidade são autodeclarados, não verificados. Cadastro ou resposta não criam pessoa, apoio, inscrição em evento nem consentimento de comunicação.
+A Callable aditiva `mandatoFeedback` implementa o ciclo de formulários descrito abaixo, desativado pelo mesmo gate C08 e sem App Check. Não altera a pesquisa operacional v1 acima. Segmentação, campanhas e transporte continuam pendentes; não há integração real homologada. Pesquisas e formulários de feedback podem existir sem evento ou referenciar um evento autorizado do mesmo tenant e raiz. Uma pesquisa contém título, pergunta e resposta obrigatória; ambos exigem feedback, nome, e-mail e telefone. Os contatos e a identidade são autodeclarados, não verificados. Cadastro ou resposta não criam pessoa, apoio, inscrição em evento nem consentimento de comunicação.
 
 Ações implementadas exigem `version:1` e recusam campos desconhecidos; IDs são UUID minúsculos. Administração exige `politica.segmentos.read` e, para escrever, também `politica.comunicacao.send`, com tenant e raiz derivados do perfil C02 atual. Plataforma não recebe acesso implícito.
 
@@ -148,8 +150,10 @@ Consentimento para tratar a resposta é específico da finalidade e independente
 
 A solicitação de guardar nome, e-mail e telefone no navegador sem expiração deve ser tratada como **preferência local de preenchimento**, sem autoridade de autenticação ou consentimento. `localStorage` é legível por scripts da mesma origem e persiste em dispositivo compartilhado; deve haver informação clara e opção de apagar, e dados locais não devem ir em URL, logs ou analytics. Nenhum token contendo dados pessoais deve ser usado como credencial de acesso. Capacidades de link e retirada devem ser opacas, de finalidade distinta, armazenadas no servidor apenas por hash e revogáveis; capacidades de uso positivo devem ter validade limitada. A retirada de dados da resposta não promete exclusão imediata de backups ou recibos sem política operacional.
 
-Gravações e preparações exigem IDs de operação e conciliação transacional por conteúdo; repetição divergente retorna conflito e não duplica contadores. Falha incerta após início de transporte não autoriza reenvio automático. App Check, limites de abuso e proteção de dados pessoais são pré-requisitos para publicação. [Testes emulados](../../functions/test/mandato-feedback.integration.cjs) cobrem isolamento, consentimento, revogação e concorrência; não demonstram entrega, App Check ou integração real.
+Gravações e preparações exigem IDs de operação e conciliação transacional por conteúdo; repetição divergente retorna conflito e não duplica contadores. Falha incerta após início de transporte não autoriza reenvio automático. Limites de abuso e proteção de dados pessoais são pré-requisitos para publicação. [Testes emulados](../../functions/test/mandato-feedback.integration.cjs) cobrem isolamento, consentimento, revogação e concorrência; não demonstram entrega ou integração real.
 
 ## Adoção no Stitch TEST
 
-A [passagem da Atuação Política](mandato-prime-political-stitch-progress.md) registra as superfícies, rotas, testes e fronteiras desta adoção local com fixtures fiéis às ações v1. Não amplia o contrato nem ativa gates, transporte ou Storage. Homologação integrada e aceite visual permanecem separados.
+A passagem da Atuação Política registra as superfícies, rotas, testes e fronteiras desta adoção local com fixtures fiéis às ações v1. Não amplia o contrato nem ativa gates, transporte ou Storage. Homologação integrada e aceite visual permanecem separados.
+
+No shell Stitch original, a Agenda Interna C08 usa `/eventos`, com detalhe, Portaria, acervo e QR do evento nos filhos `/eventos/detalhe`, `/eventos/portaria`, `/eventos/acervo` e `/eventos/qr-evento`. O modo real seleciona o adaptador protegido de `mandatoEvents` e `mandatoEventMedia` sob a projeção C02. Portaria exige `politica.eventos.read` e `politica.eventos.write`; as demais páginas privadas exigem leitura. A montagem local e o build de homologação com configuração fictícia não comprovam chamadas remotas, Auth ou Storage.
