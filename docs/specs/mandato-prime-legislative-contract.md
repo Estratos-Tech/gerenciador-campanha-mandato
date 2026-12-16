@@ -82,6 +82,6 @@ A Callable desativada rejeita chamadas antes de acesso operacional. Não há mig
 [mandato-legislative.integration.cjs](../../functions/test/mandato-legislative.integration.cjs) usa Firestore emulado, dados sintéticos e fontes simuladas para verificar isolamento, grants, revisões, concorrência, versões imutáveis, recibos privados, referências do tenant, paginação, baseline, cobertura parcial, A→B→A, limite de fonte, revogação, mudança de configuração e retomada de lease. A suíte de pesquisa legada protege busca/análise e erros das fontes. Nenhum desses testes confirma protocolo ou entrega externa.
 
 
-A adoção visual de RF-19 é descrita na [primeira superfície de produção legislativa C06](mandato-prime-legislative-design.md), com prévia sintética e sem ativação do backend.
+A adoção visual de RF-19 é descrita na primeira superfície de produção legislativa C06, com prévia sintética e sem ativação do backend.
 
 A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional deste contrato. Resolução, revalidação e limites de convergência seguem a [fronteira operacional C02](mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2). Os gates continuam independentes e desativados.

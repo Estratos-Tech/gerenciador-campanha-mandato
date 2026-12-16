@@ -4,6 +4,7 @@ import { assistantAdmin, legislativeAI } from "./whatsapp-assistant";
 import {capturePublicSourcePayload} from './amendments-core';
 import {
   Evidence,
+  authorInput,
   lawReferences,
   officialUrl,
   parseAnalysis,
@@ -63,7 +64,11 @@ export async function officialJson(
   }
   throw lastError instanceof Error ? lastError : Error("Fonte oficial indisponível.");
 }
-export async function researchTopic(topic: string) {
+export async function researchTopic(topic?: string, author?: string) {
+  const topicName = topic?.trim() || '';
+  const authorName = author === undefined ? undefined : authorInput(author);
+  if (!topicName && !authorName) throw Error('Informe um tema ou autor.');
+  const matchesAuthor = (value: unknown) => typeof value === 'string' && value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').includes(authorName!.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR'));
   const sources: { source: string; status: string; message: string; url: string }[] = [];
   const rows: Evidence[] = [];
   const camara = "https://dadosabertos.camara.leg.br/api/v2/proposicoes";
@@ -74,12 +79,13 @@ export async function researchTopic(topic: string) {
       let more = false;
       for (let p = 1; p <= 3; p++) {
         const q = new URLSearchParams({
-          keywords: topic,
+          ...(topicName ? { keywords: topicName } : {}),
           siglaTipo: "PL,PLP,PEC,MPV",
           itens: "100",
           pagina: String(p),
           ordem: "DESC",
           ordenarPor: "id",
+          ...(authorName ? { autor: `"${authorName}"` } : {}),
         });
         const d = await officialJson(`${camara}?${q}`);
         if (!Array.isArray(d.dados)) throw Error("Formato inesperado da Câmara.");
@@ -100,10 +106,11 @@ export async function researchTopic(topic: string) {
       return { items, partial: more };
     })(),
     (async () => {
-      const d = await officialJson(`${senado}/processo?${new URLSearchParams({ termo: topic })}`);
+      const d = await officialJson(`${senado}/processo?${new URLSearchParams({ ...(topicName ? { termo: topicName } : {}), ...(authorName ? { autor: authorName } : {}) })}`);
       if (!Array.isArray(d)) throw Error("Formato inesperado do Senado.");
+      const matched = d.filter((r: any) => !authorName || matchesAuthor(r.autoria));
       return {
-        items: d
+        items: matched
           .slice(0, 300)
           .map((r: any) => ({
             id: `senado-${r.id}`,
@@ -112,10 +119,11 @@ export async function researchTopic(topic: string) {
             title: String(r.identificacao || r.id),
             summary: String(r.ementa || ""),
             status: String(r.situacaoAtual || "Situação não informada"),
+            ...(typeof r.autoria === 'string' && r.autoria.trim() ? { author: r.autoria.trim().slice(0, 500) } : {}),
             url: `${senado}/processo?${new URLSearchParams({ idProcesso: String(r.id) })}`,
             ...(officialUrl(r.urlDocumento) ? { documentUrl: officialUrl(r.urlDocumento) } : {}),
           })),
-        partial: d.length > 300,
+        partial: matched.length > 300,
       };
     })(),
   ]);
@@ -127,7 +135,7 @@ export async function researchTopic(topic: string) {
       sources.push({
         source,
         status: r.value.partial ? "partial" : "ok",
-        message: `${r.value.items.length} registros. ${r.value.partial ? "Limite de 300 atingido." : "Consulta por palavras-chave da fonte; não abrange toda a legislação."}`,
+        message: `${r.value.items.length} registros. ${r.value.partial ? "Limite de 300 atingido." : topicName ? "Consulta por palavras-chave da fonte; não abrange toda a legislação." : "Consulta por autor da fonte; não abrange toda a legislação."}${authorName ? i ? ' No Senado, autoria conferida nos registros retornados.' : ' Na Câmara, filtro de autor aplicado pela fonte.' : ''}`,
         url,
       });
     } else
@@ -171,16 +179,17 @@ export async function researchTopic(topic: string) {
     url: `${senado}/legislacao/lista`,
   });
   return {
-    topic,
+    topic: topicName,
+    ...(authorName ? { author: authorName } : {}),
     checkedAt: new Date().toISOString(),
     rows: [...new Map(rows.map((r) => [r.id, r])).values()],
     sources,
     limits:
-      "Pesquisa federal por palavras-chave e leis citadas nas ementas. Não inclui todas as normas estaduais/municipais, nem leitura integral de todos os projetos. A ausência de resultado não comprova inexistência de proposta. Revisão jurídica necessária.",
+      `Pesquisa federal por ${topicName ? 'palavras-chave' : 'autor dos projetos'}${topicName && authorName ? ' e autor dos projetos' : ''} e leis citadas nas ementas. Leis referenciadas não são atribuídas ao autor pesquisado. Não inclui todas as normas estaduais/municipais, nem leitura integral de todos os projetos. A ausência de resultado não comprova inexistência de proposta. Revisão jurídica necessária.`,
   };
 }
 export async function analyzeLegislativeResearch(
-  d: Pick<Awaited<ReturnType<typeof researchTopic>>, "topic" | "limits" | "sources" | "rows">,
+  d: Pick<Awaited<ReturnType<typeof researchTopic>>, "topic" | "limits" | "sources" | "rows"> & { author?: string },
   infer = legislativeAI,
 ) {
   if (!d.rows.length)
@@ -200,7 +209,8 @@ export async function analyzeLegislativeResearch(
         {
           role: "user",
           content: JSON.stringify({
-            topic: d.topic,
+            ...(d.topic ? { topic: d.topic } : {}),
+            ...(d.author ? { author: d.author } : {}),
             limits: d.limits,
             sources: d.sources,
             evidence: batch,
