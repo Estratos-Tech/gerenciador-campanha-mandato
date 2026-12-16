@@ -11,6 +11,7 @@ import {
 } from './mandato-integration-health';
 import { isCursorDocumentId } from './mandato-page-cursor';
 import { MandatoPolicyError, type MandatoPermission } from './mandato-policy';
+import { siopUserCredentialAad, siopUserCredentialRef, type SiopUserCredentials } from './siop-user-credentials';
 
 const cacheSources = {
   transparencia: 'transparencia',
@@ -82,12 +83,13 @@ export async function handleMandatoIntegrationHealth(
     assertCredentialFirestoreProject(db);
     return await db.runTransaction(async tx => {
       const { actor, tenantId, owner, monitor, monitorSnapshot } = await authorizedMonitor(db, tx, uid, 'gabinete.integracoes.read');
-      const mode = monitorSnapshot.get('sourceMode');
-      const version = monitorSnapshot.get('version');
-      const credential = graphqlCredential(mode, version,
-        monitorSnapshot.get('siopGraphqlCredential.revision'), monitorSnapshot.get('siopGraphqlCredential.state'));
-      const graphqlRevision = validRevision(version) &&
-        actor.permissions.includes('gabinete.integracoes.manage') ? version : null;
+      const personal = await tx.get(siopUserCredentialRef(db, tenantId, uid));
+      const personalRevision = personal.get('revision');
+      const credential = personal.exists
+        ? graphqlCredential('enriched', personalRevision, personalRevision, personal.get('state'))
+        : 'not_configured';
+      const graphqlRevision = validRevision(personalRevision) &&
+        actor.permissions.includes('gabinete.integracoes.manage') ? personalRevision : null;
       const scope = verifiedAmendmentAuthorScope(owner, monitorSnapshot.data(), year);
       if (!scope) return { ...projectMandatoSourceHealth({ tenantId, year, authorCode: '' }, [], credential), graphqlRevision: null };
       const authorized = { tenantId, year, authorCode: scope.authorCode };
@@ -138,34 +140,34 @@ export async function handleMandatoIntegrationTest(
     assertCredentialFirestoreProject(db);
     const context = async (tx: Transaction) => {
       const result = await authorizedMonitor(db, tx, uid, 'gabinete.integracoes.manage');
-      if (result.monitorSnapshot.get('version') !== revision || result.monitorSnapshot.get('sourceMode') !== 'enriched') {
+      const personal = await tx.get(siopUserCredentialRef(db, result.tenantId, uid));
+      if (personal.get('revision') !== revision || personal.get('state') !== 'configured') {
         throw new HttpsError('aborted', 'A configuração ativa mudou.', { reason: 'REVISION_CONFLICT' });
       }
       const scope = verifiedAmendmentAuthorScope(result.owner, result.monitorSnapshot.data(), year);
       if (!scope) throw new HttpsError('failed-precondition', 'Autoria indisponível para o exercício.', { reason: 'SCOPE_UNAVAILABLE' });
-      return { ...result, scope };
+      return { ...result, scope, personal };
     };
 
     const reserved = await db.runTransaction(async tx => {
       const current = await context(tx);
-      const lease = db.doc(`mandatoGovernance/${current.tenantId}/integrations/siop-graphql-test`);
+      const lease = db.doc(`mandatoGovernance/${current.tenantId}/integrations/siop-graphql-test-${createHash('sha256').update(uid).digest('hex')}`);
       const nextAllowedAt = (await tx.get(lease)).get('nextAllowedAt');
       const now = Date.now();
       if (nextAllowedAt instanceof Timestamp && nextAllowedAt.toMillis() > now) {
         throw new HttpsError('resource-exhausted', 'Aguarde antes de testar novamente.', { reason: 'RATE_LIMITED' });
       }
-      const [stored] = await tx.getAll(current.monitor, { fieldMask: ['encrypted'] });
       tx.set(lease, { nextAllowedAt: Timestamp.fromMillis(now + testIntervalMs) });
       return { tenantId: current.tenantId, actorRevision: current.actor.revision,
-        scope: current.scope, encrypted: stored.get('encrypted') };
+        scope: current.scope, encrypted: current.personal.get('encrypted') };
     });
 
     let status: TestStatus = 'not_configured';
-    let config: Partial<MonitorConfig> | undefined;
+    let config: SiopUserCredentials | undefined;
     if (reserved.encrypted !== undefined) {
       try {
-        config = openProtectedConfiguration<MonitorConfig>(reserved.encrypted,
-          (options.key ?? configurationEncryptionKey)(), amendmentConfigurationAad(reserved.tenantId));
+        config = openProtectedConfiguration<SiopUserCredentials>(reserved.encrypted,
+          (options.key ?? configurationEncryptionKey)(), siopUserCredentialAad(reserved.tenantId, uid));
       } catch {
         status = 'credential_unavailable';
       }
@@ -239,11 +241,13 @@ export async function handleMandatoIntegrationSave(
     assertCredentialFirestoreProject(db);
     return await db.runTransaction(async tx => {
       const { tenantId, owner, monitor, monitorSnapshot } = await authorizedMonitor(db, tx, uid, 'gabinete.integracoes.manage');
-      const currentRevision: unknown = monitorSnapshot.get('version') ?? null;
+      const personalRef = siopUserCredentialRef(db, tenantId, uid);
+      const personal = await tx.get(personalRef);
+      const currentRevision: unknown = personal.get('revision') ?? null;
       if (currentRevision !== revision) {
         throw new HttpsError('aborted', 'A configuração ativa mudou.', { reason: 'REVISION_CONFLICT' });
       }
-      if (monitorSnapshot.get('sourceMode') !== 'enriched' && (clearing || !activateEnriched)) {
+      if (clearing && !personal.exists || !clearing && !activateEnriched) {
         throw new HttpsError('failed-precondition', 'Selecione o complemento autenticado para alterar o acesso.', { reason: 'SOURCE_MODE_REQUIRED' });
       }
       const scope = verifiedAmendmentAuthorScope(owner, monitorSnapshot.data(), year);
@@ -256,20 +260,26 @@ export async function handleMandatoIntegrationSave(
       const previous = stored.get('encrypted');
       const key = (options.key ?? configurationEncryptionKey)();
       const aad = amendmentConfigurationAad(tenantId);
-      const base: MonitorConfig = {
-        name: scope.ownerName, year, authorCode: scope.authorCode, enabled: true, monitorAllYears: true,
-      };
-      const config = { ...base,
-        ...(previous === undefined ? {} : openProtectedConfiguration<MonitorConfig>(previous, key, aad)),
-        ...change };
+      const shared: MonitorConfig = previous === undefined
+        ? { name: scope.ownerName, year, authorCode: scope.authorCode, enabled: true, monitorAllYears: true }
+        : openProtectedConfiguration<MonitorConfig>(previous, key, aad);
+      // A previous cabinet credential is never copied into a personal account.
+      const { siopCpf: _cpf, siopPassword: _password, siopToken: _token, ...sharedWithoutSiop } = shared;
+      const config: SiopUserCredentials = { ...change };
       const nextRevision = randomUUID();
       const credentialState = hasSiopAccess(config) ? 'configured' : 'not_configured';
       const now = Timestamp.now();
       tx.update(monitor, {
         sourceMode: 'enriched', publicMonitoring: true, enabled: true,
-        encrypted: sealProtectedConfiguration(config, key, aad), version: nextRevision,
-        siopGraphqlCredential: { revision: nextRevision, state: credentialState },
+        siopCredentialScope: 'user',
+        encrypted: sealProtectedConfiguration(sharedWithoutSiop, key, aad), version: nextRevision,
+        siopGraphqlCredential: { revision: nextRevision, state: 'not_configured' },
         updatedAt: now, updatedBy: uid,
+      });
+      tx.set(personalRef, {
+        revision: nextRevision, state: credentialState,
+        encrypted: sealProtectedConfiguration(config, key, siopUserCredentialAad(tenantId, uid)),
+        updatedAt: now,
       });
       tx.create(db.doc(`mandatoGovernance/${tenantId}/audit/${nextRevision}`), {
         action: 'gabinete.integracoes.manage', source: 'siop_graphql',

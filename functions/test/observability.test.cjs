@@ -20,6 +20,11 @@ test('falha de integração mantém somente identificadores estruturados e segur
   const rejected=integrationFailureFields({source:'FNS com token=segredo',targetId:'123.456.789-01',failureId:'segredo',failureCode:'texto livre',reason:'unavailable',connectorRunId:'https://x?token=segredo'});
   assert.ok(Object.values(rejected).every(value=>!String(value).includes('segredo')));
   assert.equal(integrationFailureFields({source:'investsus-fns',targetId:'202643600008',failureId:'b'.repeat(20),failureCode:'COLLECTION_BUDGET_DEFERRED',reason:'deferred',connectorRunId:'run-2'}).reason,'deferred');
+  const semantic=integrationFailureFields({source:'siop',targetId:'2026',failureId:'c'.repeat(64),failureCode:'SIOP_GRAPHQL_ERROR',reason:'contract',connectorRunId:'run-2026-siop',apiCallId:'123e4567-e89b-12d3-a456-426614174000',stage:'response-validation'});
+  assert.equal(semantic.apiCallId,'123e4567-e89b-12d3-a456-426614174000');
+  assert.equal(semantic.stage,'response-validation');
+  assert.equal(integrationFailureFields({source:'siop',targetId:'2026',failureId:'c'.repeat(64),failureCode:'SIOP_GRAPHQL_ERROR',reason:'contract',connectorRunId:'run-2026-siop',apiCallId:'Bearer secret.token'}).apiCallId,'invalid');
+  assert.equal(integrationFailureFields({source:'siop',targetId:'2026',failureId:'c'.repeat(64),failureCode:'SIOP_GRAPHQL_ERROR',reason:'contract',connectorRunId:'run-2026-siop',stage:'Bearer secret.token'}).stage,'invalid');
 });
 
 test('telemetria do cache rejeita chave e estado que não sejam públicos',()=>{
