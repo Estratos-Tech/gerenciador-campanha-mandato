@@ -59,6 +59,8 @@ test('FNS adia no orçamento da fatia e retoma pelas respostas persistidas sem r
 
 test('vínculo FNS usa exercício, emenda completa e CNPJ; ID não muda com situação/valor',()=>{
  const rows=normalizeFnsProposal(fixture,code,2026,cnpj);
+ assert.deepEqual(rows[0].proposalBankOrders,[{number:'2026OB000001',date:'2026-01-01T00:00:00.000Z',amount:900}]);
+ assert.equal(rows[0].payment,false);
  assert.equal(rows[0].beneficiary,'');assert.equal(rows[0].beneficiaryDocument,cnpj);assert.equal(rows[0].beneficiaryRole,'proposal_recipient');
  assert.equal(normalizeFnsProposal(fixture,'202643600008',2026,cnpj).length,0);
  assert.equal(normalizeFnsProposal(fixture,'202543600007',2025,cnpj).length,0);

@@ -124,13 +124,13 @@ A conversa pagina os blocos estaduais, municipais ou de órgãos e as posições
 O núcleo local do backend tem contratos executáveis para agregados, municípios, órgãos, alertas e progresso do funil. A adoção da extensão C05 v2 na tela está em curso. A curva permanece explicitamente indisponível até haver conector mensal autenticado e retratos históricos armazenados. Comparação com composição histórica da Câmara e filtros combinados adicionais exigem extensão própria; não estão representados como dados confirmados desta entrega. Adoção final, aprovação das telas e homologação da coleta/entrega real permanecem pendentes.
 
 
-A primeira adoção visual do núcleo RF-07 está descrita na [superfície de dashboard C05](mandato-prime-budget-design.md), com prévia sintética, escopo e limitações próprios.
+A primeira adoção visual do núcleo RF-07 está descrita na superfície de dashboard C05, com prévia sintética, escopo e limitações próprios.
 
 A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional deste contrato. Resolução, revalidação e limites de convergência seguem a [fronteira operacional C02](mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2). Os gates continuam independentes e desativados.
 
 ## Extensões C05 v2 para o Dashboard Stitch
 
-O resumo preserva `version:1` e todos os campos existentes. `executiveSummary.extensions.version:2` anuncia os campos aditivos abaixo; consumidores que ainda não os usam podem continuar lendo o núcleo v1. A composição visual e a ordem dos blocos seguem a [referência Stitch do Dashboard Executivo](../references/stitch/stitch_design_system_component_library/dashboard_executivo_mandato_prime/code.html).
+O resumo preserva `version:1` e todos os campos existentes. `executiveSummary.extensions.version:2` anuncia os campos aditivos abaixo; consumidores que ainda não os usam podem continuar lendo o núcleo v1. A composição visual e a ordem dos blocos seguem a referência Stitch do Dashboard Executivo.
 
 ### Progresso do funil contra a dotação
 

@@ -1,3 +1,4 @@
+import {stageSavedRevision,savedAuthorCode,readScope,searchFilters,searchSaved,readSavedDetail} from './amendment-saved-read';
 import {authorizeMandatoLegacyBoundary,mandatoAuthorizationError} from './mandato-authorization';
 import {handleCollectiveSnapshot} from './amendment-collective-snapshot';
 import {recordMandatoSourceObservation} from './mandato-integration-health';
@@ -26,9 +27,9 @@ import {executionDocument} from './amendment-documents';
 import { collectiveSearch, collectiveMonitor, collectiveDocuments, collectiveDocumentDetail } from './amendments-collective';
 import { authorCatalog, unifiedDetails, mergeAmendments, Unified } from './amendments-unified';
 import {paidAmendments,paymentDates} from './amendment-payments';
-import {amendmentIdentityFingerprint,amendmentScopeHash,cacheFreshness,verifiedAmendmentAuthorScope,AMENDMENT_CACHE_SCHEMA_VERSION,AMENDMENT_SOURCE_TTL_MS} from './amendment-cache';
+import {amendmentIdentityFingerprint,amendmentScopeHash,cacheFreshness,quotaSnapshotCompatible,verifiedAmendmentAuthorScope,AMENDMENT_CACHE_SCHEMA_VERSION,AMENDMENT_SOURCE_TTL_MS} from './amendment-cache';
 import {beneficiaryFinancialSummary,companyProfileForTenant,matchingBeneficiaryAmendments,normalizeCnpj,cachedBeneficiaryFinancial,cachedBeneficiaryScopeRows} from './amendment-company-profile';
-import { clientMandates, clientAuthor, assertClientAmendment, materializedMandateContext, Identity } from './amendment-scope';
+import { clientMandates, clientAuthor, assertClientAmendment, materializedMandateContext, materializedMandateAuthor, Identity } from './amendment-scope';
 import { legislativeEvidence } from './amendment-legislative';
 import { amendmentVotes } from './amendment-votes';
 import {housePosition,unavailableHousePosition} from './amendments-house-position';
@@ -40,8 +41,9 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { onCall, HttpsError, CallableRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
-import { siopCredentials, siop, transferegov, transparencia, MonitorConfig, AmendmentRow, Source, normalize, captureSourcePayloads, CapturedPayload, sourcePayloadHashMatches, siopPayloadIncludesAmendment, validAmendmentRawId } from './amendments-core';
+import { siopCredentials, siop, SiopSemanticError, transferegov, transparencia, MonitorConfig, AmendmentRow, Source, normalize, captureSourcePayloads, CapturedPayload, sourcePayloadHashMatches, siopPayloadIncludesAmendment, validAmendmentRawId } from './amendments-core';
 import { addExplicitProgramMatches, containsTransferProgram, failedProgramSnapshot, matchTransferPrograms, openProgramBaselineChanges, previousProgramBaseline, programsInPeriod, repairTransferProgramText, searchTransferPrograms, transferProgramDetails, transferPrograms } from './transfer-programs';
+import { readSiopUserCredentials } from './siop-user-credentials';
 import {amendmentAlertReason} from './amendment-alert-change';
 import { canonicalizeFinancialFacts, CanonicalFinancialFact } from './amendment-financial-facts';
 import {classifySectorMonitorFailure,collectSectorMonitor,sectorForAmendment,sectorMonitorDelta,sectorMonitorTargets,validateSectorAccess} from './amendments-sector';
@@ -71,9 +73,8 @@ async function confirmedIndividualQuota(tenant:string,year:number,authorCode:str
     const previous=(await legacy.get()).data();
     if(previous?.schemaVersion===1){scope=legacy;metadata=previous;}
   }
-  if(!metadata||metadata.year!==year||metadata.authorCode!==authorCode||metadata.schemaVersion!==2||!metadata.generatedAt?.toMillis?.()||
-    cacheFreshness({schemaVersion:metadata.schemaVersion,generatedAt:metadata.generatedAt.toMillis(),sourceStatuses:metadata.sourceStatuses}).partial)
-    throw new Error('A cota individual exige retrato completo e compatível com autoria e exercício.');
+  if(!metadata||!quotaSnapshotCompatible({year:metadata.year,authorCode:metadata.authorCode,schemaVersion:metadata.schemaVersion,generatedAt:metadata.generatedAt?.toMillis?.()},year,authorCode))
+    throw new Error('A cota individual exige retrato compatível com autoria e exercício.');
   const [documents,sources]=await Promise.all([scope.collection('amendments').get(),scope.collection('sources').get()]);
   const coverage=sources.docs.map(doc=>({source:doc.id,status:String(doc.data().status||'unavailable')}));
   let quotaCents=0,covered=0,total=0;
@@ -110,13 +111,17 @@ async function acquireSourceRefreshLock(parent:FirebaseFirestore.DocumentReferen
 async function releaseSourceRefreshLock(ref:FirebaseFirestore.DocumentReference,owner:string){
   await db.runTransaction(async tx=>{const current=(await tx.get(ref)).data();if(current?.owner===owner)tx.update(ref,{until:Timestamp.fromMillis(0)});});
 }
-const materializedSources=new Set(['transferegov','transparencia','siop','parcerias','discricionarias','impedimentos-publicos','coletivas','investsus-fns','fnas','fnde']);
+const materializedSources=new Set(['camara-loa','transferegov','transparencia','siop','parcerias','discricionarias','impedimentos-publicos','coletivas','investsus-fns','fnas','fnde']);
 export async function materializeAmendments(tenant:string,config:MonitorConfig,sourceScope:string,sourceConfigVersion:string){
   const startedAt=Date.now();
   if(!config.authorCode)return;
   const parent=root(tenant),scope=parent.collection('scopes').doc(amendmentScopeHash(config.year,config.authorCode));
   const snapshots=await parent.collection('sources').get();
   const current=snapshots.docs.map(doc=>doc.data()).filter(data=>data.scope===sourceScope&&data.year===config.year&&materializedSources.has(data.source));
+  // A failed collection is an attempt, never a new observation of the portfolio.
+  if (!current.some(source => ['ok','empty','partial'].includes(source.status) && (source.status !== 'partial' || source.rows?.length))) {
+    return;
+  }
   const sourceStatuses:Record<string,string>={};
   const freshnessBySource:Record<string,string>={};
   const coverageBySource=new Map<string,{message:string;checkedAt:string|null;successAt:string|null;sourcePublishedAt:string|null;connectorRunId:string|null;operationId:string|null;retryAfterAt:string|null;failedTargets:unknown[];deferredTargets:unknown[]}>();
@@ -146,10 +151,18 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
     await ref.set(document);
     await ref.collection('versions').doc(hash).set({...document,updatedAt:now});
   }
-  const primaryComplete=publicSourcesComplete(sourceStatuses);
+  const primaryComplete=publicSourcesComplete(sourceStatuses)&&sourceStatuses['camara-loa']!=='partial';
   if(primaryComplete)for(const doc of existing.docs)if(!changed.has(doc.id)&&doc.data().active!==false)await doc.ref.update({active:false,updatedAt:now});
-  const before=(await scope.get()).data();
-  await scope.set({year:config.year,authorCode:config.authorCode,schemaVersion:AMENDMENT_CACHE_SCHEMA_VERSION,generatedAt:now,lastAttemptAt:now,lastSuccessAt:primaryComplete?now:before?.lastSuccessAt||null,nextScheduledRefreshAt:Timestamp.fromMillis(now.toMillis()+AMENDMENT_SOURCE_TTL_MS),cacheStatus:primaryComplete?'fresh':'partial',sourceStatuses,sourceConfigVersion,sourcePolicyVersion:PUBLIC_SOURCE_POLICY_VERSION,contentHash:digest(merged.map(row=>[row.amendment,digest(semanticDiagnosticContent(row))]))});
+  const priorRows = primaryComplete ? [] : existing.docs.filter(d=>!changed.has(d.id)&&d.data().active!==false).map(d=>d.data().row as Unified);
+  const monitor=(await parent.get()).data();
+  const catalog=snapshots.docs.find(d=>d.id==='programas-transferegov')?.data();
+  const programs=typeof monitor?.programScope==='string'&&catalog?.scope===monitor.programScope&&Array.isArray(catalog.rows)?catalog.rows.map(repairTransferProgramText):[];
+  const revision=await stageSavedRevision(scope,[...merged,...priorRows],programs,projectionCoverage,now.toDate());
+  await db.runTransaction(async tx=>{
+    const current=await tx.get(scope);
+    if((current.data()?.consultationStartedAt??0)>startedAt)return;
+    tx.set(scope,{year:config.year,authorCode:config.authorCode,schemaVersion:AMENDMENT_CACHE_SCHEMA_VERSION,generatedAt:now,lastAttemptAt:now,lastSuccessAt:primaryComplete?now:current.data()?.lastSuccessAt||null,nextScheduledRefreshAt:Timestamp.fromMillis(now.toMillis()+AMENDMENT_SOURCE_TTL_MS),cacheStatus:primaryComplete?'fresh':'partial',sourceStatuses,sourceConfigVersion,sourcePolicyVersion:PUBLIC_SOURCE_POLICY_VERSION,contentHash:digest(merged.map(row=>[row.amendment,digest(semanticDiagnosticContent(row))])),consultationStartedAt:startedAt,consultationRevision:revision,consultationSources:projectionCoverage});
+  });
   recordCacheObservation({cacheHit:false,cacheAgeMs:null,staleServed:false,refreshReason:'monitor',refreshKey:scope.id,sourceStatus:primaryComplete?'fresh':'partial',recordsRead:allRows.length,recordsWritten:traceWrites+merged.filter(row=>previous.get(row.amendment)?.contentHash!==digest(semanticDiagnosticContent(row))).length,durationMs:Date.now()-startedAt});
 }
 export async function readMaterializedAmendments(tenant:string,config:MonitorConfig,page:number,onlyPaid:boolean,refreshLockUntil?:number,programKey='all',programScope?:string){
@@ -205,7 +218,7 @@ async function persistRawPayloads(tenant:string,runId:string,payloads:readonly C
   for(let start=0;start<writes.length;start+=8){const batch=db.batch();for(const w of writes.slice(start,start+8))batch.create(w.ref,w.data);await batch.commit();}
   return payloads.map((p,index)=>({connectorRunId:runId,payloadHash:p.payloadHash,source:payloadSource(p.url),url:p.url,rawId:`${runId}-${index}`}));
 }
-const FNS_REQUESTS_PER_SLICE=60,FNS_REQUESTS_PER_RUN=240,FNS_RUN_BUDGET_MS=300000,FNS_CHECKPOINT_TTL_MS=7*24*60*60*1000,FNS_CHECKPOINT_MAX_BYTES=700000;
+const FNS_REQUESTS_PER_SLICE=60,FNS_REQUESTS_PER_RUN=240,FNS_RUN_BUDGET_MS=180000,FNS_CHECKPOINT_TTL_MS=7*24*60*60*1000,FNS_CHECKPOINT_MAX_BYTES=700000;
 type FnsWork={ref:FirebaseFirestore.DocumentReference;code:string;cycleId:string;resumable:boolean;checkpoint:FnsResponseCheckpoint};
 async function fnsWork(tenant:string,scope:string,year:number,code:string,connectorRunId:string):Promise<FnsWork>{
   const parent=root(tenant),ref=parent.collection('fnsWork').doc(digest([scope,year,code]));
@@ -289,11 +302,12 @@ async function cachedSearchAuthor(tenant:string,year:number){
   return scopedAuthor(tenant,year);
 }
 const trackingWrites=new Set(['trackAmendment','updateTrackedAmendment','moveTrackedAmendment','addTrackedNote','updateTrackedNote','deleteTrackedNote']);
-const budgetReads=new Set(['markNotificationRead','markAllNotificationsRead','context','refreshProgress','trackedList','dossierTracking','trackedPage','trackedSummary','trackedOperation','trackedNotes','trackedHistory','housePosition','beneficiaryProfile','notificationPage','programAlerts','programDetails','programs','authors','unifiedSearch','collectiveSearch','collectiveDocuments','collectiveExecutionDocument','rawPayload','unifiedDetails','executionDocument','votes']);
+const budgetReads=new Set(['markNotificationRead','markAllNotificationsRead','context','refreshProgress','trackedList','dossierTracking','trackedPage','trackedSummary','trackedOperation','trackedNotes','trackedHistory','housePosition','beneficiaryProfile','notificationPage','programAlerts','programDetails','programs','authors','searchSummaries','savedDetail','unifiedSearch','collectiveSearch','collectiveDocuments','collectiveExecutionDocument','rawPayload','unifiedDetails','executionDocument','votes']);
 function amendmentPermissions(action:unknown):readonly string[]|undefined {
   if(typeof action!=='string')return undefined;
   if(trackingWrites.has(action))return ['orcamento.emendas.read','orcamento.registros.write'];
   if(action==='state')return ['orcamento.emendas.read','gabinete.integracoes.read'];
+  if(action==='sync')return ['orcamento.emendas.read','gabinete.integracoes.manage'];
   return budgetReads.has(action)?['orcamento.emendas.read']:undefined;
 }
 async function authorize(req:CallableRequest,tx?:FirebaseFirestore.Transaction):Promise<{tenant:string;owner:any;policyVersion:1|2}> {
@@ -309,31 +323,46 @@ async function authorize(req:CallableRequest,tx?:FirebaseFirestore.Transaction):
     if(managed)return {tenant,owner:managed.tenant.parliamentarian,policyVersion:2};
   }catch(error){mandatoAuthorizationError(error);}
   if(!/^[\w-]{1,100}$/.test(tenant)||!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda')throw new HttpsError('permission-denied','Acesso restrito ao administrador do mandato.');
-  if(p.platformRole!=='platform_admin' && req.auth.token.email!=='gabrielols381@gmail.com' && p.tenantId!==tenant)throw new HttpsError('permission-denied','Cliente não autorizado.');
+  if(p.tenantId!==tenant)throw new HttpsError('permission-denied','Cliente não autorizado.');
   const tenantRef=db.collection('tenants').doc(tenant);
   const t=(tx?(await tx.getAll(tenantRef,{fieldMask:['status','parliamentarian.source','parliamentarian.id','parliamentarian.name','parliamentarian.budgetAuthorCode']}))[0]:await tenantRef.get()).data();
   if(t?.status!=='active')throw new HttpsError('failed-precondition','Disponível para clientes ativos.');
   return {tenant,owner:t.parliamentarian,policyVersion:1};
 }
-async function monitorConfig(tenant:string,raw:any):Promise<MonitorConfig>{
+async function monitorConfig(tenant:string,raw:any,uid?:string):Promise<MonitorConfig>{
   if(raw?.sourceMode==='enriched'){
     if(!raw.encrypted)throw new HttpsError('failed-precondition','Configure o complemento autenticado antes de ativá-lo.');
-    return unseal(raw.encrypted,tenant);
+    const shared=unseal(raw.encrypted,tenant);
+    const personalScope=raw.siopCredentialScope==='user'||
+      (await db.doc(`mandatoGovernance/${tenant}`).get())?.get?.('policyVersion')===2;
+    if(!personalScope)return shared;
+    const {siopCpf:_cpf,siopPassword:_password,siopToken:_token,...withoutSiop}=shared;
+    return {...withoutSiop,...(uid?await readSiopUserCredentials(db,tenant,uid):{})};
   }
   const owner=await identity(tenant);
   return {name:owner.name,year:new Date().getFullYear(),authorCode:owner.budgetAuthorCode||'',enabled:true,monitorAllYears:true};
 }
-async function mandateContext(tenant:string){
+function temporaryCamaraFailure(error:unknown){
+  const message=error instanceof Error?error.message:'';
+  return /Consulta da Câmara indisponível \(HTTP 5\d\d\)|catálogo oficial.*temporariamente indisponível|fetch failed|TimeoutError|AbortError/i.test(message);
+}
+async function confirmedSyncAuthor(owner:Identity,raw:any,saved:MonitorConfig,year:number,onFallback:()=>void=()=>{}){
+  try{return await clientAuthor(owner,year);}
+  catch(error){
+    if(!temporaryCamaraFailure(error))throw error;
+    const author=materializedMandateAuthor(owner,raw?.activeScopes,raw?.identityFingerprint===amendmentIdentityFingerprint(owner),String(saved.authorCode||''),year);
+    onFallback();return author;
+  }
+}
+async function mandateContext(tenant:string,onFallback:()=>void=()=>{}){
   const owner=await identity(tenant);
   try{return await clientMandates(owner);}
   catch(error){
-    const message=error instanceof Error?error.message:'';
-    if(!/Consulta da Câmara indisponível \(HTTP 5\d\d\)|catálogo oficial.*temporariamente indisponível/i.test(message))throw error;
+    if(!temporaryCamaraFailure(error))throw error;
     const raw=(await root(tenant).get()).data();
     let authorCode=String(owner.budgetAuthorCode||'');
     try{authorCode=String((await monitorConfig(tenant,raw)).authorCode||authorCode);}catch{}
-    const fingerprint=digest([owner.source,owner.id,owner.name,owner.budgetAuthorCode||'']);
-    try{return materializedMandateContext(owner,raw?.activeScopes,raw?.identityFingerprint===fingerprint,authorCode);}
+    try{const context=materializedMandateContext(owner,raw?.activeScopes,raw?.identityFingerprint===amendmentIdentityFingerprint(owner),authorCode);onFallback();return context;}
     catch{throw error;}
   }
 }
@@ -357,7 +386,7 @@ async function state(tenant:string,uid:string) {
     root(tenant).collection('programNotifications').orderBy('createdAt','desc').limit(100).get(),
   ]);
   const raw=doc.data();
-  const config=await monitorConfig(tenant,raw);
+  const config=await monitorConfig(tenant,raw,uid);
   const access=notificationScopes(raw,owner,config),scopes=new Set(access.amendments);
   const unreadCounts=await unreadNotificationCounts(root(tenant),uid,access);
   const amendmentDocuments=notices.docs.filter(d=>scopes.has(d.data().scope));
@@ -461,7 +490,7 @@ async function programAlertsState(tenant:string,uid:string,start:string,end:stri
   let programsUf='';try{programsUf=await programUf(tenant);}catch{}
   return {programsUf,programs,programNotifications};
 }
-export async function syncAmendments(tenant:string,requestedYear?:number,options:{forceFnsRefresh?:boolean;forceSourceRefresh?:boolean}={}) {
+export async function syncAmendments(tenant:string,requestedYear?:number,options:{forceFnsRefresh?:boolean;forceSourceRefresh?:boolean;actorUid?:string;revalidateSiopAccess?:()=>Promise<void>}={}) {
  return runObservedOperation({tenantId:tenant,module:'amendments',action:'sync',trigger:'scheduler'},async()=>{
   const r=root(tenant), run=randomUUID();
   let progressTotal=1,progressCompleted=0,progressFailed=false;
@@ -475,8 +504,11 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
     tx.set(r,{version:d.version,sourceMode:existing?.sourceMode||'public',publicMonitoring:true,lockUntil:Timestamp.fromMillis(Date.now()+570000),run,refreshProgress:{run,status:'running',year:requestedYear||null,source:'preparing',statusLabel:'Preparando atualização',completed:0,total:1,updatedAt:Timestamp.now()}},{merge:true});return d;
   });
   try {
-    const saved=await monitorConfig(tenant,raw);
-    const years=saved.monitorAllYears?(await mandateContext(tenant)).years:[saved.year];
+    const personalSiopScope=raw.siopCredentialScope==='user'||
+      (await db.doc(`mandatoGovernance/${tenant}`).get())?.get?.('policyVersion')===2;
+    const saved=await monitorConfig(tenant,raw,options.actorUid);
+    let contextFallback=false;
+    const years=saved.monitorAllYears?(await mandateContext(tenant,()=>{contextFallback=true;})).years:[saved.year];
     const freshness=await r.collection('sources').select('year','source','checkedAt','connectorVersion','attemptedConnectorVersion').get();
     const checked=new Map<number,number>();
     for(const item of freshness.docs){const data=item.data();if(data.source==='transparencia'&&(data.connectorVersion===PUBLIC_PORTAL_VERSION||data.attemptedConnectorVersion===PUBLIC_PORTAL_VERSION))checked.set(data.year,data.checkedAt?.toMillis?.()||0);}
@@ -490,8 +522,9 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
     const deadline=Date.now()+420000;
     const owner=await identity(tenant),identityFingerprint=amendmentIdentityFingerprint(owner);
     const resolved=await Promise.all(years.map(async year=>{
-      try{return {config:{...saved,...await clientAuthor(owner,year)},error:''};}
-      catch(e){return {config:{...saved,year},error:e instanceof Error?e.message:'Autor não confirmado neste ano.'};}
+      let authorFallback=false;
+      try{return {config:{...saved,...await confirmedSyncAuthor(owner,raw,saved,year,()=>{authorFallback=true;})},error:'',authorFallback};}
+      catch(e){return {config:{...saved,year},error:e instanceof Error?e.message:'Autor não confirmado neste ano.',authorFallback};}
     }));
     await db.runTransaction(async tx=>{
       const current=(await tx.get(r)).data();
@@ -505,6 +538,17 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
       });
       tx.update(r,{activeScopes,identityFingerprint});
     });
+    for(const {config,error,authorFallback} of resolved){
+      if(error||!selectedYears.includes(config.year))continue;
+      const partial=contextFallback||authorFallback;
+      const connectorRunId=`${run}-${config.year}-camara-loa`;
+      await r.collection('sources').doc(saved.monitorAllYears?`${config.year}-camara-loa`:'camara-loa').set({
+        scope:digest([config.name,config.year,config.authorCode]),source:'camara-loa',year:config.year,rows:[],
+        status:partial?'partial':'ok',message:partial?'Catálogo LOA temporariamente indisponível; autoria e exercício mantidos pelo escopo oficial previamente verificado.':'Autoria e exercício confirmados no catálogo oficial da Câmara.',
+        checkedAt:Timestamp.now(),operationId:currentOperation()?.operationId||null,connectorRunId,
+      },{merge:true});
+      if(partial)await recordIntegrationFailure({source:'camara-loa',targetId:String(config.year),failureId:digest([run,config.year,'camara-loa']),failureCode:'CAMARA_CATALOG_UNAVAILABLE',reason:'unavailable',connectorRunId});
+    }
     for(const {config,error} of resolved){if(!selectedYears.includes(config.year)||Date.now()>deadline)continue;const scope=digest([config.name,config.year,config.authorCode]);
     const collected:AmendmentRow[]=[],capturedPayloads:CapturedPayload[]=[];
     const adapters=publicAdapters.map(([source,adapter])=>[source,source==='parcerias'?(c:MonitorConfig)=>operationalParcerias(c,collected):adapter] as [Source,(c:MonitorConfig)=>Promise<AmendmentRow[]>]);
@@ -518,6 +562,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
       const connectorVersion=source==='discricionarias'?'discricionarias-csv-v1':source==='parcerias'?PARCERIAS_OPERATIONAL_VERSION:source==='transparencia'?PUBLIC_PORTAL_VERSION:source==='siop'?'siop-optional-v1':source==='impedimentos-publicos'?PUBLIC_IMPEDIMENT_VERSION:PUBLIC_TRANSFER_VERSION;
       try {
         if(error)throw new Error(error);
+        if((source==='siop'||source==='coletivas')&&options.revalidateSiopAccess)await options.revalidateSiopAccess();
         sourceLock=await acquireSourceRefreshLock(r,config.year,config.authorCode,source,run,String(raw.version||''));
         if(!sourceLock)throw new Error('Atualização da fonte em andamento; snapshot anterior preservado.');
         const connectorRunId=`${run}-${config.year}-${source}`;
@@ -528,7 +573,9 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
             if(current?.version!==raw.version||current?.run!==run)return;
             const now=Timestamp.now();
             const mandatoHealth=recordMandatoSourceObservation(scope,identityFingerprint,'not_linked',now,before);
-            tx.set(ref,{scope,source,year:config.year,status:'not_configured',message:'Complemento autenticado não ativado. A coleta pública permanece disponível.',checkedAt:now,rows:[],connectorVersion,mandatoHealth});
+            const retainedRows = source === 'siop' && personalSiopScope && !options.actorUid &&
+              before?.scope === scope && Array.isArray(before.rows) ? before.rows : [];
+            tx.set(ref,{scope,source,year:config.year,status:'not_configured',message:'Complemento autenticado não disponível nesta execução. A coleta pública permanece disponível.',checkedAt:now,rows:retainedRows,connectorVersion,mandatoHealth});
           });
           continue;
         }
@@ -551,6 +598,8 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
           return found;
         });
         capturedPayloads.push(...captured.payloads);
+        if(source==='siop'&&captured.error instanceof SiopSemanticError)
+          await recordIntegrationFailure({source,targetId:String(config.year),failureId:digest([connectorRunId,captured.error.failureCode]),failureCode:captured.error.failureCode,reason:captured.error.failureCode==='SIOP_TOKEN_NOT_READY'?'unavailable':'contract',connectorRunId,apiCallId:captured.payloads.at(-1)?.apiCallId,stage:'response-validation'});
         await persistRawPayloads(tenant,connectorRunId,captured.payloads);
         await r.collection('connectorRuns').doc(connectorRunId).create({connectorRunId,connector_run_id:connectorRunId,source,year:config.year,operationId:currentOperation()?.operationId,amendment:null,payloadHashes:captured.payloads.map(p=>p.payloadHash),status:captured.error?'error':'ok',createdAt:Timestamp.now()});
         if(captured.error)throw captured.error;
@@ -682,7 +731,10 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
         const runTargets=pendingTargets.length?pendingTargets:targets;
         fnsWorks=new Map(await Promise.all(runTargets.map(async target=>[target.code,await fnsWork(tenant,scope,config.year,target.code,connectorRunId)] as const)));
         const orderedTargets=[...runTargets].sort((a,b)=>Number(fnsWorks.get(b.code)?.resumable)-Number(fnsWorks.get(a.code)?.resumable));
-        const globalDeadline=Date.now()+FNS_RUN_BUDGET_MS,requestBudget={remaining:FNS_REQUESTS_PER_RUN,take(){if(this.remaining<=0)return false;this.remaining--;return true;}};
+        // Keep time for snapshot persistence, materialization and the remaining sources
+        // before the 540-second Callable limit. Unfinished FNS targets are checkpointed
+        // and reported as deferred by collectSectorMonitor.
+        const globalDeadline=Math.min(Date.now()+FNS_RUN_BUDGET_MS,deadline-120000),requestBudget={remaining:FNS_REQUESTS_PER_RUN,take(){if(this.remaining<=0)return false;this.remaining--;return true;}};
         const loader:typeof sectorForAmendment=(requestedSource,code,monitorConfig,rows)=>withFnsCollection(()=>sectorForAmendment(requestedSource,code,monitorConfig,rows),{maxRequests:FNS_REQUESTS_PER_SLICE,deadlineAt:Math.min(globalDeadline,Date.now()+90000),checkpoint:fnsWorks.get(code)?.checkpoint,requestBudget});
         const captured=await captureSourcePayloads(()=>collectSectorMonitor(source,orderedTargets,config,loader));
         rateLimitRetryAfter=captured.result?.retryAfterAt;
@@ -751,6 +803,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
     progressCompleted++;
     }
     await publishProgress(null,'programas-transferegov');
+    if(options.revalidateSiopAccess)await options.revalidateSiopAccess();
     await syncPrograms(tenant,raw,saved,run);
     progressCompleted++;
   } catch(error) {progressFailed=true;throw error;
@@ -764,7 +817,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
 export async function handleAmendments(req:CallableRequest) {
   if(req.data?.action==='collectiveSnapshot')return handleCollectiveSnapshot(req);
   if(req.data?.action==='diagnostics')return handleAmendmentDiagnostics(req);
-  const {tenant,owner:authorizedOwner}=await authorize(req), action=req.data?.action;
+  const {tenant,owner:authorizedOwner,policyVersion:authorizationVersion}=await authorize(req), action=req.data?.action;
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
   const result=await runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId,year:Number.isInteger(Number(req.data?.year||req.data?.filter?.year))?Number(req.data?.year||req.data?.filter?.year):undefined},async()=>{
   if(action==='markNotificationRead'||action==='markAllNotificationsRead'){
@@ -784,6 +837,45 @@ export async function handleAmendments(req:CallableRequest) {
     }
     await markAllNotificationsRead(root(tenant),req.auth!.uid,scopes,kind,revalidate);
     return {version:1,kind:kind??'all',read:true};
+  }
+  if(action==='searchSummaries'||action==='savedDetail'){
+    const years:unknown=action==='searchSummaries'?req.data.years:[req.data.filter?.year];
+    if(!Array.isArray(years)||!years.length||years.length>40||new Set(years).size!==years.length||
+      years.some(y=>!Number.isInteger(y)||y<2009||y>new Date().getFullYear()+1))throw new HttpsError('invalid-argument','Exercícios inválidos.');
+    return db.runTransaction(async tx=>{
+      const current=await authorize(req,tx),monitor=root(current.tenant),stored=(await tx.get(monitor)).data();
+      const scopes=await Promise.all(years.map(year=>readScope(tx,monitor,current.owner,stored,year)));
+      if(action==='savedDetail')return readSavedDetail(tx,scopes[0],String(req.data.amendment),req.data.revision,stored?.programScope);
+      const result=await searchSaved(tx,scopes.filter(s=>s!==null),searchFilters(req.data.filter),req.data.page??1,stored?.programScope);
+      const missing=years.filter((_,i)=>!scopes[i]);
+      return {...result,budget:missing.length?null:result.budget,snapshots:[...result.snapshots,...missing.map(year=>({year,cacheStatus:'miss',partial:true,stale:true,generatedAt:null,sources:[]}))]};
+    },{readOnly:true});
+  }
+  if(req.data.savedOnly===true && (action==='context'||action==='trackedList')){
+    return db.runTransaction(async tx=>{
+      const current=await authorize(req,tx), owner=current.owner, monitor=root(current.tenant);
+      if(!owner || owner.source!=='camara' || !owner.id)throw new HttpsError('failed-precondition','Selecione o parlamentar no cadastro do gabinete.');
+      const [snapshot]=await tx.getAll(monitor,{fieldMask:['identityFingerprint','activeScopes']});
+      const stored=snapshot.data(), authors=new Map<number,string>();
+      for(const entry of Array.isArray(stored?.activeScopes)?stored.activeScopes:[]){
+        if(!Number.isInteger(entry?.year))continue;
+        const code=savedAuthorCode(owner,stored,entry.year);
+        if(code)authors.set(entry.year,code);
+      }
+      if(action==='context'){
+        const years=[...authors.keys()].sort((a,b)=>b-a);
+        // A new monitor can request its first collection. Sync validates the mandate.
+        if(!years.length)years.push(new Date().getFullYear());
+        return {name:owner.name,years,identityKey:digest([owner.source,owner.id,owner.budgetAuthorCode||''])};
+      }
+      if(!authors.size)return {items:[],unavailableYears:[]};
+      const tracked=await tx.get(monitor.collection('trackedAmendments').where('active','==',true).select('authorCode','year'));
+      const items=tracked.docs.filter(d=>{
+        const year=d.get('year'), author=authors.get(year);
+        return author && d.get('authorCode')===author && /^\d{12}$/.test(d.id) && d.id.startsWith(String(year)+author);
+      }).map(d=>({amendment:d.id}));
+      return {items,unavailableYears:[]};
+    },{readOnly:true});
   }
   if(action==='context'){try{const owner=await identity(tenant);return {...await mandateContext(tenant),identityKey:digest([owner.source,owner.id,owner.budgetAuthorCode||''])};}catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Histórico indisponível.');}}
   if(action==='refreshProgress'){const raw=(await root(tenant).get()).data();return {refreshing:raw?.lockUntil?.toMillis?.()>Date.now(),progress:publicRefreshProgress(raw)};}
@@ -923,7 +1015,7 @@ export async function handleAmendments(req:CallableRequest) {
       const queryUf=geographicScope==='own'?[ownUf]:geographicScope==='selected'?requestedStates:programStates;
       const effectiveFilter={...filter,states:geographicScope==='selected'?requestedStates:[]};
       const result=await searchTransferPrograms(year,queryUf,effectiveFilter);
-      const stored=(await root(tenant).get()).data(),saved=await monitorConfig(tenant,stored);
+      const stored=(await root(tenant).get()).data(),saved=await monitorConfig(tenant,stored,req.auth!.uid);
       let rows=result.rows;
       const owner=await identity(tenant);rows=await addExplicitProgramMatches(rows,year,owner.name||String(saved.name||''));
       try{const own=await scopedAuthor(tenant,year);rows=matchTransferPrograms(rows,await siop({...saved,...own,enabled:false} as MonitorConfig));}catch{}
@@ -936,7 +1028,7 @@ export async function handleAmendments(req:CallableRequest) {
     const v=req.data.filter||{}, year=Number(v.year||req.data.year),page=Number(v.page||1);
     if(!Number.isInteger(year)||year<2009||year>new Date().getFullYear()+1||!Number.isInteger(page)||page<1||page>10000)throw new HttpsError('invalid-argument','Ano ou página inválida.');
     let programKey='all';try{programKey=validateAmendmentProgramKey(v.programKey,year);}catch{throw new HttpsError('invalid-argument','Filtro de programa inválido para este exercício.');}
-    const stored=(await root(tenant).get()).data(), saved=await monitorConfig(tenant,stored);
+    const stored=(await root(tenant).get()).data(), saved=await monitorConfig(tenant,stored,req.auth!.uid);
     if(v.all===true)throw new HttpsError('permission-denied','A consulta está limitada ao parlamentar deste cliente.');
     const own=action==='authors'?{name:'',authorCode:'',year}:action==='unifiedSearch'?await cachedSearchAuthor(tenant,year):await scopedAuthor(tenant,year);
     const config:MonitorConfig={...saved,...own,enabled:false};
@@ -1041,9 +1133,15 @@ export async function handleAmendments(req:CallableRequest) {
       if(raw?.encrypted&&(raw?.version||'')!==(req.data.version||''))throw new HttpsError('aborted','Configuração alterada. Recarregue.');
       if(raw?.lockUntil?.toMillis()>Date.now())throw new HttpsError('aborted','Aguarde a consulta em andamento antes de alterar.');
       const old:Partial<MonitorConfig>=raw?.encrypted?unseal(raw.encrypted,tenant):{};
+      if((raw?.siopCredentialScope==='user'||authorizationVersion===2) &&
+          ['siopToken','siopCpf','siopPassword','clear_siopToken','clear_siopLogin'].some(key=>v[key]!==undefined))
+        throw new HttpsError('invalid-argument','Configure o acesso SIOP na sua credencial pessoal.');
       const config:MonitorConfig={name,year,authorCode,enabled:true,monitorAllYears:true};
-      for(const k of ['portalKey','siopToken'] as const){const input=v[k];if(input!==undefined&&(typeof input!=='string'||input.length>12000))throw new HttpsError('invalid-argument','Credencial inválida.');config[k]=input?.trim()||old[k]||'';if(v[`clear_${k}`]===true)config[k]='';}
-      try { Object.assign(config,siopCredentials(v,old)); } catch(e) { throw new HttpsError('invalid-argument',e instanceof Error?e.message:'Credencial inválida.'); }
+      const protectedKeys: Array<'portalKey'|'siopToken'> = raw?.siopCredentialScope==='user'||authorizationVersion===2?['portalKey']:['portalKey','siopToken'];
+      for(const k of protectedKeys){const input=v[k];if(input!==undefined&&(typeof input!=='string'||input.length>12000))throw new HttpsError('invalid-argument','Credencial inválida.');config[k]=input?.trim()||old[k]||'';if(v[`clear_${k}`]===true)config[k]='';}
+      if(raw?.siopCredentialScope!=='user'&&authorizationVersion!==2){
+        try { Object.assign(config,siopCredentials(v,old)); } catch(e) { throw new HttpsError('invalid-argument',e instanceof Error?e.message:'Credencial inválida.'); }
+      }
       if(v.sectorAccess!==undefined&&(!v.sectorAccess||typeof v.sectorAccess!=='object'||Array.isArray(v.sectorAccess)))throw new HttpsError('invalid-argument','Acesso setorial inválido.');
       config.sectorAccess={};
       for(const source of ['estruturasuas','simec-fnde'] as SectorSource[]){
@@ -1056,8 +1154,12 @@ export async function handleAmendments(req:CallableRequest) {
     });
   } else if(action==='sync') {
     const requestedYear=req.data.year===undefined?undefined:Number(req.data.year);
-    if(requestedYear!==undefined){if(!Number.isInteger(requestedYear))throw new HttpsError('invalid-argument','Ano inválido.');await scopedAuthor(tenant,requestedYear);}
-    try{await syncAmendments(tenant,requestedYear,{forceFnsRefresh:true,forceSourceRefresh:true});}
+    if(requestedYear!==undefined){
+      if(!Number.isInteger(requestedYear))throw new HttpsError('invalid-argument','Ano inválido.');
+      try{const [owner,snapshot]=await Promise.all([identity(tenant),root(tenant).get()]);const raw=snapshot.data();await confirmedSyncAuthor(owner,raw,await monitorConfig(tenant,raw,req.auth!.uid),requestedYear);}
+      catch(e){throw new HttpsError('failed-precondition',e instanceof Error?e.message:'Parlamentar não confirmado.');}
+    }
+    try{await syncAmendments(tenant,requestedYear,{forceFnsRefresh:true,forceSourceRefresh:true,actorUid:req.auth!.uid,revalidateSiopAccess:async()=>{await authorize(req);}});}
     catch(error){if(!(error instanceof HttpsError&&error.code==='aborted'&&/Já existe uma consulta em andamento/.test(error.message)))throw error;}
   }
   else if(action==='readAll') {
@@ -1079,6 +1181,7 @@ export async function handleAmendments(req:CallableRequest) {
     const raw=snapshot.data(),config=await monitorConfig(tenant,raw);
     await markIndividualRead(db,tenant,req.auth!.uid,'amendments',root(tenant).collection('notifications'),id,notificationScopes(raw,owner,config).amendments);
   } else if(action!=='state')throw new HttpsError('invalid-argument','Ação inválida.');
+  if(action==='sync')await authorize(req);
   return state(tenant,req.auth!.uid);
   });
   // Read responses must not outlive revocation or a cabinet policy transition. Writes authorize at their commit.

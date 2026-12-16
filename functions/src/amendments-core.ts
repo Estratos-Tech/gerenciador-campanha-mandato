@@ -123,6 +123,9 @@ export type AmendmentRow = {
   beneficiaryMunicipality?: string;
   beneficiaryUf?: string;
   documentCode?: string;
+  bankOrderNumber?: string;
+  bankOrderDate?: string;
+  proposalBankOrders?: { number: string; date: string; amount: number | null }[];
   projectId?: string;
   projectName?: string;
   physicalPercent?: number;
@@ -465,6 +468,12 @@ export async function transferegov(
             amount: null,
             payment: false,
             documentCode,
+            ...(/^(?:\d{11})?\d{4}OB\d{6}$/i.test(String(o.numero_ordem_bancaria || "").trim()) ? {
+              bankOrderNumber: String(o.numero_ordem_bancaria).trim(),
+              proposalId: String(p.id_plano_acao),
+              proposalNumber: String(p.codigo_plano_acao || ""),
+              bankOrderDate: String(o.data_emissao_ob || ""),
+            } : {}),
             detail: `${o.numero_ordem_bancaria || o.numero_ordem_pagamento || ""}. Documento hábil ${d.numero_documento_habil}; valor do DH: ${formatMoney(d.valor_dh)}. Não confirma crédito bancário nem valor individual da OB.`,
           });
         }
@@ -622,6 +631,11 @@ const siopTokenNotReady = (value: Obj) =>
     ),
   );
 
+export type SiopSemanticFailureCode='SIOP_TOKEN_NOT_READY'|'SIOP_GRAPHQL_ERROR'|'SIOP_INVALID_RESPONSE'|'SIOP_SCOPE_MISMATCH';
+export class SiopSemanticError extends Error {
+  constructor(readonly failureCode:SiopSemanticFailureCode,message:string){super(message);this.name='SiopSemanticError';}
+}
+
 const siopItemsUrl = "https://www.siop.planejamento.gov.br/modulo/impositivo/itens/api";
 
 /** Lightweight, read-only probe for the authorized author and year. */
@@ -658,44 +672,43 @@ export async function siop(
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ query }),
     });
-  let renewed = false;
-  const queryItems = async () => {
-    try {
-      return await fetchItems(token);
-    } catch (error) {
-      // The login may succeed while the impositivo API intermittently rejects its token.
-      // Retry only once with a new authenticated session; a manual token cannot be renewed.
-      if (
-        (error as { httpStatus?: number })?.httpStatus !== 401 ||
-        renewed ||
-        !config.siopCpf ||
-        !config.siopPassword
-      )
-        throw error;
-      token = await siopAccessToken(config);
-      renewed = true;
-      return fetchItems(token);
+  // The items service may alternate HTTP 401 and GraphQL "before issued" for the
+  // same freshly issued token. Poll it every five seconds for at most 30 seconds,
+  // stopping as soon as it works. A persistent 401 permits one immediate new login.
+  const delays = Array(6).fill(5000) as number[];
+  let result: Obj | undefined;
+  for (let session = 0; session < 2; session++) {
+    const retryCount = session === 0 ? delays.length : 0;
+    for (let attempt = 0; attempt <= retryCount; attempt++) {
+      if (attempt) await wait(delays[attempt - 1]);
+      let response: Obj;
+      try {
+        response = await fetchItems(token);
+      } catch (error) {
+        if ((error as { httpStatus?: number })?.httpStatus !== 401 || !config.siopCpf || !config.siopPassword)
+          throw error;
+        if (attempt < retryCount) continue;
+        if (session === 1) throw error;
+        result = undefined;
+        break;
+      }
+      result = response;
+      if (!siopTokenNotReady(response)) break;
+      if (attempt === retryCount)
+        throw new SiopSemanticError('SIOP_TOKEN_NOT_READY',
+          "SIOP ainda não aceitou o token recém-emitido por diferença de horário entre os serviços. Tente atualizar novamente em alguns segundos.",
+        );
     }
-  };
-  let result: Obj = await queryItems();
-  // SIOP occasionally issues a valid token a few seconds ahead of the clock used by
-  // its items service. Reusing the same token after a bounded delay avoids an endless
-  // sequence of freshly issued tokens that are all rejected as "before issued".
-  for (const delay of [1250, 2500]) {
-    if (!siopTokenNotReady(result)) break;
-    await wait(delay);
-    result = await queryItems();
+    if (result !== undefined) break;
+    token = await siopAccessToken(config);
   }
-  if (siopTokenNotReady(result))
-    throw new Error(
-      "SIOP ainda não aceitou o token recém-emitido por diferença de horário entre os serviços. Tente atualizar novamente em alguns segundos.",
-    );
-  if (result.errors?.length)
-    throw new Error(
+  if (result === undefined) throw new Error('SIOP não retornou uma resposta após a renovação da sessão.');
+  if (result?.errors?.length)
+    throw new SiopSemanticError('SIOP_GRAPHQL_ERROR',
       "SIOP recusou a consulta. Confira o token, a permissão do usuário e o código do autor.",
     );
-  if (!Array.isArray(result.data?.itens))
-    throw new Error("SIOP retornou um formato não reconhecido.");
+  if (!Array.isArray(result?.data?.itens))
+    throw new SiopSemanticError('SIOP_INVALID_RESPONSE',"SIOP retornou um formato não reconhecido.");
   return result.data.itens.flatMap((item: Obj) => {
     const sourceCode = String(item.classificacao?.emenda || "");
     const amendment = /^\d{8}$/.test(sourceCode) ? `${config.year}${sourceCode}` : sourceCode;
@@ -704,7 +717,7 @@ export async function siop(
       String(item.classificacao?.autor) !== config.authorCode ||
       !new RegExp(`^${config.year}${config.authorCode}\\d{4}$`).test(amendment)
     )
-      throw new Error("SIOP retornou emenda de outro autor ou exercício.");
+      throw new SiopSemanticError('SIOP_SCOPE_MISMATCH',"SIOP retornou emenda de outro autor ou exercício.");
     const details =
       Array.isArray(item.detalhamento) && item.detalhamento.length ? item.detalhamento : [{}];
     return details.map((d: Obj) => ({

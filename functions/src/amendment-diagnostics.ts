@@ -21,7 +21,7 @@ const connector=(value:unknown)=>typeof value==='string'&&/^[a-f0-9-]{36}(?:-\d{
 const timestamp=(value:any)=>{const time=value?.toMillis?.()??(typeof value==='string'?Date.parse(value):null);return typeof time==='number'&&Number.isFinite(time)&&Math.abs(time)<=8640000000000000?new Date(time).toISOString():null;};
 export function diagnosticAccess(env:NodeJS.ProcessEnv,profile:any,tenantId:string,tenant:any){
   return env.FUNCTIONS_EMULATOR==='true'&&profile?.active===true&&profile.role==='admin'&&profile.accessScope!=='territory_agenda'&&
-    (profile.tenantId===tenantId||profile.platformRole==='platform_admin')&&tenant?.status==='active';
+    profile.tenantId===tenantId&&tenant?.status==='active';
 }
 export function diagnosticEndpoint(value:unknown){
   if(typeof value!=='string')return null;

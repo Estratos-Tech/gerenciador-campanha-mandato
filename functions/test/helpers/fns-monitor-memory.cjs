@@ -45,7 +45,7 @@ function instance(store,tenant='review-a'){
   'firebase-functions/v2/https':{HttpsError,onCall:(_o,h)=>h},'firebase-functions/v2/scheduler':{onSchedule:(_o,h)=>h},
   './observability':{runObservedOperation:async(_meta,task)=>task(),currentOperation:()=>({operationId:'operation-fixture'}),recordIntegrationFailure:async failure=>{control.observedFailures=(control.observedFailures||[]).concat(failure);},recordIntegrationDeferral:async deferral=>{control.observedDeferrals=(control.observedDeferrals||[]).concat(deferral);},recordLineageStep:async()=>{},recordCacheObservation:()=>{}},
   './amendment-scope':{clientMandates:async()=>({years:[2026]}),clientAuthor:async()=>({name:'TEST AUTHOR',authorCode:'4360',year:2026})},
-  './amendments-core':{...core,json:async()=>({data_ultima_atualizacao:'2026-01-01T00:00:00'}),siop:async()=>control.siopRows,transparencia:async()=>[],transferegov:async()=>[],transferPages:async()=>[]},
+  './amendments-core':{...core,json:async()=>({data_ultima_atualizacao:'2026-01-01T00:00:00'}),siop:async()=>{if(control.siopError)throw control.siopError;return control.siopRows;},transparencia:async()=>[],transferegov:async()=>[],transferPages:async()=>[]},
   './amendments-public-portal':{PUBLIC_PORTAL_VERSION:'portal-public-csv-v2-action-unit-names',collectPublicPortal:async()=>{if(control.publicFailure)throw Error('Synthetic public source failure');return {rows:control.publicRows||[],sourceVersions:{summary:'fixture',documents:'fixture'},sourcePublishedAt:'2026-01-01T00:00:00Z'};}},
   './amendments-parcerias':{PARCERIAS_OPERATIONAL_VERSION:'parcerias-operational-v2',operationalParcerias:async()=>control.publicBeneficiaries||[]},
   './amendments-discricionarias':{collectDiscretionaryProposals:async()=>[]},
@@ -55,7 +55,7 @@ function instance(store,tenant='review-a'){
   './amendments-fns':fns,
   './amendments-fnas':fnasAdapter,
   './amendments-sector':{...sector,collectSectorMonitor:async(...args)=>{control.sectorCalls++;return control.loader(...args);}},
-  './transfer-programs':{transferPrograms:async()=>control.programRows,addExplicitProgramMatches:async rows=>{if(control.programLinkFailure)throw Error('Synthetic program-link failure');return rows;},failedProgramSnapshot:transferProgramsModule.failedProgramSnapshot,matchTransferPrograms:rows=>rows,openProgramBaselineChanges:transferProgramsModule.openProgramBaselineChanges,previousProgramBaseline:transferProgramsModule.previousProgramBaseline}
+  './transfer-programs':{repairTransferProgramText:transferProgramsModule.repairTransferProgramText,transferPrograms:async()=>control.programRows,addExplicitProgramMatches:async rows=>{if(control.programLinkFailure)throw Error('Synthetic program-link failure');return rows;},failedProgramSnapshot:transferProgramsModule.failedProgramSnapshot,matchTransferPrograms:rows=>rows,openProgramBaselineChanges:transferProgramsModule.openProgramBaselineChanges,previousProgramBaseline:transferProgramsModule.previousProgramBaseline}
  };
  const module=load('amendments',overrides);
  if(!store.records.has(root)){

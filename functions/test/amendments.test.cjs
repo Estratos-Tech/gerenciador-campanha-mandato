@@ -23,7 +23,19 @@ test('missing credentials fail explicitly instead of returning empty success',as
 test('public GET retries one transient upstream failure',async()=>{const {json}=require('../lib/amendments-core');const original=global.fetch;let calls=0;global.fetch=async()=>++calls===1?new Response('',{status:504}):Response.json({ok:true});try{assert.deepEqual(await json('https://dadosabertos.camara.leg.br/api/v2/deputados/1'),{ok:true});assert.equal(calls,2);}finally{global.fetch=original;}});
 test('public GET retries one transient network failure',async()=>{const {json}=require('../lib/amendments-core');const original=global.fetch;let calls=0;global.fetch=async()=>{if(++calls===1)throw new Error('temporary timeout');return Response.json({ok:true});};try{assert.deepEqual(await json('https://api-publica.transferegov.gestao.gov.br/discricionarias/todos-programas'),{ok:true});assert.equal(calls,2);}finally{global.fetch=original;}});
 test('authenticated POST is not retried automatically',async()=>{const {json}=require('../lib/amendments-core');const original=global.fetch;let calls=0;global.fetch=async()=>{calls++;return new Response('',{status:503});};try{await assert.rejects(()=>json('https://www.siop.planejamento.gov.br/modulo/impositivo/itens/api',{method:'POST'}),/HTTP 503/);assert.equal(calls,1);}finally{global.fetch=original;}});
-test('SIOP HTTP success with GraphQL errors remains a failed query',async()=>{const original=global.fetch;global.fetch=async()=>new Response(JSON.stringify({errors:[{message:'secret backend information'}]}));try{await assert.rejects(()=>siop({siopToken:'test',authorCode:'4360',year:2025}),/recusou/);}finally{global.fetch=original;}});
+test('SIOP HTTP 200 semantic failures use safe, distinct codes',async()=>{
+ const original=global.fetch;
+ const cases=[
+  [{errors:[{message:'secret backend information'}]},'SIOP_GRAPHQL_ERROR'],
+  [{data:{itens:{unexpected:'secret backend information'}}},'SIOP_INVALID_RESPONSE'],
+  [null,'SIOP_INVALID_RESPONSE'],
+  [{data:{itens:[{classificacao:{emenda:'43600004',exercicio:'2025',autor:'9999'}}]}},'SIOP_SCOPE_MISMATCH'],
+ ];
+ try{for(const [body,code] of cases){
+  global.fetch=async()=>Response.json(body);
+  await assert.rejects(()=>siop({siopToken:'synthetic-token',authorCode:'4360',year:2025}),error=>error.failureCode===code&&!/secret backend information|synthetic-token/.test(error.message));
+ }}finally{global.fetch=original;}
+});
 test('Portal HTTP 200 with blocked-key text is an error and stops subsequent requests',async()=>{
  const {json}=require('../lib/amendments-core');const original=global.fetch;let calls=0;
  global.fetch=async()=>{calls++;return new Response('Usuário bloqueado, pois o limite de acesso à API de Dados foi atingido!',{headers:{'content-type':'text/plain;charset=UTF-8'}});};

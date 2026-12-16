@@ -40,3 +40,48 @@ test('primeiro sucesso v2 após v1 cria baseline sem alertas retroativos e a reu
   await app.module.syncAmendments(app.tenant);
   assert.deepEqual([...store.records.keys()].filter(key=>key.startsWith(app.root+'/programNotifications/')),[]);
 });
+
+test('primeira baseline não cadastra alertas; apenas alterações posteriores geram eventos, sem duplicar na repetição',async()=>{
+  const store=createStore(),app=instance(store,'program-baseline-future-only');
+  store.records.set(app.root,{sourceMode:'public',publicMonitoring:true,version:'v1'});
+  const rows=normalizeTransferPrograms([programFixture.program],programFixture.today);
+  const initial={...rows[0],status:'open',matches:[]};
+  const notifications=()=>[...store.records.entries()].filter(([key])=>key.startsWith(app.root+'/programNotifications/'));
+  app.control.programRows=[initial];
+
+  await app.module.syncAmendments(app.tenant);
+  const baseline=store.records.get(app.root+'/sources/programas-transferegov');
+  assert.equal(baseline.status,'ok');
+  assert.equal(baseline.rows.length,1);
+  assert.deepEqual(notifications(),[]);
+
+  await app.module.syncAmendments(app.tenant);
+  assert.deepEqual(notifications(),[]);
+
+  const later={...initial,id:initial.id+'-later',sourceId:'999999',code:'5500020269999'};
+  app.control.programRows=[initial,later];
+  await app.module.syncAmendments(app.tenant);
+  const created=notifications();
+  assert.equal(created.length,1);
+  assert.equal(created[0][1].program.code,later.code);
+  assert.ok(created[0][1].createdAt.toMillis()>=baseline.successAt.toMillis());
+
+  const eventWrites=()=>store.writes.filter(key=>key.startsWith(app.root+'/programNotifications/')).length;
+  const writesBeforeRepeat=eventWrites();
+  await app.module.syncAmendments(app.tenant);
+  assert.equal(notifications().length,1);
+  assert.equal(eventWrites(),writesBeforeRepeat);
+});
+
+test('falha antes da baseline não transforma o primeiro sucesso em alertas retroativos',async()=>{
+  const store=createStore(),app=instance(store,'program-baseline-retry-first');
+  store.records.set(app.root,{sourceMode:'public',publicMonitoring:true,version:'v1'});
+  app.control.programRows=normalizeTransferPrograms([programFixture.program],programFixture.today).map(row=>({...row,status:'open',matches:[]}));
+  app.control.programLinkFailure=true;
+  await app.module.syncAmendments(app.tenant);
+  assert.equal(store.records.get(app.root+'/sources/programas-transferegov').rows,undefined);
+  app.control.programLinkFailure=false;
+  await app.module.syncAmendments(app.tenant);
+  assert.ok(store.records.get(app.root+'/sources/programas-transferegov').rows.length>0);
+  assert.deepEqual([...store.records.keys()].filter(key=>key.startsWith(app.root+'/programNotifications/')),[]);
+});

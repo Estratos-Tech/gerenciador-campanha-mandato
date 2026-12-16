@@ -3,21 +3,27 @@ import { budgetYears, loaAuthors } from './budget-catalog';
 
 export type Identity = {source:string;id:string;name:string;budgetAuthorCode?:string};
 export type Mandate = {id:number;start:string;end:string};
-type MaterializedScope = {year?:unknown;authorCode?:unknown};
+type MaterializedScope = {year?:unknown;authorCode?:unknown;scope?:unknown;verified?:unknown};
 export function mandateYears(terms:Mandate[], available:number[], currentYear:number) {
   return [...new Set(available.filter(year => year <= currentYear && terms.some(t =>
     year >= Number(t.start.slice(0,4)) && year <= Number(t.end.slice(0,4))
   )))].sort((a,b)=>b-a);
 }
 export function materializedMandateContext(identity:Identity,activeScopes:unknown,identityMatches:boolean,configuredAuthorCode:string,currentYear=new Date().getFullYear()){
-  if(identity?.source!=='camara'||!/^[0-9]+$/.test(identity.id)||!Array.isArray(activeScopes))throw new Error('Histórico materializado do parlamentar indisponível.');
+  if(identity?.source!=='camara'||!/^[0-9]+$/.test(identity.id)||!identityMatches||!Array.isArray(activeScopes))throw new Error('Histórico materializado do parlamentar indisponível.');
   const authorCode=/^\d{4}$/.test(String(identity.budgetAuthorCode||''))?String(identity.budgetAuthorCode):String(configuredAuthorCode||'');
   const years=[...new Set(activeScopes.flatMap((scope:MaterializedScope)=>{
-    const year=Number(scope?.year),sameAuthor=/^\d{4}$/.test(authorCode)&&String(scope?.authorCode||'')===authorCode;
-    return Number.isInteger(year)&&year>=2009&&year<=currentYear&&(identityMatches||sameAuthor)?[year]:[];
-  }))].sort((a,b)=>b-a);
+    const year=Number(scope?.year);
+    return Number.isInteger(year)&&year>=2009&&year<=currentYear&&/^\d{4}$/.test(authorCode)&&scope?.authorCode===authorCode&&scope?.verified===true&&typeof scope?.scope==='string'&&/^[a-f0-9]{64}$/.test(scope.scope)?[year]:[];
+  }))].filter(year=>activeScopes.filter((scope:MaterializedScope)=>scope?.year===year).length===1).sort((a,b)=>b-a);
   if(!years.length)throw new Error('Histórico materializado do parlamentar indisponível.');
   return {name:identity.name,terms:[] as Mandate[],years,sourceUrl:`https://dadosabertos.camara.leg.br/api/v2/deputados/${identity.id}/historico`};
+}
+export function materializedMandateAuthor(identity:Identity,activeScopes:unknown,identityMatches:boolean,configuredAuthorCode:string,year:number){
+  const context=materializedMandateContext(identity,activeScopes,identityMatches,configuredAuthorCode);
+  if(!context.years.includes(year))throw new Error('Autor e exercício não confirmados no histórico materializado.');
+  const authorCode=/^\d{4}$/.test(String(identity.budgetAuthorCode||''))?String(identity.budgetAuthorCode):String(configuredAuthorCode||'');
+  return {name:identity.name,authorCode,year};
 }
 const historyCache=new Map<string,{until:number;value:{name:string;terms:Mandate[];years:number[];sourceUrl:string}}>();
 const historyPending=new Map<string,Promise<{name:string;terms:Mandate[];years:number[];sourceUrl:string}>>();

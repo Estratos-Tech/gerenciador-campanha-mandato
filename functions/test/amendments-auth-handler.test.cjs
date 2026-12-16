@@ -34,6 +34,7 @@ test('benchmark C05 revalida identidade e acesso e usa somente cota RP6 confirma
   position.housePosition=async()=>{throw Error('Fonte simulada indisponível');};
   assert.equal((await handleAmendments(request)).status,'unavailable');
   await scope.update({sourceStatuses:{siop:'partial'}});
+  await scope.collection('sources').doc('siop').update({status:'partial'});
   position.housePosition=async()=>{calls++;throw Error('Não deve consultar comparação com cota parcial');};
   assert.equal((await handleAmendments(request)).rank,null);assert.equal(calls,1);
  }finally{position.housePosition=original;}

@@ -141,7 +141,7 @@ export function repairTransferProgramText(program:TransferProgram):TransferProgr
   return {...program,
     name:repairSourceText(program.name,500),ministry:repairSourceText(program.ministry,200),executor:repairSourceText(program.executor,200),
     budgetAction:repairSourceText(program.budgetAction,120),instrument:repairSourceText(program.instrument,160),qualification:repairSourceText(program.qualification,300),
-    eligibilities:program.eligibilities.map(value=>repairSourceText(value,240)),rpEvidence:repairSourceText(program.rpEvidence,1000),
+    eligibilities:(program.eligibilities || []).map(value=>repairSourceText(value,240)),rpEvidence:repairSourceText(program.rpEvidence,1000),
     matches:(program.matches||[]).map(match=>({...match,requester:match.requester?repairSourceText(match.requester,200):undefined,proponentName:match.proponentName?repairSourceText(match.proponentName,300):undefined})),
     sourceUrl:programSourceUrl(program.sourceId,program.code),
   };

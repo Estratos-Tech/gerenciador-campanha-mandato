@@ -11,7 +11,7 @@ export type HousePosition={
   executionYear:number;
   currentExecution:boolean;
   status:'available'|'unavailable';
-  coverage:'confirmed'|'unavailable';
+  coverage:'confirmed'|'partial'|'unavailable';
   rank:number|null;
   totalDeputies:number|null;
   paidPercentage:number|null;
@@ -62,7 +62,28 @@ async function executions(year:number){
       'codigodaemenda','anodaemenda','codigodoautordaemenda','nomedoautordaemenda',
       'tipodeemenda','valorempenhado','valorpago','valorrestosapagarpagos',
     ]);
-  return {authors:aggregateHouseExecutions(result.rows,year),sourcePublishedAt:version.publishedAt,provenance:{url:version.url,etag:version.etag,memberHash:result.memberHash}};
+  return {rows:result.rows,sourcePublishedAt:version.publishedAt,provenance:{url:version.url,etag:version.etag,memberHash:result.memberHash}};
+}
+
+export function houseAuthorCoverage(rows:readonly Record<string,string>[],deputies:readonly Deputy[]){
+  const names=new Set<string>(),byCode=new Map<string,Set<string>>();
+  for(const row of rows){
+    const name=normalize(row.nomedoautordaemenda),code=String(row.codigodoautordaemenda||'');
+    if(!name||!/^\d{4}$/.test(code))continue;
+    names.add(name);
+    const variants=byCode.get(code)||new Set<string>();variants.add(name);byCode.set(code,variants);
+  }
+  return {matched:deputies.filter(deputy=>names.has(normalize(deputy.name))).length,
+    expected:deputies.length,ambiguousCodes:[...byCode.values()].filter(variants=>variants.size>1).length};
+}
+
+export function unambiguousHouseRows(rows:readonly Record<string,string>[]){
+  const namesByCode=new Map<string,Set<string>>();
+  for(const row of rows){
+    const code=String(row.codigodoautordaemenda||''),name=normalize(row.nomedoautordaemenda);
+    const names=namesByCode.get(code)||new Set<string>();names.add(name);namesByCode.set(code,names);
+  }
+  return rows.filter(row=>namesByCode.get(String(row.codigodoautordaemenda||''))?.size===1);
 }
 
 function cents(value:number){
@@ -105,8 +126,8 @@ export function projectHousePosition(input:{
   // Only positive exact matches to the current Chamber roster enter the universe.
   const chamber=input.authors.filter(author=>deputyNames.has(normalize(author.name)));
   const matches=new Set(chamber.map(author=>normalize(author.name)));
-  if(chamber.length!==input.deputies.length||matches.size!==chamber.length)
-    throw new Error('Composição da Câmara sem correspondência financeira unívoca e completa.');
+  if(!chamber.length||matches.size!==chamber.length)
+    throw new Error('Composição da Câmara sem correspondência financeira unívoca.');
   for(const author of chamber){cents(author.paid);cents(author.committed);}
   const own=chamber.find(author=>author.code===input.authorCode);
   const ownDeputy=own&&deputyNames.get(normalize(own.name));
@@ -121,20 +142,22 @@ export function projectHousePosition(input:{
     let total=0;for(const author of authors){total+=cents(author.paid);if(!Number.isSafeInteger(total))throw new Error('Média acima da precisão segura.');}
     return Math.round(total/authors.length)/100;
   };
-  return {year:input.year,executionYear:input.executionYear,currentExecution:true,status:'available' as const,coverage:'confirmed' as const,rank,
+  const complete=chamber.length===input.deputies.length;
+  return {year:input.year,executionYear:input.executionYear,currentExecution:true,status:'available' as const,coverage:complete?'confirmed' as const:'partial' as const,rank,
     totalDeputies:chamber.length,paidPercentage:Number((ownPaid/quota*100).toFixed(2)),
     houseAveragePercentage:null,stateAveragePercentage:null,state:ownDeputy.state,committedAwaitingPayment:awaiting/100,
     projectedRank,quota:quota/100,sourcePublishedAt:input.sourcePublishedAt,checkedAt,
     rankingBasis:'PUBLISHED_RP6_PAID_INCLUDING_REMAINS' as const,houseAveragePaid:average(chamber),stateAveragePaid:average(stateAuthors),
     universe:{definition:'CURRENT_DEPUTIES_EXACT_NAME' as const,expected:input.deputies.length,matched:chamber.length,excludedAuthors:input.authors.length-chamber.length},
     scenario:{kind:'SIMULATION' as const,additionalPaid:awaiting/100,projectedPaid:projectedPaid/100,rank:projectedRank},provenance:null,
-    message:'RP6 do exercício vigente: pago no exercício mais restos pagos, na posição publicada. Universo: composição atual da Câmara, com correspondência exata e unívoca de nome no arquivo oficial. Empates compartilham posição. Médias em reais; percentuais médios indisponíveis sem cotas individuais dos pares. O cenário simula pagamento do saldo empenhado e não altera a posição oficial nem prevê pagamento.'};
+    message:`RP6 do exercício vigente: pago no exercício mais restos pagos. ${complete?'Universo completo':'Cobertura parcial: posição e médias apenas entre os deputados conciliados; não representam a classificação de toda a Câmara.'} Correspondência exata e unívoca de nome no arquivo oficial. Empates compartilham posição. Médias em reais; percentuais médios indisponíveis sem cotas individuais dos pares. O cenário simula pagamento do saldo empenhado e não prevê pagamento.`};
 }
 
 async function loadHousePosition(year:number,executionYear:number,authorCode:string,quota:number):Promise<HousePosition>{
   if(year!==executionYear)return projectHousePosition({year,executionYear,authorCode,quota,authors:[],deputies:[],senateNames:new Set(),sourcePublishedAt:null});
   const [execution,deputyRows]=await Promise.all([executions(year),deputies()]);
-  return {...projectHousePosition({year,executionYear,authorCode,quota,authors:execution.authors,deputies:deputyRows.rows,senateNames:new Set(),sourcePublishedAt:execution.sourcePublishedAt}),
+  const authors=aggregateHouseExecutions(unambiguousHouseRows(execution.rows),year);
+  return {...projectHousePosition({year,executionYear,authorCode,quota,authors,deputies:deputyRows.rows,senateNames:new Set(),sourcePublishedAt:execution.sourcePublishedAt}),
     provenance:{archive:execution.provenance,chamber:deputyRows.provenance}};
 }
 

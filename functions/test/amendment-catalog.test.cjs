@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {parseBudgetYears,parseAuthors}=require('../lib/budget-catalog');
+const {officialHtml,parseBudgetYears,parseAuthors}=require('../lib/budget-catalog');
 const {mandateYears,assertClientAmendment}=require('../lib/amendment-scope');
 const {parseAutograph}=require('../lib/amendment-legislative');
 test('discovers budget identifiers from the official form, including old exercises',()=>{
@@ -8,6 +8,20 @@ test('discovers budget identifiers from the official form, including old exercis
  assert.equal(years.get(2015),'32');assert.equal(years.get(2025),'149');
  assert.throws(()=>parseBudgetYears('<html>Serviço indisponível</html>'));
  assert.throws(()=>parseBudgetYears('<select id="parameter__ano"><option value=2025||149><option value=2025||150></select>'));
+});
+test('retries a transient Câmara HTTP 500 and reads the official page',async()=>{
+ const original=global.fetch,html='<select id="parameter__ano"><option value="2026||160">2026</option></select>';
+ let calls=0;
+ global.fetch=async()=>new Response(++calls===1?'indisponível':html,{status:calls===1?500:200});
+ try{assert.equal(await officialHtml('https://www.camara.leg.br/orcamento-da-uniao/loa/emendas'),html);assert.equal(calls,2);}
+ finally{global.fetch=original;}
+});
+test('keeps the Câmara unavailable after a second HTTP 500',async()=>{
+ const original=global.fetch;
+ let calls=0;
+ global.fetch=async()=>{calls++;return new Response('indisponível',{status:500});};
+ try{await assert.rejects(officialHtml('https://www.camara.leg.br/orcamento-da-uniao/loa/emendas'),/Consulta da Câmara indisponível \(HTTP 500\)/);assert.equal(calls,2);}
+ finally{global.fetch=original;}
 });
 test('author identity is keyed by official code, preserves same-name authors and rejects conflicts',()=>{
  const rows=parseAuthors([{codAutor:'1234',nomAbrevAutor:'Nome'},{codAutor:'5678',nomAbrevAutor:'Nome'},{codAutor:'1234',nomAbrevAutor:'Nome'}],2025);

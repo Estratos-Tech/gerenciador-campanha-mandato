@@ -1,6 +1,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {projectHousePosition,unavailableHousePosition}=require('../lib/amendments-house-position.js');
+const {projectHousePosition,unavailableHousePosition,houseAuthorCoverage,unambiguousHouseRows}=require('../lib/amendments-house-position.js');
+
+test('reports official author coverage without filling absent deputies as zero',()=>{
+  const deputies=[{name:'Deputado Um',state:'RO'},{name:'Deputado Dois',state:'RO'}];
+  const rows=[{codigodoautordaemenda:'0001',nomedoautordaemenda:'Deputado Um'},
+    {codigodoautordaemenda:'0001',nomedoautordaemenda:'Nome Divergente'}];
+  assert.deepEqual(houseAuthorCoverage(rows,deputies),{matched:1,expected:2,ambiguousCodes:1});
+  assert.deepEqual(unambiguousHouseRows(rows),[]);
+});
 
 test('projects the current Chamber position without mixing a Senate author',()=>{
   const deputies=Array.from({length:500},(_,index)=>({name:`Deputado ${index}`,state:index<8?'RO':'SP'}));
@@ -28,10 +36,16 @@ test('benchmark requires complete unique Chamber membership and handles ties wit
  const result=projectHousePosition({...input,authors:[...authors,extra]});
  assert.equal(result.rank,1);assert.equal(result.projectedRank,1);assert.equal(result.totalDeputies,500);
  assert.equal(result.universe.excludedAuthors,1);assert.equal(result.houseAveragePaid,100);
- for(const invalid of [{authors:authors.slice(1)},{authors:[...authors,{...authors[0],code:'9998'}]},
+ for(const invalid of [{authors:[...authors,{...authors[0],code:'9998'}]},
   {authors:[...authors,authors[0]]},{deputies:[...deputies.slice(1),deputies[1]]},{sourcePublishedAt:null},
   {authors:authors.map((author,i)=>i?author:{...author,paid:Number.MAX_SAFE_INTEGER})}])
   assert.throws(()=>projectHousePosition({...input,...invalid}));
+ const partial=projectHousePosition({...input,authors:authors.slice(1)});
+ assert.equal(partial.coverage,'partial');
+ assert.equal(partial.totalDeputies,499);
+ assert.deepEqual({expected:partial.universe.expected,matched:partial.universe.matched},{expected:500,matched:499});
+ assert.equal(partial.rank,1);
+ assert.match(partial.message,/Cobertura parcial/);
 });
 
 test('benchmark CSV aggregation validates scope and duplicates and sums cents with signed adjustments',()=>{

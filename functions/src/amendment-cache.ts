@@ -40,6 +40,11 @@ export function amendmentScopeHash(year:number,authorCode:string,schemaVersion=A
   return createHash('sha256').update(JSON.stringify([schemaVersion,year,authorCode])).digest('hex');
 }
 
+export function quotaSnapshotCompatible(metadata:(CacheMetadata&{year?:number;authorCode?:string})|null,year:number,authorCode:string){
+  return metadata?.schemaVersion===AMENDMENT_CACHE_SCHEMA_VERSION&&metadata.year===year&&
+    metadata.authorCode===authorCode&&typeof metadata.generatedAt==='number'&&metadata.generatedAt>0;
+}
+
 export function cacheFreshness(metadata:CacheMetadata|null,now=Date.now()){
   const age=metadata?.generatedAt==null?null:Math.max(0,now-metadata.generatedAt);
   const versionOk=metadata?.schemaVersion===AMENDMENT_CACHE_SCHEMA_VERSION;
