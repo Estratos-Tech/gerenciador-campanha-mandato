@@ -1,0 +1,83 @@
+.territory-map .mandate-map {
+  display: block;
+  width: 100%;
+  max-height: 620px;
+  border-radius: 12px;
+  background: var(--color-light-surface-variant);
+}
+.dark .territory-map .mandate-map { background: var(--color-dark-surface-variant); }
+.territory-map .mandate-map path {
+  fill: var(--color-light-primary-container);
+  stroke: var(--color-light-surface);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  transition: fill 120ms ease-out;
+}
+.territory-map .mandate-map path[role="button"] {
+  pointer-events: visibleFill;
+}
+.dark .territory-map .mandate-map path {
+  fill: var(--color-dark-primary-container);
+  stroke: var(--color-dark-surface);
+}
+.territory-map .mandate-map path:hover,
+.territory-map .mandate-map path:focus,
+.territory-map .mandate-map path.selected {
+  fill: var(--color-light-primary);
+  stroke: var(--color-light-on-surface);
+  outline: none;
+}
+.dark .territory-map .mandate-map path:hover,
+.dark .territory-map .mandate-map path:focus,
+.dark .territory-map .mandate-map path.selected {
+  fill: var(--color-dark-primary);
+  stroke: var(--color-dark-on-surface);
+}
+.territory-map .mandate-map path:focus-visible {
+  stroke-width: 3;
+}
+.territory-map .mandate-map-label {
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  fill: var(--color-light-on-surface);
+  stroke: var(--color-light-surface);
+  pointer-events: none;
+  user-select: none;
+}
+.dark .territory-map .mandate-map-label {
+  fill: var(--color-dark-on-surface);
+  stroke: var(--color-dark-surface);
+}
+.territory-map .mandate-map + button {
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 10px;
+  background: var(--color-light-surface);
+  color: var(--color-light-primary);
+  font-weight: 600;
+  padding: 7px 12px;
+}
+.dark .territory-map .mandate-map + button {
+  border-color: var(--color-dark-outline-variant);
+  background: var(--color-dark-surface);
+  color: var(--color-dark-primary);
+}
+.territory-map-selection {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  pointer-events: none;
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 9999px;
+  padding: 7px 12px;
+  background: var(--color-light-surface);
+  color: var(--color-light-on-surface);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 19px;
+}
+.dark .territory-map-selection {
+  border-color: var(--color-dark-outline-variant);
+  background: var(--color-dark-surface);
+  color: var(--color-dark-on-surface);
+}

@@ -1,0 +1,62 @@
+.hero {
+  color: #fff;
+  background: linear-gradient(115deg, #091e50 0%, #0a2a72 58%, #1d4ed8 100%);
+  border: 1px solid rgb(166 197 255 / 22%);
+  box-shadow: 0 16px 32px -20px rgb(10 42 114 / 60%);
+}
+.portrait {
+  width: 76px;
+  height: 88px;
+  flex: 0 0 auto;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 28%);
+  background: rgb(255 255 255 / 8%);
+}
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.ring {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  flex: 0 0 auto;
+}
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ringText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.bar {
+  height: 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-light-surface-variant);
+}
+:global(.dark) .bar {
+  background: var(--color-dark-surface-variant);
+}
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-light-primary);
+}
+:global(.dark) .fill {
+  background: var(--color-dark-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fill {
+    transition: width 220ms ease;
+  }
+}
