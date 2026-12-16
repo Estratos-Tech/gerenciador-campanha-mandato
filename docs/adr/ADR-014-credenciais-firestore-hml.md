@@ -29,3 +29,5 @@ A identidade que autentica o Admin SDK e a raiz de proteção `BB_BANK_CONFIG_KE
 - A entrega de chave na nuvem precisa ser planejada antes de ativar este modo fora do emulador; nenhuma mudança de infraestrutura está incluída.
 
 A revisão de implementação preserva esta decisão: consulta administrativa bancária pode representar ausência comprovada como `not_configured`, sem liberar operações e sem confundir negação com ausência. Projeto efetivo, concorrência da primeira gravação e erros de consumidores são restrições de implementação, documentadas em [Integrações](../integrations.md#cadastro-inicial-bancário-e-correções-da-revisão). A reprodução local de regras publicadas não altera infraestrutura nem autoriza provisionar dados.
+
+O [ADR 062](ADR-062-credencial-siop-por-usuario.md) substitui somente o escopo por tenant da credencial SIOP GraphQL no C03; o Firestore protegido, a chave externa e os demais envelopes mantêm esta decisão.

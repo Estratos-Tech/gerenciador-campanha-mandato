@@ -6,43 +6,17 @@ A reconciliação administrativa C02 v1 do gabinete HML com administrador único
 
 ## Visão geral
 
-O sistema é uma aplicação web React/TypeScript multi-tenant, com frontend compilado pelo Vite e publicado no Firebase Hosting. Firebase Authentication identifica o usuário. O Firestore armazena dados operacionais e o Cloud Functions concentra operações privilegiadas, integrações externas e tarefas agendadas.
+A árvore ativa contém um backend Firebase multi-tenant. Firebase Auth identifica o usuário, Firestore armazena dados operacionais e Cloud Functions concentra autorização, integrações externas e tarefas agendadas. O Next.js em `frontend/` consome os contratos deste backend e possui imagens Docker de desenvolvimento/produção conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). [ADR 039](adr/ADR-039-retirada-vite-transicao-nextjs.md)
 
-```mermaid
-flowchart LR
-  U[Usuário] --> H[Firebase Hosting]
-  H --> F[React + Vite]
-  F --> A[Firebase Auth]
-  F --> D[(Firestore)]
-  F --> C[Cloud Functions\nsouthamerica-east1]
-  C --> D
-  C --> S[(Cloud Storage)]
-  C --> E[Serviços externos]
-  Q[Cloud Scheduler / eventos] --> C
-  W[Webhooks externos] --> C
-```
+| Componente | Responsabilidade | Fonte |
+| --- | --- | --- |
+| Autenticação | Sessão e identidade | Firebase Auth |
+| Dados | Persistência e isolamento por gabinete | Firestore e [regras](../firestore.rules) |
+| Backend | Autorização privilegiada e processamento | `functions/src/`, região `southamerica-east1` |
+| Arquivos | Objetos controlados pelo backend | Cloud Storage e [regras](../storage.rules) |
+| Publicação | Functions, regras e índices | `firebase.json` e [CI/CD](ci-cd.md) |
 
-## Componentes
-
-| Componente   | Responsabilidade                                                        | Fontes principais                                  |
-| ------------ | ----------------------------------------------------------------------- | -------------------------------------------------- |
-| Frontend     | navegação, formulários, consultas em tempo real e apresentação          | `app/`, `components/`, `hooks/`, `lib/`            |
-| Entrada Vite | inicialização do aplicativo publicado                                   | `firebase-app/main.tsx`, `vite.firebase.config.ts` |
-| Autenticação | sessão e identidade do usuário                                          | Firebase Auth, `lib/firebase.ts`                   |
-| Dados        | persistência operacional e isolamento por `tenantId`                    | Firestore, `lib/tenant.ts`, `firestore.rules`      |
-| Backend      | autorização privilegiada, integrações e processamento                   | `functions/src/`                                   |
-| Arquivos     | propostas públicas arquivadas e outros objetos controlados pelo backend | Cloud Storage, `storage.rules`                     |
-| Publicação   | Hosting, Functions, regras e índices                                    | `firebase.json`, `.firebaserc`                     |
-
-### Navegação e carregamento do frontend
-
-O seletor de módulos da barra superior determina o menu lateral a partir das rotas disponíveis no contexto atual. Catálogo, regras de seleção pela URL, filtragem e limites de ativação estão em [Navegação por módulos](frontend-navigation.md). Essa organização de apresentação preserva React/Vite e os limites do ADR 008.
-
-O frontend usa `BrowserRouter`; a URL é a fonte de verdade da seção ativa. `lib/app-routes.ts` concentra os caminhos, a resolução das seções, as rotas públicas e os escopos de dados necessários por área. O Firebase Hosting direciona as rotas da SPA para `index.html`, preservando links diretos, atualização da página e histórico do navegador.
-
-Áreas funcionais externas ao shell são carregadas com `React.lazy` e `Suspense`. Os listeners de coleções operacionais do Firestore são abertos apenas quando a seção ativa declara que consome aquele conjunto de dados; tenant, perfil e autorização continuam sendo carregados no shell. Essa otimização não altera as regras de segurança nem transforma a presença de um link em autorização.
-
-Em desenvolvimento, o shell exibe um exportador global de snapshot visual. Ele serializa o DOM renderizado, o estado não sensível dos controles, o CSS e as mídias acessíveis em um único HTML limitado a 5 MB decimais (5.000.000 bytes). A captura atual preserva o estado visível. A captura completa expande detalhes, accordions, collapsibles e painéis já carregados e força, sem callbacks de negócio, a montagem dos diálogos presentes na árvore React da rota. Modais capturados, inclusive em portais, permanecem disponíveis por um seletor interno entre a tela principal e cada diálogo. Conteúdo de rotas ou componentes ainda não montados e dados que exigiriam nova consulta não são fabricados. Os módulos JavaScript já carregados ficam arquivados de forma inerte no documento enquanto houver espaço; para respeitar o teto, o exportador remove primeiro módulos pesados, depois mantém mídias como referências externas e, em último caso, omite recursos binários do CSS. O conteúdo estrutural, o CSS textual e o runtime estático têm prioridade. Ao reabrir o arquivo, esse runtime bloqueia ações de negócio e não reexecuta React, Firebase ou integrações. Campos de senha, cookies e armazenamento do navegador não fazem parte do artefato.
+Os destinos de navegação e os contratos para a interface estão no [guia do Next.js](specs/stitch-mapa-de-rotas.md).
 
 ## Modos do produto
 
@@ -61,7 +35,7 @@ Em Mandato, `/alertas` reúne as listas de emendas, programas, comunicação ofi
 
 ### Suporte temporário da plataforma
 
-O superadmin pode abrir uma sessão explicitamente vinculada a um gabinete ativo, com justificativa, expiração e permissões C02 selecionadas. O vínculo permanente da conta não muda. Cada Callable adaptada revalida a sessão e a permissão no backend; o token não é autorização para SDK direto. `mandatoPlatform` exige Firebase Auth e autorização persistida, sem App Check; consultas operacionais via `mandatoTeam` continuam exigindo App Check. Consumidores sem suporte explícito negam a chamada. Consulte os [ADRs 021 e 022](adr/ADR-021-sessoes-temporarias-de-suporte.md) e o [contrato C02](specs/mandato-prime-governance-contract.md#sessões-temporárias-de-suporte-da-plataforma).
+O superadmin pode abrir uma sessão explicitamente vinculada a um gabinete ativo, com justificativa, expiração e permissões C02 selecionadas. O vínculo permanente da conta não muda. Cada Callable adaptada revalida a sessão e a permissão no backend; o token não é autorização para SDK direto. `mandatoPlatform` e `mandatoTeam` não exigem App Check, conforme o [ADR 048](adr/ADR-048-desativacao-app-check.md); Firebase Auth e autorização persistida continuam obrigatórios. Consumidores sem suporte explícito negam a chamada. Consulte o [ADR 021](adr/ADR-021-sessoes-temporarias-de-suporte.md) e o [contrato C02](specs/mandato-prime-governance-contract.md#sessões-temporárias-de-suporte-da-plataforma).
 
 ### Acesso direto ao Firestore
 
@@ -98,11 +72,7 @@ Operações instrumentadas recebem um `operationId` no backend e podem receber u
 
 ## Implantação
 
-`npm run deploy` compila frontend e backend e publica Hosting, Functions, regras e índices. O Firebase não garante atomicidade entre todos esses serviços. Em falha parcial, o operador deve conferir quais recursos foram publicados antes de repetir a operação.
-
-O documento HTML da SPA usa cache público curto no navegador e cache compartilhado de cinco minutos, com `stale-while-revalidate`; assets versionados por hash permanecem imutáveis por um ano. O deploy deve sempre publicar HTML e assets no mesmo conjunto.
-
-Consulte [Operação](operations.md), [Modelo de segurança](security-model.md) e os [ADRs](adr/README.md).
+Push validado em `developer` publica Functions nomeadas, regras e índices em HML. As verificações e comandos manuais estão em [Operação](operations.md) e [CI/CD](ci-cd.md). A release de Hosting segue independente. A transição de frontend deve preservar o encaminhamento de contratos financeiros e os links públicos documentados no [guia de integração](specs/stitch-mapa-de-rotas.md).
 
 ## Origem das credenciais em homologação
 
@@ -110,13 +80,15 @@ As integrações HML leem suas configurações protegidas no Firestore remoto pe
 
 ## Emendas: coleta pública e materialização
 
-A navegação de Emendas reconhece subrotas explícitas de consulta e alertas no shell autenticado. As páginas de alertas são carregadas sob demanda e reutilizam as Callables vigentes, com a mesma fronteira administrativa/tenant descrita no [modelo de segurança](security-model.md). A migração de frontend e suas dependências constam no [plano da área](plano-emendas-neural.md).
+A consulta e os alertas de Emendas reutilizam Callables com a fronteira descrita no [modelo de segurança](security-model.md). Os destinos da interface constam no [guia do Next.js](specs/stitch-mapa-de-rotas.md).
 
 O [ADR 015](adr/ADR-015-emendas-fontes-publicas.md) mantém a arquitetura existente: adapters de fontes oficiais → validação de escopo/integridade → snapshots por tenant/autor/exercício → reconciliação → visão materializada e notificações. O frontend consulta a visão via Callable. Complemento autenticado e cobertura setorial permanecem separados da base pública. Datas de posição e consulta são distintas; o preenchimento histórico é progressivo.
 
-## Execução local da branch FNS
+No C03, a credencial SIOP GraphQL pertence ao UID autenticado dentro do gabinete. A coleta agendada não usa essa credencial; a atualização manual autorizada pode usá-la para complementar o retrato compartilhado. O [ADR 062](adr/ADR-062-credencial-siop-por-usuario.md) define o escopo, a migração e os limites desse fluxo.
 
-O frontend Vite e o mesmo backend Callable rodam em containers Compose iniciados por `npm run dev`, com UI do emulador e identidade temporária. Auth/Firestore/Storage continuam HML remotos; o frontend preserva validação DEV/loopback. O [ADR 016](adr/ADR-016-compose-functions-fns.md) registra esta composição. Procedimento em [Operação](operations.md#desenvolvimento-com-docker-compose).
+## Execução local
+
+`npm run dev` inicia Next.js, Functions e Emulator UI em Docker Compose usando Auth, Firestore e Storage remotos de HML. `npm run dev:backend` usa emuladores no projeto demo. Veja [Operação](operations.md#desenvolvimento-com-docker-compose).
 
 ## Diagnóstico de valores em desenvolvimento
 
@@ -124,7 +96,7 @@ O painel de Emendas combina memória financeira, snapshots e operações registr
 
 ## Evolução proposta de identidade e governança
 
-O [ADR 020, proposto](adr/ADR-020-governanca-gabinete-permissoes.md) descreve a evolução para catálogo de ações/perfis, vínculo único por assessor e provisionamento idempotente no Firebase existente. Ainda não altera a arquitetura executada nem habilita permissões novas. Contratos e pré-requisitos de migração estão na [matriz Mandato Prime](specs/mandato-prime-requirements-matrix.md) e no [C02](specs/mandato-prime-governance-contract.md). A [evolução v2](specs/mandato-prime-governance-contract.md#c02-v2--perfis-personalizados-e-navegação) define perfis personalizados por gabinete e uma projeção versionada para o shell Mandato.
+O [ADR 020, aceito](adr/ADR-020-governanca-gabinete-permissoes.md) descreve a evolução para catálogo de ações/perfis, vínculo único por assessor e provisionamento idempotente no Firebase existente. Ainda não altera a arquitetura executada nem habilita permissões novas. Contratos e pré-requisitos de migração estão na [matriz Mandato Prime](specs/mandato-prime-requirements-matrix.md) e no [C02](specs/mandato-prime-governance-contract.md). A [evolução v2](specs/mandato-prime-governance-contract.md#c02-v2--perfis-personalizados-e-navegação) define perfis personalizados por gabinete e uma projeção versionada para o shell Mandato.
 
 ## Legislativo C06 aditivo
 
@@ -142,36 +114,73 @@ O perfil próprio aditivo `mandato-self` persiste preferências em coleção pri
 
 `mandato-intake` e `mandato-event-surveys` continuam no monólito Callable/Firestore: credenciais opacas distinguem submissão/retirada, emissores são revalidados e transações mantêm cotas/recibos/contagens. Não criam endpoint HTTP livre, conta, transporte, pessoa ou efeito político implícito. Contratos locais [C07](specs/mandato-prime-political-contract.md#captação-por-credencial-do-assessor-rf-06) e [C08](specs/mandato-prime-events-contract.md#pesquisas-operacionais-rf-29); gates permanecem desativados.
 
-A implementação C02 v2 adiciona política de perfis personalizados, operações transacionais e projeção de navegação no backend Callable existente, sob gate desativado. O preparador produz plano privado sem aplicar migração. Não converte contas v1; a compatibilidade operacional limita-se aos consumidores e ações descritos na fronteira comum abaixo. Esquema e rollout: [C02 v2](specs/mandato-prime-governance-contract.md#implementação-local-do-backend-v2), dentro da proposta do ADR 020.
+A implementação C02 v2 adiciona política de perfis personalizados, operações transacionais e projeção de navegação no backend Callable existente, sob gate desativado. O preparador produz plano privado sem aplicar migração. Não converte contas v1; a compatibilidade operacional limita-se aos consumidores e ações descritos na fronteira comum abaixo. Esquema e rollout: [C02 v2](specs/mandato-prime-governance-contract.md#implementação-local-do-backend-v2), conforme o ADR 020 aceito.
 
 `mandato-authorization` integra os resolvedores v1/v2 aos consumidores operacionais, mantendo os envelopes de domínio e o monólito modular. A versão de autorização é derivada dos documentos persistidos; não há fallback para v1. Entradas legadas adaptadas sem equivalência recebem uma barreira de versão e os destinos disponíveis são configurados pelo servidor por família/gate. Escopo e pendências constam no [C02](specs/mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2); nenhuma migração ou ativação foi incorporada a esses leitores.
 
 `mandato-membership-v2` confirma convite/estado em Firestore sem efeito em Auth; `mandato-initial-governance` atribui explicitamente o primeiro gestor após a ativação verificada. Os adaptadores de plataforma/ativação/onboarding permanecem Callables do monólito. `mandato-cutover-v2` implementa ensaio interno paginado com fechamento do guard, posições duráveis e rollback conservador; é recusado fora do emulador demo. Não introduzem plataforma ou arquitetura diferente. Contrato e preparação operacional no [C02](specs/mandato-prime-governance-contract.md#ensaio-local-de-aplicação-e-rollback).
 
-A rota `/ativar-mandato` monta `MandatoOnboardingPage` fora do shell operacional para que um convite aceito possa concluir configuração enquanto o tenant ainda está em onboarding. A página autentica com Firebase, exige e-mail verificado e consome as Callables `mandatoActivation` e `mandatoOnboarding`; não provisiona conta nem altera permissões diretamente. Os gates de backend/App Check continuam controlando a integração por ambiente.
+A rota `/ativar-mandato` monta a ativação fora do shell operacional. A página autentica com Firebase e consome `mandatoDeploymentActivation` para C10 ou `mandatoActivation` para convite legado C02. O aceite C10 aceita e-mail Auth ainda não confirmado quando corresponde ao destinatário e ao token; C02 conserva sua exigência de verificação. A confirmação C10 passa a Meu Perfil após a entrada. Os gates de backend continuam controlando a integração por ambiente.
 
 ## Plataforma Mandato C10
 
 O módulo `functions/src/mandato-platform-billing.ts` concentra planos versionados, implantação independente do aceite e faturamento manual. A política comum v2 lê o teto do acordo no mesmo contexto transacional; a navegação recebe a mesma interseção. SDK direto das coleções C10 é negado. Callables, snapshots, calendário e limites no [contrato C10 v1](specs/mandato-prime-platform-billing-contract.md), decisão no [ADR 024](adr/ADR-024-planos-implantacao-faturamento-mandato.md). Não há gateway nem scheduler financeiro nesta versão.
 
-O [ADR 025](adr/ADR-025-destinatario-recuperavel-implantacao.md) define o endereço de convite recuperável: envelope AES-GCM privado no acordo C10, consulta exclusiva do superadmin em detalhes e HMAC mantido para validar o aceite. A confirmação de identidade ocorre depois da implantação e antes do aceite do administrador.
+O [ADR 061](adr/ADR-061-antecipacao-acesso-plano.md) permite antecipar apenas o teto de acesso do próximo plano aditivo já agendado. O acordo mantém uma referência privada `earlyAccess`; a autorização C02 a lê na mesma transação e avança a revisão de política. Termos comerciais e faturas continuam usando a competência e o dia de vencimento originais.
 
-O [ADR 026](adr/ADR-026-cadastro-auth-pelo-convidado.md) permite cadastro de senha pelo convidado diretamente no Firebase Auth. Inspeção C10/C02 seleciona a família do convite; aceite mantém identidade verificada e autorização de backend. Login após aceite C10 não usa o onboarding legado de configuração.
+A autogestão de perfis e a autodesativação do administrador do plano são exceções C02 v2 verificadas no servidor pelo acordo C10 e pelo perfil `plan_administrator`. Continuam transacionais, sujeitas ao teto do plano, à delegação e à permanência de outro gestor ativo. A tela usa uma indicação de capacidade retornada pela Callable, sem decidir a autorização. Decisão no [ADR 054](adr/ADR-054-autogestao-administrador-plano.md).
 
-O [ADR 027](adr/ADR-027-email-do-convite-na-ativacao.md) permite consultar o destinatário pelo token válido do convite C10. A ativação preenche e bloqueia o endereço retornado; tokens indisponíveis não revelam e-mail. Sem envelope em cadastro antigo, reemitir o convite. O aceite continua exigindo e-mail verificado e correspondente ao HMAC.
+O [ADR 057](adr/ADR-057-delegacao-administrador-plano.md) permite ao administrador vinculado delegar as ações permitidas pelo plano e pelo guard, sem exigir que as possua; a autorização para executar cada operação continua baseada nos próprios perfis.
 
-O [ADR 028](adr/ADR-028-email-no-fragmento-do-convite.md) define o e-mail codificado no fragmento do link C10. A inspeção valida o endereço contra HMAC antes de retornar ou preencher o campo; alteração na URL não altera o destinatário nem concede acesso. Aceite usa exclusivamente identidade Auth verificada. Sem envelope em acordo antigo, o endereço fornecido no link e correspondente ao HMAC permite recuperar o campo sem migrar dados.
+O [ADR 058](adr/ADR-058-mapa-territorial-hml.md) registra uma exceção administrativa específica de homologação para liberar a consulta territorial no plano vigente e ao administrador inicial do gabinete Fernando Máximo.
 
-O [ADR 029](adr/ADR-029-app-check-ativacao-emulador.md) dispensa App Check somente em `mandatoDeploymentActivation` e `mandatoActivation` no emulador HML com as três variáveis de execução validadas. Em HML remoto/produção o enforcement permanece. A inspeção continua validando o convite e o aceite exige Auth/e-mail verificado; login CLI não autentica o navegador.
+O [ADR 059](adr/ADR-059-estrategias-assessoria-legislativa.md) inclui leitura, escrita e análise de Estratégias no perfil de sistema C02 `assessor_legislativo`. O teto efetivo dos planos C10 inclui essas ações sem reescrever termos comerciais; a atribuição ativa do perfil e a autorização por tenant continuam necessárias.
 
-O [ADR 030](adr/ADR-030-ativacao-automatica-apos-aceite.md) ativa automaticamente implantações C10 prontas no aceite verificado. Convites já aceitos podem retomar a ativação por uma mutação autenticada exclusiva do administrador vinculado; o login relê C01 após sucesso. C01 permanece read-only e implantação incompleta/pausada/cancelada não libera acesso. A data de ativação efetiva conserva a regra comercial da primeira competência no mês seguinte.
+O [ADR 025](adr/ADR-025-destinatario-recuperavel-implantacao.md) define o endereço de convite recuperável: envelope AES-GCM privado no acordo C10, consulta exclusiva do superadmin em detalhes e HMAC mantido para validar o aceite. O [ADR 047](adr/ADR-047-aceite-antes-da-confirmacao.md) coloca a confirmação de e-mail após o aceite C10.
 
-O [ADR 031](adr/ADR-031-reutilizacao-conta-gabinete-cancelado.md) permite reutilizar a conta Auth do administrador de gabinete C10 cancelado somente pelo novo aceite verificado. Perfil/binding são substituídos atomicamente, sem herdar permissões antigas; o vínculo anterior é arquivado em `mandatoBillingAgreements/{oldTenant}/formerAdministrators/{actorHash}`. Contador de gestores antigo é ajustado e histórico financeiro permanece preservado. Não reassociar conta de gabinete ativo, onboarding ou pausado, plataforma, legado, perfil desativado ou vínculo inconsistente.
+O [ADR 026](adr/ADR-026-cadastro-auth-pelo-convidado.md) permite cadastro de senha pelo convidado diretamente no Firebase Auth. Inspeção C10/C02 seleciona a família do convite; o aceite C10 confere e-mail Auth e HMAC sem exigir verificação prévia, conforme ADR 047. Login após aceite C10 não usa o onboarding legado de configuração.
 
-A fronteira de App Check de `mandatoTeam` no runtime local segue o [ADR 033](adr/ADR-033-app-check-governanca-emulador.md): somente o emulador HML explícito dispensa atestação, preservando Firebase Auth e autorização C02.
+O [ADR 027](adr/ADR-027-email-do-convite-na-ativacao.md) permite consultar o destinatário pelo token válido do convite C10. A ativação preenche e bloqueia o endereço retornado; tokens indisponíveis não revelam e-mail. Sem envelope em cadastro antigo, reemitir o convite. O aceite exige e-mail correspondente ao HMAC.
 
-A prévia Stitch TEST contém as rotas de Consulta e Alertas de Programas (`/budget/programas`, `/budget/alertas-programas`), com fonte sintética isolada por sessão. O [C04-P1](specs/mandato-prime-programs-contract.md) descreve a correspondência com as operações existentes do módulo Emendas e os limites da apresentação; essa prévia não adiciona endpoints nem modifica os monitores de produção.
+O [ADR 028](adr/ADR-028-email-no-fragmento-do-convite.md) define o e-mail codificado no fragmento do link C10. A inspeção valida o endereço contra HMAC antes de retornar ou preencher o campo; alteração na URL não altera o destinatário nem concede acesso. Aceite usa exclusivamente a identidade Auth. Sem envelope em acordo antigo, o endereço fornecido no link e correspondente ao HMAC permite recuperar o campo sem migrar dados.
 
-## Adoção política no Stitch TEST
+O [ADR 048](adr/ADR-048-desativacao-app-check.md) dispensa App Check em todas as Callables, inclusive ativação C10/C02, após a publicação do backend atualizado. A inspeção continua validando o convite e o aceite exige Auth com e-mail correspondente ao destinatário; login CLI não autentica o navegador.
 
-O shell React/Vite TEST compõe diretório e suíte C07–C09 com componentes Stitch, paleta central e estado sintético por sessão/tenant. A seleção da fonte mantém a prévia separada das Callables reais e revalida permissões nas operações simuladas. `feedback` mapeia a Callable existente `mandatoFeedback`; não introduz novo endpoint ou arquitetura. [Etapas, rotas, validação e limites](specs/mandato-prime-political-stitch-progress.md). Os gates e a infraestrutura remota permanecem inalterados por essa adoção.
+O [ADR 030](adr/ADR-030-ativacao-automatica-apos-aceite.md) ativa automaticamente implantações C10 prontas no aceite. Convites já aceitos podem retomar a ativação por uma mutação autenticada exclusiva do administrador vinculado; o login relê C01 após sucesso. C01 permanece read-only e implantação incompleta/pausada/cancelada não libera acesso. A data de ativação efetiva conserva a regra comercial da primeira competência no mês seguinte.
+
+O [ADR 031](adr/ADR-031-reutilizacao-conta-gabinete-cancelado.md) registra a reutilização da conta Auth do administrador de gabinete C10 cancelado no novo aceite. O ADR 047 restringe a criação de implantações a destinatários sem conta preexistente. Perfil/binding são substituídos atomicamente, sem herdar permissões antigas; o vínculo anterior é arquivado em `mandatoBillingAgreements/{oldTenant}/formerAdministrators/{actorHash}`. Não reassociar conta de gabinete ativo, onboarding ou pausado, plataforma, legado, perfil desativado ou vínculo inconsistente.
+
+`mandatoTeam` não exige atestação em nenhum ambiente na versão atual do código; preserva Firebase Auth e autorização C02, conforme o [ADR 048](adr/ADR-048-desativacao-app-check.md).
+
+## Frontend Next.js em integração
+
+A inspeção dos convites C10/C02 é pública mediante token. Aceite e retomada exigem Firebase Auth e validação do destinatário, sem App Check, conforme o [ADR 048](adr/ADR-048-desativacao-app-check.md).
+
+O código importado está em `frontend/`, com sessão Firebase e adapters Callable conectados às telas originais do ZIP. A adaptação visual e funcional é parcial; veja a [análise por tela](specs/mandato-prime-frontend-integration.md). O empacotamento e a execução Docker usam `frontend/Dockerfile`, `compose.yaml` (dev) e `compose.prod.yaml` (standalone de produção), conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). O backend publicado permanece Firebase; o corte de hospedagem pública continua posterior, sem alteração da release vigente.
+
+
+A transição da administração global para grants vinculados ao IAM está em implementação local e descrita no [ADR 041](adr/ADR-041-superadmin-iam.md). O gate permanece desligado; a arquitetura vigente só muda após validação e corte autorizados.
+
+A edição da política IAM do projeto usa autorização delegada da conta proprietária via Resource Manager. A identidade de execução consulta a política e o Google Cloud executa a alteração em nome do proprietário. [ADR 042](adr/ADR-042-gestao-iam-delegada.md)
+
+O envio explícito de convites C10 usa recibo transacional antes do SMTP Hostinger, com estados `accepted`, `failed` e `delivery_unknown`. Criação/reemissão continuam separadas da comunicação externa; verificação de titularidade continua no Firebase Auth. Consulte o [ADR 044](adr/ADR-044-envio-email-convite-implantacao.md).
+
+## Central de e-mails
+
+A central registra novos envios pela Hostinger em `platformEmailDeliveries`, com destinatário cifrado, metadados e estados de tentativa. A leitura global ocorre pela Callable C10 autorizada; SDK direto é negado. A confirmação da própria conta usa `mandatoAccountEmail` e links gerados pelo Firebase Admin SDK, sem conceder acesso ao gabinete. Contratos, dados e limites: [Central de e-mails](specs/platform-email-delivery-contract.md) · [ADR 045](adr/ADR-045-central-emails-hostinger.md).
+
+O [ADR 046](adr/ADR-046-contato-parlamentar-contas-implantacao.md) acrescenta contato parlamentar cifrado obrigatório para novas implantações e consulta de contas Auth por vínculos do gabinete, exclusivamente pela plataforma. Cadastro permanece no Firebase Auth com unicidade por e-mail; existência da conta não concede acesso ao gabinete. Contrato e limites: [C10](specs/mandato-prime-platform-billing-contract.md#contato-parlamentar-e-consulta-de-contas-v110).
+
+O arquivamento de perfis de sistema sem vínculos ativos segue o [ADR 049](adr/ADR-049-arquivamento-perfis-sistema.md).
+
+A integração de Meu Resultado usa projeção C02 por gabinete, definida no [ADR 050](adr/ADR-050-meu-resultado-c02.md) e no [contrato v1](specs/mandato-prime-my-result-contract.md).
+
+A liberação administrativa de Meu Resultado em homologação foi autorizada no recorte do [ADR 051](adr/ADR-051-permissoes-meu-resultado-hml.md).
+
+O vínculo automático ao parlamentar oficial, a persistência por exercício e a seleção inicial da candidatura mais recente confirmada seguem o [ADR 052](adr/ADR-052-candidatura-do-parlamentar-por-exercicio.md).
+
+Território histórico, leitura/OAuth C02 do Instagram e análise pontual seguem o [ADR 053](adr/ADR-053-meu-resultado-territorio-e-instagram.md). Meu Resultado não contém conversa; sua integração futura pertence ao AI Mandato Coach, conforme o C09.
+
+O percentual histórico consulta o denominador oficial por cargo/turno/UF em arquivo TSE separado, nos limites do leitor ZIP existente, conforme o [ADR 055](adr/ADR-055-percentual-eleitoral-historico.md).
+
+O cargo eleitoral da candidatura pode variar por exercício sem alterar a identidade parlamentar do gabinete; a busca nos cargos parlamentares e a renovação de evidências seguem o [ADR 056](adr/ADR-056-cargo-eleitoral-por-exercicio.md).

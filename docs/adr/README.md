@@ -18,7 +18,7 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 - [ADR 005 — Monólito modular com API baseada em Firebase Callable](ADR-005-monolito-modular-e-api-callable.md)
 - [ADR 006 — Preservação de evidência de fontes oficiais](ADR-006-evidencia-de-fontes-oficiais.md)
 - [ADR 007 — Processamento assíncrono com deduplicação e idempotência](ADR-007-processamento-assincrono-e-idempotencia.md)
-- [ADR 008 — Frontend SPA em React e Vite](ADR-008-frontend-spa-react-vite.md)
+- [ADR 008 — Frontend SPA em React e Vite (substituído)](ADR-008-frontend-spa-react-vite.md)
 - [ADR 009 — Observabilidade estruturada e rastreável](ADR-009-observabilidade-rastreavel.md)
 - [ADR 010 — Visão materializada de emendas por tenant](ADR-010-visao-materializada-emendas.md)
 - [ADR 014 — Credenciais de integrações no Firestore HML](ADR-014-credenciais-firestore-hml.md)
@@ -31,7 +31,7 @@ ADRs registram decisões duradouras, seu contexto e consequências. Eles não s�
 
 - [ADR 019 — Diagnóstico de valores de emendas em desenvolvimento](ADR-019-diagnostico-dev-emendas.md)
 
-- [ADR 020 — Governança de gabinete e permissões por ação (proposto)](ADR-020-governanca-gabinete-permissoes.md)
+- [ADR 020 — Governança de gabinete e permissões por ação (aceito)](ADR-020-governanca-gabinete-permissoes.md)
 - [ADR 021 — Sessões temporárias de suporte da plataforma](ADR-021-sessoes-temporarias-de-suporte.md)
 - [ADR 022 — App Check no console da plataforma](ADR-022-app-check-plataforma.md)
 - [ADR 023 — Ciclo de vida, pausa e cancelamento de tenants](ADR-023-ciclo-de-vida-de-tenants.md)
@@ -65,3 +65,38 @@ Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome c
 - [ADR 036 — Gemini no chat factual](ADR-036-gemini-chat-factual.md)
 
 - [ADR 037 — Leituras múltiplas no chat factual](ADR-037-leituras-multiplas-chat-factual.md)
+
+- [ADR 038 — Invocação sem checagem IAM nas Functions de produção](ADR-038-invocacao-sem-checagem-iam-producao.md)
+- [ADR 039 — Retirada do Vite e transição para Next.js](ADR-039-retirada-vite-transicao-nextjs.md)
+
+- [ADR 040 — Next.js em containers de desenvolvimento e produção](ADR-040-nextjs-docker-dev-prod.md)
+
+- [ADR 041 — Administração global vinculada ao IAM (aceito)](ADR-041-superadmin-iam.md)
+- [ADR 042 — Gestão delegada do IAM do projeto](ADR-042-gestao-iam-delegada.md)
+- [ADR 043 — Inspeção de convite sem App Check](ADR-043-inspecao-convite-sem-app-check.md)
+- [ADR 044 — Envio por e-mail do convite de implantação](ADR-044-envio-email-convite-implantacao.md)
+
+- [ADR 045 — Central de e-mails pela Hostinger](ADR-045-central-emails-hostinger.md)
+
+- [ADR 046 — Contato parlamentar e contas da implantação](ADR-046-contato-parlamentar-contas-implantacao.md)
+- [ADR 047 — Aceite antes da confirmação do e-mail](ADR-047-aceite-antes-da-confirmacao.md)
+- [ADR 048 — Desativação do App Check nas Callables](ADR-048-desativacao-app-check.md)
+
+- [ADR 049 — Arquivamento de perfis de sistema](ADR-049-arquivamento-perfis-sistema.md)
+
+- [ADR 050 — Meu Resultado no gabinete C02](ADR-050-meu-resultado-c02.md)
+
+- [ADR 051 — Permissões de Meu Resultado em homologação](ADR-051-permissoes-meu-resultado-hml.md)
+
+- [ADR 052 — Candidatura do parlamentar por exercício](ADR-052-candidatura-do-parlamentar-por-exercicio.md)
+
+- [ADR 053 — Território e Instagram em Meu Resultado](ADR-053-meu-resultado-territorio-e-instagram.md)
+- [ADR 054 — Autogestão do administrador do plano](ADR-054-autogestao-administrador-plano.md)
+- [ADR 055 — Percentual eleitoral histórico com denominador do TSE](ADR-055-percentual-eleitoral-historico.md)
+- [ADR 056 — Cargo eleitoral por exercício do parlamentar](ADR-056-cargo-eleitoral-por-exercicio.md)
+- [ADR 057 — Delegação pelo administrador do plano](ADR-057-delegacao-administrador-plano.md)
+- [ADR 058 — Acesso ao Mapa Territorial em homologação](ADR-058-mapa-territorial-hml.md)
+- [ADR 059 — Estratégias para assessoria legislativa](ADR-059-estrategias-assessoria-legislativa.md)
+- [ADR 060 — Leitura de planos eleitorais em homologação](ADR-060-leitura-planos-eleitorais-hml.md)
+- [ADR 061 — Antecipação do acesso ao plano agendado](ADR-061-antecipacao-acesso-plano.md)
+- [ADR 062 — Credencial SIOP por usuário](ADR-062-credencial-siop-por-usuario.md)
