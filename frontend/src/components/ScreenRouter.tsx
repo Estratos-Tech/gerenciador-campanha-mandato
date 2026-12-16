@@ -1,0 +1,418 @@
+"use client";
+
+import { DiretorioLiderancasView, PerfilLiderancaView } from "./screens/LeadershipDossier";
+import React, { Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, Landmark, LogOut, Moon, Shield, Sun } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { ConsultaProgramasView, AlertasProgramasView } from "@/components/screens/ProgramsViews";
+import { FinanceLegacyPreview } from "@/components/screens/FinanceLegacyPreview";
+import { StrategyView } from "@/components/screens/StrategyView";
+import { ElectoralPlansPanel } from "@/components/integration/ElectoralPlansPanel";
+import { useMandato } from "@/components/MandatoProvider";
+import { ALL_SCREENS } from "@/lib/navigation";
+import { GlassPanel } from "@/components/ui/SpatialPrimitives";
+import {
+  DashboardExecutivoView,
+  PosicaoCamaraView,
+  RestosAPagarView,
+} from "@/components/screens/BudgetCoreViews";
+import { BeneficiariosEntidadesView } from "@/components/screens/BeneficiariesView";
+import { AcompanhamentoKanbanView } from "@/components/screens/AmendmentTrackingView";
+import { ConsultaEmendasConnectedView, DetalheEmendaConnectedView } from "@/components/screens/AmendmentsConnectedViews";
+import {
+  AlertasExecucaoView,
+  CertificadoApisView,
+  EmpenhosOrdensView,
+  FinanceiroView,
+  PagamentosView,
+  ReembolsosView,
+  RegistrosManuaisView,
+} from "@/components/screens/FinanceAndOpsViews";
+import {
+  CadastroProposicaoView,
+  MonitoramentoLegislativoView,
+  ProducaoLegislativaView,
+} from "@/components/screens/LegislativeViews";
+import { LegislativeResearchView } from "@/components/screens/LegislativeResearchView";
+import {
+  MapaTerritorialView,
+  MeuResultadoView,
+  Resultados2026View,
+} from "@/components/screens/ResultsAndMapViews";
+import {
+  AgendaEventosView,
+  AgendaOficialView,
+  AnotacoesEventoView,
+  CadastroEventoView,
+  CartaoQrAssessorView,
+  DetalheEventoView,
+  InscricaoPublicaView,
+  ModoRecepcaoView,
+  PortariaCheckinView,
+} from "@/components/screens/EventsAndAgendaViews";
+import {
+  AcervoFotosView,
+  CadastroLiderancaView,
+  ComunicacaoSegmentadaView,
+  ResumoTerritorialDiscursoView,
+  RetrospectivaRelatoriosView,
+} from "@/components/screens/OutreachAndCommsViews";
+import {
+  AiMandatoCoachView,
+  AppShellC02View,
+  GestaoAcessosView,
+  LoginMandatoView,
+  MeuPerfilView,
+  OnboardingMandatoView,
+  SuperadminConsoleView,
+} from "@/components/screens/CabinetAndSystemViews";
+
+const OfficialNewsView = React.lazy(() => import("@/components/screens/OfficialNewsView"));
+
+function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; support: boolean }) {
+  const searchParams = useSearchParams();
+  const inviteTeamToken = searchParams.get("conviteEquipe");
+  const { user, authReady, accessLoading, accessError, darkMode, toggleDarkMode, logOut } = useMandato();
+  const invitation = Boolean(inviteTeamToken && /^[A-Za-z0-9_-]{43}$/.test(inviteTeamToken));
+
+  if (!invitation && (!authReady || accessLoading)) return <WorkspaceSkeleton />;
+  if (!invitation && accessError) return <AccessStatus />;
+  if (!invitation && !workspace && !support) return <UnavailableScreen denied />;
+
+  if (invitation || (support && !workspace)) {
+    return (
+      <div className="min-h-screen flex flex-col frosted-screen-container">
+        <header className="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
+              <Landmark className="w-4 h-4" />
+            </span>
+            <div className="flex flex-col">
+              <span className="font-headline text-title-md leading-none">Mandato Prime</span>
+              <span className="text-label-sm text-light-outline leading-none mt-0.5">
+                {support && !invitation ? "Suporte Auditado (Somente Leitura)" : "Convite de Equipe"}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {support && !invitation && (
+              <Link
+                href="/superadmin-console"
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <Shield className="w-3.5 h-3.5" />
+                <span>Console Superadmin</span>
+              </Link>
+            )}
+            {(!support || invitation) && (
+              <Link
+                href="/entrar"
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
+              >
+                <span>Ir para Login</span>
+              </Link>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => void logOut()}
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm text-light-on-surface-variant hover:text-light-error"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sair</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"}
+              className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant"
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+        </header>
+        <main className="flex-1 max-w-5xl w-full mx-auto p-gutter-lg">
+          <GestaoAcessosView key={user?.uid ?? "visitante"} invitationOnly={invitation} />
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <AppShell>
+      <GestaoAcessosView key={user?.uid} />
+    </AppShell>
+  );
+}
+
+// The imported screens that still use fixtures or lack a compatible API remain
+// available in source for their integration stages.
+const pendingScreens = new Set([
+  "inscricao-publica", "cartao-qr-assessor", "portaria-checkin", "modo-recepcao",
+  "agenda-eventos", "cadastro-evento", "detalhe-evento", "anotacoes-evento",
+  "acervo-fotos", "comunicacao-segmentada",
+  "cadastro-lideranca", "financeiro", "pagamentos", "reembolsos",
+  "resumo-territorial-discurso",
+  "producao-legislativa", "registros-manuais",
+  "ai-mandato-coach",
+]);
+
+const skeletonBar = "skeleton-shimmer rounded motion-reduce:animate-none";
+
+function WorkspaceSkeleton({ map = false }: { map?: boolean }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Carregando sessão e permissões</span>
+      <div aria-hidden="true" className="min-h-screen">
+        <div className="border-b border-light-outline-variant/50 bg-light-surface/75 px-gutter-md dark:border-dark-outline-variant/50 dark:bg-dark-surface/75">
+          <div className="flex h-16 items-center justify-between gap-4">
+            <div className={`${skeletonBar} h-6 w-36 max-w-[45%]`} />
+            <div className={`${skeletonBar} h-6 w-44 max-w-[45%]`} />
+          </div>
+          <div className="flex h-12 items-center">
+            <div className={`${skeletonBar} h-4 w-40`} />
+          </div>
+        </div>
+        <div className="flex items-start gap-gutter-md p-gutter-md">
+          <GlassPanel className="hidden w-60 shrink-0 space-y-4 p-4 lg:block">
+            {[1, 2, 3, 4, 5].map(row => (
+              <div key={row} className={`${skeletonBar} h-8 w-full`} />
+            ))}
+          </GlassPanel>
+          <div className="min-w-0 flex-1 space-y-gutter-md">
+            <div className="space-y-3 py-2">
+              <div className={`${skeletonBar} h-4 w-28`} />
+              <div className={`${skeletonBar} h-8 w-56 max-w-full`} />
+              <div className={`${skeletonBar} h-4 w-80 max-w-full`} />
+            </div>
+            <div className={map ? "grid gap-gutter-md xl:grid-cols-[1.15fr_1fr]" : "grid gap-gutter-md"}>
+              <GlassPanel className="p-gutter-md">
+                <div className={`${skeletonBar} ${map ? "h-64" : "h-28"} w-full`} />
+              </GlassPanel>
+              <div className={map ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 md:grid-cols-3"}>
+                {Array.from({ length: map ? 4 : 3 }, (_, index) => (
+                  <GlassPanel key={index} className="space-y-3 p-gutter-md">
+                    <div className={`${skeletonBar} h-4 w-1/2`} />
+                    <div className={`${skeletonBar} h-8 w-3/4`} />
+                  </GlassPanel>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AccessStatus() {
+  const { accessError, refreshSessionContext } = useMandato();
+  const denied = accessError?.code === "permission-denied";
+  const expired = accessError?.code === "unauthenticated";
+  return (
+    <main className="min-h-screen grid place-items-center p-4">
+      <GlassPanel className="w-full max-w-lg p-6">
+        <h1 className="font-headline text-headline-md">
+          {expired ? "Sessão expirada" : denied ? "Acesso indisponível" : "Não foi possível verificar seu acesso"}
+        </h1>
+        <div className="mt-3 flex flex-col gap-4">
+          <p role="alert" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {expired ? "Entre novamente para acessar o gabinete." : denied ? accessError?.message : "A consulta da sessão ou das permissões falhou. Tente novamente."}
+          </p>
+          {accessError?.source && (
+            <details className="text-body-sm">
+              <summary className="cursor-pointer">Detalhes para suporte</summary>
+              <p className="mt-2">
+                Consulta: {accessError.source === "navigation" ? "permissões de navegação" : "acesso da conta"}.
+                {" "}Código: <span className="font-mono">{[
+                  "unauthenticated", "permission-denied", "failed-precondition", "unavailable",
+                  "deadline-exceeded", "internal", "unknown", "invalid-argument", "resource-exhausted",
+                ].includes(accessError.code) ? accessError.code : "unknown"}</span>.
+                {accessError.reason && /^[A-Z_]{1,64}$/.test(accessError.reason) && <> Motivo: <span className="font-mono">{accessError.reason}</span>.</>}
+              </p>
+            </details>
+          )}
+          {!expired && <button type="button" onClick={() => void refreshSessionContext()} className="self-start rounded prime-gradient px-4 py-2 text-label-sm text-light-on-primary">
+            Tentar novamente
+          </button>}
+          <Link href="/entrar" className="underline text-body-sm">{expired ? "Ir para o login" : "Voltar à entrada"}</Link>
+        </div>
+      </GlassPanel>
+    </main>
+  );
+}
+
+function UnavailableScreen({ denied = false }: { denied?: boolean }) {
+  return (
+    <main className="min-h-screen grid place-items-center p-4">
+      <GlassPanel className="w-full max-w-lg p-6">
+        <h1 className="font-headline text-headline-md">{denied ? "Acesso indisponível" : "Tela em integração"}</h1>
+        <Link className="mt-4 inline-block underline" href="/entrar">Voltar à entrada</Link>
+      </GlassPanel>
+    </main>
+  );
+}
+
+function IntegrationScreen() {
+  return (
+    <section className="flex min-h-[45vh] items-center justify-center p-4">
+      <GlassPanel className="w-full max-w-lg p-6">
+        <h1 className="font-headline text-headline-md">Tela em integração</h1>
+        <Link className="mt-4 inline-block underline" href="/dashboard">Ir ao Dashboard</Link>
+      </GlassPanel>
+    </section>
+  );
+}
+
+export function ScreenRouter({
+  slug,
+  routeParams,
+}: {
+  slug: string;
+  routeParams?: Record<string, string>;
+}) {
+  const { user, authReady, accessLoading, accessError, accessContext, navigationContext, supportToken } = useMandato();
+  const verified = Boolean(user && accessContext?.uid === user.uid);
+  const platform = verified && accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter");
+  const screen = ALL_SCREENS.find(item => item.id === slug);
+  const workspace = Boolean(verified && accessContext?.workspace?.authorizationMode === "c02-v2" &&
+    accessContext.capabilities.includes("workspace.enter") &&
+    accessContext.workspace.tenantId === navigationContext?.tenantId &&
+    screen && (slug === "meu-perfil" || (screen.destinationId ? navigationContext?.destinationIds.includes(screen.destinationId) : slug === "app-shell")));
+
+  switch (slug) {
+    case "entrar":
+    case "login-mandato":
+      return <LoginMandatoView />;
+    case "ativar-mandato":
+    case "onboarding-mandato":
+      return <OnboardingMandatoView />;
+    case "gestao-acessos":
+      return (
+        <Suspense
+          fallback={<WorkspaceSkeleton />}
+        >
+          <GestaoAcessosEntry workspace={workspace} support={Boolean(platform && supportToken)} />
+        </Suspense>
+      );
+    case "superadmin-console":
+      return <SuperadminConsoleView key={user?.uid ?? "anonymous"} initialTab={routeParams?.tab} />;
+  }
+
+  if (slug === "financeiro") {
+    if (!authReady || accessLoading) return <WorkspaceSkeleton />;
+    if (accessError) return <AccessStatus />;
+    if (!verified || !accessContext?.workspace || accessContext.workspace.authorizationMode !== "c02-v2" ||
+        !accessContext.capabilities.includes("workspace.enter") || accessContext.workspace.tenantId !== navigationContext?.tenantId)
+      return <UnavailableScreen denied />;
+    return <AppShell><FinanceLegacyPreview /></AppShell>;
+  }
+
+  if (!authReady || accessLoading) return <WorkspaceSkeleton map={slug === "mapa-territorial"} />;
+  if (accessError) return <AccessStatus />;
+  if (!workspace) return <UnavailableScreen denied />;
+  if (pendingScreens.has(slug)) return <AppShell><IntegrationScreen /></AppShell>;
+
+  // Telas internas dentro do AppShell
+  const content = (() => {
+    switch (slug) {
+      case "dashboard":
+      case "dashboard-executivo":
+        return <DashboardExecutivoView />;
+      case "posicao-camara":
+        return <PosicaoCamaraView />;
+      case "consulta-emendas":
+        return <ConsultaEmendasConnectedView />;
+      case "detalhe-emenda":
+        return <DetalheEmendaConnectedView />;
+      case "consulta-programas":
+        return <ConsultaProgramasView />;
+      case "restos-a-pagar":
+        return <RestosAPagarView />;
+      case "acompanhamento-kanban":
+        return <AcompanhamentoKanbanView />;
+      case "beneficiarios-entidades":
+        return <BeneficiariosEntidadesView />;
+      case "empenhos-ordens":
+        return <EmpenhosOrdensView />;
+      case "registros-manuais":
+        return <RegistrosManuaisView />;
+      case "alertas-execucao":
+        return <AlertasExecucaoView />;
+      case "alertas-programas":
+        return <AlertasProgramasView />;
+      case "financeiro":
+        return <FinanceiroView />;
+      case "pagamentos":
+        return <PagamentosView />;
+      case "reembolsos":
+        return <ReembolsosView />;
+      case "certificado-apis":
+        return <CertificadoApisView />;
+      case "producao-legislativa":
+        return <ProducaoLegislativaView />;
+      case "comunicacao-noticias":
+        return <Suspense fallback={<WorkspaceSkeleton />}><OfficialNewsView /></Suspense>;
+      case "pesquisa-legislativa":
+        return <LegislativeResearchView key={`${user?.uid}:${accessContext?.workspace?.tenantId}`} />;
+      case "cadastro-proposicao":
+        return <CadastroProposicaoView />;
+      case "monitoramento-legislativo":
+        return <MonitoramentoLegislativoView />;
+      case "propostas":
+        return <Suspense fallback={<WorkspaceSkeleton />}><ElectoralPlansPanel /></Suspense>;
+      case "meu-resultado":
+        return <MeuResultadoView />;
+      case "meu-resultado-dark":
+        return <MeuResultadoView initialDark />;
+      case "meu-resultado-estados":
+        return <MeuResultadoView showStatesBar />;
+      case "meu-resultado-mobile":
+        return <MeuResultadoView initialMobile />;
+      case "resultados-2026":
+        return <Resultados2026View />;
+      case "mapa-territorial":
+        return <MapaTerritorialView />;
+      case "agenda-oficial":
+        return <AgendaOficialView />;
+      case "agenda-eventos":
+        return <AgendaEventosView />;
+      case "cadastro-evento":
+        return <CadastroEventoView />;
+      case "detalhe-evento":
+        return <DetalheEventoView />;
+      case "anotacoes-evento":
+        return <AnotacoesEventoView />;
+      case "diretorio-liderancas":
+        return <DiretorioLiderancasView />;
+      case "cadastro-lideranca":
+        return <CadastroLiderancaView />;
+      case "perfil-lideranca":
+        return <PerfilLiderancaView key={routeParams?.leaderId} leaderId={routeParams?.leaderId} />;
+      case "acervo-fotos":
+        return <AcervoFotosView />;
+      case "comunicacao-segmentada":
+        return <ComunicacaoSegmentadaView />;
+      case "resumo-territorial-discurso":
+        return <ResumoTerritorialDiscursoView />;
+      case "retrospectiva-relatorios":
+        return <RetrospectivaRelatoriosView />;
+      case "estrategias":
+        return <StrategyView mode={routeParams?.mode} strategyId={routeParams?.strategyId} />;
+      case "meu-perfil":
+        return <MeuPerfilView />;
+      case "ai-mandato-coach":
+        return <AiMandatoCoachView />;
+      case "app-shell":
+        return <AppShellC02View />;
+      default:
+        return <IntegrationScreen />;
+    }
+  })();
+
+  return <AppShell>{content}</AppShell>;
+}

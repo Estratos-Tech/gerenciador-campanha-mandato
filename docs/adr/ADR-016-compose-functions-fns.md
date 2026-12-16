@@ -1,5 +1,7 @@
 # ADR 016 — Frontend e Functions FNS no Docker Compose
 
+A parte referente ao frontend foi revista pelo [ADR 039](ADR-039-retirada-vite-transicao-nextjs.md).
+
 - Estado: aceito
 - Data: 2026-11-22
 - Substitui: nenhuma decisão integralmente; complementa ADRs 004, 005, 008 e 014 quanto à execução local.

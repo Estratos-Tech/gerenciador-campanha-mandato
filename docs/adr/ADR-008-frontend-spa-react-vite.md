@@ -1,6 +1,6 @@
 # ADR 008 — Frontend SPA em React e Vite
 
-**Status:** Aceito
+**Status:** Substituído pelo [ADR 039](ADR-039-retirada-vite-transicao-nextjs.md).
 
 ## Contexto
 
