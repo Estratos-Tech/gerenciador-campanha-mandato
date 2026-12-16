@@ -1,7 +1,8 @@
+import {savedQuestion,savedAnswer} from './whatsapp-saved-amendment';
 import {requireLegacyMandatoBoundary,readMandatoAuthorization} from './mandato-authorization';
 import {MandatoPolicyError} from './mandato-policy';
 import { integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
-import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport,enrichExecutionDocument,enrichBudgetExecution} from './whatsapp-amendment-execution';
+import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport} from './whatsapp-amendment-execution';
 import {amendmentOverview,amendmentQuestion} from './whatsapp-amendments';
 import {budgetTerritoryClarification} from './whatsapp-budget-territory';
 import {executiveBudgetContinuation,executiveBudgetQuestion,readAssistantBudgetExecutive,renderBudgetExecutive,renderBudgetExecutivePage} from './whatsapp-budget-executive';
@@ -40,7 +41,7 @@ function encrypt(){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',Buffe
 function seal(v:Config){const e=encrypt();const ciphertext=Buffer.concat([e.cipher.update(JSON.stringify(v)),e.cipher.final()]).toString('base64');return {iv:e.iv,ciphertext,tag:e.cipher.getAuthTag().toString('base64')};}
 function unseal(e:any):Config{if(!e)return {};return openProtectedConfiguration<Config>(e,configurationEncryptionKey(master),'whatsapp-assistant-v1');}
 async function config(){assertCredentialFirestoreProject(db);const d=(await integration.get()).data();const c=unseal(d?.encrypted);return {...c,version:d?.version||'',enabled:d?.enabled===true&&/^\d{10,15}$/.test(c.businessPhone||'')&&!/^1555/.test(c.businessPhone||'')};}
-async function linkedContact(c:Contact|undefined){
+async function linkedContact(c:Contact|undefined,purpose?:'mandate-alert'){
  if(!c?.userId)return null;
  const [snap,authUser,tenant]=await Promise.all([db.collection('users').doc(c.userId).get(),getAuth().getUser(c.userId).catch(()=>null),db.collection('tenants').doc(c.tenantId).get()]);
  const profile=snap.data(),guard=(await db.doc(`mandatoGovernance/${c.tenantId}`).get()).data();
@@ -50,7 +51,8 @@ async function linkedContact(c:Contact|undefined){
    try{
      const current=await db.runTransaction(tx=>readMandatoAuthorization(db,tx,c.userId),{readOnly:true});
      if(current.tenantId!==c.tenantId||current.actor.policyVersion!==2)return null;
-     const grants:Partial<Record<Module,string>>={emendas:'orcamento.emendas.read',configuracoes:'gabinete.perfil.self.read'};
+     const grants:Partial<Record<Module,string>>={emendas:'orcamento.emendas.read',configuracoes:'gabinete.perfil.self.read',
+       ...(purpose==='mandate-alert'?{comunicacao:'politica.noticias.read'}:{})};
      allowed=modules.filter(module=>Array.isArray(c.modules)&&c.modules.includes(module)&&!!grants[module]&&current.actor.permissions.some(p=>p===grants[module]));
    }catch(error){if(error instanceof MandatoPolicyError)return null;throw error;}
  }
@@ -62,8 +64,8 @@ export async function assistantAdmin(req:CallableRequest){
  assertCredentialFirestoreProject(db);
  const p=(await db.collection('users').doc(req.auth.uid).get()).data(),tenantId=String(req.data.tenantId||'');
  await requireLegacyMandatoBoundary(db,req.auth.uid,tenantId);
- const platform=p?.platformRole==='platform_admin'||req.auth.token.email==='gabrielols381@gmail.com';
- if(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||!/^[-\w]{1,100}$/.test(tenantId)||(!platform&&p.tenantId!==tenantId))throw new HttpsError('permission-denied','Cliente não autorizado.');
+ const platform=false;
+ if(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||!/^[-\w]{1,100}$/.test(tenantId)||p.tenantId!==tenantId)throw new HttpsError('permission-denied','Cliente não autorizado.');
  if((await db.collection('tenants').doc(tenantId).get()).data()?.status!=='active')throw new HttpsError('failed-precondition','Cliente inativo.');
  return {tenantId,platform,uid:req.auth.uid};
 }
@@ -135,6 +137,7 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
  }
  if(module==='resultados')return clientElectionResults(tenant);
  if(module==='emendas'){
+  if(query && ['savedExecution','bankOrders','orderProposal'].includes(query.view||''))return {records:[],savedText:await savedAnswer(db,c.tenantId,query)};
   if(query?.view==='executive')return readAssistantBudgetExecutive(db,c.tenantId,query);
   const snapshots=await db.collection('amendmentMonitors').doc(c.tenantId).collection('sources').get();
   // Do not expose old snapshots after changing the client's parliamentarian.
@@ -153,7 +156,7 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
     return row;
    })};
   }),notice:'Dados da última consulta salva de SIOP, Portal da Transparência e Transferegov, incluindo vínculos coletivos disponíveis. Confira data e cobertura de cada fonte. Valores de fontes diferentes e de etapas diferentes não são somados. Emenda coletiva não comprova parcela individual do parlamentar. Pagamento registrado não confirma crédito bancário.'};
-  if(query){await enrichExecutionDocument(result,query,cfg);await enrichBudgetExecution(result,query,cfg);}return result;
+  return result;
  }
  const def=definitions[module];
  let q=module==='reembolsos'?db.collection('reimbursementClients').doc(c.tenantId).collection('invoices'):def?db.collection(def.collection).where('tenantId','==',c.tenantId):null;
@@ -223,7 +226,7 @@ export const assistantWhatsAppWebhook=onRequest({...opts,invoker:'private'},asyn
  }
  res.sendStatus(200);
 });
-async function validContact(job:any){const c=await linkedContact((await contacts.doc(job.contactId).get()).data() as Contact|undefined);return c&&authorized(c,job.tenantId)&&c.version===job.contactVersion&&(await db.collection('tenants').doc(job.tenantId).get()).data()?.status==='active'?c:null;}
+async function validContact(job:any){const c=await linkedContact((await contacts.doc(job.contactId).get()).data() as Contact|undefined,job.kind==='mandate-alert'?'mandate-alert':undefined);return c&&authorized(c,job.tenantId)&&c.version===job.contactVersion&&(await db.collection('tenants').doc(job.tenantId).get()).data()?.status==='active'?c:null;}
 const conversations=db.collection('whatsappAssistantConversations');
 async function conversationFor(c:Contact,contactId:string){
  const d=(await conversations.doc(contactId).get()).data();
@@ -353,7 +356,7 @@ export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whats
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
    const priorQuery=context?.action==='consult'?context.query:null;
    const territorialClarification=c.modules.includes('emendas')?budgetTerritoryClarification(question,priorQuery):undefined;
-   const amendmentIntent=executiveBudgetContinuation(question,priorQuery,context?.nextOffset??0)??executiveBudgetQuestion(question,priorQuery)??reportContinuation(question,priorQuery)??amendmentQuestion(question,priorQuery);
+   const amendmentIntent=savedQuestion(question,priorQuery)??executiveBudgetContinuation(question,priorQuery,context?.nextOffset??0)??executiveBudgetQuestion(question,priorQuery)??reportContinuation(question,priorQuery)??amendmentQuestion(question,priorQuery);
    const personalIntent=subject==='personal'?{module:'resultados',...(period.year?{year:period.year}:{}),...(period.turn?{turn:period.turn}:{})}:undefined;
    const directQuery=personalIntent??amendmentIntent;
    const choice=territorialClarification?JSON.stringify({kind:'clarify',reply:territorialClarification}):directQuery&&c.modules.includes(directQuery.module as Module)?JSON.stringify({action:'consult',query:directQuery}):await infer(cfg,[{role:'system',content:`Você interpreta pedidos para O Assessor; o backend autoriza e executa. Nunca responda fatos nem gere SQL, URL, credenciais, cliente ou login. Ferramentas autorizadas e sua cobertura:
@@ -383,6 +386,12 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
     await rememberConversation(c,job,intent!);
     await contextRef.delete();
     const data=await assistantData(c,module,query!);
+    if ("savedText" in data && typeof data.savedText === "string") {
+      reportData=data;
+      answer=data.savedText;
+      await rememberConversation(c,job,intent!);
+      await ref.update({module});
+    } else {
     reportData=amendmentExecutionData(data,query!);
      const execution=module==='emendas'&&reportData?renderAmendmentExecution(reportData):undefined;
      reportData=reportData??filterConsultation(data,query!);
@@ -392,8 +401,9 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
     const plan=overview||query?.format==='txt'||query?.view==='inventory'?undefined:await planConsultationAnswer(question,module,reportData,(messages,maxTokens)=>infer(cfg,messages,maxTokens));
     const page=executivePage??renderConsultationPage(module,applyConsultationAnswerPlan(reportData,plan));answer=overview??(module==='emendas'&&query?.view==='inventory'?amendmentInventory(data,query.rp):page.body);
     await rememberConversation(c,job,query?.view==='executive'?{action:'consult',query:(data as Awaited<ReturnType<typeof readAssistantBudgetExecutive>>).query}:intent!,page.nextOffset);await ref.update({module});
+    }
    }
-   if(query?.format==='txt'&&applyDeliveryPreference(query,question).format==='txt'&&module&&reportData){c=await validContact(job);if(!c||!authorized(c,job.tenantId,module)){await ref.update({status:'cancelled'});return;}const form=new FormData();form.set('messaging_product','whatsapp');form.set('file',new Blob([query?.view==='executive'?renderBudgetExecutive(reportData):module==='emendas'&&(query?.execution||query?.id||query?.documentCode)?renderAmendmentExecutionReport(reportData):renderReport(module,reportData)],{type:'text/plain'}),`relatorio-${module}.txt`);const upload=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/media`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`},body:form,signal:AbortSignal.timeout(30000)});if(!upload.ok)throw Error(`WhatsApp mídia HTTP ${upload.status}`);const media=await upload.json() as any;if(typeof media.id!=='string'||!/^\d+$/.test(media.id))throw Error('Relatório sem identificador de mídia.');payload={type:'document',document:{id:media.id,filename:`relatorio-${module}.txt`,caption:'Relatório do cliente vinculado ao seu telefone. Confira os limites e filtros no arquivo.'}};}else payload={type:'text',text:{body:answer.slice(0,4000)}};
+   if(query?.format==='txt'&&applyDeliveryPreference(query,question).format==='txt'&&module&&reportData){c=await validContact(job);if(!c||!authorized(c,job.tenantId,module)){await ref.update({status:'cancelled'});return;}const form=new FormData();form.set('messaging_product','whatsapp');form.set('file',new Blob([typeof reportData.savedText==='string'?reportData.savedText:query?.view==='executive'?renderBudgetExecutive(reportData):module==='emendas'&&(query?.execution||query?.id||query?.documentCode)?renderAmendmentExecutionReport(reportData):renderReport(module,reportData)],{type:'text/plain'}),`relatorio-${module}.txt`);const upload=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/media`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`},body:form,signal:AbortSignal.timeout(30000)});if(!upload.ok)throw Error(`WhatsApp mídia HTTP ${upload.status}`);const media=await upload.json() as any;if(typeof media.id!=='string'||!/^\d+$/.test(media.id))throw Error('Relatório sem identificador de mídia.');payload={type:'document',document:{id:media.id,filename:`relatorio-${module}.txt`,caption:'Relatório do cliente vinculado ao seu telefone. Confira os limites e filtros no arquivo.'}};}else payload={type:'text',text:{body:answer.slice(0,4000)}};
    }
    }
   }
@@ -415,14 +425,18 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
   await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();tx.update(ref,{status:['sent','delivered','read','failed'].includes(old?.status)?old!.status:'accepted',messageId:result.messages[0].id,processedAt:Timestamp.now(),text:'',audioId:'',audioSha256:''});});
  }catch(e){const current=(await ref.get()).data();await ref.update({status:current?.status==='sending'?'delivery_unknown':'failed',error:(e instanceof Error?e.message:'Falha na integração').slice(0,150),text:'',audioId:'',audioSha256:''});}
 });
-export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,alert:any){
+export async function selectMandateWhatsAppRecipients(tenantId:string,alert:any){
  const cs=await contacts.where('tenantId','==',tenantId).get();
  const observedAt=alert.observedAt?.toMillis?.()||0;
- const eligible=(await Promise.all(cs.docs.map(async doc=>({doc,contact:await linkedContact(doc.data() as Contact),
+ return (await Promise.all(cs.docs.map(async doc=>({doc,contact:await linkedContact(doc.data() as Contact,'mandate-alert'),
   preference:whatsappPreference((await whatsappPreferenceRef(db,tenantId,doc.id).get()).data(),doc.data(),alert.category==='news'?'news':'official')}))))
   .filter(({contact,preference})=>!!contact&&authorized(contact,tenantId,'comunicacao')&&
    preference.enabled&&preference.enabledAt>0&&preference.enabledAt<=observedAt);
+}
+export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,alert:any){
+ const eligible=await selectMandateWhatsAppRecipients(tenantId,alert);
  if(!eligible.length)return 0;
+ const observedAt=alert.observedAt?.toMillis?.()||0;
  const cfg=await config();
  if(!cfg.enabled||!cfg.mandateAlertTemplate)throw Error('Template WhatsApp de Comunicação não configurado.');
  const tenant=(await db.collection('tenants').doc(tenantId).get()).data();
@@ -431,7 +445,7 @@ export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,
  for(const {doc,contact:c} of eligible){
   if(!c)continue;
   const ref=jobs.doc(hash(`${tenantId}:${eventId}:${doc.id}:mandate-alert`));
-  try{const sourceUrl=String(alert.url||'');await ref.create({tenantId,identityKey:alert.identityKey,contactId:doc.id,contactVersion:c.version,kind:'mandate-alert',status:'queued',createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:String(tenant?.clientName||tenant?.name||'Cliente'),category:alert.category,title:String(alert.title||'').slice(0,200),source:alertSource,date:String(alert.publishedAt||'').slice(0,10),url:sourceUrl.length<=200?sourceUrl:'Abra o alerta na seção Comunicação do painel'});queued++;}
+  try{const sourceUrl=String(alert.url||'');await ref.create({tenantId,identityKey:alert.identityKey,eventId,userId:c.userId,contactId:doc.id,contactVersion:c.version,kind:'mandate-alert',status:'queued',createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:String(tenant?.clientName||tenant?.name||'Cliente'),category:alert.category,title:String(alert.title||'').slice(0,200),source:alertSource,date:String(alert.publishedAt||'').slice(0,10),url:sourceUrl.length<=200?sourceUrl:'Abra o alerta na seção Comunicação do painel'});queued++;}
   catch(error:any){if(error.code!==6&&error.code!=='already-exists')throw error;}
  }
  return queued;
