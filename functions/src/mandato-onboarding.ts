@@ -39,7 +39,7 @@ function isInitialManager(owner: Data | undefined, tenantId: string) {
 }
 
 /** Restricted configuration service; it never provisions Auth, profiles, or a governance guard. */
-export async function handleMandatoOnboarding(db: Firestore, uid: string | undefined, input: unknown, enabled = false) {
+export async function handleMandatoOnboarding(db: Firestore, uid: string | undefined, input: unknown, enabled = false, allowLegacyPlatform = true) {
   if (!enabled) deny('failed-precondition', 'POLICY_UNAVAILABLE');
   if (!isCursorDocumentId(uid)) deny('unauthenticated', 'AUTH_REQUIRED');
   const data = fields(input, ['version', 'action', 'tenantId', 'operationId', 'expectedRevision', 'step', 'data']);
@@ -71,7 +71,7 @@ export async function handleMandatoOnboarding(db: Firestore, uid: string | undef
   try {
     return await db.runTransaction(async tx => {
       const caller = (await tx.get(users.doc(uid))).data();
-      const platform = caller?.active === true && caller.role === 'admin' &&
+      const platform = allowLegacyPlatform && caller?.active === true && caller.role === 'admin' &&
         caller.platformRole === 'platform_admin' && (caller.accessScope === undefined || caller.accessScope === 'full');
       const binding = (await tx.get(db.doc(`${root}/bindings/${uid}`))).data();
       if (requestedTenant && !platform) deny('permission-denied', 'ACTION_FORBIDDEN');

@@ -1,0 +1,108 @@
+{
+  "official": {
+    "category": "Comunicação oficial",
+    "title": "Comissão aprova requerimento de audiência pública",
+    "fields": [
+      [
+        "Fonte",
+        "Câmara dos Deputados"
+      ],
+      [
+        "Publicação",
+        "12/12/2026"
+      ]
+    ],
+    "detail": "Comissão: Comissão de Saúde\nRelação: pauta relacionada às prioridades acompanhadas pelo gabinete.\nEvidência: registro publicado no portal oficial.",
+    "link": [
+      "Abrir na fonte",
+      "https://www.camara.leg.br/"
+    ]
+  },
+  "news": {
+    "category": "Notícia encontrada pelo nome",
+    "title": "Agenda de investimentos anunciada para o território",
+    "fields": [
+      [
+        "Fonte",
+        "Portal institucional"
+      ],
+      [
+        "Publicação",
+        "12/12/2026"
+      ]
+    ],
+    "detail": "Notícia identificada no monitoramento configurado para o nome acompanhado. Confira a publicação original para contexto e atualizações.",
+    "link": [
+      "Abrir na fonte",
+      "https://www.gov.br/"
+    ]
+  },
+  "amendment": {
+    "category": "Inteligência pública · Emendas",
+    "title": "Emenda 202699990001",
+    "description": "Valor pago alterado",
+    "badge": "TESTE DE ENTREGA",
+    "fields": [
+      [
+        "Antes",
+        "R$ 20.000,00"
+      ],
+      [
+        "Depois",
+        "R$ 60.000,00",
+        true
+      ]
+    ],
+    "test": true
+  },
+  "delivery-test": {
+    "category": "Comunicação oficial",
+    "title": "Alerta de teste · comunicação oficial",
+    "description": "Este é um exemplo de teste de entrega.",
+    "badge": "TESTE DE ENTREGA",
+    "detail": "Mensagem simulada para conferir aparência e recebimento. Nenhuma alteração real foi detectada.",
+    "test": true
+  },
+  "onboarding": {
+    "account": true,
+    "category": "Convite para seu gabinete",
+    "title": "Seu acesso ao Mandato Prime está pronto",
+    "description": "Olá, Ana. A equipe da plataforma preparou o acesso do seu gabinete. Use o convite abaixo para entrar, conferir os dados e concluir a ativação.",
+    "badge": "CONVITE DE ACESSO",
+    "fields": [
+      [
+        "Gabinete",
+        "Gabinete Exemplo"
+      ],
+      [
+        "E-mail do convite",
+        "ana@exemplo.com"
+      ]
+    ],
+    "link": [
+      "Acessar meu convite",
+      "https://mandatoprime.com.br/ativar-mandato#convite=TOKEN_DE_EXEMPLO&email=ana%40exemplo.com"
+    ],
+    "detail": "Este convite é pessoal e deve ser usado pela pessoa indicada. Ao abrir o link, confira se o e-mail corresponde ao seu antes de continuar.",
+    "footer": "Se você não esperava este convite, ignore esta mensagem ou fale com a equipe que administra o Mandato Prime. Não encaminhe o link: ele dá acesso ao processo de ativação."
+  },
+  "account-confirmation": {
+    "account": true,
+    "category": "Segurança da conta",
+    "title": "Confirme seu endereço de e-mail",
+    "description": "Olá, Ana. Para confirmar que este endereço pertence a você e continuar a ativação do seu acesso, confirme seu e-mail.",
+    "badge": "CONFIRMAÇÃO DE CONTA",
+    "fields": [
+      [
+        "Conta",
+        "ana@exemplo.com"
+      ]
+    ],
+    "link": [
+      "Confirmar meu e-mail",
+      "https://mandatoprime.com.br/__/auth/action?mode=verifyEmail&oobCode=CODIGO_DE_EXEMPLO"
+    ],
+    "detail": "Este link de confirmação é individual e temporário. Se você não criou uma conta no Mandato Prime, pode ignorar esta mensagem.",
+    "footer": "Por segurança, não compartilhe o link de confirmação. Depois de confirmar, volte à página de ativação para concluir o aceite do convite."
+  }
+}

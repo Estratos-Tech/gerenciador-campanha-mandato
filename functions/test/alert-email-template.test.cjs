@@ -27,3 +27,11 @@ test('email escapes external text and omits unsafe source links', () => {
     label: 'Abrir', url: 'https://example.gov.br/noticia?x=1&y=2',
   } }).includes('href="https://example.gov.br/noticia?x=1&amp;y=2"'));
 });
+
+test('convite e confirmação usam o layout existente e escapam conteúdo sem rodapé de alertas',()=>{
+ const {renderInvitationEmail,renderAccountConfirmationEmail}=require('../lib/account-email-templates');
+ const invitation=renderInvitationEmail('https://example.invalid/ativar-mandato#convite=synthetic','owner@example.invalid','<Gabinete>');
+ const confirmation=renderAccountConfirmationEmail('https://example.invalid/__/auth/action?mode=verifyEmail&code=synthetic','<script>@example.invalid');
+ for(const html of [invitation,confirmation]){assert.ok(html.includes('#ffd817'));assert.ok(html.includes('SEGURANÇA DA CONTA'));assert.ok(!html.includes('Painel de alertas'));assert.ok(!html.includes('<script>'));}
+ assert.ok(invitation.includes('&lt;Gabinete&gt;'));assert.ok(confirmation.includes('Confirmar meu e-mail'));
+});

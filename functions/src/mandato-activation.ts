@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { FieldValue, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { isCursorDocumentId } from './mandato-page-cursor';
+import type { MyResultDefault } from './mandato-my-result-identity';
 
 type Source = 'camara' | 'senado';
 type Data = Record<string, unknown>;
@@ -11,6 +12,7 @@ export interface ActivationIdentity {
   name: string;
   uf: string;
   party: string;
+  myResultDefault?: MyResultDefault;
 }
 export interface ActivationOptions {
   enabled?: boolean;
