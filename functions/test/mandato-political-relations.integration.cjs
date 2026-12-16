@@ -409,3 +409,29 @@ test("C07 pagina status e históricos sem perder registros nem expor outro perfi
     { code: "failed-precondition" },
   );
 });
+
+test("dossiê lê cartões e detalhes apenas do vínculo ativo autorizado", async()=>{
+  const f=await setup(), g=await setup();
+  const {mergeAmendments}=require("../lib/amendments-unified");
+  const {stageSavedRevision}=require("../lib/amendment-saved-read");
+  const sources=[{source:"transparencia",status:"ok"}];
+  const row=mergeAmendments([{id:"sample",source:"transparencia",amendment:f.amendment,year:2026,beneficiary:"",status:"Pagamento",date:"",amount:null,payment:true,detail:"",documentCode:"250110000012026OB002570"}],2026,"1234",sources)[0];
+  const revision=await stageSavedRevision(f.scope,[row],[],sources,new Date());
+  await f.scope.update({consultationRevision:revision,consultationSources:sources});
+  const link=await f.call({action:"linkAmendment",leaderId:f.leaderId,year:2026,amendment:f.amendment,operationId:randomUUID(),expectedRevision:0});
+  const list={action:"listAmendmentSummaries",leaderId:f.leaderId};
+  const detail={action:"getAmendmentDetail",leaderId:f.leaderId,relationId:link.resourceId,revision};
+  const page=await f.call(list);
+  assert.equal(page.items[0].summary.code,f.amendment);
+  assert.equal(page.items[0].provenance,"CABINET_DECLARATION");
+  assert.equal(page.items[0].summary.rows,undefined);
+  assert.equal((await f.call(detail)).rows[0].documentCode,"250110000012026OB002570");
+  await assert.rejects(g.call(list),{code:"not-found"});
+  await assert.rejects(f.call({...detail,revision:"superseded"}),{code:"failed-precondition"});
+  await f.scope.collection("amendments").doc(f.amendment).update({active:false});
+  assert.equal((await f.call(list)).items[0].summary,null);
+  await assert.rejects(f.call(detail),{code:"not-found"});
+  await db.doc("users/"+f.uid).update({profileIds:["articulacao_territorial"]});
+  await assert.rejects(f.call(list),{code:"permission-denied"});
+  await assert.rejects(f.call(detail),{code:"permission-denied"});
+});
