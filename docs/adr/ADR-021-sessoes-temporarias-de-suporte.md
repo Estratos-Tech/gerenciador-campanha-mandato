@@ -28,3 +28,5 @@ Uma sessão de suporte não altera perfil, vínculo, `platformRole` ou membershi
 - Callables, navegação e telas precisam propagar o token em memória e revalidar grants no servidor.
 - Nenhuma sessão de suporte autoriza implantação, ações externas ou mudança de dados além das permissões selecionadas.
 - O acesso aos módulos legados demanda adaptação posterior por ação; não há fallback para papel admin.
+
+A autoridade global de plataforma foi revista pelo [ADR 041](ADR-041-superadmin-iam.md); os demais limites deste ADR permanecem. O corte remoto ocorre separadamente.

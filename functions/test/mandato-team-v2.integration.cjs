@@ -13,6 +13,18 @@ const { MANDATO_PROFILES } = require("../lib/mandato-policy");
 const { setupV2, hash } = require("./helpers/mandato-v2-fixture.cjs");
 const reason = (r) => (e) => e.details?.reason === r;
 after(() => db.terminate());
+test("catálogo de Meu Resultado preserva navegação do dashboard e não concede acesso por cadastro", async () => {
+  const f = await setupV2(db);
+  const { V2_MY_RESULT_ACTIONS } = require("../lib/mandato-permission-catalog");
+  const profile = await f.custom("result-and-dashboard", [...V2_MY_RESULT_ACTIONS, "orcamento.emendas.read"]);
+  const uid = await f.user([profile]);
+  const availableDestinationIds = ["budget.dashboard", "political.myResult"];
+  const navigation = await f.as(uid, { action: "getNavigationContext" }, { availableDestinationIds });
+  assert.deepEqual(navigation.destinationIds, availableDestinationIds);
+  for (const permission of V2_MY_RESULT_ACTIONS) assert.ok(navigation.effectivePermissionIds.includes(permission));
+  const withoutGrant = await f.as(await f.user([]), { action: "getNavigationContext" }, { availableDestinationIds });
+  assert.deepEqual(withoutGrant.destinationIds, []);
+});
 test("C02 v2 cria/edita/arquiva perfil com revisão, nome NFC, recibo estável e auditoria mínima", async () => {
   const f = await setupV2(db),
     q = f.create("  Cafe\u0301 sintético  ", ["politica.eventos.read", "orcamento.emendas.read"]);
@@ -115,6 +127,23 @@ test("C02 v2 nomes não autorizam; catálogo/grants desconhecidos, tenant e auto
     reason("POLICY_UNAVAILABLE"),
   );
 });
+test("arquiva perfil de sistema sem vínculos e preserva gestor e ações", async () => {
+  const f = await setupV2(db);
+  const profileId = Object.keys(MANDATO_PROFILES).find(id => id !== "gestor_gabinete");
+  const before = (await f.call({ action: "getProfile", profileId })).profile;
+  await f.custom("substituto", before.permissionIds);
+  const actor = db.doc(`users/${f.a}`);
+  const current = (await actor.get()).get("profileIds");
+  await actor.update({ profileIds: [...current.filter(id => id !== profileId), "substituto"].sort() });
+  const request = { action: "archiveProfile", profileId, operationId: randomUUID(), expectedRevision: before.revision, expectedPolicyRevision: 1 };
+  const receipt = await f.call(request);
+  assert.deepEqual(await f.call(request), receipt);
+  const after = (await f.call({ action: "getProfile", profileId })).profile;
+  assert.equal(after.status, "archived");
+  assert.deepEqual(after.permissionIds, before.permissionIds);
+  const available = await f.call({ action: "listAssignableProfiles" });
+  assert.equal(available.items.some(profile => profile.id === profileId), false);
+});
 test("C02 v2 protege sistema e perfil próprio, revalida delegação atual e resultante", async () => {
   const f = await setupV2(db);
   await assert.rejects(
@@ -209,6 +238,78 @@ test("C02 v2 atribui apenas diferenças delegáveis e preserva perfis atuais for
     f.call({ ...q, uid: other.b, operationId: randomUUID(), expectedPolicyRevision: 2 }),
     reason("ACTION_FORBIDDEN"),
   );
+});
+test("administrador vinculado ao plano pode alterar os próprios perfis dentro da delegação", async () => {
+  const f = await setupV2(db);
+  await f.custom("plan_administrator", [...require("../lib/mandato-policy-v2").V2_ADMIN_ACTIONS]);
+  const actor = db.doc(`users/${f.a}`);
+  const original = (await actor.get()).get("profileIds");
+  await actor.update({ profileIds: [...original, "plan_administrator"].sort() });
+  const request = {
+    action: "assignProfiles", uid: f.a, profileIds: original,
+    expectedRevision: 1, expectedPolicyRevision: 1, operationId: randomUUID(),
+  };
+  await assert.rejects(f.call(request), reason("SELF_ESCALATION"));
+  await db.doc(`mandatoBillingAgreements/${f.tenant}`).set({ tenantId: f.tenant, administratorUid: f.b });
+  await assert.rejects(f.call(request), reason("SELF_ESCALATION"));
+  assert.equal((await f.call({ action: "listMembers" })).canManageSelf, false);
+  await db.doc(`mandatoBillingAgreements/${f.tenant}`).update({ administratorUid: f.a });
+  assert.equal((await f.call({ action: "listMembers" })).canManageSelf, true);
+  await actor.update({ profileIds: original });
+  assert.equal((await f.call({ action: "listMembers" })).canManageSelf, false);
+  await assert.rejects(f.call(request), reason("SELF_ESCALATION"));
+  await actor.update({ profileIds: [...original, "plan_administrator"].sort() });
+  const ownProfile = await f.call({ action: "getProfile", profileId: "v2-administration" });
+  const updated = await f.call({
+    action: "updateProfile", profileId: "v2-administration", name: "Administração própria",
+    permissionIds: ownProfile.profile.permissionIds, expectedRevision: 1,
+    expectedPolicyRevision: 1, operationId: randomUUID(),
+  });
+  assert.equal(updated.revision, 2);
+  const granted = await f.custom("self-extra", ["politica.eventos.read"]);
+  const result = await f.call({
+    ...request, profileIds: [...original, "plan_administrator", granted].sort(),
+    expectedPolicyRevision: 2, operationId: randomUUID(),
+  });
+  assert.equal(result.revision, 2);
+  assert.equal((await actor.get()).get("profileIds").includes(granted), true);
+  const withoutManager = [...original.filter((id) => id !== "gestor_gabinete"), "plan_administrator", granted].sort();
+  await f.call({
+    ...request, profileIds: withoutManager, expectedRevision: 2,
+    expectedPolicyRevision: 3, operationId: randomUUID(),
+  });
+  assert.equal((await f.root.get()).get("managerCount"), 1);
+  await f.root.update({ delegablePermissionIds: ["gabinete.perfis.assign"] });
+  await assert.rejects(f.call({
+    ...request, profileIds: [...original, "plan_administrator"].sort(),
+    expectedRevision: 3, expectedPolicyRevision: 4, operationId: randomUUID(),
+  }), reason("ACTION_FORBIDDEN"));
+});
+test("administrador C10 delega ações do plano sem possuí-las, respeitando revogação e teto", async () => {
+  const f = await setupV2(db);
+  const resultActions = require("../lib/mandato-permission-catalog").V2_MY_RESULT_ACTIONS;
+  await f.custom("plan_administrator", [...require("../lib/mandato-policy-v2").V2_ADMIN_ACTIONS]);
+  const actor = db.doc(`users/${f.a}`);
+  await actor.update({ profileIds: [...(await actor.get()).get("profileIds"), "plan_administrator"].sort() });
+  const ceiling = [...new Set([...require("../lib/mandato-policy-v2").V2_ADMIN_ACTIONS, ...resultActions])].sort();
+  await db.doc(`tenants/${f.tenant}`).update({ platformBillingVersion: 1 });
+  await db.doc(`mandatoBillingAgreements/${f.tenant}`).set({ tenantId: f.tenant, administratorUid: f.a, terms: [{ effectiveCompetence: "2000-01", permissionIds: ceiling }] });
+  await f.root.update({ delegablePermissionIds: (await f.root.get()).get("delegablePermissionIds").filter(id => !id.startsWith("politica.estrategias.")) });
+  const items = [];
+  let cursor;
+  do {
+    const page = await f.call({ action: "listPermissionCatalog", pageSize: 50, ...(cursor ? { cursor } : {}) });
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  for (const id of resultActions) assert.equal(items.find(p => p.id === id)?.delegable, true);
+  for (const id of ["politica.estrategias.read", "politica.estrategias.write", "politica.estrategias.analyze"])
+    assert.equal(items.find(p => p.id === id)?.delegable, true);
+  const created = await f.call(f.create("Resultado em perfil", [...resultActions]));
+  assert.ok(created.resourceId);
+  await f.root.update({ delegablePermissionIds: (await f.root.get()).get("delegablePermissionIds").filter(id => id !== resultActions[0]) });
+  await assert.rejects(f.call({ ...f.create("Revogado", [resultActions[0]]), expectedPolicyRevision: 2 }), reason("ACTION_FORBIDDEN"));
+  await assert.rejects(f.call({ ...f.create("Fora do plano", ["politica.territorio.read"]), expectedPolicyRevision: 2 }), reason("ACTION_FORBIDDEN"));
 });
 test("C02 v2 protege último gestor também com contador corrompido e em remoções concorrentes", async () => {
   const f = await setupV2(db),
@@ -324,10 +425,12 @@ test("C02 v2 cursor vincula ator/filtro/ação/gabinete e revisão sem misturar 
 });
 test("C02 v2 projeção usa ações e disponibilidade do servidor, sem inferir área por nome", async () => {
   const f = await setupV2(db),
-    one = await f.custom("one", ["orcamento.emendas.read", "politica.eventos.write"]),
-    two = await f.custom("two", ["orcamento.emendas.read", "politica.eventos.write"]),
+    one = await f.custom("one", ["orcamento.emendas.read", "politica.eventos.read", "politica.eventos.write"]),
+    two = await f.custom("two", ["orcamento.emendas.read", "politica.eventos.read", "politica.eventos.write"]),
+    writeOnly = await f.custom("write-only", ["politica.eventos.write"]),
     a = await f.user([one]),
     b = await f.user([two]),
+    c = await f.user([writeOnly]),
     availableDestinationIds = [
       "budget.amendments",
       "political.eventCheckIn",
@@ -338,6 +441,7 @@ test("C02 v2 projeção usa ações e disponibilidade do servidor, sem inferir �
     y = await f.as(b, { action: "getNavigationContext" }, { availableDestinationIds });
   assert.deepEqual(x.destinationIds, ["budget.amendments", "political.eventCheckIn"]);
   assert.deepEqual(x.destinationIds, y.destinationIds);
+  assert.deepEqual((await f.as(c, { action: "getNavigationContext" }, { availableDestinationIds })).destinationIds, []);
   assert.deepEqual((await f.as(a, { action: "getNavigationContext" })).destinationIds, []);
   assert.deepEqual((await f.call({ action: "getNavigationContext" })).destinationIds, [
     "office.team",
@@ -354,6 +458,90 @@ test("C02 v2 projeção usa ações e disponibilidade do servidor, sem inferir �
   const revoked = await f.as(a, { action: "getNavigationContext" }, { availableDestinationIds });
   assert.equal(revoked.policyRevision, changed.policyRevision);
   assert.deepEqual(revoked.destinationIds, []);
+});
+test("C02 v2 abre mapa territorial somente com grant específico e destino disponível", async () => {
+  const f = await setupV2(db),
+    territory = await f.custom("territory-map", ["politica.territorio.read"]),
+    leaders = await f.custom("territory-leaders", ["politica.liderancas.read"]),
+    authorized = await f.user([territory]),
+    unrelated = await f.user([leaders]),
+    availableDestinationIds = ["political.territory", "political.leaders"];
+  const context = await f.as(authorized, { action: "getNavigationContext" }, { availableDestinationIds });
+  assert.deepEqual(context.destinationIds, ["political.territory"]);
+  assert.deepEqual(context.effectivePermissionIds, ["politica.territorio.read"]);
+  assert.deepEqual((await f.as(unrelated, { action: "getNavigationContext" }, { availableDestinationIds })).destinationIds, ["political.leaders"]);
+  assert.deepEqual((await f.as(authorized, { action: "getNavigationContext" })).destinationIds, []);
+});
+test("C02 v2 separa destino de planos TSE da produção legislativa", async () => {
+  const f = await setupV2(db);
+  const plans = await f.custom("electoral-plans-" + randomUUID(), ["legislativo.planos-eleitorais.read"]);
+  const production = await f.custom("legislative-production-" + randomUUID(), ["legislativo.proposicoes.read"]);
+  const electoralUser = await f.user([plans]);
+  const productionUser = await f.user([production]);
+  const availableDestinationIds = ["legislative.electoralPlans", "legislative.production"];
+  const context = { action: "getNavigationContext" };
+  assert.deepEqual((await f.as(electoralUser, context, { availableDestinationIds })).destinationIds, ["legislative.electoralPlans"]);
+  assert.deepEqual((await f.as(productionUser, context, { availableDestinationIds })).destinationIds, ["legislative.production"]);
+  assert.deepEqual((await f.as(electoralUser, context)).destinationIds, []);
+});
+test("C02 v2 concede planos TSE à assessoria legislativa antiga e respeita o teto C10", async () => {
+  const f = await setupV2(db);
+  const uid = await f.user(["assessor_legislativo"]);
+  const profile = f.root.collection("profiles").doc("assessor_legislativo");
+  await profile.update({ permissionIds: [...MANDATO_PROFILES.assessor_legislativo].sort() });
+  const availableDestinationIds = ["legislative.electoralPlans", "legislative.production", "political.strategies"];
+  const granted = await f.as(uid, { action: "getNavigationContext" }, { availableDestinationIds });
+  assert.ok(granted.effectivePermissionIds.includes("legislativo.planos-eleitorais.read"));
+  for (const action of ["politica.estrategias.read", "politica.estrategias.write", "politica.estrategias.analyze"])
+    assert.ok(granted.effectivePermissionIds.includes(action));
+  assert.deepEqual(granted.destinationIds, ["legislative.production", "legislative.electoralPlans", "political.strategies"]);
+  await db.doc(`tenants/${f.tenant}`).update({ platformBillingVersion: 1 });
+  await db.doc(`mandatoBillingAgreements/${f.tenant}`).set({ tenantId: f.tenant,
+    terms: [{ effectiveCompetence: "2000-01", permissionIds: ["legislativo.proposicoes.read"] }] });
+  const limited = await f.as(uid, { action: "getNavigationContext" }, { availableDestinationIds });
+  assert.deepEqual(limited.destinationIds, ["legislative.production", "political.strategies"]);
+  assert.ok(!limited.effectivePermissionIds.includes("legislativo.planos-eleitorais.read"));
+  for (const action of ["politica.estrategias.read", "politica.estrategias.write", "politica.estrategias.analyze"])
+    assert.ok(limited.effectivePermissionIds.includes(action));
+  const terms = (await db.doc(`mandatoBillingAgreements/${f.tenant}`).get()).data().terms;
+  assert.deepEqual(terms[0].permissionIds, ["legislativo.proposicoes.read"]);
+  await profile.update({ permissionIds: [...MANDATO_PROFILES.assessor_legislativo, "orcamento.emendas.read"].sort() });
+  await assert.rejects(f.as(uid, { action: "getNavigationContext" }, { availableDestinationIds }), reason("POLICY_UNAVAILABLE"));
+});
+test("C02 v2 separa pesquisa legislativa da produção e exige seu grant", async () => {
+  const f = await setupV2(db);
+  const research = await f.user([await f.custom("legislative-research-" + randomUUID(), ["legislativo.pesquisa.read"])]);
+  const production = await f.user([await f.custom("legislative-production-" + randomUUID(), ["legislativo.proposicoes.read"])]);
+  const availableDestinationIds = ["legislative.research", "legislative.production"];
+  const input = { action: "getNavigationContext" };
+  assert.deepEqual((await f.as(research, input, { availableDestinationIds })).destinationIds, ["legislative.research"]);
+  assert.deepEqual((await f.as(production, input, { availableDestinationIds })).destinationIds, ["legislative.production"]);
+  assert.deepEqual((await f.as(research, input)).destinationIds, []);
+});
+test("C02 v2 só anuncia notícias oficiais com grant próprio e destino disponível", async () => {
+  const f = await setupV2(db);
+  const news = await f.user([await f.custom("official-news-" + randomUUID(), ["politica.noticias.read"])]);
+  const segments = await f.user([await f.custom("event-communications-" + randomUUID(), ["politica.segmentos.read"])]);
+  const events = await f.user([await f.custom("event-reader-" + randomUUID(), ["politica.eventos.read"])]);
+  const communication = await f.user([await f.custom("event-communications-full-" + randomUUID(),
+    ["politica.segmentos.read", "politica.eventos.read"])]);
+  const input = { action: "getNavigationContext" };
+  const availableDestinationIds = ["political.officialNews", "political.communications"];
+  assert.deepEqual((await f.as(news, input, { availableDestinationIds })).destinationIds, ["political.officialNews"]);
+  assert.deepEqual((await f.as(segments, input, { availableDestinationIds })).destinationIds, []);
+  assert.deepEqual((await f.as(events, input, { availableDestinationIds })).destinationIds, []);
+  assert.deepEqual((await f.as(communication, input, { availableDestinationIds })).destinationIds, ["political.communications"]);
+  assert.deepEqual((await f.as(news, input)).destinationIds, []);
+});
+test("C02 v2 separa a Agenda Oficial de Eventos e exige disponibilidade explícita", async () => {
+  const f = await setupV2(db);
+  const agenda = await f.user([await f.custom("official-agenda-" + randomUUID(), ["politica.agenda.read"])]);
+  const events = await f.user([await f.custom("agenda-events-" + randomUUID(), ["politica.eventos.read"])]);
+  const input = { action: "getNavigationContext" };
+  const availableDestinationIds = ["political.officialAgenda", "political.events"];
+  assert.deepEqual((await f.as(agenda, input, { availableDestinationIds })).destinationIds, ["political.officialAgenda"]);
+  assert.deepEqual((await f.as(events, input, { availableDestinationIds })).destinationIds, ["political.events"]);
+  assert.deepEqual((await f.as(agenda, input)).destinationIds, []);
 });
 test("C02 v2 recibo histórico é privado, permanece após arquivo/inativação e revalida grant exato", async () => {
   const f = await setupV2(db),
@@ -512,19 +700,4 @@ test("C02 v2 histórico arquivado libera nome e paginação de perfis conserva f
     archived.items.map((p) => p.id),
     [created.resourceId],
   );
-});
-
-test("C02 v2 exige leitura e escrita para Portaria e leitura conjunta para comunicação C08", async () => {
-  const f = await setupV2(db);
-  const availableDestinationIds = ["political.eventCheckIn", "political.communications"];
-  for (const [grants, expected] of [
-    [["politica.eventos.read"], []],
-    [["politica.eventos.write"], []],
-    [["politica.segmentos.read"], []],
-    [["politica.eventos.read", "politica.eventos.write"], ["political.eventCheckIn"]],
-    [["politica.eventos.read", "politica.segmentos.read"], ["political.communications"]],
-  ]) {
-    const user = await f.user([await f.custom("c08-" + randomUUID(), grants)]);
-    assert.deepEqual((await f.as(user, {action: "getNavigationContext"}, {availableDestinationIds})).destinationIds, expected);
-  }
 });

@@ -19,6 +19,7 @@
     "fflate": "^0.8.3",
     "firebase-admin": "^13.4.0",
     "firebase-functions": "^6.4.0",
+    "google-auth-library": "^10.9.1",
     "node-forge": "^1.4.0",
     "nodemailer": "^10.6.2",
     "pdf-lib": "1.17.1",

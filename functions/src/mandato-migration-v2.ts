@@ -16,6 +16,7 @@ import {
   v2NameKey,
   v2PermissionIds,
   v2ProfileIds,
+  v2SystemProfilePermissions,
   type V2Data,
 } from "./mandato-policy-v2";
 
@@ -29,7 +30,7 @@ const systemNames: Record<keyof typeof MANDATO_PROFILES, string> = {
 };
 export function systemProfileSeedV2(tenantId: string) {
   if (!isCursorDocumentId(tenantId)) v2Invalid();
-  return Object.entries(MANDATO_PROFILES).map(([id, permissions]) => ({
+  return Object.entries(MANDATO_PROFILES).map(([id]) => ({
     id,
     schemaVersion: 2,
     tenantId,
@@ -38,7 +39,7 @@ export function systemProfileSeedV2(tenantId: string) {
     kind: "system",
     status: "active",
     revision: 1,
-    permissionIds: [...permissions].sort(),
+    permissionIds: v2SystemProfilePermissions(id as keyof typeof MANDATO_PROFILES),
   }));
 }
 const stable = (value: any): any =>

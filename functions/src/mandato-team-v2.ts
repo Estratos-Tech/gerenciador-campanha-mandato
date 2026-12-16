@@ -1,3 +1,4 @@
+import type { IamPlatformProof } from "./mandato-platform-iam-admin";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { FieldPath, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -5,6 +6,7 @@ import { assertCredentialFirestoreProject } from "./integration-credentials";
 import { isCursorDocumentId } from "./mandato-page-cursor";
 import {
   readMandatoV2Context,
+  isMandatoPlanAdministrator,
   V2_PERMISSIONS,
   v2Fail,
   v2Invalid,
@@ -33,6 +35,8 @@ export const V2_DESTINATIONS: ReadonlyArray<readonly [string, readonly string[]]
   ["office.integrations", ["gabinete.integracoes.read"]],
   ["office.self", ["gabinete.perfil.self.read"]],
   ["legislative.production", ["legislativo.proposicoes.read"]],
+  ["legislative.research", ["legislativo.pesquisa.read"]],
+  ["legislative.electoralPlans", ["legislativo.planos-eleitorais.read"]],
   ["legislative.drafts", ["legislativo.proposicoes.read"]],
   ["legislative.monitors", ["legislativo.monitores.manage"]],
   ["budget.dashboard", ["orcamento.emendas.read"]],
@@ -43,15 +47,22 @@ export const V2_DESTINATIONS: ReadonlyArray<readonly [string, readonly string[]]
   ["budget.programs", ["orcamento.emendas.read"]],
   ["budget.executionAlerts", ["orcamento.emendas.read"]],
   ["budget.coach", ["orcamento.emendas.read"]],
+  ["budget.assistant", ["orcamento.emendas.read"]],
+  ["political.myResult", ["politica.resultados.meu.read"]],
   ["political.leaders", ["politica.liderancas.read"]],
   ["political.reception", ["politica.recepcao.read"]],
+  ["political.territory", ["politica.territorio.read"]],
+  ["political.officialNews", ["politica.noticias.read"]],
+  ["political.officialAgenda", ["politica.agenda.read"]],
   ["political.events", ["politica.eventos.read"]],
   ["political.eventCheckIn", ["politica.eventos.read", "politica.eventos.write"]],
   ["political.communications", ["politica.segmentos.read", "politica.eventos.read"]],
   ["political.reports", ["orcamento.emendas.read"]],
+  ["political.strategies", ["politica.estrategias.read"]],
 ];
 type Context = Awaited<ReturnType<typeof readMandatoV2Context>>;
 type Options = {
+  iamProof?: IamPlatformProof;
   enabled?: boolean;
   cursorKey?: Uint8Array;
   loadCursorKey?: () => Promise<Uint8Array>;
@@ -268,7 +279,7 @@ export async function handleMandatoTeamV2(
           db,
           tx,
           uid,
-          supportToken === undefined ? undefined : { token: supportToken, operation: q.action },
+          supportToken === undefined ? undefined : { token: supportToken, operation: q.action, iamProof: options.iamProof },
         ),
         generation = c.guard.policyRevision as number;
       if (q.action === "getNavigationContext") {
@@ -363,6 +374,9 @@ export async function handleMandatoTeamV2(
           version: 2,
           policyRevision: generation,
           items,
+          ...(q.action === "listMembers"
+            ? { canManageSelf: await isMandatoPlanAdministrator(db, tx, c) }
+            : {}),
           nextCursor: rows.length > size ? cursor(page.at(-1)!.id, key, scope, generation) : null,
         };
       }
@@ -404,7 +418,8 @@ export async function handleMandatoTeamV2(
         managerDelta = 0,
         profileDelta = 0;
       if (q.action === "assignProfiles") {
-        if (q.uid === c.uid) v2Fail("SELF_ESCALATION", "permission-denied");
+        if (q.uid === c.uid && !(await isMandatoPlanAdministrator(db, tx, c)))
+          v2Fail("SELF_ESCALATION", "permission-denied");
         const target = await member(db, tx, c, q.uid);
         if (!target.row.active) v2Fail("ACTION_FORBIDDEN", "permission-denied");
         if (target.row.revision !== q.expectedRevision) v2Fail("REVISION_CONFLICT", "aborted");
@@ -426,9 +441,10 @@ export async function handleMandatoTeamV2(
         }
         managerDelta =
           Number(next.includes("gestor_gabinete")) - Number(current.includes("gestor_gabinete"));
-        const known =
-          Number(c.member.profileIds.includes("gestor_gabinete")) +
-          Number(current.includes("gestor_gabinete"));
+        const known = q.uid === c.uid
+          ? Number(current.includes("gestor_gabinete"))
+          : Number(c.member.profileIds.includes("gestor_gabinete")) +
+            Number(current.includes("gestor_gabinete"));
         if (c.guard.managerCount < known) v2Fail("POLICY_UNAVAILABLE");
         if (managerDelta < 0) {
           const managers = await tx.get(
@@ -459,8 +475,9 @@ export async function handleMandatoTeamV2(
         if (q.action !== "createProfile") {
           if (!old) v2Fail("ACTION_FORBIDDEN", "not-found");
           v2ReadProfile(resourceId, old, c.tenantId);
-          if (old.kind === "system") v2Fail("PROFILE_PROTECTED");
-          if (c.member.profileIds.includes(resourceId))
+          if (old.kind === "system" && (q.action !== "archiveProfile" || resourceId === "gestor_gabinete")) v2Fail("PROFILE_PROTECTED");
+          if (c.member.profileIds.includes(resourceId) &&
+              !(await isMandatoPlanAdministrator(db, tx, c)))
             v2Fail("SELF_ESCALATION", "permission-denied");
           if (old.status !== "active") v2Fail("PROFILE_PROTECTED");
           if (old.revision !== q.expectedRevision) v2Fail("REVISION_CONFLICT", "aborted");

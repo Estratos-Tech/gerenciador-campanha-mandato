@@ -339,6 +339,9 @@ test("C04 v2 separa consulta de acompanhamento e preserva dado financeiro oficia
     code = "202699990001";
   await db.doc(`users/${f.uid}`).update({ role: "leader", leaderId: randomUUID() });
   assert.deepEqual((await amendment(f, { action: "context" })).years, [2026]);
+  const uncached = await amendment(f, { action: "unifiedSearch", filter: { year: 2026, page: 1, programKey: "all" } });
+  assert.equal(uncached.cacheStatus, "miss");
+  assert.equal(uncached.total, 0);
   const source = db.doc(`amendmentMonitors/${f.tenant}/scopes/${amendmentScopeHash(2026, "9999")}`);
   await source.set({ year: 2026, authorCode: "9999", schemaVersion: 2 });
   const official = source.collection("amendments").doc(code);
@@ -360,6 +363,11 @@ test("C04 v2 separa consulta de acompanhamento e preserva dado financeiro oficia
   assert.ok((await official.get()).updateTime.isEqual(before));
   for (const action of ["save", "sync", "readAll", "readProgram", "diagnostics"])
     await assert.rejects(amendment(f, { action }), deny);
+  await f.revoke([permission, "gabinete.integracoes.manage"]);
+  await assert.rejects(
+    amendment(f, { action: "sync", year: "invalid" }),
+    (error) => error.code === "invalid-argument",
+  );
 });
 test("C04 v2 revalida depois da consulta e não entrega resposta após revogação", async () => {
   const f = await fixture([permission]);
@@ -502,6 +510,84 @@ test("job legado de e-mail v2 cancela por política e conserva retentativa quand
     auth.getUser = getUser;
     db.runTransaction = run;
   }
+});
+test("entrega de e-mail C02 revalida grant e inscrição antes do transporte", async () => {
+  const f = await fixture(["politica.noticias.read"]),
+    ref = db.collection("mandateAlertEmailJobs").doc(randomUUID()),
+    observedAt = Timestamp.fromMillis(Date.now() - 60_000),
+    eventId = randomUUID();
+  const tenant = (await db.doc(`tenants/${f.tenant}`).get()).data();
+  const { monitorIdentity } = require("../lib/mandate-alert-model");
+  await db.doc(`users/${f.uid}`).update({ email: "invalid-email" });
+  await db.doc(`mandateAlertTenants/${f.tenant}/events/${eventId}`).set({
+    identityKey: monitorIdentity(tenant.parliamentarian).key, observedAt,
+    category: "official", source: "camara", title: "Evento sintético", url: "https://example.test/evento",
+  });
+  await db.doc(`alertDeliveryTenants/${f.tenant}/recipients/email_${f.uid}`).set({
+    tenantId: f.tenant, userId: f.uid, emailOfficial: true,
+    emailOfficialAt: Timestamp.fromMillis(observedAt.toMillis() - 1_000),
+  });
+  const job = { tenantId: f.tenant, userId: f.uid, eventId, category: "official",
+    identityKey: monitorIdentity(tenant.parliamentarian).key, status: "queued", readyAt: Timestamp.fromMillis(0) };
+  const auth = require("firebase-admin/auth").getAuth(), original = auth.getUser;
+  const { sendEmailJob } = require("../lib/mandate-alerts");
+  auth.getUser = async uid => ({ uid, disabled: false, email: "invalid-email" });
+  try {
+    await ref.set(job);
+    await sendEmailJob(ref);
+    assert.equal((await ref.get()).get("status"), "blocked_configuration");
+    await db.doc(`alertDeliveryTenants/${f.tenant}/recipients/email_${f.uid}`).update({ emailOfficial: false });
+    await ref.set(job);
+    await sendEmailJob(ref);
+    assert.equal((await ref.get()).get("status"), "cancelled");
+    await db.doc(`alertDeliveryTenants/${f.tenant}/recipients/email_${f.uid}`).update({ emailOfficial: true });
+    await ref.set(job);
+    await f.root.collection("profiles").doc(f.profile).update({ permissionIds: [] });
+    await f.root.update({ policyRevision: 2 });
+    await sendEmailJob(ref);
+    assert.equal((await ref.get()).get("status"), "cancelled");
+  } finally { auth.getUser = original; }
+});
+test("fila de e-mail C02 seleciona membro inscrito com grant sem exigir papel legado", async () => {
+  const f = await fixture(["politica.noticias.read"]),
+    { queueEmail } = require("../lib/mandate-alerts"),
+    { monitorIdentity } = require("../lib/mandate-alert-model"),
+    observedAt = Timestamp.fromMillis(Date.now());
+  await db.doc(`users/${f.uid}`).update({ role: "staff" });
+  await db.doc(`alertDeliveryTenants/${f.tenant}/recipients/email_${f.uid}`).set({
+    tenantId: f.tenant, userId: f.uid, emailOfficial: true,
+    emailOfficialAt: Timestamp.fromMillis(observedAt.toMillis() - 1000),
+  });
+  const tenant = (await db.doc(`tenants/${f.tenant}`).get()).data();
+  const event = { category: "official", observedAt, identityKey: monitorIdentity(tenant.parliamentarian).key };
+  await queueEmail(f.tenant, randomUUID(), event);
+  const queued = await db.collection("mandateAlertEmailJobs").where("tenantId", "==", f.tenant).get();
+  assert.equal(queued.size, 1);
+  assert.equal(queued.docs[0].get("userId"), f.uid);
+  await f.root.collection("profiles").doc(f.profile).update({ permissionIds: [] });
+  await f.root.update({ policyRevision: 2 });
+  await queueEmail(f.tenant, randomUUID(), event);
+  assert.equal((await db.collection("mandateAlertEmailJobs").where("tenantId", "==", f.tenant).get()).size, 1);
+});
+test("WhatsApp C02 seleciona alertas pelo grant sem abrir consultas de Comunicação", async () => {
+  const f = await fixture(["politica.noticias.read"]),
+    observedAt = Timestamp.fromMillis(Date.now());
+  const auth = require("firebase-admin/auth").getAuth(), original = auth.getUser;
+  const { selectMandateWhatsAppRecipients, assistantData } = require("../lib/whatsapp-assistant");
+  const contact = { tenantId: f.tenant, userId: f.uid, name: "Contato sintético",
+    phone: "5500000000000", modules: ["comunicacao"], enabled: true, consent: true,
+    communicationAlerts: true, communicationAlertsAt: observedAt.toMillis() - 1000,
+    version: "fixture", enabledAt: observedAt.toMillis() - 1000 };
+  auth.getUser = async uid => ({ uid, disabled: false });
+  try {
+    await db.collection("whatsappAssistantContacts").doc(randomUUID()).set(contact);
+    const alert = { observedAt, category: "official" };
+    assert.equal((await selectMandateWhatsAppRecipients(f.tenant, alert)).length, 1);
+    await assert.rejects(assistantData(contact, "comunicacao"), /Login vinculado inativo ou não autorizado/);
+    await f.root.collection("profiles").doc(f.profile).update({ permissionIds: [] });
+    await f.root.update({ policyRevision: 2 });
+    assert.equal((await selectMandateWhatsAppRecipients(f.tenant, alert)).length, 0);
+  } finally { auth.getUser = original; }
 });
 test("link público legado de grupo confere a versão dentro da transação e preserva o fluxo v1", async () => {
   const { trackGroupClick } = require("../lib/index");

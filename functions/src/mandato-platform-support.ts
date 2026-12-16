@@ -1,3 +1,4 @@
+import { assertIamPlatformGrant, type IamPlatformProof } from "./mandato-platform-iam-admin";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { FieldValue, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -38,7 +39,7 @@ export async function createMandatoSupportSession(
   db: Firestore,
   uid: string | undefined,
   input: unknown,
-  options: { key: Uint8Array; allowedPermissions: ReadonlySet<string> },
+  options: { key: Uint8Array; allowedPermissions: ReadonlySet<string>; iamProof?: IamPlatformProof },
 ) {
   if (!isCursorDocumentId(uid)) denied("AUTH_REQUIRED", "unauthenticated");
   if (!(options.key instanceof Uint8Array) || options.key.byteLength < 32) denied("POLICY_UNAVAILABLE");
@@ -57,14 +58,15 @@ export async function createMandatoSupportSession(
     const [userSnapshot, tenantSnapshot, guardSnapshot, operationSnapshot, actorSnapshot] = await tx.getAll(
       db.doc(`users/${uid}`), db.doc(`tenants/${q.tenantId}`), db.doc(`mandatoGovernance/${q.tenantId}`), operationRef, actorRef,
     );
-    if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
+    if (options.iamProof) await assertIamPlatformGrant(db, tx, uid!, options.iamProof);
+    else if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
     const prior = operationSnapshot.data();
     if (operationSnapshot.exists) {
       if (prior?.requestHash !== requestHash || prior?.sessionHash !== tokenHash) denied("IDEMPOTENCY_CONFLICT", "already-exists");
       const existing = await tx.get(sessionRef);
       const current = existing.data();
       const expiresAtMillis = current?.expiresAt?.toMillis?.();
-      if (!existing.exists || current?.state !== "active" || !Number.isSafeInteger(expiresAtMillis) || expiresAtMillis <= now)
+      if (!existing.exists || current?.state !== "active" || (options.iamProof && current?.authority !== "iam-v1") || !Number.isSafeInteger(expiresAtMillis) || expiresAtMillis <= now)
         denied("SESSION_UNAVAILABLE");
       return { version: 1, operationId: q.operationId, status: "completed", sessionId: tokenHash, tenantId: q.tenantId, expiresAt: current?.expiresAt?.toDate?.().toISOString(), supportToken: token };
     }
@@ -87,6 +89,7 @@ export async function createMandatoSupportSession(
     tx.create(sessionRef, {
       version: 1,
       actorUid: uid,
+      ...(options.iamProof ? { authority: "iam-v1" } : {}),
       tenantId: q.tenantId,
       permissionIds: q.permissionIds,
       justification: q.justification,
@@ -118,6 +121,7 @@ export async function listMandatoSupportPermissions(
   input: unknown,
   catalog: ReadonlyArray<{ id: string; areaId: string; label: string }>,
   supportedPermissions: ReadonlySet<string>,
+  iamProof?: IamPlatformProof,
 ) {
   if (!isCursorDocumentId(uid)) denied("AUTH_REQUIRED", "unauthenticated");
   if (!input || typeof input !== "object" || Array.isArray(input)) denied("INVALID_REQUEST", "invalid-argument");
@@ -128,7 +132,8 @@ export async function listMandatoSupportPermissions(
     const [userSnapshot, tenantSnapshot, guardSnapshot] = await tx.getAll(
       db.doc(`users/${uid}`), db.doc(`tenants/${q.tenantId}`), db.doc(`mandatoGovernance/${q.tenantId}`),
     );
-    if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
+    if (iamProof) await assertIamPlatformGrant(db, tx, uid!, iamProof);
+  else if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
     const tenant = tenantSnapshot.data(), guard = guardSnapshot.data();
     if (tenant?.status !== "active" || tenant.systemMode !== "mandate") denied("TENANT_UNAVAILABLE");
     if (!guard) return denied("POLICY_UNAVAILABLE");
@@ -143,6 +148,7 @@ export async function revokeMandatoSupportSession(
   db: Firestore,
   uid: string | undefined,
   input: unknown,
+  iamProof?: IamPlatformProof,
 ) {
   if (!isCursorDocumentId(uid)) denied("AUTH_REQUIRED", "unauthenticated");
   if (!input || typeof input !== "object" || Array.isArray(input)) denied("INVALID_REQUEST", "invalid-argument");
@@ -159,7 +165,8 @@ export async function revokeMandatoSupportSession(
     const [userSnapshot, sessionSnapshot, operationSnapshot, actorSnapshot] = await tx.getAll(
       db.doc(`users/${uid}`), sessionRef, operationRef, actorRef,
     );
-    if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
+    if (iamProof) await assertIamPlatformGrant(db, tx, uid!, iamProof);
+    else if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
     if (operationSnapshot.exists) {
       if (operationSnapshot.data()?.sessionHash !== tokenHash) denied("IDEMPOTENCY_CONFLICT", "already-exists");
       return { version: 1, operationId: q.operationId, status: "completed", sessionId: tokenHash, state: "revoked" };
@@ -189,6 +196,7 @@ export async function readMandatoSupportSession(
   supportToken: unknown,
   tenantId: string | undefined,
   operation: string,
+  iamProof?: IamPlatformProof,
 ) {
   if (!isCursorDocumentId(uid)) denied("AUTH_REQUIRED", "unauthenticated");
   if (typeof supportToken !== "string" || !tokenPattern.test(supportToken)) return denied("SESSION_UNAVAILABLE", "permission-denied");
@@ -196,9 +204,10 @@ export async function readMandatoSupportSession(
   const sessionRef = db.doc(`${root}/sessions/${tokenHash}`);
   const actorRef = db.doc(`${root}/operators/${uid}`);
   const [userSnapshot, sessionSnapshot, actorSnapshot] = await tx.getAll(db.doc(`users/${uid}`), sessionRef, actorRef);
-  if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
+  if (iamProof) await assertIamPlatformGrant(db, tx, uid!, iamProof);
+  else if (!platformAdmin(userSnapshot.data())) denied("ACTION_FORBIDDEN", "permission-denied");
   const session = sessionSnapshot.data();
-  if (!sessionSnapshot.exists || !session || session.actorUid !== uid) return denied("SESSION_UNAVAILABLE", "permission-denied");
+  if (!sessionSnapshot.exists || !session || session.actorUid !== uid || (iamProof && session.authority !== "iam-v1")) return denied("SESSION_UNAVAILABLE", "permission-denied");
   const expiresAtMillis = session.expiresAt?.toMillis?.();
   if (!isCursorDocumentId(session.tenantId) || (tenantId !== undefined && session.tenantId !== tenantId) ||
       session.state !== "active" || !Number.isSafeInteger(expiresAtMillis) || expiresAtMillis <= Date.now() ||

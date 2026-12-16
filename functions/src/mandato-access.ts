@@ -1,5 +1,12 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { MandatoAccessContext, MandatoAccessReason } from './mandato-access-contract';
+import {runtimeReauthenticationRequired} from './callable-audit';
+
+export function rethrowMandatoAccessRuntimeFailure(cause:unknown):never {
+  if(runtimeReauthenticationRequired(cause))
+    throw new HttpsError('failed-precondition','A sessão Google das Functions locais expirou. Reautentique a mesma conta CLI e reinicie o ambiente.',{reason:'RUNTIME_REAUTH_REQUIRED'});
+  throw cause;
+}
 
 type RecordData = Record<string, unknown>;
 export interface MandatoAccessReader {
