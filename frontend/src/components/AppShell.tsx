@@ -195,6 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [mobileMenuOpen]);
 
   const activeMacro: MacroAreaId = currentScreen.macro;
+  const leadershipView = currentScreen.id === "diretorio-liderancas" || currentScreen.id === "perfil-lideranca";
   const sidebarItems = SIDEBAR_BY_MACRO[activeMacro] ?? SIDEBAR_BY_MACRO.orcamento;
 
   const isSidebarItemVisible = (item: SidebarItem) => {
@@ -220,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     void refreshSessionContext().finally(() => {
       refreshSnapshot();
       setRefreshing(false);
-      showToast(`Contexto e exercício ${fiscalYear} atualizados.`, "success");
+      showToast(leadershipView ? "Contexto do gabinete atualizado." : `Contexto e exercício ${fiscalYear} atualizados.`, "success");
     });
   }
 
@@ -619,7 +620,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+          {!leadershipView && <div className="inline-flex p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
             {(["2024", "2025", "2026"] as FiscalYear[]).map((yr) => {
               const active = fiscalYear === yr;
               return (
@@ -637,7 +638,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               );
             })}
-          </div>
+          </div>}
 
           <button
             type="button"
@@ -760,7 +761,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </main>
 
           <footer className="rounded-lg bg-light-surface/75 card-surface atomic-border px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-3 text-label-sm text-light-outline dark:text-dark-outline">
-            <span>Mandato Prime · Exercício {fiscalYear} · {tenantLabel}</span>
+            <span>Mandato Prime · {!leadershipView && <>Exercício {fiscalYear} · </>}{tenantLabel}</span>
             <div className="flex items-center gap-4">
               <Link href="/meu-perfil" className="hover:underline">Meu Perfil</Link>
               <Link href="/app-shell" className="hover:underline">Permissões</Link>
@@ -774,7 +775,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         type="button"
         onClick={() => setAiDrawerOpen(true)}
         aria-label="Abrir Assistentes Oficiais"
-        className="fixed bottom-16 right-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full prime-gradient text-light-on-primary shadow-soft-premium hover:opacity-95 transition-opacity whitespace-nowrap"
+        className={`${leadershipView
+          ? "relative my-4 ml-4 w-fit sm:fixed sm:bottom-16 sm:right-6 sm:m-0"
+          : "fixed bottom-16 right-6"} z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full prime-gradient text-light-on-primary shadow-soft-premium hover:opacity-95 transition-opacity whitespace-nowrap`}
       >
         <Sparkles className="w-4 h-4" />
         <span className="text-label-lg">Assistentes</span>

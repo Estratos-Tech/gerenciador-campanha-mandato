@@ -776,6 +776,7 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
   }
 
   if (head === "liderancas") {
+    if (third) return null;
     if (second === "nova") {
       const screen = ALL_SCREENS.find((s) => s.id === "cadastro-lideranca")!;
       return { viewKey: "cadastro-lideranca", params: {}, canonicalRoute: screen.route, screen };

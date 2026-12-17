@@ -97,6 +97,7 @@ interface MandatoContextValue {
   navigationContext: NavigationContextDto | null;
   accessError: SessionAccessError | null;
   sessionRevoked: boolean;
+  leaderDirectoryReturn: React.RefObject<import("@/lib/backend/political-directory").DirectoryReturn | null>;
   supportToken: string | null;
   setSupportToken: (token: string | null, expiresAt?: string) => void;
   signInWithGoogle: () => Promise<User | null>;
@@ -172,8 +173,10 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const accessGeneration = useRef(0);
+  const leaderDirectoryReturn = useRef<import("@/lib/backend/political-directory").DirectoryReturn | null>(null);
   const clearAuthorizedState = useCallback(() => {
     accessGeneration.current++;
+    leaderDirectoryReturn.current = null;
     setAccessContext(null);
     setNavigationContext(null);
     setSupportToken(null);
@@ -500,6 +503,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
         navigationContext,
         accessError,
         sessionRevoked,
+        leaderDirectoryReturn,
         supportToken,
         setSupportToken,
         signInWithGoogle,

@@ -1,5 +1,13 @@
 # Registro de validações
 
+## 2026-12-16 — AP01 Diretório de Lideranças
+
+[Ficha AP01](specs/atuacao-politica/diretorio-liderancas.md). Trabalho local na branch `codex/ap01-diretorio-liderancas`, com base `8c901bb` da `developer`. A versão aprovada do Stitch AP01-01 v1.0 foi comparada com o Carômetro original e com a árvore Next.js. A integração preservou os componentes e a autorização da aplicação, com diferenças de navegação, espaçamento móvel e indicação de ações em integração registradas na ficha.
+
+As comparações com a referência em desktop (1440 px) e celular (390 px), nos temas claro e escuro, ficam em `.local/ap01-comparacao-{desktop,celular}-{claro,escuro}.png`. O protótipo foi renderizado sem rede, com utilitários CSS locais. A prévia usa o shell da aplicação e contas fictícias. O ensaio móvel verifica que a rolagem horizontal fica restrita à tabela.
+
+O launcher habilita C02 e C07 no projeto fictício e usa um valor sintético para o vínculo de segredo exigido pelo emulador. Passaram três cenários Playwright com respostas simuladas, dois cenários Playwright com Auth, Callable e Firestore emulados, quatro cenários de integração C07 e o build Next.js. O percurso testa janela vazia com continuação, homônimos em perfis separados, retorno com foco e posição, ausência de contatos no payload de leitura e bloqueio de usuário, gabinete e raiz fora do escopo. O projeto fictício é o ambiente de verificação desta entrega.
+
 ## 2026-12-14 — Jornada 2, equipe e perfis
 
 A tela permite emitir e copiar convite de equipe, aceitar em outra sessão e carregar o gabinete. O carregamento e a falha transitória de consulta têm estados próprios. As permissões são agrupadas por área e o filtro inicial mostra perfis ativos. O arquivamento de perfis de sistema segue o ADR 049. Foram publicados em homologação os serviços mandatoMembership e mandatoTeam e confirmados ativos. Nesta entrega passaram 13 cenários Playwright com Firebase sintético, 26 testes de governança/vínculos no emulador, o build das Functions, TypeScript do frontend e check:docs. A validação do percurso com duas contas reais continua pendente.

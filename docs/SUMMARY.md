@@ -142,6 +142,7 @@
 - [Consulta e alertas de programas — C04-P1 v1](specs/mandato-prime-programs-contract.md)
 
 - [Atuação Política — passagem do Stitch TEST](specs/mandato-prime-political-stitch-progress.md)
+- [AP01 · Diretório de Lideranças](specs/atuacao-politica/diretorio-liderancas.md)
 
 - [ADR 041 — Administração global vinculada ao IAM](adr/ADR-041-superadmin-iam.md)
 

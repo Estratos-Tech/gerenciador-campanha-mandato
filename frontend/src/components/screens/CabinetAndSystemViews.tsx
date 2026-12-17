@@ -2260,6 +2260,11 @@ export function LoginMandatoView() {
   const [resuming, setResuming] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
+  const workspaceEntry = () =>
+    new URLSearchParams(window.location.search).get("destino") === "diretorio-liderancas"
+      ? "/diretorio-liderancas"
+      : "/dashboard";
+
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();
     if (signingIn) return;
@@ -2272,7 +2277,7 @@ export function LoginMandatoView() {
         if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
           router.push("/superadmin-console");
         } else if (ctx?.capabilities.includes("workspace.enter")) {
-          router.push("/dashboard");
+          router.push(workspaceEntry());
         }
       }
     } catch (err) {
@@ -2293,7 +2298,7 @@ export function LoginMandatoView() {
         if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
           router.push("/superadmin-console");
         } else if (ctx?.capabilities.includes("workspace.enter")) {
-          router.push("/dashboard");
+          router.push(workspaceEntry());
         }
       }
     } catch (err) {

@@ -7,6 +7,8 @@ import { ArrowLeft, Landmark, LogOut, Moon, Shield, Sun } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useMandato } from "@/components/MandatoProvider";
 import { ALL_SCREENS } from "@/lib/navigation";
+import { leadershipRead } from "@/lib/backend/political-directory";
+import { DiretorioLiderancasView, PerfilLiderancaView } from "@/components/screens/LeaderDirectoryViews";
 import { GlassPanel } from "@/components/ui/SpatialPrimitives";
 import {
   AcompanhamentoKanbanView,
@@ -54,9 +56,7 @@ import {
   AcervoFotosView,
   CadastroLiderancaView,
   ComunicacaoSegmentadaView,
-  DiretorioLiderancasView,
   EstrategiasView,
-  PerfilLiderancaView,
   ResumoTerritorialDiscursoView,
   RetrospectivaRelatoriosView,
 } from "@/components/screens/OutreachAndCommsViews";
@@ -153,8 +153,8 @@ function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; suppor
 const pendingScreens = new Set([
   "inscricao-publica", "cartao-qr-assessor", "portaria-checkin", "modo-recepcao",
   "agenda-eventos", "cadastro-evento", "detalhe-evento", "anotacoes-evento",
-  "acervo-fotos", "comunicacao-segmentada", "diretorio-liderancas",
-  "cadastro-lideranca", "perfil-lideranca", "financeiro", "pagamentos", "reembolsos",
+  "acervo-fotos", "comunicacao-segmentada",
+  "cadastro-lideranca", "financeiro", "pagamentos", "reembolsos",
   "meu-resultado", "meu-resultado-dark", "meu-resultado-estados", "meu-resultado-mobile",
   "resultados-2026", "mapa-territorial", "resumo-territorial-discurso",
   "producao-legislativa", "registros-manuais", "consulta-programas",
@@ -186,12 +186,12 @@ function AccessStatus({ failed = false }: { failed?: boolean }) {
   );
 }
 
-function UnavailableScreen({ denied = false }: { denied?: boolean }) {
+function UnavailableScreen({ denied = false, signIn = "/entrar" }: { denied?: boolean; signIn?: string }) {
   return (
     <main className="min-h-screen grid place-items-center p-4">
       <GlassPanel className="w-full max-w-lg p-6">
         <h1 className="font-headline text-headline-md">{denied ? "Acesso indisponível" : "Tela em integração"}</h1>
-        <Link className="mt-4 inline-block underline" href="/entrar">Voltar à entrada</Link>
+        <Link className="mt-4 inline-block underline" href={signIn}>Voltar à entrada</Link>
       </GlassPanel>
     </main>
   );
@@ -239,7 +239,11 @@ export function ScreenRouter({
   if (pendingScreens.has(slug)) return <UnavailableScreen />;
   if (!authReady || accessLoading) return <AccessStatus />;
   if (accessError) return <AccessStatus failed />;
-  if (!workspace) return <UnavailableScreen denied />;
+  const isLeadershipRoute = slug === "diretorio-liderancas" || slug === "perfil-lideranca";
+  if (!workspace) return <UnavailableScreen denied
+    signIn={!user && isLeadershipRoute ? "/entrar?destino=diretorio-liderancas" : undefined} />;
+  if (isLeadershipRoute &&
+      !navigationContext?.effectivePermissionIds.includes(leadershipRead)) return <UnavailableScreen denied />;
 
   // Telas internas dentro do AppShell
   const content = (() => {
@@ -312,7 +316,9 @@ export function ScreenRouter({
       case "cadastro-lideranca":
         return <CadastroLiderancaView />;
       case "perfil-lideranca":
-        return <PerfilLiderancaView />;
+        return routeParams?.leaderId
+          ? <PerfilLiderancaView key={routeParams.leaderId} leaderId={routeParams.leaderId} />
+          : <Link className="underline" href="/diretorio-liderancas">Escolha uma liderança no diretório</Link>;
       case "acervo-fotos":
         return <AcervoFotosView />;
       case "comunicacao-segmentada":
