@@ -8,7 +8,9 @@ import { AppShell } from "@/components/AppShell";
 import { useMandato } from "@/components/MandatoProvider";
 import { ALL_SCREENS } from "@/lib/navigation";
 import { leadershipRead } from "@/lib/backend/political-directory";
+import { leadershipWrite } from "@/lib/backend/leader-registration";
 import { DiretorioLiderancasView, PerfilLiderancaView } from "@/components/screens/LeaderDirectoryViews";
+import { CadastroLiderancaView, LeaderCreationReceipt } from "@/components/screens/LeaderRegistrationView";
 import { GlassPanel } from "@/components/ui/SpatialPrimitives";
 import {
   AcompanhamentoKanbanView,
@@ -54,7 +56,6 @@ import {
 } from "@/components/screens/EventsAndAgendaViews";
 import {
   AcervoFotosView,
-  CadastroLiderancaView,
   ComunicacaoSegmentadaView,
   EstrategiasView,
   ResumoTerritorialDiscursoView,
@@ -154,7 +155,7 @@ const pendingScreens = new Set([
   "inscricao-publica", "cartao-qr-assessor", "portaria-checkin", "modo-recepcao",
   "agenda-eventos", "cadastro-evento", "detalhe-evento", "anotacoes-evento",
   "acervo-fotos", "comunicacao-segmentada",
-  "cadastro-lideranca", "financeiro", "pagamentos", "reembolsos",
+  "financeiro", "pagamentos", "reembolsos",
   "meu-resultado", "meu-resultado-dark", "meu-resultado-estados", "meu-resultado-mobile",
   "resultados-2026", "mapa-territorial", "resumo-territorial-discurso",
   "producao-legislativa", "registros-manuais", "consulta-programas",
@@ -204,7 +205,7 @@ export function ScreenRouter({
   slug: string;
   routeParams?: Record<string, string>;
 }) {
-  const { user, authReady, accessLoading, accessError, accessContext, navigationContext, supportToken } = useMandato();
+  const { user, authReady, accessLoading, accessError, accessContext, navigationContext, supportToken, leaderRegistration } = useMandato();
   const verified = Boolean(user && accessContext?.uid === user.uid);
   const platform = verified && accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter");
   const screen = ALL_SCREENS.find(item => item.id === slug);
@@ -240,10 +241,16 @@ export function ScreenRouter({
   if (!authReady || accessLoading) return <AccessStatus />;
   if (accessError) return <AccessStatus failed />;
   const isLeadershipRoute = slug === "diretorio-liderancas" || slug === "perfil-lideranca";
+  const isRegistration = slug === "cadastro-lideranca";
   if (!workspace) return <UnavailableScreen denied
-    signIn={!user && isLeadershipRoute ? "/entrar?destino=diretorio-liderancas" : undefined} />;
-  if (isLeadershipRoute &&
-      !navigationContext?.effectivePermissionIds.includes(leadershipRead)) return <UnavailableScreen denied />;
+    signIn={!user && (isRegistration || isLeadershipRoute)
+      ? `/entrar?destino=${isRegistration ? "cadastro-lideranca" : "diretorio-liderancas"}` : undefined} />;
+  const canWriteLeadership = Boolean(navigationContext?.effectivePermissionIds.includes(leadershipWrite));
+  const canReadLeadership = Boolean(navigationContext?.effectivePermissionIds.includes(leadershipRead));
+  const receipt = leaderRegistration.current.receipt;
+  const ownReceipt = canWriteLeadership && receipt?.resourceId === routeParams?.leaderId ? receipt : null;
+  if (isRegistration && !canWriteLeadership || isLeadershipRoute && !canReadLeadership &&
+      (slug !== "perfil-lideranca" || !ownReceipt)) return <UnavailableScreen denied />;
 
   // Telas internas dentro do AppShell
   const content = (() => {
@@ -316,6 +323,7 @@ export function ScreenRouter({
       case "cadastro-lideranca":
         return <CadastroLiderancaView />;
       case "perfil-lideranca":
+        if (!canReadLeadership && ownReceipt) return <LeaderCreationReceipt receipt={ownReceipt} />;
         return routeParams?.leaderId
           ? <PerfilLiderancaView key={routeParams.leaderId} leaderId={routeParams.leaderId} />
           : <Link className="underline" href="/diretorio-liderancas">Escolha uma liderança no diretório</Link>;

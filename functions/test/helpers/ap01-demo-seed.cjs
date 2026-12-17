@@ -26,6 +26,7 @@ async function seed() {
   const users = [
     { uid: "ap01-demo-alfa", email: "alfa.ap01@example.invalid", profileIds: ["ap01-leitor"] },
     { uid: "ap01-demo-bloqueado", email: "sem-acesso.ap01@example.invalid", profileIds: [] },
+    { uid: "ap02-demo-operador", email: "operador.ap02@example.invalid", profileIds: ["ap02-cadastro"] },
   ];
   try {
     for (const { uid, email } of users) {
@@ -42,6 +43,10 @@ async function seed() {
     const profiles = [...systemProfileSeedV2(tenantId), {
       id: "ap01-leitor", schemaVersion: 2, tenantId, kind: "custom", status: "active", revision: 1,
       name: "Leitura AP01", nameKey: v2NameKey("Leitura AP01"), permissionIds: ["politica.liderancas.read"],
+    }, {
+      id: "ap02-cadastro", schemaVersion: 2, tenantId, kind: "custom", status: "active", revision: 1,
+      name: "Cadastro AP02", nameKey: v2NameKey("Cadastro AP02"),
+      permissionIds: ["politica.liderancas.read", "politica.liderancas.write"],
     }];
     batch.set(db.doc(`tenants/${tenantId}`), { status: "active", systemMode: "mandate", name: "Gabinete fictício Alfa" });
     batch.set(db.doc(`tenants/${otherTenantId}`), { status: "active", systemMode: "mandate", name: "Gabinete fictício Beta" });

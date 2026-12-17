@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, LayoutGrid, List, MapPin } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
+import { LeaderCreationReceipt } from "@/components/screens/LeaderRegistrationView";
+import { leadershipWrite } from "@/lib/backend/leader-registration";
 import { AvatarInitials, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
 import {
   directoryError, getLeader, listLeaders, offices, stateCodes,
@@ -87,7 +89,7 @@ export function DiretorioLiderancasView() {
       searchable(field).includes(term))) ?? [];
   const nextAfterId = data?.nextAfterId;
   const showReception = hasDestination("political.reception") && hasPermission("politica.recepcao.read");
-  const showRegistration = hasPermission("politica.liderancas.write");
+  const showRegistration = hasPermission(leadershipWrite);
 
   useEffect(() => {
     if (!restore || !result || leaderDirectoryReturn.current !== restore) return;
@@ -147,7 +149,7 @@ export function DiretorioLiderancasView() {
     <PageHeader title="Diretório de Lideranças" description="Consulte as lideranças registradas no seu gabinete."
       actions={(showReception || showRegistration) && <>
         {showReception && <button type="button" className={button} disabled>Modo recepção · Em integração</button>}
-        {showRegistration && <button type="button" className={button} disabled>Nova liderança · Em integração</button>}
+        {showRegistration && <Link href="/cadastro-lideranca" className={primaryButton}>Nova liderança</Link>}
       </>} />
     <GlassPanel className="p-gutter-md">
       <form onSubmit={applyFilters} className="flex flex-col gap-4">
@@ -285,7 +287,8 @@ export function DiretorioLiderancasView() {
 
 export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
   const router = useRouter();
-  const { leaderDirectoryReturn } = useMandato();
+  const { leaderDirectoryReturn, leaderRegistration, hasPermission } = useMandato();
+  const receipt = leaderRegistration.current.receipt;
   const load = useCallback(() => getLeader(leaderId), [leaderId]);
   const { result, retry } = useDirectoryRead(load, true);
   const leader = result && "data" in result ? result.data : null;
@@ -297,6 +300,7 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
       else router.push("/diretorio-liderancas");
     }}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</button>
     <PageHeader title={leader?.name ?? "Perfil da liderança"} />
+    {receipt?.resourceId === leaderId && hasPermission(leadershipWrite) && <LeaderCreationReceipt receipt={receipt} />}
     {!result && <p role="status" className={subdued}>Carregando perfil…</p>}
     {result && "failure" in result && <FailureNotice failure={result.failure} retry={retry} />}
     {leader && <GlassPanel className="w-full p-gutter-md">

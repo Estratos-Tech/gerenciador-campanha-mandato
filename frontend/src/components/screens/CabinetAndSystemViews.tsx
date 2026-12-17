@@ -2260,10 +2260,11 @@ export function LoginMandatoView() {
   const [resuming, setResuming] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const workspaceEntry = () =>
-    new URLSearchParams(window.location.search).get("destino") === "diretorio-liderancas"
-      ? "/diretorio-liderancas"
-      : "/dashboard";
+  const workspaceEntry = () => {
+    const destination = new URLSearchParams(window.location.search).get("destino");
+    return destination === "diretorio-liderancas" || destination === "cadastro-lideranca"
+      ? `/${destination}` : "/dashboard";
+  };
 
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();

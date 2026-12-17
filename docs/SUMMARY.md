@@ -143,6 +143,7 @@
 
 - [Atuação Política — passagem do Stitch TEST](specs/mandato-prime-political-stitch-progress.md)
 - [AP01 · Diretório de Lideranças](specs/atuacao-politica/diretorio-liderancas.md)
+- [AP02 · Cadastro de Liderança](specs/atuacao-politica/cadastro-lideranca.md)
 
 - [ADR 041 — Administração global vinculada ao IAM](adr/ADR-041-superadmin-iam.md)
 

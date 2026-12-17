@@ -1,5 +1,11 @@
 # Registro de validações
 
+## 2026-12-17 — AP02 Cadastro de Liderança
+
+A [ficha AP02](specs/atuacao-politica/cadastro-lideranca.md) registra a versão aprovada do Stitch. A tela Next.js preserva os valores ao voltar da revisão, bloqueia nome ausente e IBGE incompatível e mantém o acesso do cadastro sob C02 e C07. A comparação em 1440 px e 390 px, em ambos os temas, está em `.local/ap02-comparacao-*.png`.
+
+No Firebase emulado, duas entregas do mesmo pedido retornaram o mesmo recibo. Com a resposta ocultada do navegador, o rascunho permaneceu visível, `inspectOperation` recuperou a confirmação e a navegação abriu o `resourceId`. Uma leitura do emulador confirmou uma liderança, um recibo e revisão 1 para o ensaio. A conferência remota sem sessão recebeu HTTP 404 no endpoint C07 de produção e `POLICY_UNAVAILABLE` na homologação. Nenhum cadastro foi enviado a esses ambientes.
+
 ## 2026-12-16 — AP01 Diretório de Lideranças
 
 [Ficha AP01](specs/atuacao-politica/diretorio-liderancas.md). Trabalho local na branch `codex/ap01-diretorio-liderancas`, com base `8c901bb` da `developer`. A versão aprovada do Stitch AP01-01 v1.0 foi comparada com o Carômetro original e com a árvore Next.js. A integração preservou os componentes e a autorização da aplicação, com diferenças de navegação, espaçamento móvel e indicação de ações em integração registradas na ficha.

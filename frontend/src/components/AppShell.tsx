@@ -195,7 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [mobileMenuOpen]);
 
   const activeMacro: MacroAreaId = currentScreen.macro;
-  const leadershipView = currentScreen.id === "diretorio-liderancas" || currentScreen.id === "perfil-lideranca";
+  const leadershipView = ["diretorio-liderancas", "perfil-lideranca", "cadastro-lideranca"].includes(currentScreen.id);
   const sidebarItems = SIDEBAR_BY_MACRO[activeMacro] ?? SIDEBAR_BY_MACRO.orcamento;
 
   const isSidebarItemVisible = (item: SidebarItem) => {

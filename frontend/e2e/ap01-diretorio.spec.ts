@@ -89,7 +89,7 @@ test("AP01 identifica ações em integração para os perfis autorizados", async
     });
   await operator.login("/diretorio-liderancas");
   await expect(page.getByRole("button", { name: "Modo recepção · Em integração" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Nova liderança · Em integração" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Nova liderança", exact: true })).toHaveAttribute("href", "/cadastro-lideranca");
   await expect(page.getByRole("link", { name: /Abrir perfil de Alex Sintético/ })).toBeVisible();
   expect(operator.calls.filter(({ name }) => name === "mandatoPolitical").map(({ data }) => data.action)).toEqual(["listLeaders"]);
 });
