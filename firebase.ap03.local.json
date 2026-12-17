@@ -1,0 +1,13 @@
+{
+  "functions": [{ "source": "functions", "codebase": "default", "runtime": "nodejs22" }],
+  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
+  "emulators": {
+    "auth": { "host": "127.0.0.1", "port": 9189 },
+    "firestore": { "host": "127.0.0.1", "port": 8289 },
+    "functions": { "host": "127.0.0.1", "port": 5089 },
+    "hub": { "host": "127.0.0.1", "port": 4489 },
+    "logging": { "host": "127.0.0.1", "port": 4589 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  }
+}

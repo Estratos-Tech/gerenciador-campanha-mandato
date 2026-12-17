@@ -10,9 +10,11 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const frontend = join(root, "frontend");
-const project = "demo-mandato-ap01";
+const ap03 = process.argv.includes("--ap03");
+const project = ap03 ? "demo-mandato-ap03" : "demo-mandato-ap01";
 const host = "127.0.0.1";
-const ports = { site: 5191, functions: 5087, auth: 9187, firestore: 8287, hub: 4487, logging: 4587 };
+const ports = ap03 ? { site: 5195, functions: 5089, auth: 9189, firestore: 8289, hub: 4489, logging: 4589 }
+  : { site: 5191, functions: 5087, auth: 9187, firestore: 8287, hub: 4487, logging: 4587 };
 const children = new Set();
 const runtime = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
   !/^(NEXT_PUBLIC_|GOOGLE_|GCLOUD_|GCP_|FIREBASE_|FUNCTIONS_|MANDATO_|INTEGRATION_|APP_URL$|NODE_OPTIONS$)/i.test(name)));
@@ -83,7 +85,7 @@ try {
   await prepareFunctionsEnvironment();
   await run(tsc, ["--project", "functions/tsconfig.json"], root, runtime);
   const emulator = start(join(root, "node_modules/firebase-tools/lib/bin/firebase.js"),
-    ["emulators:start", "--project", project, "--config", "firebase.ap01.local.json", "--only", "auth,firestore,functions"],
+    ["emulators:start", "--project", project, "--config", ap03 ? "firebase.ap03.local.json" : "firebase.ap01.local.json", "--only", "auth,firestore,functions"],
     root, {
       ...runtime, ...endpoints, CI: "true", FUNCTIONS_DISCOVERY_TIMEOUT: "60",
     });
@@ -106,7 +108,7 @@ try {
       NEXT_PUBLIC_FUNCTIONS_EMULATOR_PORT: String(ports.functions),
     });
   await waitForPorts([ports.site], site);
-  console.log(`Site AP01 local: http://${host}:${ports.site}/diretorio-liderancas`);
+  console.log(`Prévia local: http://${host}:${ports.site}${ap03 ? "/liderancas/ap03-lideranca" : "/diretorio-liderancas"}`);
   console.log("Acessos fictícios gerados em .local/ap01-acessos-ficticios.json.");
   await Promise.race([once(emulator, "exit"), once(site, "exit")]);
 } catch (error) {

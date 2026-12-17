@@ -1,5 +1,11 @@
 # Registro de validações
 
+## 2026-12-17 — AP03 Perfil da Liderança
+
+A [ficha AP03](specs/atuacao-politica/perfil-lideranca.md) registra o Remix aprovado e as adaptações do Next.js. A comparação visual em desktop e celular, nos dois temas, está em `.local/ap03-comparacao-*.png`.
+
+Passaram três cenários de ponta a ponta no Firebase emulado, seis regressões de AP01/AP02, onze testes de integração C07 e o build do Next.js. Um leitor básico abriu o perfil sem acessar telefone, e-mail ou módulos sem grant. Um operador consultou contatos por ação explícita, viu a emenda como declaração do gabinete e abriu as versões autorizadas de um alvo indisponível. A gravação de nota, visita e demanda e a reabertura com resolução histórica também passaram. O ensaio de backend verificou a permanência do desvínculo após a revinculação e a negativa de desvincular sem grant cruzado. As retiradas da recepção e as fotos por liderança continuam dependentes de contrato.
+
 ## 2026-12-17 — AP02 Cadastro de Liderança
 
 A [ficha AP02](specs/atuacao-politica/cadastro-lideranca.md) registra a versão aprovada do Stitch. A tela Next.js preserva os valores ao voltar da revisão, bloqueia nome ausente e IBGE incompatível e mantém o acesso do cadastro sob C02 e C07. A comparação em 1440 px e 390 px, em ambos os temas, está em `.local/ap02-comparacao-*.png`.

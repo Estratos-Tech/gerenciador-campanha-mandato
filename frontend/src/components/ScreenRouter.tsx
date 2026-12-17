@@ -9,7 +9,8 @@ import { useMandato } from "@/components/MandatoProvider";
 import { ALL_SCREENS } from "@/lib/navigation";
 import { leadershipRead } from "@/lib/backend/political-directory";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
-import { DiretorioLiderancasView, PerfilLiderancaView } from "@/components/screens/LeaderDirectoryViews";
+import { DiretorioLiderancasView } from "@/components/screens/LeaderDirectoryViews";
+import { PerfilLiderancaView } from "@/components/screens/LeaderProfileView";
 import { CadastroLiderancaView, LeaderCreationReceipt } from "@/components/screens/LeaderRegistrationView";
 import { GlassPanel } from "@/components/ui/SpatialPrimitives";
 import {

@@ -2,10 +2,11 @@ const { mkdir, writeFile } = require("node:fs/promises");
 const { randomBytes } = require("node:crypto");
 const { resolve } = require("node:path");
 
-const projectId = "demo-mandato-ap01";
+const ap03 = process.env.GCLOUD_PROJECT === "demo-mandato-ap03";
+const projectId = ap03 ? "demo-mandato-ap03" : "demo-mandato-ap01";
 if (process.env.GCLOUD_PROJECT !== projectId ||
-    process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8287" ||
-    process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9187") {
+    process.env.FIRESTORE_EMULATOR_HOST !== (ap03 ? "127.0.0.1:8289" : "127.0.0.1:8287") ||
+    process.env.FIREBASE_AUTH_EMULATOR_HOST !== (ap03 ? "127.0.0.1:9189" : "127.0.0.1:9187")) {
   throw new Error("O AP01 aceita somente o projeto e os emuladores locais de teste.");
 }
 
@@ -28,6 +29,7 @@ async function seed() {
     { uid: "ap01-demo-bloqueado", email: "sem-acesso.ap01@example.invalid", profileIds: [] },
     { uid: "ap02-demo-operador", email: "operador.ap02@example.invalid", profileIds: ["ap02-cadastro"] },
   ];
+  if (ap03) users.push({ uid: "ap03-demo-operador", email: "operador.ap03@example.invalid", profileIds: ["ap03-operador"] });
   try {
     for (const { uid, email } of users) {
       const record = { email, password, emailVerified: true, displayName: "Pessoa fictícia AP01" };
@@ -48,6 +50,11 @@ async function seed() {
       name: "Cadastro AP02", nameKey: v2NameKey("Cadastro AP02"),
       permissionIds: ["politica.liderancas.read", "politica.liderancas.write"],
     }];
+    if (ap03) profiles.push({
+      id: "ap03-operador", schemaVersion: 2, tenantId, kind: "custom", status: "active", revision: 1,
+      name: "Operação AP03", nameKey: v2NameKey("Operação AP03"),
+      permissionIds: ["orcamento.emendas.read", "politica.eventos.read", "politica.liderancas.read", "politica.liderancas.write"],
+    });
     batch.set(db.doc(`tenants/${tenantId}`), { status: "active", systemMode: "mandate", name: "Gabinete fictício Alfa" });
     batch.set(db.doc(`tenants/${otherTenantId}`), { status: "active", systemMode: "mandate", name: "Gabinete fictício Beta" });
     batch.set(governance, {
@@ -83,6 +90,7 @@ async function seed() {
     addLeader("ap01-z-homonimo-b", tenantId, rootLeaderId, "Campinas", "3509502");
     addLeader("ap01-z-outra-raiz", tenantId, "ap01-outra-raiz", "Santos", "3548500");
     addLeader("ap01-z-outro-gabinete", otherTenantId, "ap01-raiz-beta", "Santos", "3548500");
+    if (ap03) require("./ap03-demo-profile.cjs").seedProfile(batch, db, tenantId, rootLeaderId);
     await batch.commit();
     const folder = resolve(".local");
     await mkdir(folder, { recursive: true });

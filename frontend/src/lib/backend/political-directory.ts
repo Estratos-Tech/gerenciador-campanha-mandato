@@ -35,6 +35,7 @@ export type Leader = {
   municipalityCodeDeclared: string | null;
   municipalityNameDeclared: string | null;
 };
+export type LeaderProfile = Leader & { revision: number; contactsAvailable: boolean };
 export type DirectoryPage = { items: Leader[]; nextAfterId: string | null; scanned: number };
 export type DirectoryPosition = {
   draft: DirectoryFilters;
@@ -111,12 +112,14 @@ export async function listLeaders(filters: DirectoryFilters, afterId: string | n
   return { items, nextAfterId: typeof row.nextAfterId === "string" ? row.nextAfterId : null, scanned: row.scanned };
 }
 
-export async function getLeader(leaderId: string): Promise<Leader> {
+export async function getLeader(leaderId: string): Promise<LeaderProfile> {
   if (!validId(leaderId)) throw new BackendCallableError("invalid-argument", "ID inválido.");
   const request = { version: 1, action: "getLeader", leaderId };
   const row = asRecord(await callCallable<typeof request, unknown>("mandatoPolitical", request));
-  if (row.version !== 1 || row.id !== leaderId) throw new InvalidDirectoryResponse();
-  return parseLeader(row, basicProfileFields);
+  if (row.version !== 1 || row.id !== leaderId || typeof row.revision !== "number" ||
+      !Number.isSafeInteger(row.revision) || row.revision < 0 ||
+      (row.contactsAvailable !== undefined && typeof row.contactsAvailable !== "boolean")) throw new InvalidDirectoryResponse();
+  return { ...parseLeader(row, basicProfileFields), revision: row.revision, contactsAvailable: row.contactsAvailable === true };
 }
 
 export function directoryError(error: unknown, profile = false) {

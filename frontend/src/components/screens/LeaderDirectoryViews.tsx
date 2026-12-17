@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ChevronRight, LayoutGrid, List, MapPin } from "lucide-react";
+import { ChevronRight, LayoutGrid, List, MapPin } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
-import { LeaderCreationReceipt } from "@/components/screens/LeaderRegistrationView";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
 import { AvatarInitials, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
 import {
-  directoryError, getLeader, listLeaders, offices, stateCodes,
+  directoryError, listLeaders, offices, stateCodes,
   type DirectoryFilters, type DirectoryPage, type DirectoryPosition, type Leader,
 } from "@/lib/backend/political-directory";
 
@@ -282,37 +280,5 @@ export function DiretorioLiderancasView() {
         </GlassPanel>
       </>}
     </div>
-  </div>;
-}
-
-export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
-  const router = useRouter();
-  const { leaderDirectoryReturn, leaderRegistration, hasPermission } = useMandato();
-  const receipt = leaderRegistration.current.receipt;
-  const load = useCallback(() => getLeader(leaderId), [leaderId]);
-  const { result, retry } = useDirectoryRead(load, true);
-  const leader = result && "data" in result ? result.data : null;
-  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [leaderId]);
-
-  return <div className="flex flex-col items-start gap-gutter-lg">
-    <button type="button" className={button} onClick={() => {
-      if (leaderDirectoryReturn.current?.leaderId === leaderId) router.back();
-      else router.push("/diretorio-liderancas");
-    }}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</button>
-    <PageHeader title={leader?.name ?? "Perfil da liderança"} />
-    {receipt?.resourceId === leaderId && hasPermission(leadershipWrite) && <LeaderCreationReceipt receipt={receipt} />}
-    {!result && <p role="status" className={subdued}>Carregando perfil…</p>}
-    {result && "failure" in result && <FailureNotice failure={result.failure} retry={retry} />}
-    {leader && <GlassPanel className="w-full p-gutter-md">
-      <div className="mb-4 flex items-center gap-3">
-        <AvatarInitials name={leader.name} size="lg" />
-        <p className={subdued}>{officeLabel(leader)}</p>
-      </div>
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div><dt className={subdued}>Localidade declarada</dt><dd>{location(leader)}</dd></div>
-        <div><dt className={subdued}>Partido declarado</dt><dd>{leader.partyDeclared || "Não informado"}</dd></div>
-        <div><dt className={subdued}>Situação</dt><dd>{leader.active ? "Ativa" : "Inativa"}</dd></div>
-      </dl>
-    </GlassPanel>}
   </div>;
 }
