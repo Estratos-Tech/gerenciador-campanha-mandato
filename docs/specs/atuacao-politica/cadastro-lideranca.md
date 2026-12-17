@@ -6,6 +6,8 @@
 
 O Remix registra **AP02-01 v1.0, de 16/12/2026**. O ZIP interno `cadastro-lideranca-stitch-ap02-01.zip` contém o mesmo HTML que `cadastro-lideranca-ap02-01.html`. SHA-256 do ZIP interno `00da4ca4470fac8c788c8fa2c8f714e4eee85d79683f64b150e33bf24140eb65`. A [tela original da biblioteca Stitch](../../references/stitch/stitch_design_system_component_library/cadastro_de_nova_lideran_a_mandato_prime/code.html) serviu de referência para a comparação.
 
+O [ZIP aprovado](evidencias/ap02/cadastro-lideranca-stitch-ap02-01.zip) e a [comparação em desktop e celular nos dois temas](evidencias/ap02/AP02-INT-comparacao-Stitch-Next.pdf) acompanham a entrega.
+
 O Next.js mantém preenchimento por grupos, revisão com edição e recibo. A interface usa o shell existente, oferece todas as UFs e inicia cargo e UF como não declarados. O recibo aparece no destino do cadastro para abrir a liderança pelo identificador atribuído pelo backend. Foto, pautas, assessor e campos de organização da biblioteca original não fazem parte do contrato de cadastro.
 
 ## Integração
