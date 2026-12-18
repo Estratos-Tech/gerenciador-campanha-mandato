@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Search } from "lucide-react";
@@ -162,7 +164,7 @@ export function TerritoryMapPanel() {
           {features.length ? <GeometryMap features={features} projectionFeatures={baseFeatures}
             selected={city || ra} onSelect={selectMap} label={placeName} stateLabels={!uf}
             mapLabel={!uf ? stateAbbreviation : placeName} />
-            : mapLoading || mesh?.uf !== uf ? <div role="status" aria-label="Carregando mapa" className="min-h-64 rounded-md bg-gradient-to-r from-light-surface-variant via-light-surface to-light-surface-variant dark:from-dark-surface-variant dark:via-dark-surface dark:to-dark-surface-variant"><span className="sr-only">Carregando mapa</span></div>
+            : mapLoading || mesh?.uf !== uf ? <LoadingIndicator className="min-h-64">Carregando mapa…</LoadingIndicator>
             : <p role="status" className="min-h-64 grid place-items-center text-body-sm">Use a lista de territórios abaixo.</p>}
           {selectedPlace && <span className="territory-map-selection">{selectedPlace}</span>}
         </div>
@@ -193,18 +195,9 @@ export function TerritoryMapPanel() {
         </label>
         {result?.note && <p className="mt-3 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{result.note}</p>}
         {result?.checkedAt && <p className="mt-1 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Consulta: {new Date(result.checkedAt).toLocaleString("pt-BR")}</p>}
-        {result && resultQuery.isFetching && <p role="status" className="mt-3 text-label-sm">Atualizando dados…</p>}
+        {result && resultQuery.isFetching && <LoadingIndicator>Atualizando dados…</LoadingIndicator>}
         {result && resultQuery.isError && !denied && <p role="status" className="mt-3 text-label-sm">Não foi possível atualizar; exibindo dados anteriores.</p>}
-        {resultLoading ? <div role="status" aria-label="Carregando representantes" className="mt-5 grid gap-3 sm:grid-cols-2">
-          <span className="sr-only">Carregando representantes</span>
-          {[0, 1, 2, 3].map(item => <div key={item} aria-hidden="true" className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 p-4 min-w-0">
-            <div className="mb-3 h-28 w-24 rounded-md bg-gradient-to-r from-light-surface via-light-surface-variant to-light-surface dark:from-dark-surface dark:via-dark-surface-variant dark:to-dark-surface" />
-            <div className="h-3 w-24 rounded bg-light-outline-variant/60 dark:bg-dark-outline-variant/60" />
-            <div className="mt-3 h-4 w-4/5 rounded bg-light-outline-variant/60 dark:bg-dark-outline-variant/60" />
-            <div className="mt-2 h-3 w-3/5 rounded bg-light-outline-variant/60 dark:bg-dark-outline-variant/60" />
-            <div className="mt-4 h-3 w-20 rounded bg-light-outline-variant/60 dark:bg-dark-outline-variant/60" />
-          </div>)}
-        </div>
+        {resultLoading ? <LoadingIndicator>Carregando representantes…</LoadingIndicator>
           : resultQuery.isError && !result ? <p role="alert" className="mt-6 text-body-sm text-light-error dark:text-dark-error">{resultError}</p>
           : <>
             {!!offices.length && <div className="mt-5 flex flex-wrap gap-2" aria-label="Filtrar por cargo">

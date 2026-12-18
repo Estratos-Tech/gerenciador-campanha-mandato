@@ -1,4 +1,6 @@
 "use client";
+
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {EmailDeliveryTest} from './EmailDeliveryTest';
 import {callCallable} from '@/lib/backend/callables';
@@ -58,7 +60,7 @@ export function EmailDeliveryPanel({cabinets}:{cabinets:Array<{id:string;name:st
   </form>
   {cabinetError&&<p role="alert">{cabinetError} <button type="button" disabled={cabinetBusy} onClick={()=>void loadCabinets()}>Tentar carregar gabinetes novamente</button></p>}
   {cabinetCursor&&<button type="button" disabled={cabinetBusy} onClick={()=>void loadCabinets(cabinetCursor)} className="self-start p-2 rounded atomic-border">Carregar mais gabinetes</button>}
-  {busy&&<p role="status">Consultando e-mails...</p>}
+  {busy&&<LoadingIndicator>Consultando e-mails...</LoadingIndicator>}
   {error&&<p role="alert">{error}</p>}
   {!busy&&!error&&rows.length===0&&<p role="status">Nenhum e-mail encontrado neste período e filtros.</p>}
   {rows.length>0&&<div className="overflow-x-auto"><table className="w-full text-body-sm"><thead><tr>{['Destinatário','Tipo','Gabinete','Data','Status'].map(s=><th key={s} className="text-left p-2">{s}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t border-light-outline-variant"><td className="p-2 break-all">{r.recipient}</td><td className="p-2">{EMAIL_TYPES[r.type]??r.type}</td><td className="p-2">{r.tenantId ? names.get(r.tenantId)??r.tenantId : 'Sem gabinete'}</td><td className="p-2 whitespace-nowrap">{new Date(r.createdAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</td><td className="p-2">{EMAIL_STATES[r.status]??r.status}{r.errorCode&&<span className="block text-light-outline">{r.errorCode==='SMTP_AUTH_REJECTED'?'Remetente recusado':r.errorCode==='SMTP_RECIPIENT_REJECTED'?'Destinatário recusado':r.errorCode==='EMAIL_CONFIGURATION_UNAVAILABLE'?'Confira a configuração de envio':r.errorCode==='SMTP_RESULT_UNKNOWN'?'Confira o resultado antes de reenviar':'Envio não iniciado'}</span>}</td></tr>)}</tbody></table></div>}

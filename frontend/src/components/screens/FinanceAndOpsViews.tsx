@@ -1,5 +1,7 @@
 "use client";
 
+import { AlertCenter } from "../AlertCenter";
+
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -168,71 +170,7 @@ export function RegistrosManuaisView() {
 }
 
 export function AlertasExecucaoView() {
-  const { showToast } = useMandato();
-  const [alerts, setAlerts] = useState([
-    { id: 1, sev: "Crítico", emenda: "EM-2026-0419", titulo: "Indicação supera dotação LOA em R$ 180.000,00", prazo: "48 horas", resolvido: false },
-    { id: 2, sev: "Crítico", emenda: "EM-2026-0327", titulo: "CAUC do Consórcio Alto Mogiana vence em 9 dias", prazo: "16/12/2026", resolvido: false },
-    { id: 3, sev: "Alto", emenda: "EM-2026-0412", titulo: "Saldo de R$ 600.000,00 ainda sem emissão de NE", prazo: "15/12/2026", resolvido: false },
-    { id: 4, sev: "Alto", emenda: "EM-2026-0299", titulo: "Parecer FNS pendente de complementação documental", prazo: "18/12/2026", resolvido: false },
-  ]);
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Radar de Risco Orçamentário"
-        title="Alertas de Execução"
-        description="Ocorrências de impedimento técnico, vencimento de certidões CAUC e prazos críticos no SIOP."
-      />
-      <div className="flex flex-col gap-3">
-        {alerts.map((al) => (
-          <CursorCard key={al.id} className="p-gutter-md flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <AlertTriangle
-                className={`w-5 h-5 shrink-0 mt-0.5 ${
-                  al.resolvido
-                    ? "text-light-secondary"
-                    : al.sev === "Crítico"
-                      ? "text-light-error dark:text-dark-error"
-                      : "text-light-tertiary dark:text-dark-tertiary"
-                }`}
-              />
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                    {al.emenda}
-                  </span>
-                  <Badge tone={al.resolvido ? "secondary" : al.sev === "Crítico" ? "error" : "tertiary"}>
-                    {al.resolvido ? "Tratado" : al.sev}
-                  </Badge>
-                  <span className="text-label-sm text-light-outline">Prazo: {al.prazo}</span>
-                </div>
-                <p className="font-medium text-body-md mt-0.5">{al.titulo}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/detalhe-emenda?codigo=${al.emenda}`}
-                className="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
-              >
-                Abrir Emenda
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setAlerts((prev) => prev.map((x) => (x.id === al.id ? { ...x, resolvido: true } : x)));
-                  showToast(`Alerta da emenda ${al.emenda} marcado como tratado.`, "success");
-                }}
-                disabled={al.resolvido}
-                className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-40"
-              >
-                {al.resolvido ? "Resolvido" : "Marcar Tratado"}
-              </button>
-            </div>
-          </CursorCard>
-        ))}
-      </div>
-    </div>
-  );
+  return <AlertCenter only="amendments" />;
 }
 
 function FinanceC02GateCard({ title, route }: { title: string; route: string }) {
@@ -592,15 +530,25 @@ const ATTEMPT_STATUS_LABELS: Record<string, string> = {
   unavailable: "Fonte indisponível",
   not_linked: "Sem vínculo oficial",
   provider_error: "Erro no provedor",
+  credential_unavailable: "Credencial indisponível",
   provider_rejected: "Credencial recusada",
+  rate_limited: "Limite de consultas da API atingido",
+  provider_unavailable: "API indisponível",
+  not_configured: "Sem acesso nesta execução",
 };
 
 export function CertificadoApisView() {
+  const { user, accessContext, navigationContext } = useMandato();
+  return <PersonalSiopSettings key={`${user?.uid}:${accessContext?.workspace?.tenantId}:${navigationContext?.policyRevision}:${navigationContext?.memberRevision}`} />;
+}
+
+function PersonalSiopSettings() {
   const { fiscalYear, hasPermission, showToast } = useMandato();
   const [year, setYear] = useState<number>(Number(fiscalYear) || 2026);
   const [loading, setLoading] = useState(false);
   const [sources, setSources] = useState<IntegrationHealthItemDto[]>([]);
   const [graphqlRevision, setGraphqlRevision] = useState<string | null>(null);
+  const [healthLoaded, setHealthLoaded] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // SIOP GraphQL credentials form
@@ -612,6 +560,9 @@ export function CertificadoApisView() {
     status: string;
     checkedAt: string;
   } | null>(null);
+  const [portalKey, setPortalKey] = useState("");
+  const [portalApi, setPortalApi] = useState<{ credential: string; revision: string | null }>({ credential: "unknown", revision: null });
+  const [portalTest, setPortalTest] = useState<{ status: string; checkedAt: string } | null>(null);
 
   const canManage = hasPermission("gabinete.integracoes.manage");
 
@@ -626,11 +577,14 @@ export function CertificadoApisView() {
           year: number;
           sources: IntegrationHealthItemDto[];
           graphqlRevision: string | null;
+          portalApi?: { credential: string; revision: string | null };
         }
       >("mandatoIntegrations", { version: 1, action: "getHealth", year });
       setSources(res.sources || []);
+      setHealthLoaded(true);
       const rev = res.graphqlRevision ?? null;
       setGraphqlRevision(rev);
+      setPortalApi(res.portalApi || { credential: "unknown", revision: null });
       if (!rev) {
         setMethod((prev) => (prev === "clear" ? "token" : prev));
       }
@@ -681,11 +635,14 @@ export function CertificadoApisView() {
         activateEnriched: method !== "clear",
         credential,
       });
+      if (!res?.revision || !["configured", "not_configured"].includes(res.credential)) throw new BackendCallableError("unknown", "Não foi possível confirmar a gravação da credencial.");
       setGraphqlRevision(res.revision);
+      setTestResult(null);
+      setSiopCpf("");
       setSiopToken("");
       setSiopPassword("");
       showToast(
-        `Credencial SIOP GraphQL atualizada (${CREDENTIAL_LABELS[res.credential] || res.credential}).`,
+        res.credential === "configured" ? "Credencial SIOP salva para sua conta. Atualize o retrato no Dashboard para consultar as emendas com seu acesso." : "Credencial SIOP removida da sua conta.",
         "success",
       );
       await loadHealth();
@@ -735,17 +692,55 @@ export function CertificadoApisView() {
     }
   }
 
+  async function handleSavePortal(e: React.FormEvent, clear = false) {
+    e.preventDefault();
+    if (!clear && portalKey.trim().length < 20) { setErrorMsg("Informe a chave da API do Portal da Transparência."); return; }
+    setLoading(true); setErrorMsg(null);
+    try {
+      const res = await callCallable<Record<string, unknown>, { revision: string; credential: string }>("mandatoIntegrations", {
+        version: 1, action: "savePortalKey", source: "transparencia_api", year,
+        revision: portalApi.revision,
+        credential: clear ? { method: "clear" } : { method: "token", token: portalKey.trim() },
+      });
+      if (!res.revision || !["configured", "not_configured"].includes(res.credential)) throw new BackendCallableError("unknown", "Não foi possível confirmar a chave do Portal.");
+      setPortalKey(""); setPortalTest(null);
+      setPortalApi({ credential: res.credential, revision: res.revision });
+      showToast(clear ? "Chave do Portal removida do gabinete." : "Chave do Portal salva para o gabinete. Teste a conexão para conferir o acesso.", "success");
+      await loadHealth();
+    } catch (err) {
+      const n = err instanceof BackendCallableError ? err : new BackendCallableError("unknown", "Falha ao salvar a chave do Portal.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally { setLoading(false); }
+  }
+
+  async function handleTestPortal() {
+    if (!portalApi.revision || portalApi.credential !== "configured") return;
+    setLoading(true); setErrorMsg(null);
+    try {
+      const res = await callCallable<Record<string, unknown>, { status: string; checkedAt: string }>("mandatoIntegrations", {
+        version: 1, action: "testPortalConnection", source: "transparencia_api", year, revision: portalApi.revision,
+      });
+      setPortalTest({ status: res.status, checkedAt: res.checkedAt });
+      showToast(`Teste do Portal da Transparência: ${ATTEMPT_STATUS_LABELS[res.status] || res.status}.`, res.status === "ok" ? "success" : "warning");
+    } catch (err) {
+      const n = err instanceof BackendCallableError ? err : new BackendCallableError("unknown", "Falha ao testar o Portal.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally { setLoading(false); }
+  }
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       <PageHeader
         eyebrow="Integrações Oficiais"
-        title="Saúde das Fontes Oficiais e SIOP GraphQL"
+        title="Saúde das Fontes Oficiais e APIs"
         description="Consulte a situação da credencial, última tentativa de coleta e último snapshot íntegro por fonte oficial."
         actions={
           <div className="flex items-center gap-2">
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
+              disabled={loading}
+              aria-label="Exercício da saúde das fontes"
               className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
             >
               {[2026, 2025, 2024, 2023].map((y) => (
@@ -797,7 +792,7 @@ export function CertificadoApisView() {
               <div>
                 <strong>Última tentativa:</strong>{" "}
                 {item.lastAttempt
-                  ? `${ATTEMPT_STATUS_LABELS[item.lastAttempt.status] || item.lastAttempt.status} em ${new Date(
+                  ? `${item.source === "siop_graphql" && item.lastAttempt.status === "not_linked" ? "Sem coleta autenticada nesta execução" : ATTEMPT_STATUS_LABELS[item.lastAttempt.status] || item.lastAttempt.status} em ${new Date(
                       item.lastAttempt.checkedAt,
                     ).toLocaleString("pt-BR")}`
                   : "Sem registro para este exercício"}
@@ -818,8 +813,33 @@ export function CertificadoApisView() {
       </div>
 
       <GlassPanel className="p-gutter-md bg-light-surface-variant/30 text-[12px] text-light-on-surface-variant">
-        <strong>Escopo de verificação:</strong> este painel monitora a saúde da coleta oficial e do complemento autenticado SIOP GraphQL. Ele não substitui nem atesta a validade de Certificado Digital A1 no navegador.
+        <strong>Escopo de verificação:</strong> este painel monitora a saúde da coleta oficial e os acessos autenticados do SIOP GraphQL e da API do Portal. Ele não substitui nem atesta a validade de Certificado Digital A1 no navegador.
       </GlassPanel>
+
+      {canManage && <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-headline text-title-md">Portal da Transparência · API</h2>
+            <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Chave compartilhada neste gabinete. O dashboard continua usando os arquivos CSV oficiais; a API complementa detalhes de documentos consultados.</p>
+          </div>
+          <button type="button" disabled={loading || portalApi.credential !== "configured" || !portalApi.revision} onClick={() => void handleTestPortal()} className="px-4 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50">Testar conexão do Portal</button>
+        </div>
+        <div role="status" className="rounded-md atomic-border bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50">
+          <strong>{!healthLoaded ? "Consultando a chave do gabinete…" : portalApi.credential === "configured" ? "Chave do Portal salva para este gabinete" : portalApi.credential === "not_configured" ? "Nenhuma chave do Portal cadastrada" : "Não foi possível confirmar a chave do Portal"}</strong>
+          <p className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">A chave salva não é exibida novamente. O campo vazio serve para substituí-la.</p>
+          {portalTest && <p className="mt-2">Último teste nesta sessão: <strong>{ATTEMPT_STATUS_LABELS[portalTest.status] || portalTest.status}</strong> em {new Date(portalTest.checkedAt).toLocaleString("pt-BR")}</p>}
+          {portalTest?.status === "provider_rejected" && <p className="mt-2 text-light-error dark:text-dark-error">A API recusou esta chave. Confira se ela está ativa ou solicite uma nova no <a className="underline" href="https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email" target="_blank" rel="noopener noreferrer">cadastro oficial do Portal</a>; depois substitua a chave aqui.</p>}
+          {portalTest?.status === "rate_limited" && <p className="mt-2">Aguarde a liberação da chave pelo Portal antes de testar novamente. O dashboard continua usando os CSVs públicos.</p>}
+        </div>
+        <form onSubmit={(e) => void handleSavePortal(e)} className="flex flex-col gap-3">
+          <label htmlFor="portal-api-key" className="text-label-sm font-semibold">Chave da API do Portal da Transparência</label>
+          <input id="portal-api-key" type="password" required minLength={20} value={portalKey} disabled={loading} autoComplete="new-password" onChange={(e) => setPortalKey(e.target.value)} placeholder="Cole a chave fornecida pelo Portal" className="min-w-0 rounded-md border border-light-outline-variant bg-light-surface px-3 py-2 font-mono text-mono-sm focus-visible:outline-2 focus-visible:outline-light-primary dark:border-dark-outline-variant dark:bg-dark-surface dark:focus-visible:outline-dark-primary" />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={loading || portalKey.trim().length < 20} className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">Salvar chave do Portal</button>
+            <button type="button" disabled={loading || portalApi.credential !== "configured"} onClick={(e) => void handleSavePortal(e, true)} className="px-4 py-2 rounded bg-light-surface-variant text-light-error text-label-sm disabled:opacity-50 dark:bg-dark-surface-variant dark:text-dark-error">Remover chave</button>
+          </div>
+        </form>
+      </GlassPanel>}
 
       {/* SIOP GraphQL Credentials & Connection Test */}
       {canManage && (
@@ -833,7 +853,7 @@ export function CertificadoApisView() {
                 O acesso SIOP fica vinculado à sua conta neste gabinete. Cada membro com permissão de integração cadastra o próprio acesso.
               </p>
               <p className="text-body-sm text-light-on-surface-variant">
-                Revisão pessoal: <code>{graphqlRevision ?? "não cadastrada"}</code> · Intervalo mínimo de 60 segundos entre testes de conexão.
+                Intervalo mínimo de 60 segundos entre testes de conexão.
               </p>
             </div>
             <button
@@ -844,6 +864,13 @@ export function CertificadoApisView() {
             >
               Testar Conexão SIOP GraphQL
             </button>
+          </div>
+
+          <div role="status" className="rounded-md atomic-border bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50">
+            <strong>{!healthLoaded ? "Consultando a credencial desta conta…" : sources.find(item => item.source === "siop_graphql")?.credential === "configured" ? "Credencial SIOP salva nesta conta" : sources.find(item => item.source === "siop_graphql")?.credential === "not_configured" ? "Esta conta ainda não possui credencial SIOP configurada" : "Não foi possível confirmar a credencial desta conta"}</strong>
+            <p className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">Senha e token salvos não são exibidos novamente. Os campos vazios servem para substituir a credencial; não indicam perda do cadastro.</p>
+            <p className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">A coleta agendada usa fontes públicas. A atualização manual das emendas usa o acesso SIOP da conta logada.</p>
+            {hasPermission("orcamento.emendas.read") && <Link href="/dashboard" className="mt-2 inline-block font-semibold text-light-primary underline dark:text-dark-primary">Atualizar emendas no Dashboard</Link>}
           </div>
 
           {testResult && (
@@ -858,8 +885,10 @@ export function CertificadoApisView() {
             <div className="flex flex-wrap gap-3 items-center">
               <select
                 value={method}
+                disabled={loading}
+                aria-label="Método de acesso SIOP"
                 onChange={(e) => setMethod(e.target.value as "token" | "login" | "clear")}
-                className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                className="w-full min-w-0 max-w-full sm:w-auto px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
               >
                 <option value="token">Informar Token SIOP</option>
                 <option value="login">Informar CPF + Senha SIOP</option>
@@ -875,6 +904,9 @@ export function CertificadoApisView() {
                 required
                 minLength={20}
                 value={siopToken}
+                disabled={loading}
+                aria-label="Novo token SIOP"
+                autoComplete="new-password"
                 onChange={(e) => setSiopToken(e.target.value)}
                 placeholder="Cole o token SIOP GraphQL (mínimo 20 caracteres)"
                 className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
@@ -887,6 +919,9 @@ export function CertificadoApisView() {
                   type="text"
                   required
                   value={siopCpf}
+                  disabled={loading}
+                  aria-label="CPF do SIOP"
+                  autoComplete="off"
                   onChange={(e) => setSiopCpf(e.target.value)}
                   placeholder="CPF (apenas dígitos ou formatado)"
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-body-sm"
@@ -895,6 +930,9 @@ export function CertificadoApisView() {
                   type="password"
                   required
                   value={siopPassword}
+                  disabled={loading}
+                  aria-label="Nova senha SIOP"
+                  autoComplete="new-password"
                   onChange={(e) => setSiopPassword(e.target.value)}
                   placeholder="Senha SIOP"
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"

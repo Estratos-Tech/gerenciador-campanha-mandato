@@ -1,0 +1,203 @@
+/* Visual reference: Stitch legislative delivery, 17/12/2026.
+   Scoped to this area; shared shell and business contracts remain unchanged. */
+.workspace {
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+  font-family: var(--font-body);
+  color: var(--color-light-on-surface);
+  --legislative-blue: var(--color-light-primary);
+  --legislative-shadow: 0 1px 2px rgb(10 42 114 / 8%), 0 8px 20px rgb(10 42 114 / 6%), 0 22px 42px rgb(10 42 114 / 4%), inset 0 1px 0 rgb(255 255 255 / 78%);
+  --legislative-border: rgb(10 42 114 / 10%);
+  --legislative-gradient: linear-gradient(125deg, #071e52 0%, #0a2a72 58%, #1d4ed8 100%);
+}
+:global(.dark) .workspace {
+  --legislative-shadow: 0 1px 2px rgb(2 6 21 / 65%), 0 10px 24px rgb(2 6 21 / 50%), 0 24px 48px rgb(10 42 114 / 18%), inset 0 1px 0 rgb(166 197 255 / 18%);
+  --legislative-border: rgb(166 197 255 / 16%);
+  --legislative-gradient: linear-gradient(125deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%);
+}
+.workspace {
+  :global(.legislative-workspace), :global(.legislative-surface), :global(.legislative-proposition) { min-width: 0; overflow-wrap: anywhere; }
+  :global(.legislative-page-heading) { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; }
+  :global(.legislative-page-heading) h1, h1 { font-family: var(--font-headline); font-size: 24px; line-height: 30px; letter-spacing: -.48px; font-weight: 700; }
+  :global(.legislative-page-heading) p { font-size: 14px; line-height: 21px; color: var(--color-light-on-surface-variant); text-wrap: pretty; }
+  h2, h3 { font-family: var(--font-headline); }
+  :global(.legislative-surface), :global(.card-surface) { border: 1px solid var(--legislative-border); border-radius: 18px; background: var(--mp-panel-fill); box-shadow: var(--mp-shadow-panel); backdrop-filter: blur(24px); }
+  :global(.card-surface) { padding: 16px; }
+  :global(.legislative-heading) { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  :global(.legislative-tabs) { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid var(--color-light-outline-variant); }
+  :global(.legislative-tabs) button, :global(.legislative-button) { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--color-light-outline-variant); border-radius: 10px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .4px; background: var(--color-light-surface-variant); color: var(--color-light-on-surface); cursor: pointer; transition: background 120ms cubic-bezier(.16,1,.3,1), box-shadow 120ms cubic-bezier(.16,1,.3,1); }
+  :global(.legislative-tabs) button { background: var(--color-light-surface); }
+  :global(.legislative-tabs) button[aria-current="page"] { border-color: transparent; background: var(--color-light-primary-container); color: var(--color-light-on-primary-container); }
+  :global(.legislative-action) { background: var(--mp-primary-fill); color: #fff; border-color: transparent; box-shadow: 0 2px 6px rgb(10 42 114 / 14%), 0 6px 14px rgb(10 42 114 / 8%); }
+  :global(.legislative-button):hover:not(:disabled) { filter: brightness(.97); box-shadow: 0 2px 6px rgb(10 42 114 / 14%); }
+  :global(.legislative-button[aria-pressed="true"]) { border-color: var(--color-light-primary); background: var(--color-light-primary-container); color: var(--color-light-on-primary-container); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--color-light-primary); outline-offset: 3px; }
+  :global(.legislative-tag), :global(.legislative-interest-chip) { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 2px 8px; background: var(--color-light-primary-container); color: var(--color-light-on-primary-container); font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .4px; }
+  :global(.legislative-interest-chip) { padding: 4px 10px; font-family: var(--font-mono); }
+  :global(.legislative-field) { min-height: 36px; width: 100%; min-width: 0; border: 1px solid var(--color-light-outline-variant); border-radius: 10px; padding: 8px 12px; background: var(--mp-field-fill); box-shadow: var(--mp-shadow-control); color: var(--color-light-on-surface); font-size: 13px; line-height: 19px; }
+  :global(.legislative-field)::placeholder { color: var(--color-light-on-surface-variant); opacity: .75; }
+  :global(.legislative-proposition) { display: block; width: 100%; text-align: left; padding: 16px; border: 1px solid var(--legislative-border); border-radius: 18px; background: var(--color-light-surface); box-shadow: var(--legislative-shadow); color: var(--color-light-on-surface); cursor: pointer; }
+  :global(.legislative-proposition):hover, :global(.legislative-proposition.is-selected), :global(.legislative-proposition[aria-pressed="true"]) { border-color: var(--color-light-primary); box-shadow: inset 0 0 0 1px var(--color-light-primary), var(--legislative-shadow); }
+  :global(.legislative-proposition) strong { font-family: var(--font-mono); font-size: 12px; line-height: 18px; color: var(--color-light-primary); }
+  :global(.legislative-proposition) > span:nth-child(2) { font-size: 13px; line-height: 19px; }
+  :global(.legislative-notice) { border: 1px solid var(--color-light-outline-variant); border-radius: 10px; padding: 12px; color: var(--color-light-on-surface-variant); background: color-mix(in srgb, var(--color-light-surface-variant) 50%, transparent); font-size: 12px; line-height: 18px; }
+  :global(.legislative-identification) { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  :global(.legislative-filter-grid) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: end; }
+  :global(.legislative-filter-grid) label { font-size: 11px; line-height: 16px; font-weight: 600; color: var(--color-light-on-surface-variant); }
+  :global(.legislative-keyword) { grid-column: span 2; }
+  :global(.legislative-filter-footer) { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--color-light-outline-variant); }
+  :global(.legislative-interests), :global(.legislative-interests) ul { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  :global(.legislative-interests) h2 { display: flex; align-items: center; gap: 4px; color: var(--color-light-on-surface-variant); font-family: var(--font-body); font-size: 11px; line-height: 16px; font-weight: 600; }
+  :global(.legislative-tracking-grid), :global(.legislative-draft-grid) { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 16px; }
+  :global(.legislative-results) { min-width: 0; }
+  :global(.legislative-results) > div:first-child h2 { font-size: 15px; line-height: 22px; }
+  :global(.legislative-detail) { padding: 16px; }
+  :global(.legislative-detail) > header h2 { font-size: 15px; line-height: 22px; }
+  :global(.legislative-metadata) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+  :global(.legislative-metadata) > div { padding: 12px; border-radius: 10px; background: color-mix(in srgb,var(--color-light-surface-variant) 50%,transparent); font-size: 13px; line-height: 19px; }
+  :global(.legislative-metadata) dt { font-size: 11px; line-height: 16px; color: var(--color-light-on-surface-variant); }
+  :global(.legislative-metadata) dd { color: var(--color-light-on-surface); }
+  :global(.legislative-timeline) { margin-left: 0; padding-left: 0; border-left: 0; }
+  :global(.legislative-timeline) > li { margin-bottom: 10px; padding: 12px; border: 1px solid var(--color-light-outline-variant); border-radius: 10px; background: color-mix(in srgb,var(--color-light-surface-variant) 50%,transparent); }
+  :global(.legislative-evidence) { border: 1px solid var(--color-light-outline-variant); border-radius: 10px; padding: 12px; background: color-mix(in srgb,var(--color-light-surface-variant) 40%,transparent); }
+  :global(.legislative-evidence) summary { min-height: 20px; }
+  :global(.legislative-evidence) ul { padding-top: 10px; font-family: var(--font-mono); }
+  :global(.legislative-pagination) { padding: 12px; border: 1px solid var(--legislative-border); border-radius: 18px; background: var(--color-light-surface); box-shadow: var(--legislative-shadow); font-variant-numeric: tabular-nums; }
+  :global(.legislative-own-list) { display: grid; gap: 16px; }
+  :global(.legislative-draft-list) { order: 0; }
+  :global(.legislative-draft-editor) { order: 1; }
+  :global(.legislative-draft-editor) > form > h2 { padding-bottom: 12px; border-bottom: 1px solid var(--color-light-outline-variant); font-size: 15px; line-height: 22px; }
+  :global(.legislative-draft-editor) textarea { min-height: 200px; }
+  :global(.legislative-draft-editor) form > div:last-child { justify-content: flex-end; border-top: 1px solid var(--color-light-outline-variant); padding-top: 12px; }
+  :global(.legislative-research-grid) { display: grid; gap: 16px; align-items: start; }
+  :global(.legislative-research-main) { display: contents; }
+  :global(.legislative-research-search) { grid-column: 1 / -1; }
+  :global(.legislative-research-search) > div:first-child { margin-bottom: 12px; padding-bottom: 10px; }
+  :global(.legislative-research-search) h2 { font-size: 15px; line-height: 22px; }
+  :global(.legislative-research-history) { grid-column: 1; }
+  :global(.legislative-research-history) h2 { font-size: 15px; line-height: 22px; }
+  :global(.legislative-research-history) button { padding: 10px; background: color-mix(in srgb,var(--color-light-surface-variant) 50%,transparent); }
+  :global(.legislative-proposals) { display: grid; gap: 16px; }
+  :global(.legislative-proposals) > :first-child { margin-bottom: 8px; }
+  :global(.legislative-proposals) > section h2 { font-size: 15px; line-height: 22px; }
+  :global(.legislative-proposals) button[aria-pressed] { min-height: 36px; border-radius: 999px; font-size: 13px; line-height: 19px; }
+  @media (min-width: 1024px) {
+    :global(.legislative-filter-grid) { grid-template-columns: repeat(6,minmax(0,1fr)); }
+    :global(.legislative-tracking-grid) { grid-template-columns: minmax(0,5fr) minmax(0,7fr); }
+    :global(.legislative-draft-grid) { grid-template-columns: minmax(0,4fr) minmax(0,8fr); }
+    :global(.legislative-draft-editor) { padding: 24px; }
+    :global(.legislative-research-grid) { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
+    :global(.legislative-research-main) { display: block; }
+    :global(.legislative-research-main) > :global(.legislative-research-search) { margin-bottom: 16px; }
+    :global(.legislative-research-history) { grid-column: 2; }
+  }
+  @media (min-width: 768px) { :global(.legislative-own-list) { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+  @media (max-width: 639px) {
+    :global(.legislative-filter-grid), :global(.legislative-metadata) { grid-template-columns: minmax(0,1fr); }
+    :global(.legislative-keyword) { grid-column: auto; }
+    :global(.legislative-tabs) button { flex: 1 1 auto; min-height: 40px; }
+    :global(.legislative-button) { min-height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}
+:global(.dark) .workspace :global(.legislative-field) { color-scheme: dark; }
+
+/* Match the delivered canvas inset only while a legislative screen is mounted. */
+:global(.frosted-screen-container):has(.workspace) { margin: var(--mp-page-gutter) auto; min-height: calc(100vh - 24px); }
+.workspace {
+  padding: 16px;
+  :global(.legislative-page-heading) { margin-bottom:14px; }
+  :global(.legislative-field) { font-weight: 400; letter-spacing: 0; }
+  :global(.legislative-tabs) button { border-radius: 999px; }
+  :global(.legislative-detail-intro) > p:first-child { color: var(--color-light-primary); font-family: var(--font-mono); font-size: 12px; line-height: 18px; }
+  :global(.legislative-detail-actions) { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--color-light-outline-variant); }
+  :global(.legislative-detail-intro) > p:nth-of-type(2) { font-size: 13px; line-height: 19px; }
+  :global(.legislative-detail) > :global(.legislative-notice) { margin-top: 16px; border-color: color-mix(in srgb,var(--color-light-primary) 20%,transparent); background: color-mix(in srgb,var(--color-light-primary-container) 30%,transparent); }
+  :global(.legislative-detail) > :global(.legislative-notice) p { font-size: 11px; line-height: 16px; }
+  :global(.legislative-timeline) a { min-height: 18px; text-decoration: none; }
+  :global(.legislative-timeline) p { font-size: 13px; line-height: 19px; }
+  :global(.legislative-internal-badge) { width: fit-content; padding: 4px 12px; background: var(--color-light-tertiary-container); color: var(--color-light-on-tertiary-container); font-size: 11px; line-height: 16px; font-weight: 600; border-radius: 999px; }
+  :global(.legislative-draft-editor-header) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--color-light-outline-variant); }
+  :global(.legislative-draft-fields) { display: grid; gap: 12px; }
+  :global(.legislative-draft-fields) > div { padding: 12px; border-radius: 10px; background: color-mix(in srgb,var(--color-light-surface-variant) 50%,transparent); }
+  :global(.legislative-draft-fields) > label:last-child textarea { min-height: 180px; font-family: var(--font-body); }
+  :global(.legislative-draft-list) > h2 { font-size: 15px; line-height: 22px; }
+  :global(.legislative-draft-list) :global(.legislative-proposition) h3 { color: var(--color-light-on-surface); font-size: 15px; line-height: 22px; }
+  :global(.legislative-research-aside) { min-width: 0; }
+  :global(.legislative-research-search) form { display: grid; gap: 12px; }
+  :global(.legislative-research-search) form > * { margin: 0; }
+  @media (min-width: 768px) {
+    :global(.legislative-draft-fields) { grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; }
+    :global(.legislative-draft-fields) > label:first-child { grid-column: span 2; }
+    :global(.legislative-draft-fields) > div, :global(.legislative-draft-fields) > label:last-child { grid-column: 1 / -1; }
+  }
+  @media (min-width: 1024px) {
+    :global(.legislative-research-main) { grid-column: 1; }
+    :global(.legislative-research-aside) { grid-column: 2; }
+  }
+  @media (max-width: 639px) { padding: 0; }
+}
+.monitorWorkspace { gap: 24px; }
+.monitorWorkspace :global(.legislative-page-heading) { margin: 0; }
+@media(max-width:639px){.monitorWorkspace{padding:0 6px;gap:24px}.monitorWorkspace :global(.legislative-page-heading){margin-top:14px}.monitorWorkspace :global(.legislative-page-heading) h1{font-size:18px;line-height:24px;letter-spacing:-.2px}.monitorWorkspace :global(.legislative-page-heading) p{display:none}}
+.workspace {
+  :global(.legislative-step-heading) { display: flex; align-items: center; gap: 10px; }
+  :global(.legislative-step-number) { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 10px; background: var(--color-light-primary-container); color: var(--color-light-on-primary-container); font-size: 11px; line-height: 16px; font-weight: 600; }
+  :global(.legislative-step-heading) p { font-size: 11px; line-height: 16px; color: var(--color-light-on-surface-variant); }
+  :global(.legislative-candidates-grid) { display: grid; gap: 10px; max-height: 28rem; overflow-y: auto; }
+  :global(.legislative-proposals) :global(.legislative-candidate) { border-radius: 14px; padding: 12px; background: color-mix(in srgb,var(--color-light-surface-variant) 55%,transparent); }
+  :global(.legislative-proposals) button[aria-pressed="true"] { color: var(--color-light-on-primary-container); background: var(--color-light-primary-container); }
+  :global(.legislative-proposals) :global(.legislative-candidate[aria-pressed="true"]) { box-shadow: inset 0 0 0 1px var(--color-light-primary); }
+  :global(.legislative-topic-news) article { background: var(--color-light-surface); padding: 16px; border-color: var(--legislative-border); box-shadow: var(--legislative-shadow); }
+  :global(.legislative-topic-news) > div > header { padding: 0 4px; font-size: 13px; line-height: 19px; }
+  :global(.legislative-topic-news) > div > header h2 { font-size: 18px; line-height: 24px; }
+  :global(.legislative-topic-news) input { min-height: 36px; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 19px; }
+  @media (min-width: 640px) { :global(.legislative-candidates-grid) { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+  @media (min-width: 1024px) { :global(.legislative-candidates-grid) { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+}
+.workspace :global(.legislative-results) :global(.legislative-proposition) > span:nth-child(2) { font-family: var(--font-headline); font-size: 15px; line-height: 22px; font-weight: 600; }
+.workspace {
+  :global(.legislative-proposals) button:global(.legislative-candidate[aria-pressed]) { border-radius: 14px; }
+  :global(.legislative-research-search) input[id="legislative-topic"] { padding-left: 36px; }
+  :global(.legislative-research-aside) p { font-size: 13px; line-height: 19px; }
+  :global(.legislative-election-context) { display: flex; flex-direction: column; text-align: right; padding: 8px 14px; border: 1px solid var(--color-light-outline-variant); border-radius: 18px; background: color-mix(in srgb,var(--color-light-surface) 90%,transparent); }
+  :global(.legislative-election-context) span { color: var(--color-light-on-surface-variant); font-size: 11px; line-height: 16px; }
+  :global(.legislative-election-context) strong { color: var(--color-light-primary); font-family: var(--font-headline); font-size: 15px; line-height: 22px; font-weight: 600; }
+  @media (min-width: 768px) {
+    :global(.legislative-research-search) form { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+    :global(.legislative-research-search) form > label { grid-column: 1; grid-row: 1; }
+    :global(.legislative-research-search) form > div:nth-child(2) { grid-column: 1; grid-row: 2; margin-top: -6px; }
+    :global(.legislative-research-search) form > div:nth-child(3) { grid-column: 2; grid-row: 1 / 3; }
+    :global(.legislative-research-search) form > div:nth-child(4), :global(.legislative-research-search) form > p { grid-column: 1 / -1; }
+  }
+}
+.workspace {
+  :global(.legislative-research-selection), :global(.legislative-research-submit) { grid-column: 1 / -1; }
+  :global(.legislative-research-selection) { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--color-light-outline-variant); }
+  :global(.legislative-date-range) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  :global(.legislative-multiselect) { position: relative; min-width: 0; }
+  :global(.legislative-multiselect-control) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 8px; min-height: 42px; background: color-mix(in srgb,var(--color-light-surface-variant) 60%,var(--color-light-surface)); border: 1px solid var(--color-light-outline-variant); border-radius: 10px; }
+  :global(.legislative-multiselect-control):focus-within { outline: 2px solid var(--color-light-primary); outline-offset: 2px; }
+  :global(.legislative-source-selection) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  :global(.legislative-source-chip) { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 8px; border-radius: 6px; background: var(--color-light-primary-container); color: var(--color-light-on-primary-container); font-size: 12px; line-height: 18px; }
+  :global(.legislative-source-chip) button { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 4px; }
+  :global(.legislative-source-input) { display: flex; gap: 6px; align-items: center; flex: 1 1 230px; min-width: 0; color: var(--color-light-on-surface-variant); }
+  :global(.legislative-source-input) input { width: 100%; min-width: 0; height: 30px; border: 0; background: transparent; font-size: 13px; line-height: 19px; color: var(--color-light-on-surface); outline: none; }
+  :global(.legislative-source-input) input:focus-visible { outline: none; }
+  :global(.legislative-source-input) button { display: flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; }
+  :global(.legislative-source-popover) { position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 25; border: 1px solid var(--color-light-outline-variant); border-radius: 14px; background: var(--color-light-surface); box-shadow: var(--legislative-shadow); overflow: hidden; }
+  :global(.legislative-source-popover) ul { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; padding: 4px; overscroll-behavior: contain; }
+  :global(.legislative-source-popover) li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 8px; border-radius: 6px; font-size: 13px; line-height: 19px; cursor: pointer; }
+  :global(.legislative-source-popover) li:global(.is-active) { background: color-mix(in srgb, var(--color-light-primary-container) 45%, var(--color-light-surface)); }
+  :global(.legislative-source-check) { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1px solid var(--color-light-outline); border-radius: 4px; flex-shrink: 0; }
+  :global(.legislative-source-popover) li[aria-selected="true"] :global(.legislative-source-check) { border-color: var(--color-light-primary); background: var(--color-light-primary); color: var(--color-light-on-primary); }
+  @media (max-width: 480px) { :global(.legislative-date-range) { grid-template-columns: minmax(0,1fr); } }
+}
+
+/* Legislative panels share the solid surface used by the draft cards. */
+.workspace :global(.card-surface) {
+  background: var(--color-light-surface);
+  backdrop-filter: none;
+}

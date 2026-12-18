@@ -1,6 +1,5 @@
 "use client";
 
-import { publishedOrders, displayDate, sourceName } from "@/lib/amendment-consultation";
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +12,7 @@ import {
   type ReportTableView,
 } from "@/lib/legacy-amendments/amendment-report-table-model";
 import { CompanyDialog, beneficiaryUrl } from "./AmendmentConsultationDialogs";
+import { ConsultationDialog } from "../ui/ConsultationDialog";
 
 function PartyName({ name, document, year }: { name: string; document: string; year: number }) {
   const { accessContext, hasDestination, hasPermission, sessionRevoked } = useMandato();
@@ -55,7 +55,8 @@ export function LegacyAmendmentTable({ view, amendment }: { view: ReportTableVie
   const canOpen =
     !sessionRevoked && hasPermission("orcamento.emendas.read") && hasDestination("budget.beneficiaries");
   const [requested, setRequested] = useState(1),
-    [cnpj, setCnpj] = useState("");
+    [cnpj, setCnpj] = useState(""),
+    [proposalObject, setProposalObject] = useState<{ number: string; object: string } | null>(null);
   const content = buildAmendmentReportLines(view, amendment, tenant, {
     document: (document, year) =>
       canOpen ? (
@@ -65,6 +66,15 @@ export function LegacyAmendmentTable({ view, amendment }: { view: ReportTableVie
       ) : (
         maskBeneficiaryCnpj(document)
       ),
+    proposal: (number, object) => (
+      <button
+        type="button"
+        className="prototype-details-button rt-proposal-object"
+        onClick={() => setProposalObject({ number, object })}
+      >
+        Ver objeto
+      </button>
+    ),
     party: (name, municipality, document, _, year) => (
       <>
         <PartyName name={name} document={document || ""} year={year} />
@@ -74,9 +84,6 @@ export function LegacyAmendmentTable({ view, amendment }: { view: ReportTableVie
       </>
     ),
   });
-  const orders = [
-    ...new Map(view.documents.flatMap(publishedOrders).map((order) => [order.number, order])).values(),
-  ];
   const count = Math.max(1, Math.ceil(content.length / 12)),
     page = Math.min(count, requested),
     visible = content.slice((page - 1) * 12, page * 12);
@@ -110,18 +117,6 @@ export function LegacyAmendmentTable({ view, amendment }: { view: ReportTableVie
           </table>
         </div>
       )}
-      {orders.length > 0 && (
-        <section className="reference-note">
-          <h4>Documentos da emenda</h4>
-          <ul>
-            {orders.map((o) => (
-              <li key={o.number}>
-                <code>{o.number}</code> · {displayDate(o.date)} · {sourceName(o.source)}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {count > 1 && (
         <nav className="rt-pagination" aria-label={"Paginação dos registros da emenda " + amendment}>
           <span>
@@ -142,6 +137,15 @@ export function LegacyAmendmentTable({ view, amendment }: { view: ReportTableVie
       )}
       {cnpj && canOpen && (
         <CompanyDialog document={cnpj} year={Number(amendment.slice(0, 4))} close={() => setCnpj("")} />
+      )}
+      {proposalObject && (
+        <ConsultationDialog
+          title={`Objeto da proposta ${proposalObject.number}`}
+          subtitle="Descrição publicada na proposta selecionada."
+          close={() => setProposalObject(null)}
+        >
+          <p className="whitespace-pre-wrap break-words">{proposalObject.object}</p>
+        </ConsultationDialog>
       )}
     </div>
   );

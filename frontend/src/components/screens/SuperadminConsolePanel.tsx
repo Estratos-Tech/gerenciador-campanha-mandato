@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -1192,13 +1194,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <GlassPanel className="max-w-md w-full p-8 flex flex-col items-center text-center gap-3">
-          <RefreshCw className="w-6 h-6 animate-spin text-light-primary dark:text-dark-primary" />
-          <h1 className="font-headline text-headline-md">
-            Validando acesso Superadmin...
-          </h1>
-          <p className="text-body-sm text-light-on-surface-variant">
-            Consultando <code>getMandatoAccess</code> no servidor antes de liberar o Console da Plataforma.
-          </p>
+          <LoadingIndicator>Validando acesso ao Console da Plataforma…</LoadingIndicator>
         </GlassPanel>
       </div>
     );
@@ -1866,10 +1862,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                 maxWidth="max-w-3xl"
               >
                 {detailLoading && !deploymentDetail ? (
-                  <div className="py-10 flex items-center justify-center gap-2 text-body-sm text-light-outline">
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Carregando configurações do gabinete...</span>
-                  </div>
+                  <LoadingIndicator>Carregando configurações do gabinete…</LoadingIndicator>
                 ) : deploymentDetail ? (
                   <div className="flex flex-col gap-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant pb-3">
@@ -2788,10 +2781,9 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               </div>
 
               <div
-                role="status"
                 className={invoiceResult || invoiceSearch.status === "loading" ? "text-body-sm text-light-on-surface-variant" : "sr-only"}
               >
-                {invoiceSearch.status === "loading" && "Consultando faturas…"}
+                {invoiceSearch.status === "loading" && <LoadingIndicator>Consultando faturas…</LoadingIndicator>}
                 {invoiceResult && (invoiceResult.items.length === 0
                   ? "Nenhuma fatura encontrada para o período e os filtros selecionados."
                   : invoiceResult.items.length === 1

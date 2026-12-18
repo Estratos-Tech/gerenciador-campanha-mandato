@@ -47,6 +47,9 @@ export function adaptBudgetSearch(year: number, search: AmendmentSearch): Budget
   });
   const temporalSeries = source.extensions.temporalExecution.series;
   const temporalAvailable = temporalSeries.some(series => series.status === "available" && series.points.some(point => point.ratePercent !== null));
+  const observedPoints = source.extensions.observedExecution?.points ?? [];
+  const useObserved = !temporalAvailable && observedPoints.length > 0;
+  const comparable = source.extensions.comparableExecution;
   const months = Array.from({ length: 12 }, (_, index) => index + 1);
   return {
     year, generatedAt: search.generatedAt, partial: search.partial, stale: search.stale,
@@ -77,19 +80,33 @@ export function adaptBudgetSearch(year: number, search: AmendmentSearch): Budget
       })) },
       extensions: {
         ministerialAxes: { options: source.extensions.ministerialAxes.options.map(option => ({ ...option, shortName: option.name })) },
-        budgetStageProgress: { stages: source.extensions.budgetStageProgress.stages.map(stage => ({
+        retention: comparable ? {
+          ratePercent: safeNumber(comparable.retention.ratePercent), comparableAmendments: comparable.retention.amendments.length,
+          totalAmendments: comparable.retention.total, partial: comparable.retention.coverage !== "confirmed",
+        } : undefined,
+        budgetStageProgress: { stages: (comparable ? comparable.stages : source.extensions.budgetStageProgress.stages).map(stage => ({
           key: stage.key as (typeof metricKeys)[number], coverage: safeCoverage(stage.coverage),
-          ratePercent: safeNumber(stage.ratePercent), reason: stage.reason === "CALCULATED" ? "CALCULATED" as const : "UNAVAILABLE" as const,
-          label: stage.key,
+          ratePercent: safeNumber(stage.ratePercent), reason: stage.ratePercent !== null ? "CALCULATED" as const : "UNAVAILABLE" as const,
+          numerator: "numerator" in stage ? safeNumber(stage.numerator) : undefined,
+          denominator: "denominator" in stage ? safeNumber(stage.denominator) : undefined,
+          comparableAmendments: "amendments" in stage ? stage.amendments.length : undefined,
+          totalAmendments: "total" in stage ? stage.total : undefined,
+          partial: stage.coverage !== "confirmed", label: stage.key,
         })) },
-        temporalExecution: { available: temporalAvailable,
+        temporalExecution: { available: temporalAvailable || useObserved, observed: useObserved,
+          excludedMonths: source.extensions.observedExecution?.excludedMonths ?? [],
           reason: temporalAvailable ? "MONTHLY_HISTORY_MATERIALIZED" : "MONTHLY_HISTORY_NOT_MATERIALIZED",
-          series: months.map(month => ({
-            month: ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"][month - 1],
-            mandato: safeNumber(temporalSeries.find(item => item.key === "mandate")?.points.find(point => point.month === month)?.ratePercent),
-            bancada: safeNumber(temporalSeries.find(item => item.key === "caucus")?.points.find(point => point.month === month)?.ratePercent),
-            camara: safeNumber(temporalSeries.find(item => item.key === "chamber")?.points.find(point => point.month === month)?.ratePercent),
-          })),
+          series: months.map(month => {
+            const observation = observedPoints.find(point => point.month === month);
+            return {
+              month: ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"][month - 1],
+              mandato: useObserved ? safeNumber(observation?.ratePercent) : safeNumber(temporalSeries.find(item => item.key === "mandate")?.points.find(point => point.month === month)?.ratePercent),
+              bancada: safeNumber(temporalSeries.find(item => item.key === "caucus")?.points.find(point => point.month === month)?.ratePercent),
+              camara: safeNumber(temporalSeries.find(item => item.key === "chamber")?.points.find(point => point.month === month)?.ratePercent),
+              observedAt: useObserved ? observation?.observedAt : undefined,
+              comparableAmendments: useObserved ? observation?.amendments : undefined,
+            };
+          }),
         },
         attentionIndications: { eligible: source.extensions.attentionIndications.eligible,
           items: source.extensions.attentionIndications.items.map(item => ({
@@ -110,11 +127,11 @@ export function adaptHousePosition(year: number, position: OfficialPosition | un
     houseAveragePaid: position?.houseAveragePaid ?? null,
     stateAveragePaid: position?.stateAveragePaid ?? null,
     rank: position?.rank ?? 0, totalDeputies: position?.totalDeputies ?? 0,
-    paidPercentage: position?.paidPercentage ?? 0,
+    paidPercentage: position?.paidPercentage ?? null,
     houseAveragePercentage: position?.houseAveragePercentage ?? null,
     stateAveragePercentage: position?.stateAveragePercentage ?? null,
     committedAwaitingPayment: position?.committedAwaitingPayment ?? 0,
-    scenario: position?.status === "available" && position.coverage === "confirmed" && position.scenario && position.rank !== null ? {
+    scenario: position?.status === "available" && (position.coverage === "confirmed" || position.coverage === "partial") && position.scenario && position.rank !== null ? {
       rank: position.scenario.rank, gain: position.rank - position.scenario.rank,
     } : null,
   };

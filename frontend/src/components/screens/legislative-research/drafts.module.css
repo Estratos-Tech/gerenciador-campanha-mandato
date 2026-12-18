@@ -1,0 +1,61 @@
+/* Figma 22:643. Reuses the shared shell, fonts, materials and controls. */
+.workspace { min-width: 0; padding: 16px; color: var(--color-light-on-surface); font-family: var(--font-body); font-size: 13px; line-height: 19px; }
+.heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.heading > div { min-width: 0; max-width: 72ch; }
+.heading h1 { margin-bottom: 4px; font-family: var(--font-headline); font-size: 24px; font-weight: 700; line-height: 30px; letter-spacing: -.48px; }
+.heading p { margin-bottom: 16px; color: var(--color-light-on-surface-variant); }
+.heading > button { flex-shrink: 0; }
+.heading :global(.mp-badge) { white-space: normal; }
+.grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2.05fr); gap: 16px; align-items: start; }
+.list, .editor, .fields > *, .referenceFields > * { min-width: 0; }
+.cards { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.card { display: grid; gap: 6px; width: 100%; min-height: 126px; padding: 16px; border: 1px solid var(--mp-atomic-border); border-radius: var(--radius-lg); background: var(--color-light-surface); box-shadow: var(--mp-shadow-panel); color: var(--color-light-on-surface); text-align: left; cursor: pointer; overflow-wrap: anywhere; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.card[aria-pressed="true"] { border-color: var(--color-light-primary); box-shadow: inset 0 0 0 1px var(--color-light-primary), var(--mp-shadow-panel); }
+.card:not(:disabled):hover { border-color: var(--color-light-primary); }
+.card:focus-visible { outline: 2px solid var(--color-light-primary); outline-offset: 3px; }
+.card:disabled { cursor: not-allowed; opacity: .6; }
+.card h3 { font-family: var(--font-headline); font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -.3px; }
+.cardMeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cardMeta code { font-family: var(--font-mono); font-size: 11px; color: var(--color-light-primary); }
+.cardDetail { font-size: 11px; line-height: 16px; color: var(--color-light-on-surface-variant); }
+.list > :global(.mp-panel) { font-size: 13px; line-height: 19px; }
+.list > :global(.mp-panel) h3 { font-weight: 600; margin-bottom: 8px; }
+.list :global(.legislative-pagination) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--mp-atomic-border); border-radius: var(--radius-md); background: var(--color-light-surface); box-shadow: var(--mp-shadow-panel); font-size: 11px; font-variant-numeric: tabular-nums; }
+.list :global(.legislative-pagination) button { min-height: 28px; color: var(--color-light-primary); font-size: 11px; font-weight: 600; cursor: pointer; }
+.list :global(.legislative-pagination) button:disabled { opacity: .45; cursor: not-allowed; }
+.list :global(.legislative-pagination) button:focus-visible { outline: 2px solid var(--color-light-primary); outline-offset: 2px; }
+.editor.editor { padding: 24px; background: var(--color-light-surface); box-shadow: var(--mp-shadow-panel); }
+.editor form { display: grid; gap: 16px; }
+.editorHeader { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--color-light-outline-variant); font-size: 11px; line-height: 16px; color: var(--color-light-on-surface-variant); }
+.editorHeader > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.editorHeader h2 { font-size: 11px; font-weight: 600; }
+.editorHeader code { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.fields { display: grid; grid-template-columns: minmax(0,2.05fr) minmax(0,1fr); align-items: start; gap: 16px 12px; border: 0; margin: 0; padding: 0; }
+.fields label:not(:global(.mp-check-label)) { display: grid; gap: 6px; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--color-light-on-surface-variant); }
+.editor :global(.mp-field) { min-height: 37px; padding: 8px 12px; box-shadow: none; font-size: 13px; line-height: 19px; background: color-mix(in srgb,var(--color-light-surface-variant) 60%,transparent); }
+.editor :global(.mp-select) { padding-right: 32px; }
+.editor :global(.mp-field[data-mono="true"]) { font-size: 12px; }
+.reference, .research { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-light-outline-variant); border-radius: var(--radius); background: color-mix(in srgb,var(--color-light-surface-variant) 50%,transparent); }
+.referenceHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.reference h3, .research h3 { font-size: 11px; line-height: 16px; font-weight: 600; color: var(--color-light-on-surface-variant); }
+.referenceHeader a, .research a { color: var(--color-light-primary); font-size: 11px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.referenceHeader a { padding: 4px 10px; border-radius: var(--radius); background: var(--color-light-primary-container); color: var(--color-light-on-primary-container); }
+.referenceFields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr); gap: 12px; }
+.referenceFields > :global(.mp-check-label), .referenceFields > p { grid-column: 1 / -1; }
+.referenceFields p, .help { color: var(--color-light-on-surface-variant); font-size: 11px; line-height: 16px; }
+.research { background: color-mix(in srgb,var(--color-light-primary-container) 25%,transparent); border-color: color-mix(in srgb,var(--color-light-primary) 20%,transparent); }
+.research h3 { color: var(--color-light-primary); }
+.research ul { list-style: disc; padding-left: 20px; color: var(--color-light-on-surface-variant); overflow-wrap: anywhere; }
+.bodyField { grid-column: 1 / -1; }
+.editor .bodyField textarea { min-height: 151px; resize: vertical; }
+.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-light-outline-variant); }
+.actions > button:first-child { background: var(--color-light-surface-variant); }
+.error, .notice { border-radius: var(--radius); padding: 12px; overflow-wrap: anywhere; }
+.error { color: var(--color-light-on-error-container); background: var(--color-light-error-container); }
+.notice { color: var(--color-light-on-secondary-container); background: var(--color-light-secondary-container); }
+.footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 16px -16px -16px; padding: 14px 24px; border-top: 1px solid var(--color-light-outline-variant); background: color-mix(in srgb,var(--color-light-surface) 85%,transparent); font-size: 11px; color: var(--color-light-on-surface-variant); }
+.footer > span:first-child { text-transform: uppercase; font-weight: 600; letter-spacing: .4px; }
+.skeleton { height: 126px; margin-bottom: 12px; border-radius: var(--radius-lg); }
+@media (max-width: 1023px) { .workspace { padding: 0; } .footer { margin: 16px 0 0; } }
+@media (max-width: 767px) { .heading { flex-direction: column; } .grid, .fields, .referenceFields { grid-template-columns: minmax(0,1fr); } .editor.editor { padding: 16px; } .card { min-height: 110px; } .editor .bodyField textarea { min-height: 220px; } .actions > button { min-height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

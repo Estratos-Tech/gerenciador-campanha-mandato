@@ -58,12 +58,22 @@ export type AmendmentRow = {
   conflicts: { id: string; title?: string }[];
   programIdentities?: { key: string; name?: string; code: string; source?: string; sourceId?: string }[];
 };
+export type ComparableDashboardPair = {
+  base: string; key: string; amendments: string[]; total: number; coverage: Coverage;
+  numerator: number | null; denominator: number | null; ratePercent: number | null;
+};
+export type DashboardObservation = {
+  month: number; observedAt: number; ratePercent: number; amendments: number; total: number;
+  coverage: Coverage; budget: number; paid: number; revision: string;
+};
 export type BudgetSummary = {
   amendments: number; scopeComplete: boolean; metrics: AmendmentMetric[];
   bands: { counts: Record<string, number>; assignments: { amendment: string; band: string }[] };
   ministries: { organs: { key: string; year: number; code: string; name: string; amendments: number; metrics: { key: string; amount: number | null; knownAmount: number | null; coverage: Coverage }[]; contributions: { amendment: string }[] }[] };
   municipalTerritory: { municipalities: { uf: string; municipality: string; metrics: { key: string; amount: number | null; knownAmount: number | null; coverage: Coverage }[] }[] };
   extensions: {
+    comparableExecution?: { stages: ComparableDashboardPair[]; retention: ComparableDashboardPair };
+    observedExecution?: { basis: "OBSERVED_SAVED_SNAPSHOTS"; points: DashboardObservation[]; excludedMonths: number[] };
     ministerialAxes: { options: { key: string; code: string; name: string }[] };
     budgetStageProgress: { stages: { key: string; coverage: Coverage; ratePercent: number | null; reason: string }[] };
     temporalExecution: { series: { key: string; status: string; reason: string; points: { month: number; ratePercent: number | null }[] }[] };
@@ -71,6 +81,7 @@ export type BudgetSummary = {
   };
 };
 export type AmendmentSearch = {
+  revision?: string; readMode?: "materialized" | "compatibility" | "historical";
   rows: AmendmentRow[]; page: number; total: number; hasMore: boolean;
   executiveSummary: BudgetSummary; cacheStatus: "miss" | "fresh" | "stale" | "partial" | "refreshing";
   generatedAt: number | null; partial: boolean; stale: boolean; message?: string;
@@ -115,6 +126,13 @@ export async function amendmentsCall<T>(tenantId: string, action: string, extra:
 
 export const searchAmendments = (tenantId: string, year: number, page = 1) =>
   amendmentsCall<AmendmentSearch>(tenantId, "unifiedSearch", { filter: { year, page, programKey: "all" } });
+
+export const savedDashboard = (tenantId: string, year: number) =>
+  amendmentsCall<AmendmentSearch>(tenantId, "savedDashboard", { filter: { year } });
+
+export function isTemporaryAmendmentError(error: unknown) {
+  return ["unavailable", "deadline-exceeded", "resource-exhausted"].includes((error as {code?: string})?.code ?? "");
+}
 
 export function savedDetailQuery(tenantId: string, year: number, amendment: string, revision?: number|string) {
   return {

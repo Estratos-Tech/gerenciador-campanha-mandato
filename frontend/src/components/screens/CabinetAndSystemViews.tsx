@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -192,16 +194,6 @@ async function readTeamOptions<T>(action: string, support: Record<string, unknow
     if (!cursor) break;
   }
   return items;
-}
-
-function TeamSkeleton({ cards = false }: { cards?: boolean }) {
-  return (
-    <div role="status" aria-label="Carregando dados do gabinete" className={cards ? "grid gap-3 md:grid-cols-2" : "grid gap-2 p-3"}>
-      {[0, 1, 2, 3].map(row => (
-        <div key={row} aria-hidden="true" className={`skeleton-shimmer motion-reduce:animate-none rounded-md ${cards ? "h-28" : "h-10"}`} />
-      ))}
-    </div>
-  );
 }
 
 function maskEmail(email: string): string {
@@ -889,7 +881,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
               Seu perfil atual não possui permissão para consultar membros ou você está aceitando um convite de equipe na aba{" "}
               <strong>Convites de Equipe</strong>.
             </div>
-          ) : membersQuery.isPending ? <TeamSkeleton /> : (membersQuery.isError && (!membersQuery.data || accessDenied(membersQuery.error))) ? null : members.length === 0 ? (
+          ) : membersQuery.isPending ? <LoadingIndicator>Carregando membros do gabinete…</LoadingIndicator> : (membersQuery.isError && (!membersQuery.data || accessDenied(membersQuery.error))) ? null : members.length === 0 ? (
             <div className="p-6 text-body-sm text-light-outline">
               Nenhum membro encontrado para o filtro selecionado.
             </div>
@@ -1036,7 +1028,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {profilesQuery.isLoading && <div className="col-span-full"><TeamSkeleton cards /></div>}
+            {profilesQuery.isLoading && <div className="col-span-full"><LoadingIndicator>Carregando perfis do gabinete…</LoadingIndicator></div>}
             {profiles.map((p) => (
               <div
                 key={p.id}
@@ -1579,7 +1571,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       >
         <form onSubmit={(e) => void handleAssignProfilesSubmit(e)} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
-            {assignments.isLoading && <TeamSkeleton />}
+            {assignments.isLoading && <LoadingIndicator>Carregando vínculos de acesso…</LoadingIndicator>}
             {assignableProfiles.map((p) => {
               const checked = selectedProfileIds.includes(p.id);
               return (
@@ -1638,7 +1630,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
           </div>
           <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
             <span className="text-label-sm text-light-outline">Perfis delegáveis</span>
-            {assignments.isLoading && <TeamSkeleton />}
+            {assignments.isLoading && <LoadingIndicator>Carregando vínculos de acesso…</LoadingIndicator>}
             {assignableProfiles.map((p) => (
               <label key={p.id} className="flex items-center gap-2 text-body-sm cursor-pointer">
                 <input
@@ -1677,7 +1669,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       </Modal>
 
       <Modal open={Boolean(viewProfile)} onClose={() => setViewProfile(null)} title={`Permissões de ${viewProfile?.name || ""}`}>
-        {catalog.isLoading ? <TeamSkeleton /> : <PermissionGroups items={(viewProfile?.permissionIds || []).map(id =>
+        {catalog.isLoading ? <LoadingIndicator>Carregando catálogo de permissões…</LoadingIndicator> : <PermissionGroups items={(viewProfile?.permissionIds || []).map(id =>
           permCatalog.find(item => item.id === id) || { id, areaId: id.split(".")[0], label: id, delegable: false }
         )} />}
       </Modal>
@@ -1717,7 +1709,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
           )}
           <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">As ações sem delegação aparecem desabilitadas. O plano e a autoridade do gestor determinam quais podem ser selecionadas.</p>
           <div className="h-[min(28rem,50dvh)] overflow-y-auto flex flex-col gap-1.5 rounded-md border border-light-outline-variant p-2.5 dark:border-dark-outline-variant">
-            {catalog.isLoading ? <TeamSkeleton /> : catalog.isError ? <div role="alert" className="text-body-sm text-light-error dark:text-dark-error">Não foi possível consultar o catálogo de permissões. <button type="button" onClick={() => void catalog.refetch()} className="underline">Tentar novamente</button></div> : <PermissionGroups items={permCatalog} selected={profilePermIds}
+            {catalog.isLoading ? <LoadingIndicator>Carregando catálogo de permissões…</LoadingIndicator> : catalog.isError ? <div role="alert" className="text-body-sm text-light-error dark:text-dark-error">Não foi possível consultar o catálogo de permissões. <button type="button" onClick={() => void catalog.refetch()} className="underline">Tentar novamente</button></div> : <PermissionGroups items={permCatalog} selected={profilePermIds}
               onChange={(id, checked) => setProfilePermIds(prev => checked ? [...prev, id] : prev.filter(value => value !== id))} />}
           </div>
           <button
@@ -2252,6 +2244,7 @@ export function LoginMandatoView() {
     signInWithGoogle,
     signInWithEmail,
     refreshSessionContext,
+    ensureSessionContext,
     logOut,
     showToast,
   } = useMandato();
@@ -2265,12 +2258,20 @@ export function LoginMandatoView() {
   const entryRoute = navigationContext?.destinationIds.includes("budget.dashboard") ? "/dashboard"
     : navigationContext?.destinationIds.includes("office.team") ? "/gestao-acessos"
     : "/meu-perfil";
+  const destinationAfterSignIn = () => {
+    const destination = new URLSearchParams(window.location.search).get("destino");
+    const grant = destination === "cadastro-lideranca" ? "politica.liderancas.write" : "politica.liderancas.read";
+    return (destination === "diretorio-liderancas" || destination === "cadastro-lideranca") &&
+      navigationContext?.destinationIds.includes("political.leaders") &&
+      navigationContext.effectivePermissionIds.includes(grant)
+      ? `/${destination}` : entryRoute;
+  };
 
   useEffect(() => {
     if (!enterAfterSignIn || !navigationContext ||
         accessContext?.workspace?.tenantId !== navigationContext.tenantId) return;
     setEnterAfterSignIn(false);
-    router.push(entryRoute);
+    router.push(destinationAfterSignIn());
   }, [enterAfterSignIn, navigationContext, accessContext, entryRoute, router]);
 
   async function handleEmailLogin(e: React.FormEvent) {
@@ -2281,7 +2282,7 @@ export function LoginMandatoView() {
     try {
       const signed = await signInWithEmail(emailInput, passwordInput);
       if (signed) {
-        const ctx = await refreshSessionContext();
+        const ctx = await ensureSessionContext();
         if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
           router.push("/superadmin-console");
         } else if (ctx?.capabilities.includes("workspace.enter")) {
@@ -2303,7 +2304,7 @@ export function LoginMandatoView() {
     try {
       const signed = await signInWithGoogle();
       if (signed) {
-        const ctx = await refreshSessionContext();
+        const ctx = await ensureSessionContext();
         if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
           router.push("/superadmin-console");
         } else if (ctx?.capabilities.includes("workspace.enter")) {
@@ -2350,7 +2351,7 @@ export function LoginMandatoView() {
 
   return (
     <div className="min-h-screen p-4 sm:p-8 flex items-center justify-center">
-      <div className="w-full max-w-lg frosted-screen-container !min-h-0 p-gutter-xl flex flex-col gap-6">
+      <div className="w-full frosted-screen-container !min-h-0 p-gutter-xl flex flex-col gap-6" style={{ maxInlineSize: 720 }}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
@@ -2382,12 +2383,7 @@ export function LoginMandatoView() {
         )}
 
         {!authReady || accessLoading ? (
-          <div className="p-6 rounded-md bg-light-surface-variant/50 atomic-border flex flex-col items-center gap-3 text-center">
-            <RefreshCw className="w-5 h-5 animate-spin text-light-primary" />
-            <p className="text-body-sm text-light-on-surface-variant">
-              Verificando seu vínculo e acesso ao gabinete...
-            </p>
-          </div>
+          <LoadingIndicator>Verificando seu vínculo e acesso ao gabinete…</LoadingIndicator>
         ) : user ? (
           <div className="flex flex-col gap-4">
             <div className="p-4 rounded-md bg-light-secondary-container/30 atomic-border flex items-center justify-between gap-3">
@@ -2420,7 +2416,7 @@ export function LoginMandatoView() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => router.push(entryRoute)}
+                  onClick={() => router.push(destinationAfterSignIn())}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                 >
                   <span>Entrar no Gabinete</span>
@@ -3123,10 +3119,7 @@ export function OnboardingMandatoView() {
               </Badge>
             </div>
             {!inviteCheckedOnMount || inspectState === "checking" ? (
-              <p className="text-body-sm text-light-on-surface-variant flex items-center gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
-                <span>Validando convite recebido...</span>
-              </p>
+              <LoadingIndicator>Validando convite recebido…</LoadingIndicator>
             ) : !inviteToken ? (
               <p className="text-body-sm text-light-error">
                 Link de convite ausente ou incompleto. Abra o link completo enviado pelo administrador da plataforma.
@@ -3371,10 +3364,7 @@ export function OnboardingMandatoView() {
             ) : null}
 
             {onboardingLoading && !onboarding && (
-              <div className="p-4 rounded bg-light-surface-variant/40 atomic-border flex items-center gap-2 text-body-sm text-light-on-surface-variant">
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Carregando progresso da ativação...</span>
-              </div>
+              <LoadingIndicator>Carregando progresso da ativação…</LoadingIndicator>
             )}
 
             {/* Post-accept / Onboarding Progress */}

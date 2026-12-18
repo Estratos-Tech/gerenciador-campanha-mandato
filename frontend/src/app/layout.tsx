@@ -49,7 +49,7 @@ export default function RootLayout({
       className={`${jakarta.variable} ${inter.variable} ${sourceCode.variable}`}
       suppressHydrationWarning
     >
-      <body className="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open min-h-screen">
+      <body data-design-system="figma-spatial-ui" className="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open min-h-screen">
         <ErrorBoundary>
           <MandatoProvider><ScopedQueryProvider>{children}</ScopedQueryProvider></MandatoProvider>
         </ErrorBoundary>

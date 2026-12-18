@@ -1,4 +1,6 @@
 'use client';
+
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { useEffect, useRef, useState } from 'react';
 import { callCallable } from '@/lib/backend/callables';
 import type { TerritoryRepresentative } from '@/lib/territory-data';
@@ -109,9 +111,7 @@ export function TerritoryPortrait({
       className="relative mb-3 h-28 w-24 overflow-hidden rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant"
     >
       {!failed && (!visible || !src || !loaded) && (
-        <div role="status" aria-label="Carregando foto" className="absolute inset-0 animate-pulse bg-light-surface-variant dark:bg-dark-surface-variant motion-reduce:animate-none">
-          <span className="sr-only">Carregando foto</span>
-        </div>
+        <LoadingIndicator compact className="absolute inset-0">Carregando foto…</LoadingIndicator>
       )}
       {visible && src && !failed && (
         <img

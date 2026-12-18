@@ -1,4 +1,6 @@
 "use client";
+
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { useQuery } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import type {CardSummary} from "../../../../functions/src/amendment-card/summary";
@@ -27,6 +29,7 @@ export type ListedAmendment = {
   source: string;
   revision?: number | string;
   partial?: boolean;
+  coverageIssueCount?: number | null;
   collectiveRecords?: Observation[];
   raw?: AmendmentRow;
   card?: CardSummary;
@@ -44,7 +47,7 @@ function TableSection({row}:{row:ListedAmendment}){
   const {accessContext,hasPermission,sessionRevoked}=useMandato();
   const tenant=accessContext?.workspace?.tenantId || "";
   const detail=useQuery({...savedDetailQuery(tenant,row.year,row.code,row.revision),enabled:!!tenant&&!sessionRevoked&&!row.collective&&hasPermission("orcamento.emendas.read")});
-  if(!row.collective && detail.isPending)return <p role="status">Carregando propostas da emenda {row.code}…</p>;
+  if(!row.collective && detail.isPending)return <LoadingIndicator>Carregando propostas da emenda {row.code}…</LoadingIndicator>;
   if(detail.isError)return <p role="alert">{detail.error.message} <button onClick={()=>void detail.refetch()}>Tentar novamente</button></p>;
         const raw = detail.data?.row || row.raw || {
           amendment: row.code,

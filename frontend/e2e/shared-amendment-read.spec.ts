@@ -46,6 +46,11 @@ test("primeira página e filtros independem da página seguinte", async ({
 test("diretório abre a liderança escolhida e pagina vínculos autorizados", async ({
   page,
 }) => {
+  const leader = (id: string, name: string) => ({
+    id, name, active: true, revision: 1, officeDeclared: null,
+    partyDeclared: null, uf: null, municipalityCodeDeclared: null,
+    municipalityNameDeclared: null, provenance: "CABINET_DECLARATION", updatedAt: null,
+  });
   const p = await persona(
     page,
     ["politica.liderancas.read", "orcamento.emendas.read"],
@@ -55,18 +60,15 @@ test("diretório abre a liderança escolhida e pagina vínculos autorizados", as
       if (n === "mandatoPolitical" && d.action === "listLeaders")
         return {
           result: {
-            items: [
-              { id: "alpha", name: "Ana" },
-              { id: "beta", name: "Bia" },
-            ],
-            nextAfterId: null,
+            version: 1, items: [leader("alpha", "Ana"), leader("beta", "Bia")],
+            nextAfterId: null, total: null, scanned: 2, filterScope: "SCAN_WINDOW",
           },
         };
       if (n === "mandatoPolitical" && d.action === "getLeader")
         return {
           result: {
-            id: d.leaderId,
-            name: d.leaderId === "alpha" ? "Ana" : "Bia",
+            version: 1,
+            ...leader(d.leaderId, d.leaderId === "alpha" ? "Ana" : "Bia"),
           },
         };
       if (n === "mandatoPoliticalRelations") {
@@ -94,13 +96,13 @@ test("diretório abre a liderança escolhida e pagina vínculos autorizados", as
     ["Ana", "alpha", 0],
     ["Bia", "beta", 2],
   ] as const) {
-    await page.getByRole("link", { name, exact: true }).click();
+    await page.getByRole("link", { name: new RegExp("Abrir perfil de " + name) }).click();
     await expect(page).toHaveURL(new RegExp("/liderancas/" + id + "$"));
     await expect(
       page.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Emendas", exact: true }).focus();
-    await page.getByRole("button", { name: "Emendas", exact: true }).click();
+    await page.getByRole("tab", { name: "Emendas", exact: true }).focus();
+    await page.getByRole("tab", { name: "Emendas", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: new RegExp(rows[i].amendment) }),
     ).toBeVisible();
@@ -120,7 +122,7 @@ test("diretório abre a liderança escolhida e pagina vínculos autorizados", as
         page.getByRole("heading", { name: new RegExp(rows[1].amendment) }),
       ).toBeVisible();
     }
-    await page.getByRole("link", { name: "Voltar ao diretório" }).click();
+    await page.getByRole("button", { name: "Voltar ao diretório" }).click();
   }
   expect(
     p.calls.some((c) => ["unifiedDetails", "sync"].includes(c.data.action)),

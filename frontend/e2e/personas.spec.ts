@@ -254,7 +254,7 @@ test("dashboard original preserva indisponibilidade de evidência financeira", a
     ["orcamento.emendas.read"],
     ["budget.dashboard"],
     false,
-    (name, data) => name === "manageAmendments" && data.action === "unifiedSearch" ? { result: {
+    (name, data) => name === "manageAmendments" && data.action === "savedDashboard" ? { result: {
       rows: [], page: 1, total: 12, hasMore: false, cacheStatus: "partial", generatedAt: null, partial: true, stale: false, sources: [],
       executiveSummary: { amendments: 12, scopeComplete: false,
         metrics: [{ key: "committed", amount: null, knownAmount: 38655400.81, coverage: "partial", contributions: [] },
@@ -268,21 +268,17 @@ test("dashboard original preserva indisponibilidade de evidência financeira", a
   await expect(
     page.getByText("Posição indisponível", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByText(
-      "A cobertura do retrato é parcial ou desatualizada. Ausência de informação não equivale a zero.",
-      { exact: true },
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("A coleta retornou cobertura parcial.")).toHaveCount(0);
   const indicators = page.getByRole("region", { name: "Indicadores orçamentários" });
-  await expect(indicators.getByText("Parcela confirmada")).toHaveCount(2);
   await expect(indicators.getByText("R$ 38.655.400,81")).toBeVisible();
   await expect(indicators.getByText("R$ 13.939.671,00")).toBeVisible();
-  await expect(indicators.getByText("12 emendas no retrato", { exact: false })).toBeVisible();
-  await expect(indicators.getByText("Total indisponível", { exact: false })).toHaveCount(2);
+  await expect(indicators.getByText("12 emendas no retrato", { exact: false })).toHaveCount(0);
+  await expect(indicators.getByText("Subtotal confirmado", { exact: false })).toHaveCount(0);
+  await page.getByText("Limites da Consulta & Regras de Interpretação").click();
+  await expect(page.getByRole("region", { name: "Limites da consulta e interpretação" })).toContainText("subtotais confirmados");
   expect(
     p.calls.find(
-      (c) => c.name === "manageAmendments" && c.data.action === "unifiedSearch",
+      (c) => c.name === "manageAmendments" && c.data.action === "savedDashboard",
     )?.data.tenantId,
   ).toBe("demo-office");
 });
@@ -341,11 +337,11 @@ test("atualização das fontes exige gestão de integrações", async ({ page })
   await expect(page.getByRole("button", { name: "Atualizar fontes" })).toBeEnabled();
 });
 
-test("consulta coletiva mantém o retrato ausente explícito", async ({ page }) => {
+test("consulta coletiva mostra o recorte sem registros", async ({ page }) => {
   const p = await persona(page, ["orcamento.emendas.read"], ["budget.amendments"]);
   await p.login("/consulta-emendas");
   await page.getByRole("combobox", { name: "RP" }).selectOption("RP7");
-  await expect(page.getByText("Retrato ainda não coletado")).toBeVisible();
+  await expect(page.getByText("Nenhuma emenda corresponde ao filtro carregado.")).toBeVisible();
   expect(p.calls.some(call => call.name === "manageAmendments" && call.data.action === "collectiveSnapshot" && call.data.filter.year === 2026)).toBe(true);
 });
 
@@ -374,21 +370,21 @@ test("Kanban original move apenas etapa interna com revisão", async ({
     page.getByRole("button", { name: "← Recuar", exact: true }),
   ).toBeEnabled();
 });
-test("alerta é lido sem declarar resolução financeira", async ({ page }) => {
-  const p = await persona(
-    page,
-    ["orcamento.emendas.read", "orcamento.alertas.mark_read"],
-    ["budget.executionAlerts"],
-  );
-  await p.login("/alertas-execucao");
-  await page.getByRole("button", { name: "Marcar Lido", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Lido", exact: true }),
-  ).toBeDisabled();
-  expect(
-    p.calls.find((c) => c.data.action === "markNotificationRead")?.data.kind,
-  ).toBe("amendments");
+test("alerta é lido sem declarar resolução financeira", async ({page})=>{
+ let read=false;
+ const p=await persona(page,["orcamento.emendas.read","orcamento.alertas.mark_read"],["budget.executionAlerts"],false,(name,data)=>{
+   if(name!=="mandatoAlertCenter")return;
+   if(data.action==="summary")return {result:{version:1,unread:read?0:1}};
+   if(data.action==="read"){read=true;return {result:{version:1,read:true}};}
+   return {result:{version:1,events:data.origin==="amendments"?[{id:"a".repeat(64),title:"Alerta salvo",createdAt:"2026-12-16T12:00:00Z",read}]:[],nextCursor:null}};
+ });
+ await p.login("/alertas-execucao");
+ await page.getByRole("button",{name:"Marcar como lido",exact:true}).click();
+ await expect(page.getByText("Lido",{exact:true})).toBeVisible();
+ expect(p.calls.some(call=>call.name==="mandatoAlertCenter"&&call.data.action==="read")).toBe(true);
+ await expect(page.getByText("Tratado",{exact:true})).toHaveCount(0);
 });
+
 test("nota na tela original usa identificador idempotente próprio", async ({
   page,
 }) => {

@@ -1,0 +1,25 @@
+import {expect,test} from '@playwright/test';
+import {build} from 'esbuild';
+import {resolve} from 'node:path';
+let bundle:string;
+test.beforeAll(async()=>{bundle=(await build({entryPoints:[resolve('e2e/fixtures/spatial-gallery.tsx')],bundle:true,write:false,format:'iife',jsx:'automatic',platform:'browser',tsconfig:resolve('tsconfig.json'),define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text;});
+for(const width of [1280,390])test(`biblioteca selecionada: estados e geometria em ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:1000});await page.goto('/entrar');
+ const styles=await page.evaluate(()=>({htmlClass:document.documentElement.className,bodyClass:document.body.className,css:[...document.styleSheets].map(sheet=>{try{return [...sheet.cssRules].map(rule=>rule.cssText).join('\n').replace(/url\(["']?([^)'"\s]+)["']?\)/g,(all,path)=>path.startsWith('data:')?all:`url("${new URL(path,sheet.href||location.href)}")`);}catch{return '';}}).join('\n')}));
+ await page.route('**/__spatial_fixture',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html class="${styles.htmlClass}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles.css}</style></head><body class="${styles.bodyClass}"><div id="root"></div><script src="/__spatial_fixture.js"></script></body></html>`}));
+ await page.route('**/__spatial_fixture.js',route=>route.fulfill({contentType:'application/javascript',body:bundle}));
+ await page.goto('/__spatial_fixture');await expect(page.getByRole('heading',{name:'Design system selecionado no Figma'})).toBeVisible();
+ await page.getByRole('button',{name:'2025',exact:true}).click();await expect(page.getByRole('button',{name:'2025',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('switch',{name:'Sincronização automática'}).check();await expect(page.getByRole('switch')).toBeChecked();
+ await page.getByRole('radio',{name:/Compacta/}).check();await expect(page.getByRole('radio',{name:/Compacta/})).toBeChecked();
+ await page.getByRole('button',{name:'Remover tipo'}).click();await expect(page.getByRole('button',{name:'Remover tipo'})).toHaveCount(0);
+ await page.getByLabel('Mensagem para o assistente').fill('Revisar evidências');await page.getByRole('button',{name:'Enviar mensagem'}).click();await expect(page.getByRole('status',{name:'Mensagem recebida'})).toHaveText('Revisar evidências');
+ await page.getByLabel('Enviar plano de trabalho').setInputFiles({name:'teste.pdf',mimeType:'application/pdf',buffer:Buffer.from('synthetic')});await expect(page.getByRole('status',{name:'Arquivo selecionado'})).toHaveText('teste.pdf');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const invalid=await page.locator('img[src*="/assets/figma/design-system/"]').evaluateAll(images=>images.filter((image:any)=>image.getBoundingClientRect().width>0).filter((image:any)=>!image.complete||!image.naturalWidth||Math.abs(image.getBoundingClientRect().width-image.naturalWidth)>.1||Math.abs(image.getBoundingClientRect().height-image.naturalHeight)>.1).map((image:any)=>image.src));expect(invalid).toEqual([]);
+ const shell=await page.locator('.mp-shell').boundingBox();const viewport=await page.evaluate(()=>document.documentElement.clientWidth);expect(Math.abs(shell!.x-(viewport-shell!.x-shell!.width))).toBeLessThan(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(await page.locator('.mp-metric-value').first().evaluate(element=>getComputedStyle(element).fontSize)).toBe('24px');
+ expect(await page.locator('.mp-badge').first().evaluate(element=>getComputedStyle(element).fontSize)).toBe('11px');
+ await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:`/tmp/spatial-design-system-${width}.png`,fullPage:true});
+ await page.getByRole('button',{name:'Alternar modo escuro'}).click();await expect(page.locator('html')).toHaveClass(/dark/);await page.screenshot({path:`/tmp/spatial-design-system-dark-${width}.png`,fullPage:true});
+});

@@ -25,7 +25,7 @@ function partyName(name: string, municipality?: string | null) {
   return municipality && !name.toLocaleLowerCase("pt-BR").includes(municipality.toLocaleLowerCase("pt-BR"))
     ? name + " · " + municipality : name;
 }
-export type ReportTableRenderers={party:(name:string,municipality:string|null|undefined,document:string|null|undefined,tenantId:string|undefined,year:number)=>ReactNode;document:(document:string,year:number)=>ReactNode};
+export type ReportTableRenderers={party:(name:string,municipality:string|null|undefined,document:string|null|undefined,tenantId:string|undefined,year:number)=>ReactNode;document:(document:string,year:number)=>ReactNode;proposal?:(number:string,object:string)=>ReactNode};
 const publishedRenderers:ReportTableRenderers={party:(name,municipality)=>partyName(name,municipality),document:document=>formatCnpj(document)};
 
 function Row({cells, kind, tone, proposalType}: {cells: ReactNode[]; kind:string; tone?:string; proposalType?:ReactNode}) {
@@ -82,7 +82,7 @@ function publishedFundCommitment(entries: Entry[]) {
 
 function proposalRow(p: Proposal, indicated: number | null, previousCents: number | null, documents: Entry[],tenantId:string|undefined,year:number,renderers:ReportTableRenderers) {
   const r=p.record, status=p.status;
-  const {party:partyLabel,document:documentLink}=renderers;
+  const {party:partyLabel,document:documentLink,proposal:proposalLink}=renderers;
   const metadata=[r.ordinanceNumber && "Portaria "+r.ordinanceNumber,
     r.dateKind==="status_transition" && r.date && "situação desde "+formatPublishedDate(r.date)].filter(Boolean);
   const linkedDocument = p.officialUrl && documents.length===1 ? documents[0].record : null;
@@ -94,6 +94,7 @@ function proposalRow(p: Proposal, indicated: number | null, previousCents: numbe
     <><span className="rt-step">{reportMoney(indicated)}</span><span className="rt-step">− {reportMoney(previousCents/100)} =</span>{reportMoney((Math.round(indicated*100)-previousCents)/100)}</>;
   return <Row key={p.key} kind="proposal" tone={rowTone(status)} proposalType={r.source === "investsus-fns" ? r.object?.trim() : null} cells={[
     <>{p.officialUrl ? <a href={p.officialUrl} target="_blank" rel="noreferrer">{p.number}</a> : p.number}
+      {r.object?.trim() && proposalLink?.(p.number, r.object.trim())}
       {r.source === "discricionarias" && p.instruments.map(i=><small key={i.record.id}>Instrumento {i.record.instrumentId || "sem número publicado"} · {i.status.primary}</small>)}</>,
     <>{partyLabel(p.party.name,r.municipality,p.party.document,tenantId,year)}{metadata.length>0 && <small>{metadata.join(" · ")}</small>}</>,
     p.party.document && documentLink(p.party.document,year),proposalStatus,indicatedCell,p.attributedAmount!=null ? reportMoney(p.attributedAmount) : unknown,

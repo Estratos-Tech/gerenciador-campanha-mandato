@@ -1,5 +1,10 @@
 "use client";
 
+import {ProgramDetailsDialog} from "./ProgramDetailsDialog";
+import {repairProgramPayload} from "@/lib/backend/programs";
+import { AlertCard } from "../AlertCenter";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,12 +66,7 @@ function ErrorPanel({ error, retry }: { error: unknown; retry: () => void }) {
 function Loading() {
   return (
     <GlassPanel className="p-gutter-lg">
-      <div role="status" className="space-y-4">
-        <span>Consultando programas na fonte oficial…</span>
-        {[1, 2, 3].map((n) => (
-          <div key={n} className="h-20 rounded skeleton-shimmer motion-reduce:animate-none" />
-        ))}
-      </div>
+      <LoadingIndicator>Consultando programas na fonte oficial…</LoadingIndicator>
     </GlassPanel>
   );
 }
@@ -85,7 +85,7 @@ function SourceLink({ url, children = "Fonte oficial" }: { url: string; children
   ) : null;
 }
 function ProgramCard({
-  program: p,
+  program: original,
   open,
   notice,
   read,
@@ -97,6 +97,8 @@ function ProgramCard({
   read?: () => void;
   busy?: boolean;
 }) {
+  const p=repairProgramPayload(original);
+  if (notice) return <AlertCard event={{id:notice.id,origin:"programs",title:repairProgramPayload(notice.title),description:repairProgramPayload(notice.note)+"\n"+p.name,at:notice.createdAt,read:notice.read,program:p}} read={read} busy={busy} open={open}><SourceLink url={p.sourceUrl}/></AlertCard>;
   return (
     <CursorCard className="p-gutter-md min-w-0 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,16 +109,7 @@ function ProgramCard({
           {programStatuses[p.status]}
         </Badge>
       </div>
-      {notice && (
-        <div>
-          <Badge tone={notice.read ? "neutral" : "primary"}>
-            {notice.read ? "Lido" : "Não lido"}
-          </Badge>
-          <p className="mt-2 font-semibold">{notice.title}</p>
-          <p className="text-body-sm">{notice.note}</p>
-          <p className="text-label-sm mt-1">Recebido em {date(notice.createdAt)}</p>
-        </div>
-      )}
+
       <div>
         <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           {p.ministry || "Órgão não informado"}
@@ -157,153 +150,14 @@ function ProgramCard({
           Ver detalhes
         </button>
         <SourceLink url={p.sourceUrl} />
-        {notice && !notice.read && read && (
-          <button disabled={busy} className={button} onClick={read}>
-            {busy ? "Registrando…" : "Marcar como lido"}
-          </button>
-        )}
+
       </div>
     </CursorCard>
   );
 }
 
-function DetailDialog({
-  selection,
-  tenantId,
-  close,
-}: {
-  selection: Selection;
-  tenantId: string;
-  close: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const { program: p, notificationId } = selection;
-  const detail = useQuery({
-    queryKey: ["programs", "detail", p.year, p.sourceId, p.code, notificationId],
-    queryFn: () => programDetails(tenantId, p, notificationId),
-    staleTime: 5 * 60_000,
-  });
-  useEffect(() => {
-    const trigger = document.activeElement as HTMLElement;
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (trigger?.isConnected) trigger.focus();
-    };
-  }, []);
-  const d = detail.isError ? undefined : detail.data;
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      aria-labelledby="program-detail-title"
-      className="m-auto w-[calc(100%_-_2rem)] max-w-3xl max-h-[88dvh] rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface p-0 shadow-soft-premium backdrop:bg-black/50"
-    >
-      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 p-5 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant">
-        <div>
-          <h2 id="program-detail-title" className="font-headline text-title-md">
-            {p.name}
-          </h2>
-          <p className="font-mono text-mono-sm">
-            {p.code} · {p.year}
-          </p>
-        </div>
-        <button autoFocus aria-label="Fechar detalhes" className={button} onClick={close}>
-          <X size={18} />
-        </button>
-      </div>
-      <div className="p-5 space-y-5 text-body-sm">
-        {detail.isPending && <p role="status">Carregando detalhes oficiais…</p>}
-        {detail.isError && (
-          <div role="alert">
-            <p>{amendmentErrorMessage(detail.error)}</p>
-            <p className="mt-2">
-              O catálogo inclui programas fora da baseline monitorada; o servidor pode restringir
-              seus detalhes. Consulte o registro na fonte oficial.
-            </p>
-            <button className={`${button} mt-3`} onClick={() => void detail.refetch()}>
-              Tentar novamente
-            </button>
-          </div>
-        )}
-        {d && (
-          <>
-            <dl className="grid gap-4 sm:grid-cols-2">
-              {[
-                ["Órgão", d.ministry],
-                ["Executor", d.executor],
-                ["Ação orçamentária", `${d.actionCode} ${d.budgetAction}`.trim()],
-                ["Situação publicada", d.situation],
-                ["Publicação", date(d.publicationDate)],
-                ["Instrumentos", d.instruments.join(", ")],
-                ["Naturezas jurídicas elegíveis", d.eligibilities.join(", ")],
-                ["UFs publicadas", d.states.join(", ")],
-                ["Qualificação", d.qualification],
-                ["Subtipo", `${d.subtypeName} ${d.subtypeModality}`.trim()],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {label}
-                  </dt>
-                  <dd className="font-medium">{value || "Não informado"}</dd>
-                </div>
-              ))}
-            </dl>
-            {[
-              ["Descrição", d.description],
-              ["Observações", d.observation],
-              ["Critérios de seleção", d.selectionCriteria],
-              ["Descrição do subtipo", d.subtypeDescription],
-            ].map(([label, value]) => (
-              <section key={label}>
-                <h3 className="font-semibold">{label}</h3>
-                <p className="whitespace-pre-line mt-1">{value || "Não informado"}</p>
-              </section>
-            ))}
-            <section>
-              <h3 className="font-semibold mb-2">Janelas e prazos</h3>
-              {d.windows.length ? (
-                d.windows.map((w, i) => (
-                  <p
-                    key={i}
-                    className="p-3 rounded bg-light-surface-variant dark:bg-dark-surface-variant mb-2"
-                  >
-                    {w.label} · {date(w.startDate)} a {date(w.endDate)} ·{" "}
-                    {programStatuses[w.status]} ·{" "}
-                    {w.daysToDeadline === null
-                      ? "Prazo não informado"
-                      : `${w.daysToDeadline} dia(s)`}
-                  </p>
-                ))
-              ) : (
-                <p>Não informados.</p>
-              )}
-            </section>
-            <section>
-              <h3 className="font-semibold">Vínculos com emendas</h3>
-              <p>{p.rpEvidence}</p>
-              {p.matches.length ? (
-                p.matches.map((m, i) => (
-                  <p key={i} className="mt-2">
-                    {m.amendment} ·{" "}
-                    {m.kind === "explicit"
-                      ? "Vínculo oficial publicado"
-                      : "Possível correspondência por ação orçamentária"}
-                    {m.proponentName ? ` · ${m.proponentName}` : ""}
-                  </p>
-                ))
-              ) : (
-                <p>Nenhum vínculo informado.</p>
-              )}
-            </section>
-          </>
-        )}
-        <p>Teto disponível e aptidão municipal: indisponíveis neste contrato.</p>
-        <SourceLink url={d?.sourceUrl || p.sourceUrl}>Abrir registro oficial</SourceLink>
-      </div>
-    </dialog>
-  );
+function DetailDialog({selection,close}:{selection:Selection;tenantId:string;close:()=>void}){
+ return <ProgramDetailsDialog program={selection.program} notificationId={selection.notificationId} close={close}/>;
 }
 
 export function ConsultaProgramasView() {
@@ -392,6 +246,7 @@ function ProgramsWorkspace({
     mutationFn: (id: string) =>
       amendmentsCall(tenantId, "markNotificationRead", { kind: "programs", id }),
     onSuccess: (_, id) => {
+      void client.invalidateQueries({queryKey:["alerts"]});
       client.setQueriesData<ProgramAlerts>({ queryKey: ["programs", "alerts"] }, (old) =>
         old
           ? {
@@ -773,7 +628,7 @@ function ProgramsWorkspace({
                   Nenhuma notificação no recorte carregado.
                 </GlassPanel>
               )}
-              <div className="grid gap-gutter-md lg:grid-cols-2">
+              <div className="flex flex-col gap-gutter-md">
                 {notices.slice((page - 1) * 20, page * 20).map((n) => (
                   <ProgramCard
                     key={n.id}

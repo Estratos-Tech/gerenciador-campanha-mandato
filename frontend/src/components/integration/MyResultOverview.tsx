@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import React, { useEffect, useMemo, useState } from "react";
 import { ExternalLink, MapPin, RefreshCw, Search, Settings2, UserRound } from "lucide-react";
 import { Badge, CursorCard, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
@@ -198,27 +200,9 @@ export function MyResultOverview({
         }
       />
       {loading && (
-        <div role="status">
-          <span className="sr-only">Consultando resultado e indicadores</span>
-          <div aria-hidden="true" className="flex flex-col gap-4">
-            <GlassPanel className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
-              <div className="skeleton-shimmer h-20 w-20 rounded-full motion-reduce:animate-none" />
-              <div className="min-w-32 flex-1 space-y-3">
-                <div className="skeleton-shimmer h-4 w-1/2 rounded motion-reduce:animate-none" />
-                <div className="skeleton-shimmer h-7 w-4/5 rounded motion-reduce:animate-none" />
-              </div>
-              <div className="skeleton-shimmer h-12 w-28 rounded motion-reduce:animate-none" />
-            </GlassPanel>
-            <div className="grid gap-4 md:grid-cols-3">
-              {[1, 2, 3].map(card => <GlassPanel key={card} className="space-y-3 p-5 sm:p-6">
-                <div className="skeleton-shimmer h-4 w-1/2 rounded motion-reduce:animate-none" />
-                <div className="skeleton-shimmer h-8 w-2/3 rounded motion-reduce:animate-none" />
-              </GlassPanel>)}
-            </div>
-          </div>
-        </div>
+        <LoadingIndicator>Consultando resultado e indicadores…</LoadingIndicator>
       )}
-      {refreshing && <p role="status" className="text-label-sm">Atualizando resultado…</p>}
+      {refreshing && <LoadingIndicator>Atualizando resultado…</LoadingIndicator>}
       {error && (
         <GlassPanel className="p-6">
           <p role="alert">{error}</p>
@@ -375,10 +359,7 @@ export function MyResultOverview({
                 </div>
               ))}
               {territoryLoading && !territory && (
-                <div role="status" className="space-y-3">
-                  <span className="sr-only">Consultando distribuição territorial</span>
-                  {[1, 2, 3].map(row => <div key={row} aria-hidden="true" className="skeleton-shimmer h-7 rounded motion-reduce:animate-none" />)}
-                </div>
+                <LoadingIndicator>Consultando distribuição territorial…</LoadingIndicator>
               )}
               {territoryError && top.length > 0 && (
                 <p role="status" className="text-label-sm">Falha ao atualizar a distribuição. Exibindo a última consulta.</p>

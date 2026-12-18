@@ -380,6 +380,13 @@
 .legacy-emendaments .report-fidelity .details-call::after{
   content: " ↓";
 }
+.legacy-emendaments .report-fidelity .details-call-summary{
+  color: var(--report-muted);
+  font-weight: 500;
+}
+.legacy-emendaments .report-fidelity .details-call-summary::before{
+  content: " · ";
+}
 .legacy-emendaments
   .report-fidelity
   .amendment-details[open]

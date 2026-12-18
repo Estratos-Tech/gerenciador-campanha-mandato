@@ -1,6 +1,14 @@
 "use client";
 
-import { DiretorioLiderancasView, PerfilLiderancaView } from "./screens/LeadershipDossier";
+import { AlertCenter } from "./AlertCenter";
+import { useAlertAccess } from "@/lib/backend/alerts";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
+import { DiretorioLiderancasView } from "./screens/LeaderDirectoryViews";
+import { PerfilLiderancaView } from "./screens/LeaderProfileView";
+import { CadastroLiderancaView, LeaderCreationReceipt } from "./screens/LeaderRegistrationView";
+import { leadershipRead } from "@/lib/backend/political-directory";
+import { leadershipWrite } from "@/lib/backend/leader-registration";
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -30,11 +38,8 @@ import {
   ReembolsosView,
   RegistrosManuaisView,
 } from "@/components/screens/FinanceAndOpsViews";
-import {
-  CadastroProposicaoView,
-  MonitoramentoLegislativoView,
-  ProducaoLegislativaView,
-} from "@/components/screens/LegislativeViews";
+import { CadastroProposicaoView } from "@/components/screens/LegislativeDraftsView";
+import { MonitoramentoLegislativoView, ProducaoLegislativaView } from "@/components/screens/LegislativeOfficialViews";
 import { LegislativeResearchView } from "@/components/screens/LegislativeResearchView";
 import {
   MapaTerritorialView,
@@ -54,7 +59,6 @@ import {
 } from "@/components/screens/EventsAndAgendaViews";
 import {
   AcervoFotosView,
-  CadastroLiderancaView,
   ComunicacaoSegmentadaView,
   ResumoTerritorialDiscursoView,
   RetrospectivaRelatoriosView,
@@ -77,7 +81,7 @@ function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; suppor
   const { user, authReady, accessLoading, accessError, darkMode, toggleDarkMode, logOut } = useMandato();
   const invitation = Boolean(inviteTeamToken && /^[A-Za-z0-9_-]{43}$/.test(inviteTeamToken));
 
-  if (!invitation && (!authReady || accessLoading)) return <WorkspaceSkeleton />;
+  if (!invitation && (!authReady || accessLoading)) return <WorkspaceLoading />;
   if (!invitation && accessError) return <AccessStatus />;
   if (!invitation && !workspace && !support) return <UnavailableScreen denied />;
 
@@ -155,58 +159,14 @@ const pendingScreens = new Set([
   "inscricao-publica", "cartao-qr-assessor", "portaria-checkin", "modo-recepcao",
   "agenda-eventos", "cadastro-evento", "detalhe-evento", "anotacoes-evento",
   "acervo-fotos", "comunicacao-segmentada",
-  "cadastro-lideranca", "financeiro", "pagamentos", "reembolsos",
+  "financeiro", "pagamentos", "reembolsos",
   "resumo-territorial-discurso",
-  "producao-legislativa", "registros-manuais",
+  "registros-manuais",
   "ai-mandato-coach",
 ]);
 
-const skeletonBar = "skeleton-shimmer rounded motion-reduce:animate-none";
-
-function WorkspaceSkeleton({ map = false }: { map?: boolean }) {
-  return (
-    <div role="status">
-      <span className="sr-only">Carregando sessão e permissões</span>
-      <div aria-hidden="true" className="min-h-screen">
-        <div className="border-b border-light-outline-variant/50 bg-light-surface/75 px-gutter-md dark:border-dark-outline-variant/50 dark:bg-dark-surface/75">
-          <div className="flex h-16 items-center justify-between gap-4">
-            <div className={`${skeletonBar} h-6 w-36 max-w-[45%]`} />
-            <div className={`${skeletonBar} h-6 w-44 max-w-[45%]`} />
-          </div>
-          <div className="flex h-12 items-center">
-            <div className={`${skeletonBar} h-4 w-40`} />
-          </div>
-        </div>
-        <div className="flex items-start gap-gutter-md p-gutter-md">
-          <GlassPanel className="hidden w-60 shrink-0 space-y-4 p-4 lg:block">
-            {[1, 2, 3, 4, 5].map(row => (
-              <div key={row} className={`${skeletonBar} h-8 w-full`} />
-            ))}
-          </GlassPanel>
-          <div className="min-w-0 flex-1 space-y-gutter-md">
-            <div className="space-y-3 py-2">
-              <div className={`${skeletonBar} h-4 w-28`} />
-              <div className={`${skeletonBar} h-8 w-56 max-w-full`} />
-              <div className={`${skeletonBar} h-4 w-80 max-w-full`} />
-            </div>
-            <div className={map ? "grid gap-gutter-md xl:grid-cols-[1.15fr_1fr]" : "grid gap-gutter-md"}>
-              <GlassPanel className="p-gutter-md">
-                <div className={`${skeletonBar} ${map ? "h-64" : "h-28"} w-full`} />
-              </GlassPanel>
-              <div className={map ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 md:grid-cols-3"}>
-                {Array.from({ length: map ? 4 : 3 }, (_, index) => (
-                  <GlassPanel key={index} className="space-y-3 p-gutter-md">
-                    <div className={`${skeletonBar} h-4 w-1/2`} />
-                    <div className={`${skeletonBar} h-8 w-3/4`} />
-                  </GlassPanel>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+function WorkspaceLoading() {
+  return <LoadingIndicator fullScreen>Carregando sessão e permissões…</LoadingIndicator>;
 }
 
 function AccessStatus() {
@@ -246,12 +206,12 @@ function AccessStatus() {
   );
 }
 
-function UnavailableScreen({ denied = false }: { denied?: boolean }) {
+function UnavailableScreen({ denied = false, signIn = "/entrar" }: { denied?: boolean; signIn?: string }) {
   return (
     <main className="min-h-screen grid place-items-center p-4">
       <GlassPanel className="w-full max-w-lg p-6">
         <h1 className="font-headline text-headline-md">{denied ? "Acesso indisponível" : "Tela em integração"}</h1>
-        <Link className="mt-4 inline-block underline" href="/entrar">Voltar à entrada</Link>
+        <Link className="mt-4 inline-block underline" href={signIn}>Voltar à entrada</Link>
       </GlassPanel>
     </main>
   );
@@ -275,7 +235,8 @@ export function ScreenRouter({
   slug: string;
   routeParams?: Record<string, string>;
 }) {
-  const { user, authReady, accessLoading, accessError, accessContext, navigationContext, supportToken } = useMandato();
+  const { user, authReady, accessLoading, accessError, accessContext, navigationContext, supportToken, leaderRegistration } = useMandato();
+  const alerts = useAlertAccess();
   const verified = Boolean(user && accessContext?.uid === user.uid);
   const platform = verified && accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter");
   const screen = ALL_SCREENS.find(item => item.id === slug);
@@ -294,7 +255,7 @@ export function ScreenRouter({
     case "gestao-acessos":
       return (
         <Suspense
-          fallback={<WorkspaceSkeleton />}
+          fallback={<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>}
         >
           <GestaoAcessosEntry workspace={workspace} support={Boolean(platform && supportToken)} />
         </Suspense>
@@ -303,8 +264,15 @@ export function ScreenRouter({
       return <SuperadminConsoleView key={user?.uid ?? "anonymous"} initialTab={routeParams?.tab} />;
   }
 
+  if (slug === "central-alertas") {
+    if (!authReady || accessLoading) return <WorkspaceLoading />;
+    if (accessError) return <AccessStatus />;
+    if (!verified || !alerts.origins.length) return <UnavailableScreen denied />;
+    return <AppShell><AlertCenter /></AppShell>;
+  }
+
   if (slug === "financeiro") {
-    if (!authReady || accessLoading) return <WorkspaceSkeleton />;
+    if (!authReady || accessLoading) return <WorkspaceLoading />;
     if (accessError) return <AccessStatus />;
     if (!verified || !accessContext?.workspace || accessContext.workspace.authorizationMode !== "c02-v2" ||
         !accessContext.capabilities.includes("workspace.enter") || accessContext.workspace.tenantId !== navigationContext?.tenantId)
@@ -312,9 +280,19 @@ export function ScreenRouter({
     return <AppShell><FinanceLegacyPreview /></AppShell>;
   }
 
-  if (!authReady || accessLoading) return <WorkspaceSkeleton map={slug === "mapa-territorial"} />;
+  if (!authReady || accessLoading) return <WorkspaceLoading />;
   if (accessError) return <AccessStatus />;
-  if (!workspace) return <UnavailableScreen denied />;
+  const isLeadershipRoute = slug === "diretorio-liderancas" || slug === "perfil-lideranca";
+  const isRegistration = slug === "cadastro-lideranca";
+  if (!workspace) return <UnavailableScreen denied
+    signIn={!user && (isRegistration || isLeadershipRoute)
+      ? `/entrar?destino=${isRegistration ? "cadastro-lideranca" : "diretorio-liderancas"}` : undefined} />;
+  const canWriteLeadership = Boolean(navigationContext?.effectivePermissionIds.includes(leadershipWrite));
+  const canReadLeadership = Boolean(navigationContext?.effectivePermissionIds.includes(leadershipRead));
+  const receipt = leaderRegistration.current.receipt;
+  const ownReceipt = canWriteLeadership && receipt?.resourceId === routeParams?.leaderId ? receipt : null;
+  if ((isRegistration && !canWriteLeadership) || (isLeadershipRoute && !canReadLeadership &&
+      (slug !== "perfil-lideranca" || !ownReceipt))) return <UnavailableScreen denied />;
   if (pendingScreens.has(slug)) return <AppShell><IntegrationScreen /></AppShell>;
 
   // Telas internas dentro do AppShell
@@ -356,15 +334,15 @@ export function ScreenRouter({
       case "producao-legislativa":
         return <ProducaoLegislativaView />;
       case "comunicacao-noticias":
-        return <Suspense fallback={<WorkspaceSkeleton />}><OfficialNewsView /></Suspense>;
+        return <Suspense fallback={<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>}><OfficialNewsView /></Suspense>;
       case "pesquisa-legislativa":
         return <LegislativeResearchView key={`${user?.uid}:${accessContext?.workspace?.tenantId}`} />;
       case "cadastro-proposicao":
-        return <CadastroProposicaoView />;
+        return <Suspense fallback={<LoadingIndicator fullScreen>Carregando minuta…</LoadingIndicator>}><CadastroProposicaoView key={`${user?.uid}:${accessContext?.workspace?.tenantId}`} /></Suspense>;
       case "monitoramento-legislativo":
         return <MonitoramentoLegislativoView />;
       case "propostas":
-        return <Suspense fallback={<WorkspaceSkeleton />}><ElectoralPlansPanel /></Suspense>;
+        return <Suspense fallback={<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>}><ElectoralPlansPanel /></Suspense>;
       case "meu-resultado":
         return <MeuResultadoView />;
       case "meu-resultado-dark":
@@ -392,7 +370,10 @@ export function ScreenRouter({
       case "cadastro-lideranca":
         return <CadastroLiderancaView />;
       case "perfil-lideranca":
-        return <PerfilLiderancaView key={routeParams?.leaderId} leaderId={routeParams?.leaderId} />;
+        if (!canReadLeadership && ownReceipt) return <LeaderCreationReceipt receipt={ownReceipt} />;
+        return routeParams?.leaderId
+          ? <PerfilLiderancaView key={routeParams.leaderId} leaderId={routeParams.leaderId} />
+          : <DiretorioLiderancasView />;
       case "acervo-fotos":
         return <AcervoFotosView />;
       case "comunicacao-segmentada":

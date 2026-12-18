@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import React, { useEffect, useRef, useState } from "react";
 import { ExternalLink, Instagram, RefreshCw, Sparkles } from "lucide-react";
 import { BackendCallableError, callCallable, generateOperationId } from "@/lib/backend/callables";
@@ -440,9 +442,7 @@ export function MyResultSocial({ year, initial }: { year: number; initial?: MyRe
           </p>
         )}
         {busy && (
-          <p role="status" className="mt-3 text-body-sm">
-            Analisando os indicadores do Instagram...
-          </p>
+          <LoadingIndicator>Analisando os indicadores do Instagram…</LoadingIndicator>
         )}
         {uncertain && (
           <div className="mt-3 flex flex-wrap gap-2">

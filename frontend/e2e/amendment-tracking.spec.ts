@@ -16,7 +16,12 @@ function service({ failure = "", noteFailure = false } = {}) {
     const row = {
       amendment: code,
       paymentStatus: "Empenhada",
-      rows: [{ detail: "Ampliação da unidade de saúde", beneficiary: "Município de teste" }],
+      rows: [
+        {
+          detail: "Ampliação da unidade de saúde",
+          beneficiary: "Município de teste",
+        },
+      ],
     };
     switch (data.action) {
       case "trackedPage":
@@ -51,7 +56,9 @@ function service({ failure = "", noteFailure = false } = {}) {
             error: {
               status: failure,
               message: "Falha simulada",
-              details: { reason: failure === "ABORTED" ? "REVISION_CONFLICT" : undefined },
+              details: {
+                reason: failure === "ABORTED" ? "REVISION_CONFLICT" : undefined,
+              },
             },
           };
         }
@@ -59,7 +66,7 @@ function service({ failure = "", noteFailure = false } = {}) {
         priority = data.fields?.priority || priority;
         ownerLabel = data.fields?.ownerLabel ?? ownerLabel;
         revision++;
-        return { result: { amendment: code, revision } };
+        return { result: { amendment: code, stage, revision } };
       case "trackedOperation":
         return { result: { status: "completed", revision } };
       case "addTrackedNote":
@@ -75,7 +82,9 @@ function service({ failure = "", noteFailure = false } = {}) {
           };
         if (noteFailure && fail) {
           fail = false;
-          return { error: { status: "UNAVAILABLE", message: "Conexão interrompida" } };
+          return {
+            error: { status: "UNAVAILABLE", message: "Conexão interrompida" },
+          };
         }
         return { result: { id: note.id } };
       case "updateTrackedNote":
@@ -85,10 +94,19 @@ function service({ failure = "", noteFailure = false } = {}) {
           revision: ++noteRevision,
           updatedAt: "2026-12-15T13:00:00Z",
         };
-        return { result: { id: note.id, revision: noteRevision, deleted: false } };
+        return {
+          result: { id: note.id, revision: noteRevision, deleted: false },
+        };
       case "deleteTrackedNote":
-        note = { ...note, text: "Anotação excluída.", revision: ++noteRevision, deleted: true };
-        return { result: { id: note.id, revision: noteRevision, deleted: true } };
+        note = {
+          ...note,
+          text: "Anotação excluída.",
+          revision: ++noteRevision,
+          deleted: true,
+        };
+        return {
+          result: { id: note.id, revision: noteRevision, deleted: true },
+        };
     }
   };
 }
@@ -117,7 +135,9 @@ for (const mobile of [false, true])
     await expect(
       page
         .locator("section")
-        .filter({ has: page.getByRole("heading", { name: "Em revisão", exact: true }) })
+        .filter({
+          has: page.getByRole("heading", { name: "Em revisão", exact: true }),
+        })
         .getByText("Ampliação da unidade de saúde"),
     ).toBeVisible();
     const move = p.calls.find((call) => call.data.action === "moveTrackedAmendment")!.data;
@@ -205,7 +225,20 @@ for (const failure of ["ABORTED", "UNAVAILABLE", "PERMISSION_DENIED"])
       if (failure === "UNAVAILABLE") {
         await expect(page.getByRole("button", { name: "Avançar →" })).toBeDisabled();
         await page.getByRole("button", { name: "Consultar operação pendente" }).click();
-      } else await page.getByRole("button", { name: "Atualizar quadro" }).click();
+      } else {
+        await expect(
+          page
+            .locator("section")
+            .filter({
+              has: page.getByRole("heading", {
+                name: "Para revisar",
+                exact: true,
+              }),
+            })
+            .getByRole("article"),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Atualizar quadro" }).click();
+      }
       await expect(page.getByRole("button", { name: "Avançar →" })).toBeEnabled();
     }
     expect(p.calls.filter((call) => call.data.action === "moveTrackedAmendment")).toHaveLength(1);
@@ -266,21 +299,150 @@ test("paginação não omite emendas e ausência do retrato é explícita", asyn
 test("arraste altera apenas a etapa interna", async ({ page }) => {
   const p = await persona(page, permissions, ["budget.tracking"], false, service());
   await p.login("/acompanhamento-kanban");
-  await page
-    .getByRole("article")
-    .dragTo(
-      page
-        .locator("section")
-        .filter({ has: page.getByRole("heading", { name: "Aguardando retorno", exact: true }) }),
-    );
+  await page.getByRole("article").dragTo(
+    page.locator("section").filter({
+      has: page.getByRole("heading", {
+        name: "Aguardando retorno",
+        exact: true,
+      }),
+    }),
+  );
   await expect(
     page
       .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Aguardando retorno", exact: true }) })
+      .filter({
+        has: page.getByRole("heading", {
+          name: "Aguardando retorno",
+          exact: true,
+        }),
+      })
       .getByRole("article"),
   ).toBeVisible();
   expect(p.calls.find((call) => call.data.action === "moveTrackedAmendment")?.data.stage).toBe(
     "waiting",
   );
   await expect(page.getByText("Situação oficial: Empenhada", { exact: true })).toBeVisible();
+});
+
+test("movimentação aparece antes da resposta e enfileira cliques com a revisão confirmada", async ({
+  page,
+}) => {
+  const backend = service();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let first = true;
+  const p = await persona(page, permissions, ["budget.tracking"], false, async (name, data) => {
+    if (name === "manageAmendments" && data.action === "moveTrackedAmendment" && first) {
+      first = false;
+      await gate;
+    }
+    return backend(name, data);
+  });
+  await p.login("/acompanhamento-kanban");
+  const column = (name: string) =>
+    page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  try {
+    await page.getByRole("button", { name: "Avançar →" }).click();
+    await expect(column("Em revisão").getByRole("article")).toBeVisible();
+    await expect(page.getByText("Salvando movimentação…", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Avançar →" }).click();
+    await expect(column("Aguardando retorno").getByRole("article")).toBeVisible();
+    expect(p.calls.filter((call) => call.data.action === "moveTrackedAmendment")).toHaveLength(1);
+  } finally {
+    release();
+  }
+  await expect(page.getByText("Salvando movimentação…", { exact: true })).toHaveCount(0);
+  await expect(column("Aguardando retorno").getByRole("article")).toBeVisible();
+  const writes = p.calls.filter((call) => call.data.action === "moveTrackedAmendment");
+  expect(writes.map((call) => [call.data.stage, call.data.expectedRevision])).toEqual([
+    ["reviewing", 1],
+    ["waiting", 2],
+  ]);
+  expect(writes[0].data.operationId).not.toBe(writes[1].data.operationId);
+  await page.reload();
+  await expect(column("Aguardando retorno").getByRole("article")).toBeVisible();
+});
+
+test("salvar um cartão não bloqueia outro nem depende da releitura", async ({ page }) => {
+  const other = "202641200019";
+  const backends = new Map([
+    [code, service()],
+    [other, service()],
+  ]);
+  let releaseMove!: () => void;
+  let releaseRead!: () => void;
+  const moveGate = new Promise<void>((resolve) => {
+    releaseMove = resolve;
+  });
+  const readGate = new Promise<void>((resolve) => {
+    releaseRead = resolve;
+  });
+  let holdReads = false;
+  const p = await persona(page, permissions, ["budget.tracking"], false, async (name, data) => {
+    if (name !== "manageAmendments") return;
+    if (data.action === "trackedPage") {
+      if (holdReads) await readGate;
+      const responses = [...backends].map(([id, backend]) => {
+        const response = backend(name, data)! as any;
+        const item = response.result.items[0];
+        return {
+          ...item,
+          amendment: id,
+          row: { ...item.row, amendment: id },
+        };
+      });
+      return {
+        result: { version: 1, year: 2026, items: responses, next: null },
+      };
+    }
+    if (data.action === "moveTrackedAmendment") {
+      if (data.amendment === code) await moveGate;
+      holdReads = true;
+      const response = backends.get(data.amendment)!(name, data)! as any;
+      return {
+        result: {
+          ...response.result,
+          amendment: data.amendment,
+          stage: data.stage,
+        },
+      };
+    }
+  });
+  await p.login("/acompanhamento-kanban");
+  const card = (id: string) =>
+    page.getByRole("article").filter({ has: page.getByRole("link", { name: id, exact: true }) });
+  try {
+    await card(code).getByRole("button", { name: "Avançar →" }).click();
+    await card(other).getByRole("button", { name: "Avançar →" }).click();
+    await expect(card(other).getByText("Salvando movimentação…", { exact: true })).toHaveCount(0);
+    await expect(card(code).getByText("Salvando movimentação…", { exact: true })).toBeVisible();
+    const reviewing = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Em revisão", exact: true }),
+    });
+    await expect(reviewing.getByRole("article")).toHaveCount(2);
+    expect(p.calls.filter((call) => call.data.action === "moveTrackedAmendment")).toHaveLength(2);
+    await card(other).getByRole("button", { name: "Avançar →" }).click();
+    await expect(
+      page
+        .locator("section")
+        .filter({
+          has: page.getByRole("heading", {
+            name: "Aguardando retorno",
+            exact: true,
+          }),
+        })
+        .getByRole("article"),
+    ).toHaveCount(1);
+    await expect(card(other).getByText("Salvando movimentação…", { exact: true })).toHaveCount(0);
+    expect(
+      p.calls.filter((call) => call.data.action === "moveTrackedAmendment").at(-1)?.data
+        .expectedRevision,
+    ).toBe(2);
+  } finally {
+    releaseMove();
+    releaseRead();
+  }
+  await expect(page.getByText("Salvando movimentação…", { exact: true })).toHaveCount(0);
 });

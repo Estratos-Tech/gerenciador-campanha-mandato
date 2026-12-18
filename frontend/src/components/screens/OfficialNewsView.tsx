@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
@@ -157,9 +159,7 @@ function QueryStatus({ query }: { query: UseQueryResult<unknown> }) {
     );
   if (query.isFetching && !query.data)
     return (
-      <p role="status" className="skeleton-shimmer rounded-md p-3">
-        Carregando…
-      </p>
+      <LoadingIndicator>Carregando notícias e alertas oficiais…</LoadingIndicator>
     );
   return null;
 }
@@ -331,6 +331,7 @@ export default function OfficialNewsView() {
         setFeedback("A assinatura mudou. Confira as preferências antes de salvar novamente.");
       } else setFeedback(message(error));
     } finally {
+      if (action === "read" || action === "readAll") void client.invalidateQueries({queryKey:["alerts"]});
       if (action !== "savePreferences")
         await Promise.all(
           ["state", "publicationPage"].map((key) =>

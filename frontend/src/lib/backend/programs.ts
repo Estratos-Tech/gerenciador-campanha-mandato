@@ -1,6 +1,9 @@
+"use client";
+import { repairProgramText } from "../../../../functions/src/amendment-card/program-source-text";
 import { amendmentsCall } from "./amendments";
 
-export type ProgramStatus = "open" | "closing" | "upcoming" | "expired" | "unknown";
+export type ProgramStatus =
+  "open" | "closing" | "upcoming" | "expired" | "unknown";
 export type ProgramMatch = {
   kind: "explicit" | "candidate";
   amendment: string;
@@ -91,7 +94,10 @@ export type ProgramCatalog = {
   coverage: string;
   sourceUrl: string;
   scopeLabel: string;
-  facets: Record<"states" | "ministries" | "instruments" | "eligibilities" | "rps", string[]>;
+  facets: Record<
+    "states" | "ministries" | "instruments" | "eligibilities" | "rps",
+    string[]
+  >;
 };
 export type ProgramNotification = {
   id: string;
@@ -130,23 +136,27 @@ export async function programDetails(
   program: Pick<TransferProgram, "code" | "sourceId" | "year">,
   notificationId?: string,
 ) {
-  const result = await amendmentsCall<TransferProgramDetails>(tenantId, "programDetails", {
-    sourceId: program.sourceId,
-    code: program.code,
-    ...(notificationId ? { programNotificationId: notificationId } : {}),
-  });
+  const result = await amendmentsCall<TransferProgramDetails>(
+    tenantId,
+    "programDetails",
+    {
+      sourceId: program.sourceId,
+      code: program.code,
+      ...(notificationId ? { programNotificationId: notificationId } : {}),
+    },
+  );
   if (
     result.sourceId !== program.sourceId ||
     result.code !== program.code ||
     result.year !== program.year
   )
     throw Error("A fonte devolveu detalhes de outro programa ou exercício.");
-  return result;
+  return repairProgramPayload(result);
 }
 export function programCsv(rows: TransferProgram[]) {
   const cell = (value: unknown) =>
     '"' +
-    String(value ?? "")
+    repairProgramText(value)
       .replace(/^[\s]*[=+@-]/, "'$&")
       .replaceAll('"', '""') +
     '"';
@@ -190,4 +200,18 @@ export function programCsv(rows: TransferProgram[]) {
       .map((row) => row.map(cell).join(";"))
       .join("\r\n")
   );
+}
+
+/** Old cached snapshots receive the same presentation repair as freshly collected programs. */
+export function repairProgramPayload<T>(value: T): T {
+  if (typeof value === "string") return repairProgramText(value) as T;
+  if (Array.isArray(value)) return value.map(repairProgramPayload) as T;
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        repairProgramPayload(item),
+      ]),
+    ) as T;
+  return value;
 }

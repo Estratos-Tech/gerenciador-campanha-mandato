@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -85,7 +87,7 @@ function Beneficiaries() {
           <div className="flex items-center gap-3"><Building2 className="h-6 w-6 text-light-primary dark:text-dark-primary"/><div><h2 className="font-headline text-title-lg">Consultar beneficiário</h2><p className={`text-body-sm ${muted}`}>CNPJ exato · cadastro e emendas consultados de forma independente</p></div></div>
           <div className="flex flex-wrap items-end gap-4"><label className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-sm"><span className="text-label-lg">CNPJ</span><input className={`${control} font-mono`} inputMode="numeric" autoComplete="off" value={cnpj} onChange={event => setCnpj(maskBeneficiaryCnpj(event.target.value))} placeholder="00.000.000/0000-00" aria-invalid={!!error} aria-describedby={error ? "beneficiary-error" : undefined}/></label><button className="prime-gradient text-white inline-flex items-center justify-center gap-2 rounded-md px-5 py-3 text-body-sm disabled:opacity-50" disabled={!context.data || context.isError || loading}><Search className="h-4 w-4"/>{loading ? "Consultando…" : "Consultar"}</button></div>
           <fieldset><legend className="mb-2 text-label-lg">Exercícios</legend><div className="flex flex-wrap gap-2">{availableYears.map(year => <label key={year} className={`${control} cursor-pointer ${selected.includes(year) ? "text-light-primary dark:text-dark-primary ring-1 ring-current" : ""}`}><input className="mr-2 accent-current" type="checkbox" checked={selected.includes(year)} onChange={event => setYears(event.target.checked ? [...selected, year].sort((a, b) => b - a) : selected.filter(value => value !== year))}/>{year}</label>)}</div></fieldset>
-          {context.isPending && <p role="status" className={muted}>Carregando exercícios autorizados…</p>}
+          {context.isPending && <LoadingIndicator>Carregando exercícios autorizados…</LoadingIndicator>}
           {context.isError && <div role="alert"><p>{amendmentErrorMessage(context.error)}</p><button className={`${control} mt-2`} onClick={() => void context.refetch()} type="button">Tentar novamente</button></div>}
           {context.data && !availableYears.length && <p>Nenhum exercício disponível para a identidade do gabinete.</p>}
           {error && <p id="beneficiary-error" role="alert" className="text-light-error dark:text-dark-error">{error}</p>}
@@ -93,7 +95,7 @@ function Beneficiaries() {
           {context.data && appliedCnpj && !validLink && <p role="alert">O link não contém um CNPJ e exercícios válidos para este gabinete. Revise a seleção e consulte.</p>}
         </form>
       </GlassPanel>
-      {loading && <GlassPanel className="min-h-48 p-gutter-lg"><p role="status">Consultando cadastro e vínculos dos exercícios selecionados…</p><div className="mt-5 h-16 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant"/></GlassPanel>}
+      {loading && <GlassPanel className="min-h-48 p-gutter-lg"><LoadingIndicator>Consultando cadastro e vínculos dos exercícios selecionados…</LoadingIndicator></GlassPanel>}
       {!loading && failedYears.length > 0 && <GlassPanel className="p-gutter-md"><div role="alert"><strong>Consulta indisponível em {failedYears.join(", ")}.</strong>{queries.filter(query => query.isError).map((query, index) => <p key={index} className="mt-2 text-body-sm">{amendmentErrorMessage(query.error)}</p>)}<button className={`${control} mt-3`} onClick={() => queries.filter(query => query.isError).forEach(query => void query.refetch())}>Tentar exercícios indisponíveis novamente</button></div></GlassPanel>}
       {profile && <>
         <GlassPanel className="p-gutter-lg">

@@ -1,5 +1,8 @@
 "use client";
 
+import { AmendmentCoveragePanel } from "./AmendmentCoveragePanel";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -27,8 +30,6 @@ import {
 } from "lucide-react";
 import { EMENDAS_DATA, EmendaItem, formatBRL } from "@/lib/mockData";
 import {
-  bandColors,
-  bandLabels,
   budgetLabels,
   coverageText,
   money,
@@ -39,26 +40,28 @@ import {
   type BudgetResponse,
   type HousePosition,
 } from "@/lib/budgetDashboardData";
-import { amendmentErrorMessage, amendmentsCall, searchAmendments, type AmendmentContext, type HousePosition as OfficialHousePosition } from "@/lib/backend/amendments";
+import { amendmentErrorMessage, amendmentsCall, savedDashboard, isTemporaryAmendmentError, type HousePosition as OfficialHousePosition } from "@/lib/backend/amendments";
 import { adaptBudgetSearch, adaptHousePosition } from "@/lib/budgetLiveAdapter";
+import { isDisplayedAmendmentSource } from "@/lib/amendment-consultation";
+import { legacyAttentionItems, legacyCoverageTone, legacyExecutionStages, legacyStageDefinitions } from "@/lib/legacy-dashboard";
+import { LegacyDashboardBadge } from "./LegacyDashboardBadge";
+import { useAmendmentScope } from "@/components/useAmendmentScope";
 import { useMandato } from "@/components/MandatoProvider";
 import { useRegisterPageRefresh } from "@/components/PageRefreshProvider";
 import type { AmendmentRefreshProgress, AmendmentSearch } from "@/lib/backend/amendments";
 import { Badge, CursorCard, GlassPanel, Modal, PageHeader } from "@/components/ui/SpatialPrimitives";
+import { SpatialSkeleton } from "@/design-system";
 
 export function DashboardExecutivoView() {
   const {
     fiscalYear,
     user,
-    accessContext,
-    navigationContext,
     snapshotTimestamp,
     hasPermission,
     showToast,
   } = useMandato();
-  const tenantId = accessContext?.workspace?.tenantId;
+  const { tenantId, dataScope, context } = useAmendmentScope();
   const year = Number(fiscalYear);
-  const scope = ["amendments", user?.uid, tenantId, navigationContext?.policyRevision, navigationContext?.memberRevision];
   const queryClient = useQueryClient();
   const previousRefresh = useRef(snapshotTimestamp);
   useEffect(() => {
@@ -66,15 +69,10 @@ export function DashboardExecutivoView() {
     previousRefresh.current = snapshotTimestamp;
     void queryClient.invalidateQueries({ queryKey: ["amendments", user?.uid, tenantId] });
   }, [snapshotTimestamp, queryClient, user?.uid, tenantId]);
-  const context = useQuery({
-    queryKey: [...scope, "context"], enabled: Boolean(tenantId), staleTime: 5 * 60_000,
-    queryFn: () => amendmentsCall<AmendmentContext>(tenantId!, "context"),
-  });
-  const dataScope = [...scope, context.data?.identityKey];
   const allowed = Boolean(context.data?.years.includes(year));
   const search = useQuery({
-    queryKey: [...dataScope, "search", year, 1], enabled: Boolean(tenantId && allowed), staleTime: 15 * 60_000,
-    queryFn: () => searchAmendments(tenantId!, year),
+    queryKey: [...dataScope, "dashboard", year], enabled: Boolean(tenantId && allowed), staleTime: 15 * 60_000,
+    queryFn: () => savedDashboard(tenantId, year),
   });
   const position = useQuery({
     queryKey: [...dataScope, "housePosition", year], enabled: Boolean(tenantId && allowed), staleTime: 60 * 60_000,
@@ -122,11 +120,62 @@ export function DashboardExecutivoView() {
     total: step?.status === "running" ? step.total : null,
     error: collectionError || (collectionActive && progress.isError ? "Não foi possível consultar o progresso. A coleta pode continuar em segundo plano." : ""),
   });
-  if (context.isPending || (allowed && search.isPending)) return <GlassPanel className="p-gutter-lg"><p role="status">Carregando retrato oficial das emendas…</p></GlassPanel>;
-  if (context.isError || search.isError) return <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(context.error ?? search.error)}</p><button type="button" className="mt-3 text-light-primary dark:text-dark-primary underline" onClick={() => { void context.refetch(); if (allowed) void search.refetch(); }}>Tentar novamente</button></GlassPanel>;
+  if (context.isPending || (allowed && search.isPending)) return <DashboardExecutiveSkeleton />;
+  const readError = context.error ?? search.error;
+  const keepPortrait = Boolean(search.data && isTemporaryAmendmentError(readError));
+  if (readError && !keepPortrait) return <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(context.error ?? search.error)}</p><button type="button" className="mt-3 text-light-primary dark:text-dark-primary underline" onClick={() => { void context.refetch(); if (allowed) void search.refetch(); }}>Tentar novamente</button></GlassPanel>;
   if (!allowed) return <GlassPanel className="p-gutter-lg"><p role="status">O exercício {fiscalYear} não consta no histórico autorizado deste gabinete.</p></GlassPanel>;
   if (!search.data || search.data.cacheStatus === "miss") return <GlassPanel className="p-gutter-lg"><p role="status">{search.data?.message ?? "Ainda não há retrato materializado para este exercício."}</p><Link href="/consulta-emendas" className="mt-3 inline-block text-light-primary underline dark:text-dark-primary">Abrir consulta e atualizar fontes</Link></GlassPanel>;
-  return <DashboardExecutiveContent data={adaptBudgetSearch(year, search.data)} position={adaptHousePosition(year, position.data)} snapshot={search.data} />;
+  return <>
+    {(context.isFetching || search.isFetching) && <LoadingIndicator compact>Revalidando retrato salvo…</LoadingIndicator>}
+    {readError && keepPortrait && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível revalidar o retrato. Os dados salvos continuam visíveis com sua data de atualização.</p><button className="mt-2 underline" onClick={() => { void context.refetch(); void search.refetch(); }}>Tentar novamente</button></GlassPanel>}
+    <DashboardExecutiveContent data={adaptBudgetSearch(year, search.data)} position={adaptHousePosition(year, position.data)} snapshot={search.data} />
+  </>;
+}
+
+function DashboardExecutiveSkeleton() {
+  const metricWidths = ["w-24", "w-20", "w-32", "w-36"];
+  return (
+    <section
+      role="status"
+      aria-label="Carregando dashboard executivo"
+      className="grid grid-cols-1 gap-gutter-md lg:grid-cols-12"
+    >
+      <CursorCard className="flex min-h-[185px] flex-col gap-4 p-gutter-lg lg:col-span-7">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <SpatialSkeleton className="h-3 w-44" />
+            <SpatialSkeleton className="h-6 w-72 max-w-full" />
+          </div>
+          <SpatialSkeleton className="h-6 w-28 shrink-0" />
+        </div>
+        <div className="grid grid-cols-2 gap-4 border-t border-light-outline-variant pt-3 dark:border-dark-outline-variant sm:grid-cols-4">
+          {metricWidths.map((width) => (
+            <div className="flex flex-col gap-2" key={width}>
+              <SpatialSkeleton className="h-3 w-20" />
+              <SpatialSkeleton className={`h-6 ${width} max-w-full`} />
+            </div>
+          ))}
+        </div>
+      </CursorCard>
+      <CursorCard className="flex min-h-[185px] flex-col gap-3 p-gutter-lg lg:col-span-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <SpatialSkeleton className="h-3 w-36" />
+            <SpatialSkeleton className="h-5 w-64 max-w-full" />
+          </div>
+          <SpatialSkeleton className="h-6 w-40 shrink-0" />
+        </div>
+        <div className="mt-2 flex flex-col gap-2">
+          <SpatialSkeleton className="h-3 w-full" />
+          <SpatialSkeleton className="h-3 w-11/12" />
+          <SpatialSkeleton className="h-3 w-4/5" />
+          <SpatialSkeleton className="h-3 w-3/5" />
+        </div>
+      </CursorCard>
+      <span className="sr-only">Carregando retrato oficial das emendas…</span>
+    </section>
+  );
 }
 
 function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetResponse; position: HousePosition; snapshot: AmendmentSearch }) {
@@ -139,6 +188,8 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
   const summary = data.executiveSummary;
   const metrics = summary.metrics;
   const extensions = summary.extensions;
+  const executionStages = legacyExecutionStages(snapshot.executiveSummary);
+  const attentionItems = legacyAttentionItems(extensions.attentionIndications.items);
   const metricByKey = (key: BudgetMetric["key"]) =>
     metrics.find((item) => item.key === key);
 
@@ -147,7 +198,8 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
     [summary, selectedOrganKey]
   );
 
-  const retentionPct = null;
+  const retention = extensions.retention;
+  const retentionPct = retention?.ratePercent ?? null;
 
   const stages = [
     { key: "budget" as const, label: "Autorizado (LOA)", bar: "bg-light-outline dark:bg-dark-outline" },
@@ -160,9 +212,15 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
   const visibleOrgans = selectedOrg
     ? [selectedOrg]
     : summary.ministries.organs.slice(0, 4);
-  const totalOrgansPaid = summary.ministries.organs.reduce(
-    (acc, org) => acc + (org.metrics.find((m) => m.key === "paid")?.amount ?? 0), 0
-  );
+  const organAmount = (org: (typeof visibleOrgans)[number], key: BudgetMetric["key"]) => {
+    const metric = org.metrics.find(item => item.key === key);
+    return metric?.coverage === "conflict" ? null : metric?.amount ?? metric?.knownAmount ?? null;
+  };
+  // Use an explicitly named, available basis instead of drawing unknown paid amounts as zero.
+  const organMetricKey = (["paid", "budget", "committed", "indications"] as const).find(key =>
+    summary.ministries.organs.some(org => (organAmount(org, key) ?? 0) > 0)) ?? "paid";
+  const totalOrgansAmount = summary.ministries.organs.reduce((sum, org) => sum + (organAmount(org, organMetricKey) ?? 0), 0);
+  const organProportionsAvailable = totalOrgansAmount > 0 && summary.ministries.organs.every(org => (organAmount(org, organMetricKey) ?? 0) >= 0);
   const organStrokeDots = [
     { stroke: "text-light-secondary dark:text-dark-secondary", dot: "bg-light-secondary dark:bg-dark-secondary" },
     { stroke: "text-light-primary dark:text-dark-primary", dot: "prime-gradient" },
@@ -198,15 +256,24 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
 
   // Curva temporal dinâmica a partir das séries C05
   const temporalPoints = extensions.temporalExecution.series;
-  const toSvgPoints = (getter: (p: (typeof temporalPoints)[number]) => number | null) =>
-    temporalPoints
-      .map((p, idx) => {
-        const val = getter(p) ?? 0;
-        const x = Math.round((idx / Math.max(1, temporalPoints.length - 1)) * 420);
-        const y = Math.round(120 - (Math.min(100, Math.max(0, val)) / 100) * 95);
-        return `${x},${y}`;
-      })
-      .join(" ");
+  const latestObservation = temporalPoints.filter(point => point.observedAt).at(-1);
+  const temporalValues = temporalPoints.flatMap(point => [point.mandato, point.bancada, point.camara]).filter((value): value is number => value !== null && Number.isFinite(value));
+  const temporalMin = Math.min(0, ...temporalValues), temporalMax = Math.max(100, ...temporalValues);
+  const pointPosition = (value: number, index: number) => ({
+    x: Math.round(index / Math.max(1, temporalPoints.length - 1) * 420),
+    y: Math.round(120 - (value - temporalMin) / (temporalMax - temporalMin) * 95),
+  });
+  const temporalPath = (key: "mandato" | "bancada" | "camara") => {
+    let connected = false;
+    return temporalPoints.map((point, index) => {
+      const value = point[key];
+      if (value === null || !Number.isFinite(value)) { connected = false; return ""; }
+      const { x, y } = pointPosition(value, index);
+      const command = `${connected ? "L" : "M"}${x},${y}`;
+      connected = true;
+      return command;
+    }).join(" ");
+  };
 
   const formattedPortraitTime = data.generatedAt ? new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
@@ -215,25 +282,19 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
   }).format(data.generatedAt) : "não informado";
 
   return (
-    <div className="flex flex-col gap-gutter-lg min-w-0">
-      {/* BANNER DE COBERTURA PARCIAL / DESATUALIZADA */}
-      {(data.partial || data.stale || !summary.scopeComplete) && (
+    <div className="legacy-dashboard flex flex-col gap-gutter-lg min-w-0">
+      {/* Avisos que exigem atenção imediata permanecem acima dos indicadores. */}
+      {(snapshot.readMode === "historical" || data.stale) && (
         <div
           role="status"
           className="rounded-lg bg-light-surface/80 dark:bg-dark-surface/80 backdrop-blur-xl atomic-border px-gutter-md py-3 flex items-center gap-2.5 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shadow-soft-btn"
         >
           <Info className="w-4 h-4 text-light-primary dark:text-dark-primary shrink-0" />
           <span>
-            {data.stale ? "O retrato está desatualizado." : "A coleta retornou cobertura parcial."} Ausência de informação não equivale a zero.
+            {snapshot.readMode === "historical" ? `Exibindo retrato anterior de ${formattedPortraitTime}. A última coleta SIOP válida foi recuperada.` : "O retrato está desatualizado."}
           </span>
         </div>
       )}
-      <details className="rounded-lg bg-light-surface/75 px-4 py-3 text-body-sm atomic-border dark:bg-dark-surface/75">
-        <summary className="cursor-pointer font-semibold">Fontes e atualização · Retrato: {formattedPortraitTime}</summary>
-        <p className="mt-2 text-light-on-surface-variant dark:text-dark-on-surface-variant">A data do retrato indica a atualização no sistema. Cada fonte mantém sua própria posição publicada e cobertura.</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">{snapshot.sources.map(source => <div key={source.source} className="rounded-md bg-light-surface-variant/50 p-3 dark:bg-dark-surface-variant/50"><strong>{source.source} · {source.status}</strong><p>{source.message}</p>{source.sourcePublishedAt && <p className="mt-1 text-label-sm">Posição publicada: {source.sourcePublishedAt}</p>}</div>)}</div>
-      </details>
-
       {/* SEÇÃO 1: POSIÇÃO NA CÂMARA & CENÁRIO PREDITIVO */}
       <section
         className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch"
@@ -249,9 +310,9 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 {position.status === "partial" ? "Posição entre deputados conciliados" : "Posição na Câmara dos Deputados"}
               </h2>
             </div>
-            <Badge tone={position.status === "available" ? "tertiary" : "neutral"}>
+            <LegacyDashboardBadge tone={position.status === "available" ? "success" : "neutral"}>
               {position.status === "available" ? "Posição publicada" : position.status === "partial" ? "Universo parcial" : "Posição indisponível"}
-            </Badge>
+            </LegacyDashboardBadge>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
@@ -277,7 +338,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 Cota Paga
               </span>
               <span className="font-display text-headline-md text-light-secondary dark:text-dark-secondary tabular-nums">
-                {position.status !== "unavailable" ? percent(position.paidPercentage) : "Indisponível"}
+                {position.status === "unavailable" ? "Indisponível" : position.paidPercentage === null ? "Sem cota confirmada" : percent(position.paidPercentage)}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
@@ -297,34 +358,33 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
               </span>
             </div>
           </div>
-          {position.message && <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{position.status === "partial" ? "Comparação restrita aos deputados com correspondência financeira confirmada. Não representa a classificação completa da Câmara." : position.message}</p>}
         </CursorCard>
 
         <CursorCard className="lg:col-span-5 p-gutter-lg flex flex-col justify-between gap-3">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
             <div>
               <span className="text-label-sm uppercase text-light-secondary dark:text-dark-secondary">
-                Cenário Preditivo
+                Simulação de Execução
               </span>
               <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
-                {position.status === "available" && position.scenario
-                  ? `Projeção simulada: ${position.scenario.rank}º lugar`
+                {position.status !== "unavailable" && position.scenario
+                  ? `Posição simulada: ${position.scenario.rank}º${position.status === "partial" ? " entre conciliados" : " lugar"}`
                   : "Projeção indisponível"}
               </h2>
             </div>
-            <Badge tone={position.scenario ? "secondary" : "neutral"}>
+            <LegacyDashboardBadge tone={position.scenario ? "success" : "neutral"}>
               <TrendingUp className="w-3.5 h-3.5" />
-              {position.scenario ? `Simulação • +${position.scenario.gain} pos.` : "Sem dados confirmados"}
-            </Badge>
+              {position.scenario ? `Simulação${position.status === "partial" ? " · universo parcial" : ""}` : "Sem dados confirmados"}
+            </LegacyDashboardBadge>
           </div>
-          {position.status === "available" && position.scenario ? (
+          {position.status !== "unavailable" && position.scenario ? (
             <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
               Se os{" "}
               <strong className="text-light-primary dark:text-dark-primary tabular-nums">
                 {money(position.committedAwaitingPayment)}
               </strong>{" "}
               empenhados e ainda não pagos fossem pagos, a posição simulada iria de{" "}
-              {position.rank}º para {position.scenario.rank}º lugar. O cenário não prevê pagamento nem altera a posição publicada.
+              {position.rank}º para {position.scenario.rank}º lugar{position.status === "partial" ? ` entre os ${position.totalDeputies} deputados conciliados. Não representa a Câmara completa` : ""}. O cenário não prevê pagamento nem altera a posição publicada.
             </p>
           ) : (
             <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -343,7 +403,6 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
           {
             key: "budget" as const,
             label: "Dotação Atual (LOA)",
-            sub: `${summary.amendments} emendas no retrato • ${coverageText(metricByKey("budget")?.coverage)}`,
             tone: "neutral" as const,
             badgeText: "100%",
             amountClass: "text-light-on-surface dark:text-dark-on-surface",
@@ -353,8 +412,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
           {
             key: "indications" as const,
             label: "Indicações",
-            sub: `${coverageText(metricByKey("indications")?.coverage)} • Formalizadas no SIOP`,
-            tone: "tertiary" as const,
+            tone: "primary" as const,
             badgeText: percent(
               extensions.budgetStageProgress.stages.find((s) => s.key === "indications")
                 ?.ratePercent
@@ -366,27 +424,25 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
           {
             key: "committed" as const,
             label: "Empenhado",
-            sub: `${coverageText(metricByKey("committed")?.coverage)} • SIAFI / SIOP`,
-            tone: "primary" as const,
+            tone: "violet" as const,
             badgeText: percent(
               extensions.budgetStageProgress.stages.find((s) => s.key === "committed")
                 ?.ratePercent
             ),
-            amountClass: "text-light-primary dark:text-dark-primary",
-            labelClass: "text-light-primary dark:text-dark-primary",
+            amountClass: "legacy-committed",
+            labelClass: "legacy-committed",
             showWallet: false,
           },
           {
             key: "paid" as const,
             label: "Pago",
-            sub: `${coverageText(metricByKey("paid")?.coverage)} • Pagamento publicado`,
-            tone: "secondary" as const,
+            tone: "success" as const,
             badgeText: percent(
               extensions.budgetStageProgress.stages.find((s) => s.key === "paid")
                 ?.ratePercent
             ),
-            amountClass: "text-light-secondary dark:text-dark-secondary",
-            labelClass: "text-light-secondary dark:text-dark-secondary",
+            amountClass: "legacy-paid",
+            labelClass: "legacy-paid",
             showWallet: false,
           },
         ].map((card) => {
@@ -405,17 +461,15 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 {card.showWallet ? (
                   <Wallet className="w-4 h-4 text-light-outline dark:text-dark-outline" />
                 ) : (
-                  <Badge tone={card.tone}>{card.badgeText}</Badge>
+                  <LegacyDashboardBadge tone={itemMetric?.coverage === "confirmed" ? card.tone : legacyCoverageTone(itemMetric?.coverage)}>
+                    {itemMetric?.coverage === "confirmed" ? card.badgeText : coverageText(itemMetric?.coverage)}
+                  </LegacyDashboardBadge>
                 )}
               </div>
               <div>
-                {hasConfirmedPart && <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Parcela confirmada</p>}
                 <p className={`font-display text-headline-md tabular-nums ${card.amountClass}`}>
                   {money(hasCompleteAmount ? itemMetric.amount : hasConfirmedPart ? itemMetric.knownAmount : null)}
                 </p>
-              </div>
-              <div className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {hasConfirmedPart ? `Total indisponível • ${card.sub}` : card.sub}
               </div>
             </CursorCard>
           );
@@ -489,7 +543,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 Conversão escalonada da LOA até o pagamento
               </p>
             </div>
-            <Badge tone="neutral">Retenção: {percent(retentionPct)}</Badge>
+            <LegacyDashboardBadge tone={retentionPct === null ? "neutral" : "violet"}>Retenção: {percent(retentionPct)}</LegacyDashboardBadge>
           </div>
           <div className="flex flex-col gap-3">
             {stages.map((stage) => {
@@ -506,10 +560,8 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                   <div className="flex justify-between gap-2 text-body-sm">
                     <span>{stage.label}</span>
                     <strong className="font-semibold tabular-nums">
-                      {money(value?.amount ?? null)}
-                      {progress?.ratePercent !== null && progress?.ratePercent !== undefined
-                        ? ` (${percent(progress.ratePercent)})`
-                        : ""}
+                      {money(value?.amount ?? value?.knownAmount ?? null)}
+
                     </strong>
                   </div>
                   <div className="h-3 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant overflow-hidden">
@@ -520,13 +572,18 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                   </div>
                   <span className="text-label-sm text-light-outline dark:text-dark-outline">
                     {progress?.reason === "CALCULATED"
-                      ? `Percentual sobre a dotação • ${coverageText(progress.coverage)}`
-                      : coverageText(progress?.coverage)}
+                      ? `${percent(progress.ratePercent)} sobre a dotação${progress.partial ? " no recorte comparável" : ""}${progress.numerator != null && progress.denominator != null ? ` (${money(progress.numerator)} ÷ ${money(progress.denominator)})` : ""} • ${progress.comparableAmendments ?? summary.amendments}/${progress.totalAmendments ?? summary.amendments} emendas`
+                      : `${coverageText(progress?.coverage)} • sem base comparável para percentual`}
+                    {value?.amount == null && value?.knownAmount != null ? " • subtotal confirmado" : ""}
                   </span>
                 </div>
               );
             })}
           </div>
+          <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Retenção: saldo empenhado ainda não pago ÷ empenho, nas mesmas emendas confirmadas.
+            {retention && ` Base: ${retention.comparableAmendments}/${retention.totalAmendments} emendas${retention.partial ? " · recorte parcial" : ""}.`}
+          </p>
         </GlassPanel>
 
         {/* CARD 2: EXECUÇÃO TEMPORAL */}
@@ -535,7 +592,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
             <div>
               <h3 className="text-title-md font-headline">Execução Temporal ({fiscalYear})</h3>
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Curva acumulada comparativa (%) · Pago ÷ Dotação
+                {extensions.temporalExecution.observed ? "Retratos observados (%) · Pago ÷ Dotação no recorte comparável" : "Curva acumulada comparativa (%) · Pago ÷ Dotação"}
               </p>
             </div>
             <div className="flex items-center gap-3 text-label-sm shrink-0">
@@ -543,19 +600,19 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 <span className="w-2 h-2 rounded-full prime-gradient" />
                 Mandato
               </span>
-              <span className="inline-flex items-center gap-1">
+              {temporalPoints.some(point => point.bancada !== null) && <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary" />
                 Bancada
-              </span>
-              <span className="inline-flex items-center gap-1">
+              </span>}
+              {temporalPoints.some(point => point.camara !== null) && <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-light-outline" />
                 Câmara
-              </span>
+              </span>}
             </div>
           </div>
 
           {extensions.temporalExecution.available ? <svg
-            viewBox="0 0 420 150"
+            viewBox="-5 0 430 150"
             className="w-full h-36 overflow-visible"
             role="img"
             aria-label={`Curva de execução temporal ${fiscalYear}`}
@@ -586,28 +643,18 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
               stroke="currentColor"
               className="text-light-outline-variant dark:text-dark-outline-variant"
             />
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              className="text-light-outline dark:text-dark-outline"
-              strokeWidth="2"
-              strokeDasharray="4 4"
-              points={toSvgPoints((p) => p.camara)}
-            />
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              className="text-light-secondary dark:text-dark-secondary"
-              strokeWidth="2"
-              points={toSvgPoints((p) => p.bancada)}
-            />
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              className="text-light-primary dark:text-dark-primary"
-              strokeWidth="3"
-              points={toSvgPoints((p) => p.mandato)}
-            />
+            {(["camara", "bancada", "mandato"] as const).map(key => <React.Fragment key={key}>
+              <path data-series={key} d={temporalPath(key)} fill="none" stroke="currentColor" strokeWidth={key === "mandato" ? 3 : 2}
+                className={key === "mandato" ? "text-light-primary dark:text-dark-primary" : key === "bancada" ? "text-light-secondary dark:text-dark-secondary" : "text-light-outline dark:text-dark-outline"} />
+              {temporalPoints.map((point, index) => {
+                const value = point[key];
+                if (value === null || !Number.isFinite(value)) return null;
+                const {x, y} = pointPosition(value, index);
+                const label = `${point.month}: ${percent(value)}${point.observedAt ? ` · observado em ${new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeZone:"America/Sao_Paulo"}).format(point.observedAt)}` : ""}${point.comparableAmendments ? ` · ${point.comparableAmendments} emendas comparáveis` : ""}`;
+                return <circle key={index} data-month={index + 1} cx={x} cy={y} r="3" fill="currentColor" aria-label={label}
+                  className={key === "mandato" ? "text-light-primary dark:text-dark-primary" : key === "bancada" ? "text-light-secondary dark:text-dark-secondary" : "text-light-outline dark:text-dark-outline"}><title>{label}</title></circle>;
+              })}
+            </React.Fragment>)}
             <text x="0" y="140" className="fill-current text-light-outline dark:text-dark-outline text-[10px]">
               Jan
             </text>
@@ -620,10 +667,12 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
             <text x="398" y="140" className="fill-current text-light-outline dark:text-dark-outline text-[10px]">
               Dez
             </text>
-          </svg> : <div className="flex h-36 items-center justify-center rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" role="status">Série mensal comparável ainda indisponível nas fontes.</div>}
+          </svg> : <div className="flex h-36 items-center justify-center rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" role="status">Ainda não há retratos comparáveis para este exercício. As atualizações registrarão as observações disponíveis.</div>}
 
           <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            A curva usa apenas retratos mensais comparáveis; ausências não são interpoladas.
+            {extensions.temporalExecution.observed ? "Cada ponto registra o retrato disponível na data observada; não representa o fechamento oficial do mês. Meses ausentes e recortes diferentes não são interpolados. Bancada e Câmara aguardam séries comparáveis." : "A curva usa apenas retratos mensais comparáveis; ausências não são interpoladas."}
+            {!!extensions.temporalExecution.excludedMonths?.length && " Há meses omitidos por mudança no conjunto de emendas comparáveis."}
+            {latestObservation && ` Última observação: ${new Intl.DateTimeFormat("pt-BR", {dateStyle:"short",timeZone:"America/Sao_Paulo"}).format(latestObservation.observedAt)} · ${percent(latestObservation.mandato)} · ${latestObservation.comparableAmendments} emendas comparáveis.`}
           </p>
         </GlassPanel>
 
@@ -633,11 +682,11 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
             <div>
               <h3 className="text-title-md font-headline">Distribuição por Órgão</h3>
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Participação financeira por classificação oficial SIOP
+                {budgetLabels[organMetricKey]} · parcelas conhecidas por classificação oficial SIOP
               </p>
             </div>
             {selectedOrg && (
-              <Badge tone="primary">{selectedOrg.amendmentCount} emendas no órgão</Badge>
+              <LegacyDashboardBadge tone="primary">{selectedOrg.amendmentCount} emendas no órgão</LegacyDashboardBadge>
             )}
           </div>
 
@@ -661,8 +710,8 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 const circumference = 276.46;
                 let offset = 0;
                 return visibleOrgans.map((group, idx) => {
-                  const paid = group.metrics.find((v) => v.key === "paid")?.amount ?? 0;
-                  const share = totalOrgansPaid > 0 ? selectedOrg ? paid / totalOrgansPaid : paid / totalOrgansPaid : 0;
+                  const paid = organAmount(group, organMetricKey) ?? 0;
+                  const share = organProportionsAvailable ? paid / totalOrgansAmount : 0;
                   const dash = Math.max(0, share * circumference);
                   const currentOffset = offset;
                   offset += dash;
@@ -690,14 +739,15 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 textAnchor="middle"
                 className="fill-current text-light-on-surface dark:text-dark-on-surface font-bold text-[14px]"
               >
-                {totalOrgansPaid > 0 ? selectedOrg ? selectedOrg.amendmentCount : summary.amendments : "—"}
+                {organProportionsAvailable ? "Recorte" : "—"}
               </text>
             </svg>
 
             <div className="flex flex-col gap-2.5 flex-1 min-w-[210px]">
               {visibleOrgans.map((group, idx) => {
-                const paid = group.metrics.find((v) => v.key === "paid");
-                const sharePct = totalOrgansPaid > 0 ? ((paid?.amount ?? 0) / totalOrgansPaid) * 100 : null;
+                const paid = group.metrics.find((v) => v.key === organMetricKey);
+                const amount = organAmount(group, organMetricKey);
+                const sharePct = organProportionsAvailable && amount !== null ? (amount / totalOrgansAmount) * 100 : null;
                 const tone = organStrokeDots[idx % organStrokeDots.length];
                 return (
                   <div
@@ -709,7 +759,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                       <span className="truncate">{group.name}</span>
                     </span>
                     <span className="font-semibold tabular-nums shrink-0">
-                      {money(paid?.amount ?? paid?.knownAmount ?? null)}{" "}
+                      {money(amount)}{" "}
                       <span className="text-label-sm font-normal text-light-outline dark:text-dark-outline">
                         ({sharePct === null ? coverageText(paid?.coverage) : percent(sharePct)})
                       </span>
@@ -723,7 +773,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
           <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {selectedOrganKey !== "all"
               ? `Órgão selecionado: ${selectedOrg?.name ?? "sem contribuição no recorte"}. Totais executivos permanecem no exercício completo.`
-              : "Somente parcelas classificadas e confirmadas entram na proporção. Subtotais parciais não representam o total do órgão."}
+              : "Percentuais calculados sobre as parcelas conhecidas desta métrica. Subtotais parciais não representam o total do órgão. Conflitos ficam fora da proporção."}
           </p>
         </GlassPanel>
 
@@ -736,12 +786,6 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 Principais municípios contemplados
               </p>
             </div>
-            <Link
-              href="/mapa-territorial"
-              className="text-label-sm text-light-primary dark:text-dark-primary hover:underline"
-            >
-              Ver mapa
-            </Link>
           </div>
           <div className="flex flex-col gap-3">
             {summary.municipalTerritory.municipalities.slice(0, 3).map((group) => {
@@ -753,7 +797,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                       {group.municipality} — {group.uf}
                     </span>
                     <strong className="font-semibold tabular-nums">
-                      {money(paid?.amount ?? paid?.knownAmount ?? null)}
+                      {paid?.amount == null && paid?.knownAmount == null ? "Sem pagamento municipal confirmado" : money(paid?.amount ?? paid?.knownAmount ?? null)}
                     </strong>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
@@ -770,9 +814,6 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                       style={{ width: `${group.analysisPct}%` }}
                     />
                   </div>
-                  <span className="text-label-sm text-light-outline dark:text-dark-outline">
-                    {coverageText(paid?.coverage)} · parcelas conhecidas; não representam o total do município
-                  </span>
                 </div>
               );
             })}
@@ -785,61 +826,33 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
         className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch"
         aria-label="Etapas financeiras e alertas"
       >
-        {/* CARD 5: ETAPA FINANCEIRA (5 FAIXAS COMPLETAS) */}
         <GlassPanel className="p-gutter-lg flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Retrato das Emendas
-              </span>
-              <h3 className="text-title-md font-headline mt-0.5">Etapa Financeira (5 Faixas)</h3>
+              <span className="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Retrato das emendas</span>
+              <h3 className="text-title-md font-headline mt-0.5">Etapa financeira por emenda</h3>
             </div>
-            <Badge tone="primary">{summary.amendments} emendas</Badge>
+            <LegacyDashboardBadge tone={executionStages.classified === executionStages.total && executionStages.total > 0 ? "success" : "neutral"}>
+              {executionStages.classified}/{executionStages.total} classificadas
+            </LegacyDashboardBadge>
           </div>
-
-          <div className="h-3.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
-            {(Object.keys(bandLabels) as BandKey[]).map((key) => {
-              const count = summary.bands.counts[key];
-              const pct = summary.amendments > 0 ? (count / summary.amendments) * 100 : 0;
-              return (
-                <div
-                  key={key}
-                  className={bandColors[key]}
-                  style={{ width: `${pct}%` }}
-                  title={`${bandLabels[key]}: ${count}`}
-                />
-              );
-            })}
+          <div className="h-3.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden" role="img" aria-label={legacyStageDefinitions.map(({key, label}) => `${label}: ${executionStages.counts[key]}`).join("; ")}>
+            {legacyStageDefinitions.map(({key, label, tone}) => (
+              <div key={key} data-tone={tone} className="legacy-dashboard-dot" style={{width: `${executionStages.total ? executionStages.counts[key] / executionStages.total * 100 : 0}%`}} title={`${label}: ${executionStages.counts[key]}`} />
+            ))}
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-body-sm">
-            {(Object.keys(bandLabels) as BandKey[]).map((key) => (
-              <div
-                key={key}
-                className="flex items-center justify-between p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40"
-              >
+            {legacyStageDefinitions.map(({key, label, tone}) => (
+              <div key={key} className="flex items-center justify-between gap-2 p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40">
                 <span className="inline-flex items-center gap-2 min-w-0">
-                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${bandColors[key]}`} />
-                  <span className="truncate">{bandLabels[key]}</span>
+                  <span data-tone={tone} className="legacy-dashboard-dot w-2.5 h-2.5 rounded-full shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
                 </span>
-                <strong className="tabular-nums ml-2">{summary.bands.counts[key]}</strong>
+                <LegacyDashboardBadge tone={tone}>{executionStages.counts[key]}</LegacyDashboardBadge>
               </div>
             ))}
           </div>
-
-          <div className="p-3 rounded bg-light-primary-container/40 dark:bg-dark-primary-container/40 border border-light-primary/20 dark:border-dark-primary/20 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-body-sm">
-                Empenhado aguardando pagamento (incl. restos)
-              </span>
-              <span className="text-label-sm text-light-outline dark:text-dark-outline">
-                {coverageText(summary.bands.committedAwaitingPayment.coverage)} • exige conciliação própria por etapa
-              </span>
-            </div>
-            <strong className="font-display text-title-md text-light-primary dark:text-dark-primary tabular-nums shrink-0">
-              {money(summary.bands.committedAwaitingPayment.amount)}
-            </strong>
-          </div>
+          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cada emenda entra na etapa mais avançada com valor positivo. A classificação exige dotação, empenhado e pago confirmados; pago inclui restos pagos. Valores parciais ou indisponíveis permanecem sem classificação.</p>
         </GlassPanel>
 
         {/* CARD 6: INDICAÇÕES QUE PEDEM ATENÇÃO (COM VALORES EXATOS POR BADGE) */}
@@ -851,11 +864,11 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
               </span>
               <h3 className="text-title-md font-headline mt-0.5">Indicações que Pedem Atenção</h3>
             </div>
-            <Badge tone="error">{extensions.attentionIndications.eligible} em alerta</Badge>
+            <LegacyDashboardBadge tone={attentionItems.length ? "critical" : "neutral"}>{extensions.attentionIndications.eligible} em alerta</LegacyDashboardBadge>
           </div>
 
           <div className="flex flex-col gap-2.5">
-            {extensions.attentionIndications.items.map((item) => (
+            {attentionItems.map((item) => (
               <article
                 key={item.amendment}
                 className="p-3 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 atomic-border flex flex-col gap-2"
@@ -879,20 +892,20 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 </p>
 
                 <div className="flex flex-wrap gap-2">
-                  {item.excessIndication.amount !== null && (
-                    <Badge tone="error">
-                      Acima da dotação: {money(item.excessIndication.amount)}
-                    </Badge>
+                  {item.aboveBudget !== null && (
+                    <LegacyDashboardBadge tone="critical">
+                      Acima da dotação: {money(item.aboveBudget)}
+                    </LegacyDashboardBadge>
                   )}
-                  {item.indicatedNotCommitted.amount !== null && (
-                    <Badge tone="tertiary">
-                      Não empenhado: {money(item.indicatedNotCommitted.amount)}
-                    </Badge>
+                  {item.notCommitted !== null && (
+                    <LegacyDashboardBadge tone="violet">
+                      Ainda não empenhado: {money(item.notCommitted)}
+                    </LegacyDashboardBadge>
                   )}
                 </div>
               </article>
             ))}
-            {extensions.attentionIndications.items.length === 0 && (
+            {attentionItems.length === 0 && (
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Nenhuma indicação com saldo confirmado positivo nesta consulta.
               </p>
@@ -913,15 +926,15 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
             </div>
             <div className="flex flex-wrap items-center gap-4 text-label-sm">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-light-outline dark:bg-dark-outline" />
+                <span className="w-2.5 h-2.5 rounded-full legacy-budget-bar" />
                 Dot.
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full prime-gradient" />
+                <span className="w-2.5 h-2.5 rounded-full legacy-committed-bar" />
                 Emp.
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary" />
+                <span className="w-2.5 h-2.5 rounded-full legacy-paid-bar" />
                 Pago
               </span>
             </div>
@@ -974,10 +987,10 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                         <div
                           className={`h-full rounded-full ${
                             key === "budget"
-                              ? "bg-light-outline dark:bg-dark-outline"
+                              ? "legacy-budget-bar"
                               : key === "committed"
-                              ? "prime-gradient"
-                              : "bg-light-secondary dark:bg-dark-secondary"
+                              ? "legacy-committed-bar"
+                              : "legacy-paid-bar"
                           }`}
                           style={{ width: widthPct }}
                         />
@@ -1015,8 +1028,11 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
               <strong className="text-light-on-surface dark:text-dark-on-surface">
                 Cobertura parcial:
               </strong>{" "}
-              Ausência de confirmação não equivale a zero; parcelas municipais não representam o total do município.
+              Os valores dos cards com cobertura parcial são subtotais confirmados, não o total das emendas. Ausência de confirmação não equivale a zero; parcelas municipais não representam o total do município.
             </p>
+            {position.message && <p className="md:col-span-2"><strong className="text-light-on-surface dark:text-dark-on-surface">Posição na Câmara:</strong>{" "}{position.message}</p>}
+            {position.status !== "unavailable" && position.paidPercentage === null && <p className="md:col-span-2"><strong className="text-light-on-surface dark:text-dark-on-surface">Cota paga:</strong>{" "}O percentual pessoal depende da cota RP6 completa e confirmada no retrato do gabinete. Valores conhecidos com cobertura parcial não fornecem um denominador confirmado.</p>}
+            <p className="md:col-span-2">Municípios indicados sem repasse FNAS com OB vinculada e valor atribuível permanecem sem pagamento municipal confirmado; documentos globais do Portal da Transparência não são rateados entre municípios.</p>
             <p>
               <strong className="text-light-on-surface dark:text-dark-on-surface">
                 Execução temporal:
@@ -1030,6 +1046,12 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
               A seleção usa classificações oficiais SIOP; não transforma órgãos em eixos temáticos sem taxonomia.
             </p>
           </div>
+          <details className="mt-4 border-t border-light-outline-variant pt-3 text-body-sm dark:border-dark-outline-variant">
+            <summary className="cursor-pointer font-semibold">Fontes e atualização · Retrato: {formattedPortraitTime}</summary>
+            <p className="mt-2 text-light-on-surface-variant dark:text-dark-on-surface-variant">A data do retrato indica a atualização no sistema. Cada fonte mantém sua própria posição publicada e cobertura.</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">{snapshot.sources.filter(source => isDisplayedAmendmentSource(source.source)).map(source => <div key={source.source} className="rounded-md bg-light-surface-variant/50 p-3 dark:bg-dark-surface-variant/50"><strong>{source.source} · {source.status}</strong><p>{source.message}</p>{source.sourcePublishedAt && <p className="mt-1 text-label-sm">Posição publicada: {source.sourcePublishedAt}</p>}</div>)}</div>
+            {snapshot.readMode === "historical" ? <p className="mt-3">{snapshot.message}</p> : <AmendmentCoveragePanel year={data.year} revision={snapshot.revision}/>}
+          </details>
         </details>
       </section>
 

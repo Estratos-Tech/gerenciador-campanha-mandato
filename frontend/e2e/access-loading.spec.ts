@@ -11,20 +11,20 @@ test("gestão de acessos espera sessão e navegação antes de decidir a autoriz
     if (name === "mandatoTeam" && data.action === "getNavigationContext") await navigation;
   });
   await fixture.login("/gestao-acessos");
-  const skeleton = page.getByRole("status").filter({ hasText: "Carregando sessão" });
-  await expect(skeleton).toBeVisible();
-  await expect(skeleton.locator(".skeleton-shimmer").first()).toBeVisible();
+  const loading = page.getByRole("status").filter({ hasText: "Carregando sessão" });
+  await expect(loading).toBeVisible();
+  await expect(loading.locator("[data-loading-spinner]")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Gestão de Equipe, Perfis e Convites" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toHaveCount(0);
   releaseAccess();
   await expect.poll(() => fixture.calls.some(call => call.data.action === "getNavigationContext")).toBe(true);
-  await expect(skeleton).toBeVisible();
+  await expect(loading).toBeVisible();
   await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toHaveCount(0);
   releaseNavigation();
   await expect(page.getByRole("heading", { name: "Gestão de Equipe, Perfis e Convites" })).toBeVisible();
 });
 
-test("recarregar no celular exibe a estrutura do mapa até confirmar o acesso", async ({ page }) => {
+test("recarregar no celular exibe loading centralizado até confirmar o acesso", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let pause: Promise<void> | undefined;
   const fixture = await persona(page, ["politica.territorio.read"], ["political.territory"], false, async (name, data) => {
@@ -39,15 +39,25 @@ test("recarregar no celular exibe a estrutura do mapa até confirmar o acesso", 
   pause = new Promise<void>(resolve => { release = resolve; });
   const queriesBeforeReload = fixture.calls.filter(call => call.name === "mandatePublicData").length;
   await page.reload();
-  const skeleton = page.getByRole("status").filter({ hasText: "Carregando sessão" });
-  await expect(skeleton.locator(".skeleton-shimmer.h-64")).toBeVisible();
+  const loading = page.getByRole("status").filter({ hasText: "Carregando sessão" });
+  const spinner = loading.locator("[data-loading-spinner]");
+  await expect(spinner).toBeVisible();
+  await expect.poll(async () => {
+    const ring = await spinner.boundingBox();
+    const label = await loading.locator("span").last().boundingBox();
+    return Boolean(ring && label && Math.abs(ring.x + ring.width / 2 - 195) < 2 && label.y > ring.y + ring.height);
+  }).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spinner).toHaveCSS("animation-name", "none");
+  await page.locator("html").evaluate(el => el.classList.add("dark"));
+  await expect(loading.locator("span").last()).toBeVisible();
   await expect.poll(() => fixture.calls.filter(call => call.data.action === "getNavigationContext").length).toBe(2);
   await expect(heading).toHaveCount(0);
   expect(fixture.calls.filter(call => call.name === "mandatePublicData")).toHaveLength(queriesBeforeReload);
   expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(390);
   release();
   await expect(heading).toBeVisible();
-  await expect(skeleton).toHaveCount(0);
+  await expect(loading).toHaveCount(0);
 });
 
 test("falha transitória de navegação oferece nova consulta e recupera o acesso", async ({ page }) => {

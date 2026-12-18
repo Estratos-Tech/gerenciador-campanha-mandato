@@ -104,7 +104,7 @@ export async function persona(
           stateAveragePercentage: null, committedAwaitingPayment: null, scenario: null,
           message: "Comparação sem cobertura confirmada.", sourcePublishedAt: null };
       if (name === "manageAmendments" && data.action === "searchSummaries")result={rows:[],page:1,total:0,matched:0,organs:[],municipalities:[],ufs:[],budget:null,snapshots:[]};
-      if (name === "manageAmendments" && data.action === "unifiedSearch")
+      if (name === "manageAmendments" && (data.action === "unifiedSearch" || data.action === "savedDashboard"))
         result = {
           rows: [], page: 1, total: 0, hasMore: false, cacheStatus: "partial", stale: false,
           generatedAt: Date.parse("2026-12-12T10:00:00.000Z"), sources: [],
@@ -265,6 +265,8 @@ export async function persona(
         ].includes(data.action)
       )
         result = { version: 1, status: "completed", revision: 1 };
+      if (name === "mandatoAlertCenter" || name === "mandatoNews" && ["alertSummary", "alertPage", "alertItem"].includes(data.action)) result = data.action === "summary" ? {version:1,unread:0,scopeStatus:"ready"} : data.action === "alertSummary" ? {version:1,unread:{official:0,news:0},scopeStatus:"ready"} : {version:1,events:[],nextCursor:null};
+      if (name === "mandatoDeliveryHealth") result = data.action === "summary" ? {version:1,unread:0,coverage:{}} : {version:1,events:[],nextCursor:null,coverage:{},historicalCount:0};
       const custom = respond ? await respond(name, data) : undefined;
       if(custom===undefined && name==="manageAmendments" && data.action==="savedDetail"){
         return route.fulfill({json:{error:{status:"NOT_FOUND",message:"Emenda indisponível neste retrato."}}});

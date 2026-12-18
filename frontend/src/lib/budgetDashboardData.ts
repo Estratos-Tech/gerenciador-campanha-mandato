@@ -89,6 +89,11 @@ export interface MunicipalGroup {
 }
 
 export interface BudgetStageProgress {
+  numerator?: number | null;
+  denominator?: number | null;
+  comparableAmendments?: number;
+  totalAmendments?: number;
+  partial?: boolean;
   key: "budget" | "indications" | "committed" | "paid";
   label: string;
   ratePercent: number | null;
@@ -115,6 +120,8 @@ export interface TemporalPoint {
   mandato: number | null;
   bancada: number | null;
   camara: number | null;
+  observedAt?: number;
+  comparableAmendments?: number;
 }
 
 export interface BudgetResponse {
@@ -145,11 +152,14 @@ export interface BudgetResponse {
       ministerialAxes: {
         options: { key: string; code: string; name: string; shortName: string }[];
       };
+      retention?: { ratePercent: number | null; comparableAmendments: number; totalAmendments: number; partial: boolean };
       budgetStageProgress: {
         stages: BudgetStageProgress[];
       };
       temporalExecution: {
         available: boolean;
+        observed?: boolean;
+        excludedMonths?: number[];
         reason: "MONTHLY_HISTORY_MATERIALIZED" | "MONTHLY_HISTORY_NOT_MATERIALIZED" | "NO_COMPARABLE_SNAPSHOT";
         series: TemporalPoint[];
       };
@@ -170,7 +180,7 @@ export interface HousePosition {
   stateAveragePaid?: number | null;
   rank: number;
   totalDeputies: number;
-  paidPercentage: number;
+  paidPercentage: number | null;
   houseAveragePercentage: number | null;
   stateAveragePercentage: number | null;
   committedAwaitingPayment: number;

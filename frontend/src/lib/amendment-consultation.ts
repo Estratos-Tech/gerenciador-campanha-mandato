@@ -1,4 +1,5 @@
 import type { AmendmentRow } from "./backend/amendments";
+export { isDisplayedAmendmentSource } from "../../../functions/src/amendment-card/source-visibility";
 
 export type Observation = AmendmentRow["rows"][number];
 export type PublishedOrder = { number: string; date: string; source: string; amount: number | null };

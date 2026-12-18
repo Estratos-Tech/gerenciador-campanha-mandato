@@ -1,5 +1,8 @@
 "use client";
 
+import { useOptimisticTrackingMoves } from "./useOptimisticTrackingMoves";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,7 +34,12 @@ const control =
 const button = `${control} hover:bg-light-primary-container/30 dark:hover:bg-dark-primary-container/30`;
 const codeHref = (code: string) => `/detalhe-emenda?codigo=${encodeURIComponent(code)}`;
 type MemberPage = {
-  items: { uid: string; displayName?: string; name?: string; active: boolean }[];
+  items: {
+    uid: string;
+    displayName?: string;
+    name?: string;
+    active: boolean;
+  }[];
   nextCursor: string | null;
 };
 type Pending = { amendment: string; operationId: string };
@@ -69,8 +77,14 @@ function TrackingBoard() {
     queryFn: () => amendmentsCall<AmendmentContext>(tenant, "context"),
   });
   const year = yearChoice ?? context.data?.years[0];
+  const pageKey = [...scope, "pages", context.data?.identityKey, year];
+  const movement = useOptimisticTrackingMoves({
+    tenant,
+    queryKey: pageKey,
+    onDenied: () => setBlocked(true),
+  });
   const pages = useInfiniteQuery({
-    queryKey: [...scope, "pages", context.data?.identityKey, year],
+    queryKey: pageKey,
     enabled: !!year && !blocked && !denied(context.error),
     staleTime: 30_000,
     initialPageParam: null as string | null,
@@ -86,8 +100,13 @@ function TrackingBoard() {
   });
   const accessLost = blocked || denied(context.error) || denied(pages.error);
   const items = accessLost ? [] : (pages.data?.pages.flatMap((page) => page.items) ?? []);
+  const displayedItems = items.map((item) => {
+    const move = movement.moves.get(item.amendment);
+    return move && move.status !== "failed" ? { ...item, stage: move.desired } : item;
+  });
+  const movementError = [...movement.moves.values()].find((move) => move.error)?.error;
   const card = items.find((item) => item.amendment === selected);
-  const visible = items.filter(
+  const visible = displayedItems.filter(
     (item) =>
       (priority === "all" || item.priority === priority) &&
       [item.amendment, item.ownerLabel, item.row?.rows[0]?.detail, item.row?.rows[0]?.beneficiary]
@@ -104,16 +123,29 @@ function TrackingBoard() {
   async function refresh() {
     setError("");
     await invalidate();
+    if (client.getQueryState(pageKey)?.error) return;
     setNeedsRefresh(false);
+    movement.clearFailures();
   }
   async function write(item: Tracked, action: string, extra: Record<string, unknown>) {
-    if (writeLock.current || pending || needsRefresh || !canWrite || accessLost) return false;
+    if (
+      writeLock.current ||
+      movement.moves.size ||
+      pending ||
+      needsRefresh ||
+      !canWrite ||
+      accessLost
+    )
+      return false;
     writeLock.current = true;
     setBusy(true);
     setError("");
     const operationId = generateOperationId();
     try {
-      const result = await amendmentsCall<{ amendment: string; revision: number }>(tenant, action, {
+      const result = await amendmentsCall<{
+        amendment: string;
+        revision: number;
+      }>(tenant, action, {
         amendment: item.amendment,
         expectedRevision: item.revision,
         operationId,
@@ -182,7 +214,7 @@ function TrackingBoard() {
           <select
             className={control}
             value={year ?? ""}
-            disabled={busy || !!pending}
+            disabled={busy || !!pending || movement.moves.size > 0}
             onChange={(event) => {
               setYear(Number(event.target.value));
               setSelected(null);
@@ -241,22 +273,15 @@ function TrackingBoard() {
       ) : (
         <>
           {(context.isPending || (!!year && pages.isPending)) && (
-            <div
-              role="status"
-              aria-label="Carregando acompanhamento"
-              className="grid gap-4 md:grid-cols-4"
-            >
-              {trackingColumns.map((col) => (
-                <div
-                  key={col.id}
-                  className="skeleton-shimmer motion-reduce:animate-none h-80 rounded-lg"
-                />
-              ))}
-            </div>
+            <LoadingIndicator className="min-h-80">
+              Carregando acompanhamento das emendas…
+            </LoadingIndicator>
           )}
-          {(context.error || pages.error || error) && (
+          {(context.error || pages.error || error || movementError) && (
             <GlassPanel className="p-4">
-              <p role="alert">{error || amendmentErrorMessage(context.error || pages.error)}</p>
+              <p role="alert">
+                {error || movementError || amendmentErrorMessage(context.error || pages.error)}
+              </p>
               {pending && (
                 <button className={`${button} mt-3`} disabled={busy} onClick={() => void inspect()}>
                   Consultar operação pendente
@@ -291,10 +316,9 @@ function TrackingBoard() {
                     }}
                     onDrop={(event) => {
                       event.preventDefault();
-                      const item = items.find((value) => value.amendment === dragged);
+                      const item = displayedItems.find((value) => value.amendment === dragged);
                       setDragged(null);
-                      if (item && item.stage !== col.id)
-                        void write(item, "moveTrackedAmendment", { stage: col.id });
+                      if (!disabled && item && item.stage !== col.id) movement.move(item, col.id);
                     }}
                   >
                     <GlassPanel className="flex min-h-80 flex-col gap-3 p-3">
@@ -309,7 +333,11 @@ function TrackingBoard() {
                         .map((item) => (
                           <article
                             key={item.amendment}
-                            draggable={!disabled}
+                            draggable={
+                              !disabled &&
+                              (!movement.moves.has(item.amendment) ||
+                                movement.moves.get(item.amendment)?.status === "saving")
+                            }
                             onDragStart={(event) => {
                               event.dataTransfer.setData("text/plain", item.amendment);
                               event.dataTransfer.effectAllowed = "move";
@@ -366,26 +394,44 @@ function TrackingBoard() {
                                 </span>
                               )}
                             </button>
+                            {movement.moves.get(item.amendment)?.status === "saving" && (
+                              <span role="status" className="text-label-sm">
+                                Salvando movimentação…
+                              </span>
+                            )}
+                            {["uncertain", "checking"].includes(
+                              movement.moves.get(item.amendment)?.status ?? "",
+                            ) && (
+                              <button
+                                className={button}
+                                disabled={movement.moves.get(item.amendment)?.status === "checking"}
+                                onClick={() => void movement.inspect(item.amendment)}
+                              >
+                                Consultar operação pendente
+                              </button>
+                            )}
                             <div className="flex justify-between gap-2 border-t border-light-outline-variant pt-2 dark:border-dark-outline-variant">
                               <button
                                 className={button}
-                                disabled={disabled || index === 0}
-                                onClick={() =>
-                                  void write(item, "moveTrackedAmendment", {
-                                    stage: trackingColumns[index - 1].id,
-                                  })
+                                disabled={
+                                  disabled ||
+                                  (movement.moves.has(item.amendment) &&
+                                    movement.moves.get(item.amendment)?.status !== "saving") ||
+                                  index === 0
                                 }
+                                onClick={() => movement.move(item, trackingColumns[index - 1].id)}
                               >
                                 ← Recuar
                               </button>
                               <button
                                 className={button}
-                                disabled={disabled || index === trackingColumns.length - 1}
-                                onClick={() =>
-                                  void write(item, "moveTrackedAmendment", {
-                                    stage: trackingColumns[index + 1].id,
-                                  })
+                                disabled={
+                                  disabled ||
+                                  (movement.moves.has(item.amendment) &&
+                                    movement.moves.get(item.amendment)?.status !== "saving") ||
+                                  index === trackingColumns.length - 1
                                 }
+                                onClick={() => movement.move(item, trackingColumns[index + 1].id)}
                               >
                                 Avançar →
                               </button>
@@ -417,7 +463,7 @@ function TrackingBoard() {
               key={card.amendment}
               item={card}
               tenant={tenant}
-              disabled={busy || !!pending || needsRefresh}
+              disabled={busy || !!pending || needsRefresh || movement.moves.size > 0}
               needsRefresh={needsRefresh}
               refresh={refresh}
               pendingOperation={!!pending}
@@ -617,7 +663,11 @@ function TrackingCard({
           onSubmit={async (event) => {
             event.preventDefault();
             await write(item, "updateTrackedAmendment", {
-              fields: { priority, ownerLabel: owner, nextReviewDate: date || null },
+              fields: {
+                priority,
+                ownerLabel: owner,
+                nextReviewDate: date || null,
+              },
             });
           }}
         >
@@ -747,7 +797,10 @@ function TrackingCard({
                         }
                       : {
                           action: "addTrackedNote",
-                          payload: { noteId: generateOperationId(), text: text.trim() },
+                          payload: {
+                            noteId: generateOperationId(),
+                            text: text.trim(),
+                          },
                         },
                   );
               }}
@@ -784,7 +837,7 @@ function TrackingCard({
               </div>
             </form>
           )}
-          {notes.isPending && <p role="status">Carregando anotações…</p>}
+          {notes.isPending && <LoadingIndicator>Carregando anotações…</LoadingIndicator>}
           {notes.error && (
             <div role="alert">
               <p>{amendmentErrorMessage(notes.error)}</p>
