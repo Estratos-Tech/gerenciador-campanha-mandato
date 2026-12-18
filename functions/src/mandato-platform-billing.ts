@@ -1,3 +1,4 @@
+import {V2_DELIVERY_ACTIONS} from "./mandato-permission-catalog";
 import {renderDeliveryTestEmail} from './account-email-templates';
 import {createEmailHistory,emailDeliveryId,emailHistoryRef,emailFailure,listEmailDeliveries} from './platform-email-history';
 import { assertIamPlatformGrant, type IamPlatformProof } from './mandato-platform-iam-admin';
@@ -767,7 +768,7 @@ export async function handleMandatoPlatformBilling(
           {
             id: "plan_administrator",
             name: "Administração do plano",
-            permissionIds: p.permissionIds,
+            permissionIds: [...new Set([...p.permissionIds,...V2_DELIVERY_ACTIONS])].sort(),
           },
         ];
         const systemNames = new Set(systemProfileSeedV2(tenantId).map((v) => v.nameKey));

@@ -137,3 +137,82 @@ test('histórico e detalhe são isolados, minimizados e revalidam grant', async 
   await f.root.update({policyRevision:2});
   await assert.rejects(call(user,{version:1,action:'get',searchId:'research-a'}),{code:'permission-denied'});
 });
+
+test('consulta oficial C02 valida gabinete, grants, versão e gate antes de entregar catálogo', async () => {
+  const f = await setupV2(db);
+  const profile = await f.custom('official-'+randomUUID(), ['legislativo.pesquisa.read']);
+  const reader = await f.user([profile]);
+  const denied = await f.user([]);
+  const payload = { version:1, action:'legislativeResearch', researchAction:'officialSources', tenantId:f.tenant };
+  const call = (uid, data=payload, enabled=true) => handleMandatoLegislativeResearch(db,uid,data,enabled);
+  assert.ok((await call(reader)).sources.includes('camara'));
+  await assert.rejects(call(denied), {code:'permission-denied'});
+  await assert.rejects(call(reader,{...payload,tenantId:'other'}), {code:'permission-denied'});
+  await assert.rejects(call(undefined), {code:'unauthenticated'});
+  await assert.rejects(call(reader,{...payload,version:2}), {code:'invalid-argument'});
+  await assert.rejects(call(reader,payload,false), {code:'failed-precondition'});
+});
+
+test('rotas de produção e notícias exigem as permissões específicas do destino', async () => {
+  const f = await setupV2(db);
+  const read = await f.custom('official-'+randomUUID(), ['legislativo.pesquisa.read']);
+  const production = await f.custom('official-'+randomUUID(), ['legislativo.proposicoes.read']);
+  const news = await f.custom('official-'+randomUUID(), ['legislativo.monitores.manage']);
+  const reader = await f.user([read]);
+  const author = await f.user([production]);
+  const monitor = await f.user([news]);
+  const {handleOfficialSourceResearch} = require('../lib/legislative-official/official-source-handler');
+  const tracking = { detail:async () => ({synthetic:true}), search:async () => ({synthetic:true}) };
+  const invoke = (uid, researchAction) => handleOfficialSourceResearch({
+    auth:{uid}, data:{tenantId:f.tenant, researchAction, house:'camara', id:'1',
+      topic:'Educação', start:'2026-12-01', end:'2026-12-02'},
+  }, undefined, async () => ({rows:[]}), tracking);
+  assert.equal((await invoke(author,'propositionDetail')).synthetic,true);
+  assert.equal((await invoke(author,'propositionSearch')).synthetic,true);
+  assert.deepEqual((await invoke(monitor,'topicNews')).rows,[]);
+  await assert.rejects(invoke(reader,'propositionDetail'), {code:'permission-denied'});
+  await assert.rejects(invoke(reader,'topicNews'), {code:'permission-denied'});
+  await assert.rejects(invoke(author,'topicNews'), {code:'permission-denied'});
+  await assert.rejects(invoke(monitor,'officialSources'), {code:'permission-denied'});
+});
+
+test('pesquisa unificada valida fontes/período e preserva os filtros ao reabrir e analisar', async () => {
+  const selection = { sourceIds: ['camara','dou'], start:'2026-12-01', end:'2026-12-17' };
+  assert.deepEqual(parseMandatoLegislativeResearchInput({version:1,action:'search',topic:'Saúde',...selection}), {version:1,action:'search',topic:'Saúde',...selection});
+  for(const extra of [
+    {sourceIds:[]}, {sourceIds:['camara','camara']}, {sourceIds:['inventada']},
+    {start:'2026-02-30'}, {start:'2026-12-18'}, {end:'2099-01-01'},
+    {start:'2026-10-01'}, {start:undefined}, {author:'Maria Silva'}, {topic:'a'.repeat(101)},
+  ]) assert.throws(() => parseMandatoLegislativeResearchInput({version:1,action:'search',topic:'Saúde',...selection,...extra}), {code:'invalid-argument'});
+  const f = await setupV2(db);
+  const profile = await f.custom('research-'+randomUUID(), ['legislativo.pesquisa.read','legislativo.pesquisa.analyze']);
+  const uid = await f.user([profile]);
+  const search = async (topic,author,filters) => {
+    assert.deepEqual(filters,selection);
+    return {topic,checkedAt:'2026-12-17T12:00:00Z',limits:'Recorte sintético',
+      rows:[{id:'dou-1',source:'DOU',sourceId:'dou',kind:'publicacao',title:'Portaria de teste',summary:'Ementa',status:'Conferir fonte',url:'https://www.in.gov.br/portaria-de-teste',capturedAt:'2026-12-17T12:00:00Z',contentSha256:'a'.repeat(64)}],
+      sources:[{source:'DOU',status:'ok',message:'1 registro'},{source:'Câmara',status:'partial',message:'Cobertura parcial'}]};
+  };
+  const saved = await handleMandatoLegislativeResearch(db,uid,{version:1,action:'search',topic:'Saúde',...selection},true,search);
+  assert.deepEqual(saved.sourceIds,selection.sourceIds);
+  const reopened = await handleMandatoLegislativeResearch(db,uid,{version:1,action:'get',searchId:saved.id},true);
+  assert.equal(reopened.start,selection.start); assert.equal(reopened.end,selection.end);
+  assert.equal(reopened.rows[0].sourceId,'dou'); assert.equal(reopened.rows[0].contentSha256,'a'.repeat(64));
+  const infer = async input => { assert.equal(input.rows[0].kind,'publicacao'); return {analyzedAt:'2026-12-17T12:01:00Z',evidenceCount:1,ideas:[]}; };
+  const analyzed = await handleMandatoLegislativeResearch(db,uid,{version:1,action:'analyze',searchId:saved.id},true,search,infer);
+  assert.equal(analyzed.analysis.evidenceCount,1);
+});
+
+test('limite local retorna cobertura parcial; erro de consulta conserva diagnóstico por fonte', async () => {
+  const f=await setupV2(db);
+  const profile=await f.custom('research-'+randomUUID(),['legislativo.pesquisa.read']);
+  const uid=await f.user([profile]);
+  const partial={topic:'bolsa familia',checkedAt:'2026-12-17T12:00:00Z',rows:[],sources:[{source:'Câmara',status:'partial',message:'Limite de evidência atingido; cobertura parcial.'}],limits:'Ausência de registros não confirma ausência de proposições.'};
+  const result=await handleMandatoLegislativeResearch(db,uid,{version:1,action:'search',topic:'bolsa familia'},true,async()=>partial);
+  assert.equal(result.sources[0].status,'partial'); assert.equal(result.rows.length,0);
+  await db.collection('legislativeResearchClients').doc(f.tenant).update({lastRequest:0});
+  await assert.rejects(handleMandatoLegislativeResearch(db,uid,{version:1,action:'search',topic:'bolsa familia'},true,async()=>({...partial,sources:[{source:'Câmara',status:'error',message:'HTTP 503'}]})),error=>{
+    assert.equal(error.code,'unavailable'); assert.equal(error.details.reason,'LEGISLATIVE_SOURCES_UNAVAILABLE');
+    assert.deepEqual(error.details.sources,[{source:'Câmara',status:'error',message:'HTTP 503'}]); return true;
+  });
+});

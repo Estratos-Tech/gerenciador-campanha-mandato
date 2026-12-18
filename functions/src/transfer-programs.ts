@@ -1,3 +1,4 @@
+import {repairProgramText} from "./amendment-card/program-source-text";
 import { json, normalize } from './amendments-core';
 
 type RawProgram = Record<string, any>;
@@ -111,27 +112,7 @@ function text(value: unknown, max = 500) {
   return String(value ?? '').trim().slice(0, max);
 }
 
-const sourceEncodingRepairs: Array<[RegExp,string]> = [
-  [/usu[�?]rios/gi,'usuários'],[/[�?]lcool/gi,'álcool'],
-  [/A\?\?es/g,'Ações'],[/a\?\?es/g,'ações'],[/A\?\?o/g,'Ação'],[/a\?\?o/g,'ação'],
-  [/Sustent\?vel/g,'Sustentável'],[/sustent\?vel/g,'sustentável'],[/sustent\?veis/g,'sustentáveis'],
-  [/aquisi\?\?o/g,'aquisição'],[/m\?quinas/g,'máquinas'],[/produ\?\?o/g,'produção'],[/implanta\?\?o/g,'implantação'],
-  [/pavimenta\?\?o/g,'pavimentação'],[/integra\?\?o/g,'integração'],[/Exist\?ncia/g,'Existência'],[/exist\?ncia/g,'existência'],
-  [/dota\?\?o/g,'dotação'],[/or\?ament\?ria/g,'orçamentária'],[/or\?ament\?rio/g,'orçamentário'],[/disponibiliza\?\?o/g,'disponibilização'],
-  [/\?rg\?os/g,'órgãos'],[/princ\?pios/g,'princípios'],[/efici\?ncia/g,'eficiência'],[/efic\?cia/g,'eficácia'],
-  [/respons\?veis/g,'responsáveis'],[/apoio \? produ/g,'apoio à produ'],[/destinadas \? integra/g,'destinadas à integra'],[/atendimento \?s/g,'atendimento às'],
-];
-
-export function repairSourceText(value: unknown, max = 4000) {
-  let result=text(value,max);
-  if(/[ÃÂ]/.test(result)){
-    const decoded=Buffer.from(result,'latin1').toString('utf8');
-    if(!decoded.includes('�'))result=decoded;
-  }
-  for(const [pattern,replacement] of sourceEncodingRepairs)result=result.replace(pattern,replacement);
-  result=result.replace(/\?\?es\b/g,'ções').replace(/\?\?o\b/g,'ção');
-  return result;
-}
+export function repairSourceText(value:unknown,max=4000){return repairProgramText(value,max);}
 
 function programSourceUrl(sourceId:string,code:string) {
   return `${base}/todos-programas?${new URLSearchParams({id_programa:sourceId,cod_programa:code,pagina:'1',tamanho_da_pagina:'200'})}`;
@@ -319,13 +300,13 @@ export async function transferProgramDetails(sourceId:string,code:string):Promis
   for(const row of rawRows)for(const proposal of Array.isArray(row.programas_propostas)?row.programas_propostas:[])if(proposal?.id_proposta)proposalIds.add(String(proposal.id_proposta));
   const sourceExpiration=(kind:TransferProgram['windowKind'])=>repairSourceText(kind==='voluntary'?first.expiracao_prog_prop_voluntaria:kind==='amendment'?first.expiracao_prog_emenda_par:kind==='specific'?first.expiracao_prog_benef_esp:'',120);
   return {
-    sourceId,code,year:Number(first.ano_programa)||0,name:repairSourceText(first.nome_programa,500),description:repairSourceText(first.descricao,4000),observation:repairSourceText(first.observacao,4000),selectionCriteria:repairSourceText(first.criterios_de_selecao,4000),
+    sourceId,code,year:Number(first.ano_programa)||0,name:repairProgramText(first.nome_programa),description:repairProgramText(first.descricao),observation:repairProgramText(first.observacao),selectionCriteria:repairProgramText(first.criterios_de_selecao),
     ministryCode:text(first.cod_orgao_sup_programa,20),ministry:repairSourceText(first.desc_orgao_sup_programa,200),executor:repairSourceText(first.orgao_executor,200),budgetAction:repairSourceText(first.acao_orcamentaria,120),actionCode:actionCode(first.acao_orcamentaria),situation:repairSourceText(first.sit_programa,120),
     availabilityDate:isoDate(first.data_disponibilizacao),availabilityYear:Number(first.ano_disponibilizacao)||null,publicationDate:isoDate(first.data_publicacao),
     instruments:[...new Set(rawRows.flatMap(row=>[repairSourceText(row.modalidade_programa_agrupada||row.modalidade_programa,160),repairSourceText(row.modalidade_programa,160)]).filter(Boolean))],
     eligibilities:[...new Set(rawRows.map(row=>repairSourceText(row.natureza_juridica_programa,240)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')),
     states:[...new Set(rawRows.map(row=>text(row.uf_programa,2).toUpperCase()).filter(value=>/^[A-Z]{2}$/.test(value)))].sort(),qualification:repairSourceText(first.qualificacao_proposta,500),callForProjects:normalize(first.chamamento_projeto)==='sim',amendmentProgram:String(first.emenda||'')==='1',
-    subtypeId:text(first.id_subtipo_programa,40),subtypeModality:repairSourceText(first.modalidade_subtipo_programa,200),subtypeName:repairSourceText(first.nome_subtipo_programa,300),subtypeDescription:repairSourceText(first.descricao_subtipo_programa,2000),temporaryCalamityProject:normalize(first.ind_projeto_estruturante_calamidade_temp)==='sim',proposalCount:proposalIds.size,
+    subtypeId:text(first.id_subtipo_programa,40),subtypeModality:repairSourceText(first.modalidade_subtipo_programa,200),subtypeName:repairSourceText(first.nome_subtipo_programa,300),subtypeDescription:repairProgramText(first.descricao_subtipo_programa),temporaryCalamityProject:normalize(first.ind_projeto_estruturante_calamidade_temp)==='sim',proposalCount:proposalIds.size,
     windows:normalized.map(row=>({kind:row.windowKind,label:row.windowLabel,startDate:row.startDate,endDate:row.endDate,status:row.status,daysToDeadline:row.daysToDeadline,sourceExpiration:sourceExpiration(row.windowKind)})),
     sourceUrl:programSourceUrl(sourceId,code),apiDocumentationUrl:sourceDocsUrl,
   };

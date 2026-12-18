@@ -1,3 +1,6 @@
+import {legislativeSourceCatalog} from './mandato-legislative-sources';
+import {listLegislativeRecipients} from './mandato-legislative-recipients';
+import {handleLegislativeInterests} from './mandato-legislative-interests';
 import {createHash} from 'node:crypto';
 import {FieldPath,Timestamp,type Firestore} from 'firebase-admin/firestore';
 import {HttpsError} from 'firebase-functions/v2/https';
@@ -22,7 +25,7 @@ function project(id:string,data:Data){
   return {version:1 as const,kind:'INTERNAL_DRAFT' as const,id,revision:data.revision,title:data.title,
     body:data.body,status:data.status,researchId:data.researchId??null,evidenceIds:data.evidenceIds??[],
     updatedAt:data.updatedAt instanceof Timestamp?data.updatedAt.toDate().toISOString():null,
-    officialProtocol:null,notice:'Minuta interna. Não confirma protocolo, publicação ou autoria de proposição oficial.'};
+    officialReference:data.officialReference??null,officialProtocol:null,notice:'Minuta interna. Não confirma protocolo, publicação ou autoria de proposição oficial.'};
 }
 
 /** Additive C06 contract; activation is server-owned and defaults to disabled. */
@@ -32,11 +35,18 @@ export async function handleMandatoLegislative(db:Firestore,uid:string|undefined
   try{
     if(!input||typeof input!=='object'||Array.isArray(input))invalid();
     const q=input as Data;
+    if(q.action==='listMonitorSources'){
+      if(q.version!==1||Object.keys(q).some(key=>!['version','action'].includes(key)))invalid();
+      await db.runTransaction(tx=>legislativeContext(db,tx,uid,'legislativo.monitores.manage'),{readOnly:true});
+      return legislativeSourceCatalog();
+    }
+    if(q.action==='listMonitorRecipients') return await listLegislativeRecipients(db,uid,q);
+    if(['listInterests','getInterest','saveInterest'].includes(q.action)) return await handleLegislativeInterests(db,uid,q);
     if(q.action==='getProduction')return await readLegislativeProduction(db,uid,q,productionRequest);
     if(['saveMonitor','getMonitor','listMonitors','runMonitor','listMonitorEvents'].includes(q.action))
       return await handleLegislativeMonitor(db,uid,q,collector,expectedTenantId);
     const fields:Record<string,string[]>={
-      saveDraft:['draftId','operationId','expectedRevision','title','body','status','researchId','evidenceIds'],
+      saveDraft:['draftId','operationId','expectedRevision','title','body','status','researchId','evidenceIds','officialReference'],
       getDraft:['draftId'],getDraftVersion:['draftId','revision'],listDrafts:['afterId','limit','status'],
       listDraftVersions:['draftId','beforeRevision','limit'],inspectOperation:['operationId'],
     };
@@ -59,6 +69,12 @@ export async function handleMandatoLegislative(db:Firestore,uid:string|undefined
       if(!Array.isArray(evidenceIds)||evidenceIds.length>30||new Set(evidenceIds).size!==evidenceIds.length||
         evidenceIds.some(id=>typeof id!=='string'||!/^[-\w]{1,100}$/.test(id))||evidenceIds.length&&!researchId)invalid();
       payload={title:text(q.title,200),body:text(q.body,50000),status:q.status,researchId,evidenceIds:[...evidenceIds].sort()};
+      if(q.officialReference!==undefined){
+        const ref=q.officialReference;
+        if(ref!==null&&(!ref||typeof ref!=='object'||Array.isArray(ref)||Object.keys(ref).some(key=>!['house','id','confirmed'].includes(key))||
+          !['camara','senado'].includes(ref.house)||typeof ref.id!=='string'||!/^[1-9]\d{0,17}$/.test(ref.id)||ref.confirmed!==true))invalid();
+        payload.officialReference=ref===null?null:{house:ref.house,id:ref.id};
+      }
     }
     return await db.runTransaction(async tx=>{
       const actor=await legislativeContext(db,tx,uid,writing?'legislativo.minutas.write':'legislativo.proposicoes.read');
@@ -104,7 +120,11 @@ export async function handleMandatoLegislative(db:Firestore,uid:string|undefined
           throw new HttpsError('failed-precondition','Referências não localizadas na pesquisa deste gabinete.');
       }
       const next=q.expectedRevision+1,updatedAt=Timestamp.now();
-      const data={...payload,revision:next,updatedAt,updatedBy:actor.uid};
+      const reference=payload!.officialReference;
+      const officialReference=reference===undefined?saved?.officialReference??null:reference===null?null:{
+        ...reference,url:reference.house==='camara'?'https://www.camara.leg.br/propostas-legislativas/'+reference.id:'https://legis.senado.leg.br/dadosabertos/processo/'+reference.id,
+        declaredBy:actor.uid,declaredAt:updatedAt.toDate().toISOString(),kind:'TEAM_DECLARED_REFERENCE'};
+      const data={...payload,officialReference,revision:next,updatedAt,updatedBy:actor.uid};
       const result={version:1,operationId:q.operationId,status:'completed',resourceId:ref.id,revision:next,kind:'INTERNAL_DRAFT'};
       tx.set(ref,data);tx.create(ref.collection('versions').doc(String(next)),data);
       tx.create(operation,{requestHash,result,createdAt:updatedAt});

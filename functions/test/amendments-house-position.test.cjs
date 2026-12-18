@@ -28,6 +28,17 @@ test('projects the current Chamber position without mixing a Senate author',()=>
   assert.equal(result.universe.matched,500);
 });
 
+test('position remains available when the saved individual quota is unavailable',()=>{
+  const deputies=Array.from({length:500},(_,index)=>({name:`Deputado ${index}`,state:'RO'}));
+  const authors=deputies.map((deputy,index)=>({code:String(index).padStart(4,'0'),name:deputy.name,paid:index*10,committed:index*10+100}));
+  const result=projectHousePosition({year:2026,executionYear:2026,authorCode:'0007',quota:0,authors,deputies,senateNames:new Set(),sourcePublishedAt:'2026-12-01T00:00:00Z'});
+  assert.equal(result.status,'available');
+  assert.equal(result.rank,493);
+  assert.equal(result.paidPercentage,null);
+  assert.equal(result.quota,null);
+  assert.match(result.message,/Percentual pessoal indisponível/);
+});
+
 test('benchmark requires complete unique Chamber membership and handles ties without alphabetical rank',()=>{
  const deputies=Array.from({length:500},(_,i)=>({name:`Pessoa Sintética ${i}`,state:'RO'}));
  const authors=deputies.map((deputy,i)=>({code:String(i).padStart(4,'0'),name:deputy.name,paid:100,committed:200}));

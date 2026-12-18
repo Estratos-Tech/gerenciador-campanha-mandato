@@ -17,7 +17,7 @@ function load(filename,overrides={}){
 }
 function createStore(){
  const records=new Map(),writes=[],failures=[];
- function snapshot(ref){return {id:ref.id,ref,exists:records.has(ref.path),data:()=>records.get(ref.path)};}
+ function snapshot(ref){return {id:ref.id,ref,exists:records.has(ref.path),data:()=>records.get(ref.path),get:field=>field.split(".").reduce((value,key)=>value?.[key],records.get(ref.path))};}
  function write(p,data,update=false,create=false){
   validateUserInput('data',data,'Firestore document',false);
   const fail=failures.find(f=>f.remaining&&f.match(p));if(fail){fail.remaining--;throw Error(fail.message||'Injected persistence failure');}
@@ -51,7 +51,7 @@ function instance(store,tenant='review-a'){
   './amendments-discricionarias':{collectDiscretionaryProposals:async()=>[]},
   './amendments-public-transfers':{PUBLIC_TRANSFER_VERSION:'public-transfers-v1',publicBeneficiaries:async()=>control.publicBeneficiaries||[],publicPlanHistory:async()=>[]},
   './amendments-public-impediments':{PUBLIC_IMPEDIMENT_VERSION:'public-impediments-dated-v1',publicImpediments:async()=>({rows:[],sourcePublishedAt:'2026-05-20T00:00:00Z',reportUrl:'https://www.gov.br/planejamento/fixture'})},
-  './amendments-collective':{collectiveMonitor:async()=>[]},
+  './amendments-collective':{collectiveMonitor:async()=>[],collectiveMonitorSnapshot:async()=>({rows:[],sources:[],partial:false})},
   './amendments-fns':fns,
   './amendments-fnas':fnasAdapter,
   './amendments-sector':{...sector,collectSectorMonitor:async(...args)=>{control.sectorCalls++;return control.loader(...args);}},

@@ -145,3 +145,13 @@ test('corrige falhas conhecidas de acentuação da fonte e cria link do programa
  assert.equal(repairSourceText('5134 - Cuidado e acolhimento de usu�rios e dependentes de �lcool e outras drogas.'),'5134 - Cuidado e acolhimento de usuários e dependentes de álcool e outras drogas.');
  assert.match(repairTransferProgramText(row).sourceUrl,/todos-programas\?id_programa=10&cod_programa=5100020260013/);
 });
+
+test('detalhes oficiais mantêm descrição integral sem alterar o payload capturado',async()=>{
+ const {transferProgramDetails}=require('../lib/transfer-programs');
+ const before=global.fetch;
+ const description='Texto oficial longo. '.repeat(350);
+ const original=raw({descricao:description,nome_programa:'Emendas Parlamentares ? 210V ? CV ? Estrutura��o Produtiva, Promo��o e Fortalecimento da Agricultura Familiar e da Agroecologia.'});
+ global.fetch=async()=>Response.json({data:[original],total_pages:1,total_items:1});
+ try{const details=await transferProgramDetails(String(original.id_programa),original.cod_programa);assert.equal(details.description,description.trim());assert.match(details.name,/Estruturação Produtiva, Promoção/);assert.ok(original.nome_programa.includes('�'));}
+ finally{global.fetch=before;}
+});

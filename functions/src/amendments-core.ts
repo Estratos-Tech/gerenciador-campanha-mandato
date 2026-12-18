@@ -135,6 +135,8 @@ export type AmendmentRow = {
   settled?: number | null;
   paid?: number | null;
   remainsPaid?: number | null;
+  coverageProvider?: string;
+  coverageDetails?: {source:string;status:string}[];
   coverageStatus?: "partial";
   coverageMessage?: string;
   attributionType?: string;

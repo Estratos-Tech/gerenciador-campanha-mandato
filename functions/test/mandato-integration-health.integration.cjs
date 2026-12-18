@@ -6,7 +6,7 @@ if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') || pro
   throw Error('Somente emulador demo em loopback.');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
-const { handleMandatoIntegrationHealth, handleMandatoIntegrationTest, handleMandatoIntegrations } = require('../lib/mandato-integrations');
+const { handleMandatoIntegrationHealth, handleMandatoIntegrationTest, handleMandatoIntegrations, handleMandatoPortalSave, handleMandatoPortalTest } = require('../lib/mandato-integrations');
 const { openProtectedConfiguration } = require('../lib/integration-credentials');
 const { recordMandatoSourceObservation } = require('../lib/mandato-integration-health');
 const db = getFirestore(initializeApp({ projectId }));
@@ -49,8 +49,9 @@ test('C03 Firestore: retorna tentativa e retrato anterior do ator, sem dados pri
   const f = await fixture();
   const before = (await f.source.get()).updateTime;
   const response = await f.get();
-  assert.deepEqual(Object.keys(response).sort(), ['graphqlRevision', 'sources', 'version', 'year']);
+  assert.deepEqual(Object.keys(response).sort(), ['graphqlRevision', 'portalApi', 'sources', 'version', 'year']);
   assert.equal(response.graphqlRevision, null);
+  assert.equal(response.portalApi.credential, 'unknown');
   assert.deepEqual(response.sources.map(x => x.source), ['transparencia', 'transferegov', 'parcerias', 'siop_graphql', 'siop_soap']);
   assert.deepEqual(item(response, 'siop_graphql'), {
     source: 'siop_graphql', credential: 'not_configured',
@@ -323,6 +324,65 @@ test('C03 gravação: login substitui token e remoção limpa o acesso sem alter
   assert.equal(config.siopPassword, '');
   assert.equal(config.siopToken, '');
   assert.equal(item(await f.get(), 'siop_graphql').lastGoodSnapshot.sourcePublishedAt, '2025-07-01');
+});
+
+test('Portal API: chave do gabinete é protegida, tem revisão própria e não altera o SIOP nem o retrato', async () => {
+  const f = await fixture(), other = await fixture();
+  const token = randomBytes(30).toString('base64url');
+  await f.monitor.update({ sourceMode: 'public', version: 'before-portal',
+    encrypted: envelope(f.tenantId, { name: 'Autoria sintética', year, authorCode: f.scope.authorCode, siopToken: 'legacy-test' }) });
+  const beforeSource = (await f.source.get()).updateTime;
+  const request = (revision, credential) => ({ version: 1, action: 'savePortalKey', source: 'transparencia_api', year, revision, credential });
+  const options = { enabled: true, key: () => key.toString('base64') };
+  const saved = await handleMandatoPortalSave(db, f.uid, request(null, { method: 'token', token }), options);
+  assert.equal(saved.credential, 'configured');
+  assert.equal(JSON.stringify(saved).includes(token), false);
+  assert.equal((await f.monitor.get()).get('sourceMode'), 'public');
+  assert.ok((await f.source.get()).updateTime.isEqual(beforeSource));
+  const raw = (await f.monitor.get()).data();
+  assert.equal(JSON.stringify(raw).includes(token), false);
+  const opened = openProtectedConfiguration(raw.encrypted, key.toString('base64'), `amendments:${f.tenantId}`);
+  assert.equal(opened.portalKey, token);
+  assert.equal(opened.siopToken, 'legacy-test');
+  assert.deepEqual((await f.get()).portalApi, { credential: 'configured', revision: saved.revision });
+  assert.equal((await other.get()).portalApi.credential, 'unknown');
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, request(null, { method: 'clear' }), options), deny('aborted', 'REVISION_CONFLICT'));
+  await assert.rejects(handleMandatoPortalSave(db, other.uid, request(saved.revision, { method: 'clear' }), options), deny('aborted', 'REVISION_CONFLICT'));
+  const tested = await handleMandatoPortalTest(db, f.uid, { version: 1, action: 'testPortalConnection', source: 'transparencia_api', year, revision: saved.revision },
+    { ...options, portalProbe: async (value, requestedYear, author) => value === token && requestedYear === year && author === 'AUTORIA SINTETICA' });
+  assert.equal(tested.status, 'ok');
+  assert.equal(JSON.stringify(tested).includes(token), false);
+  const cleared = await handleMandatoPortalSave(db, f.uid, request(saved.revision, { method: 'clear' }), options);
+  assert.equal(cleared.credential, 'not_configured');
+  assert.equal((await f.monitor.get()).get('sourceMode'), 'public');
+  assert.equal((await f.get()).portalApi.credential, 'not_configured');
+  assert.equal(openProtectedConfiguration((await f.monitor.get()).get('encrypted'), key.toString('base64'), `amendments:${f.tenantId}`).portalKey, '');
+});
+
+test('Portal API: gravação exige gestão do gabinete e valida a entrada sem ecoar o segredo', async () => {
+  const f = await fixture(), token = randomBytes(30).toString('base64url');
+  const input = { version: 1, action: 'savePortalKey', source: 'transparencia_api', year, revision: null,
+    credential: { method: 'token', token } };
+  await f.actor.update({ profileIds: ['recepcao'] });
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, input, { enabled: true, key: () => key.toString('base64') }), deny('permission-denied', 'ACTION_FORBIDDEN'));
+  await f.actor.update({ profileIds: ['gestor_gabinete'] });
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, { ...input, tenantId: 'outro' }, { enabled: true }), deny('invalid-argument', 'INVALID_REQUEST'));
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, { ...input, credential: { method: 'token', token: 'short' } }, { enabled: true }), deny('invalid-argument', 'INVALID_REQUEST'));
+});
+
+test('Portal API: HTTP 401 da chave salva aparece como credencial recusada', async () => {
+  const f = await fixture(), token = randomBytes(30).toString('base64url');
+  await f.monitor.update({ sourceMode: 'public', encrypted: envelope(f.tenantId, { portalKey: token }) });
+  const options = { enabled: true, key: () => key.toString('base64') };
+  const saved = await handleMandatoPortalSave(db, f.uid, {
+    version: 1, action: 'savePortalKey', source: 'transparencia_api', year, revision: null,
+    credential: { method: 'token', token },
+  }, options);
+  const result = await handleMandatoPortalTest(db, f.uid, {
+    version: 1, action: 'testPortalConnection', source: 'transparencia_api', year, revision: saved.revision,
+  }, { ...options, portalProbe: async () => { throw Object.assign(Error('Credencial recusada'), { httpStatus: 401 }); } });
+  assert.equal(result.status, 'provider_rejected');
+  assert.equal(JSON.stringify(result).includes(token), false);
 });
 
 test('C03 gravação: revisão obsoleta, concorrência, falta de permissão e coleta em curso impedem nova escrita', async () => {

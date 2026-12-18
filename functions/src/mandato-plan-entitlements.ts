@@ -1,6 +1,6 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
-import { V2_STRATEGY_ACTIONS } from "./mandato-permission-catalog";
+import { V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
 export const billingZone = "America/Sao_Paulo";
 export function civilDate(at = Date.now()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -72,5 +72,5 @@ export async function readMandatoPlanCeiling(
   // ADR 059: Estratégias is a product entitlement for every active C10 plan.
   // Keep the commercial term snapshot immutable; the member still needs an
   // assigned profile carrying these actions.
-  return new Set([...terms.permissionIds, ...V2_STRATEGY_ACTIONS]);
+  return new Set([...terms.permissionIds, ...V2_STRATEGY_ACTIONS, ...V2_DELIVERY_ACTIONS]);
 }

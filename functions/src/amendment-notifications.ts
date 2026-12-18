@@ -1,3 +1,5 @@
+import {isAmendmentChangeAlert} from './amendment-alert-change';
+import {repairSourceText} from './transfer-programs';
 import {FieldPath} from 'firebase-admin/firestore';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {repairTransferProgramText} from './transfer-programs';
@@ -22,7 +24,7 @@ export async function markAllNotificationsRead(root:FirebaseFirestore.DocumentRe
 // Scopes are resolved by the handler from the authenticated tenant, never input.
 export async function unreadNotificationCounts(root:FirebaseFirestore.DocumentReference,uid:string,scopes:NotificationScope){
   const count=async(kind:'amendments'|'programs')=>{
-    return individualUnreadCount(root.firestore,root.id,uid,kind,root.collection(collectionFor(kind)),scopes[kind]);
+    return individualUnreadCount(root.firestore,root.id,uid,kind,root.collection(collectionFor(kind)),scopes[kind],'scope',kind==='amendments'?isAmendmentChangeAlert:undefined);
   };
   const [amendments,programs]=await Promise.all([count('amendments'),count('programs')]);
   return {amendments,programs,total:amendments+programs};
@@ -44,13 +46,22 @@ export async function notificationPage(root:FirebaseFirestore.DocumentReference,
     const results=await Promise.all(allowed.slice(start,start+8).map(async scope=>{
       let query=collection.where('scope','==',scope).orderBy('createdAt','desc').orderBy(FieldPath.documentId(),'desc');
       if(cursor)query=query.startAfter(cursor.data()!.createdAt,cursor.id);
-      try{return await query.limit(21).get();}
+      try{
+        const docs:FirebaseFirestore.QueryDocumentSnapshot[]=[];
+        for(;;){
+          const page=await query.limit(21).get();
+          docs.push(...page.docs.filter(doc=>kind!=='amendments'||isAmendmentChangeAlert(doc.data())));
+          if(docs.length>=21||page.size<21)break;
+          const last=page.docs.at(-1)!;query=query.startAfter(last.get('createdAt'),last.id);
+        }
+        return {docs:docs.slice(0,21)};
+      }
       catch(error){
         // HML may not yet have the composite index. A scope equality query uses
         // Firestore's single-field index and is still isolated to this tenant.
         if(!missingIndex(error))throw error;
         const unindexed=await collection.where('scope','==',scope).get();
-        const ordered=unindexed.docs.sort(compare);
+        const ordered=unindexed.docs.filter(doc=>kind!=='amendments'||isAmendmentChangeAlert(doc.data())).sort(compare);
         const afterCursor=cursor?ordered.filter(doc=>{
           const a=doc.data().createdAt,b=cursor.data()!.createdAt;
           return a.seconds<b.seconds||a.seconds===b.seconds&&(a.nanoseconds<b.nanoseconds||a.nanoseconds===b.nanoseconds&&doc.id<cursor.id);
@@ -65,6 +76,6 @@ export async function notificationPage(root:FirebaseFirestore.DocumentReference,
   const read=await individualReadFlags(root.firestore,root.id,uid,kind,selected);
   return {kind,items:selected.map(doc=>{
     const data=doc.data();
-    return {...data,...(kind==='programs'&&data.program?{program:repairTransferProgramText(data.program)}:{}),id:doc.id,read:data.read===true||read.has(doc.id),createdAt:data.createdAt.toDate().toISOString()};
+    return {...data,...(kind==='programs'?{title:repairSourceText(data.title),note:repairSourceText(data.note)}:{}),...(kind==='programs'&&data.program?{program:repairTransferProgramText(data.program)}:{}),id:doc.id,read:data.read===true||read.has(doc.id),createdAt:data.createdAt.toDate().toISOString()};
   }),hasMore,nextCursor:hasMore?selected[selected.length-1].id:null};
 }

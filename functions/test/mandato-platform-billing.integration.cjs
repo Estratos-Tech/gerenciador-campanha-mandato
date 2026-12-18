@@ -163,7 +163,7 @@ test("C10 implantação e ativação independem da verificação do e-mail", asy
   assert.equal(user.platformRole, null);
   assert.equal(user.onboardingOnly, false);
   const context = await db.runTransaction((tx) => readMandatoV2Context(db, tx, actor.uid));
-  assert.deepEqual(context.permissionIds, permissions);
+  assert.deepEqual(context.permissionIds, [...new Set([...permissions,"gabinete.entregas.read","gabinete.entregas.test"])].sort());
   const nav = await handleMandatoTeamV2(
     db,
     actor.uid,

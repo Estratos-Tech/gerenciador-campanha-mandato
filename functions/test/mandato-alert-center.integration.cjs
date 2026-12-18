@@ -40,7 +40,7 @@ test('origens independentes isolam tenant, escopo, cursor e recibos', async () =
     activeScopes:[{scope,year:2026,authorCode:'1234',verified:true}],programScope});
   const batch = db.batch();
   for (let n=0;n<21;n++) batch.set(root.collection('notifications').doc(id(n)),
-    {scope,source:'camara',title:`Emenda ${n}`,note:'Evidência oficial',createdAt:Timestamp.now(),read:false});
+    {reason:{type:'paid_changed',changes:[{field:'paid',previous:'0',current:'10'}]},scope,source:'camara',title:`Emenda ${n}`,note:'Evidência oficial',createdAt:Timestamp.now(),read:false});
   batch.set(root.collection('notifications').doc(id('escopo-antigo')),
     {scope:id('outro'),source:'camara',title:'Não visível',createdAt:Timestamp.now(),read:false});
   batch.set(root.collection('programNotifications').doc(id('programa')),
@@ -53,6 +53,10 @@ test('origens independentes isolam tenant, escopo, cursor e recibos', async () =
   await assert.rejects(call(undefined,'amendments','state'), {code:'unauthenticated'});
   const first = await call(uid,'amendments','state');
   assert.equal(first.unread,21);
+  assert.equal((await call(uid,"amendments","summary")).unread,21);
+  const item=await call(uid,"amendments","item",{id:first.events[0].id});
+  assert.equal(item.event.id,first.events[0].id);
+  assert.equal((await call(uid,"amendments","summary")).unread,21);
   assert.equal(first.events.length,20);
   assert.ok(first.nextCursor);
   assert.equal((await call(uid,'amendments','page',{cursor:first.nextCursor})).events.length,1);
@@ -85,4 +89,18 @@ test('origens independentes isolam tenant, escopo, cursor e recibos', async () =
   await f.root.collection('profiles').doc(profile).update({permissionIds:[]});
   await f.root.update({policyRevision:2});
   await assert.rejects(call(uid,'programs','state'), {code:'permission-denied'});
+});
+
+
+test('histórico exclui inclusões e cadastro, pagina além dos descartados e conserva recibos',async()=>{
+ const f=await setupV2(db),profile=await f.custom('changes-'+randomUUID(),['orcamento.emendas.read','orcamento.alertas.mark_read']),uid=await f.user([profile]);
+ const owner={source:'camara',id:'1',name:'Parlamentar sintético',budgetAuthorCode:'9999'},scope=id(randomUUID()),root=db.doc(`amendmentMonitors/${f.tenant}`);
+ await db.doc(`tenants/${f.tenant}`).update({parliamentarian:owner});await root.set({identityFingerprint:amendmentIdentityFingerprint(owner),activeScopes:[{scope,verified:true,year:2026,authorCode:'9999'}]});
+ const batch=db.batch();
+ for(let i=0;i<75;i++)batch.create(root.collection('notifications').doc(id(f.tenant+i)),{scope,title:'Histórico '+i,createdAt:Timestamp.fromMillis(Date.now()-i),read:false,reason:i<50?{type:'new_record',changes:[]}:{type:'status_changed',changes:[{field:'status',previous:'Em análise',current:'Aprovada'}]}});
+ const hidden=id(f.tenant+'hidden');batch.create(root.collection('notifications').doc(hidden),{scope,title:'Cadastro alterado',createdAt:Timestamp.now(),reason:{type:'beneficiary_changed',changes:[{field:'beneficiary',previous:'Nome antigo',current:'Nome novo'}]}});
+ await batch.commit();const call=(action,extra={})=>handleMandatoAlertCenter(db,uid,{version:1,origin:'amendments',action,...extra},{enabled:true,cursorKey:f.key});
+ assert.equal((await call('summary')).unread,25);const first=await call('page');assert.equal(first.events.length,20);assert.ok(first.nextCursor);assert.equal((await call('page',{cursor:first.nextCursor})).events.length,5);
+ await assert.rejects(call('item',{id:hidden}),{code:'not-found'});await assert.rejects(call('read',{id:hidden}),{code:'not-found'});assert.equal((await root.collection('notifications').doc(hidden).get()).exists,true);
+ await call('read',{id:first.events[0].id});assert.equal((await call('summary')).unread,24);
 });

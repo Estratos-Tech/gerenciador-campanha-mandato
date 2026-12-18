@@ -1,3 +1,9 @@
+import {mandatoLegislativeEnabled} from './mandato-legislative-config';
+import {emailHistoryRecord,emailHistoryRef,updateEmailHistory,emailFailure} from "./platform-email-history";
+import {handleDeliveryHealth,trackedWhatsAppSend} from "./delivery-health";
+import {queueLegislativeWhatsApp} from './mandato-legislative-whatsapp';
+import {sendDeliveryHealthWhatsAppTest} from "./whatsapp-assistant";
+import {renderDeliveryTestEmail} from "./account-email-templates";
 import {handleMandatoMyResult} from './mandato-my-result';
 import {resolveMandateDefault} from './mandato-my-result-identity';
 import { readPlatformIamPrincipals } from './mandato-platform-iam';
@@ -262,7 +268,7 @@ export const mandatoIntegrations = onCall({
 }, request => handleMandatoIntegrations(db, request.auth?.uid, request.data, {
   enabled: mandatoIntegrationsEnabled.value(),
 }));
-const mandatoLegislativeEnabled = defineBoolean('MANDATO_LEGISLATIVE_ENABLED', { default: false });
+
 const mandatoMyResultEnabled = defineBoolean('MANDATO_MY_RESULT_ENABLED', { default: false });
 export const mandatoMyResult = onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',secrets:integrationSecretBindings(instagramAnalyticsSecrets)}, request =>
   handleMandatoMyResult(db, request.auth?.uid, request.data, {enabled:mandatoMyResultEnabled.value()}));
@@ -296,20 +302,41 @@ export const mandatoNews = onCall({...callableOptions,timeoutSeconds:120,memory:
   if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
   return handleMandatoNews(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
 });
-const mandatoAlertCenterEnabled = defineBoolean('MANDATO_ALERT_CENTER_ENABLED', { default: false });
+const mandatoAlertCenterEnabled = defineBoolean('MANDATO_ALERT_CENTER_ENABLED', { default: true });
+export const mandatoDeliveryHealth = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey,platformInvitationPassword,defineSecret('BB_BANK_CONFIG_KEY')])},async request=>{
+  const key=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(key))throw new HttpsError('failed-precondition','Paginação indisponível.');
+  return handleDeliveryHealth(db,request.auth?.uid,request.data,{
+    cursorKey:Buffer.from(key,'base64url'),
+    iamProof:request.data?.scope==='platform'&&mandatoPlatformIamEnabled.value()?await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()):undefined,
+    account:uid=>getAuth().getUser(uid),
+    sendEmail:async (email,context)=>{
+      const id=context.id;
+      await emailHistoryRef(db,id).create({...emailHistoryRecord(id,{type:'delivery_test',tenantId:context.tenantId,recipient:email,templateId:'delivery-test'},configurationEncryptionKey(),'sending'),healthEntryId:id});
+      try{const providerId=await deliverPlatformEmail(email,'Teste de entrega · Mandato Prime',renderDeliveryTestEmail());await updateEmailHistory(db,id,'accepted',{providerId});return providerId;}
+      catch(error){const failure=emailFailure(error);await updateEmailHistory(db,id,failure.status,{errorCode:failure.errorCode});throw error;}
+    },
+    sendWhatsApp:(tenant,user,contact)=>sendDeliveryHealthWhatsAppTest(tenant,user,contact),
+  });
+});
 export const mandatoAlertCenter = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
   secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
   if(!mandatoAlertCenterEnabled.value())throw new HttpsError('failed-precondition','Central indisponível.',{reason:'POLICY_UNAVAILABLE'});
   const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
   if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
-  return handleMandatoAlertCenter(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+  return handleMandatoAlertCenter(db,request.auth?.uid,request.data,{enabled:true,legislativeEnabled:mandatoLegislativeEnabled.value(),cursorKey:Buffer.from(configured,'base64url')});
 });
-export const mandatoLegislative = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',concurrency:4}, request =>
+export const mandatoLegislative = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',concurrency:1}, request =>
   handleMandatoLegislative(db, request.auth?.uid, request.data, mandatoLegislativeEnabled.value()));
 export const scheduleLegislativeMonitors = onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 15 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:120},
   () => queueLegislativeMonitors(db,mandatoLegislativeEnabled.value()).then(()=>undefined));
-export const processLegislativeMonitor = onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoLegislativeJobs/{jobId}',timeoutSeconds:540,memory:'512MiB',concurrency:4,maxInstances:4,retry:true},
+export const processLegislativeMonitor = onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoLegislativeJobs/{jobId}',timeoutSeconds:540,memory:'512MiB',concurrency:1,maxInstances:4,retry:true},
   event => processLegislativeMonitorJob(db,event.params.jobId,mandatoLegislativeEnabled.value()).then(()=>undefined));
+export const queueLegislativeWhatsAppAlerts = onDocumentCreated({
+  region,serviceAccount:runtimeServiceAccount,
+  document:'mandatoLegislative/{tenantId}/monitors/{monitorId}/events/{eventId}',retry:true,
+}, event => queueLegislativeWhatsApp(db,event.params.tenantId,event.params.monitorId,event.params.eventId,mandatoLegislativeEnabled.value()).then(()=>undefined));
 const mandatoPoliticalEnabled = defineBoolean('MANDATO_POLITICAL_ENABLED', { default: false });
 const mandatoIntakeTokenKey=integrationCredentialParam('MANDATO_INTAKE_TOKEN_KEY');
 export const mandatoIntake=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoIntakeTokenKey])},request=>
@@ -547,14 +574,20 @@ async function markProfileCompletionNotification(
     );
 }
 
-async function sendWhatsappTemplate(phone: string) {
+async function sendWhatsappTemplate(phone:string, context?:{id:string;tenantId?:string}) {
+  return trackedWhatsAppSend(db,{key:context?.id?'classic:'+context.id:undefined,tenantId:context?.tenantId||null,source:'profile_completion',recipient:phone},()=>rawSendWhatsappTemplate(phone));
+}
+async function sendWhatsappText(phone:string,body:string,context?:{id:string;tenantId?:string}) {
+  return trackedWhatsAppSend(db,{key:context?.id?'classic:'+context.id:undefined,tenantId:context?.tenantId||null,source:'music_communication',recipient:phone},()=>rawSendWhatsappText(phone,body));
+}
+async function rawSendWhatsappTemplate(phone: string) {
   const token = (await integrationSecretValue(metaToken)).trim();
   const phoneNumberId = (await integrationSecretValue(whatsappPhoneNumberId)).trim();
   if (!token || !phoneNumberId)
-    throw new HttpsError(
+    throw Object.assign(new HttpsError(
       'failed-precondition',
       'A integração do WhatsApp não está configurada.',
-    );
+    ),{beforeSend:true});
   const response = await fetch(
     `https://graph.facebook.com/v26.0/${encodeURIComponent(phoneNumberId)}/messages`,
     {
@@ -584,19 +617,19 @@ async function sendWhatsappTemplate(phone: string) {
         `Erro ${response.status}`,
       500,
     );
-    throw new Error(detail || 'A Meta recusou o envio.');
+    throw Object.assign(new Error(detail || 'A Meta recusou o envio.'),{sendRejected:true});
   }
   return cleanText(payload?.messages?.[0]?.id, 300);
 }
 
-async function sendWhatsappText(phone: string, body: string) {
+async function rawSendWhatsappText(phone: string, body: string) {
   const token = (await integrationSecretValue(metaToken)).trim();
   const phoneNumberId = (await integrationSecretValue(whatsappPhoneNumberId)).trim();
   if (!token || !phoneNumberId)
-    throw new HttpsError(
+    throw Object.assign(new HttpsError(
       'failed-precondition',
       'A integração do WhatsApp não está configurada.',
-    );
+    ),{beforeSend:true});
   const response = await fetch(
     `https://graph.facebook.com/v26.0/${encodeURIComponent(phoneNumberId)}/messages`,
     {
@@ -631,7 +664,7 @@ async function sendWhatsappText(phone: string, body: string) {
     ]
       .filter(Boolean)
       .join(' · ');
-    throw new Error(diagnostic);
+    throw Object.assign(new Error(diagnostic),{sendRejected:true});
   }
   return cleanText(payload?.messages?.[0]?.id, 300);
 }
@@ -677,6 +710,7 @@ async function sendManualMusicCommunication(
     .map((person: any) => ({
       id: person.id,
       name: cleanText(person.name, 180),
+      tenantId: typeof person.tenantId === "string" ? person.tenantId : undefined,
       phone: whatsappRecipient(person.phone),
     }));
   if (!recipients.length)
@@ -723,7 +757,7 @@ async function sendManualMusicCommunication(
           createdAt: FieldValue.serverTimestamp(),
         });
         try {
-          const messageId = await sendWhatsappText(person.phone, body);
+          const messageId = await sendWhatsappText(person.phone, body,{id:notificationRef.id,tenantId:person.tenantId});
           accepted += 1;
           await notificationRef.set(
             {
@@ -796,6 +830,7 @@ async function sendMissingChurchCompletionCampaign(profile: {
     .map((record) => ({
       id: record.id,
       name: cleanText(record.data().name, 180),
+      tenantId: typeof record.data().tenantId === "string" ? record.data().tenantId : undefined,
       phone: whatsappRecipient(record.data().phone),
     }));
   if (!recipients.length)
@@ -841,7 +876,7 @@ async function sendMissingChurchCompletionCampaign(profile: {
           createdAt: FieldValue.serverTimestamp(),
         });
         try {
-          const messageId = await sendWhatsappTemplate(person.phone);
+          const messageId = await sendWhatsappTemplate(person.phone,{id:notificationRef.id,tenantId:person.tenantId});
           accepted += 1;
           await notificationRef.set(
             {

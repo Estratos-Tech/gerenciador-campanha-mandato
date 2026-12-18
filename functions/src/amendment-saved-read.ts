@@ -1,3 +1,5 @@
+import {encodeCoverage,type CoverageReport} from "./amendment-coverage";
+import {enrichDashboard} from "./amendment-dashboard-indicators";
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
 import type {
@@ -23,6 +25,11 @@ import { coverageForAmendment } from "./amendment-source-coverage";
 import type { Evidence, Unified } from "./amendments-unified";
 import { summarizeAmendment } from "./amendment-card/summary";
 import type { Unified as CardInput } from "./amendment-card/amendments-types";
+
+import { encodeDashboard, decodeDashboard, compactDashboard, dashboardProjection, type SavedDashboardSummary } from "./amendment-dashboard";
+import { projectMandatoBudgetSummary } from "./mandato-budget-summary";
+import { sourceIsPartial } from "./amendment-public-policy";
+import { isDisplayedAmendmentSource } from "./amendment-card/source-visibility";
 
 export const pageSize = 20;
 const invalid = () => {
@@ -213,15 +220,20 @@ export async function stageSavedRevision(
   programs: TransferProgramIdentity[],
   sources: FinancialSourceCoverage[],
   date: Date,
+  dashboard?: SavedDashboardSummary,
+  coverage?: CoverageReport,
 ) {
   const projected = rows.map((row) =>
     projectSavedRow(row, programs, sources, date),
   );
   const revision = digest([
-    2,
+    3,
     sources,
     projected.map((p) => [p.row, p.listed]),
+    dashboard ?? null,
+    coverage ?? null,
   ]);
+  for (const item of projected) Object.assign(item.listed, {coverageIssueCount: coverage ? coverage.items.find(row=>row.amendment===item.row.amendment)?.issues.length??0 : null});
   const generation = scope.collection("consultations").doc(revision);
   if ((await generation.get()).exists) return revision;
   const writes: (() => Promise<unknown>)[] = [];
@@ -259,6 +271,17 @@ export async function stageSavedRevision(
     );
   }
   flush();
+  if (dashboard) {
+    const encoded = encodeDashboard(dashboard);
+    encoded.parts.forEach((payload, index) => writes.push(() => generation.collection("dashboardParts").doc(String(index)).set({payload})));
+    writes.push(() => generation.collection("dashboard").doc("summary").set({version: 1, year: dashboard.year,
+      parts: encoded.parts.length, hash: encoded.hash}));
+  }
+  if (coverage) {
+    const encoded = encodeCoverage(coverage);
+    encoded.parts.forEach((payload,index)=>writes.push(()=>generation.collection("coverageParts").doc(String(index)).set({payload})));
+    writes.push(()=>generation.collection("coverage").doc("summary").set({version:1,year:coverage.year,parts:encoded.parts.length,hash:encoded.hash}));
+  }
   for (let i = 0; i < writes.length; i += 20)
     await Promise.all(writes.slice(i, i + 20).map((write) => write()));
   await generation.set({
@@ -324,11 +347,11 @@ export async function readScope(
   const revision: string =
     data.consultationRevision || "legacy-" + data.generatedAt.toMillis();
   const sources: FinancialSourceCoverage[] =
-    data.consultationSources ||
+    (data.consultationSources ||
     Object.entries(data.sourceStatuses || {}).map(([source, status]) => ({
       source,
       status: String(status),
-    }));
+    }))).filter((entry: FinancialSourceCoverage) => isDisplayedAmendmentSource(entry.source));
   const freshness = cacheFreshness({
     ...data,
     schemaVersion: data.schemaVersion,
@@ -348,6 +371,8 @@ export async function readScope(
     code,
     revision,
     legacy: !data.consultationRevision,
+    lastSiopRevision: typeof data.lastSiopRevision === 'string' && /^[a-f0-9]{64}$/.test(data.lastSiopRevision) ? data.lastSiopRevision : null,
+    dashboardObservations: data.dashboardObservations,
     meta: {
       ...freshness,
       partial: freshness.partial || data.schemaVersion === 1,
@@ -357,7 +382,7 @@ export async function readScope(
     generation: ref.collection("consultations").doc(revision),
   };
 }
-type Scope = NonNullable<Awaited<ReturnType<typeof readScope>>>;
+export type Scope = NonNullable<Awaited<ReturnType<typeof readScope>>>;
 function validRow(
   row: Unified | undefined,
   scope: Scope,
@@ -661,4 +686,72 @@ export async function readSavedEvidence(
   if (!evidence || evidence.code !== code || evidence.year !== scope.year)
     throw new HttpsError("not-found", "Emenda indisponível neste retrato.");
   return evidence;
+}
+
+/** Authorized revision read. Old revisions remain readable without external collection. */
+export async function readSavedDashboard(tx: Transaction, scope: Scope) {
+  const snapshot = await tx.get(scope.generation.collection("dashboard").doc("summary"));
+  const metadata = snapshot.data();
+  if (!metadata) return null;
+  if (metadata.version !== 1 || metadata.year !== scope.year || !Number.isInteger(metadata.parts) || metadata.parts < 1 || metadata.parts > 40)
+    throw new HttpsError("failed-precondition", "Resumo executivo incompatível.");
+  const docs = await tx.getAll(...Array.from({length: metadata.parts}, (_, i) => scope.generation.collection("dashboardParts").doc(String(i))));
+  const executiveSummary = decodeDashboard(docs.map(doc => doc.get("payload")), metadata.hash);
+  if (executiveSummary.year !== scope.year) throw new HttpsError("failed-precondition", "Resumo fora do exercício autorizado.");
+  return {...scope.meta, rows: [], page: 1, hasMore: false, total: executiveSummary.amendments,
+    executiveSummary:enrichDashboard(executiveSummary,scope.meta.generatedAt!,scope.revision,scope.dashboardObservations), revision: scope.revision, readMode: "materialized" as const};
+}
+
+/** Only previous successful revisions of the same authorized scope are candidates. */
+async function* previousSiopPortraits(tx: Transaction, scope: Scope) {
+  const collection = scope.ref.collection('consultations');
+  const documents = scope.lastSiopRevision ? [await tx.get(collection.doc(scope.lastSiopRevision))] :
+    (await tx.get(collection.select('sources', 'count').limit(101))).docs;
+  if (documents.length > 100) return;
+  const candidates = documents.flatMap(doc => {
+    const sources = (doc.get('sources') as FinancialSourceCoverage[] | undefined)?.filter(source => isDisplayedAmendmentSource(source.source));
+    const siop = sources?.find(source => source.source === 'siop' && source.status === 'ok');
+    const observedAt = doc.createTime?.toMillis() ?? 0;
+    if (!sources || !siop?.successAt || !observedAt || !doc.get('count') ||
+      (doc.id !== scope.revision && observedAt > (scope.meta.generatedAt ?? 0))) return [];
+    return [{doc, sources, observedAt, successAt: siop.successAt}];
+  }).sort((a,b) => b.observedAt - a.observedAt);
+  for (const {doc, sources, observedAt, successAt} of candidates) {
+    const details = await tx.get(doc.ref.collection('details'));
+    if (details.size !== doc.get('count')) continue;
+    const rows = details.docs.map(detail => detail.get('row') as Unified);
+    if (rows.some((row, index) => !validRow(row, scope, details.docs[index].id)) || !rows.some(row => row.rows.some(record => record.source === 'siop'))) continue;
+    yield {doc, sources, observedAt, successAt, rows};
+  }
+}
+
+/** Historical beneficiaries are discovery references, not newly collected SIOP values. */
+export async function readPreviousSiopReferences(tx: Transaction, scope: Scope) {
+  for await (const {doc, successAt, rows} of previousSiopPortraits(tx, scope)) {
+    const records = rows.flatMap(row => row.rows.filter(record =>
+      record.source === 'siop' && record.amendment === row.amendment &&
+      (record.year === undefined || record.year === scope.year)));
+    if (records.length) return {rows: records, revision: doc.id, successAt};
+  }
+  return null;
+}
+
+/** Recover a previously observed, scoped portrait when the active SIOP data disappeared. */
+export async function readPreviousSiopDashboard(tx: Transaction, scope: Scope) {
+  const activeSiop = scope.meta.sources.find(source => source.source === 'siop');
+  if (activeSiop?.status === 'ok') return null;
+  for await (const {doc, sources, observedAt, rows} of previousSiopPortraits(tx, scope)) {
+    const previousScope = {...scope, revision: doc.id, generation: doc.ref,
+      meta: {...scope.meta, generatedAt: observedAt, sources, stale: true, partial: true, cacheStatus: 'partial' as const}};
+    const saved = await readSavedDashboard(tx, previousScope);
+    const projected = saved?.executiveSummary ?? enrichDashboard(compactDashboard(projectMandatoBudgetSummary(
+      {year: scope.year, authorCode: scope.code}, dashboardProjection(rows, sources, []),
+      !sources.some(source => sourceIsPartial(source.status)))), observedAt, doc.id, scope.dashboardObservations);
+    if (!projected.metrics.find(metric => metric.key === 'budget')?.contributions.some(item => item.coverage === 'confirmed' && item.amount !== null)) continue;
+    const currentStatus = activeSiop?.status === 'not_configured' ? 'acesso não utilizado na última coleta' : 'coleta indisponível ou incompleta';
+    return {...previousScope.meta, rows: [], page: 1, hasMore: false, total: projected.amendments,
+      executiveSummary: projected, revision: doc.id, readMode: 'historical' as const,
+      message: `Retrato anterior recuperado. SIOP: ${currentStatus}. Para obter dados atuais, atualize as fontes com uma conta que tenha acesso SIOP configurado.`};
+  }
+  return null;
 }

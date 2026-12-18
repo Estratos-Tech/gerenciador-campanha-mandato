@@ -266,3 +266,25 @@ test('RSS e logs C02 usam grants próprios, identidade persistida e projeções 
   await assert.rejects(pending,{code:'permission-denied'});
   await assert.rejects(call(webUser,webInput),{code:'permission-denied'});
 });
+
+
+test('contagens separadas e páginas de alertas excedem a primeira página sem coleta e sem leitura implícita',async()=>{
+ const f=await setupV2(db),profile=await f.custom('news-center-'+randomUUID(),['politica.noticias.read','politica.noticias.mark_read']);
+ const uid=await f.user([profile]),other=await f.user([profile]);
+ await db.doc(`tenants/${f.tenant}`).update({parliamentarian:identity});
+ const key=monitorIdentity(identity).key,events=db.collection(`mandateAlertTenants/${f.tenant}/events`),batch=db.batch();
+ for(let i=0;i<44;i++)batch.set(events.doc(id(f.tenant+i)),{tenantId:f.tenant,identityKey:key,category:i<23?'official':'news',title:'Alerta '+i,observedAt:Timestamp.fromMillis(Date.now()+i),publishedAt:'2026-12-16',read:false});
+ batch.set(events.doc(id(f.tenant+'baseline')),{tenantId:f.tenant,identityKey:key,category:'news',baseline:true,title:'Base anterior',read:true});
+ batch.set(events.doc(id(f.tenant+'foreign')),{tenantId:f.tenant,identityKey:'foreign',category:'official',read:false});await batch.commit();
+ const call=(actor,action,extra={})=>handleMandatoNews(db,actor,{version:1,action,...extra},{enabled:true,cursorKey:f.key});
+ assert.deepEqual((await call(uid,'alertSummary')).unread,{official:23,news:21});
+ const page=await call(uid,'alertPage',{category:'official'});assert.equal(page.events.length,20);assert.ok(page.nextCursor);
+ assert.equal((await call(uid,'alertPage',{category:'official',cursor:page.nextCursor})).events.length,3);
+ await assert.rejects(call(other,'alertPage',{category:'official',cursor:page.nextCursor}),{code:'invalid-argument'});
+ await assert.rejects(call(uid,'alertPage',{category:'news',cursor:page.nextCursor}),{code:'invalid-argument'});
+ assert.equal((await call(uid,'alertItem',{category:'official',id:page.events[0].id})).event.id,page.events[0].id);
+ assert.deepEqual((await call(uid,'alertSummary')).unread,{official:23,news:21});
+ await call(uid,'read',{id:page.events[0].id});assert.deepEqual((await call(uid,'alertSummary')).unread,{official:22,news:21});
+ assert.deepEqual((await call(other,'alertSummary')).unread,{official:23,news:21});
+ await assert.rejects(call(uid,'alertItem',{category:'news',id:page.events[0].id}),{code:'not-found'});
+});

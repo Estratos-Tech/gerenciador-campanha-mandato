@@ -116,7 +116,6 @@ export function projectHousePosition(input:{
 }):HousePosition{
   const checkedAt=new Date().toISOString(),currentExecution=input.year===input.executionYear;
   if(!currentExecution)return {...unavailableHousePosition(input.year,input.executionYear,`A comparação e o cenário são publicados somente para a execução vigente (${input.executionYear}).`),sourcePublishedAt:input.sourcePublishedAt,checkedAt};
-  if(!Number.isFinite(input.quota)||input.quota<=0)throw new Error('A cota individual confirmada não está disponível no retrato vigente.');
   if(!input.sourcePublishedAt||!Number.isFinite(Date.parse(input.sourcePublishedAt)))throw new Error('Posição temporal da fonte comparativa indisponível.');
   const deputyNames=new Map(input.deputies.map(row=>[normalize(row.name),row]));
   const authorCodes=new Set(input.authors.map(row=>row.code));
@@ -132,7 +131,7 @@ export function projectHousePosition(input:{
   const own=chamber.find(author=>author.code===input.authorCode);
   const ownDeputy=own&&deputyNames.get(normalize(own.name));
   if(!own||!ownDeputy)throw new Error('Parlamentar fora do universo comparativo confirmado da Câmara.');
-  const quota=cents(input.quota);if(quota<=0)throw new Error('Cota comparativa sem base positiva.');
+  const quota=Number.isFinite(input.quota)&&input.quota>0?cents(input.quota):null;
   const stateAuthors=chamber.filter(author=>deputyNames.get(normalize(author.name))!.state===ownDeputy.state);
   const ownPaid=cents(own.paid),awaiting=Math.max(0,cents(own.committed)-ownPaid),projectedPaid=ownPaid+awaiting;
   if(!Number.isSafeInteger(awaiting)||!Number.isSafeInteger(projectedPaid))throw new Error('Cenário acima da precisão segura.');
@@ -144,13 +143,13 @@ export function projectHousePosition(input:{
   };
   const complete=chamber.length===input.deputies.length;
   return {year:input.year,executionYear:input.executionYear,currentExecution:true,status:'available' as const,coverage:complete?'confirmed' as const:'partial' as const,rank,
-    totalDeputies:chamber.length,paidPercentage:Number((ownPaid/quota*100).toFixed(2)),
+    totalDeputies:chamber.length,paidPercentage:quota?Number((ownPaid/quota*100).toFixed(2)):null,
     houseAveragePercentage:null,stateAveragePercentage:null,state:ownDeputy.state,committedAwaitingPayment:awaiting/100,
-    projectedRank,quota:quota/100,sourcePublishedAt:input.sourcePublishedAt,checkedAt,
+    projectedRank,quota:quota===null?null:quota/100,sourcePublishedAt:input.sourcePublishedAt,checkedAt,
     rankingBasis:'PUBLISHED_RP6_PAID_INCLUDING_REMAINS' as const,houseAveragePaid:average(chamber),stateAveragePaid:average(stateAuthors),
     universe:{definition:'CURRENT_DEPUTIES_EXACT_NAME' as const,expected:input.deputies.length,matched:chamber.length,excludedAuthors:input.authors.length-chamber.length},
     scenario:{kind:'SIMULATION' as const,additionalPaid:awaiting/100,projectedPaid:projectedPaid/100,rank:projectedRank},provenance:null,
-    message:`RP6 do exercício vigente: pago no exercício mais restos pagos. ${complete?'Universo completo':'Cobertura parcial: posição e médias apenas entre os deputados conciliados; não representam a classificação de toda a Câmara.'} Correspondência exata e unívoca de nome no arquivo oficial. Empates compartilham posição. Médias em reais; percentuais médios indisponíveis sem cotas individuais dos pares. O cenário simula pagamento do saldo empenhado e não prevê pagamento.`};
+    message:`RP6 do exercício vigente: pago no exercício mais restos pagos. ${complete?'Universo completo':'Cobertura parcial: posição e médias apenas entre os deputados conciliados; não representam a classificação de toda a Câmara.'} Correspondência exata e unívoca de nome no arquivo oficial. Empates compartilham posição. Médias em reais; percentuais médios indisponíveis sem cotas individuais dos pares.${quota===null?' Percentual pessoal indisponível sem cota individual confirmada.':''} O cenário simula pagamento do saldo empenhado e não prevê pagamento.`};
 }
 
 async function loadHousePosition(year:number,executionYear:number,authorCode:string,quota:number):Promise<HousePosition>{

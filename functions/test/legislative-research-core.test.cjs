@@ -9,3 +9,11 @@ test('rejeita rótulo genérico no lugar da descrição da lacuna',()=>{
  const idea={title:'Acesso escolar',gap:'Hipótese de lacuna.',proposal:'P',differences:'D',review:'R',evidenceIds:['camara-1']};
  assert.throws(()=>parseAnalysis(JSON.stringify({ideas:[idea]}),[{id:'camara-1'}]),/não descreveu a lacuna/);
 });
+
+test('metadados oficiais mantêm a data civil e o órgão, sem usar data de captura ou inventar valores', () => {
+ const {officialEvidenceMetadata} = require('../lib/legislative-research-core');
+ assert.deepEqual(officialEvidenceMetadata({dataApresentacao: '2026-12-10T23:30:00-03:00', statusProposicao: {siglaOrgao: 'CSSF'}}), {date: '2026-12-10', organ: 'CSSF'});
+ assert.deepEqual(officialEvidenceMetadata({documento: {dataApresentacao: '2026-12-11 08:00:00'}, autuacoes: [{nomeEnteControleAtual: 'CAS'}, {nomeEnteControleAtual: 'CAS'}]}), {date: '2026-12-11', organ: 'CAS'});
+ assert.deepEqual(officialEvidenceMetadata({dataApresentacao: '2026-02-30', capturedAt: '2026-12-10', statusProposicao: {siglaOrgao: {name: 'CSSF'}}}), {});
+ assert.deepEqual(officialEvidenceMetadata({}), {});
+});

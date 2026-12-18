@@ -472,6 +472,21 @@ test("C02 v2 abre mapa territorial somente com grant específico e destino dispo
   assert.deepEqual((await f.as(unrelated, { action: "getNavigationContext" }, { availableDestinationIds })).destinationIds, ["political.leaders"]);
   assert.deepEqual((await f.as(authorized, { action: "getNavigationContext" })).destinationIds, []);
 });
+test("C02 v2 anuncia Lideranças para leitura ou escrita, sem conceder a outra ação", async () => {
+  const f = await setupV2(db);
+  const write = await f.custom("leader-write-" + randomUUID(), ["politica.liderancas.write"]);
+  const reader = await f.custom("leader-read-" + randomUUID(), ["politica.liderancas.read"]);
+  const writer = await f.user([write]);
+  const viewer = await f.user([reader]);
+  const request = { action: "getNavigationContext" };
+  const options = { availableDestinationIds: ["political.leaders"] };
+  const writerContext = await f.as(writer, request, options);
+  assert.deepEqual(writerContext.destinationIds, ["political.leaders"]);
+  assert.deepEqual(writerContext.effectivePermissionIds, ["politica.liderancas.write"]);
+  const viewerContext = await f.as(viewer, request, options);
+  assert.deepEqual(viewerContext.destinationIds, ["political.leaders"]);
+  assert.deepEqual(viewerContext.effectivePermissionIds, ["politica.liderancas.read"]);
+});
 test("C02 v2 separa destino de planos TSE da produção legislativa", async () => {
   const f = await setupV2(db);
   const plans = await f.custom("electoral-plans-" + randomUUID(), ["legislativo.planos-eleitorais.read"]);

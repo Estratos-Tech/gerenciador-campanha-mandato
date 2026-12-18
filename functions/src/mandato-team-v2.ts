@@ -49,7 +49,7 @@ export const V2_DESTINATIONS: ReadonlyArray<readonly [string, readonly string[]]
   ["budget.coach", ["orcamento.emendas.read"]],
   ["budget.assistant", ["orcamento.emendas.read"]],
   ["political.myResult", ["politica.resultados.meu.read"]],
-  ["political.leaders", ["politica.liderancas.read"]],
+  ["political.leaders", ["politica.liderancas.read", "politica.liderancas.write"]],
   ["political.reception", ["politica.recepcao.read"]],
   ["political.territory", ["politica.territorio.read"]],
   ["political.officialNews", ["politica.noticias.read"]],

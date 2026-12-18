@@ -11,7 +11,7 @@ import { emailPreference, emailPreferenceRef } from './alert-delivery';
 import { validPeriod } from './mandate-content';
 import { cachedWebNewsQuery, type WebNewsCacheInput, type WebNewsResult } from './mandate-web-news-cache';
 
-type Input = { version: 1; action: 'state' | 'publicationPage' | 'read' | 'readAll' | 'runNow' | 'backfillPeriod' | 'preferences' | 'savePreferences' | 'deliveries' | 'webNews' | 'searchLogs'; start?: string; end?: string;
+type Input = { version: 1; action: 'alertSummary' | 'alertPage' | 'alertItem' | 'state' | 'publicationPage' | 'read' | 'readAll' | 'runNow' | 'backfillPeriod' | 'preferences' | 'savePreferences' | 'deliveries' | 'webNews' | 'searchLogs'; start?: string; end?: string;
   category?: 'official' | 'news'; archive?: boolean; cursor?: string; id?: string;
   emailOfficial?: boolean; emailNews?: boolean; expectedRevision?: number; operationId?: string };
 const invalid = (): never => { throw new HttpsError('invalid-argument', 'Consulta de notícias inválida.'); };
@@ -20,12 +20,16 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pa
 export function parseMandatoNewsInput(value: unknown): Input {
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
   const q = value as Record<string, unknown>;
-  if (q.version !== 1 || !['state', 'publicationPage', 'read', 'readAll', 'runNow', 'backfillPeriod', 'preferences', 'savePreferences', 'deliveries', 'webNews', 'searchLogs'].includes(String(q.action))) invalid();
-  const fields = q.action === 'publicationPage' ? ['version', 'action', 'start', 'end', 'category', 'archive', 'cursor'] :
+  if (q.version !== 1 || !['alertSummary', 'alertPage', 'alertItem', 'state', 'publicationPage', 'read', 'readAll', 'runNow', 'backfillPeriod', 'preferences', 'savePreferences', 'deliveries', 'webNews', 'searchLogs'].includes(String(q.action))) invalid();
+  const fields = q.action === 'alertPage' ? ['version','action','category','cursor'] : q.action === 'alertItem' ? ['version','action','category','id'] : q.action === 'publicationPage' ? ['version', 'action', 'start', 'end', 'category', 'archive', 'cursor'] :
     q.action === 'backfillPeriod' || q.action === 'webNews' ? ['version', 'action', 'start', 'end'] :
     q.action === 'read' ? ['version', 'action', 'id'] :
     q.action === 'savePreferences' ? ['version', 'action', 'emailOfficial', 'emailNews', 'expectedRevision', 'operationId'] : ['version', 'action'];
   if (Object.keys(q).some(key => !fields.includes(key))) invalid();
+  if (q.action === 'alertPage' || q.action === 'alertItem') {
+    if (!['official','news'].includes(String(q.category))) invalid();
+    if(q.cursor!==undefined&&(typeof q.cursor!=='string'||q.cursor.length>216))invalid();
+  }
   if (q.action === 'publicationPage') {
     try { publicationRange(q.start, q.end, today()); } catch { invalid(); }
     if (q.category !== undefined && q.category !== 'official' && q.category !== 'news') invalid();
@@ -39,7 +43,7 @@ export function parseMandatoNewsInput(value: unknown): Input {
     if (typeof q.start !== 'string' || typeof q.end !== 'string') invalid();
     try { validPeriod(q.start as string, q.end as string); } catch { invalid(); }
   }
-  if (q.action === 'read' && (typeof q.id !== 'string' || !/^[a-f0-9]{64}$/.test(q.id))) invalid();
+  if ((q.action === 'read' || q.action === 'alertItem') && (typeof q.id !== 'string' || !/^[a-f0-9]{64}$/.test(q.id))) invalid();
   if (q.action === 'savePreferences' && (typeof q.emailOfficial !== 'boolean' || typeof q.emailNews !== 'boolean' ||
       !Number.isSafeInteger(q.expectedRevision) || (q.expectedRevision as number) < 0 ||
       typeof q.operationId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(q.operationId))) invalid();
@@ -74,6 +78,25 @@ export async function handleMandatoNews(db: Firestore, uid: string | undefined, 
   const scope = await current();
   const root = db.collection('mandateAlertTenants').doc(scope.tenantId);
   const events = root.collection('events');
+  if(input.action==='alertSummary') {
+    const [official,news]=await Promise.all(['official','news'].map(category=>individualUnreadCount(db,scope.tenantId,uid,'mandate',events,[scope.identityKey],'identityKey',row=>row.category===category&&row.baseline!==true)));
+    const fresh=await current();if(fresh.tenantId!==scope.tenantId||fresh.identityKey!==scope.identityKey)throw new HttpsError('permission-denied','Identidade alterada.');
+    return {version:1,unread:{official,news},scopeStatus:'ready'};
+  }
+  if(input.action==='alertPage'||input.action==='alertItem') {
+    const cursorScope=['mandatoNews.alertPage.v1',scope.tenantId,uid,scope.identityKey,input.category!] as const;
+    const id=input.action==='alertItem'?input.id:input.cursor?decodeScopedCursor(input.cursor,options.cursorKey,cursorScope):undefined;
+    if(input.cursor&&!id)throw new HttpsError('invalid-argument','Página inválida.');
+    const all=(await events.where('identityKey','==',scope.identityKey).get()).docs.filter(doc=>doc.get('category')===input.category&&doc.get('baseline')!==true)
+      .sort((a,b)=>(b.get('observedAt')?.toMillis?.()??0)-(a.get('observedAt')?.toMillis?.()??0)||b.id.localeCompare(a.id));
+    const anchor=id?all.findIndex(doc=>doc.id===id):-1;
+    if(id&&anchor<0)throw new HttpsError(input.action==='alertItem'?'not-found':'invalid-argument','Alerta indisponível neste escopo.');
+    const rows=input.action==='alertItem'?[all[anchor]]:all.slice(anchor+1,anchor+21);
+    const flags=await individualReadFlags(db,scope.tenantId,uid,'mandate',rows);
+    const fresh=await current();if(fresh.tenantId!==scope.tenantId||fresh.identityKey!==scope.identityKey)throw new HttpsError('permission-denied','Identidade alterada.');
+    if(input.action==='alertItem')return {version:1,event:project(rows[0],flags)};
+    return {version:1,events:rows.map(doc=>project(doc,flags)),nextCursor:anchor+21<all.length?encodeScopedCursor(rows.at(-1)!.id,options.cursorKey,cursorScope):null};
+  }
   if (input.action === 'webNews') {
     const result = await (options.webNews ?? (value => cachedWebNewsQuery(value, { db })))(
       { tenantId: scope.tenantId, identity: scope.identity, start: input.start!, end: input.end! });

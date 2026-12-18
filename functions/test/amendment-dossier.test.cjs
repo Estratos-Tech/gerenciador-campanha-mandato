@@ -22,12 +22,14 @@ test('modalidade direta e ação especial não exigem parceria comum',()=>{
   assert.ok(!special.includes('parcerias'));
 });
 
-test('rota social e educacional indica fonte nova sem atribuir consulta a snapshot legado',()=>{
-  for(const [unit,source,legacy] of [['55901','fnas','estruturasuas'],['26901','fnde','simec-fnde']]){
-    const d=buildDossier([row('siop','s1',{budgetUnit:unit}),row(legacy,'antigo')],[],{committed:null,settled:null,paid:null},[]);
-    assert.equal(d.route.coverage.find(c=>c.source===source).status,'not_connected');
-    assert.ok(!d.route.coverage.some(c=>c.source===legacy));
-  }
+test('rota social identifica FNAS e educação preserva classificação sem exibir fonte inexistente',()=>{
+  const summary={committed:null,settled:null,paid:null};
+  const social=buildDossier([row('siop','s1',{budgetUnit:'55901'}),row('estruturasuas','antigo')],[],summary,[]);
+  assert.equal(social.route.coverage.find(c=>c.source==='fnas').status,'not_connected');
+  assert.ok(!social.route.coverage.some(c=>c.source==='estruturasuas'));
+  const education=buildDossier([row('siop','s1',{budgetUnit:'26901'}),row('simec-fnde','antigo')],[],summary,[]);
+  assert.equal(education.route.sector,'education');
+  assert.ok(!education.route.coverage.some(c=>['fnde','simec-fnde'].includes(c.source)));
 });
 
 test('memória usa apenas o total consolidado e enumera parcelas excluídas',()=>{

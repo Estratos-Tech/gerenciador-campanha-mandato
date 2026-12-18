@@ -60,11 +60,11 @@ export function projectMandatoBudgetOrgans(rows:readonly BudgetOrganInput[],scop
         let value:number|null=null;
         if(metric?.coverage!=='conflict'){
           if(single===organ.code&&scopeComplete&&metric?.coverage==='confirmed'&&metric.amount!==null)value=metric.amount;
-          else if((key==='budget'||key==='indications')&&metric){
+          else if(metric){
             const entries=metric.included.filter(entry=>{
               const equivalent=[...metric.included,...metric.excluded].filter(candidate=>candidate.source===entry.source&&candidate.deduplicationKey===entry.deduplicationKey);
               const matches=own.filter(record=>equivalent.some(candidate=>record.source===candidate.source&&record.id===candidate.sourceRecordId));
-              return matches.length>0&&matches.every(record=>catalog.get(record.budgetUnit??'')?.code===organ.code);
+              return matches.length>0&&matches.every(record=>(record.source==='siop'||record.source==='transparencia'&&record.officialClassification===true)&&catalog.get(record.budgetUnit??'')?.code===organ.code);
             });
             let total=0,known=0;for(const entry of entries)if(typeof entry.value==='number'&&Number.isFinite(entry.value)){
               total+=cents(entry.value);known++;if(!Number.isSafeInteger(total))throw new Error('Parcela por órgão acima da precisão segura.');

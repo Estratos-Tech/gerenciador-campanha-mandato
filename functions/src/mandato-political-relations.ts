@@ -410,6 +410,14 @@ export async function handleMandatoPoliticalRelations(
       const ref = profileRef.collection(collection[family]).doc(recordId),
         saved = (await tx.get(ref)).data();
       if (saved) bound(saved, q.leaderId, leader.source);
+      if (q.action === "unlinkRelation") {
+        const relation = bound(saved, q.leaderId, leader.source);
+        if (relation.kind !== "event" && relation.kind !== "amendment")
+          throw new HttpsError("failed-precondition", "Referência indisponível.");
+        const targetGrants = permissions(relation.kind, true).filter(grant => !grants.includes(grant));
+        assertPermissions(actor, targetGrants);
+        grants.push(...targetGrants);
+      }
       if (q.action === "getVisit" || q.action === "getDemand")
         return { version: 1, ...record(recordId, bound(saved, q.leaderId, leader.source)) };
       if (q.action === "getRelation")

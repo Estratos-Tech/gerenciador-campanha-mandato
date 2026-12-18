@@ -4,8 +4,8 @@ const {markAllNotificationsRead,unreadNotificationCounts}=require('../lib/amendm
 
 function fixture(){
   const docs=new Map([
-    ['amendmentMonitors/tenant/notifications/a',{scope:'current',read:false}],
-    ['amendmentMonitors/tenant/notifications/b',{scope:'current',read:false}],
+    ['amendmentMonitors/tenant/notifications/a',{scope:'current',read:false,reason:{type:'paid_changed',changes:[{field:'paid',previous:'0',current:'1'}]}}],
+    ['amendmentMonitors/tenant/notifications/b',{scope:'current',read:false,reason:{type:'paid_changed',changes:[{field:'paid',previous:'0',current:'1'}]}}],
     ['amendmentMonitors/tenant/notifications/c',{scope:'other',read:false}],
     ['amendmentMonitors/tenant/programNotifications/d',{scope:'program',read:false}],
     ['amendmentMonitors/tenant/programNotifications/e',{scope:'program',read:true}],
@@ -14,6 +14,7 @@ function fixture(){
   const collection=path=>{
     const filters=[];
     const query={
+      select(){return query;},
       doc:id=>ref(path+'/'+id),
       where(field,operator,value){assert.equal(operator,'==');filters.push([field,value]);return query;},
       async get(){return {docs:[...docs].filter(([key,value])=>key.startsWith(path+'/')&&!key.slice(path.length+1).includes('/')&&filters.every(([field,valueExpected])=>value[field]===valueExpected)).map(([key,value])=>({id:key.split('/').at(-1),data:()=>value,ref:ref(key)}))};},

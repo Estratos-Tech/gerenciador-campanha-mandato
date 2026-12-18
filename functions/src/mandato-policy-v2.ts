@@ -27,7 +27,7 @@ export function v2Fail(
 }
 export const v2Invalid = (): never => v2Fail("INVALID_REQUEST", "invalid-argument");
 export { V2_ADMIN_ACTIONS, V2_PERMISSIONS } from "./mandato-permission-catalog";
-import { V2_PERMISSIONS, V2_STRATEGY_ACTIONS } from "./mandato-permission-catalog";
+import { V2_PERMISSIONS, V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
 const registered = new Set<string>(V2_PERMISSIONS.map((p) => p.id));
 export function v2PermissionIds(value: unknown): string[] {
   if (
@@ -71,6 +71,7 @@ export const v2NameKey = (name: string) =>
 export function v2SystemProfilePermissions(id: keyof typeof MANDATO_PROFILES): string[] {
   return [...new Set([
     ...MANDATO_PROFILES[id],
+    ...(id === "gestor_gabinete" ? V2_DELIVERY_ACTIONS : []),
     ...(id === "assessor_legislativo" ? ["legislativo.planos-eleitorais.read"] : []),
     ...(id === "assessor_legislativo" ? [
       "politica.estrategias.read",
@@ -246,7 +247,7 @@ export async function readMandatoV2Context(
   try {
     // ADR 059 extends the effective delegation ceiling for historical guards
     // without rewriting their persisted policy snapshot.
-    delegable = v2PermissionIds([...new Set([...guard.delegablePermissionIds, ...V2_STRATEGY_ACTIONS])]);
+    delegable = v2PermissionIds([...new Set([...guard.delegablePermissionIds, ...V2_STRATEGY_ACTIONS, ...V2_DELIVERY_ACTIONS])]);
   } catch {
     v2Fail("POLICY_UNAVAILABLE");
   }
