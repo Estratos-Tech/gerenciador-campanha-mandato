@@ -3,6 +3,7 @@ import {isAmendmentChangeAlert} from './amendment-alert-change';
 import {trackedWhatsAppSend,maskDeliveryRecipient,recordWhatsAppDeliveryStatus} from "./delivery-health";
 import {savedQuestion,savedAnswer} from './whatsapp-saved-amendment';
 import {requireLegacyMandatoBoundary,readMandatoAuthorization,assertMandatoOperationalAction} from './mandato-authorization';
+import {isMandatoPlatformAdmin} from './mandato-access';
 import {MandatoPolicyError} from './mandato-policy';
 import { integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
 import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport} from './whatsapp-amendment-execution';
@@ -67,8 +68,8 @@ export async function assistantAdmin(req:CallableRequest){
  assertCredentialFirestoreProject(db);
  const p=(await db.collection('users').doc(req.auth.uid).get()).data(),tenantId=String(req.data.tenantId||'');
  await requireLegacyMandatoBoundary(db,req.auth.uid,tenantId);
- const platform=false;
- if(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||!/^[-\w]{1,100}$/.test(tenantId)||p.tenantId!==tenantId)throw new HttpsError('permission-denied','Cliente não autorizado.');
+ const platform=isMandatoPlatformAdmin(p);
+ if(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||!/^[-\w]{1,100}$/.test(tenantId)||(!platform&&p.tenantId!==tenantId))throw new HttpsError('permission-denied','Cliente não autorizado.');
  if((await db.collection('tenants').doc(tenantId).get()).data()?.status!=='active')throw new HttpsError('failed-precondition','Cliente inativo.');
  return {tenantId,platform,uid:req.auth.uid};
 }
