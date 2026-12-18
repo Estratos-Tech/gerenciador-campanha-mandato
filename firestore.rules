@@ -120,6 +120,11 @@ service cloud.firestore {
     match /mandatoBillingAgreements/{document=**} { allow read, write: if false; }
     match /mandatoBillingCharges/{document=**} { allow read, write: if false; }
     match /platformEmailTestRateLimits/{document=**} { allow read, write: if false; }
+    match /deliveryHealthEntries/{document=**} { allow read, write: if false; }
+    match /deliveryHealthReviews/{document=**} { allow read, write: if false; }
+    match /deliveryHealthOperations/{document=**} { allow read, write: if false; }
+    match /deliveryHealthTestTargets/{document=**} { allow read, write: if false; }
+    match /deliveryHealthLimits/{document=**} { allow read, write: if false; }
     match /platformEmailDeliveries/{document=**} { allow read, write: if false; }
     match /mandatoMyResultOperations/{document=**} { allow read, write: if false; }
     match /accountEmailOperations/{document=**} { allow read, write: if false; }
