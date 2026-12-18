@@ -1,4 +1,5 @@
 import {requireLegacyMandatoBoundary} from './mandato-authorization';
+import {isMandatoPlatformAdmin} from './mandato-access';
 import {projectStateFinancials} from './amendment-state-financials';
 import {projectMunicipalityFinancials} from './amendment-municipality-financials';
 import {reconstructPortalDocuments,withReconstructedDocuments,documentReconstructionStatus} from './amendment-document-reconstruction';
@@ -21,7 +22,7 @@ const connector=(value:unknown)=>typeof value==='string'&&/^[a-f0-9-]{36}(?:-\d{
 const timestamp=(value:any)=>{const time=value?.toMillis?.()??(typeof value==='string'?Date.parse(value):null);return typeof time==='number'&&Number.isFinite(time)&&Math.abs(time)<=8640000000000000?new Date(time).toISOString():null;};
 export function diagnosticAccess(env:NodeJS.ProcessEnv,profile:any,tenantId:string,tenant:any){
   return env.FUNCTIONS_EMULATOR==='true'&&profile?.active===true&&profile.role==='admin'&&profile.accessScope!=='territory_agenda'&&
-    profile.tenantId===tenantId&&tenant?.status==='active';
+    (isMandatoPlatformAdmin(profile)||profile.tenantId===tenantId)&&tenant?.status==='active';
 }
 export function diagnosticEndpoint(value:unknown){
   if(typeof value!=='string')return null;

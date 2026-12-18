@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isMandatoPlatformAdmin } from './mandato-access';
 
 export type MandateAlertSource = 'camara' | 'senado' | 'stf' | 'news';
 export const MANDATE_ALERT_SOURCES: readonly MandateAlertSource[] = ['camara', 'senado', 'stf', 'news'];
@@ -7,7 +8,7 @@ export const alertHash = (value: unknown) => createHash('sha256').update(JSON.st
 export function canManageMandateAlerts(profile: Record<string, unknown> | undefined, tenantId: unknown) {
   return typeof tenantId === 'string' && /^[\w-]{1,100}$/.test(tenantId) &&
     profile?.active === true && profile.role === 'admin' && profile.accessScope !== 'territory_agenda' &&
-    profile.tenantId === tenantId;
+    (isMandatoPlatformAdmin(profile) || profile.tenantId === tenantId);
 }
 
 export function monitorIdentity(identity?: { name?: unknown; id?: unknown; source?: unknown }) {

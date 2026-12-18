@@ -7,6 +7,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { parliamentarianCatalog } from './parliamentarians';
 import { requireLegacyMandatoBoundary } from './mandato-authorization';
+import { isMandatoPlatformAdmin } from './mandato-access';
 const photoCache = new Map<string, { until: number; data: any }>();
 const cache = new Map<string, { until: number; data: any }>();
 const pendingReads = new Map<string, Promise<any>>();
@@ -238,7 +239,7 @@ export const mandatePublicData = onCall(
       const tenantId = data.tenantId ?? profile.tenantId;
       if (typeof tenantId !== 'string' || !/^[\w-]{1,100}$/.test(tenantId) ||
           profile.active !== true || profile.role !== 'admin' || profile.accessScope === 'territory_agenda' ||
-          profile.tenantId !== tenantId)
+          (!isMandatoPlatformAdmin(profile) && profile.tenantId !== tenantId))
         throw new HttpsError('permission-denied', 'Cliente não autorizado.');
       const tenant = (await getFirestore().collection('tenants').doc(tenantId).get()).data();
       if (tenant?.status !== 'active' || tenant.systemMode !== 'mandate')
