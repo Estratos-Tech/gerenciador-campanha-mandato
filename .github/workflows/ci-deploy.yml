@@ -15,14 +15,12 @@ permissions:
 # - Production remains disabled; configure its environment and reviewers only
 #   as part of a separate, reviewed production activation.
 # - Set these environment variables in homologacao:
-#   FIREBASE_PROJECT_ID, FIREBASE_HOSTING_SITES (JSON array),
-#   FIREBASE_WEB_CONFIG (public JSON config), FIREBASE_APP_CHECK_SITE_KEY
-#   (public reCAPTCHA v3 site key), GCP_WORKLOAD_IDENTITY_PROVIDER,
+#   FIREBASE_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER,
 #   GCP_DEPLOY_SERVICE_ACCOUNT.
 # - Provision sites, APIs, service account IAM and WIF externally. Restrict WIF
 #   trust to this repository, branch and GitHub environment; no PR trust.
 # - Homologacao must not target the production project campanha-ulissis-lima.
-# - Storage is intentionally NOT deployed, matching the existing npm run deploy.
+# - Deploy targets are named Functions and Firestore rules and indexes.
 # - Require both validation jobs in branch protection.
 
 jobs:
@@ -44,10 +42,9 @@ jobs:
             functions/package-lock.json
       - run: npm ci
       - run: npm ci --prefix functions
-      - run: node --test scripts/prepare-deploy.test.mjs scripts/firebase-deploy-targets.test.mjs scripts/prepare-function-gates.test.mjs
+      - run: npm run test:ci-config
       - run: npm run lint
       - run: npm run check:docs
-      - run: npm run check:build
       - run: npm run test:unit
 
   integration:
@@ -94,12 +91,8 @@ jobs:
       id-token: write
     env:
       FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-      FIREBASE_HOSTING_SITES: ${{ vars.FIREBASE_HOSTING_SITES }}
-      FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
-      FIREBASE_APP_CHECK_SITE_KEY: ${{ vars.FIREBASE_APP_CHECK_SITE_KEY }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
-      VITE_DEPLOY_ENVIRONMENT: homologacao
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,11 +105,11 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             functions/package-lock.json
-      - name: Validate target and prepare explicit Firebase configuration
+      - name: Validate the homologacao deployment target
         run: node scripts/prepare-deploy.mjs
       - run: npm ci
       - run: npm ci --prefix functions
-      - name: Build environment-specific frontend and Functions
+      - name: Build Firebase Functions
         run: npm run check:deploy
       # Authenticate only after config validation and build; ADC is sufficient
       # for firebase-tools, so setup-gcloud and long-lived keys are unnecessary.
@@ -127,21 +120,13 @@ jobs:
           service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
           create_credentials_file: true
           export_environment_variables: true
-      - name: Preserve deployed HML feature gates
-        run: node scripts/prepare-function-gates.mjs
-      - name: Deploy selected Firebase targets
-        env:
-          JOURNEY_ONE: ${{ contains(github.event.head_commit.message, '[deploy:jornada-1]') }}
+      - name: Deploy named Functions, Firestore rules and indexes
         run: |
           # Explicit endpoints avoid Firebase CLI's non-interactive deletion of
           # remote Functions absent from this revision. Retire them separately.
-          if [ "$JOURNEY_ONE" = "true" ]; then
-            targets="functions:getMandatoAccess,functions:mandatoPlatform,functions:mandatoPlatformIam,functions:mandatoPlatformBilling,functions:mandatoDeploymentActivation,functions:mandatoAccountEmail"
-          else
-            targets="$(node scripts/firebase-deploy-targets.mjs)"
-          fi
-          npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.ci.json --only "$targets" --non-interactive
+          targets="$(node scripts/firebase-deploy-targets.mjs)"
+          npm exec firebase -- deploy --project "$FIREBASE_PROJECT_ID" --config firebase.json --only "$targets" --non-interactive
       - name: Summarize successful deployment
         run: |
           printf 'Deployment succeeded: %s; SHA: %s; project: %s.\n' \
-            "$VITE_DEPLOY_ENVIRONMENT" "$GITHUB_SHA" "$FIREBASE_PROJECT_ID" >> "$GITHUB_STEP_SUMMARY"
+            "homologacao" "$GITHUB_SHA" "$FIREBASE_PROJECT_ID" >> "$GITHUB_STEP_SUMMARY"

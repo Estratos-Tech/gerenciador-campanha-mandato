@@ -6,13 +6,12 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.hml.example
 
-.next-e2e/
+.next-*/
 playwright-report/
 test-results/
 *.tsbuildinfo
 .env.local
 
 .next/
-
-.next-*/

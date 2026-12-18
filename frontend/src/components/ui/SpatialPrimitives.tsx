@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import {SpatialPanel, SpatialBadge} from "@/design-system";
 
 export function CursorCard({
   children,
@@ -25,7 +26,7 @@ export function CursorCard({
     <article
       ref={ref}
       onMouseMove={handleMouseMove}
-      className={`cursor-card bg-light-surface/75 card-surface rounded-lg shadow-soft-premium atomic-border backdrop-blur-xl ${className}`}
+      className={`mp-panel cursor-card bg-light-surface/75 card-surface rounded-lg shadow-soft-premium atomic-border backdrop-blur-xl ${className}`}
     >
       {children}
     </article>
@@ -40,11 +41,9 @@ export function GlassPanel({
   className?: string;
 }) {
   return (
-    <section
-      className={`bg-light-surface/75 card-surface rounded-lg shadow-soft-premium atomic-border backdrop-blur-xl ${className}`}
-    >
+    <SpatialPanel className={`card-surface ${className}`}>
       {children}
-    </section>
+    </SpatialPanel>
   );
 }
 
@@ -73,11 +72,7 @@ export function Badge({
   className?: string;
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label-sm tabular-nums ${TONE_MAP[tone]} ${className}`}
-    >
-      {children}
-    </span>
+    <SpatialBadge tone={tone} className={className}>{children}</SpatialBadge>
   );
 }
 

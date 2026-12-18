@@ -6,10 +6,9 @@ Este arquivo se aplica a todo o repositório. O repositório Git é a fonte úni
 
 Antes de implementar uma mudança:
 
-1. Leia `README.md` e `docs/README.md`.
-2. Identifique no mapa de `docs/README.md` os documentos canônicos do assunto alterado e leia somente os que forem relevantes.
-3. Leia `docs/adr/README.md` e os ADRs aplicáveis. ADRs aceitos são restrições arquiteturais vigentes, salvo quando um ADR posterior os substituir explicitamente.
-4. Inspecione o código, os testes e as regras de segurança relacionados. Em caso de divergência, siga a ordem de precedência definida em `docs/README.md` e trate a divergência como defeito a ser resolvido, não como motivo para ignorar a documentação.
+1. Use o [mapa da documentação](docs/README.md#mapa-da-documentação) para localizar os documentos canônicos do assunto. Leia as seções relevantes. Consulte o `README.md` da raiz para configuração do ambiente e entrada no projeto.
+2. Consulte o [índice de ADRs](docs/adr/README.md#decisões) para localizar decisões aplicáveis e leia esses ADRs na íntegra. ADRs aceitos são restrições arquiteturais vigentes, salvo quando um ADR posterior os substituir explicitamente.
+3. Inspecione o código, os testes e as regras de segurança relacionados. Em caso de divergência, siga a [ordem de precedência](docs/README.md#ordem-de-precedência) e trate a divergência como defeito.
 
 ## Relação com os ADRs
 
@@ -47,20 +46,20 @@ Use a menor combinação de verificações que cubra a mudança e amplie quando 
 - `npm run check:docs` para documentação e links.
 - `npm run lint` para análise estática.
 - `npm run test:unit` para testes unitários do backend.
-- `npm run build:firebase` para o frontend.
 - `npm --prefix functions run build` para as funções.
-- `npm run check:deploy` para validar conjuntamente frontend e funções antes de publicação.
+- `npm run test:integration` para integração local em projetos demo.
+- `npm run test:ci-config` para validar destinos e alvos do deploy.
 
 Deploy, publicação, commits e pushes só devem ser executados quando solicitados explicitamente.
 
+## Integração do Next.js
 
-## Avanço do frontend por etapa
+Use o [guia de integração](docs/specs/stitch-mapa-de-rotas.md), a [matriz de permissões](docs/specs/mandato-prime-permission-matrix.md) e os contratos vigentes. Preserve compatibilidade dos links já emitidos, IAM de invocação conforme seus ADRs, Firebase Auth e a autorização de cada operação. App Check foi desativado pelo [ADR 048](docs/adr/ADR-048-desativacao-app-check.md). A definição de hospedagem e a publicação do novo frontend ocorrem no corte posterior.
 
-- Antes de iniciar uma tela, identificar seus RFs e o contrato versionado que define entradas, respostas, erros, permissões e estados. O contrato precisa estar definido, revisado quanto ao escopo e acessível no repositório. Uma família apenas planejada, contrato ausente ou rascunho com decisões bloqueadoras não libera a tela.
-- O avanço entre telas é contínuo, sem exigir aprovação explícita a cada etapa. Com contrato da próxima etapa disponível e verificações da etapa atual executadas, prosseguir autonomamente até concluir o escopo autorizado. Registrar falhas e limitações sem declarar aceites ou integrações que não ocorreram.
-- A primeira tela é o login, coberto pelo C01. Não é necessário aguardar todos os contratos do produto para trabalhar numa tela cujo contrato está pronto.
-- Contrato disponível e backend implantado são condições diferentes: frontend pode usar fixtures fiéis ao contrato para desenvolver/testar a tela, identificando a simulação. Integração real exige backend disponível em ambiente autorizado; falta de backend não permite inventar sucesso, fallback permissivo ou declarar E2E integrado aprovado.
-- Apresentar as telas nos dois temas e relatar testes, falhas e limitações. Registrar contrato/versão, verificações e etapa seguinte na passagem de trabalho. A autorização para avançar não equivale a aceite visual individual nem autoriza deploy, publicação, commit ou push.
-- Se faltar contrato da etapa seguinte ou houver decisão bloqueadora, registrar exatamente a condição e continuar as partes independentes já autorizadas; não inventar contratos para contornar o bloqueio. Correções da tela atual solicitadas pelo usuário continuam no mesmo escopo.
-- Manter tokens semânticos centralizados e componentes reutilizáveis (átomos, moléculas, organismos e templates) em telas novas e refatoradas. Aprovação de uma tela não autoriza mudanças visuais amplas nas demais.
-- O backend pode executar trabalho independente já autorizado, sem liberar implicitamente avanços de frontend. Essas regras não reiniciam agentes parados pelo usuário.
+## Design da interface
+
+O padrão vigente é o design system selecionado no Figma, implementado em `frontend/src/design-system/`. Reutilize seus tokens e componentes; `SpatialPrimitives` mantém compatibilidade com consumidores existentes. Consulte `docs/frontend-design-system.md` para as famílias, variantes e a correspondência com os nós do Figma.
+
+Ao criar qualquer página do Mandato Prime, inclusive uma tela atendida pela rota dinâmica existente, aplique sempre [$mandato-prime-nextjs-performance](.codex/skills/mandato-prime-nextjs-performance/SKILL.md) junto com a skill de design. Use a skill de desempenho também ao investigar lentidão em páginas existentes.
+
+Ao criar, alterar ou revisar a UI deste projeto, use sempre a skill `$mandato-prime-design` em `.codex/skills/mandato-prime-design/`. Ela define a linguagem visual Spatial UI do Mandato Prime a partir da biblioteca Stitch. Continue seguindo os contratos, permissões e o código ativo para o comportamento da aplicação.

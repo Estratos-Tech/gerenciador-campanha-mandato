@@ -1,0 +1,54 @@
+# Agenda Oficial do Mandato — contrato C02 v1
+
+**Versão:** 1.0 · **Estado:** contrato, parser, adapter Callable e mapeamento do destino C02 locais; consumidor, localização fora do catálogo na sugestão e ativação pendentes.
+
+Este contrato cobre a Agenda Oficial de `/agenda`. O compromisso do gabinete usa a coleção legada `events`; a programação da Câmara, do Senado e do STF continua sendo dado de fonte pública. A Agenda Interna de `/eventos` usa [C08](mandato-prime-events-contract.md) e outra autorização. Nenhum evento é copiado entre as duas agendas. O destino C02 está mapeado localmente, mas permanece fora da projeção operacional anunciada até haver consumidor e auditoria legada.
+
+## 1. Fronteira e operações
+
+O transporte reservado é uma Firebase Callable `mandatoOfficialAgenda`, com `{version:1,action}` obrigatório e campos desconhecidos recusados. O backend deriva tenant, UID, identidade parlamentar, estado do gabinete e política C02 do perfil persistido; não recebe `tenantId`, papel, grant, parlamentar ou raiz como autoridade. A Callable exige Auth e gate próprio desligado por padrão. O destino `political.officialAgenda` corresponde somente a `/agenda`; o mapeamento local não o anuncia na projeção operacional. Nenhum perfil ou plano recebe os grants abaixo automaticamente.
+
+| Ação | Entrada adicional | Resposta | Grant proposto |
+| --- | --- | --- | --- |
+| `listCommitments` | `start,end,limit?,cursor?` | Página de compromissos do tenant, `nextCursor`, `coverage` | `politica.agenda.read` |
+| `getCommitment` | `id` | Compromisso e revisão atual | `politica.agenda.read` |
+| `saveCommitment` | `id?`, `operationId`, `expectedRevision`, `fields` | Recibo confirmado, sem contatos | `politica.agenda.read` + `politica.agenda.write` |
+| `inspectOperation` | `operationId` | Recibo próprio ou `unknown` | Grants atuais da ação original |
+| `publicAgenda` | `source,date,days` | Linhas, fonte, período, cobertura, avisos e instante da consulta | `politica.agenda.read` |
+
+`start`, `end` e `date` são dias civis reais `YYYY-MM-DD`; o intervalo de compromissos é inclusivo, com máximo de 31 dias. `limit` é 1–100, padrão 50. O cursor é opaco, assinado e vinculado a tenant, UID, revisões de membro/política e intervalo; cursor de outro recorte ou de grant revogado falha. A página declara `coverage:'complete'|'partial'` e não apresenta total global quando a consulta não o comprovar. O adapter local usa os limites civis em `America/Sao_Paulo` e duas consultas indexadas: inícios dentro da janela e compromissos iniciados antes dela cujo término a atravessa. Cada página lê no máximo `limit+1` documentos de resultado, mais o documento âncora quando há cursor, e revalida a autorização após cada leitura. A ordenação é por início e ID, exceto empates entre compromissos que atravessam o início, ordenados por término e ID. A consulta indexada não consegue detectar documentos legados sem `startsAt` indexável; por isso retorna `coverage:'partial'` e `coverageReason:'UNINDEXED_LEGACY_ROWS'` até uma auditoria/migração verificável permitir cobertura completa. Uma página vazia parcial não prova ausência de compromissos. Falha da consulta produz erro. As páginas não formam um snapshot único: alterações concorrentes exigem nova consulta.
+
+`publicAgenda.source` é `camara|senado|stf` e `days` é 1 ou 7. O adapter preserva os formatos e limites de [mandatePublicData](../../functions/src/mandate-public.ts), mas revalida C02 antes e depois de cada consulta, inclusive após cache. A resposta distingue `complete`, `partial` e `unavailable` por fonte/dia e mantém avisos e `checkedAt`. Todas as fontes falhando produzem `unavailable`, nunca `rows:[]` com cobertura completa. Os links HTTPS apontam para a fonte; linhas são fatos da programação pública, não compromissos confirmados do parlamentar. Votações e leis exibidas no mesmo componente conservam operações e contratos legados próprios; este contrato não lhes concede acesso C02.
+
+## 2. Compromissos e escrita
+
+A projeção privada conserva `id`, `title`, `startsAt`, `endsAt`, `allDay`, `address`, `calendarType`, `status`, campos de localidade e indicadores de equipe necessários à tela. `calendarType` mantém `ulissis|team_coverage`; `status` mantém `scheduled|completed|canceled`. Datas são instantes UTC no transporte, exibidos no fuso do gabinete. `endsAt` ausente/nulo é preservado; quando informado, deve ser posterior ao início. Não se aplica o limite de datas da Campanha à Agenda do Mandato. A projeção de lista não inclui `mobilizationAssignments`, nomes, telefones, notas privadas ou campos legados desconhecidos. O detalhe pode incluir `notes` sob `politica.agenda.read`, mas contatos e atribuições de pessoas requerem contrato e grant próprios.
+
+`saveCommitment.fields` é um objeto completo com `title` (até 200 caracteres), `startsAt` (ISO UTC com milissegundos), `endsAt` (mesmo formato ou `null`), `allDay`, `address` (até 500), `calendarType`, `status`, `churchCommunityId`, `churchType`, `churchName`, `churchAddress`, `churchRegion`, `notes`, `needsFilmmaker` e `needsCoverageTeam`. Os campos de localidade e nota são texto limitado ou `null`; os indicadores são booleanos. `endsAt`, quando presente, deve ser posterior a `startsAt`. A criação exige `id` ausente e `expectedRevision:null`; a edição exige ID e revisão opaca baseada no `updateTime` real do documento Firestore, para detectar também writers legados que não atualizam uma coluna de versão. Campos de tenant, ID interno, criador, contato, atribuições, coordenadas fornecidas pelo cliente, fonte pública, timestamps de auditoria e evidência são recusados. Coordenadas legadas permanecem somente se `address`, `churchCommunityId` e `churchAddress` não mudarem; mudança de qualquer um desses campos remove as coordenadas antigas na mesma transação. Criação não as inventa. A edição preserva os demais campos legados. Não há remoção física v1.
+
+Cada escrita exige UUID `operationId`. A transação relê autoridade, documento, revisão e recibo; grava compromisso, recibo privado e auditoria mínima atomicamente. O mesmo UUID e conteúdo recupera o resultado, outro conteúdo conflita. O recibo confirmado informa ID e `revision:null`: o cliente relê o compromisso para obter a revisão após o commit. Após timeout, `inspectOperation` concilia a operação; `unknown` não significa que ela falhou. A inspeção revalida tenant, autoria e grants atuais, sem expor recibo de outro gabinete. A revisão usa segundos e nanossegundos de `updateTime`, inclusive para detectar escritores legados. Nenhum recibo da Agenda Oficial comprova presença ou inscrição C08.
+
+## 3. Autorização e compatibilidade
+
+As [regras legadas de `events`](../../firestore.rules) aceitam perfis v1 e bloqueiam C02 v2. O adapter usa Admin SDK com filtro de tenant, valida o `tenantId` de cada documento e revalida o grant antes da resposta e dentro da transação de escrita. Sem grant de leitura, não retorna lista, detalhe, cache nem recibo. `politica.eventos.read|write` não substitui `politica.agenda.read|write`; tampouco o grant da Agenda Oficial libera C08. O papel legado `territory_agenda` é candidato a mapeamento apenas após revisão explícita da operação, não recebe grant por nome.
+
+A rota `/agenda` e a rota `/eventos` mantêm significados estáveis conforme os [cenários de compatibilidade](stitch-resultados-noticias-transicao-c02.md#casos-de-compatibilidade-da-agenda-na-etapa-2). Recarregar ou restaurar sessão revalida o destino. Sem grant ou adapter, mostrar indisponibilidade na mesma URL. Parâmetros válidos de data, fonte ou calendário podem ser conservados no mesmo destino; parâmetros desconhecidos não alteram autorização. A troca do alias só ocorre junto com catálogo, projeção de destino, consumidor e testes negativos.
+
+## 4. Erros e estados
+
+| Situação | Resultado exigido |
+| --- | --- |
+| Entrada, data, fonte ou cursor inválido | `invalid-argument` ou `failed-precondition` com razão estável, sem eco de payload privado. |
+| Sem Auth, gabinete inativo, política incompleta ou grant revogado | `unauthenticated`, `failed-precondition` ou `permission-denied`; limpar a projeção privada. |
+| ID ausente ou de outro tenant | `not-found`, sem distinguir gabinete alheio. |
+| Revisão divergente ou UUID reutilizado com outro conteúdo | `aborted`; preservar rascunho e exigir releitura. |
+| Falha de Firestore ou de fonte externa | `unavailable`, ou cobertura `partial` quando houver resultado utilizável comprovado; não converter em lista vazia completa. |
+| Resposta de escrita incerta | Consultar recibo; não reenviar com novo UUID automaticamente. |
+
+## 5. Dependências para liberar a tela
+
+A mobilização tem [contrato C02 v1 proposto](stitch-agenda-mobilizacao-api-v1.md) com grants de elenco, contato e escrita separados. Parser, adapter local de elenco/atribuições/escrita/sugestão por coordenadas conhecidas e verificação emulada estão disponíveis; endereços fora do catálogo e consumidor continuam pendentes.
+
+O [parser local](../../functions/src/mandato-official-agenda-contract.ts) valida envelope, campos, datas, IDs, cursores e revisão. O [adapter](../../functions/src/mandato-official-agenda.ts) implementa lista, detalhe, fonte pública, escrita transacional e inspeção de recibo sob gate `MANDATO_OFFICIAL_AGENDA_ENABLED=false`; as coleções de recibo e auditoria são privadas nas regras. Os [testes de contrato](../../functions/test/mandato-official-agenda-contract.test.cjs) e [integração emulada](../../functions/test/mandato-official-agenda.integration.cjs) cobrem os fluxos locais, inclusive mais de mil documentos do tenant. A [medição sintética anterior de 5 mil eventos](../validation-log.md#2026-12-08--mobilização-c02-e-custo-da-varredura-da-agenda) motivou a consulta indexada; ainda são necessárias auditoria de dados legados, verificação dos índices implantados e medição de custo/latência com cardinalidade real autorizada antes do consumidor. Também faltam testar a rota e validar a fonte pública real. A mobilização legada consulta pessoas e telefones, sugere voluntários e altera `mobilizationAssignments` em `events`; o [adapter C02 local](stitch-agenda-mobilizacao-api-v1.md) já separa elenco, contatos, escrita e sugestão por coordenadas conhecidas. A atividade legislativa compartilhada (votações/leis) requer sua própria transição de autorização. Até lá, nenhuma dessas ações pode usar o grant C08 como atalho.
+
+Verificação mínima: tenant cruzado, membro/plano revogado antes e durante consulta, escrita concorrente com writer legado, recibo repetido/conflitante, cursor trocado de filtro/usuário, compromisso atravessando a janela, fonte totalmente/parcialmente indisponível, link direto, recarga e isolamento entre `/agenda` e `/eventos`. A fixture Stitch TEST não comprova essas operações remotas. Esta especificação não ativa gate, rota, perfil, plano, regra ou integração.

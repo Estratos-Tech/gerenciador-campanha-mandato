@@ -17,7 +17,7 @@ import {
   MapPin,
   Send,
 } from "lucide-react";
-import { LIDERANCAS_DATA, TERRITORIOS_DATA, formatBRL } from "@/lib/mockData";
+import { TERRITORIOS_DATA, formatBRL } from "@/lib/mockData";
 import { useMandato } from "@/components/MandatoProvider";
 import {
   AvatarInitials,
@@ -27,78 +27,6 @@ import {
   Modal,
   PageHeader,
 } from "@/components/ui/SpatialPrimitives";
-
-export function DiretorioLiderancasView() {
-  const [search, setSearch] = useState("");
-  const list = LIDERANCAS_DATA.filter(
-    (l) =>
-      l.nome.toLowerCase().includes(search.toLowerCase()) ||
-      l.municipio.toLowerCase().includes(search.toLowerCase()) ||
-      l.cargo.toLowerCase().includes(search.toLowerCase())
-  );
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Rede Territorial & Relacionamento"
-        title="Diretório de Lideranças"
-        description="Prefeitos, vereadores, provedores hospitalares e lideranças comunitárias articuladas ao mandato."
-        actions={
-          <div className="flex gap-2">
-            <Link href="/cartao-qr-assessor" className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant atomic-border text-label-sm">
-              Cartão QR Assessor
-            </Link>
-            <Link href="/cadastro-lideranca" className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">
-              <UserPlus className="w-4 h-4" />
-              Nova Liderança
-            </Link>
-          </div>
-        }
-      />
-
-      <GlassPanel className="p-gutter-md flex items-center gap-3">
-        <Search className="w-4 h-4 text-light-outline" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por nome, município ou cargo..."
-          className="flex-1 bg-transparent text-body-sm focus:outline-none"
-        />
-      </GlassPanel>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-        {list.map((lid) => (
-          <CursorCard key={lid.id} className="p-gutter-lg flex flex-col justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <AvatarInitials name={lid.nome} size="lg" tone="primary" />
-              <div className="min-w-0">
-                <Badge tone={lid.status.includes("Prioritário") ? "secondary" : "primary"}>
-                  {lid.status}
-                </Badge>
-                <h2 className="font-headline text-title-md mt-1 truncate">{lid.nome}</h2>
-                <p className="text-body-sm text-light-on-surface-variant truncate">{lid.cargo}</p>
-              </div>
-            </div>
-            <div className="text-body-sm text-light-on-surface-variant flex flex-col gap-1 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
-              <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {lid.municipio}</span>
-              <span className="flex items-center gap-1.5 tabular-nums"><Phone className="w-3.5 h-3.5" /> {lid.telefone}</span>
-            </div>
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-label-sm text-light-outline">{lid.demandasAbertas} demandas ativas</span>
-              <Link
-                href="/perfil-lideranca"
-                className="px-3 py-1 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container text-label-sm"
-              >
-                Abrir Perfil
-              </Link>
-            </div>
-          </CursorCard>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function CadastroLiderancaView() {
   const { showToast } = useMandato();
@@ -162,46 +90,6 @@ export function CadastroLiderancaView() {
           </div>
         </form>
       </GlassPanel>
-    </div>
-  );
-}
-
-export function PerfilLiderancaView() {
-  const lid = LIDERANCAS_DATA[0];
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Ficha Completa de Relacionamento"
-        title={lid.nome}
-        description={`${lid.cargo} • ${lid.municipio} • ${lid.votosBase}`}
-      />
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
-        <CursorCard className="lg:col-span-4 p-gutter-lg flex flex-col items-center text-center gap-3">
-          <AvatarInitials name={lid.nome} size="xl" tone="primary" />
-          <Badge tone="secondary">{lid.status}</Badge>
-          <p className="text-body-sm text-light-on-surface-variant">
-            Último contato registrado: {lid.ultimoContato}
-          </p>
-          <p className="font-mono text-mono-sm">{lid.telefone}</p>
-        </CursorCard>
-
-        <GlassPanel className="lg:col-span-8 p-gutter-lg flex flex-col gap-3">
-          <h2 className="font-headline text-title-md">Histórico de Demandas e Entregas</h2>
-          {[
-            { ref: "EM-2026-0412", desc: "Custeio Santa Casa de Campinas (R$ 1,80M)", status: "Em execução" },
-            { ref: "EM-2026-0274", desc: "Recapeamento Corredor Sul (R$ 3,20M)", status: "Pago 100%" },
-            { ref: "Agenda 12/12", desc: "Fórum Regional de Saúde Confirmado", status: "Presença confirmada" },
-          ].map((h) => (
-            <div key={h.ref} className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 flex items-center justify-between">
-              <div>
-                <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">{h.ref}</span>
-                <p className="text-body-sm font-medium">{h.desc}</p>
-              </div>
-              <Badge tone="secondary">{h.status}</Badge>
-            </div>
-          ))}
-        </GlassPanel>
-      </div>
     </div>
   );
 }
@@ -485,79 +373,3 @@ export function RetrospectivaRelatoriosView() {
   );
 }
 
-export function EstrategiasView() {
-  const { showToast } = useMandato();
-  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function runStrategyAi() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/ai/coach", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: "Sugira 3 ações estratégicas de curto prazo combinando destravamento de emendas em Ribeirão Preto/Campinas e agendas com prefeitos.",
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || "Configure GEMINI_API_KEY para sugestões dinâmicas.", "warning");
-      } else {
-        setAiSuggestion(data.text);
-      }
-    } catch {
-      showToast("Erro ao consultar serviço de estratégia.", "warning");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Inteligência Decisória"
-        title="Estratégias do Mandato"
-        description="Priorização territorial combinando potencial eleitoral, execução orçamentária pendente e capilaridade de lideranças."
-        actions={
-          <button
-            type="button"
-            onClick={runStrategyAi}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
-          >
-            <Sparkles className="w-4 h-4" />
-            {loading ? "Analisando..." : "Gerar Plano com IA"}
-          </button>
-        }
-      />
-
-      {aiSuggestion && (
-        <GlassPanel className="p-gutter-lg border-l-4 border-l-light-primary">
-          <span className="text-label-sm uppercase text-light-primary dark:text-dark-primary">
-            Recomendação AI Mandato Coach
-          </span>
-          <p className="text-body-sm mt-1 whitespace-pre-wrap">{aiSuggestion}</p>
-        </GlassPanel>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-        {[
-          { polo: "Nordeste Paulista (Ribeirão Preto)", meta: "Destravar R$ 2,80M Hospital Regional", impacto: "+31% retenção regional", prio: "Crítica" },
-          { polo: "RMC Campinas", meta: "Entrega Santa Casa + Visita a 4 UBS", impacto: "Consolidação de 31,4k votos", prio: "Alta" },
-          { polo: "Alta Mogiana (Franca)", meta: "Regularizar CAUC Consórcio em 9 dias", impacto: "Evita perda de R$ 1,65M", prio: "Crítica" },
-        ].map((st) => (
-          <CursorCard key={st.polo} className="p-gutter-lg flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <Compass className="w-5 h-5 text-light-primary dark:text-dark-primary" />
-              <Badge tone={st.prio === "Crítica" ? "error" : "tertiary"}>{st.prio}</Badge>
-            </div>
-            <h2 className="font-headline text-title-md">{st.polo}</h2>
-            <p className="text-body-sm">{st.meta}</p>
-            <span className="text-label-sm text-light-secondary dark:text-dark-secondary">{st.impacto}</span>
-          </CursorCard>
-        ))}
-      </div>
-    </div>
-  );
-}

@@ -253,6 +253,45 @@ test("C08 pesquisas respeitam tenant, raiz e grants sem privilégio operacional 
   await db.doc(`users/${f.uid}`).update({ profileIds: ["comunicacao"], tenantId: other.tenant });
   await assert.rejects(f.publicCall(response(invite.token)), { code: "not-found" });
 });
+test("C08 convite e revogação concorrentes serializam; token emitido perde autoridade", { timeout: 30000 }, async () => {
+  const f = await setup(),
+    { registrationId } = await f.register(),
+    q = {
+      action: "createSurveyInvite",
+      eventId: f.eventId,
+      surveyId: f.surveyId,
+      registrationId,
+      operationId: randomUUID(),
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    };
+  let releaseKey, signalKey;
+  const keyEntered = new Promise((resolve) => { signalKey = resolve; });
+  const keyReleased = new Promise((resolve) => { releaseKey = resolve; });
+  const pendingInvite = handleMandatoEventSurveys(
+    db, f.uid, { version: 1, ...q },
+    { enabled: true, loadTokenKey: async () => {
+      signalKey();
+      await keyReleased;
+      return f.tokenKey;
+    } },
+  );
+  await keyEntered;
+  const revoke = db.doc(`users/${f.uid}`).update({ profileIds: ["recepcao"] });
+  releaseKey();
+  const [inviteResult] = await Promise.all([pendingInvite.then(
+    (value) => ({ status: "fulfilled", value }),
+    (reason) => ({ status: "rejected", reason }),
+  ), revoke]);
+  if (inviteResult.status === "fulfilled") {
+    await assert.rejects(f.publicCall({ action: "getPublicSurvey", token: inviteResult.value.token }),
+      { code: "permission-denied" });
+  } else {
+    assert.equal(inviteResult.reason.code, "permission-denied");
+  }
+  await assert.rejects(f.call({ ...q, operationId: randomUUID() }), { code: "permission-denied" });
+  const invites = await db.collection("mandatoSurveyInvites").where("tenantId", "==", f.tenant).get();
+  assert.equal(invites.size, inviteResult.status === "fulfilled" ? 1 : 0);
+});
 test("C08 versão de pesquisa/evento invalida convite e pesquisa encerrada não reabre", async () => {
   const f = await setup(),
     { registrationId } = await f.register(),

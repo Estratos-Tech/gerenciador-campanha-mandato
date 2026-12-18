@@ -1,0 +1,15 @@
+name: mandato-prime-frontend-hml-build
+services:
+  frontend:
+    image: mandato-prime-frontend:hml
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: production
+      args:
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:?Configure the HML Firebase API key}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:?Configure the HML Firebase Auth domain}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: campanha-ulissis-lima-hml
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:?Configure the HML Firebase app ID}
+        NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:-}
+        NEXT_PUBLIC_ENABLE_IAM_ADMIN: "false"

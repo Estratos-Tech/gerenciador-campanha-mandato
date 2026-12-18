@@ -6,11 +6,9 @@ import {publicImpediments} from './amendments-public-impediments';
 import {hasSiopAccess} from './amendment-public-policy';
 import {collectPublicPortal,withPublicPortalCollection} from './amendments-public-portal';
 import {publicBeneficiaries} from './amendments-public-transfers';
-import {isPaymentDocument, loadPaymentDates, paidAmendments, PaymentDates, PaymentDateCache} from './amendment-payments';
-import {portalDocuments} from './amendment-documents';
+import {paidAmendments, paymentDates, PaymentDates, PaymentDateCache} from './amendment-payments';
 import { reallocationHistory, Reallocation, BudgetSituation } from './amendment-reallocation';
-import { createHash } from 'node:crypto';
-import { AmendmentRow, MonitorConfig, SectorSource, json, money, formatMoney, portalAuthorName, portalBelongs, normalize, siop, transferPages, transferegov, captureSourcePayloads } from './amendments-core';
+import { AmendmentRow, MonitorConfig, SectorSource, json, normalize, siop, transferPages, transferegov, captureSourcePayloads } from './amendments-core';
 import { loaAuthors, budgetYears } from './budget-catalog';
 import {reconcileAmendment, ReconciliationConflict} from './amendment-reconciliation';
 import {canonicalizeFinancialFacts} from './amendment-financial-facts';
@@ -84,20 +82,10 @@ export async function resolveBudgetCode(name:string,year:number){
  const codes=[...new Set(matches.map(a=>a.code))];return codes.length===1?codes[0]:'';
 }
 async function portalRows(c:MonitorConfig,all:boolean):Promise<Evidence[]>{
- if(!c.portalKey){if(all)throw new Error('Consulta pública limitada ao autor autorizado.');return (await collectPublicPortal(c)).rows.filter(r=>!r.documentCode);}
- const out:Evidence[]=[];
- for(let page=1;page<=100;page++){
-  const params=new URLSearchParams({ano:String(c.year),pagina:String(page)});if(!all)params.set('nomeAutor',portalAuthorName(c));
-  const list=await json(`https://api.portaldatransparencia.gov.br/api-de-dados/emendas?${params}`,{headers:{'chave-api-dados':c.portalKey}});
-  if(!Array.isArray(list))throw new Error('Formato inesperado do Portal.');if(!list.length)return out;
-  for(const a of list){
-   const code=String(a.codigoEmenda||'');if(!all&&!portalBelongs(c,a))continue;
-   out.push({id:`emenda-${code}-${createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0,16)}`,source:'transparencia',amendment:code,beneficiary:String(a.localidadeDoGasto||''),status:String(a.tipoEmenda||'Emenda'),date:'',amount:null,payment:false,paid:money(a.valorPago),remainsPaid:money(a.valorRestoPago),committed:money(a.valorEmpenhado),settled:money(a.valorLiquidado),detail:`Autor: ${a.nomeAutor||'não informado'}. Empenhado: ${formatMoney(a.valorEmpenhado)}; liquidado: ${formatMoney(a.valorLiquidado)}; pago no exercício: ${formatMoney(a.valorPago)}; restos pagos: ${formatMoney(a.valorRestoPago)}. Não somar com valores das outras fontes.`});
-  }
- }
- throw new Error('Consulta muito ampla no Portal. Escolha um parlamentar.');
+ if(all)throw new Error('Consulta pública limitada ao autor autorizado.');
+ return (await collectPublicPortal(c)).rows;
 }
-export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,onlyPaid=false,dateCache?:PaymentDateCache){
+export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,onlyPaid=false,_dateCache?:PaymentDateCache){
  const adapters:Record<'transferegov'|'transparencia'|'siop',()=>Promise<Evidence[]>>={
   transferegov:async()=>{
    const plans=all?await yearPlans(c.year):await transferPages('planos-acao-especiais',{ano_emenda_parlamentar_plano_acao:String(c.year),...(c.authorCode?{codigo_parlamentar_emenda_plano_acao:c.authorCode}:{nome_parlamentar_emenda_plano_acao:c.name})});
@@ -122,8 +110,7 @@ export async function unifiedSearch(c:MonitorConfig,all:boolean,page:number,only
   }
  }
 
- const dates=await loadPaymentDates(merged.filter(r=>c.portalKey&&new RegExp(`^${c.year}${c.authorCode}\\d{4}$`).test(r.amendment)).map(r=>r.amendment),code=>portalDocuments(c,code),dateCache);
- for(const row of merged)Object.assign(row,dates.get(row.amendment)||{lastPaymentDate:null,paymentDates:[],paymentDocumentCount:0,paymentDateStatus:'unavailable',paymentDateMessage:'O Portal não retornou documentos desta emenda.'});
+ for(const row of merged)Object.assign(row,paymentDates(row.rows.filter(record=>record.source==='transparencia'&&record.documentCode).map(record=>({codigoDocumento:record.documentCode!,fase:record.status,data:record.date,especieTipo:''}))));
  const ordered=paidAmendments(merged,r=>r.paymentStatus==='Pagamento registrado'||(r.paymentDocumentCount||0)>0,onlyPaid);
  const dateFailures=merged.filter(r=>r.paymentDateStatus==='unavailable'&&r.rows.some(x=>x.source==='transparencia'));
  if(dateFailures.length)sources.push({source:'datas-pagamentos',status:'pending',message:`Data de pagamento incompleta em ${dateFailures.length} emenda(s). As datas disponíveis vêm dos documentos do Portal da Transparência.`,rows:[]});
@@ -141,11 +128,8 @@ export async function unifiedDetails(c:MonitorConfig,code:string,fnasSnapshot:Fn
    if(source==='transferegov'){
     const plans=(await transferPages('planos-acao-especiais',{numero_emenda_parlamentar_plano_acao:code})).filter(p=>String(p.numero_emenda_parlamentar_plano_acao)===code);
     for(const p of plans)rows.push(...await transferegov(c,String(p.id_plano_acao)));
-   }else if(source==='transparencia'&&!c.portalKey){
-    rows=(await collectPublicPortal(c)).rows.filter(r=>r.amendment===code);
    }else if(source==='transparencia'){
-    rows.push(...(await portalRows(c,false)).filter(r=>r.amendment===code));
-    for(const d of await portalDocuments(c,code))rows.push({id:`doc-${d.id}-${d.codigoDocumento}`,source,amendment:code,year:c.year,documentCode:d.codigoDocumento,beneficiary:'',status:String(d.fase||''),date:String(d.data||''),amount:null,payment:isPaymentDocument(d),detail:`Documento ${d.codigoDocumento}; espécie ${d.especieTipo||''}. Não confirma crédito em conta.`});
+    rows=(await collectPublicPortal(c)).rows.filter(r=>r.amendment===code);
    }else if(source==='siop')rows=(await siop({...c,authorCode:code.slice(4,8)})).filter(r=>r.amendment===code);
    else if(source==='impedimentos-publicos')rows=(await publicImpediments(c)).rows.filter(r=>r.amendment===code);
    else {rows=(await publicBeneficiaries(c)).filter(r=>r.amendment===code);try{rows.push(...await parceriasForAmendment(code));}catch{if(!rows.length)throw new Error('Detalhamento de Parcerias indisponível.');rows=rows.map(r=>({...r,coverageStatus:'partial' as const,coverageMessage:'Vínculos públicos consultados; propostas ou instrumentos indisponíveis nesta consulta.'}));}}
@@ -160,10 +144,9 @@ export async function unifiedDetails(c:MonitorConfig,code:string,fnasSnapshot:Fn
  else try{obras={source:'obrasgov',status:'ok',message:'Consulta por UG e número integral do empenho concluída.',rows:await obrasgovForFacts(code,preliminaryFacts)};}
  catch(e){obras={source:'obrasgov',status:'unavailable',message:e instanceof Error?e.message:'Obrasgov indisponível.',rows:[]};}
  const sector=buildRoute(baseRows,baseSources.map(({rows:_,...s})=>s)).sector;
- const sectorSource:SectorSource|undefined=fnasSnapshot?.rows.length?'fnas':sector==='health'?'investsus-fns':sector==='social'?'fnas':sector==='education'?'fnde':undefined;
+ const sectorSource:SectorSource|undefined=fnasSnapshot?.rows.length?'fnas':sector==='health'?'investsus-fns':sector==='social'?'fnas':undefined;
  let sectorResult:{source:SectorSource;status:string;message:string;rows:Evidence[]}|undefined;
  if(sectorSource==='fnas')sectorResult=fnasSnapshot?{source:'fnas',status:fnasSnapshot.status,message:fnasSnapshot.message,rows:fnasSnapshot.rows}:{source:'fnas',status:c.year===2026?'never_checked':'not_connected',message:c.year===2026?'Nenhuma coleta pública FNAS materializada para esta emenda. Atualize todas as fontes; ausência de linha não confirma ausência de repasse.':'Integração pública FNAS ainda não validada para este exercício.',rows:[]};
- else if(sectorSource==='fnde')sectorResult={source:'fnde',status:'not_connected',message:'Fonte oficial sem contrato de API de emendas confirmado; nenhum registro setorial foi consultado.',rows:[]};
  else if(sectorSource)try{sectorResult={source:sectorSource,status:'partial',message:'Consulta pública de propostas FAF do exercício e município; cobertura parcial, sem confirmação de pagamento.',rows:await sectorForAmendment(sectorSource,code,c,baseRows)};}
  catch(e){const failure=classifySectorMonitorFailure(sectorSource,code,e);sectorResult={source:sectorSource,status:failure.reason==='unauthorized'?'unauthorized':failure.reason==='not_linked'?'not_linked':'unavailable',message:failure.message,rows:[]};}
  const sources=[...baseSources,obras,...(sectorResult?[sectorResult]:[])];

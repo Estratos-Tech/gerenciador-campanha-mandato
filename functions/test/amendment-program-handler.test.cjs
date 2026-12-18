@@ -63,3 +63,23 @@ test('sem programa, ano inválido e tenant alheio preservam o contrato e a autor
  reads.length=0;await assert.rejects(handleAmendments(req({}, {tenantId:'tenant-b'})),{code:'permission-denied'});
  assert.deepEqual(reads,['users/admin','users/admin','mandatoGovernance/tenant-a','mandatoGovernance/tenant-b']);
 });
+
+test('detalhes revalidam a conta antes de devolver o programa',async()=>{
+ const programs=require('../lib/transfer-programs'),original=programs.transferProgramDetails,user=docs.get('users/admin');
+ programs.transferProgramDetails=async()=>{docs.set('users/admin',{...user,active:false});return {sourceId:'12',code:'360002026001',year:2026,name:'Não deve ser devolvido'};};
+ try{await assert.rejects(handleAmendments(req({},{action:'programDetails',sourceId:'12',code:'360002026001'})),{code:'permission-denied'});}
+ finally{programs.transferProgramDetails=original;docs.set('users/admin',user);}
+});
+test('detalhes não devolvem conteúdo se o vínculo mudar durante a consulta',async()=>{
+ const programs=require('../lib/transfer-programs'),original=programs.transferProgramDetails,source=docs.get(catalogue);
+ programs.transferProgramDetails=async()=>{docs.set(catalogue,{...source,scope:'retired'});return {sourceId:'12',code:'360002026001',year:2026,name:'Não deve ser devolvido'};};
+ try{await assert.rejects(handleAmendments(req({},{action:'programDetails',sourceId:'12',code:'360002026001'})),{code:'permission-denied'});}
+ finally{programs.transferProgramDetails=original;docs.set(catalogue,source);}
+});
+test('programNotificationId mantém a consulta autorizada fora da baseline atual',async()=>{
+ const programs=require('../lib/transfer-programs'),original=programs.transferProgramDetails,source=docs.get(catalogue),id='a'.repeat(64),notice=`${root}/programNotifications/${id}`;
+ docs.set(catalogue,{...source,rows:[]});docs.set(notice,{scope:'trusted-program-scope',program:source.rows[0]});
+ programs.transferProgramDetails=async()=>({sourceId:'12',code:'360002026001',year:2026,name:'Programa autorizado pelo alerta'});
+ try{const result=await handleAmendments(req({},{action:'programDetails',sourceId:'12',code:'360002026001',programNotificationId:id}));assert.equal(result.name,'Programa autorizado pelo alerta');}
+ finally{programs.transferProgramDetails=original;docs.set(catalogue,source);docs.delete(notice);}
+});

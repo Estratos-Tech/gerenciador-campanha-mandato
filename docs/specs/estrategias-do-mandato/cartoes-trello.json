@@ -1,0 +1,95 @@
+{
+  "version": 2,
+  "area": "estrategias-do-mandato",
+  "cards": [
+    {
+      "id": "EST01",
+      "name": "EST01 · Estratégias do Mandato",
+      "desc": "Objetivo: consultar o portfólio estratégico do mandato e gerar recomendações de IA sem transformar sugestão em fato ou ampliar o tenant. Rota: /estrategias. Destino: political.strategies. Ficha: docs/specs/estrategias-do-mandato/estrategias.md. Dependências: adapter strategy em bootstrapAdmin, permissões politica.estrategias.read/write/analyze e contrato docs/specs/estrategia-e-instagram.md.",
+      "stages": [
+        {
+          "id": "EST01-01",
+          "name": "01 · Stitch",
+          "desc": "Aprovar apresentação, estados, acessibilidade e interação de geração de plano.",
+          "executor": "Design/Stitch",
+          "checklist": [
+            "Entregar ZIP versionado com a visão geral e estados da rota.",
+            "Demonstrar carregamento, erro, vazio, indisponibilidade e sucesso da IA.",
+            "Demonstrar a distinção visual entre dado, meta, hipótese e recomendação.",
+            "Validar desktop, celular, claro, escuro, foco e aria-live.",
+            "Registrar na ficha o arquivo ZIP, a versão e as interações aprovadas."
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "EST01-INT",
+          "name": "INT · Integração Codex",
+          "desc": "Revisar o ZIP aprovado contra a base anterior e a árvore local e incorporar somente o escopo da task.",
+          "executor": "Codex",
+          "checklist": [
+            "Comparar ZIP, base Stitch anterior quando disponível e árvore local.",
+            "Registrar diff, divergências e decisões antes de incorporar os trechos.",
+            "Preservar navegação, permissões e contratos existentes.",
+            "Conferir a prévia local nos estados claro/escuro e desktop/celular.",
+            "Entregar resumo, arquivos, verificações e mensagem sugerida para o commit."
+          ],
+          "dependsOn": ["EST01-01"]
+        },
+        {
+          "id": "EST01-02",
+          "name": "02 · Engenharia Codex",
+          "desc": "Integrar o contrato strategy, grants, persistência de histórico e testes observáveis pela rota.",
+          "executor": "Codex",
+          "checklist": [
+            "Trocar fixtures e /api/ai/coach pelo fluxo strategy autorizado.",
+            "Aplicar read/write/analyze sem ampliar tenant ou expor segredo.",
+            "Preservar texto digitado e não duplicar turnos em erro ou repetição.",
+            "Diferenciar fonte indisponível, lista vazia e zero confirmado.",
+            "Cobrir a rota com testes de permissão, falha parcial e retry.",
+            "Entregar resumo, arquivos, verificações e mensagem sugerida para o commit."
+          ],
+          "dependsOn": ["EST01-INT"]
+        }
+      ],
+      "checklists": [
+        {
+          "id": "EST01-01",
+          "name": "EST01-01 · Stitch",
+          "executor": "Design/Stitch",
+          "items": [
+            {"id": "EST01-01-C01", "text": "Entregar ZIP versionado com a visão geral e estados da rota."},
+            {"id": "EST01-01-C02", "text": "Demonstrar carregamento, erro, vazio, indisponibilidade e sucesso da IA."},
+            {"id": "EST01-01-C03", "text": "Demonstrar a distinção visual entre dado, meta, hipótese e recomendação."},
+            {"id": "EST01-01-C04", "text": "Validar desktop, celular, claro, escuro, foco e aria-live."},
+            {"id": "EST01-01-C05", "text": "Registrar na ficha o arquivo ZIP, a versão e as interações aprovadas."}
+          ]
+        },
+        {
+          "id": "EST01-INT",
+          "name": "EST01-INT · Integração Codex",
+          "executor": "Codex",
+          "items": [
+            {"id": "EST01-INT-C01", "text": "Comparar ZIP, base Stitch anterior quando disponível e árvore local."},
+            {"id": "EST01-INT-C02", "text": "Registrar diff, divergências e decisões antes de incorporar os trechos."},
+            {"id": "EST01-INT-C03", "text": "Preservar navegação, permissões e contratos existentes."},
+            {"id": "EST01-INT-C04", "text": "Conferir a prévia local nos estados claro/escuro e desktop/celular."},
+            {"id": "EST01-INT-C05", "text": "Entregar resumo, arquivos, verificações e mensagem sugerida para o commit."}
+          ]
+        },
+        {
+          "id": "EST01-02",
+          "name": "EST01-02 · Engenharia Codex",
+          "executor": "Codex",
+          "items": [
+            {"id": "EST01-02-C01", "text": "Trocar fixtures e /api/ai/coach pelo fluxo strategy autorizado."},
+            {"id": "EST01-02-C02", "text": "Aplicar read/write/analyze sem ampliar tenant ou expor segredo."},
+            {"id": "EST01-02-C03", "text": "Preservar texto digitado e não duplicar turnos em erro ou repetição."},
+            {"id": "EST01-02-C04", "text": "Diferenciar fonte indisponível, lista vazia e zero confirmado."},
+            {"id": "EST01-02-C05", "text": "Cobrir a rota com testes de permissão, falha parcial e retry."},
+            {"id": "EST01-02-C06", "text": "Entregar resumo, arquivos, verificações e mensagem sugerida para o commit."}
+          ]
+        }
+      ]
+    }
+  ]
+}

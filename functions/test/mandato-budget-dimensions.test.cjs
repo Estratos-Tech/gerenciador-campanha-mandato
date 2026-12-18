@@ -70,3 +70,14 @@ test('órgãos não duplicam classificação ambígua e não fundem códigos de 
  assert.deepEqual(combined.ministries.organs.map(organ=>organ.key),['2025:36000','2026:36000']);
  assert.equal(combined.ministries.scopeComplete,false);
 });
+
+test('órgãos aproveitam parcelas oficiais de execução mesmo com outra fonte parcial',()=>{
+ const rows=[raw('siop'),raw('portal',{source:'transparencia',officialClassification:true,committed:50,paid:20,remainsPaid:0})];
+ const partial=summary(rows,2026,false);
+ const organ=partial.ministries.organs[0];
+ assert.equal(find(organ,'paid').knownAmount,20);
+ assert.equal(find(organ,'paid').amount,null);
+ assert.equal(find(organ,'paid').coverage,'partial');
+ const unverified=summary([raw('siop'),raw('portal',{source:'transparencia',committed:50,paid:20,remainsPaid:0})],2026,false);
+ assert.equal(find(unverified.ministries.organs[0],'paid').knownAmount,null);
+});

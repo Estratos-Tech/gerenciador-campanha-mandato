@@ -6,11 +6,29 @@ import {observedFetch} from './observability';
 export const loaBase = 'https://www.camara.leg.br/orcamento-da-uniao/loa';
 export type BudgetAuthor = { name: string; code: string; source: string; year: number };
 export async function officialHtml(url: string): Promise<string> {
-  const r = await observedFetch(url, { signal: AbortSignal.timeout(25000) },{provider:'camara',source:'camara-orcamento'});
-  if (!r.ok) throw new Error(`Consulta da Câmara indisponível (HTTP ${r.status}).`);
-  const text = await r.text();
-  if (text.length > 2000000) throw new Error('Resposta da Câmara excedeu o limite de leitura.');
-  return text;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let r: Response;
+    try {
+      r = await observedFetch(url, { signal: AbortSignal.timeout(25000) },
+        { provider: 'camara', source: 'camara-orcamento', attempt });
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 250));
+      continue;
+    }
+    if (!r.ok) {
+      if (r.status >= 500 && attempt === 1) {
+        await r.body?.cancel();
+        await new Promise(resolve => setTimeout(resolve, 250));
+        continue;
+      }
+      throw new Error(`Consulta da Câmara indisponível (HTTP ${r.status}).`);
+    }
+    const text = await r.text();
+    if (text.length > 2000000) throw new Error('Resposta da Câmara excedeu o limite de leitura.');
+    return text;
+  }
+  throw new Error('Consulta da Câmara indisponível.');
 }
 export function parseBudgetYears(html: string): Map<number, string> {
   const select = html.match(/<select\b[^>]*id=["']parameter__ano["'][^>]*>([\s\S]*?)<\/select>/i)?.[1];

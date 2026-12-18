@@ -1,6 +1,7 @@
+import {readScope,readCards,readSavedDetail} from "./amendment-saved-read";
 import {assertMandatoOperationalAction as assertMandatoAction} from './mandato-authorization';
 import { createHash } from "node:crypto";
-import { FieldPath, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
+import { FieldPath, Timestamp, type Firestore, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { politicalContext, readPoliticalLeader } from "./mandato-political";
 import { MandatoPolicyError, type MandatoPermission } from "./mandato-policy";
@@ -52,6 +53,14 @@ function bound(data: Data | undefined, leaderId: string, source: Data) {
     throw new HttpsError("not-found", "Registro não encontrado no vínculo autorizado.");
   return data;
 }
+async function activeAmendmentCodes(tx: Transaction, scope: DocumentReference, codes: string[]) {
+  if (!codes.length) return [];
+  const refs = codes.map(code => scope.collection("amendments").doc(code));
+  const documents = await tx.getAll(...refs, {fieldMask:["active","amendment","row.amendment"]});
+  return documents.filter(d => d.exists && d.get("active") !== false &&
+    d.get("amendment") === d.id && d.get("row.amendment") === d.id).map(d => d.id);
+}
+
 async function target(db: Firestore, tx: Transaction, actor: Actor, relation: Data) {
   assertPermissions(actor, permissions(relation.kind));
   if (relation.kind === "event") {
@@ -170,6 +179,8 @@ export async function handleMandatoPoliticalRelations(
       linkAmendment: ["leaderId", "amendment", "year", "operationId", "expectedRevision"],
       unlinkRelation: ["leaderId", "relationId", "operationId", "expectedRevision"],
       getRelation: ["leaderId", "relationId"],
+      listAmendmentSummaries:["leaderId","afterId","limit"],
+      getAmendmentDetail:["leaderId","relationId","revision"],
       listRelations: ["leaderId", "kind", "afterId", "limit", "active"],
       listRecordVersions: ["leaderId", "kind", "recordId", "beforeRevision", "limit"],
       inspectOperation: ["operationId"],
@@ -234,7 +245,7 @@ export async function handleMandatoPoliticalRelations(
       invalid();
     if (
       q.afterId !== undefined &&
-      (q.action === "listRelations"
+      (["listRelations","listAmendmentSummaries"].includes(q.action)
         ? !hex(q.afterId)
         : typeof q.afterId !== "string" || !uuid.test(q.afterId))
     )
@@ -295,10 +306,43 @@ export async function handleMandatoPoliticalRelations(
             : q.action === "listRelations"
               ? q.kind
               : "";
-      const grants = permissions(extra, writes);
+      const savedRead=["listAmendmentSummaries","getAmendmentDetail"].includes(q.action);
+      const grants = permissions(savedRead?"amendment":extra, writes);
       assertPermissions(actor, grants);
       const leader = await readPoliticalLeader(db, tx, actor, q.leaderId),
         profileRef = actor.root.collection("leaderProfiles").doc(q.leaderId);
+      if(savedRead){
+        const monitor=db.doc("amendmentMonitors/"+actor.tenantId);
+        const [tenant,stored]=await tx.getAll(db.doc("tenants/"+actor.tenantId),monitor,{fieldMask:["parliamentarian","identityFingerprint","activeScopes","programScope"]});
+        const owner=tenant.get("parliamentarian") || {};
+        const relations=profileRef.collection("relations");
+        if(q.action==="getAmendmentDetail"){
+          if(!hex(q.relationId)||typeof q.revision!=="string")invalid();
+          const relation=bound((await tx.get(relations.doc(q.relationId))).data(),q.leaderId,leader.source);
+          if(relation.kind!=="amendment"||relation.active!==true)throw new HttpsError("not-found","Vínculo indisponível.");
+          const scope=await readScope(tx,monitor,owner,stored.data(),relation.year,true);
+          if(!scope || !/^\d{12}$/.test(relation.amendment) || !relation.amendment.startsWith(String(scope.year)+scope.code) || !(await activeAmendmentCodes(tx,scope.ref,[relation.amendment])).length)throw new HttpsError("not-found","Referência de emenda indisponível.");
+          return readSavedDetail(tx,scope,relation.amendment,q.revision,stored.get("programScope"));
+        }
+        let pageQuery=relations.where("kind","==","amendment").where("active","==",true).orderBy(FieldPath.documentId());
+        if(q.afterId){
+          const anchor=await tx.get(relations.doc(q.afterId)), item=bound(anchor.data(),q.leaderId,leader.source);
+          if(item.kind!=="amendment"||item.active!==true)invalid();
+          pageQuery=pageQuery.startAfter(anchor);
+        }
+        const page=await tx.get(pageQuery.limit(limit+1));
+        const links=page.docs.slice(0,limit).map(d=>({id:d.id,data:bound(d.data(),q.leaderId,leader.source)}));
+        const byCode=new Map<string,NonNullable<Awaited<ReturnType<typeof readCards>>[number]>>();
+        for(const year of new Set(links.map(l=>l.data.year))){
+          const scope=await readScope(tx,monitor,owner,stored.data(),year,true);
+          if(!scope)continue;
+          const codes=links.filter(l=>l.data.year===year && /^\d{12}$/.test(l.data.amendment) && l.data.amendment.startsWith(String(year)+scope.code)).map(l=>l.data.amendment);
+          const active=await activeAmendmentCodes(tx,scope.ref,codes);
+          for(const item of await readCards(tx,scope,active,stored.get("programScope")))if(item)byCode.set(item.code,item);
+        }
+        return {version:1,items:links.map(l=>({relationId:l.id,provenance:"CABINET_DECLARATION",summary:byCode.get(l.data.amendment)??null})),
+          nextAfterId:page.size>limit?links.at(-1)!.id:null};
+      }
       if (q.action === "listVisits" || q.action === "listDemands" || q.action === "listRelations") {
         let query = profileRef.collection(collection[family]).orderBy(FieldPath.documentId());
         if (q.action === "listRelations")
@@ -366,6 +410,14 @@ export async function handleMandatoPoliticalRelations(
       const ref = profileRef.collection(collection[family]).doc(recordId),
         saved = (await tx.get(ref)).data();
       if (saved) bound(saved, q.leaderId, leader.source);
+      if (q.action === "unlinkRelation") {
+        const relation = bound(saved, q.leaderId, leader.source);
+        if (relation.kind !== "event" && relation.kind !== "amendment")
+          throw new HttpsError("failed-precondition", "Referência indisponível.");
+        const targetGrants = permissions(relation.kind, true).filter(grant => !grants.includes(grant));
+        assertPermissions(actor, targetGrants);
+        grants.push(...targetGrants);
+      }
       if (q.action === "getVisit" || q.action === "getDemand")
         return { version: 1, ...record(recordId, bound(saved, q.leaderId, leader.source)) };
       if (q.action === "getRelation")

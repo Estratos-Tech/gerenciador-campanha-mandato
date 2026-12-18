@@ -114,36 +114,77 @@ test("fresh login token is used for the GraphQL query and only results are retur
     global.fetch = original;
   }
 });
-test("SIOP renews one login session when the items API intermittently returns 401", async () => {
+test("SIOP reuses the same login token after an intermittent 401", async () => {
   const original = global.fetch;
   let logins = 0,
     queries = 0;
+  const delays = [];
   global.fetch = async (url, init) => {
     if (String(url).includes("/login/")) {
       logins++;
       return new Response(JSON.stringify("abcdefghijklmnopqrstuv" + logins));
     }
     queries++;
-    assert.equal(init.headers.Authorization, `Bearer abcdefghijklmnopqrstuv${queries}`);
+    assert.equal(init.headers.Authorization, 'Bearer abcdefghijklmnopqrstuv1');
     return queries === 1
       ? new Response("", { status: 401 })
       : new Response(JSON.stringify({ data: { itens: [] } }));
   };
   try {
     assert.deepEqual(
-      await siop({
-        siopCpf: "12345678901",
-        siopPassword: "private",
-        authorCode: "4360",
-        year: 2026,
-      }),
+      await siop({ siopCpf: "12345678901", siopPassword: "private", authorCode: "4360", year: 2026 },
+        async (value) => delays.push(value)),
       [],
     );
-    assert.equal(logins, 2);
+    assert.equal(logins, 1);
     assert.equal(queries, 2);
+    assert.deepEqual(delays, [5000]);
   } finally {
     global.fetch = original;
   }
+});
+test("SIOP tolerates alternating 401 and token-not-ready responses with one token", async () => {
+  const original = global.fetch;
+  let logins = 0, queries = 0;
+  const delays = [];
+  global.fetch = async (url, init) => {
+    if (String(url).includes('/login/')) {
+      logins++;
+      return Response.json('abcdefghijklmnopqrstuv1');
+    }
+    queries++;
+    assert.equal(init.headers.Authorization, 'Bearer abcdefghijklmnopqrstuv1');
+    if (queries === 1 || queries === 3) return new Response('', { status: 401 });
+    if (queries === 2) return Response.json({ errors: [{ message: 'token used before issued' }] });
+    return Response.json({ data: { itens: [] } });
+  };
+  try {
+    assert.deepEqual(await siop({siopCpf:'12345678901',siopPassword:'private',authorCode:'4360',year:2026},
+      async value=>delays.push(value)),[]);
+    assert.equal(logins,1);
+    assert.equal(queries,4);
+    assert.deepEqual(delays,[5000,5000,5000]);
+  }finally{global.fetch=original;}
+});
+test("SIOP stops at the first valid response after 20 seconds", async () => {
+  const original = global.fetch;
+  let logins = 0, queries = 0;
+  const delays = [];
+  global.fetch = async (url) => {
+    if (String(url).includes('/login/')) {
+      logins++;
+      return Response.json('abcdefghijklmnopqrstuv1');
+    }
+    queries++;
+    return queries < 5 ? new Response('', {status:401}) : Response.json({data:{itens:[]}});
+  };
+  try {
+    assert.deepEqual(await siop({siopCpf:'12345678901',siopPassword:'private',authorCode:'4360',year:2026},
+      async value=>delays.push(value)),[]);
+    assert.equal(logins,1);
+    assert.equal(queries,5);
+    assert.deepEqual(delays,[5000,5000,5000,5000]);
+  }finally{global.fetch=original;}
 });
 test("SIOP waits for a freshly issued token when its services have clock skew", async () => {
   const original = global.fetch;
@@ -176,10 +217,31 @@ test("SIOP waits for a freshly issued token when its services have clock skew", 
     );
     assert.equal(logins, 1);
     assert.equal(queries, 3);
-    assert.deepEqual(delays, [1250, 2500]);
+    assert.deepEqual(delays, [5000, 5000]);
   } finally {
     global.fetch = original;
   }
+});
+test("SIOP opens one new session after the first token keeps receiving 401", async () => {
+  const original = global.fetch;
+  let logins = 0, queries = 0;
+  const delays = [];
+  global.fetch = async (url, init) => {
+    if (String(url).includes('/login/')) {
+      logins++;
+      return Response.json(`abcdefghijklmnopqrstuv${logins}`);
+    }
+    queries++;
+    assert.equal(init.headers.Authorization, `Bearer abcdefghijklmnopqrstuv${queries <= 7 ? 1 : 2}`);
+    return queries <= 7 ? new Response('', {status:401}) : Response.json({data:{itens:[]}});
+  };
+  try {
+    assert.deepEqual(await siop({siopCpf:'12345678901',siopPassword:'private',authorCode:'4360',year:2026},
+      async value=>delays.push(value)),[]);
+    assert.equal(logins,2);
+    assert.equal(queries,8);
+    assert.deepEqual(delays,[5000,5000,5000,5000,5000,5000]);
+  }finally{global.fetch=original;}
 });
 test("SIOP reports persistent clock skew without calling it an invalid credential", async () => {
   const original = global.fetch;
@@ -200,10 +262,11 @@ test("SIOP reports persistent clock skew without calling it an invalid credentia
     global.fetch = original;
   }
 });
-test("SIOP stops after a second 401 and does not retry an unrenewable manual token", async () => {
+test("SIOP renews once only after bounded 401 retries and does not retry a manual token", async () => {
   const original = global.fetch;
   let logins = 0,
     queries = 0;
+  const delays = [];
   global.fetch = async (url) => {
     if (String(url).includes("/login/")) {
       logins++;
@@ -215,17 +278,19 @@ test("SIOP stops after a second 401 and does not retry an unrenewable manual tok
   try {
     await assert.rejects(
       () =>
-        siop({ siopCpf: "12345678901", siopPassword: "private", authorCode: "4360", year: 2026 }),
+        siop({ siopCpf: "12345678901", siopPassword: "private", authorCode: "4360", year: 2026 },
+          async value=>delays.push(value)),
       /HTTP 401/,
     );
     assert.equal(logins, 2);
-    assert.equal(queries, 2);
+    assert.equal(queries, 8);
+    assert.deepEqual(delays, [5000,5000,5000,5000,5000,5000]);
     await assert.rejects(
       () => siop({ siopToken: "manual", authorCode: "4360", year: 2026 }),
       /HTTP 401/,
     );
     assert.equal(logins, 2);
-    assert.equal(queries, 3);
+    assert.equal(queries, 9);
   } finally {
     global.fetch = original;
   }

@@ -5,7 +5,8 @@ const panel = 'https://gerenciador-campanha-mandato.web.app';
 const normalized = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const count = (value: number) => value.toLocaleString('pt-BR');
 
-type Candidate = { number: string; sequence: string; name: string; legalName: string; votes: number };
+export type VoteCandidate = { number: string; sequence: string; name: string; legalName: string; votes: number; party: string; percent: number | null; status: string };
+type Candidate = VoteCandidate;
 type Location = { name: string; votes: number };
 type OriginQuery = { office: number; uf: string; year: number; turn: number; personal: boolean; nameQuery?: string; number?: string; sequence?: string };
 type Tenant = { tseOfficeCode?: number | string; tseUf?: string; tseCandidateNumber?: number | string; tseCandidateSequence?: string };
@@ -32,7 +33,7 @@ function officialRace(office: number, turn: number, uf: string, city?: string) {
   return { election, code, url };
 }
 
-async function readRace(office: number, turn: number, uf: string, fetchJson: (url: string) => Promise<any>, city?: string) {
+export async function readRace(office: number, turn: number, uf: string, fetchJson: (url: string) => Promise<any>, city?: string) {
   const race = officialRace(office, turn, uf, city);
   const data = await fetchJson(race.url);
   const cargo = data.carg?.find((row: any) => Number(row.cd) === office);
@@ -42,9 +43,10 @@ async function readRace(office: number, turn: number, uf: string, fetchJson: (ur
   const candidates: Candidate[] = cargo.agr.flatMap((alliance: any) => (alliance.par || []).flatMap((party: any) =>
     (party.cand || []).map((row: any) => ({
       number: String(row.n || ''), sequence: String(row.sqcand || ''), name: String(row.nmu || row.n || ''),
-      legalName: String(row.nm || ''), votes: /^\d+$/.test(String(row.vap)) ? Number(row.vap) : NaN,
+      legalName: String(row.nm || ''), party: String(party.sg || ''), status: String(row.st || ''),
+      percent: typeof (row.pvapn ?? row.pvap) === 'string' && /^\d+(?:[.,]\d+)?$/.test(row.pvapn ?? row.pvap) ? Number(String(row.pvapn ?? row.pvap).replace(',', '.')) : null, votes: /^\d+$/.test(String(row.vap)) ? Number(row.vap) : NaN,
     }))));
-  return { candidates, source: race.url };
+  return { candidates, source: race.url, sourceUpdatedAt: [data.dg, data.hg].filter(Boolean).join(" ") || null };
 }
 
 function matchPublicCandidate(candidates: Candidate[], question: string, office: number) {
@@ -120,40 +122,10 @@ export async function voteOriginAnswer(
     const candidate = matches[0];
     const heading = `*${candidate.name} · ${uf.toUpperCase()} · 2026 · ${turn}º turno*`;
     const scope = office === 1 ? undefined : { office: office as StateElection['office'], uf, year, turn, electedOnly: false };
-    if (uf === 'df') {
-      const data = await fetchJson(`${panel}/data/tse-df-ra-2026.json`);
-      const item = data.candidates?.[`${office}-${candidate.number}`];
-      if (Number(data.turn) !== 1 || !Array.isArray(item?.regions) || normalized(String(item.candidateName || '')) !== normalized(candidate.name)
-          && normalized(String(item.candidateName || '')) !== normalized(candidate.legalName)) {
-        return reply('Não há cruzamento por RA confirmado para esse candidato no arquivo usado pelo painel.');
-      }
-      const rows: Location[] = item.regions.filter((row: any) => typeof row.ra === 'string' && Number.isFinite(row.votes))
-        .map((row: any) => ({ name: row.ra, votes: row.votes }));
-      const unmapped = Number(item.unmappedVotes) || 0;
-      return { body: render(heading, 'Regiões administrativas', rows, 0, rows.length, unmapped,
-        `Fonte: TSE por seção, cruzamento por RA do painel · ${data.generatedAt || '1º turno'}`), candidate: candidate.name, scope };
-    }
-
-    const config = await fetchJson(`${base}/6259/config/mun-e006259-cm.json`);
-    const rawCities = config.abr?.find((item: any) => String(item.cd).toLowerCase() === uf)?.mu;
-    if (!Array.isArray(rawCities) || !rawCities.length) throw new Error('Sem municípios no recorte.');
-    const cities: { code: string; name: string }[] = rawCities.filter((city: any) => /^\d{5}$/.test(String(city.cd)) && typeof city.nm === 'string')
-      .map((city: any) => ({ code: String(city.cd), name: city.nm }));
-    if (!cities.length) throw new Error('Sem municípios válidos.');
-    const rows: Location[] = [];
-    let next = 0;
-    await Promise.all(Array.from({ length: Math.min(cities.length, 16) }, async () => {
-      while (!deadline.aborted && next < cities.length) {
-        const city = cities[next++];
-        try {
-          const result = await readRace(office, turn, uf, fetchJson, city.code);
-          const matching = result.candidates.filter((item) => item.number === candidate.number &&
-            (!candidate.sequence || item.sequence === candidate.sequence));
-          if (matching.length !== 1 || !Number.isFinite(matching[0].votes)) continue;
-          rows.push({ name: city.name, votes: matching[0].votes });
-        } catch { /* A failed municipality is reported as missing. */ }
-      }
-    }));
+    const origins = await readVoteOrigins(office, turn, uf, candidate, fetchJson, deadline);
+    if (uf === 'df') return { body: render(heading, 'Regiões administrativas', origins.rows, 0, origins.total, origins.unmapped,
+      `Fonte: TSE por seção, cruzamento por RA do painel · ${origins.sourceUpdatedAt || '1º turno'}`), candidate: candidate.name, scope };
+    const rows = origins.rows, cities = { length: origins.total };
     return { body: render(heading, 'Municípios', rows, cities.length - rows.length, cities.length, 0,
       `Fonte: TSE · votos pelo local de votação. Lista completa no detalhe do candidato em Resultados Eleições 2026.\n${race.source}`), candidate: candidate.name, scope };
   } catch {
@@ -183,4 +155,44 @@ function render(heading: string, label: string, rows: Location[], missing: numbe
     shown.length < ranked.length ? `Mostrando os ${shown.length} locais mais votados de ${ranked.length} com votos registrados.` : '',
     source,
   ].filter(Boolean).join('\n');
+}
+
+export async function readVoteOrigins(office: number, turn: number, uf: string, candidate: VoteCandidate,
+  fetchJson: (url: string) => Promise<any>, deadline: AbortSignal) {
+  if (uf === 'df' && turn !== 1) throw Error('Distribuição por RA disponível no primeiro turno.');
+  if (uf === 'df') {
+      const data = await fetchJson(`${panel}/data/tse-df-ra-2026.json`);
+      const item = data.candidates?.[`${office}-${candidate.number}`];
+      if (Number(data.turn) !== 1 || !Array.isArray(item?.regions) || normalized(String(item.candidateName || '')) !== normalized(candidate.name)
+          && normalized(String(item.candidateName || '')) !== normalized(candidate.legalName)) {
+        throw Error('Distribuição por RA não confirmada.');
+      }
+      const rows: Location[] = item.regions.filter((row: any) => typeof row.ra === 'string' && Number.isFinite(row.votes))
+        .map((row: any) => ({ name: row.ra, votes: row.votes }));
+      const unmapped = Number(item.unmappedVotes) || 0;
+      return { rows, total: rows.length, unmapped, sourceUpdatedAt: data.generatedAt || null, source: `${panel}/data/tse-df-ra-2026.json` };
+    }
+
+    const config = await fetchJson(`${base}/6259/config/mun-e006259-cm.json`);
+    const rawCities = config.abr?.find((item: any) => String(item.cd).toLowerCase() === uf)?.mu;
+    if (!Array.isArray(rawCities) || !rawCities.length) throw new Error('Sem municípios no recorte.');
+    const cities: { code: string; name: string }[] = rawCities.filter((city: any) => /^\d{5}$/.test(String(city.cd)) && typeof city.nm === 'string')
+      .map((city: any) => ({ code: String(city.cd), name: city.nm }));
+    if (!cities.length) throw new Error('Sem municípios válidos.');
+    const rows: Location[] = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(cities.length, 16) }, async () => {
+      while (!deadline.aborted && next < cities.length) {
+        const city = cities[next++];
+        try {
+          const result = await readRace(office, turn, uf, fetchJson, city.code);
+          const matching = result.candidates.filter((item) => item.number === candidate.number &&
+            (!candidate.sequence || item.sequence === candidate.sequence));
+          if (matching.length !== 1 || !Number.isFinite(matching[0].votes)) continue;
+          rows.push({ name: city.name, votes: matching[0].votes });
+        } catch { /* A failed municipality is reported as missing. */ }
+      }
+    }));
+
+  return { rows, total: cities.length, unmapped: 0, sourceUpdatedAt: null, source: officialRace(office, turn, uf).url };
 }

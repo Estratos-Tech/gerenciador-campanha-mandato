@@ -1,8 +1,9 @@
 # ADR 020 — Governança de gabinete e permissões por ação
 
-- Estado: proposto
+- Estado: aceito
+- Aceitação: 2026-12-09, por decisão explícita do usuário.
 - Data: 2026-12-03
-- Substitui: nenhum; complementa os ADRs 0002, 004, 005 e 007 caso aceito.
+- Substitui: nenhum; complementa os ADRs 0002, 004, 005 e 007 com a aceitação desta decisão.
 
 ## Contexto
 
@@ -14,11 +15,11 @@ O usuário confirmou gabinete 1:N assessores e solicitou múltiplos perfis por a
 - Criar vínculos N:N: contraria a decisão expressa do usuário.
 - Conservar UID Firebase e vínculo único, introduzindo catálogo versionado de ações/perfis com migração por módulo: permite evolução controlada no backend existente.
 
-## Decisão proposta
+## Decisão
 
 Adotar a terceira opção, detalhada no [contrato C02](../specs/mandato-prime-governance-contract.md). Preservar Firebase/Callables e fronteira por tenant. União de perfis só concede ações conhecidas/delegáveis; recepção tem projeção específica. Convites e provisionamento são processos idempotentes com revisão, auditoria e recuperação de falha parcial. Separar acesso limitado ao onboarding da entrada operacional em tenant ativo.
 
-Este ADR não ativa grants nem altera regras atuais. Aceitação, mapa legado, schemas persistidos e implementação/testes são pré-requisitos da migração. Não substitui a decisão vigente de isolamento, plataforma ou monólito modular.
+Este ADR não ativa grants nem altera regras atuais. A aceitação registra a arquitetura; mapa legado, schemas persistidos e implementação/testes continuam sendo pré-requisitos da migração. Não substitui a decisão vigente de isolamento, plataforma ou monólito modular.
 
 ## Consequências
 
@@ -33,4 +34,8 @@ O [C02 v2](../specs/mandato-prime-governance-contract.md#c02-v2--perfis-personal
 
 ## Implementação aditiva local v2
 
-A implementação local mantém o monólito Firebase e a decisão de isolamento vigentes: perfis/nomes/recibos/planos privados sob `mandatoGovernance`, associação de membro com tenant explícito e revisões transacionais. A semente preserva IDs e ações v1; grants administrativos novos exigem provisionamento explícito. O preparo de migração não altera usuários ou habilita a política. A Callable v2 permanece desativada e anuncia somente destinos com adapter compatível. Esquemas, limites e condições de aplicação no [contrato implementado](../specs/mandato-prime-governance-contract.md#implementação-local-do-backend-v2). Este registro continua proposto; código local não constitui aceitação, convergência operacional ou implantação.
+A implementação local mantém o monólito Firebase e a decisão de isolamento vigentes: perfis/nomes/recibos/planos privados sob `mandatoGovernance`, associação de membro com tenant explícito e revisões transacionais. A semente preserva IDs e ações v1; grants administrativos novos exigem provisionamento explícito. O preparo de migração não altera usuários ou habilita a política. A Callable v2 permanece desativada e anuncia somente destinos com adapter compatível. Esquemas, limites e condições de aplicação no [contrato implementado](../specs/mandato-prime-governance-contract.md#implementação-local-do-backend-v2). A aceitação deste registro não constitui convergência operacional ou implantação; gates, grants e migrações exigem suas verificações e autorização próprias.
+
+A autoridade global de plataforma foi revista pelo [ADR 041](ADR-041-superadmin-iam.md); os demais limites deste ADR permanecem. O corte remoto ocorre separadamente.
+
+O [ADR 054](ADR-054-autogestao-administrador-plano.md) substitui apenas a vedação de autogestão para o administrador vinculado ao acordo C10 e portador de `plan_administrator`; os demais limites de delegação e isolamento permanecem.

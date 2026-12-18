@@ -25,3 +25,5 @@ Inspeção mantém validação integral do token e do destinatário. Aceite mant
 Desenvolvimento local funciona sem atestação reCAPTCHA. HML na nuvem e produção continuam exigindo App Check nos dois endpoints. Inspeção sem token válido continua indisponível; aceite sem usuário continua 401, com erro de negócio `AUTH_REQUIRED`. Não executar deploy remoto para aplicar esta correção local. O ADR 016 continua definindo Auth/Firestore remotos HML.
 
 O [ADR 033](ADR-033-app-check-governanca-emulador.md) estende essa fronteira a `mandatoTeam`; demais opções operacionais permanecem independentes.
+
+O [ADR 043](ADR-043-inspecao-convite-sem-app-check.md) dispensa App Check na inspeção de convites em todos os ambientes e preserva esta fronteira de emulador para o aceite e a retomada.

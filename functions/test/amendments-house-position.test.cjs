@@ -1,12 +1,13 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {aggregateHouseExecutions,projectHousePosition,unavailableHousePosition}=require('../lib/amendments-house-position.js');
+const {projectHousePosition,unavailableHousePosition,houseAuthorCoverage,unambiguousHouseRows}=require('../lib/amendments-house-position.js');
 
-test('excludes only author codes with conflicting official names',()=>{
- const row=(code,number,name)=>({codigodaemenda:`2026${code}${number}`,anodaemenda:'2026',codigodoautordaemenda:code,nomedoautordaemenda:name,tipodeemenda:'Individual',valorempenhado:'10',valorpago:'5',valorrestosapagarpagos:'0'});
- const result=aggregateHouseExecutions([row('0001','0001','Deputado Um'),row('0001','0002','Outro Nome'),row('0002','0001','Deputado Dois')],2026);
- assert.deepEqual(result.ambiguousCodes,['0001']);
- assert.deepEqual(result.authors.map(author=>author.code),['0002']);
+test('reports official author coverage without filling absent deputies as zero',()=>{
+  const deputies=[{name:'Deputado Um',state:'RO'},{name:'Deputado Dois',state:'RO'}];
+  const rows=[{codigodoautordaemenda:'0001',nomedoautordaemenda:'Deputado Um'},
+    {codigodoautordaemenda:'0001',nomedoautordaemenda:'Nome Divergente'}];
+  assert.deepEqual(houseAuthorCoverage(rows,deputies),{matched:1,expected:2,ambiguousCodes:1});
+  assert.deepEqual(unambiguousHouseRows(rows),[]);
 });
 
 test('projects the current Chamber position without mixing a Senate author',()=>{
@@ -17,10 +18,6 @@ test('projects the current Chamber position without mixing a Senate author',()=>
   assert.equal(result.status,'available');
   assert.equal(result.totalDeputies,500);
   assert.ok(Math.abs(result.paidPercentage-7)<1e-9);
-  assert.equal(result.houseAveragePaid,2495);
-  assert.equal(result.stateAveragePaid,35);
-  assert.equal(result.houseAveragePercentage,null);
-  assert.equal(result.stateAveragePercentage,null);
   assert.equal(result.state,'RO');
   assert.equal(result.committedAwaitingPayment,100);
   assert.equal(result.rank,493);
@@ -31,7 +28,18 @@ test('projects the current Chamber position without mixing a Senate author',()=>
   assert.equal(result.universe.matched,500);
 });
 
-test('benchmark requires unique Chamber membership and handles ties without alphabetical rank',()=>{
+test('position remains available when the saved individual quota is unavailable',()=>{
+  const deputies=Array.from({length:500},(_,index)=>({name:`Deputado ${index}`,state:'RO'}));
+  const authors=deputies.map((deputy,index)=>({code:String(index).padStart(4,'0'),name:deputy.name,paid:index*10,committed:index*10+100}));
+  const result=projectHousePosition({year:2026,executionYear:2026,authorCode:'0007',quota:0,authors,deputies,senateNames:new Set(),sourcePublishedAt:'2026-12-01T00:00:00Z'});
+  assert.equal(result.status,'available');
+  assert.equal(result.rank,493);
+  assert.equal(result.paidPercentage,null);
+  assert.equal(result.quota,null);
+  assert.match(result.message,/Percentual pessoal indisponível/);
+});
+
+test('benchmark requires complete unique Chamber membership and handles ties without alphabetical rank',()=>{
  const deputies=Array.from({length:500},(_,i)=>({name:`Pessoa Sintética ${i}`,state:'RO'}));
  const authors=deputies.map((deputy,i)=>({code:String(i).padStart(4,'0'),name:deputy.name,paid:100,committed:200}));
  const input={year:2026,executionYear:2026,authorCode:'0007',quota:1000,authors,deputies,senateNames:new Set(),sourcePublishedAt:'2026-12-01T00:00:00Z'};
@@ -43,17 +51,23 @@ test('benchmark requires unique Chamber membership and handles ties without alph
   {authors:[...authors,authors[0]]},{deputies:[...deputies.slice(1),deputies[1]]},{sourcePublishedAt:null},
   {authors:authors.map((author,i)=>i?author:{...author,paid:Number.MAX_SAFE_INTEGER})}])
   assert.throws(()=>projectHousePosition({...input,...invalid}));
+ const partial=projectHousePosition({...input,authors:authors.slice(1)});
+ assert.equal(partial.coverage,'partial');
+ assert.equal(partial.totalDeputies,499);
+ assert.deepEqual({expected:partial.universe.expected,matched:partial.universe.matched},{expected:500,matched:499});
+ assert.equal(partial.rank,1);
+ assert.match(partial.message,/Cobertura parcial/);
 });
 
 test('benchmark CSV aggregation validates scope and duplicates and sums cents with signed adjustments',()=>{
  const {aggregateHouseExecutions}=require('../lib/amendments-house-position');
  const row={anodaemenda:'2026',codigodaemenda:'202699990001',codigodoautordaemenda:'9999',nomedoautordaemenda:'Pessoa Sintética',
   tipodeemenda:'Individual',valorpago:'0,10',valorrestosapagarpagos:'0,20',valorempenhado:'0,50'};
- assert.equal(aggregateHouseExecutions([row],2026).authors[0].paid,0.3);
+ assert.equal(aggregateHouseExecutions([row],2026)[0].paid,0.3);
  assert.throws(()=>aggregateHouseExecutions([row,row],2026),/repetida/);
  for(const invalid of [{anodaemenda:'2025'},{codigodaemenda:'202688880001'},{valorpago:''},{tipodeemenda:'Bancada'}])
   assert.throws(()=>aggregateHouseExecutions([{...row,...invalid}],2026));
- assert.equal(aggregateHouseExecutions([row,{...row,codigodaemenda:'202699990002',valorpago:'-0,10',valorrestosapagarpagos:'0,00'}],2026).authors[0].paid,0.2);
+ assert.equal(aggregateHouseExecutions([row,{...row,codigodaemenda:'202699990002',valorpago:'-0,10',valorrestosapagarpagos:'0,00'}],2026)[0].paid,0.2);
 });
 
 test('does not project a report scenario outside the current execution',()=>{
@@ -71,15 +85,4 @@ test('represents a missing prerequisite as unavailable instead of zero',()=>{
   assert.equal(result.paidPercentage,null);
   assert.equal(result.quota,null);
   assert.match(result.message,/cobertura parcial/);
-});
-
-test('labels a comparison with missing Chamber authors as partial',()=>{
-  const deputies=Array.from({length:500},(_,index)=>({name:`Deputado ${index}`,state:'SP'}));
-  const authors=deputies.slice(0,499).map((deputy,index)=>({code:String(index).padStart(4,'0'),name:deputy.name,paid:index*10,committed:index*10+100}));
-  const result=projectHousePosition({year:2026,executionYear:2026,authorCode:'0007',quota:1000,authors,deputies,senateNames:new Set(),sourcePublishedAt:'2026-11-24T00:00:00.000Z'});
-  assert.equal(result.status,'available');
-  assert.equal(result.coverage,'partial');
-  assert.equal(result.universe.expected,500);
-  assert.equal(result.universe.matched,499);
-  assert.match(result.message,/não a classificação completa/);
 });

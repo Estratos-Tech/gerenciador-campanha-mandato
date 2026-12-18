@@ -153,6 +153,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Notificações e acompanhamento de alertas da execução orçamentária.",
     shellType: "app",
     destinationId: "budget.executionAlerts",
+    menuHidden: true,
   },
   {
     id: "alertas-programas",
@@ -164,6 +165,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Notificações de abertura e encerramento de editais ministeriais.",
     shellType: "app",
     destinationId: "budget.programs",
+    menuHidden: true,
   },
   {
     id: "emendas-assistente",
@@ -237,7 +239,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     route: "/producao-legislativa",
     macro: "legislativo",
     macroLabel: "Legislativo",
-    description: "PLs, PECs, requerimentos e relatorias em tramitação.",
+    description: "Consulta de proposições e tramitação oficial na Câmara e no Senado.",
     shellType: "app",
     destinationId: "legislative.production",
   },
@@ -259,14 +261,14 @@ export const ALL_SCREENS: ScreenEntry[] = [
     route: "/monitoramento-legislativo",
     macro: "legislativo",
     macroLabel: "Legislativo",
-    description: "Monitores de proposições e eventos de tramitação.",
+    description: "Notícias por tema em consulta sob demanda.",
     shellType: "app",
     destinationId: "legislative.monitors",
   },
   {
     id: "propostas",
     number: "3.43",
-    title: "Planos Eleitorais & Propostas",
+    title: "Comparar Propostas",
     route: "/propostas",
     macro: "legislativo",
     macroLabel: "Legislativo",
@@ -283,7 +285,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     macroLabel: "Legislativo",
     description: "Pesquisa semântica e análises temáticas na Câmara e Senado.",
     shellType: "app",
-    destinationId: "legislative.production",
+    destinationId: "legislative.research",
   },
 
   // Atuação Política, Agenda, Acervo & Comunicação
@@ -294,9 +296,9 @@ export const ALL_SCREENS: ScreenEntry[] = [
     route: "/meu-resultado",
     macro: "politica",
     macroLabel: "Atuação Política",
-    description: "Análise eleitoral TSE (em preparação para o modo mandato).",
+    description: "Resultado eleitoral da candidatura vinculada, despesas registradas e métricas digitais.",
     shellType: "app",
-    destinationId: "political.territory",
+    destinationId: "political.myResult",
   },
   {
     id: "meu-resultado-dark",
@@ -308,6 +310,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Visualização analítica de resultado eleitoral em alto contraste escuro.",
     shellType: "app",
     menuHidden: true,
+    destinationId: "political.myResult",
   },
   {
     id: "meu-resultado-mobile",
@@ -319,6 +322,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Pré-visualização responsiva mobile 390px do painel eleitoral.",
     shellType: "app",
     menuHidden: true,
+    destinationId: "political.myResult",
   },
   {
     id: "meu-resultado-estados",
@@ -330,6 +334,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Estados de carregamento, vazio e indisponibilidade de métricas TSE.",
     shellType: "app",
     menuHidden: true,
+    destinationId: "political.myResult",
   },
   {
     id: "resultados-2026",
@@ -486,7 +491,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "comunicacao-noticias",
     number: "3.55",
-    title: "Notícias e Assinatura",
+    title: "Notícias e Falas",
     route: "/comunicacao",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -501,9 +506,9 @@ export const ALL_SCREENS: ScreenEntry[] = [
     route: "/alertas",
     macro: "orcamento",
     macroLabel: "Orçamento",
-    description: "Alertas agregados de emendas, programas e publicações oficiais (mandatoAlertCenter).",
+    description: "Alertas agregados de emendas, programas, publicações oficiais e monitoramento legislativo.",
     shellType: "app",
-    destinationId: "budget.executionAlerts",
+    menuHidden: true,
   },
   {
     id: "resumo-territorial-discurso",
@@ -710,6 +715,7 @@ const SINGLE_SEGMENT_ALIASES: Record<string, string> = {
   eventos: "agenda-eventos",
   coach: "ai-mandato-coach",
   relatorios: "retrospectiva-relatorios",
+  programas: "consulta-programas",
 };
 
 export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
@@ -776,6 +782,11 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
   }
 
   if (head === "liderancas") {
+    if (third) return null;
+    if (!second) {
+      const screen = ALL_SCREENS.find((s) => s.id === "diretorio-liderancas")!;
+      return { viewKey: "diretorio-liderancas", params: {}, canonicalRoute: screen.route, screen };
+    }
     if (second === "nova") {
       const screen = ALL_SCREENS.find((s) => s.id === "cadastro-lideranca")!;
       return { viewKey: "cadastro-lideranca", params: {}, canonicalRoute: screen.route, screen };
@@ -817,6 +828,7 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
       assistente: "emendas-assistente",
       consulta: "consulta-emendas",
       programas: "consulta-programas",
+      "alertas-programas": "alertas-programas",
       acompanhamento: "acompanhamento-kanban",
       beneficiarios: "beneficiarios-entidades",
       alertas: "alertas-execucao",

@@ -4,7 +4,7 @@ import { persona } from "./persona";
 export async function platformPersona(
   page: Page,
   intercept?: (name: string, q: any) => any,
-  options: { active?: boolean } = {},
+  options: { active?: boolean; scheduledUpgrade?: boolean; advanceSupported?: boolean } = {},
 ) {
   let tenantRevision = 1,
     agreementRevision = 1,
@@ -12,6 +12,7 @@ export async function platformPersona(
     status = options.active ? "active" : "onboarding",
     paid = 0;
   let invitationRevision = 1;
+  let earlyAccess: { planId: string; planRevision: number; effectiveCompetence: string; activatedAt: string } | null = null;
   const entries: any[] = [],
     receipts = new Map<string, any>();
   const plans: any[] = [
@@ -145,7 +146,12 @@ export async function platformPersona(
             monthlyAmountCents: 10000,
             permissionIds: ["gabinete.equipe.read", "gabinete.perfis.read"],
           },
+          ...(options.scheduledUpgrade ? [{ effectiveCompetence: "2027-01", planId: "premium", planRevision: 1,
+            planName: "Premium", monthlyAmountCents: 20000,
+            permissionIds: ["gabinete.equipe.read", "gabinete.perfis.read", "orcamento.emendas.read"] }] : []),
         ],
+        earlyAccess,
+        capabilities: options.advanceSupported === false ? [] : ["advancePlanAccess"],
         invitation: {
           revision: invitationRevision,
           state: "pending",
@@ -205,6 +211,7 @@ export async function platformPersona(
       "reissueAdministratorInvitation",
       "cancelDeployment",
       "changePlan",
+      "advancePlanAccess",
       "repriceCabinets",
       "generateInvoice",
       "recordPayment",
@@ -283,6 +290,9 @@ export async function platformPersona(
           tenantRevision++;
         }
         if (q.action === "reissueAdministratorInvitation") invitationRevision++;
+        if (q.action === "advancePlanAccess") earlyAccess = { planId: q.planId,
+          planRevision: q.planRevision, effectiveCompetence: q.effectiveCompetence,
+          activatedAt: "2026-12-15T12:00:00.000Z" };
       }
       result = {
         version: 1,

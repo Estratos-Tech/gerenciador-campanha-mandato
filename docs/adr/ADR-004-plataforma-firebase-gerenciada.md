@@ -1,5 +1,7 @@
 # ADR 004 — Plataforma gerenciada pelo Firebase
 
+A parte referente ao frontend foi revista pelo [ADR 039](ADR-039-retirada-vite-transicao-nextjs.md).
+
 **Status:** Aceito
 
 ## Contexto

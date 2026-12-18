@@ -1,4 +1,5 @@
 import {sourceIsPartial} from './amendment-public-policy';
+import {isDisplayedAmendmentSource} from './amendment-card/source-visibility';
 import {createHash} from 'node:crypto';
 
 // v2 adds the auditable per-amendment financial projection to materialized rows.
@@ -40,10 +41,15 @@ export function amendmentScopeHash(year:number,authorCode:string,schemaVersion=A
   return createHash('sha256').update(JSON.stringify([schemaVersion,year,authorCode])).digest('hex');
 }
 
+export function quotaSnapshotCompatible(metadata:(CacheMetadata&{year?:number;authorCode?:string})|null,year:number,authorCode:string){
+  return metadata?.schemaVersion===AMENDMENT_CACHE_SCHEMA_VERSION&&metadata.year===year&&
+    metadata.authorCode===authorCode&&typeof metadata.generatedAt==='number'&&metadata.generatedAt>0;
+}
+
 export function cacheFreshness(metadata:CacheMetadata|null,now=Date.now()){
   const age=metadata?.generatedAt==null?null:Math.max(0,now-metadata.generatedAt);
   const versionOk=metadata?.schemaVersion===AMENDMENT_CACHE_SCHEMA_VERSION;
-  const partial=Object.values(metadata?.sourceStatuses||{}).some(status=>sourceIsPartial(status));
+  const partial=Object.entries(metadata?.sourceStatuses||{}).some(([source,status])=>isDisplayedAmendmentSource(source)&&sourceIsPartial(status));
   const cacheStatus:CacheStatus=metadata?.refreshLockUntil&&metadata.refreshLockUntil>now?'refreshing':!metadata?.generatedAt||!versionOk?'miss':partial?'partial':age!==null&&age<AMENDMENT_LIST_TTL_MS?'fresh':'stale';
   return {cacheStatus,stale:cacheStatus==='stale'||(cacheStatus==='partial'&&age!==null&&age>=AMENDMENT_LIST_TTL_MS),partial:cacheStatus==='partial',cacheAgeMs:age,generatedAt:metadata?.generatedAt||null,lastAttemptAt:metadata?.lastAttemptAt||null,lastSuccessAt:metadata?.lastSuccessAt||null,nextScheduledRefreshAt:metadata?.lastAttemptAt?metadata.lastAttemptAt+AMENDMENT_SOURCE_TTL_MS:null,contentHash:metadata?.contentHash||null,schemaVersion:metadata?.schemaVersion??AMENDMENT_CACHE_SCHEMA_VERSION};
 }

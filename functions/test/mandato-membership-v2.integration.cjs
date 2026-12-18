@@ -230,6 +230,28 @@ test("estado v2 é transacional, protege próprio usuário/plataforma e exige de
     }),
   );
 });
+test("administrador do plano pode desativar o próprio acesso se outro gestor permanecer", async () => {
+  const f = await setup();
+  await f.custom("plan_administrator", [...require("../lib/mandato-policy-v2").V2_ADMIN_ACTIONS]);
+  const actor = db.doc(`users/${f.a}`);
+  await actor.update({
+    platformRole: null,
+    profileIds: [...(await actor.get()).get("profileIds"), "plan_administrator"].sort(),
+  });
+  const request = {
+    action: "setMemberActive", uid: f.a, active: false,
+    expectedRevision: 1, expectedPolicyRevision: await f.generation(), operationId: randomUUID(),
+  };
+  await assert.rejects(f.call(request), reason("SELF_ESCALATION"));
+  await db.doc(`mandatoBillingAgreements/${f.tenant}`).set({ tenantId: f.tenant, administratorUid: f.a });
+  await db.doc(`users/${f.b}`).update({ active: false });
+  await assert.rejects(f.call(request), reason("LAST_MANAGER"));
+  await db.doc(`users/${f.b}`).update({ active: true });
+  const receipt = await f.call(request);
+  assert.equal(receipt.revision, 2);
+  assert.equal((await actor.get()).get("active"), false);
+  await assert.rejects(f.call({ action: "getInvitation", invitationId: randomUUID() }), reason("ACTION_FORBIDDEN"));
+});
 test("último gestor real é preservado mesmo com contador corrompido alto", async () => {
   const f = await setup(),
     manager = await f.user(["gestor_gabinete"]);

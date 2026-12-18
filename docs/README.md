@@ -6,7 +6,7 @@ A documentação pode ser visualizada e editada no GitBook por meio do Git Sync.
 
 ## Desenvolvimento
 
-O fluxo local da branch usa frontend e Functions no Docker Compose, com Auth/Firestore/Storage remotos HML. Configuração e comandos ficam em [Operação](operations.md), conforme o [ADR 016](adr/ADR-016-compose-functions-fns.md).
+O Compose de desenvolvimento inicia Next.js e Functions locais com Auth, Firestore e Storage remotos de HML. `npm run dev:backend` usa os emuladores do projeto demo. [Operação](operations.md) · [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md)
 
 ## Ordem de precedência
 
@@ -26,8 +26,14 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Assunto | Documento canônico |
 | --- | --- |
 | Visão dos componentes e fluxos | [Arquitetura](architecture.md) |
+| Padrão visual, tokens e componentes do frontend | [Design system do Figma](frontend-design-system.md) |
 | Seletor de módulos, menus e rotas | [Navegação por módulos](frontend-navigation.md) |
-| Inventário e refatoração visual do painel legado de Mandato | [Plano de adoção do Console por rota](specs/mandato-prime-stitch-migration.md#refatoração-do-painel-legado-para-o-console) |
+| Rotas, Callables e endereços públicos para o Next.js | [Guia de integração](specs/stitch-mapa-de-rotas.md) |
+| Transição financeira para C02: mapa proposto de ações, compatibilidade e bloqueios | [Mapa financeiro v1](specs/stitch-financeiro-transicao-c02.md) |
+| Transição C02 de resultados, notícias, alertas e rotas legadas | [Mapa de resultados, notícias e rotas](specs/stitch-resultados-noticias-transicao-c02.md) |
+| Agenda Oficial C02: entradas, autorização, recibos e cobertura | [Contrato proposto v1](specs/stitch-agenda-oficial-api-v1.md) |
+| Mobilização da Agenda Oficial C02: pessoas, contatos e atribuições | [Contrato proposto v1](specs/stitch-agenda-mobilizacao-api-v1.md) |
+| API financeira C02: DTOs, comandos locais e validação, sem transporte integrado | [Contrato financeiro v1](specs/stitch-financeiro-api-v1.md) |
 | Entidades, coleções e vocabulário | [Modelo de domínio](domain-model.md) |
 | Fontes, persistência, transformações e consumidores | [Mapa de fontes e linhagem de dados](data-lineage.md) |
 | Backend para chat com IA e ferramentas de leitura | [Mapa do backend para chat com IA](ai-chat-backend-map.md) |
@@ -46,10 +52,13 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Evolução Mandato Prime e contratos por domínio | [Matriz de requisitos e dependências](specs/mandato-prime-requirements-matrix.md) |
 | Consulta e alertas de programas | [Contrato C04-P1 v1](specs/mandato-prime-programs-contract.md) |
 | Alertas de execução e prazos RF-14 | [Contrato C04-A1 v1](specs/mandato-prime-execution-alerts-contract.md) |
-| Atuação Política no Stitch TEST, etapas e limites | [Passagem C07–C09](specs/mandato-prime-political-stitch-progress.md) |
-| Referências visuais originais do Stitch | [Pacote extraído, telas e catálogos](references/stitch/README.md) |
 | Permissões de perfis, módulos e Atuação Política | [Matriz enxuta de permissões](specs/mandato-prime-permission-matrix.md) |
-| Planos, implantação e faturamento Mandato | [Contrato C10 v1.9](specs/mandato-prime-platform-billing-contract.md) |
+| Evolução visual da jornada de Atuação Política | [Comparação e encomenda ao Stitch](specs/atuacao-politica-stitch.md) |
+| Ligação da jornada política aos contratos reais | [Plano de integração](specs/atuacao-politica-backend.md) |
+| Estratégias do Mandato: apresentação, engenharia e tarefas | [Documentação da área](specs/estrategias-do-mandato/README.md) |
+| Planos, implantação e faturamento Mandato | [Contrato C10 v1.14](specs/mandato-prime-platform-billing-contract.md) |
+| Central de Alertas e saúde administrativa de e-mail/WhatsApp | [Contrato de leitura e entregas](specs/delivery-health-contract.md) |
+| Histórico e confirmação de e-mails pela Hostinger | [Central de e-mails](specs/platform-email-delivery-contract.md) |
 | Decisões arquiteturais | [ADRs](adr/README.md) |
 | Especificações reversas por funcionalidade | [Specs reconstruídas](specs/plataforma-e-tenants.md) |
 | Regras para mudanças humanas e por IA | [Constituição e guardrails](constitution.md) |
@@ -57,16 +66,17 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Preparação local para homologação Mandato Prime | [Dossiê do backend](specs/mandato-prime-backend-readiness.md) |
 | Chat factual do gabinete | [Contrato C11 v1](specs/mandato-ai-chat-contract.md) |
 | Evidências históricas de validação | [Registro de validações](validation-log.md) |
+| Skills e fluxo de desenvolvimento assistido por IA | [Catálogo de skills](skills/README.md) |
+
+Referências históricas a arquivos do Vite identificam a implementação da época. O código, as prévias e os documentos retirados ficam no backup local descrito no [registro de validações](validation-log.md).
 
 ## Artefatos que também são canônicos
 
 - `README.md`: entrada rápida, instalação e publicação.
-- `lib/campaign-types.ts`: tipos compartilhados do frontend.
-- `lib/tenant.ts`: coleções e auxiliares de escopo por cliente.
 - `functions/src/`: autorização no backend, integrações e regras executáveis.
 - `firestore.rules`: autorização para acesso direto ao Firestore.
 - `storage.rules`: autorização para acesso direto ao Storage.
-- `firebase.json`: recursos publicados, rewrites e configuração de Hosting.
+- `firebase.json`: configuração Firebase do backend.
 - `tests/` e `functions/test/`: contratos de comportamento automatizados.
 
 ## Como manter a fonte de verdade

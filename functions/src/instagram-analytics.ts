@@ -29,21 +29,35 @@ type Connection = {
   tokenKind?: 'short' | 'long';
 };
 
-async function tenantAdmin(uid?: string) {
+const strategyRead = 'politica.estrategias.read';
+function strategyAccess(action: string): string[] {
+  if (['bootstrap', 'strategyOverviewMessages', 'strategyMessages', 'strategyPosts', 'candidateChatBootstrap'].includes(action)) return [strategyRead];
+  if (['saveCandidateContext', 'saveStrategy', 'clearStrategyOverviewMessages', 'clearStrategyMessages', 'clearCandidateMessages'].includes(action)) return [strategyRead, 'politica.estrategias.write'];
+  if (['strategyOverviewChat', 'strategyChat', 'researchStrategyContent', 'candidateChat'].includes(action)) return [strategyRead, 'politica.estrategias.write', 'politica.estrategias.analyze'];
+  throw new HttpsError('invalid-argument', 'Ação inválida.');
+}
+function instagramAccess(action: string): string[] {
+  if (['status', 'metrics'].includes(action)) return [strategyRead];
+  if (action === 'analyze') return [strategyRead, 'politica.estrategias.analyze'];
+  if (['beginOauth', 'completeOauth', 'disconnect'].includes(action)) return ['gabinete.integracoes.read', 'gabinete.integracoes.manage'];
+  throw new HttpsError('invalid-argument', 'Ação inválida.');
+}
+async function tenantAdmin(uid: string | undefined, permission: string[]) {
   if (!uid) throw new HttpsError('unauthenticated', 'Entre novamente para continuar.');
   assertCredentialFirestoreProject(db);
+  const v2 = await requireLegacyMandatoBoundary(db, uid, undefined, permission);
+  if (v2?.actor.policyVersion === 2) return { uid, tenantId: v2.tenantId, policyVersion: 2 };
   const snapshot = await db.collection('users').doc(uid).get();
   const profile = snapshot.data();
-  await requireLegacyMandatoBoundary(db,uid);
   if (!profile?.active || profile.role !== 'admin')
     throw new HttpsError('permission-denied', 'Somente o administrador da campanha pode conectar o Instagram.');
-  return { uid, tenantId: String(profile.tenantId || 'ulissis-lima-2026') };
+  return { uid, tenantId: String(profile.tenantId || 'ulissis-lima-2026'), policyVersion: 1 };
 }
 
 // Provider errors can echo authorization values; expose only stable application text.
 async function providerResponse(url: string | URL, init: RequestInit | undefined, message: string) {
   try {
-    const response = await fetch(url, init);
+    const response = await fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(45_000) });
     const payload: any = await response.json();
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid provider response');
     return { response, payload };
@@ -79,23 +93,12 @@ async function connectionFor(tenantId: string) {
   return snapshot.data() as Connection;
 }
 
-async function completeOauthConnection(state: string, code: string, auth: { uid: string; tenantId: string }) {
-  assertCredentialFirestoreProject(db);
-  const stateRef = db.collection('instagramOauthStates').doc(state);
-  const stateSnapshot = await stateRef.get();
-  const stateData = stateSnapshot.data();
-  if (
-    !stateSnapshot.exists ||
-    !code ||
-    stateData?.expiresAt?.toMillis() < Date.now() ||
-    stateData?.tenantId !== auth.tenantId ||
-    stateData?.userId !== auth.uid
-  ) throw new HttpsError('failed-precondition', 'Esta autorização expirou ou não pertence a este acesso.');
+export async function exchangeMyResultInstagramCode(code: string, redirectUri: string) {
   const form = new URLSearchParams({
     client_id: (await integrationSecretValue(instagramAppId)).trim(),
     client_secret: (await integrationSecretValue(instagramAppSecret)).trim(),
     grant_type: 'authorization_code',
-    redirect_uri: callbackUrl,
+    redirect_uri: redirectUri,
     code,
   });
   const { response: shortResponse, payload: short } = await providerResponse('https://api.instagram.com/oauth/access_token', { method: 'POST', body: form }, 'A Meta não concluiu a autorização do Instagram.');
@@ -123,8 +126,7 @@ async function completeOauthConnection(state: string, code: string, auth: { uid:
   } catch {
     throw new HttpsError('unavailable', 'Não foi possível confirmar o perfil do Instagram.');
   }
-  const connection: Connection = {
-    tenantId: auth.tenantId,
+  return {
     accessToken,
     instagramUserId: String(profile.user_id || profile.id || short.user_id),
     username: String(profile.username || ''),
@@ -133,6 +135,21 @@ async function completeOauthConnection(state: string, code: string, auth: { uid:
     expiresAt: Timestamp.fromMillis(Date.now() + Number(long.expires_in || short.expires_in || 3_600) * 1000),
     tokenKind,
   };
+}
+
+async function completeOauthConnection(state: string, code: string, auth: { uid: string; tenantId: string }) {
+  assertCredentialFirestoreProject(db);
+  const stateRef = db.collection('instagramOauthStates').doc(state);
+  const stateSnapshot = await stateRef.get();
+  const stateData = stateSnapshot.data();
+  if (
+    !stateSnapshot.exists ||
+    !code ||
+    stateData?.expiresAt?.toMillis() < Date.now() ||
+    stateData?.tenantId !== auth.tenantId ||
+    stateData?.userId !== auth.uid
+  ) throw new HttpsError('failed-precondition', 'Esta autorização expirou ou não pertence a este acesso.');
+  const connection: Connection = { tenantId: auth.tenantId, ...await exchangeMyResultInstagramCode(code, callbackUrl) };
   await db.collection('instagramConnections').doc(connection.tenantId).set({
     ...connection,
     connectedAt: FieldValue.serverTimestamp(),
@@ -226,7 +243,7 @@ async function followerGain(connection: Connection, since: Date, until: Date) {
     // A Meta devolve follower_count/dia como a variação líquida de cada dia,
     // não como uma série acumulada do total de seguidores. Portanto, o ganho
     // do período é a soma dos valores diários.
-    if (values.length)
+    if (values.length && values.every((item: any) => Number.isSafeInteger(item.value)))
       return values.reduce((sum: number, item: any) => sum + Number(item.value || 0), 0);
   } catch {}
 
@@ -237,12 +254,13 @@ async function followerGain(connection: Connection, since: Date, until: Date) {
     .orderBy('date')
     .get();
   if (snapshots.size < 2) return null;
+  if (snapshots.docs.some(doc => !Number.isSafeInteger(doc.get('followers')) || doc.get('followers') < 0)) return null;
   const first = Number(snapshots.docs[0].data().followers || 0);
   const last = Number(snapshots.docs[snapshots.size - 1].data().followers || 0);
   return last - first;
 }
 
-async function buildMetrics(connection: Connection, startValue: unknown, endValue: unknown) {
+async function buildMetrics(connection: Connection, startValue: unknown, endValue: unknown, readOnly = false) {
   const end = new Date(`${String(endValue || isoDay(new Date()))}T23:59:59.999Z`);
   const defaultStart = new Date(end);
   defaultStart.setUTCDate(defaultStart.getUTCDate() - 29);
@@ -253,7 +271,7 @@ async function buildMetrics(connection: Connection, startValue: unknown, endValu
     throw new HttpsError('invalid-argument', 'O período máximo por consulta é de 90 dias.');
 
   const [profile, media, storiesSnapshot] = await Promise.all([
-    snapshotAccount(connection),
+    readOnly ? graphGet('me', connection.accessToken, { fields: 'id,user_id,username,account_type,followers_count,profile_picture_url' }) : snapshotAccount(connection),
     listMedia(connection, since, end),
     db.collection('instagramStoryMedia')
       .where('tenantId', '==', connection.tenantId)
@@ -262,6 +280,9 @@ async function buildMetrics(connection: Connection, startValue: unknown, endValu
       .get(),
   ]);
   const gained = await followerGain(connection, since, end);
+  if (readOnly && (!Number.isSafeInteger(profile.followers_count) || profile.followers_count < 0 || media.some(item =>
+    !Number.isSafeInteger(item.like_count) || item.like_count < 0 || !Number.isSafeInteger(item.comments_count) || item.comments_count < 0)))
+    throw new HttpsError('unavailable', 'A Meta não confirmou todos os indicadores deste período.');
   const reels = media.filter((item) => String(item.media_product_type || item.media_type).toUpperCase() === 'REELS');
   const posts = media.filter((item) => !reels.includes(item));
   const likes = media.reduce((sum, item) => sum + Number(item.like_count || 0), 0);
@@ -605,8 +626,8 @@ async function researchStrategyOnWeb(instructions: string, query: string) {
 }
 
 export async function handleCampaignStrategy(request: any) {
-  const auth = await tenantAdmin(request.auth?.uid);
   const action = String(request.data?.action || 'bootstrap');
+  const auth = await tenantAdmin(request.auth?.uid, strategyAccess(action));
   const profile = await candidateIdentity(auth.tenantId);
   const overviewMessages = db.collection('strategyOverviewAiChats').doc(auth.tenantId).collection('messages');
 
@@ -865,8 +886,10 @@ export async function handleCampaignStrategy(request: any) {
 }
 
 export async function handleInstagramAnalytics(request: any) {
-  const auth = await tenantAdmin(request.auth?.uid);
   const action = String(request.data?.action || 'status');
+  const auth = await tenantAdmin(request.auth?.uid, instagramAccess(action));
+  if (auth.policyVersion === 2 && ['beginOauth', 'completeOauth', 'disconnect'].includes(action))
+    throw new HttpsError('failed-precondition', 'A conexão do Instagram ainda não está disponível para esta política.');
   if (action === 'status') {
     assertCredentialFirestoreProject(db);
   const snapshot = await db.collection('instagramConnections').doc(auth.tenantId).get();
@@ -946,3 +969,42 @@ export const snapshotInstagramAnalytics = onSchedule({
     }
   }
 });
+
+/** Internal projection. The caller authorizes the cabinet and Instagram grants before invoking it. */
+export async function readMyResultInstagram(tenantId: string, start?: string, end?: string) {
+  assertCredentialFirestoreProject(db);
+  const snapshot = await db.collection('instagramConnections').doc(tenantId).get();
+  if (!snapshot.exists) return { state: 'not_connected' as const };
+  const connection = snapshot.data() as Connection;
+  if (connection.tenantId !== tenantId || typeof connection.instagramUserId !== 'string' || !connection.instagramUserId ||
+      typeof connection.accessToken !== 'string' || !connection.accessToken)
+    throw new HttpsError('failed-precondition', 'Conexão do Instagram incompatível com o gabinete.');
+  const metrics = await buildMetrics(connection, start, end, true);
+  return projectMyResultInstagram(metrics);
+}
+
+export function projectMyResultInstagram(metrics: any) {
+  const count = (value: unknown) => { if (!Number.isSafeInteger(value) || Number(value) < 0) throw Error('Métrica incompatível.'); return Number(value); };
+  const postUrl = (value: unknown) => { try { const url = new URL(String(value)); return url.protocol === 'https:' && ['instagram.com', 'www.instagram.com'].includes(url.hostname) ? url.toString() : null; } catch { return null; } };
+  return { state: 'available' as const, period: metrics.period, username: String(metrics.account.username || '').slice(0, 100),
+    followers: count(metrics.account.followers), followersGained: metrics.account.followersGained === null ? null : Number.isSafeInteger(metrics.account.followersGained) ? Number(metrics.account.followersGained) : null,
+    interactions: count(metrics.totals.likes) + count(metrics.totals.comments), posts: count(metrics.totals.posts), reels: count(metrics.totals.reels),
+    likes: count(metrics.totals.likes), comments: count(metrics.totals.comments),
+    byType: metrics.byType.map((row: any) => ({ type: String(row.type), count: count(row.count), totalInteractions: count(row.totalInteractions) })),
+    topContent: metrics.topContent.slice(0, 5).map((row: any) => ({ id: String(row.id), type: String(row.type), caption: String(row.caption || '').slice(0, 500),
+      permalink: postUrl(row.permalink), timestamp: String(row.timestamp || ''), likes: count(row.likes), comments: count(row.comments) })),
+    notes: [metrics.notes.interactions, metrics.notes.followers].filter(Boolean).map((note: string) => String(note).slice(0, 500)) };
+}
+
+/** C02 callers supply only an authorized aggregate; the provider and credential remain the legacy integration. */
+export async function runMyResultAnalyst(instructions: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>) {
+  return runStrategist(instructions, messages);
+}
+
+export async function myResultInstagramAuthorization(state: string, redirectUri: string) {
+  const appId = (await integrationSecretValue(instagramAppId)).trim();
+  if (!/^\d+$/.test(appId)) throw new HttpsError('failed-precondition', 'Integração do Instagram não configurada.');
+  const url = new URL('https://www.instagram.com/oauth/authorize');
+  for (const [key, value] of Object.entries({ client_id: appId, redirect_uri: redirectUri, response_type: 'code', scope: 'instagram_business_basic,instagram_business_manage_insights', state, enable_fb_login: '0', force_authentication: '1' })) url.searchParams.set(key, value);
+  return url.toString();
+}

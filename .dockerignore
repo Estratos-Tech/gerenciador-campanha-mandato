@@ -1,4 +1,4 @@
-# Allowlist: no host env, secrets, credentials, snapshots, Git or dependencies.
+# Include only files required by the Functions emulator and Next.js images.
 **
 !package.json
 !package-lock.json
@@ -10,35 +10,13 @@
 !functions/src/**
 !functions/assets/
 !functions/assets/**
-!app/
-!app/**
-!components/
-!components/**
-!hooks/
-!hooks/**
-!lib/
-!lib/**
-!firebase-app/
-!firebase-app/**
-!public/
-!public/**
-!scripts/
-!scripts/docker-dev.mjs
-!scripts/seed-dev.mjs
-!scripts/configure-demo-mandate.mjs
-!vite.firebase.config.ts
-!tsconfig.json
-!firestore.rules
-!firestore.indexes.json
+!firebase.functions-local.json
 **/.env*
 **/.secret*
 **/node_modules
 **/*credential*.json
 **/*service-account*
-
-!firebase.functions-local.json
-**/.vite-cache
-
+# Next.js build inputs only; the exclusions below remain last.
 !frontend/
 !frontend/Dockerfile
 !frontend/package.json

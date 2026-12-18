@@ -1,378 +1,117 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
-import {
-  Award,
-  TrendingUp,
-  MapPin,
-  Users,
-  Instagram,
-  AlertCircle,
-  Loader2,
-  Inbox,
-  Search,
-  CheckCircle2,
-} from "lucide-react";
-import { TERRITORIOS_DATA, formatBRL } from "@/lib/mockData";
-import { Badge, CursorCard, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
-import { useMandato } from "@/components/MandatoProvider";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
-export function MeuResultadoView({
-  initialDark = false,
-  initialMobile = false,
-  showStatesBar = false,
-}: {
-  initialDark?: boolean;
-  initialMobile?: boolean;
-  showStatesBar?: boolean;
-}) {
-  const { darkMode, setDarkMode } = useMandato();
-  const [stateMode, setStateMode] = useState<"populado" | "carregando" | "vazio" | "indisponivel">("populado");
-  const [mobilePreview, setMobilePreview] = useState(initialMobile);
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink, RefreshCw, Search, Vote } from "lucide-react";
+import { MyResultPanel } from "@/components/integration/MyResultPanel";
+import { TerritoryMapPanel } from "@/components/integration/TerritoryMapPanel";
+import { Badge, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
+import { BRAZIL_STATES, TSE_OFFICES, officialResultUrl, type TseMunicipality, type TseResult } from "@/lib/tse-results";
 
-  React.useEffect(() => {
-    if (initialDark && !darkMode) {
-      setDarkMode(true);
-    }
-  }, [initialDark, darkMode, setDarkMode]);
+type RaResult = { source: string; generatedAt: string; candidate: null | { candidateName: string; totalVotes: number; unmappedVotes: number; regions: { ra: string; votes: number }[] } };
 
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Análise Pós-Eleitoral • TSE + Despesas + Digital"
-        title="Meu Resultado Eleitoral"
-        description="Consolidação de votos nominais, custo por voto, presença territorial e alcance digital do mandato."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setMobilePreview((v) => !v)}
-              className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant atomic-border text-label-sm"
-            >
-              {mobilePreview ? "Visualização Desktop" : "Simular Mobile (390px)"}
-            </button>
-            <Link
-              href="/resultados-2026"
-              className="px-3.5 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
-            >
-              Explorar Zonas TSE 2026
-            </Link>
-          </div>
-        }
-      />
+function CandidatePhoto({ sequence, name, election, uf }: { sequence?: string; name?: string; election: string; uf: string }) {
+  const [failed, setFailed] = useState(false);
+  const scope = election === "6257" || uf === "br" ? "br" : uf;
+  const src = sequence ? `https://resultados.tse.jus.br/oficial/ele2026/${election}/fotos/${scope}/${sequence}.jpeg` : "";
+  useEffect(() => setFailed(false), [src]);
+  return src && !failed ? <img src={src} alt={`Foto oficial de ${name}`} loading="lazy" onError={() => setFailed(true)} className="h-20 w-16 shrink-0 rounded-md border border-light-outline-variant object-cover object-top dark:border-dark-outline-variant" /> : <span aria-label="Foto oficial indisponível" className="grid h-20 w-16 shrink-0 place-items-center rounded-md bg-light-primary-container text-light-primary dark:bg-dark-primary-container dark:text-dark-primary"><Vote className="h-7 w-7" /></span>;
+}
 
-      {showStatesBar && (
-        <GlassPanel className="p-gutter-md flex flex-wrap items-center justify-between gap-3">
-          <span className="text-label-sm uppercase text-light-primary dark:text-dark-primary">
-            Estados de Interface • Meu Resultado
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { id: "populado", label: "Populado" },
-                { id: "carregando", label: "Carregando (Skeleton)" },
-                { id: "vazio", label: "Sem Dados Importados" },
-                { id: "indisponivel", label: "Métrica TSE Indisponível (—)" },
-              ] as const
-            ).map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => setStateMode(st.id)}
-                className={
-                  stateMode === st.id
-                    ? "px-3 py-1 rounded-full prime-gradient text-light-on-primary text-label-sm"
-                    : "px-3 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
-                }
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
-        </GlassPanel>
-      )}
+const format = new Intl.NumberFormat("pt-BR");
+const percent = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const field = "w-full rounded-md border border-light-outline-variant bg-light-surface px-3 py-2.5 text-body-sm text-light-on-surface focus-visible:outline-2 focus-visible:outline-light-primary dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:focus-visible:outline-dark-primary";
 
-      <div className={mobilePreview ? "max-w-[390px] mx-auto w-full border-4 border-light-outline/30 rounded-lg p-3 bg-light-background dark:bg-dark-background" : ""}>
-        {stateMode === "carregando" && (
-          <div className="flex flex-col gap-4">
-            <div className="h-36 rounded-lg skeleton-shimmer" />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="h-28 rounded-lg skeleton-shimmer" />
-              <div className="h-28 rounded-lg skeleton-shimmer" />
-              <div className="h-28 rounded-lg skeleton-shimmer" />
-            </div>
-          </div>
-        )}
+async function getTse<T>(params: URLSearchParams): Promise<T> {
+  const response = await fetch(`/api/tse-2026?${params}`);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || "Consulta ao TSE indisponível.");
+  return body as T;
+}
 
-        {stateMode === "vazio" && (
-          <GlassPanel className="p-gutter-xl text-center flex flex-col items-center gap-3">
-            <Inbox className="w-10 h-10 text-light-outline" />
-            <h2 className="font-headline text-headline-md">Nenhum resultado eleitoral importado</h2>
-            <p className="text-body-sm text-light-on-surface-variant max-w-md">
-              Vincule o registro de candidatura do TSE para consolidar votação por município, custo por voto e desempenho digital.
-            </p>
-            <button
-              type="button"
-              onClick={() => setStateMode("populado")}
-              className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
-            >
-              Importar Dados TSE (Exemplo)
-            </button>
-          </GlassPanel>
-        )}
-
-        {(stateMode === "populado" || stateMode === "indisponivel") && (
-          <div className="flex flex-col gap-gutter-md">
-            {/* Hero Eleitoral */}
-            <section className="rounded-lg result-hero p-gutter-lg shadow-soft-premium flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <span className="w-14 h-14 rounded-full bg-white/15 border border-white/30 flex items-center justify-center font-headline text-headline-md font-bold">
-                  EV
-                </span>
-                <div>
-                  <span className="text-label-sm uppercase opacity-80">Deputada Federal Eleita • SP • PL</span>
-                  <h2 className="font-display text-headline-lg">Dep. Elena Vance</h2>
-                  <p className="text-body-sm opacity-90">Coligação Renovação &amp; Desenvolvimento • Prestação de contas aprovada</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="text-label-sm uppercase opacity-80 block">Votação Total TSE</span>
-                <span className="font-display text-display-lg tabular-nums">
-                  {stateMode === "indisponivel" ? "—" : "212.480"}
-                </span>
-                <span className="block text-label-sm opacity-85 tabular-nums">
-                  {stateMode === "indisponivel" ? "Aguardando TSE" : "2,18% dos votos válidos (UF)"}
-                </span>
-              </div>
-            </section>
-
-            <div className={`grid gap-gutter-md ${mobilePreview ? "grid-cols-1" : "grid-cols-1 md:grid-cols-3"}`}>
-              <CursorCard className="p-gutter-md">
-                <span className="text-label-sm uppercase text-light-outline">Investimento Declarado</span>
-                <p className="font-display text-headline-md tabular-nums mt-1">
-                  {stateMode === "indisponivel" ? "—" : "R$ 1.840.000,00"}
-                </p>
-                <p className="text-body-sm text-light-on-surface-variant">Limite legal TSE: R$ 3,17M</p>
-              </CursorCard>
-
-              <CursorCard className="p-gutter-md">
-                <span className="text-label-sm uppercase text-light-secondary dark:text-dark-secondary">Custo Médio por Voto</span>
-                <p className="font-display text-headline-md text-light-secondary dark:text-dark-secondary tabular-nums mt-1">
-                  {stateMode === "indisponivel" ? "—" : "R$ 8,66"}
-                </p>
-                <p className="text-body-sm text-light-on-surface-variant">31,97% abaixo da média da bancada</p>
-              </CursorCard>
-
-              <CursorCard className="p-gutter-md">
-                <span className="text-label-sm uppercase text-light-primary dark:text-dark-primary flex items-center gap-1">
-                  <Instagram className="w-3.5 h-3.5" /> Desempenho Digital
-                </span>
-                <p className="font-display text-headline-md tabular-nums mt-1">
-                  {stateMode === "indisponivel" ? "—" : "1,42M alcance/mês"}
-                </p>
-                <p className="text-body-sm text-light-on-surface-variant">Taxa de engajamento: 4,8%</p>
-              </CursorCard>
-            </div>
-
-            <GlassPanel className="p-gutter-lg">
-              <h3 className="font-headline text-title-md mb-3">Principais Municípios por Votação</h3>
-              <div className="flex flex-col gap-2.5">
-                {TERRITORIOS_DATA.map((t) => (
-                  <div key={t.nome} className="flex items-center justify-between gap-3 p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40">
-                    <div>
-                      <span className="font-medium text-body-sm">{t.nome} — {t.uf}</span>
-                      <span className="block text-[11px] text-light-outline">{t.regiao}</span>
-                    </div>
-                    <div className="text-right tabular-nums">
-                      <span className="font-semibold text-body-sm block">
-                        {stateMode === "indisponivel" ? "—" : `${t.votos2026.toLocaleString("pt-BR")} votos`}
-                      </span>
-                      <span className="text-[11px] text-light-primary dark:text-dark-primary">
-                        {stateMode === "indisponivel" ? "—" : `${t.percentual}% do total`}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </GlassPanel>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+export function MeuResultadoView(_props: { initialDark?: boolean; initialMobile?: boolean; showStatesBar?: boolean } = {}) {
+  return <MyResultPanel />;
 }
 
 export function Resultados2026View() {
+  const [officeCode, setOfficeCode] = useState("6");
+  const [uf, setUf] = useState("df");
+  const [city, setCity] = useState("");
+  const [turn, setTurn] = useState<1 | 2>(1);
+  const [party, setParty] = useState("all");
   const [search, setSearch] = useState("");
-  const zonas = [
-    { zona: "033ª ZE", municipio: "Campinas", secoes: 412, votos: 18420, var: "+22,4%" },
-    { zona: "274ª ZE", municipio: "Campinas", secoes: 318, votos: 13000, var: "+18,1%" },
-    { zona: "108ª ZE", municipio: "Ribeirão Preto", secoes: 390, votos: 14890, var: "+31,5%" },
-    { zona: "137ª ZE", municipio: "Sorocaba", secoes: 295, votos: 11210, var: "+12,0%" },
-    { zona: "393ª ZE", municipio: "Guarulhos", secoes: 460, votos: 16940, var: "+9,4%" },
-    { zona: "127ª ZE", municipio: "São José dos Campos", secoes: 280, votos: 10340, var: "+26,7%" },
-  ].filter((z) => z.municipio.toLowerCase().includes(search.toLowerCase()) || z.zona.toLowerCase().includes(search.toLowerCase()));
+  const [selectedSequence, setSelectedSequence] = useState("");
+  const office = TSE_OFFICES.find(item => item.code === officeCode)!;
+  const offices = TSE_OFFICES.filter(item => uf === "br" ? item.code === "1" : uf === "df" ? item.code !== "7" : item.code !== "8");
+  const cities = useQuery({
+    queryKey: ["tse-2026-cities", uf], enabled: uf !== "br", staleTime: 60 * 60_000,
+    queryFn: () => getTse<TseMunicipality[]>(new URLSearchParams({ kind: "cities", uf })),
+  });
+  const result = useQuery({
+    queryKey: ["tse-2026-result", officeCode, uf, city, turn], staleTime: 60_000,
+    queryFn: () => getTse<TseResult>(new URLSearchParams({ kind: "result", office: officeCode, uf, city, turn: String(turn) })),
+  });
+  const parties = useMemo(() => [...new Set((result.data?.candidates || []).map(item => item.party).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [result.data]);
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase("pt-BR");
+    return (result.data?.candidates || []).filter(item =>
+      (party === "all" || item.party === party) &&
+      (!needle || item.ballotName.toLocaleLowerCase("pt-BR").includes(needle) || item.name.toLocaleLowerCase("pt-BR").includes(needle) || item.number.includes(needle))
+    );
+  }, [result.data, party, search]);
+  const selected = result.data?.candidates.find(item => item.sequence === selectedSequence) || filtered[0];
+  const canHaveRunoff = officeCode === "1" || officeCode === "3";
+  const scopeName = city ? `${cities.data?.find(item => item.code === city)?.name || city}/${uf.toUpperCase()}` : result.data?.scopeName;
+  const ra = useQuery({
+    queryKey: ["tse-2026-ra", officeCode, uf, city, turn, selected?.number],
+    enabled: uf === "df" && !city && turn === 1 && Boolean(selected?.number), staleTime: 60 * 60_000,
+    queryFn: () => getTse<RaResult>(new URLSearchParams({ kind: "ra", office: officeCode, uf, candidate: selected!.number })),
+  });
 
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Explorador Oficial TSE • Boletins de Urna"
-        title="Resultados 2026 por Zona Eleitoral"
-        description="Detalhamento granular de votação por zona eleitoral, variação histórica e prioridade de retorno em emendas."
-      />
-      <GlassPanel className="p-gutter-md flex items-center gap-3">
-        <Search className="w-4 h-4 text-light-outline" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filtrar por município ou zona eleitoral (ex.: Campinas, 108ª)..."
-          className="flex-1 bg-transparent text-body-sm focus:outline-none"
-        />
-      </GlassPanel>
+  function chooseUf(next: string) {
+    setUf(next); setCity(""); setParty("all"); setSearch(""); setSelectedSequence(""); setTurn(1);
+    if (next === "df" && officeCode === "7") setOfficeCode("8");
+    if (next !== "df" && officeCode === "8") setOfficeCode("7");
+  }
 
-      <GlassPanel className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-body-sm">
-            <thead>
-              <tr className="bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border-b border-light-outline-variant dark:border-dark-outline-variant text-label-sm uppercase text-light-outline">
-                <th className="px-4 py-3">Zona Eleitoral</th>
-                <th className="px-4 py-3">Município</th>
-                <th className="px-4 py-3 text-right">Seções</th>
-                <th className="px-4 py-3 text-right">Votos Nominais</th>
-                <th className="px-4 py-3 text-right">Crescimento vs 2022</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
-              {zonas.map((z) => (
-                <tr key={z.zona}>
-                  <td className="px-4 py-3 font-mono text-mono-sm font-semibold text-light-primary dark:text-dark-primary">
-                    {z.zona}
-                  </td>
-                  <td className="px-4 py-3 font-medium">{z.municipio} — SP</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{z.secoes}</td>
-                  <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                    {z.votos.toLocaleString("pt-BR")}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Badge tone="secondary">{z.var}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </GlassPanel>
+  return <div className="flex flex-col gap-gutter-lg">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <PageHeader eyebrow="Dados oficiais TSE • eleição 2026" title="Resultado Eleições 2026" description="Consulte candidatos e votos oficiais do TSE por Brasil, estado e município." />
+      <a href={officialResultUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-md border border-light-outline-variant bg-light-surface px-4 py-2 text-label-sm font-semibold text-light-primary hover:bg-light-surface-variant focus-visible:outline-2 focus-visible:outline-light-primary dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-primary"><ExternalLink className="h-4 w-4" />Conferir no TSE</a>
     </div>
-  );
-}
-
-export function MapaTerritorialView() {
-  const [selected, setSelected] = useState(TERRITORIOS_DATA[0]);
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Geointeligência Política & Orçamentária"
-        title="Mapa Territorial de Emendas e Votos"
-        description="Cruze densidade eleitoral, liderança local e volume de recursos destinados em cada polo regional."
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
-        <GlassPanel className="lg:col-span-7 p-gutter-lg flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-title-md">Malha Regional — Estado de São Paulo</h2>
-            <Badge tone="primary">{TERRITORIOS_DATA.length} polos prioritários</Badge>
-          </div>
-          <div className="relative h-80 rounded-lg bg-light-surface-variant/70 dark:bg-dark-surface-variant/70 atomic-border overflow-hidden">
-            {/* Estilização cartográfica SVG da malha regional */}
-            <svg viewBox="0 0 100 100" className="w-full h-full opacity-35">
-              <path
-                d="M18,45 L35,24 L62,20 L86,38 L88,68 L65,80 L38,76 L20,62 Z"
-                fill="currentColor"
-                className="text-light-primary/20 dark:text-dark-primary/20"
-                stroke="currentColor"
-                strokeWidth="0.8"
-              />
-              <line x1="0" y1="50" x2="100" y2="50" stroke="currentColor" strokeDasharray="1 2" strokeWidth="0.3" />
-              <line x1="50" y1="0" x2="50" y2="100" stroke="currentColor" strokeDasharray="1 2" strokeWidth="0.3" />
-            </svg>
-
-            {TERRITORIOS_DATA.map((t) => {
-              const active = selected.nome === t.nome;
-              return (
-                <button
-                  key={t.nome}
-                  type="button"
-                  onClick={() => setSelected(t)}
-                  style={{ left: `${t.x}%`, top: `${t.y}%` }}
-                  className={`-translate-x-1/2 -translate-y-1/2 absolute flex items-center gap-1.5 px-2.5 py-1 rounded-full text-label-sm shadow-soft-btn transition-transform ${
-                    active
-                      ? "prime-gradient text-light-on-primary scale-110 z-10"
-                      : "bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface atomic-border hover:scale-105"
-                  }`}
-                >
-                  <MapPin className="w-3 h-3" />
-                  <span>{t.nome}</span>
-                </button>
-              );
-            })}
-          </div>
-        </GlassPanel>
-
-        <CursorCard className="lg:col-span-5 p-gutter-lg flex flex-col justify-between gap-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-label-sm uppercase text-light-primary dark:text-dark-primary">
-                {selected.regiao}
-              </span>
-              <Badge tone="secondary">{selected.status}</Badge>
-            </div>
-            <h2 className="font-display text-headline-lg mt-1">
-              {selected.nome} — {selected.uf}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
-              <span className="text-label-sm text-light-outline">Votos 2026</span>
-              <p className="font-display text-headline-md tabular-nums">
-                {selected.votos2026.toLocaleString("pt-BR")}
-              </p>
-            </div>
-            <div className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
-              <span className="text-label-sm text-light-outline">Emendas Destinadas</span>
-              <p className="font-display text-headline-md text-light-secondary dark:text-dark-secondary tabular-nums">
-                {formatBRL(selected.emendasTotal)}
-              </p>
-            </div>
-            <div className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
-              <span className="text-label-sm text-light-outline">Lideranças Ativas</span>
-              <p className="font-display text-headline-md tabular-nums">{selected.liderancas}</p>
-            </div>
-            <div className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
-              <span className="text-label-sm text-light-outline">Participação Regional</span>
-              <p className="font-display text-headline-md tabular-nums">{selected.percentual}%</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Link
-              href="/resumo-territorial-discurso"
-              className="flex-1 text-center px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
-            >
-              Gerar Discurso para {selected.nome}
-            </Link>
-            <Link
-              href="/diretorio-liderancas"
-              className="px-3.5 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
-            >
-              Ver Lideranças
-            </Link>
-          </div>
-        </CursorCard>
+    <GlassPanel className="p-gutter-md sm:p-gutter-lg">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <label className="grid gap-2 text-label-sm font-semibold">Cargo<select className={field} value={officeCode} onChange={event => { setOfficeCode(event.target.value); setTurn(1); setParty("all"); setSelectedSequence(""); }}>{offices.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
+        <label className="grid gap-2 text-label-sm font-semibold">Estado<select className={field} value={uf} onChange={event => chooseUf(event.target.value)}>{officeCode === "1" && <option value="br">Brasil — resultado nacional</option>}{BRAZIL_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
+        <label className="grid gap-2 text-label-sm font-semibold">Cidade / local de votação<select className={field} value={city} disabled={uf === "br" || cities.isPending || cities.isError} onChange={event => { setCity(event.target.value); setSelectedSequence(""); }}><option value="">Total do estado</option>{(cities.data || []).map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
+        <label className="grid gap-2 text-label-sm font-semibold">Partido<select className={field} value={party} onChange={event => { setParty(event.target.value); setSelectedSequence(""); }}><option value="all">Todos os partidos</option>{parties.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       </div>
-    </div>
-  );
+      {cities.isError && <p role="alert" className="mt-3 text-label-sm text-light-error dark:text-dark-error">Lista de cidades indisponível. O total do estado continua disponível.</p>}
+      <div className="mt-5 flex flex-wrap items-center gap-3 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        {canHaveRunoff ? <div className="inline-flex gap-1 rounded-md bg-light-surface-variant p-1 dark:bg-dark-surface-variant" role="group" aria-label="Turno da eleição">{([1, 2] as const).map(value => <button key={value} type="button" aria-pressed={turn === value} onClick={() => { setTurn(value); setSelectedSequence(""); }} className="rounded px-3 py-1.5 font-semibold aria-pressed:bg-light-primary aria-pressed:text-white dark:aria-pressed:bg-dark-primary dark:aria-pressed:text-dark-on-primary">{value}º turno</button>)}</div> : <Badge tone="primary">1º turno</Badge>}
+        {result.data && <Badge tone={result.data.totalized ? "secondary" : "tertiary"}>{result.data.totalized ? "Totalização encerrada" : "Totalização em andamento"}</Badge>}
+        {result.data?.generatedAt && <span>Arquivo gerado em {result.data.generatedAt}</span>}
+        <button type="button" onClick={() => void result.refetch()} disabled={result.isFetching} className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold text-light-primary hover:bg-light-primary-container focus-visible:outline-2 dark:text-dark-primary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${result.isFetching ? "animate-spin" : ""}`} />Atualizar</button>
+      </div>
+    </GlassPanel>
+    {result.isPending && <GlassPanel className="p-8"><LoadingIndicator>Carregando resultado eleitoral do TSE...</LoadingIndicator></GlassPanel>}
+    {result.isError && <GlassPanel className="p-6"><p role="alert" className="font-semibold text-light-error dark:text-dark-error">{result.error.message}</p><p className="mt-2 text-body-sm">Confira o recorte ou tente atualizar a consulta.</p></GlassPanel>}
+    {result.data && !result.data.countingStarted && <GlassPanel className="p-6"><p role="status" className="font-semibold">Aguardando início da apuração pelo TSE neste recorte.</p><p className="mt-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum resultado de candidato será apresentado até a fonte indicar apuração.</p></GlassPanel>}
+    {result.data?.countingStarted && <>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <GlassPanel className="p-5"><p className="text-label-sm font-semibold uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Candidato selecionado</p><div className="mt-4 flex items-center gap-3"><CandidatePhoto sequence={selected?.sequence} name={selected?.ballotName} election={office.election} uf={uf} /><div><h2 className="font-headline text-headline-sm font-bold">{selected?.ballotName || "Nenhum candidato"}</h2><p className="text-body-sm">{selected ? `${selected.party} • ${selected.number}` : "Selecione outro recorte"}</p>{selected?.status && <Badge tone={selected.elected ? "secondary" : "neutral"}>{selected.status}</Badge>}</div></div></GlassPanel>
+        <GlassPanel className="p-5"><p className="text-label-sm font-semibold uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Votos em {scopeName}</p><p className="mt-3 font-headline text-display-lg font-bold tabular-nums">{selected ? format.format(selected.votes) : "—"}</p><p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{selected ? `${percent.format(selected.percent)}% dos votos válidos` : "Candidato indisponível"}</p></GlassPanel>
+        <GlassPanel className="p-5"><p className="text-label-sm font-semibold uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Votos válidos no recorte</p><p className="mt-3 font-headline text-display-lg font-bold tabular-nums">{format.format(result.data.statistics.validVotes)}</p><p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{office.label} · {turn}º turno</p></GlassPanel>
+      </div>
+      <GlassPanel className="p-5"><h2 className="font-headline text-headline-sm font-bold">Brancos e nulos — {office.label}</h2><p className="mt-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Totais de {scopeName} para o cargo selecionado.</p><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Votos em branco", result.data.statistics.blankVotes], ["Votos nulos", result.data.statistics.nullVotes], ["Abstenções", result.data.statistics.abstentions], ["Comparecimento", result.data.statistics.turnout]].map(([label, value]) => <div key={label} className="rounded-md bg-light-surface-variant p-4 dark:bg-dark-surface-variant"><p className="text-label-sm">{label}</p><strong className="mt-2 block font-headline text-headline-sm tabular-nums">{format.format(Number(value))}</strong></div>)}</div></GlassPanel>
+      <GlassPanel className="overflow-hidden"><div className="p-5"><h2 className="font-headline text-headline-sm font-bold">Resultados dos candidatos</h2><div className="relative mt-4"><Search className="absolute left-3 top-3 h-4 w-4 text-light-on-surface-variant" /><input className={`${field} pl-9`} aria-label="Buscar candidato, nome ou número" placeholder="Buscar candidato, nome ou número" value={search} onChange={event => setSearch(event.target.value)} /></div></div><div className="max-h-[540px] overflow-auto"><table className="w-full min-w-[620px] text-left text-body-sm"><thead className="sticky top-0 bg-light-surface-variant dark:bg-dark-surface-variant"><tr><th className="p-3">Candidato</th><th className="p-3">Partido</th><th className="p-3 text-right">Votos</th><th className="p-3 text-right">%</th></tr></thead><tbody>{filtered.map(candidate => <tr key={candidate.sequence} className="border-t border-light-outline-variant dark:border-dark-outline-variant"><td className="p-3"><button type="button" aria-pressed={selected?.sequence === candidate.sequence} onClick={() => setSelectedSequence(candidate.sequence)} className="font-semibold text-light-primary hover:underline focus-visible:outline-2 dark:text-dark-primary">{candidate.ballotName} <span className="font-mono text-label-sm">{candidate.number}</span></button></td><td className="p-3">{candidate.party}</td><td className="p-3 text-right tabular-nums">{format.format(candidate.votes)}</td><td className="p-3 text-right tabular-nums">{percent.format(candidate.percent)}%</td></tr>)}{filtered.length === 0 && <tr><td colSpan={4} className="p-6 text-center">Nenhum candidato corresponde aos filtros.</td></tr>}</tbody></table></div></GlassPanel>
+      {uf === "df" && <GlassPanel className="p-5"><h2 className="font-headline text-headline-sm font-bold">Votos por Região Administrativa</h2><p className="mt-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cruzamento entre seção e local de votação do TSE e a RA do endereço. Não representa residência individual do eleitor.</p>
+        {city || turn === 2 ? <p className="mt-4 text-body-sm">O recorte por RA está disponível somente para o total do DF no 1º turno.</p> : ra.isPending ? <LoadingIndicator>Carregando regiões...</LoadingIndicator> : ra.isError ? <p role="alert" className="mt-4 text-body-sm text-light-error dark:text-dark-error">Não foi possível carregar a distribuição por RA.</p> : ra.data?.candidate ? <><p className="mt-3 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fonte: {ra.data.source}. Arquivo gerado em {ra.data.generatedAt}. Os totais desta distribuição podem diferir da apuração acima.</p><div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{ra.data.candidate.regions.map(region => <div key={region.ra} className="flex items-center justify-between gap-3 rounded-md bg-light-surface-variant p-3 text-body-sm dark:bg-dark-surface-variant"><span className="font-semibold">{region.ra}</span><strong className="tabular-nums">{format.format(region.votes)}</strong></div>)}</div>{ra.data.candidate.unmappedVotes > 0 && <p className="mt-3 text-label-sm">{format.format(ra.data.candidate.unmappedVotes)} votos sem RA associada neste cruzamento.</p>}</> : <p className="mt-4 text-body-sm">Distribuição por RA não disponível para este candidato.</p>}
+      </GlassPanel>}
+    </>}
+  </div>;
 }
+
+export function MapaTerritorialView() { return <TerritoryMapPanel />; }

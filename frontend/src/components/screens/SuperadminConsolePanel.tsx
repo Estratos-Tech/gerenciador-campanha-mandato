@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -22,6 +24,7 @@ import {EmailDeliveryPanel} from '@/components/integration/EmailDeliveryPanel';
 import { useMandato } from "@/components/MandatoProvider";
 import { InvitationEmailDelivery, useInvitationEmailDelivery } from "@/components/integration/InvitationEmailDelivery";
 import { firebaseEnvironment } from "@/lib/firebase";
+import { permissionPages } from "@/lib/permission-pages";
 import {
   BackendCallableError,
   callCallable,
@@ -115,6 +118,8 @@ interface DeploymentDetailDto {
     permissionIds: string[];
     priceChangeReason?: string;
   }>;
+  earlyAccess?: { planId: string; planRevision: number; effectiveCompetence: string; activatedAt: string } | null;
+  capabilities?: string[];
   activatedAt: string | null;
   administratorUid: string | null;
   negotiationReason: string | null;
@@ -360,6 +365,8 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
   } | null>(null);
   const [planChangeError, setPlanChangeError] = useState("");
   const [planChangeLoading, setPlanChangeLoading] = useState(false);
+  const [advancePlanConfirm, setAdvancePlanConfirm] = useState(false);
+  const [advancePlanError, setAdvancePlanError] = useState("");
 
   // Plan editor
   const [editPlanId, setEditPlanId] = useState("");
@@ -667,6 +674,8 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     setDeploymentDetail((prev) => (prev?.tenantId === tenantId ? prev : null));
     setPlanChangePreview(null);
     setPlanChangeError("");
+    setAdvancePlanConfirm(false);
+    setAdvancePlanError("");
     setChangePlanId("");
     setChangeCompetence("");
     setShowCpf(false);
@@ -704,6 +713,15 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
 
   const latestTerm = deploymentDetail ? lastAgreementTerm(deploymentDetail) : undefined;
   const currentCompetence = billingMonthStr();
+  const currentTerm = deploymentDetail?.terms.filter(term => term.effectiveCompetence <= currentCompetence)
+    .sort((left, right) => right.effectiveCompetence.localeCompare(left.effectiveCompetence))[0];
+  const nextTerm = deploymentDetail?.terms.filter(term => term.effectiveCompetence > currentCompetence)
+    .sort((left, right) => left.effectiveCompetence.localeCompare(right.effectiveCompetence))[0];
+  const advanceAdded = nextTerm?.permissionIds.filter(permission => !currentTerm?.permissionIds.includes(permission)) ?? [];
+  const advanceSupported = deploymentDetail?.capabilities?.includes("advancePlanAccess") === true;
+  const advanceAvailable = Boolean(advanceSupported && currentTerm && nextTerm && advanceAdded.length &&
+    currentTerm.permissionIds.every(permission => nextTerm.permissionIds.includes(permission)) &&
+    deploymentDetail?.earlyAccess?.effectiveCompetence !== nextTerm.effectiveCompetence);
   const lastCompetence = latestTerm?.effectiveCompetence ?? "";
   const minPlanCompetence = nextMonthStr(lastCompetence > currentCompetence ? lastCompetence : currentCompetence);
   const eligiblePlans = plans.filter(plan => plan.status === "active" && plan.id !== latestTerm?.planId);
@@ -1151,28 +1169,32 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     }
   }
 
-  const permissionsByArea = useMemo(() => {
-    const map = new Map<string, PermissionCatalogItem[]>();
+  const permissionsByPage = useMemo(() => {
+    const areas = new Map<string, Map<string, PermissionCatalogItem[]>>();
     for (const item of permissions) {
-      const list = map.get(item.areaId) || [];
-      list.push(item);
-      map.set(item.areaId, list);
+      const destination = permissionPages.find(([prefix]) => item.id.startsWith(prefix))?.[1]
+        ?? `Outras permissões · ${item.areaId}`;
+      const [macro, page] = destination.split(" · ");
+      const pages = areas.get(macro) ?? new Map<string, PermissionCatalogItem[]>();
+      pages.set(page, [...(pages.get(page) ?? []), item]);
+      areas.set(macro, pages);
     }
-    return Array.from(map.entries());
+    return [...areas];
   }, [permissions]);
+
+  function togglePlanPermissions(items: PermissionCatalogItem[]) {
+    const ids = new Set(items.map(item => item.id));
+    setEditPlanPerms(previous => items.every(item => previous.includes(item.id))
+      ? previous.filter(id => !ids.has(id))
+      : [...new Set([...previous, ...ids])]);
+  }
 
   // Access gate views
   if (!authReady || accessLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <GlassPanel className="max-w-md w-full p-8 flex flex-col items-center text-center gap-3">
-          <RefreshCw className="w-6 h-6 animate-spin text-light-primary dark:text-dark-primary" />
-          <h1 className="font-headline text-headline-md">
-            Validando acesso Superadmin...
-          </h1>
-          <p className="text-body-sm text-light-on-surface-variant">
-            Consultando <code>getMandatoAccess</code> no servidor antes de liberar o Console da Plataforma.
-          </p>
+          <LoadingIndicator>Validando acesso ao Console da Plataforma…</LoadingIndicator>
         </GlassPanel>
       </div>
     );
@@ -1840,10 +1862,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                 maxWidth="max-w-3xl"
               >
                 {detailLoading && !deploymentDetail ? (
-                  <div className="py-10 flex items-center justify-center gap-2 text-body-sm text-light-outline">
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Carregando configurações do gabinete...</span>
-                  </div>
+                  <LoadingIndicator>Carregando configurações do gabinete…</LoadingIndicator>
                 ) : deploymentDetail ? (
                   <div className="flex flex-col gap-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant pb-3">
@@ -2199,6 +2218,45 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       </section>
                     )}
 
+                    {deploymentDetail.status === "active" && nextTerm && (
+                      <section aria-labelledby="plan-access-heading" className="pt-3 border-t border-light-outline-variant flex flex-col gap-3">
+                        <h3 id="plan-access-heading" className="text-label-sm font-semibold">Acesso antecipado ao plano agendado</h3>
+                        <div className="rounded-lg bg-light-surface-variant/60 p-4 text-body-sm dark:bg-dark-surface-variant/60">
+                          <p><strong>{nextTerm.planName}</strong> está agendado para a competência {nextTerm.effectiveCompetence}.</p>
+                          <p className="mt-1">Antecipar libera o teto de permissões agora. O valor, a competência da cobrança e o vencimento no dia {deploymentDetail.dueDay} permanecem como estão.</p>
+                          <p className="mt-1">As novas ações só ficam disponíveis para membros com um perfil ativo que as contenha.</p>
+                          {deploymentDetail.earlyAccess?.effectiveCompetence === nextTerm.effectiveCompetence ?
+                            <p className="mt-2 font-semibold text-light-secondary dark:text-dark-secondary">Acesso antecipado ativado em {new Date(deploymentDetail.earlyAccess.activatedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}.</p> :
+                            <p className="mt-2 tabular-nums">{advanceAdded.length} {advanceAdded.length === 1 ? "ação adicional" : "ações adicionais"} no teto do plano.</p>}
+                        </div>
+                        {!advanceSupported && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A antecipação estará disponível após a atualização do serviço de planos.</p>}
+                        {advanceSupported && !advanceAvailable && deploymentDetail.earlyAccess?.effectiveCompetence !== nextTerm.effectiveCompetence &&
+                          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A antecipação está disponível somente quando o plano futuro acrescenta ações sem retirar as atuais.</p>}
+                        {advanceAvailable && !advancePlanConfirm && <button type="button" disabled={loading || Boolean(pendingRecovery)}
+                          onClick={() => { setAdvancePlanError(""); setAdvancePlanConfirm(true); }}
+                          className="self-start rounded bg-light-surface-variant px-3 py-2 text-label-sm disabled:opacity-50 dark:bg-dark-surface-variant">Antecipar acesso</button>}
+                        {advanceAvailable && advancePlanConfirm && <div className="flex flex-col gap-2 rounded-lg border border-light-tertiary/40 bg-light-tertiary-container/30 p-4 text-body-sm dark:border-dark-tertiary/40 dark:bg-dark-tertiary-container/20">
+                          <p>Confirme a liberação antecipada de {advanceAdded.length} {advanceAdded.length === 1 ? "ação" : "ações"} do plano <strong>{nextTerm.planName}</strong>. A cobrança continuará no cronograma já registrado.</p>
+                          <div className="flex flex-wrap gap-2"><button type="button" disabled={loading || Boolean(pendingRecovery)}
+                            onClick={async () => {
+                              setAdvancePlanConfirm(false);
+                              setAdvancePlanError("");
+                              const res = await runMutation<{ revision: number }>("mandatoPlatformBilling", "Antecipar acesso ao plano",
+                                operationId => ({ version: 1, action: "advancePlanAccess", operationId,
+                                  tenantId: deploymentDetail.tenantId, expectedRevision: deploymentDetail.revision,
+                                  planId: nextTerm.planId, planRevision: nextTerm.planRevision,
+                                  effectiveCompetence: nextTerm.effectiveCompetence }), undefined,
+                                { reportError: error => setAdvancePlanError(mapReasonToPtBr(error.reason, error.message)) });
+                              if (res) { showToast("Acesso antecipado ativado. A cobrança segue o cronograma original.", "success");
+                                await loadDeploymentDetail(deploymentDetail.tenantId); }
+                            }} className="rounded prime-gradient px-3 py-2 text-label-sm text-light-on-primary disabled:opacity-50">Confirmar antecipação</button>
+                            <button type="button" disabled={loading} onClick={() => setAdvancePlanConfirm(false)}
+                              className="rounded bg-light-surface px-3 py-2 text-label-sm dark:bg-dark-surface">Cancelar</button></div>
+                        </div>}
+                        {advancePlanError && <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">{advancePlanError}</p>}
+                      </section>
+                    )}
+
                     {/* Cancelar implantação */}
                     {deploymentDetail.status !== "cancelled" && (
                       <div className="pt-3 border-t border-light-outline-variant flex flex-col gap-2">
@@ -2506,49 +2564,51 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   <span className="text-label-sm font-semibold">
                     Permissões incluídas no plano ({editPlanPerms.length} selecionadas)
                   </span>
-                  {permissionsByArea.map(([areaId, items]) => {
-                    const allSelected = items.every((i) => editPlanPerms.includes(i.id));
-                    return (
-                      <div key={areaId} className="pb-2 border-b border-light-outline-variant/50">
-                        <div className="flex items-center justify-between mb-1">
-                          <strong className="text-body-sm uppercase">{areaId}</strong>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (allSelected) {
-                                const removeSet = new Set(items.map((i) => i.id));
-                                setEditPlanPerms((prev) => prev.filter((id) => !removeSet.has(id)));
-                              } else {
-                                setEditPlanPerms((prev) =>
-                                  Array.from(new Set([...prev, ...items.map((i) => i.id)])),
-                                );
-                              }
-                            }}
-                            className="text-label-sm text-light-primary hover:underline"
-                          >
-                            {allSelected ? "Desmarcar módulo" : "Marcar módulo"}
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                          {items.map((perm) => (
-                            <label key={perm.id} className="flex items-center gap-2 text-[12px] cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={editPlanPerms.includes(perm.id)}
-                                onChange={(e) => {
-                                  setEditPlanPerms((prev) =>
-                                    e.target.checked
-                                      ? [...prev, perm.id]
-                                      : prev.filter((x) => x !== perm.id),
-                                  );
-                                }}
-                              />
+                  {permissionsByPage.map(([macro, pages]) => {
+                    const areaItems = [...pages.values()].flat();
+                    return <details key={macro} className="group border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 font-semibold text-body-sm focus-visible:outline-2 focus-visible:outline-light-primary">
+                        <span>{macro}</span>
+                        <span className="flex items-center gap-3 tabular-nums">
+                          {areaItems.filter(item => editPlanPerms.includes(item.id)).length}/{areaItems.length}
+                          <input type="checkbox" aria-label={`Selecionar permissões de ${macro}`}
+                            className="h-4 w-4 accent-light-primary"
+                            checked={areaItems.every(item => editPlanPerms.includes(item.id))}
+                            ref={input => { if (input) input.indeterminate = areaItems.some(item => editPlanPerms.includes(item.id)) && !areaItems.every(item => editPlanPerms.includes(item.id)); }}
+                            onClick={event => event.stopPropagation()}
+                            onKeyDown={event => event.stopPropagation()}
+                            onChange={() => togglePlanPermissions(areaItems)} />
+                          <span aria-hidden="true" className="text-light-outline group-open:rotate-180">⌄</span>
+                        </span>
+                      </summary>
+                      <div className="divide-y divide-light-outline-variant/60 pl-3 dark:divide-dark-outline-variant/60">
+                        {[...pages].map(([page, items]) => <details key={page} className="group/page">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-body-sm hover:bg-light-primary-container/30 focus-visible:outline-2 focus-visible:outline-light-primary dark:hover:bg-dark-primary-container/30">
+                            <span>{page}</span>
+                            <span className="flex items-center gap-3 tabular-nums">
+                              {items.filter(item => editPlanPerms.includes(item.id)).length}/{items.length}
+                              <input type="checkbox" aria-label={`Selecionar permissões de ${macro} · ${page}`}
+                                className="h-4 w-4 accent-light-primary"
+                                checked={items.every(item => editPlanPerms.includes(item.id))}
+                                ref={input => { if (input) input.indeterminate = items.some(item => editPlanPerms.includes(item.id)) && !items.every(item => editPlanPerms.includes(item.id)); }}
+                                onClick={event => event.stopPropagation()}
+                                onKeyDown={event => event.stopPropagation()}
+                                onChange={() => togglePlanPermissions(items)} />
+                              <span aria-hidden="true" className="text-light-outline group-open/page:rotate-180">⌄</span>
+                            </span>
+                          </summary>
+                          <div className="space-y-2 pb-3 pl-2">
+                            {items.map(perm => <label key={perm.id} className="flex items-start gap-2 text-body-sm">
+                              <input type="checkbox" className="mt-0.5 accent-light-primary" checked={editPlanPerms.includes(perm.id)}
+                                onChange={event => setEditPlanPerms(previous => event.target.checked
+                                  ? [...new Set([...previous, perm.id])]
+                                  : previous.filter(id => id !== perm.id))} />
                               <span>{perm.label}</span>
-                            </label>
-                          ))}
-                        </div>
+                            </label>)}
+                          </div>
+                        </details>)}
                       </div>
-                    );
+                    </details>;
                   })}
                 </div>
 
@@ -2721,10 +2781,9 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               </div>
 
               <div
-                role="status"
                 className={invoiceResult || invoiceSearch.status === "loading" ? "text-body-sm text-light-on-surface-variant" : "sr-only"}
               >
-                {invoiceSearch.status === "loading" && "Consultando faturas…"}
+                {invoiceSearch.status === "loading" && <LoadingIndicator>Consultando faturas…</LoadingIndicator>}
                 {invoiceResult && (invoiceResult.items.length === 0
                   ? "Nenhuma fatura encontrada para o período e os filtros selecionados."
                   : invoiceResult.items.length === 1

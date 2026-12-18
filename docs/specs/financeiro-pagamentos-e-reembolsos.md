@@ -57,6 +57,10 @@ Cenário: Banco retorna estado consistente
 
 ## 6. Contrato de API
 
+Este é o contrato operacional legado. A transição de autorização para gabinetes C02 está especificada no [mapa financeiro v1](stitch-financeiro-transicao-c02.md), ainda sem implementação/ativação. O mapa distingue consulta salva de atualização bancária, revisão de nota de download de anexo e configuração SIOP de configuração BB. Sua existência não libera acesso C02 às operações abaixo nem altera o fluxo de Campanha.
+
+O núcleo que substitui acesso direto ao Firestore no C02 tem [contrato de API v1 e validação local](stitch-financeiro-api-v1.md). Ainda não possui transporte ou persistência de operações. Ele explicita duas diferenças de escopo do legado: resumo global versus lista filtrada e exportação contábil global. A base fixa de conciliação de Campanha não deve ser aplicada a um gabinete Mandato como fallback.
+
 ```yaml
 callable manageBbPixSandbox
   body: { tenantId, environment, action, batchId?, expenses?, confirmation? }

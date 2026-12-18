@@ -1,3 +1,4 @@
+import {V2_DELIVERY_ACTIONS} from "./mandato-permission-catalog";
 import {renderDeliveryTestEmail} from './account-email-templates';
 import {createEmailHistory,emailDeliveryId,emailHistoryRef,emailFailure,listEmailDeliveries} from './platform-email-history';
 import { assertIamPlatformGrant, type IamPlatformProof } from './mandato-platform-iam-admin';
@@ -16,6 +17,7 @@ import {
 import { isCursorDocumentId, encodeScopedCursor, decodeScopedCursor } from "./mandato-page-cursor";
 import { addMonths, civilDate, dueOn, effectiveTerms } from "./mandato-plan-entitlements";
 import type { ActivationIdentity } from "./mandato-activation";
+import { mandateDefaultFields } from "./mandato-my-result-identity";
 type Data = Record<string, any>;
 export type DeploymentAccount = {uid:string;email?:string;displayName?:string;emailVerified:boolean;disabled:boolean};
 export interface BillingOptions {
@@ -272,6 +274,7 @@ export const billingActions = new Set([
   "cancelDeployment",
   "previewPlanChange",
   "changePlan",
+  "advancePlanAccess",
   "repriceCabinets",
   "generateInvoice",
   "listInvoices",
@@ -323,6 +326,7 @@ const specs: Record<string, string[]> = {
     "planRevision",
     "effectiveCompetence",
   ],
+  advancePlanAccess: ["operationId", "tenantId", "expectedRevision", "planId", "planRevision", "effectiveCompetence"],
   repriceCabinets: [
     "operationId",
     "planId",
@@ -764,7 +768,7 @@ export async function handleMandatoPlatformBilling(
           {
             id: "plan_administrator",
             name: "Administração do plano",
-            permissionIds: p.permissionIds,
+            permissionIds: [...new Set([...p.permissionIds,...V2_DELIVERY_ACTIONS])].sort(),
           },
         ];
         const systemNames = new Set(systemProfileSeedV2(tenantId).map((v) => v.nameKey));
@@ -781,11 +785,15 @@ export async function handleMandatoPlatformBilling(
           platformBillingVersion: 1,
           clientName: official!.name,
           parliamentarian: {
-            ...official!,
+            source: official!.source,
+            id: official!.id,
+            name: official!.name,
+            party: official!.party,
             uf: official!.uf.toLowerCase(),
             officeCode: official!.source === "camara" ? "6" : "5",
           },
           identityVerifiedAt: stamp,
+          ...(official!.myResultDefault ? { ...mandateDefaultFields(official!.myResultDefault, 1), myResultUpdatedAt: stamp } : {}),
           createdAt: stamp,
           updatedAt: stamp,
         });
@@ -1000,6 +1008,8 @@ export async function handleMandatoPlatformBilling(
           sourceMode: a.sourceMode,
           dueDay: a.dueDay,
           terms: a.terms,
+          earlyAccess: a.earlyAccess ?? null,
+          capabilities: ["advancePlanAccess"],
           activatedAt: a.activatedAt,
           administratorUid: a.administratorUid,
           initialProfiles: a.initialProfiles,
@@ -1104,6 +1114,32 @@ export async function handleMandatoPlatformBilling(
         const rev = revision(a);
         tx.update(ref, { terms, revision: rev });
         return finish(tenantId, rev);
+      }
+      if (action === "advancePlanAccess") {
+        const { tenantId, ref, a, t } = await agreement();
+        if (t.status !== "active" || !a.activatedAt || !Array.isArray(a.terms)) fail("TENANT_UNAVAILABLE");
+        const planId = id(q.planId), competence = month(q.effectiveCompetence);
+        const pending = a.terms.filter((term: Data) => term.effectiveCompetence > currentMonth)
+          .sort((left: Data, right: Data) => left.effectiveCompetence.localeCompare(right.effectiveCompetence))[0];
+        const current = effectiveTerms(a.terms, currentMonth);
+        if (!pending || pending.effectiveCompetence !== competence || pending.planId !== planId ||
+            pending.planRevision !== q.planRevision ||
+            (a.earlyAccess && a.earlyAccess.effectiveCompetence > currentMonth)) fail("SCHEDULE_CONFLICT");
+        if (!current || !Array.isArray(current.permissionIds) || !Array.isArray(pending.permissionIds) ||
+            current.permissionIds.some((permission: unknown) => typeof permission !== "string" || !pending.permissionIds.includes(permission)) ||
+            !pending.permissionIds.some((permission: unknown) => typeof permission === "string" && !current.permissionIds.includes(permission)) ||
+            pending.permissionIds.some((permission: unknown) => typeof permission !== "string")) fail("SCHEDULE_CONFLICT");
+        const guardRef = db.doc(`mandatoGovernance/${tenantId}`), guard = (await tx.get(guardRef)).data();
+        if (!guard || guard.policyVersion !== 2 || guard.catalogVersion !== 2 || guard.state !== "ready" ||
+            guard.legacyConverged !== true || !v2Revision(guard.policyRevision) ||
+            !v2Revision(guard.revision) || !v2Revision(guard.policyRevision + 1) ||
+            !v2Revision(guard.revision + 1)) fail("POLICY_UNAVAILABLE");
+        const rev = revision(a);
+        const activatedAt = new Date(at).toISOString();
+        tx.update(ref, { earlyAccess: { planId, planRevision: pending.planRevision,
+          effectiveCompetence: competence, activatedAt }, revision: rev });
+        tx.update(guardRef, { policyRevision: guard.policyRevision + 1, revision: guard.revision + 1 });
+        return finish(tenantId, rev, { accessActivatedAt: activatedAt, billingEffectiveCompetence: competence });
       }
       const rev = revision(a);
       if (action === "configureDeployment") {

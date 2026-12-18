@@ -1,5 +1,7 @@
 # Mandato Prime — preparação local do backend para homologação
 
+> Registro histórico de preparação. As instruções de App Check abaixo foram substituídas pelo [ADR 048](../adr/ADR-048-desativacao-app-check.md). Use os contratos atuais e o código para a homologação; não execute o roteiro de atestação deste registro.
+
 Estado: preparação local do escopo contratado concluída; homologação remota não executada. Este documento delimita o escopo local e a passagem para homologação; não registra implantação, migração remota ou aceite dos 31 RFs.
 
 ## Implementação entregue
@@ -15,7 +17,7 @@ Estado: preparação local do escopo contratado concluída; homologação remota
 | Eventos | Inscrição, consentimentos, check-in, acervo privado, preparação de avisos e pesquisas operacionais fixas. | [C08](mandato-prime-events-contract.md) |
 | IA e relatórios | Contexto mínimo/citado, perguntas sobre múltiplos exercícios, ausência preservada, relatórios privados e exportação assíncrona. | [C09](mandato-prime-briefs-contract.md) |
 
-A implementação mantém Firebase/Callables e os ADRs aceitos. O ADR 020 permanece proposto; sua adoção e a ativação coordenada não são presumidas por este dossiê. O código não muda usuários, Auth, configurações ou flags remotos como parte dos testes.
+A implementação mantém Firebase/Callables e os ADRs aceitos. O ADR 020 foi aceito em 2026-12-09; a ativação coordenada não é presumida por este dossiê. O código não muda usuários, Auth, configurações ou flags remotos como parte dos testes.
 
 ## Inventário de transição
 
@@ -53,7 +55,7 @@ Os testes de ciclo completo encadeiam ativação, primeiro gestor, onboarding, p
 - Publicar versões correspondentes de Functions, regras e índices; configurar IAM, bucket, lifecycle e App Check. Gates permanecem desligados até a execução autorizada.
 - Exercitar Firebase Auth real, dados oficiais, assinaturas/links Storage, triggers/schedulers e provedores com identidades/destinatários autorizados.
 - Conferir drenagem e hashes antes de aplicar qualquer plano real; o executor entregue como ensaio é restrito ao emulador e não aplica migração remota.
-- Verificar em HML a Callable C05 via adapter [`lib/stitch-budget-source.ts`](../../lib/stitch-budget-source.ts), com sessão e gabinete de teste autorizados; conferir telas/estados contra as respostas implantadas. A prévia TEST continua usando fixture e não comprova a integração real.
+- Verificar em HML a Callable C05 via adapter `lib/stitch-budget-source.ts`, com sessão e gabinete de teste autorizados; conferir telas/estados contra as respostas implantadas. A prévia TEST continua usando fixture e não comprova a integração real.
 
 Nenhuma dessas operações foi feita neste trabalho. Deploy, migração, chaves, mensagens reais e homologação não são autorizados pela execução dos checks locais.
 
@@ -98,7 +100,7 @@ As dependências remotas acima estão registradas para execução autorizada pos
 
 ### Verificação local anterior à homologação
 
-A ordem do [fluxo de demonstração](mandato-prime-stitch-migration.md#sequência-do-fluxo-de-demonstração) mantém homologação por último. O ensaio [com Auth e Firestore emulados](../testing.md#login-convite-e-onboarding-com-auth-local) complementa os testes anteriores de identidade simulada: usa cadastro/login do SDK Firebase, núcleo de sessão e handlers reais, mas conserva transporte local direto e não testa App Check.
+A ordem do fluxo de demonstração mantém homologação por último. O ensaio [com Auth e Firestore emulados](../testing.md#login-convite-e-onboarding-com-auth-local) complementa os testes anteriores de identidade simulada: usa cadastro/login do SDK Firebase, núcleo de sessão e handlers reais, mas conserva transporte local direto e não testa App Check.
 
 A perda de acesso é exercitada exclusivamente pelo perfil temporário do assessor, sem alterar gestor/perfil de sistema e sem encerrar a sessão Auth para mascarar a revogação. As telas podem avançar com seus contratos e testes locais, sem depender de provisionamento remoto para essa demonstração. Este ensaio não transfere aceite visual, não habilita gates e não remove nenhum pré-requisito do E2E autenticado em HML descrito acima.
 

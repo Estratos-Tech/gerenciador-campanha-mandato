@@ -71,11 +71,11 @@ export function createBudgetDashboardAbntPdf({
   const totalUniverse = totalAvailableAmendments ?? summary.amendments;
   const isFilteredSelection = summary.amendments < totalUniverse;
 
-  const formattedDate = new Intl.DateTimeFormat("pt-BR", {
+  const formattedDate = response.generatedAt ? new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: "America/Sao_Paulo",
-  }).format(response.generatedAt);
+  }).format(response.generatedAt) : "não informado";
 
   const metricByKey = (key: "budget" | "indications" | "committed" | "paid") =>
     metrics.find((m) => m.key === key);

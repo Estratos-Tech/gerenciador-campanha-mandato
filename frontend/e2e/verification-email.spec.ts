@@ -13,7 +13,7 @@ async function invitationFixture(page: Page) {
           workspace: { tenantId: "demo-office", systemMode: "mandate", authorizationMode: "c02-v2" } } }
       : { error: { status: "FAILED_PRECONDITION", details: { reason: "PROFILE_UNAVAILABLE" } } };
     if (name === "mandatoTeam" && q.action === "getNavigationContext")
-      return { result: { version: 2, tenantId: "demo-office", destinationIds: ["budget.dashboard"], effectivePermissionIds: [] } };
+      return { result: { version: 2, tenantId: "demo-office", policyRevision: 1, memberRevision: 1, destinationIds: ["budget.dashboard"], effectivePermissionIds: [] } };
     if (name === "mandatoDeploymentActivation" && q.action === "inspect")
       return { result: { version: 1, state: "available", recipient } };
     if (name === "mandatoDeploymentActivation" && q.action === "accept") {

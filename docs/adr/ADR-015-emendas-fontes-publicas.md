@@ -29,3 +29,5 @@ O FNS aceita CNPJ de indicação publicado no SIOP ou no vínculo público de Pa
 - O monitor implantado pode gerar novidades sem a tela aberta. O Functions Emulator não instala automaticamente o Cloud Scheduler; preview local não comprova agendamento remoto ativo.
 - Fontes públicas não revelam indicações ainda não publicadas, fila interna completa ou ciclo completo do pedido de remanejamento.
 - Não há novos deploys, regras, índices publicados, integrações com efeitos externos ou migração de credenciais implícitos nesta decisão.
+
+O [ADR 062](ADR-062-credencial-siop-por-usuario.md) restringe o login SIOP GraphQL ao usuário autenticado no C03. A coleta pública e a preservação do último retrato válido permanecem regidas por esta decisão.

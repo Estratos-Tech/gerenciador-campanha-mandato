@@ -1,4 +1,6 @@
 "use client";
+
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import {useEffect,useRef,useState} from 'react';
 import {callCallable} from '@/lib/backend/callables';
 type Account={uid:string;email:string|null;name:string|null;role:string;active:boolean;emailVerified:boolean;authState:string};
@@ -19,7 +21,7 @@ export function DeploymentAccounts({tenantId}:{tenantId:string}){
  return <section aria-label="Contas da implantação" className="p-3 rounded atomic-border flex flex-col gap-3 min-w-0">
   <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Contas da implantação</h3><button type="button" disabled={busy} onClick={()=>void load()} className="underline disabled:opacity-50">Atualizar contas</button></div>
   <p className="text-body-sm">Contas vinculadas a este gabinete. O convite pendente não concede acesso nem cria outra conta para um e-mail já cadastrado.</p>
-  {busy&&<p role="status">Consultando contas...</p>}
+  {busy&&<LoadingIndicator>Consultando contas...</LoadingIndicator>}
   {error&&<p role="alert">{error}</p>}
   {data?.invitedAdministrator&&<div className="text-body-sm break-words">
    <strong>Administrador convidado: </strong>{data.invitedAdministrator.email}

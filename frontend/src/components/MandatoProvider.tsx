@@ -20,6 +20,7 @@ import {
   mapReasonToPtBr,
   mapFirebaseAuthErrorToPtBr,
 } from "@/lib/backend/callables";
+import type { DirectoryReturn } from "@/lib/backend/political-directory";
 
 export type ShellScenario =
   | "real"
@@ -61,6 +62,7 @@ export interface SessionAccessError {
   reason: string | null;
   message: string;
   isUncertain?: boolean;
+  source?: "access" | "navigation";
 }
 
 interface ToastItem {
@@ -97,6 +99,8 @@ interface MandatoContextValue {
   navigationContext: NavigationContextDto | null;
   accessError: SessionAccessError | null;
   sessionRevoked: boolean;
+  leaderDirectoryReturn: React.RefObject<DirectoryReturn | null>;
+  leaderRegistration: React.RefObject<import("@/lib/backend/leader-registration").LeaderRegistrationSession>;
   supportToken: string | null;
   setSupportToken: (token: string | null, expiresAt?: string) => void;
   signInWithGoogle: () => Promise<User | null>;
@@ -104,12 +108,15 @@ interface MandatoContextValue {
   registerWithEmail: (email: string, password: string, options?: { sendVerification?: boolean }) => Promise<User | null>;
   sendVerification: () => Promise<void>;
   reloadCurrentUser: () => Promise<User | null>;
+  ensureSessionContext: () => Promise<MandatoAccessContextDto | null>;
   refreshSessionContext: (tenantIdOverride?: string) => Promise<MandatoAccessContextDto | null>;
   markSessionRevoked: (reason?: string) => void;
   logOut: () => Promise<void>;
   hasDestination: (destinationId: string) => boolean;
   hasPermission: (permissionId: string) => boolean;
 }
+
+const ACCESS_CONTEXT_TTL_MS = 60_000;
 
 const MandatoContext = createContext<MandatoContextValue | undefined>(undefined);
 
@@ -172,112 +179,192 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const accessGeneration = useRef(0);
-  const clearAuthorizedState = useCallback(() => {
-    accessGeneration.current++;
+  const leaderDirectoryReturn = useRef<DirectoryReturn | null>(null);
+  const leaderRegistration = useRef<import("@/lib/backend/leader-registration").LeaderRegistrationSession>({ pending: null, receipt: null });
+  const [accessCheckedAt, setAccessCheckedAt] = useState(0);
+  const checkedAt = useRef(0);
+  const confirmedTenantSelection = useRef<string | undefined>(undefined);
+  const pendingAccess = useRef<{
+    uid: string;
+    tenantId: string | undefined;
+    generation: number;
+    promise: Promise<MandatoAccessContextDto | null>;
+  } | null>(null);
+  const confirmedAccess = useRef<MandatoAccessContextDto | null>(null);
+  const resetAccess = useCallback(() => {
+    checkedAt.current = 0;
+    setAccessCheckedAt(0);
+    confirmedAccess.current = null;
     setAccessContext(null);
     setNavigationContext(null);
     setSupportToken(null);
   }, []);
+  const clearAuthorizedState = useCallback(() => {
+    accessGeneration.current++;
+    leaderDirectoryReturn.current = null;
+    leaderRegistration.current = { pending: null, receipt: null };
+    pendingAccess.current = null;
+    resetAccess();
+  }, [resetAccess]);
 
-  const refreshSessionContext = useCallback(
-    async (tenantIdOverride?: string): Promise<MandatoAccessContextDto | null> => {
+  const loadSessionContext = useCallback(
+    async (tenantIdOverride?: string, reuseFresh = false): Promise<MandatoAccessContextDto | null> => {
       const services = getFirebaseServices();
       const currentUser = services.auth?.currentUser ?? null;
       if (!currentUser) {
         clearAuthorizedState();
+        setAccessLoading(false);
         setAccessError(null);
         return null;
       }
 
-      clearAuthorizedState();
-      const generation = accessGeneration.current;
+      // Automatic/login callers share work. Explicit refreshes supersede older
+      // reads, including a read started before a permission-changing mutation.
+      const pending = pendingAccess.current;
+      if (reuseFresh && pending?.uid === currentUser.uid &&
+          pending.tenantId === tenantIdOverride && pending.generation === accessGeneration.current) {
+        return pending.promise;
+      }
+      const previous = confirmedAccess.current;
+      if (reuseFresh && previous?.uid === currentUser.uid &&
+          confirmedTenantSelection.current === tenantIdOverride &&
+          checkedAt.current > 0 && Date.now() - checkedAt.current < ACCESS_CONTEXT_TTL_MS &&
+          (tenantIdOverride === undefined || tenantIdOverride === previous.workspace?.tenantId)) {
+        return previous;
+      }
+      let keepContext = Boolean(
+        previous?.uid === currentUser.uid &&
+        ((previous.workspace?.authorizationMode === "c02-v2" &&
+          previous.capabilities.includes("workspace.enter")) ||
+         (!previous.workspace && previous.platformAdmin && previous.capabilities.includes("platform.enter"))) &&
+        (tenantIdOverride === undefined || tenantIdOverride === previous.workspace?.tenantId),
+      );
+      if (!keepContext) resetAccess();
+
+      const generation = ++accessGeneration.current;
       const isCurrent = () => generation === accessGeneration.current &&
         services.auth?.currentUser?.uid === currentUser.uid;
-
-      setAccessLoading(true);
+      let source: SessionAccessError["source"] = "access";
+      setAccessLoading(!keepContext);
       setAccessError(null);
       setSessionRevoked(false);
-      const expectedUid = currentUser.uid;
-      try {
-        const payload = tenantIdOverride ? { tenantId: tenantIdOverride } : {};
-        const ctx = await callCallable<typeof payload, MandatoAccessContextDto>(
-          "getMandatoAccess",
-          payload,
-        );
-        // C01: descartar respostas assíncronas se a sessão mudou ou versão desconhecida
-        if (!isCurrent()) {
-          return null;
-        }
-        if (ctx?.version !== 1 || ctx.uid !== expectedUid || typeof ctx.platformAdmin !== "boolean" || !Array.isArray(ctx.capabilities)) {
-          throw new BackendCallableError(
-            "failed-precondition",
-            "Resposta de controle de acesso incompatível com a sessão vigente.",
-            "INVALID_REQUEST",
-            false,
-          );
-        }
-        setAccessContext(ctx);
 
-        if (ctx.workspace?.authorizationMode === "c02-v2" && ctx.capabilities.includes("workspace.enter")) {
-          try {
-            const nav = await callCallable<{ version: 2; action: "getNavigationContext" }, NavigationContextDto>(
+      const request = (async () => {
+        try {
+          const payload = tenantIdOverride ? { tenantId: tenantIdOverride } : {};
+          const ctx = await callCallable<typeof payload, MandatoAccessContextDto>("getMandatoAccess", payload);
+          if (!isCurrent()) return null;
+          if (ctx?.version !== 1 || ctx.uid !== currentUser.uid ||
+              typeof ctx.platformAdmin !== "boolean" || !Array.isArray(ctx.capabilities)) {
+            throw new BackendCallableError("failed-precondition", "Contexto de acesso incompatível.", "INVALID_REQUEST");
+          }
+
+          if (keepContext && (
+            previous?.workspace?.tenantId !== ctx.workspace?.tenantId ||
+            previous?.workspace?.authorizationMode !== ctx.workspace?.authorizationMode ||
+            previous?.workspace?.systemMode !== ctx.workspace?.systemMode ||
+            previous?.linkedTenantId !== ctx.linkedTenantId ||
+            previous?.platformAdmin !== ctx.platformAdmin ||
+            ctx.capabilities.length !== previous?.capabilities.length ||
+            !previous?.capabilities.every(capability => ctx.capabilities.includes(capability))
+          )) {
+            keepContext = false;
+            resetAccess();
+            setAccessLoading(true);
+          }
+
+          let nav: NavigationContextDto | null = null;
+          if (ctx.workspace?.authorizationMode === "c02-v2" && ctx.capabilities.includes("workspace.enter")) {
+            source = "navigation";
+            nav = await callCallable<{ version: 2; action: "getNavigationContext" }, NavigationContextDto>(
               "mandatoTeam",
               { version: 2, action: "getNavigationContext" },
             );
-            if (!isCurrent()) {
-              return null;
-            }
+            if (!isCurrent()) return null;
             if (nav?.version !== 2 || nav.tenantId !== ctx.workspace.tenantId ||
-              !Array.isArray(nav.destinationIds) || !Array.isArray(nav.effectivePermissionIds)) {
+                !Number.isSafeInteger(nav.policyRevision) || !Number.isSafeInteger(nav.memberRevision) ||
+                !Array.isArray(nav.destinationIds) || !Array.isArray(nav.effectivePermissionIds)) {
               throw new BackendCallableError("failed-precondition", "Contexto de navegação incompatível.");
             }
-            setNavigationContext(nav);
-          } catch (navErr) {
-            if (!isCurrent()) {
-              return null;
-            }
-            const normalized =
-              navErr instanceof BackendCallableError
-                ? navErr
-                : new BackendCallableError("unknown", "Falha ao carregar contexto de navegação.");
-            setNavigationContext(null);
-            setAccessError({
-              code: normalized.code,
-              reason: normalized.reason,
-              message: mapReasonToPtBr(normalized.reason, normalized.message),
-              isUncertain: normalized.isUncertain,
-            });
-            if (normalized.code === "permission-denied" || normalized.reason === "ACTION_FORBIDDEN") {
-              setSessionRevoked(true);
-            }
           }
-        } else {
-          setNavigationContext(null);
-        }
-        return ctx;
-      } catch (err) {
-        if (!isCurrent()) {
-          return null;
-        }
-        const normalized =
-          err instanceof BackendCallableError
+
+          confirmedTenantSelection.current = tenantIdOverride;
+          checkedAt.current = Date.now();
+          setAccessCheckedAt(checkedAt.current);
+          confirmedAccess.current = ctx;
+          setAccessContext(ctx);
+          setNavigationContext(nav);
+          return ctx;
+        } catch (err) {
+          if (!isCurrent()) return null;
+          const normalized = err instanceof BackendCallableError
             ? err
-            : new BackendCallableError("unknown", "Erro ao resolver acesso via getMandatoAccess.");
-        setAccessContext(null);
-        setNavigationContext(null);
-        setAccessError({
-          code: normalized.code,
-          reason: normalized.reason,
-          message: mapReasonToPtBr(normalized.reason, normalized.message),
-          isUncertain: normalized.isUncertain,
-        });
-        return null;
-      } finally {
-        if (isCurrent()) setAccessLoading(false);
-      }
+            : new BackendCallableError("unknown", "Falha ao verificar o acesso.");
+          const expired = normalized.code === "unauthenticated" || normalized.reason === "AUTH_REQUIRED";
+          const denied = normalized.code === "permission-denied" ||
+            ["ACTION_FORBIDDEN", "PROFILE_UNAVAILABLE", "TENANT_UNAVAILABLE"].includes(normalized.reason ?? "");
+          if (keepContext && Date.now() - checkedAt.current < ACCESS_CONTEXT_TTL_MS && !expired && !denied &&
+              (!normalized.reason || normalized.reason === "DEPENDENCY_UNAVAILABLE") &&
+              ["unavailable", "deadline-exceeded", "resource-exhausted"].includes(normalized.code)) {
+            showToast("Não foi possível atualizar seu acesso. Tente novamente.", "warning");
+            return null;
+          }
+
+          resetAccess();
+          setSessionRevoked(denied);
+          setAccessError({
+            source,
+            code: expired ? "unauthenticated" : denied ? "permission-denied" : normalized.code,
+            reason: normalized.reason,
+            message: mapReasonToPtBr(normalized.reason,
+              ["internal", "unknown"].includes(normalized.code)
+                ? "O serviço de acesso não concluiu a verificação. Tente novamente."
+                : normalized.message),
+            isUncertain: normalized.isUncertain,
+          });
+          return null;
+        } finally {
+          if (isCurrent()) {
+            pendingAccess.current = null;
+            setAccessLoading(false);
+          }
+        }
+      })();
+      pendingAccess.current = { uid: currentUser.uid, tenantId: tenantIdOverride, generation, promise: request };
+      return request;
     },
-    [clearAuthorizedState],
+    [clearAuthorizedState, resetAccess, showToast],
   );
+
+  const refreshSessionContext = useCallback(
+    (tenantIdOverride?: string) => {
+      leaderDirectoryReturn.current = null;
+      leaderRegistration.current = { pending: null, receipt: null };
+      return loadSessionContext(tenantIdOverride);
+    },
+    [loadSessionContext],
+  );
+  const ensureSessionContext = useCallback(
+    () => loadSessionContext(undefined, true),
+    [loadSessionContext],
+  );
+
+  // The provider survives client navigation; permissions remain memory-only.
+  // Recheck after the TTL and when returning from a suspended/background tab.
+  useEffect(() => {
+    if (!user || !accessCheckedAt) return;
+    const recheck = () => {
+      if (document.visibilityState === "visible") void ensureSessionContext();
+    };
+    const timer = setTimeout(recheck, Math.max(0, accessCheckedAt + ACCESS_CONTEXT_TTL_MS - Date.now()));
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [user, accessCheckedAt, ensureSessionContext]);
 
   const markSessionRevoked = useCallback(
     (reason?: string) => {
@@ -305,7 +392,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
       setUser(firebaseUser);
       setAuthReady(true);
       if (firebaseUser) {
-        void refreshSessionContext();
+        void ensureSessionContext();
       } else {
         clearAuthorizedState();
         setAccessLoading(false);
@@ -316,8 +403,9 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
     return () => {
       unsubscribe();
       accessGeneration.current++;
+      pendingAccess.current = null;
     };
-  }, [clearAuthorizedState, refreshSessionContext]);
+  }, [clearAuthorizedState, ensureSessionContext]);
 
   const signInWithGoogle = useCallback(async () => {
     const services = getFirebaseServices();
@@ -327,7 +415,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const cred = await signInWithPopup(services.auth, services.googleProvider);
-      await refreshSessionContext();
+      await ensureSessionContext();
       showToast("Autenticado via Google (Firebase Auth).", "success");
       return cred.user;
     } catch (error) {
@@ -337,7 +425,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
       }
       return null;
     }
-  }, [refreshSessionContext, showToast]);
+  }, [ensureSessionContext, showToast]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
@@ -348,10 +436,10 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
       const cred = await signInWithEmailAndPassword(services.auth, email.trim(), password);
       await reload(cred.user);
       setUser(services.auth.currentUser);
-      await refreshSessionContext();
+      await ensureSessionContext();
       return services.auth.currentUser;
     },
-    [refreshSessionContext],
+    [ensureSessionContext],
   );
 
   const verificationOperation = useRef<{uid:string;email:string|null;payload:Record<string,unknown>}|null>(null);
@@ -500,6 +588,8 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
         navigationContext,
         accessError,
         sessionRevoked,
+        leaderDirectoryReturn,
+        leaderRegistration,
         supportToken,
         setSupportToken,
         signInWithGoogle,
@@ -508,6 +598,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
         sendVerification,
         reloadCurrentUser,
         refreshSessionContext,
+        ensureSessionContext,
         markSessionRevoked,
         logOut,
         hasDestination,

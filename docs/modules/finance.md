@@ -10,6 +10,10 @@ Somente administrador de tenant ativo com escopo financeiro pode consultar ou al
 
 ## Dados e componentes
 
+A migração Stitch/C02 tem um [mapa de autorização proposto](../specs/stitch-financeiro-transicao-c02.md) e um [contrato local de API financeira v1](../specs/stitch-financeiro-api-v1.md). Existem tipos, parser, lista de despesas, leitura de parâmetros e comandos internos de despesas, abastecimentos, veículos, limites e categorias com recibo transacional. As ações read/write/settings.manage estão catalogadas e passaram testes positivos no emulador com perfis sintéticos, sem concessão em perfis/planos existentes, Callable ou transporte. O fluxo operacional abaixo permanece legado até a integração verificada.
+
+O Next.js mostra em `/financeiro` uma prévia da composição legada, sem lançamentos, totais ou ações financeiras ativas. A [condição de frontend e os bloqueios C02](../specs/stitch-financeiro-transicao-c02.md#financeiro-direto--contrato-ainda-bloqueador) continuam sendo a referência para ativar dados reais.
+
 - Despesas: `campaignExpenses`.
 - Combustível e veículos: `fuelEntries`, `campaignVehicles`.
 - Prestadores e parâmetros: `financeContractors`, `financeSettings`.

@@ -6,7 +6,7 @@ if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') || pro
   throw Error('Somente emulador demo em loopback.');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
-const { handleMandatoIntegrationHealth, handleMandatoIntegrationTest, handleMandatoIntegrations } = require('../lib/mandato-integrations');
+const { handleMandatoIntegrationHealth, handleMandatoIntegrationTest, handleMandatoIntegrations, handleMandatoPortalSave, handleMandatoPortalTest } = require('../lib/mandato-integrations');
 const { openProtectedConfiguration } = require('../lib/integration-credentials');
 const { recordMandatoSourceObservation } = require('../lib/mandato-integration-health');
 const db = getFirestore(initializeApp({ projectId }));
@@ -26,6 +26,7 @@ async function fixture() {
   const tenant = db.doc(`tenants/${tenantId}`);
   const monitor = db.doc(`amendmentMonitors/${tenantId}`);
   const guard = db.doc(`mandatoGovernance/${tenantId}`);
+  const personal = guard.collection('siopCredentials').doc(uid);
   const source = monitor.collection('sources').doc(`${year}-siop`);
   const owner = { source: 'camara', id: '99999999', name: 'Autoria sintética', budgetAuthorCode: '0000' };
   const fingerprint = hash([owner.source, owner.id, owner.name, owner.budgetAuthorCode]);
@@ -41,18 +42,19 @@ async function fixture() {
   await batch.commit();
   const input = { version: 1, action: 'getHealth', year };
   const get = (overrides = {}, enabled = true) => handleMandatoIntegrationHealth(db, uid, { ...input, ...overrides }, enabled);
-  return { tenantId, uid, tenant, actor, guard, monitor, scope, source, health, get, input };
+  return { tenantId, uid, tenant, actor, guard, personal, monitor, scope, source, health, get, input };
 }
 
 test('C03 Firestore: retorna tentativa e retrato anterior do ator, sem dados privados ou escritas', async () => {
   const f = await fixture();
   const before = (await f.source.get()).updateTime;
   const response = await f.get();
-  assert.deepEqual(Object.keys(response).sort(), ['graphqlRevision', 'sources', 'version', 'year']);
+  assert.deepEqual(Object.keys(response).sort(), ['graphqlRevision', 'portalApi', 'sources', 'version', 'year']);
   assert.equal(response.graphqlRevision, null);
+  assert.equal(response.portalApi.credential, 'unknown');
   assert.deepEqual(response.sources.map(x => x.source), ['transparencia', 'transferegov', 'parcerias', 'siop_graphql', 'siop_soap']);
   assert.deepEqual(item(response, 'siop_graphql'), {
-    source: 'siop_graphql', credential: 'unknown',
+    source: 'siop_graphql', credential: 'not_configured',
     lastAttempt: { status: 'error', checkedAt: checkedAt.toDate().toISOString() },
     lastGoodSnapshot: { successAt: successAt.toDate().toISOString(), sourcePublishedAt: '2025-07-01' },
   });
@@ -104,30 +106,31 @@ test('C03 Firestore: não consulta evidência legada ou fora do exercício, auto
   assert.equal(item(await other.get(), 'siop_graphql').lastAttempt.status, 'error');
 });
 
-test('C03 Firestore: configuração GraphQL é separada do resultado e vinculada à revisão ativa', async () => {
+test('C03 Firestore: a credencial GraphQL exibida pertence à conta logada', async () => {
   const f = await fixture();
   const graphql = async () => item(await f.get(), 'siop_graphql');
   await f.monitor.update({ sourceMode: 'enriched', version: 'revision-1',
     siopGraphqlCredential: { revision: 'revision-1', state: 'configured' } });
-  assert.equal((await f.get()).graphqlRevision, 'revision-1');
+  assert.equal((await f.get()).graphqlRevision, null);
+  assert.equal((await graphql()).credential, 'not_configured');
+  await f.personal.set({ revision: 'personal-1', state: 'configured' });
+  assert.equal((await f.get()).graphqlRevision, 'personal-1');
   assert.equal((await graphql()).credential, 'configured');
   assert.equal((await graphql()).lastAttempt.status, 'error');
   await f.monitor.update({ version: 'revision-2' });
-  assert.equal((await graphql()).credential, 'unknown');
+  assert.equal((await graphql()).credential, 'configured');
   await f.monitor.update({ sourceMode: 'public' });
-  assert.equal((await graphql()).credential, 'not_configured');
-  assert.equal((await f.get()).graphqlRevision, 'revision-2');
-  await f.monitor.update({ sourceMode: 'enriched', 'siopGraphqlCredential.revision': 'revision-2',
-    'siopGraphqlCredential.state': 'nao-permitido' });
+  assert.equal((await graphql()).credential, 'configured');
+  await f.personal.update({ state: 'nao-permitido' });
   assert.equal((await graphql()).credential, 'unknown');
   assert.equal((await graphql()).lastGoodSnapshot.sourcePublishedAt, '2025-07-01');
 });
 
 const key = randomBytes(32);
-function envelope(tenantId, values) {
+function envelope(tenantId, values, uid) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from(`amendments:${tenantId}`));
+  cipher.setAAD(Buffer.from(`amendments:${tenantId}${uid ? `:siop-user:${uid}` : ''}`));
   const ciphertext = Buffer.concat([cipher.update(JSON.stringify(values)), cipher.final()]);
   return { iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), ciphertext: ciphertext.toString('base64') };
 }
@@ -137,14 +140,15 @@ async function configuredFixture() {
   const revision = 'active-revision';
   const token = randomBytes(30).toString('base64url');
   await f.monitor.update({ sourceMode: 'enriched', version: revision,
-    encrypted: envelope(f.tenantId, { year: 2011, authorCode: '9999', siopToken: token }) });
+    encrypted: envelope(f.tenantId, { year: 2011, authorCode: '9999', siopToken: 'legacy-shared-token' }) });
+  await f.personal.set({ revision, state: 'configured', encrypted: envelope(f.tenantId, { siopToken: token }, f.uid) });
   const input = { version: 1, action: 'testConnection', source: 'siop_graphql', year, revision };
   const call = (probe, overrides = {}) => handleMandatoIntegrationTest(db, f.uid, { ...input, ...overrides },
     { enabled: true, key: () => key.toString('base64'), probe });
   return { ...f, input, revision, token, call };
 }
 
-test('C03 conexão: usa o envelope do gabinete e a autoria confirmada e preserva a coleta', async () => {
+test('C03 conexão: usa a credencial da conta logada e a autoria confirmada', async () => {
   const f = await configuredFixture();
   const before = await f.source.get();
   const result = await f.call(async config => {
@@ -185,7 +189,7 @@ test('C03 conexão: bloqueia concorrência e descarta a resposta após mudança 
   try {
     await Promise.race([entering, first]);
     await assert.rejects(f.call(async () => true), deny('resource-exhausted', 'RATE_LIMITED'));
-    await f.monitor.update({ version: 'next-revision' });
+    await f.personal.update({ revision: 'next-revision' });
   } finally {
     release(true);
   }
@@ -195,7 +199,7 @@ test('C03 conexão: bloqueia concorrência e descarta a resposta após mudança 
 test('C03 conexão: envelope de outro gabinete e erro externo produzem respostas sanitizadas', async () => {
   const f = await configuredFixture();
   const other = await configuredFixture();
-  await f.monitor.update({ encrypted: (await other.monitor.get()).get('encrypted') });
+  await f.personal.update({ encrypted: (await other.personal.get()).get('encrypted') });
   let calls = 0;
   const unavailable = await f.call(async () => { calls++; return true; });
   assert.equal(unavailable.status, 'credential_unavailable');
@@ -208,7 +212,7 @@ test('C03 conexão: envelope de outro gabinete e erro externo produzem respostas
 
 test('C03 conexão: ausência de acesso dispensa o provedor e revogação invalida resposta em curso', async () => {
   const f = await configuredFixture();
-  await f.monitor.update({ encrypted: envelope(f.tenantId, {}) });
+  await f.personal.update({ encrypted: envelope(f.tenantId, {}, f.uid) });
   let calls = 0;
   assert.equal((await f.call(async () => { calls++; return true; })).status, 'not_configured');
   assert.equal(calls, 0);
@@ -223,16 +227,16 @@ test('C03 conexão: ausência de acesso dispensa o provedor e revogação invali
 function save(f, revision, credential, overrides = {}, getKey = () => key.toString('base64')) {
   return handleMandatoIntegrations(db, f.uid, {
     version: 1, action: 'saveCredentials', source: 'siop_graphql', year,
-    revision, activateEnriched: false, credential, ...overrides,
+    revision, activateEnriched: credential.method !== 'clear', credential, ...overrides,
   }, { enabled: true, key: getKey });
 }
 
 async function opened(f) {
-  return openProtectedConfiguration((await f.monitor.get()).get('encrypted'),
-    key.toString('base64'), `amendments:${f.tenantId}`);
+  return openProtectedConfiguration((await f.personal.get()).get('encrypted'),
+    key.toString('base64'), `amendments:${f.tenantId}:siop-user:${f.uid}`);
 }
 
-test('C03 gravação: ativação explícita em modo público migra só a credencial SIOP do envelope existente', async () => {
+test('C03 gravação: cadastra só para a conta logada e retira a credencial compartilhada', async () => {
   const f = await fixture();
   const token = randomBytes(30).toString('base64url');
   const otherFields = { portalKey: randomBytes(30).toString('base64url'), year: 2024,
@@ -240,22 +244,27 @@ test('C03 gravação: ativação explícita em modo público migra só a credenc
   await f.monitor.update({ sourceMode: 'public', version: 'public-revision',
     encrypted: envelope(f.tenantId, { ...otherFields, siopCpf: '00000000000', siopPassword: randomBytes(12).toString('hex') }) });
   const { graphqlRevision } = await f.get();
-  assert.equal(graphqlRevision, 'public-revision');
+  assert.equal(graphqlRevision, null);
   let keyReads = 0;
   const unchanged = async () => { keyReads++; return key.toString('base64'); };
-  await assert.rejects(save(f, graphqlRevision, { method: 'token', token }, {}, unchanged),
+  await assert.rejects(save(f, graphqlRevision, { method: 'token', token }, { activateEnriched: false }, unchanged),
     deny('failed-precondition', 'SOURCE_MODE_REQUIRED'));
   assert.equal(keyReads, 0);
   const before = (await f.source.get()).updateTime;
-  const result = await save(f, graphqlRevision, { method: 'token', token }, { activateEnriched: true });
+  const result = await save(f, graphqlRevision, { method: 'token', token });
   assert.deepEqual(Object.keys(result).sort(), ['credential', 'revision', 'source', 'version']);
   assert.equal(result.credential, 'configured');
   assert.notEqual(result.revision, graphqlRevision);
-  const { siopCpf, siopPassword, siopToken, ...remaining } = await opened(f);
-  assert.deepEqual({ siopCpf, siopPassword, otherToken: siopToken === token }, { siopCpf: '', siopPassword: '', otherToken: true });
+  const personal = await opened(f);
+  assert.equal(personal.siopToken, token);
+  const shared = openProtectedConfiguration((await f.monitor.get()).get('encrypted'),
+    key.toString('base64'), `amendments:${f.tenantId}`);
+  const { siopCpf, siopPassword, siopToken, ...remaining } = shared;
+  assert.deepEqual({ siopCpf, siopPassword, siopToken }, { siopCpf: undefined, siopPassword: undefined, siopToken: undefined });
   for (const field of Object.keys(otherFields)) assert.deepEqual(remaining[field], otherFields[field]);
   const raw = (await f.monitor.get()).data();
   assert.equal(raw.sourceMode, 'enriched');
+  assert.equal(raw.siopCredentialScope, 'user');
   assert.equal(raw.publicMonitoring, true);
   assert.equal(JSON.stringify(raw).includes(token), false);
   const audit = (await f.guard.collection('audit').doc(result.revision).get()).data();
@@ -265,6 +274,36 @@ test('C03 gravação: ativação explícita em modo público migra só a credenc
   assert.equal(JSON.stringify(audit).includes(token), false);
   assert.equal((await f.get()).graphqlRevision, result.revision);
   assert.ok((await f.source.get()).updateTime.isEqual(before));
+});
+
+test('C03: duas contas do mesmo gabinete têm credenciais e revisões independentes', async () => {
+  const f = await fixture();
+  await f.monitor.update({ sourceMode: 'public', encrypted: envelope(f.tenantId, {}) });
+  const secondUid = `${f.uid}-second`;
+  await db.doc(`users/${secondUid}`).set({ active: true, revision: 0, policyVersion: 1,
+    tenantId: f.tenantId, profileIds: ['gestor_gabinete'] });
+  const firstToken = randomBytes(30).toString('base64url');
+  const secondToken = randomBytes(30).toString('base64url');
+  const first = await save(f, null, { method: 'token', token: firstToken });
+  const secondHealth = await handleMandatoIntegrationHealth(db, secondUid, f.input, true);
+  assert.equal(secondHealth.graphqlRevision, null);
+  assert.equal(item(secondHealth, 'siop_graphql').credential, 'not_configured');
+  const second = await handleMandatoIntegrations(db, secondUid, {
+    version: 1, action: 'saveCredentials', source: 'siop_graphql', year,
+    revision: null, activateEnriched: true, credential: { method: 'token', token: secondToken },
+  }, { enabled: true, key: () => key.toString('base64') });
+  assert.notEqual(first.revision, second.revision);
+  assert.equal((await f.get()).graphqlRevision, first.revision);
+  const firstTest = await handleMandatoIntegrationTest(db, f.uid, {
+    version: 1, action: 'testConnection', source: 'siop_graphql', year, revision: first.revision,
+  }, { enabled: true, key: () => key.toString('base64'), probe: async config => config.siopToken === firstToken });
+  const secondTest = await handleMandatoIntegrationTest(db, secondUid, {
+    version: 1, action: 'testConnection', source: 'siop_graphql', year, revision: second.revision,
+  }, { enabled: true, key: () => key.toString('base64'), probe: async config => config.siopToken === secondToken });
+  assert.equal(firstTest.status, 'ok');
+  assert.equal(secondTest.status, 'ok');
+  await save(f, first.revision, { method: 'clear' });
+  assert.equal((await handleMandatoIntegrationHealth(db, secondUid, f.input, true)).graphqlRevision, second.revision);
 });
 
 test('C03 gravação: login substitui token e remoção limpa o acesso sem alterar o modo atual', async () => {
@@ -285,6 +324,65 @@ test('C03 gravação: login substitui token e remoção limpa o acesso sem alter
   assert.equal(config.siopPassword, '');
   assert.equal(config.siopToken, '');
   assert.equal(item(await f.get(), 'siop_graphql').lastGoodSnapshot.sourcePublishedAt, '2025-07-01');
+});
+
+test('Portal API: chave do gabinete é protegida, tem revisão própria e não altera o SIOP nem o retrato', async () => {
+  const f = await fixture(), other = await fixture();
+  const token = randomBytes(30).toString('base64url');
+  await f.monitor.update({ sourceMode: 'public', version: 'before-portal',
+    encrypted: envelope(f.tenantId, { name: 'Autoria sintética', year, authorCode: f.scope.authorCode, siopToken: 'legacy-test' }) });
+  const beforeSource = (await f.source.get()).updateTime;
+  const request = (revision, credential) => ({ version: 1, action: 'savePortalKey', source: 'transparencia_api', year, revision, credential });
+  const options = { enabled: true, key: () => key.toString('base64') };
+  const saved = await handleMandatoPortalSave(db, f.uid, request(null, { method: 'token', token }), options);
+  assert.equal(saved.credential, 'configured');
+  assert.equal(JSON.stringify(saved).includes(token), false);
+  assert.equal((await f.monitor.get()).get('sourceMode'), 'public');
+  assert.ok((await f.source.get()).updateTime.isEqual(beforeSource));
+  const raw = (await f.monitor.get()).data();
+  assert.equal(JSON.stringify(raw).includes(token), false);
+  const opened = openProtectedConfiguration(raw.encrypted, key.toString('base64'), `amendments:${f.tenantId}`);
+  assert.equal(opened.portalKey, token);
+  assert.equal(opened.siopToken, 'legacy-test');
+  assert.deepEqual((await f.get()).portalApi, { credential: 'configured', revision: saved.revision });
+  assert.equal((await other.get()).portalApi.credential, 'unknown');
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, request(null, { method: 'clear' }), options), deny('aborted', 'REVISION_CONFLICT'));
+  await assert.rejects(handleMandatoPortalSave(db, other.uid, request(saved.revision, { method: 'clear' }), options), deny('aborted', 'REVISION_CONFLICT'));
+  const tested = await handleMandatoPortalTest(db, f.uid, { version: 1, action: 'testPortalConnection', source: 'transparencia_api', year, revision: saved.revision },
+    { ...options, portalProbe: async (value, requestedYear, author) => value === token && requestedYear === year && author === 'AUTORIA SINTETICA' });
+  assert.equal(tested.status, 'ok');
+  assert.equal(JSON.stringify(tested).includes(token), false);
+  const cleared = await handleMandatoPortalSave(db, f.uid, request(saved.revision, { method: 'clear' }), options);
+  assert.equal(cleared.credential, 'not_configured');
+  assert.equal((await f.monitor.get()).get('sourceMode'), 'public');
+  assert.equal((await f.get()).portalApi.credential, 'not_configured');
+  assert.equal(openProtectedConfiguration((await f.monitor.get()).get('encrypted'), key.toString('base64'), `amendments:${f.tenantId}`).portalKey, '');
+});
+
+test('Portal API: gravação exige gestão do gabinete e valida a entrada sem ecoar o segredo', async () => {
+  const f = await fixture(), token = randomBytes(30).toString('base64url');
+  const input = { version: 1, action: 'savePortalKey', source: 'transparencia_api', year, revision: null,
+    credential: { method: 'token', token } };
+  await f.actor.update({ profileIds: ['recepcao'] });
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, input, { enabled: true, key: () => key.toString('base64') }), deny('permission-denied', 'ACTION_FORBIDDEN'));
+  await f.actor.update({ profileIds: ['gestor_gabinete'] });
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, { ...input, tenantId: 'outro' }, { enabled: true }), deny('invalid-argument', 'INVALID_REQUEST'));
+  await assert.rejects(handleMandatoPortalSave(db, f.uid, { ...input, credential: { method: 'token', token: 'short' } }, { enabled: true }), deny('invalid-argument', 'INVALID_REQUEST'));
+});
+
+test('Portal API: HTTP 401 da chave salva aparece como credencial recusada', async () => {
+  const f = await fixture(), token = randomBytes(30).toString('base64url');
+  await f.monitor.update({ sourceMode: 'public', encrypted: envelope(f.tenantId, { portalKey: token }) });
+  const options = { enabled: true, key: () => key.toString('base64') };
+  const saved = await handleMandatoPortalSave(db, f.uid, {
+    version: 1, action: 'savePortalKey', source: 'transparencia_api', year, revision: null,
+    credential: { method: 'token', token },
+  }, options);
+  const result = await handleMandatoPortalTest(db, f.uid, {
+    version: 1, action: 'testPortalConnection', source: 'transparencia_api', year, revision: saved.revision,
+  }, { ...options, portalProbe: async () => { throw Object.assign(Error('Credencial recusada'), { httpStatus: 401 }); } });
+  assert.equal(result.status, 'provider_rejected');
+  assert.equal(JSON.stringify(result).includes(token), false);
 });
 
 test('C03 gravação: revisão obsoleta, concorrência, falta de permissão e coleta em curso impedem nova escrita', async () => {
@@ -308,7 +406,7 @@ test('C03 gravação: ausência de envelope permite configuração inicial e err
   const token = randomBytes(30).toString('base64url');
   await f.monitor.set({ identityFingerprint: (await f.monitor.get()).get('identityFingerprint'), activeScopes: [f.scope], sourceMode: 'public' });
   const done = await save(f, null, { method: 'token', token }, { activateEnriched: true });
-  assert.equal((await opened(f)).authorCode, f.scope.authorCode);
+  assert.equal((await opened(f)).siopToken, token);
   const original = (await f.monitor.get()).get('encrypted');
   await assert.rejects(save(f, done.revision, { method: 'clear' }, {}, () => randomBytes(32).toString('base64')),
     deny('failed-precondition', 'credential-decryption-failed'));
@@ -334,7 +432,7 @@ test('Callable C03 registrada: executa os três fluxos quando ativada e falha fe
     await assert.rejects(mandatoIntegrations.run({ data: healthRequest.data }), deny('unauthenticated', 'AUTH_REQUIRED'));
     const token = randomBytes(30).toString('base64url');
     const stored = await mandatoIntegrations.run({
-      ...request, data: { ...f.input, action: 'saveCredentials', activateEnriched: false, credential: { method: 'token', token } },
+      ...request, data: { ...f.input, action: 'saveCredentials', activateEnriched: true, credential: { method: 'token', token } },
     });
     assert.equal(stored.credential, 'configured');
     let calls = 0;
@@ -365,7 +463,7 @@ test('C03 Firestore: cliente do gestor não acessa documentos internos de config
   firestore.connectFirestoreEmulator(client, '127.0.0.1', Number(process.env.FIRESTORE_EMULATOR_HOST.split(':')[1]),
     { mockUserToken: { sub: f.uid } });
   try {
-    for (const path of [f.monitor.path, f.source.path]) {
+    for (const path of [f.monitor.path, f.source.path, f.personal.path]) {
       const ref = firestore.doc(client, path);
       await assert.rejects(firestore.getDoc(ref), { code: 'permission-denied' });
       await assert.rejects(firestore.setDoc(ref, { sourceMode: 'public' }), { code: 'permission-denied' });

@@ -1,7 +1,10 @@
 "use client";
 
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { updatePassword } from "firebase/auth";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -30,6 +33,7 @@ import {
 } from "lucide-react";
 import { ShellScenario, useMandato } from "@/components/MandatoProvider";
 import { getFirebaseServices } from "@/lib/firebase";
+import { permissionPages } from "@/lib/permission-pages";
 import { SuperadminConsolePanel } from "@/components/screens/SuperadminConsolePanel";
 import {
   BackendCallableError,
@@ -74,46 +78,81 @@ interface PermissionCatalogItemDto {
   delegable: boolean;
 }
 
-const permissionAreaNames: Record<string, string> = {
-  gabinete: "Gabinete",
-  legislativo: "Legislativo",
-  orcamento: "Orçamento",
-  politica: "Atuação Política",
-};
+function GroupCheckbox({ label, items, selected = [], onChange }: {
+  label: string;
+  items: PermissionCatalogItemDto[];
+  selected?: string[];
+  onChange: (id: string, checked: boolean) => void;
+}) {
+  const available = items.filter(item => item.delegable);
+  const checkedCount = available.filter(item => selected.includes(item.id)).length;
+  const allChecked = available.length > 0 && checkedCount === available.length;
+  return <input
+    type="checkbox"
+    aria-label={`Selecionar permissões de ${label}`}
+    title={`Selecionar ou desmarcar permissões de ${label}`}
+    className="h-4 w-4 shrink-0 accent-light-primary disabled:cursor-not-allowed"
+    checked={allChecked}
+    disabled={!available.length}
+    ref={input => { if (input) input.indeterminate = checkedCount > 0 && !allChecked; }}
+    onClick={event => event.stopPropagation()}
+    onKeyDown={event => event.stopPropagation()}
+    onChange={() => available.forEach(item => onChange(item.id, !allChecked))}
+  />;
+}
+
 
 function PermissionGroups({ items, selected, onChange }: {
   items: PermissionCatalogItemDto[];
   selected?: string[];
   onChange?: (id: string, checked: boolean) => void;
 }) {
-  const groups = new Map<string, PermissionCatalogItemDto[]>();
+  const groups = new Map<string, Map<string, PermissionCatalogItemDto[]>>();
   for (const item of items) {
-    const area = item.id.split(".")[0];
-    groups.set(area, [...(groups.get(area) || []), item]);
+    const destination = permissionPages.find(([prefix]) => item.id.startsWith(prefix))?.[1]
+      ?? `Outras permissões · ${item.areaId || item.id.split(".")[0]}`;
+    const [macro, page] = destination.split(" · ");
+    const pages = groups.get(macro) ?? new Map<string, PermissionCatalogItemDto[]>();
+    pages.set(page, [...(pages.get(page) ?? []), item]);
+    groups.set(macro, pages);
   }
   if (!items.length) return <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma permissão disponível.</p>;
   return (
     <div className="flex flex-col gap-2">
-      {[...groups].map(([area, permissions]) => (
-        <details key={area} className="group overflow-hidden rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface-variant/60">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container/40 dark:hover:bg-dark-primary-container/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
-            <span>{permissionAreaNames[area] || area}</span>
-            <span className="flex items-center gap-2 text-light-outline dark:text-dark-outline">
-              <span>{onChange ? `${permissions.filter(item => selected?.includes(item.id)).length}/` : ""}{permissions.length}</span>
+      {[...groups].map(([macro, pages]) => {
+        const areaPermissions = [...pages.values()].flat();
+        return <details key={macro} className="group rounded-md border border-light-outline-variant bg-light-surface/75 dark:border-dark-outline-variant dark:bg-dark-surface-variant/60">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-label-sm focus-visible:outline-2 focus-visible:outline-light-primary">
+            <span>{macro}</span>
+            <span className="flex items-center gap-2 tabular-nums">
+              {onChange ? `${areaPermissions.filter(item => selected?.includes(item.id)).length}/` : ""}{areaPermissions.length}
+              {onChange && <GroupCheckbox label={macro} items={areaPermissions} selected={selected} onChange={onChange} />}
               <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
             </span>
           </summary>
-          <div className="flex flex-col gap-2 border-t border-light-outline-variant dark:border-dark-outline-variant px-4 py-3">
-            {permissions.map(item => onChange ? (
-              <label key={item.id} className="flex cursor-pointer items-start gap-2 text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                <input type="checkbox" className="mt-1 accent-light-primary" checked={selected?.includes(item.id) || false}
-                  onChange={event => onChange(item.id, event.target.checked)} />
-                <span>{item.label}</span>
-              </label>
-            ) : <p key={item.id} className="text-body-sm text-light-on-surface dark:text-dark-on-surface">{item.label}</p>)}
+          <div className="divide-y divide-light-outline-variant border-t border-light-outline-variant px-2 dark:divide-dark-outline-variant dark:border-dark-outline-variant">
+            {[...pages].map(([page, permissions]) => <details key={page} className="group/page">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-label-sm hover:bg-light-primary-container/40 focus-visible:outline-2 focus-visible:outline-light-primary dark:hover:bg-dark-primary-container/30">
+                <span>{page}</span>
+                <span className="flex items-center gap-2 tabular-nums">
+                  {onChange ? `${permissions.filter(item => selected?.includes(item.id)).length}/` : ""}{permissions.length}
+                  {onChange && <GroupCheckbox label={`${macro} · ${page}`} items={permissions} selected={selected} onChange={onChange} />}
+                  <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open/page:rotate-180" />
+                </span>
+              </summary>
+              <div className="flex flex-col gap-2 px-3 pb-3 pt-1">
+                {permissions.map(item => onChange ? (
+                  <label key={item.id} className={`flex items-start gap-2 text-body-sm ${item.delegable ? "cursor-pointer text-light-on-surface dark:text-dark-on-surface" : "cursor-not-allowed text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}>
+                    <input type="checkbox" className="mt-1 accent-light-primary disabled:cursor-not-allowed" checked={selected?.includes(item.id) || false}
+                      disabled={!item.delegable} onChange={event => onChange(item.id, event.target.checked)} />
+                    <span><span className="block">{item.label}</span><span className="block font-mono text-[11px]">{item.id}</span>{!item.delegable && <span className="block text-label-sm">Indisponível para delegação neste gabinete ou plano.</span>}</span>
+                  </label>
+                ) : <p key={item.id} className="text-body-sm text-light-on-surface dark:text-dark-on-surface">{item.label}</p>)}
+              </div>
+            </details>)}
           </div>
-        </details>
-      ))}
+        </details>;
+      })}
     </div>
   );
 }
@@ -128,12 +167,45 @@ interface SessionInvitationRecord {
   token?: string;
 }
 
+type TeamPage<T> = {
+  policyRevision: number;
+  items: T[];
+  nextCursor: string | null;
+  canManageSelf?: boolean;
+};
+
+function accessDenied(error: unknown) {
+  return error instanceof BackendCallableError && (
+    error.code === "permission-denied" || error.code === "unauthenticated" || error.reason === "ACTION_FORBIDDEN"
+  );
+}
+
+function readTeamPage<T>(action: string, params: Record<string, unknown>) {
+  return callCallable<Record<string, unknown>, TeamPage<T>>("mandatoTeam", { version: 2, action, ...params });
+}
+
+async function readTeamOptions<T>(action: string, support: Record<string, unknown>) {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 10; page++) {
+    const result: TeamPage<T> = await readTeamPage(action, { ...support, pageSize: 50, ...(cursor && { cursor }) });
+    items.push(...result.items);
+    cursor = result.nextCursor;
+    if (!cursor) break;
+  }
+  return items;
+}
+
 function maskEmail(email: string): string {
   const [local, domain] = email.trim().split("@");
   if (!local || !domain) return email;
   const visible = local.slice(0, Math.min(2, local.length));
   return `${visible}***@${domain}`;
 }
+
+// O aceite muda o escopo de autorização e remonta a tela. O recibo visual
+// pertence apenas à identidade Firebase atual e ao link aberto neste documento.
+const acceptedTeamInvites = new WeakMap<import("firebase/auth").User, string>();
 
 export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?: boolean } = {}) {
   const router = useRouter();
@@ -162,22 +234,10 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     inviteTeamTokenParam ? "convites" : "membros",
   );
   const [loading, setLoading] = useState(false);
-  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
-  const [loadingMoreProfiles, setLoadingMoreProfiles] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [policyRevision, setPolicyRevision] = useState<number>(
-    navigationContext?.policyRevision ?? 1,
-  );
-
-  // Team members, profiles, permissions & cursors
-  const [members, setMembers] = useState<TeamMemberDto[]>([]);
-  const [membersNextCursor, setMembersNextCursor] = useState<string | null>(null);
+  const [actionError, setErrorMsg] = useState<string | null>(null);
+  const [mutationRevision, setPolicyRevision] = useState(0);
   const [memberActiveFilter, setMemberActiveFilter] = useState<"all" | "active" | "inactive">("all");
-  const [profiles, setProfiles] = useState<TeamProfileDto[]>([]);
-  const [profilesNextCursor, setProfilesNextCursor] = useState<string | null>(null);
   const [profileStatusFilter, setProfileStatusFilter] = useState<"all" | "active" | "archived">("active");
-  const [assignableProfiles, setAssignableProfiles] = useState<TeamProfileDto[]>([]);
-  const [permCatalog, setPermCatalog] = useState<PermissionCatalogItemDto[]>([]);
 
   // Assign profiles modal
   const [editingMember, setEditingMember] = useState<TeamMemberDto | null>(null);
@@ -215,12 +275,12 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
   } | null>(null);
 
   useEffect(() => {
-    setTeamInviteAccepted(false);
+    setTeamInviteAccepted(Boolean(user && inviteTeamTokenParam && acceptedTeamInvites.get(user) === inviteTeamTokenParam));
     if (inviteTeamTokenParam) {
       setAcceptTokenInput(inviteTeamTokenParam);
       setTab("convites");
     }
-  }, [inviteTeamTokenParam]);
+  }, [inviteTeamTokenParam, user]);
 
   const effectiveSupportToken = invitationOnly ? undefined : supportToken || undefined;
   const isV2 = !invitationOnly && accessContext?.workspace?.authorizationMode === "c02-v2";
@@ -238,172 +298,68 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       hasPermission("gabinete.perfis.update") ||
       hasPermission("gabinete.perfis.archive"));
 
-  const loadTeamData = useCallback(async () => {
-    if (!user || (!isV2 && !effectiveSupportToken)) return;
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const supportPayload = effectiveSupportToken ? { supportToken: effectiveSupportToken } : {};
-
-      if (canReadMembers) {
-        const membersRes = await callCallable<
-          Record<string, unknown>,
-          { policyRevision: number; items: TeamMemberDto[]; nextCursor: string | null }
-        >("mandatoTeam", {
-          version: 2,
-          action: "listMembers",
-          pageSize: 20,
-          ...(memberActiveFilter !== "all" ? { active: memberActiveFilter === "active" } : {}),
-          ...supportPayload,
-        });
-        setMembers(membersRes.items || []);
-        setMembersNextCursor(membersRes.nextCursor ?? null);
-        setPolicyRevision(membersRes.policyRevision);
-      }
-
-      if (canReadProfiles) {
-        try {
-          const profRes = await callCallable<
-            Record<string, unknown>,
-            { policyRevision: number; items: TeamProfileDto[]; nextCursor: string | null }
-          >("mandatoTeam", {
-            version: 2,
-            action: "listProfiles",
-            pageSize: 20,
-            ...(profileStatusFilter !== "all" ? { status: profileStatusFilter } : {}),
-            ...supportPayload,
-          });
-          setProfiles(profRes.items || []);
-          setProfilesNextCursor(profRes.nextCursor ?? null);
-          setPolicyRevision(profRes.policyRevision);
-        } catch (profErr) {
-          // Em modo suporte, a sessão pode conter apenas leitura de equipe sem leitura de perfis
-          if (!effectiveSupportToken) throw profErr;
-        }
-      }
-
-      if (canAssign || canReadProfiles) {
-        const collectPaged = async <T,>(action: string): Promise<T[]> => {
-          const all: T[] = [];
-          let cursor: string | undefined;
-          for (let page = 0; page < 10; page++) {
-            const res = await callCallable<
-              Record<string, unknown>,
-              { items: T[]; nextCursor: string | null }
-            >("mandatoTeam", {
-              version: 2,
-              action,
-              ...supportPayload,
-              pageSize: 50,
-              ...(cursor ? { cursor } : {}),
-            });
-            all.push(...(res.items || []));
-            if (!res.nextCursor) break;
-            cursor = res.nextCursor;
-          }
-          return all;
-        };
-
-        const [assignItems, catalogItems] = await Promise.all([
-          canAssign ? collectPaged<TeamProfileDto>("listAssignableProfiles") : Promise.resolve([]),
-          canReadProfiles ? collectPaged<PermissionCatalogItemDto>("listPermissionCatalog") : Promise.resolve([]),
-        ]);
-        setAssignableProfiles(assignItems);
-        setPermCatalog(catalogItems);
-      }
-    } catch (err) {
-      const n =
-        err instanceof BackendCallableError
-          ? err
-          : new BackendCallableError("unknown", "Falha ao carregar equipe.");
-      if (n.reason === "ACTION_FORBIDDEN" && !effectiveSupportToken) {
-        markSessionRevoked(n.reason);
-      }
-      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    canAssign,
-    canReadMembers,
-    canReadProfiles,
-    effectiveSupportToken,
-    isV2,
-    markSessionRevoked,
-    memberActiveFilter,
-    profileStatusFilter,
-    user,
-  ]);
-
+  const queryClient = useQueryClient();
+  const enabled = Boolean(user && (isV2 || effectiveSupportToken));
+  const support = effectiveSupportToken ? { supportToken: effectiveSupportToken } : {};
+  const membersQuery = useInfiniteQuery({
+    queryKey: ["mandatoTeam", "members", memberActiveFilter],
+    enabled: enabled && canReadMembers && tab === "membros",
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => readTeamPage<TeamMemberDto>("listMembers", {
+      ...support, pageSize: 20, ...(pageParam && { cursor: pageParam }),
+      ...(memberActiveFilter !== "all" && { active: memberActiveFilter === "active" }),
+    }),
+    getNextPageParam: last => last.nextCursor,
+  });
+  // A tabela de membros também apresenta os nomes dos perfis atribuídos.
+  const profilesQuery = useInfiniteQuery({
+    queryKey: ["mandatoTeam", "profiles", profileStatusFilter],
+    enabled: enabled && canReadProfiles && (tab === "perfis" || (tab === "membros" && canReadMembers)),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => readTeamPage<TeamProfileDto>("listProfiles", {
+      ...support, pageSize: 20, ...(pageParam && { cursor: pageParam }),
+      ...(profileStatusFilter !== "all" && { status: profileStatusFilter }),
+    }),
+    getNextPageParam: last => last.nextCursor,
+  });
+  const assignments = useQuery({
+    queryKey: ["mandatoTeam", "assignable"],
+    enabled: enabled && canAssign && Boolean(editingMember || inviteModalOpen),
+    queryFn: () => readTeamOptions<TeamProfileDto>("listAssignableProfiles", support),
+  });
+  const catalog = useQuery({
+    queryKey: ["mandatoTeam", "catalog"],
+    enabled: enabled && canReadProfiles && Boolean(viewProfile || profileModalOpen),
+    queryFn: () => readTeamOptions<PermissionCatalogItemDto>("listPermissionCatalog", support),
+  });
+  const queries = [membersQuery, profilesQuery, assignments, catalog];
+  const denied = queries.some(q => accessDenied(q.error));
   useEffect(() => {
-    void loadTeamData();
-  }, [loadTeamData]);
+    if (denied && !effectiveSupportToken) markSessionRevoked();
+  }, [denied, effectiveSupportToken, markSessionRevoked]);
 
-  async function handleLoadMoreMembers() {
-    if (!membersNextCursor || loadingMoreMembers) return;
-    setLoadingMoreMembers(true);
+  const readError = queries.find(q => q.isEnabled && q.error)?.error;
+  const errorMsg = actionError || (readError instanceof BackendCallableError
+    ? mapReasonToPtBr(readError.reason, readError.message) : readError?.message);
+  const members = accessDenied(membersQuery.error) ? [] : membersQuery.data?.pages.flatMap(p => p.items) ?? [];
+  const profiles = accessDenied(profilesQuery.error) ? [] : profilesQuery.data?.pages.flatMap(p => p.items) ?? [];
+  const canManageSelf = membersQuery.data?.pages[0].canManageSelf === true;
+  const assignableProfiles = assignments.isError ? [] : assignments.data ?? [];
+  const permCatalog = catalog.isError ? [] : catalog.data ?? [];
+  const policyRevision = Math.max(navigationContext?.policyRevision ?? 1, mutationRevision,
+    ...[...(membersQuery.data?.pages ?? []), ...(profilesQuery.data?.pages ?? [])].map(page => page.policyRevision ?? 0));
+  const loadTeamData = () => {
     setErrorMsg(null);
-    try {
-      const res = await callCallable<
-        Record<string, unknown>,
-        { policyRevision: number; items: TeamMemberDto[]; nextCursor: string | null }
-      >("mandatoTeam", {
-        version: 2,
-        action: "listMembers",
-        pageSize: 20,
-        cursor: membersNextCursor,
-        ...(memberActiveFilter !== "all" ? { active: memberActiveFilter === "active" } : {}),
-        ...(effectiveSupportToken ? { supportToken: effectiveSupportToken } : {}),
-      });
-      setMembers((prev) => [...prev, ...(res.items || [])]);
-      setMembersNextCursor(res.nextCursor ?? null);
-      setPolicyRevision(res.policyRevision);
-    } catch (err) {
-      const n =
-        err instanceof BackendCallableError
-          ? err
-          : new BackendCallableError("unknown", "Falha ao carregar mais membros.");
-      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
-      if (n.reason === "REVISION_CONFLICT") {
-        await loadTeamData();
-      }
-    } finally {
-      setLoadingMoreMembers(false);
+    return queryClient.invalidateQueries({ queryKey: ["mandatoTeam"] });
+  };
+  async function loadMore(query: typeof membersQuery | typeof profilesQuery) {
+    if (query.isFetching) return;
+    const result = await query.fetchNextPage();
+    if (result.error instanceof BackendCallableError && result.error.reason === "REVISION_CONFLICT") {
+      await query.refetch();
     }
   }
-
-  async function handleLoadMoreProfiles() {
-    if (!profilesNextCursor || loadingMoreProfiles) return;
-    setLoadingMoreProfiles(true);
-    setErrorMsg(null);
-    try {
-      const res = await callCallable<
-        Record<string, unknown>,
-        { policyRevision: number; items: TeamProfileDto[]; nextCursor: string | null }
-      >("mandatoTeam", {
-        version: 2,
-        action: "listProfiles",
-        pageSize: 20,
-        cursor: profilesNextCursor,
-        ...(profileStatusFilter !== "all" ? { status: profileStatusFilter } : {}),
-        ...(effectiveSupportToken ? { supportToken: effectiveSupportToken } : {}),
-      });
-      setProfiles((prev) => [...prev, ...(res.items || [])]);
-      setProfilesNextCursor(res.nextCursor ?? null);
-      setPolicyRevision(res.policyRevision);
-    } catch (err) {
-      const n =
-        err instanceof BackendCallableError
-          ? err
-          : new BackendCallableError("unknown", "Falha ao carregar mais perfis.");
-      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
-      if (n.reason === "REVISION_CONFLICT") {
-        await loadTeamData();
-      }
-    } finally {
-      setLoadingMoreProfiles(false);
-    }
-  }
+  const refreshing = queries.some(query => query.isFetching);
 
   const inviteTeamUrl = (token: string) => {
     if (typeof window === "undefined") return `?conviteEquipe=${token}`;
@@ -465,6 +421,10 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       const memberLabel = editingMember.displayName || editingMember.name || "Membro";
       setEditingMember(null);
       showToast(`Perfis de ${memberLabel} atualizados.`, "success");
+      if (editingMember.uid === user?.uid) {
+        await refreshSessionContext();
+        return;
+      }
       await loadTeamData();
       await refreshSessionContext();
     } catch (err) {
@@ -482,6 +442,9 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
   }
 
   async function handleToggleMemberActive(m: TeamMemberDto) {
+    if (m.uid === user?.uid && m.active &&
+        !window.confirm("Desativar seu próprio acesso ao gabinete? Você precisará de outro gestor para reativá-lo."))
+      return;
     const operationId = generateOperationId();
     setLoading(true);
     setErrorMsg(null);
@@ -500,6 +463,10 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
         `${memberLabel} foi ${m.active ? "desativado(a)" : "reativado(a)"} no gabinete.`,
         "success",
       );
+      if (m.uid === user?.uid) {
+        markSessionRevoked("ACTION_FORBIDDEN");
+        return;
+      }
       await loadTeamData();
       await refreshSessionContext();
     } catch (err) {
@@ -679,6 +646,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
         token: cleanToken,
         operationId,
       });
+      if (user && inviteTeamTokenParam === cleanToken) acceptedTeamInvites.set(user, cleanToken);
       setTeamInviteAccepted(true);
       showToast("Convite de equipe aceito! Carregando seu acesso ao gabinete...", "success");
       await refreshSessionContext();
@@ -780,6 +748,8 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     }
   }
 
+  if (denied && !effectiveSupportToken && !invitationOnly) return null;
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       {!invitationOnly && <PageHeader
@@ -791,10 +761,10 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
             <button
               type="button"
               onClick={() => void loadTeamData()}
-              disabled={loading}
+              disabled={loading || refreshing}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
               <span>Atualizar</span>
             </button>
             {canInvite && (
@@ -850,11 +820,11 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
 
       {/* Navigation Tabs (ocultar abas do gabinete quando visitante sem vínculo abre convite) */}
       {(isV2 || Boolean(effectiveSupportToken)) && (
-        <div className="inline-flex self-start p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant">
+        <div className="inline-flex max-w-full flex-wrap self-start p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant">
           {(
             [
-              { id: "membros", label: `Membros (${members.length})` },
-              { id: "perfis", label: `Perfis (${profiles.length})` },
+              { id: "membros", label: `Membros (${membersQuery.data && !membersQuery.isError ? members.length : "—"})` },
+              { id: "perfis", label: `Perfis (${profilesQuery.data && !profilesQuery.isError ? profiles.length : "—"})` },
               { id: "convites", label: "Convites de Equipe" },
             ] as const
           ).map((t) => (
@@ -902,7 +872,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
                 ))}
               </div>
               <span className="text-[12px] text-light-outline">
-                Exibindo {members.length} membro(s)
+                {membersQuery.data && !membersQuery.isError && `Exibindo ${members.length} membro(s)`}
               </span>
             </div>
           )}
@@ -911,9 +881,9 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
               Seu perfil atual não possui permissão para consultar membros ou você está aceitando um convite de equipe na aba{" "}
               <strong>Convites de Equipe</strong>.
             </div>
-          ) : members.length === 0 ? (
+          ) : membersQuery.isPending ? <LoadingIndicator>Carregando membros do gabinete…</LoadingIndicator> : (membersQuery.isError && (!membersQuery.data || accessDenied(membersQuery.error))) ? null : members.length === 0 ? (
             <div className="p-6 text-body-sm text-light-outline">
-              {loading ? "Carregando membros do gabinete..." : "Nenhum membro encontrado para o filtro selecionado."}
+              Nenhum membro encontrado para o filtro selecionado.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -961,7 +931,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex gap-1.5">
-                            {canAssign && !isSelf && m.active && (
+                            {canAssign && (!isSelf || canManageSelf) && m.active && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -973,7 +943,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
                                 Alterar Perfis
                               </button>
                             )}
-                            {canToggleActive && !isSelf && (
+                            {canToggleActive && (!isSelf || canManageSelf) && (
                               <button
                                 type="button"
                                 disabled={loading}
@@ -990,15 +960,15 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
                   })}
                 </tbody>
               </table>
-              {membersNextCursor && (
+              {membersQuery.hasNextPage && (
                 <div className="p-3 border-t border-light-outline-variant/60 flex justify-center">
                   <button
                     type="button"
-                    disabled={loadingMoreMembers}
-                    onClick={() => void handleLoadMoreMembers()}
+                    disabled={membersQuery.isFetching}
+                    onClick={() => void loadMore(membersQuery)}
                     className="px-4 py-2 rounded bg-light-surface-variant text-label-sm"
                   >
-                    {loadingMoreMembers ? "Carregando..." : "Carregar mais membros"}
+                    {membersQuery.isFetchingNextPage ? "Carregando..." : "Carregar mais membros"}
                   </button>
                 </div>
               )}
@@ -1058,6 +1028,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {profilesQuery.isLoading && <div className="col-span-full"><LoadingIndicator>Carregando perfis do gabinete…</LoadingIndicator></div>}
             {profiles.map((p) => (
               <div
                 key={p.id}
@@ -1142,15 +1113,15 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
               </div>
             ))}
           </div>
-          {profilesNextCursor && (
+          {profilesQuery.hasNextPage && (
             <div className="flex justify-center pt-2">
               <button
                 type="button"
-                disabled={loadingMoreProfiles}
-                onClick={() => void handleLoadMoreProfiles()}
+                disabled={profilesQuery.isFetching}
+                onClick={() => void loadMore(profilesQuery)}
                 className="px-4 py-2 rounded bg-light-surface-variant text-label-sm"
               >
-                {loadingMoreProfiles ? "Carregando..." : "Carregar mais perfis"}
+                {profilesQuery.isFetchingNextPage ? "Carregando..." : "Carregar mais perfis"}
               </button>
             </div>
           )}
@@ -1200,6 +1171,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
+                    disabled={loading || !navigationContext}
                     onClick={() => router.push(navigationContext?.destinationIds.includes("budget.dashboard") ? "/dashboard" : "/app-shell")}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                   >
@@ -1599,6 +1571,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       >
         <form onSubmit={(e) => void handleAssignProfilesSubmit(e)} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
+            {assignments.isLoading && <LoadingIndicator>Carregando vínculos de acesso…</LoadingIndicator>}
             {assignableProfiles.map((p) => {
               const checked = selectedProfileIds.includes(p.id);
               return (
@@ -1621,7 +1594,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
           </div>
           <button
             type="submit"
-            disabled={loading || selectedProfileIds.length === 0}
+            disabled={loading || !assignments.isSuccess || selectedProfileIds.length === 0}
             className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
           >
             Salvar Atribuição
@@ -1657,6 +1630,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
           </div>
           <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
             <span className="text-label-sm text-light-outline">Perfis delegáveis</span>
+            {assignments.isLoading && <LoadingIndicator>Carregando vínculos de acesso…</LoadingIndicator>}
             {assignableProfiles.map((p) => (
               <label key={p.id} className="flex items-center gap-2 text-body-sm cursor-pointer">
                 <input
@@ -1674,7 +1648,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !assignments.isSuccess}
             className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
           >
             Emitir Convite de Equipe
@@ -1695,9 +1669,9 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       </Modal>
 
       <Modal open={Boolean(viewProfile)} onClose={() => setViewProfile(null)} title={`Permissões de ${viewProfile?.name || ""}`}>
-        <PermissionGroups items={(viewProfile?.permissionIds || []).map(id =>
+        {catalog.isLoading ? <LoadingIndicator>Carregando catálogo de permissões…</LoadingIndicator> : <PermissionGroups items={(viewProfile?.permissionIds || []).map(id =>
           permCatalog.find(item => item.id === id) || { id, areaId: id.split(".")[0], label: id, delegable: false }
-        )} />
+        )} />}
       </Modal>
 
       {/* Modal: Custom Profile */}
@@ -1715,13 +1689,32 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
             placeholder="Nome do perfil (ex.: Assessoria de Emendas)"
             className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
           />
-          <div className="max-h-56 overflow-y-auto flex flex-col gap-1.5 border border-light-outline-variant rounded p-2.5">
-            <PermissionGroups items={permCatalog.filter(item => item.delegable)} selected={profilePermIds}
-              onChange={(id, checked) => setProfilePermIds(prev => checked ? [...prev, id] : prev.filter(value => value !== id))} />
+          {permCatalog.some(item => item.delegable) && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                const available = permCatalog.filter(item => item.delegable).map(item => item.id);
+                const allSelected = available.every(id => profilePermIds.includes(id));
+                setProfilePermIds(prev => allSelected
+                  ? prev.filter(id => !available.includes(id))
+                  : [...new Set([...prev, ...available])]);
+              }}
+              className="self-start rounded border border-light-outline-variant px-3 py-2 text-label-sm hover:bg-light-primary-container/40 dark:hover:bg-dark-primary-container/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary disabled:opacity-50"
+            >
+              {permCatalog.filter(item => item.delegable).every(item => profilePermIds.includes(item.id))
+                ? "Desmarcar todas as permissões"
+                : "Selecionar todas as permissões"}
+            </button>
+          )}
+          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">As ações sem delegação aparecem desabilitadas. O plano e a autoridade do gestor determinam quais podem ser selecionadas.</p>
+          <div className="h-[min(28rem,50dvh)] overflow-y-auto flex flex-col gap-1.5 rounded-md border border-light-outline-variant p-2.5 dark:border-dark-outline-variant">
+            {catalog.isLoading ? <LoadingIndicator>Carregando catálogo de permissões…</LoadingIndicator> : catalog.isError ? <div role="alert" className="text-body-sm text-light-error dark:text-dark-error">Não foi possível consultar o catálogo de permissões. <button type="button" onClick={() => void catalog.refetch()} className="underline">Tentar novamente</button></div> : <PermissionGroups items={permCatalog} selected={profilePermIds}
+              onChange={(id, checked) => setProfilePermIds(prev => checked ? [...prev, id] : prev.filter(value => value !== id))} />}
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (canReadProfiles && !catalog.isSuccess)}
             className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
           >
             {editingProfile ? "Salvar Alterações" : "Criar Perfil"}
@@ -2244,12 +2237,14 @@ export function LoginMandatoView() {
     authReady,
     accessLoading,
     accessContext,
+    navigationContext,
     accessError,
     darkMode,
     toggleDarkMode,
     signInWithGoogle,
     signInWithEmail,
     refreshSessionContext,
+    ensureSessionContext,
     logOut,
     showToast,
   } = useMandato();
@@ -2259,6 +2254,25 @@ export function LoginMandatoView() {
   const [signingIn, setSigningIn] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [enterAfterSignIn, setEnterAfterSignIn] = useState(false);
+  const entryRoute = navigationContext?.destinationIds.includes("budget.dashboard") ? "/dashboard"
+    : navigationContext?.destinationIds.includes("office.team") ? "/gestao-acessos"
+    : "/meu-perfil";
+  const destinationAfterSignIn = () => {
+    const destination = new URLSearchParams(window.location.search).get("destino");
+    const grant = destination === "cadastro-lideranca" ? "politica.liderancas.write" : "politica.liderancas.read";
+    return (destination === "diretorio-liderancas" || destination === "cadastro-lideranca") &&
+      navigationContext?.destinationIds.includes("political.leaders") &&
+      navigationContext.effectivePermissionIds.includes(grant)
+      ? `/${destination}` : entryRoute;
+  };
+
+  useEffect(() => {
+    if (!enterAfterSignIn || !navigationContext ||
+        accessContext?.workspace?.tenantId !== navigationContext.tenantId) return;
+    setEnterAfterSignIn(false);
+    router.push(destinationAfterSignIn());
+  }, [enterAfterSignIn, navigationContext, accessContext, entryRoute, router]);
 
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -2268,11 +2282,12 @@ export function LoginMandatoView() {
     try {
       const signed = await signInWithEmail(emailInput, passwordInput);
       if (signed) {
-        const ctx = await refreshSessionContext();
+        const ctx = await ensureSessionContext();
         if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
           router.push("/superadmin-console");
         } else if (ctx?.capabilities.includes("workspace.enter")) {
-          router.push("/dashboard");
+          if (ctx.workspace?.authorizationMode === "c02-v2") setEnterAfterSignIn(true);
+          else router.push("/dashboard");
         }
       }
     } catch (err) {
@@ -2289,11 +2304,12 @@ export function LoginMandatoView() {
     try {
       const signed = await signInWithGoogle();
       if (signed) {
-        const ctx = await refreshSessionContext();
+        const ctx = await ensureSessionContext();
         if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
           router.push("/superadmin-console");
         } else if (ctx?.capabilities.includes("workspace.enter")) {
-          router.push("/dashboard");
+          if (ctx.workspace?.authorizationMode === "c02-v2") setEnterAfterSignIn(true);
+          else router.push("/dashboard");
         }
       }
     } catch (err) {
@@ -2335,7 +2351,7 @@ export function LoginMandatoView() {
 
   return (
     <div className="min-h-screen p-4 sm:p-8 flex items-center justify-center">
-      <div className="w-full max-w-lg frosted-screen-container !min-h-0 p-gutter-xl flex flex-col gap-6">
+      <div className="w-full frosted-screen-container !min-h-0 p-gutter-xl flex flex-col gap-6" style={{ maxInlineSize: 720 }}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
@@ -2367,12 +2383,7 @@ export function LoginMandatoView() {
         )}
 
         {!authReady || accessLoading ? (
-          <div className="p-6 rounded-md bg-light-surface-variant/50 atomic-border flex flex-col items-center gap-3 text-center">
-            <RefreshCw className="w-5 h-5 animate-spin text-light-primary" />
-            <p className="text-body-sm text-light-on-surface-variant">
-              Verificando seu vínculo e acesso ao gabinete...
-            </p>
-          </div>
+          <LoadingIndicator>Verificando seu vínculo e acesso ao gabinete…</LoadingIndicator>
         ) : user ? (
           <div className="flex flex-col gap-4">
             <div className="p-4 rounded-md bg-light-secondary-container/30 atomic-border flex items-center justify-between gap-3">
@@ -2394,7 +2405,7 @@ export function LoginMandatoView() {
               </Badge>
             </div>
 
-            {accessContext?.workspace && accessContext.capabilities.includes("workspace.enter") ? (
+            {accessContext?.workspace && accessContext.capabilities.includes("workspace.enter") && !accessError ? (
               <div className="p-4 rounded-md bg-light-surface-variant/50 atomic-border flex flex-col gap-3">
                 <span className="text-label-sm uppercase text-light-primary">
                   Acesso Autorizado
@@ -2405,7 +2416,7 @@ export function LoginMandatoView() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => router.push("/dashboard")}
+                  onClick={() => router.push(destinationAfterSignIn())}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                 >
                   <span>Entrar no Gabinete</span>
@@ -2456,6 +2467,10 @@ export function LoginMandatoView() {
                     : accessError?.message ||
                       "Use o convite recebido para ativar seu mandato ou retome uma ativação já aceita."}
                 </p>
+                {accessError?.source && <details className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <summary className="cursor-pointer">Detalhes para suporte</summary>
+                  <p className="mt-2">Consulta: {accessError.source === "navigation" ? "permissões de navegação (mandatoTeam)" : "acesso da conta (getMandatoAccess)"}. Código: <span className="font-mono">{accessError.code}</span>.{accessError.reason && <> Motivo: <span className="font-mono">{accessError.reason}</span>.</>}</p>
+                </details>}
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -2464,8 +2479,7 @@ export function LoginMandatoView() {
                   >
                     Tentar novamente
                   </button>
-                  {accessError?.reason !== "PROFILE_UNAVAILABLE" &&
-                    accessError?.reason !== "PROFILE_UNSUPPORTED" && (
+                  {(accessError?.reason === "TENANT_UNAVAILABLE" || accessError?.reason === "TENANT_UNBOUND") && (
                       <Link
                         href="/ativar-mandato"
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
@@ -3105,10 +3119,7 @@ export function OnboardingMandatoView() {
               </Badge>
             </div>
             {!inviteCheckedOnMount || inspectState === "checking" ? (
-              <p className="text-body-sm text-light-on-surface-variant flex items-center gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
-                <span>Validando convite recebido...</span>
-              </p>
+              <LoadingIndicator>Validando convite recebido…</LoadingIndicator>
             ) : !inviteToken ? (
               <p className="text-body-sm text-light-error">
                 Link de convite ausente ou incompleto. Abra o link completo enviado pelo administrador da plataforma.
@@ -3353,10 +3364,7 @@ export function OnboardingMandatoView() {
             ) : null}
 
             {onboardingLoading && !onboarding && (
-              <div className="p-4 rounded bg-light-surface-variant/40 atomic-border flex items-center gap-2 text-body-sm text-light-on-surface-variant">
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Carregando progresso da ativação...</span>
-              </div>
+              <LoadingIndicator>Carregando progresso da ativação…</LoadingIndicator>
             )}
 
             {/* Post-accept / Onboarding Progress */}

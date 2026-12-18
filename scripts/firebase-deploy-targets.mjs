@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const namePattern = /^[A-Za-z][A-Za-z0-9_]*$/;
 
-export function firebaseDeployTargets(exports) {
+export function firebaseDeployTargets(exports, { functionsOnly = false } = {}) {
   if (!exports || typeof exports !== 'object') throw new Error('Compiled Functions exports are unavailable');
   const names = Object.entries(exports)
     .filter(([, value]) => typeof value === 'function' && value.__endpoint)
@@ -12,7 +12,8 @@ export function firebaseDeployTargets(exports) {
   if (!names.length || names.some((name) => !namePattern.test(name))) {
     throw new Error('Compiled Functions must expose valid named endpoints');
   }
-  return `hosting,firestore:rules,firestore:indexes,${names.map((name) => `functions:${name}`).join(',')}`;
+  const resources = functionsOnly ? [] : ['firestore:rules', 'firestore:indexes'];
+  return [...resources, ...names.map((name) => `functions:${name}`)].join(',');
 }
 
 export function main() {

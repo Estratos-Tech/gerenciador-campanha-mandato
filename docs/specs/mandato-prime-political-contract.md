@@ -65,6 +65,8 @@ A Callable aditiva `mandatoPoliticalRelations` usa o mesmo gate C07, contexto e 
 | `linkEvent` | `leaderId,eventId,operationId,expectedRevision` | Vínculo manual com evento autorizado. |
 | `linkAmendment` | `leaderId,year,amendment,operationId,expectedRevision` | Vínculo manual com referência oficial materializada. |
 | `getRelation` | `leaderId,relationId` | Estado do vínculo e alvo atualmente autorizado, ou indisponível. |
+| `listAmendmentSummaries` | `leaderId,afterId?,limit?` | Página de vínculos ativos declarados pelo gabinete com resumos oficiais das emendas disponíveis. |
+| `getAmendmentDetail` | `leaderId,relationId,revision` | Detalhe salvo da emenda vinculada, revalidando o vínculo, a autoria, a revisão e ambas as permissões. |
 | `listRelations` | `leaderId,kind:event|amendment,active?,afterId?,limit?` | Vínculos da família solicitada, sem expansão de permissão. |
 | `unlinkRelation` | `leaderId,relationId,operationId,expectedRevision` | Desvincula sem apagar histórico. |
 | `listRecordVersions` | `leaderId,kind:visit|demand|relation,recordId,beforeRevision?,limit?` | Versões imutáveis com continuação por revisão. |
@@ -76,7 +78,7 @@ Visita exige assunto até 200 caracteres, corpo de 1–5.000 caracteres, data ci
 
 Visita registrada, demanda encerrada e vínculo são `CABINET_DECLARATION`, com `officialConfirmation:null`. Não comprovam presença em evento, entrega física, exercício de mandato, pagamento ou autoria oficial. Não alteram evento/check-ins, emenda ou origem. Recepção não acessa esses corpos, históricos ou vínculos; sua projeção anterior permanece mínima.
 
-Leitura usa `politica.liderancas.read`, gravação `politica.liderancas.write`. Vínculos exigem adicionalmente leitura do módulo de destino: `politica.eventos.read` ou `orcamento.emendas.read`. O alvo é resolvido no tenant derivado do operador. Emenda exige identidade/autoria atual verificada no monitor, código/exercício compatíveis, retrato v2 e documento ativo correspondente. A vinculação usa o recorte de autoria da Câmara atualmente suportado pelo leitor canônico; identidade/fonte sem esse vínculo não ganha fallback permissivo. A resposta inclui somente referência/posição, sem valores financeiros ou registros brutos. Não há coleta externa pelo vínculo.
+Leitura usa `politica.liderancas.read`, gravação `politica.liderancas.write`. Vínculos exigem adicionalmente leitura do módulo de destino: `politica.eventos.read` ou `orcamento.emendas.read`. O alvo é resolvido no tenant derivado do operador. Emenda exige identidade/autoria atual verificada no monitor, código/exercício compatíveis, retrato v2 e documento ativo correspondente. A vinculação usa o recorte de autoria da Câmara atualmente suportado pelo leitor canônico; identidade/fonte sem esse vínculo não ganha fallback permissivo. As ações de criação de vínculo e `listRelations` devolvem a referência e a posição. A aba Emendas usa as operações de leitura de resumos e detalhes. O pagamento exibido pertence à execução oficial da emenda. Não há coleta externa pelo vínculo.
 
 A prévia local do dossiê pode solicitar um valor ao vincular emenda e exibir um total indicado ilustrativo, mas esse valor não integra `linkAmendment` v1 nem seu recibo. Persistir valor, consultar total indicado no recorte autorizado e definir se a parcela reduz saldo exigem extensão versionada de contrato, autorização e backend. A interface de produção não deve enviar `amount` ao C07 v1 nem tratar a prévia como confirmação financeira.
 
@@ -94,7 +96,7 @@ Falta de recurso no escopo retorna `not-found`, falta de grant retorna `permissi
 
 ## Captação por credencial do assessor RF-06
 
-`mandatoIntake` tem [serviço local](../../functions/src/mandato-intake.ts), contrato `version:1`, App Check no adaptador implantável e gate C07 desativado. Implementa o token que poderá compor o QR da tela aprovada; não gera QR visual nem libera formulário/tela. Tenant, UID emissor e raiz vêm do perfil persistido. Não recebe outro assessor, liderança, evento, destino, papel ou origem no formulário.
+`mandatoIntake` tem [serviço local](../../functions/src/mandato-intake.ts), contrato `version:1`, sem App Check no adaptador implantável e com gate C07 desativado. Implementa o token que poderá compor o QR da tela aprovada; não gera QR visual nem libera formulário/tela. Tenant, UID emissor e raiz vêm do perfil persistido. Não recebe outro assessor, liderança, evento, destino, papel ou origem no formulário.
 
 | Ação | Campos adicionais | Fronteira |
 | --- | --- | --- |
@@ -110,7 +112,7 @@ Falta de recurso no escopo retorna `not-found`, falta de grant retorna `permissi
 
 IDs de operação/captura/continuação são UUIDs minúsculos; `linkId` é SHA-256 hexadecimal. Paginação por ID, padrão/máximo 20, com âncora existente no mesmo vínculo e `nextAfterId:null` no fim. Campos desconhecidos são recusados. `getCapture` não autoriza consultar outro operador, mesmo com papel de plataforma.
 
-`expiresAt` usa ISO UTC com milissegundos; nova emissão exige futuro de até sete dias. Limites locais: 50 links por operador/dia UTC e 1.000 capturas cumulativas por link. Retirada não devolve cota. Limites não substituem proteção de abuso, monitoramento e homologação App Check.
+`expiresAt` usa ISO UTC com milissegundos; nova emissão exige futuro de até sete dias. Limites locais: 50 links por operador/dia UTC e 1.000 capturas cumulativas por link. Retirada não devolve cota. Limites não substituem proteção de abuso, monitoramento e homologação do fluxo público.
 
 Assinatura HMAC usa `MANDATO_INTAKE_TOKEN_KEY`, chave própria de 32 bytes base64url da [origem protegida por ambiente](../integrations.md#chave-de-captação-do-assessor-c07). Claims são separados por finalidade. Índices privados `mandatoIntakeInvites` e `mandatoIntakeCapabilities` guardam hashes, nunca token em claro. Links, cadastros, cotas e recibos ficam em `mandatoPolitical/{tenant}/intakeOperators/{uid}`. Auditoria não copia nome, contato ou consentimento. Regras negam acesso direto às árvores/índices.
 
@@ -120,7 +122,7 @@ Gravação, origem, recibo e cota são transacionais. Mesmo ID/conteúdo concili
 
 Tokens de gestão não consultam contatos ou ampliam consentimento. Retirada/revogação continuam disponíveis sem feature/chave/grants do emissor. Limpar campos correntes não promete eliminação de backups/histórico externo ou política completa de retenção. Troca de raiz bloqueia cadastros/recibos antigos; troca de tenant consulta namespace novo. Grant perdido, perfil/tenant inativo, link revogado/vencido ou emissor ausente impede captação. Erros seguem as categorias C07; respostas não expõem erro bruto de dependência.
 
-[Testes emulados](../../functions/test/mandato-intake.integration.cjs) cobrem origem, repetição concorrente, quotas, consentimento/retirada, paginação, rotação, tenant/raiz/grants e ausência de efeitos em `users`, `people` e `sources`. Integração real App Check/Callable, chave, QR visual, retenção e migração/ativação permanecem pendentes.
+[Testes emulados](../../functions/test/mandato-intake.integration.cjs) cobrem origem, repetição concorrente, quotas, consentimento/retirada, paginação, rotação, tenant/raiz/grants e ausência de efeitos em `users`, `people` e `sources`. Integração real da Callable, chave, QR visual, retenção e migração/ativação permanecem pendentes.
 
 A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional deste contrato. Resolução, revalidação e limites de convergência seguem a [fronteira operacional C02](mandato-prime-governance-contract.md#consumidores-operacionais-da-política-v2). Os gates continuam independentes e desativados.
 
@@ -131,10 +133,10 @@ A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional 
 
 ## Apresentação do diretório no Stitch TEST
 
-O [Carômetro Stitch](../../firebase-app/stitch-political-directory.tsx) substitui a lista simples da prévia em `/political/carometro`, sob `political.leaders` e o grant de leitura. Usa a [referência original](../references/stitch/stitch_design_system_component_library/diret_rio_car_metro_de_lideran_as_mandato_prime/code.html) com cards/lista, avatar de iniciais quando não há foto autorizada e perfil declarado aberto por `getLeader`. A fonte [TEST](../../app/stitch-test/contract-source.ts) acrescenta essa leitura fiel à projeção, com grant e tenant/raiz conferidos; nenhum contato privado é retornado. Backend real continua sujeito ao gate C07 e não é chamado pela prévia.
+O Carômetro Stitch substitui a lista simples da prévia em `/political/carometro`, sob `political.leaders` e o grant de leitura. Usa a referência original com cards/lista, avatar de iniciais quando não há foto autorizada e perfil declarado aberto por `getLeader`. A fonte TEST acrescenta essa leitura fiel à projeção, com grant e tenant/raiz conferidos; nenhum contato privado é retornado. Backend real continua sujeito ao gate C07 e não é chamado pela prévia.
 
 Os filtros remotos já contratados de cargo, partido, UF, código municipal e atividade são aplicados ao enviar o formulário e reiniciam a âncora. A busca textual é local à página e informa esse limite. `scanned` é quantidade de origens examinadas na janela, não total do diretório; página vazia com `nextAfterId` mantém continuação. Totais globais, fotos, filtro por vínculos e contagens de emendas/eventos/demandas não são inferidos do DTO. O Carômetro não depende de exercício e o seletor anual não aparece nessa rota.
 
 “Nova Liderança” abre a etapa de cadastro com revisão e campos declarados C07, incluindo contatos opcionais protegidos pela ação de escrita, usando `createLeader` existente. Não inclui descrição livre de “Outra atuação”, fotos ou campos fora do contrato. Tenant, árvore e ID são derivados pela fonte; confirmação exige recibo compatível. Resultado incerto conserva operação/payload e bloqueia nova escrita até conciliação. O estado é sintético e vive somente na sessão da prévia.
 
-O dossiê Stitch agora oferece perfil, consulta explícita de contatos, anotações, visitas, demandas, relações e históricos paginados. Recepção usa somente sua projeção mínima e registro de espera. A [passagem das etapas políticas](mandato-prime-political-stitch-progress.md) registra rotas, verificações e limites de cada etapa; valores direcionados, exportação do dossiê e ampliação da fila continuam fora desta adoção v1. Não houve ativação dos gates ou integração remota.
+O dossiê Stitch agora oferece perfil, consulta explícita de contatos, anotações, visitas, demandas, relações e históricos paginados. Recepção usa somente sua projeção mínima e registro de espera. A passagem das etapas políticas registra rotas, verificações e limites de cada etapa; valores direcionados, exportação do dossiê e ampliação da fila continuam fora desta adoção v1. Não houve ativação dos gates ou integração remota.

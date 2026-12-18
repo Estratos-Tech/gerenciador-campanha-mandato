@@ -9,7 +9,7 @@ A implementação é local e aditiva. A liberação de consumo depende das verif
 Fontes executáveis:
 
 - [Tipos de transporte](../../functions/src/mandato-access-contract.ts).
-- [Exportação dos tipos para frontend](../../lib/mandato-access-contract.ts), somente `import type`, sem dependência de runtime servidor.
+- Exportação dos tipos para frontend, somente `import type`, sem dependência de runtime servidor.
 - [Resolução de acesso](../../functions/src/mandato-access.ts).
 - [Registro da Callable](../../functions/src/index.ts).
 - [Testes do contrato](../../functions/test/mandato-access.test.cjs).
@@ -97,11 +97,13 @@ Falhas de rede, timeout, infraestrutura ou erro desconhecido não são negação
 
 Estados distintos: `restoring-session`, `signed-out`, `signing-in`, `resolving-access`, `ready-workspace`, `ready-platform`, `blocked` e `unavailable`. Formulário indica progresso e impede submissões concorrentes. Erro mantém campos não secretos apropriados e mensagem acessível. Não renderizar flash de dashboard durante a resolução.
 
+Na entrada Stitch real, o adapter firebase-mandato-session.ts prepara explicitamente `browserLocalPersistence` do Firebase Auth antes de observar a identidade ou autenticar. Recarregar na mesma origem restaura a identidade pelo SDK e refaz C01/C02; o DTO de acesso e os grants permanecem em memória e não são usados como autoridade persistida. A senha não é salva pelo aplicativo. Falha de armazenamento mantém a entrada fechada e pede permissão de armazenamento ao usuário, sem fallback silencioso para uma sessão volátil. O teste firebase-auth-persistence.browser.mjs cobre recarga, revalidação e logout com SDK real e transporte externo inteiramente sintético/bloqueado.
+
 Logout limpa contexto e listeners em memória, além de encerrar a sessão Firebase. Invalidar contexto em troca de usuário/gabinete efetivo; respostas assíncronas carregam a identidade da requisição e são descartadas se ela mudou. Não reutilizar o DTO em localStorage como autorização. Preferência visual de tema pode persistir separadamente.
 
 ## Compatibilidade e liberação
 
-A Callable nova não corrige nem substitui automaticamente verificações legadas das outras funções ou regras. Permanecem os riscos descritos no [modelo de segurança](../security-model.md); não confundir a existência deste contrato com conclusão da migração de segurança.
+A Callable nova não corrige nem substitui automaticamente verificações legadas das outras funções ou regras. Permanecem riscos identificados no handoff backend (`../../work/mandato-prime/backend-handoff.md`, pendente de consolidação no Git); não confundir a existência deste contrato com conclusão da migração de segurança.
 
 Antes de apontar a nova tela ao backend real, confirmar função disponível no projeto/emulador correto. Função ausente é indisponibilidade, nunca motivo para bypass. Sem autorização explícita não executar deploy, migração remota, criação de contas ou mudanças de provedor. Cenários controlados precisam ser identificados como simulados.
 

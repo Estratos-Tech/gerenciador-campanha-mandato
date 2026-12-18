@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 const appHost = (() => {
@@ -12,7 +13,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   logging: { incomingRequests: false },
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  turbopack: { root: process.cwd() },
+  turbopack: { root: resolve(process.cwd(), "..") },
   allowedDevOrigins: [
     "**.run.app",
     "**.googleusercontent.com",

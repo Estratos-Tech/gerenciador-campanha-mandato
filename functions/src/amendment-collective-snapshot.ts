@@ -6,6 +6,7 @@ import {amendmentScopeHash,amendmentIdentityFingerprint} from './amendment-cache
 import {diagnosticAuthor,semanticDiagnosticContent} from './amendment-diagnostics';
 import type {AmendmentRow} from './amendments-core';
 import {runObservedOperation,recordLineageStep} from './observability';
+import {isMandatoPlatformAdmin} from './mandato-access';
 const supported=new Set(['RP3','RP5','RP7','RP8','RP9']);
 const stamp=(value:any)=>value?.toDate?.().toISOString?.()||null;
 /** Reads only the source position inside the authorized materialized year/author scope. */
@@ -31,7 +32,7 @@ export async function handleCollectiveSnapshot(req:CallableRequest){
  const db=getFirestore(),[profile,tenant,monitor]=await Promise.all([db.collection('users').doc(req.auth.uid).get(),db.collection('tenants').doc(tenantId).get(),db.collection('amendmentMonitors').doc(tenantId).get()]);
  const p=profile.data(),t=tenant.data();
  let managed=false;try{managed=!!await db.runTransaction(tx=>authorizeMandatoLegacyBoundary(db,tx,req.auth!.uid,tenantId,'orcamento.emendas.read'),{readOnly:true});}catch(error){mandatoAuthorizationError(error);}
- if(!managed&&(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||p.tenantId!==tenantId&&p.platformRole!=='platform_admin'||t?.status!=='active'))throw new HttpsError('permission-denied','Cliente não autorizado.');
+ if(!managed&&(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||(!isMandatoPlatformAdmin(p)&&p.tenantId!==tenantId)||t?.status!=='active'))throw new HttpsError('permission-denied','Cliente não autorizado.');
  const result=await runObservedOperation({tenantId,module:'amendments',action:'collectiveSnapshot',trigger:'callable',actorId:req.auth.uid,year},async()=>{const result=await readCollectiveSnapshot(db.collection('amendmentMonitors').doc(tenantId),t?.parliamentarian,monitor.data(),year);await recordLineageStep({name:'collective-materialized-read',sourceSystems:['coletivas'],transformation:'read-materialized-collective-snapshot',transformationVersion:'collective-snapshot-v1',recordsRead:result.rows.length,recordsWritten:0,status:'ok',warnings:result.cacheStatus==='miss'?1:0});return result;});
  try{const current=await db.runTransaction(tx=>authorizeMandatoLegacyBoundary(db,tx,req.auth!.uid,tenantId,'orcamento.emendas.read'),{readOnly:true});
   if(current&&amendmentIdentityFingerprint(current.tenant.parliamentarian||{})!==amendmentIdentityFingerprint(t?.parliamentarian||{}))

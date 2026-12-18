@@ -4,6 +4,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { assertCredentialFirestoreProject } from "./integration-credentials";
 import {
   readMandatoV2Context,
+  isMandatoPlanAdministrator,
   v2ReadMember,
   v2ReadProfile,
   v2ProfileIds,
@@ -390,10 +391,14 @@ export async function handleMandatoMembershipV2(
       let id: string, revision: number, changes: () => void, exposeToken: string | undefined;
       let managerDelta = 0;
       if (q.action === "setMemberActive") {
-        if (q.uid === actor.uid) v2Fail("SELF_ESCALATION", "permission-denied");
+        const selfPlanAdministrator = q.uid === actor.uid &&
+          (await isMandatoPlanAdministrator(db, tx, c));
+        if (q.uid === actor.uid && !selfPlanAdministrator)
+          v2Fail("SELF_ESCALATION", "permission-denied");
         const ref = db.doc(`users/${q.uid}`),
           row = v2ReadMember(q.uid, (await tx.get(ref)).data(), c.tenantId);
-        if (row.platformRole === "platform_admin") v2Fail("ACTION_FORBIDDEN", "permission-denied");
+        if (row.platformRole === "platform_admin" && !selfPlanAdministrator)
+          v2Fail("ACTION_FORBIDDEN", "permission-denied");
         if (row.revision !== q.expectedRevision) v2Fail("REVISION_CONFLICT", "aborted");
         if (q.active) await profiles(tx, c, row.profileIds);
         if (row.profileIds.includes("gestor_gabinete") && row.active !== q.active) {

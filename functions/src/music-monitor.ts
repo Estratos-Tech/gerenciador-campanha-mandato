@@ -315,11 +315,9 @@ async function ensureAdmin(request: any) {
     throw new HttpsError('permission-denied', 'Somente administradores podem gerenciar a auditoria musical.');
 }
 
-async function ensureMasterAdmin(request: any) {
-  await ensureAdmin(request);
-  const email = String(request.auth?.token?.email || '').trim().toLowerCase();
-  if (email !== 'gabrielols381@gmail.com')
-    throw new HttpsError('permission-denied', 'Somente o administrador master pode acessar e executar a auditoria musical.');
+async function ensureMasterAdmin(_request: any) {
+  // The retired master-email exception cannot authorize global access.
+  throw new HttpsError('permission-denied', 'A auditoria global anterior está indisponível.');
 }
 
 async function fetchText(url: string) {

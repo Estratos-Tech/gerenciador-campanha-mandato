@@ -10,7 +10,7 @@ import {writeLegislativeEvidence} from './mandato-legislative-evidence';
 type Data=Record<string,any>;
 type Owner={source:'camara'|'senado';id:string};
 export type ProductionRequest=typeof officialJson;
-type Filters={year:number;page:number;relation:'author'|'rapporteur';commission?:string;phase?:string};
+type Filters={year:number;page:number;relation:'author'|'rapporteur';scope?:'self'|'party'|'state';commission?:string;phase?:string};
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const invalid=():never=>{throw new MandatoPolicyError('INVALID_REQUEST');};
 const numeric=(value:unknown)=>/^\d{1,18}$/.test(String(value??''));
@@ -22,7 +22,8 @@ function owner(data:Data|undefined):Owner{
 }
 
 /** URLs and parliamentary identity are exclusively server-derived. */
-export async function collectLegislativeProduction(identity:Owner,q:Filters,request:ProductionRequest=officialJson){
+export async function collectLegislativeProduction(identity:Owner,q:Filters,request:ProductionRequest=officialJson):Promise<{rows:Data[];hasMore:boolean;truncated:boolean;supported:boolean;scope:string;nextPage?:number}>{
+  if(q.scope && q.scope!=='self')return collectCaucusProduction(identity,q,request);
   const source=identity.source;
   if(source==='camara'&&q.relation==='rapporteur')return {rows:[],hasMore:false,truncated:false,supported:false,scope:'PROVIDER_PAGE'};
   if(source==='camara'){
@@ -76,11 +77,47 @@ export async function collectLegislativeProduction(identity:Owner,q:Filters,requ
   return {rows,hasMore:false,truncated:response.length>500,supported:true,scope:'SOURCE_QUERY'};
 }
 
+async function collectCaucusProduction(identity:Owner,q:Filters,request:ProductionRequest):Promise<{rows:Data[];hasMore:boolean;truncated:boolean;supported:boolean;scope:string;nextPage?:number}>{
+  if(q.relation!=='author')throw new HttpsError('invalid-argument','Bancadas admitem consulta por autoria.');
+  let members:Array<{id:string;party:string;state:string}>=[];
+  if(identity.source==='camara'){
+    for(let page=1;page<=10;page++){
+      const data=await request(`https://dadosabertos.camara.leg.br/api/v2/deputados?itens=100&pagina=${page}&ordem=ASC&ordenarPor=id`);
+      if(!Array.isArray(data?.dados)||!Array.isArray(data.links))throw Error('Composição da bancada indisponível.');
+      members.push(...data.dados.map((row:Data)=>({id:String(row.id),party:row.siglaPartido,state:row.siglaUf})));
+      if(!data.links.some((link:Data)=>link.rel==='next'))break;
+      if(page===10)throw Error('Composição acima do limite de leitura.');
+    }
+  }else{
+    const data=await request('https://legis.senado.leg.br/dadosabertos/senador/lista/atual.json');
+    const rows=data?.ListaParlamentarEmExercicio?.Parlamentares?.Parlamentar;
+    if(!Array.isArray(rows))throw Error('Composição da bancada indisponível.');
+    members=rows.map((row:Data)=>({id:String(row.IdentificacaoParlamentar?.CodigoParlamentar),party:row.IdentificacaoParlamentar?.SiglaPartidoParlamentar,state:row.IdentificacaoParlamentar?.UfParlamentar}));
+  }
+  const current=members.find(row=>row.id===identity.id),field=q.scope==='party'?'party':'state';
+  if(!current||typeof current[field]!=='string'||!current[field].trim())throw new HttpsError('failed-precondition','Partido ou UF atual não confirmado pela fonte oficial.');
+  members=members.filter(row=>row[field]===current[field]);
+  if(members.some(row=>!numeric(row.id)))throw Error('Identificador parlamentar inválido.');
+  members.sort((a,b)=>Number(a.id)-Number(b.id));
+  if(identity.source==='camara'){
+    // The Câmara accepts a comma-separated list of official author IDs.
+    return collectLegislativeProduction({...identity,id:members.map(row=>row.id).join(',')},{...q,scope:'self'},request);
+  }
+  // Each member gets 25 pages (up to the reader's 500-record limit). This avoids an unbounded fan-out.
+  const index=Math.floor((q.page-1)/25),member=members[index];
+  if(!member)return {rows:[],hasMore:false,truncated:false,supported:true,scope:'CURRENT_CAUCUS_MEMBER_PAGE'};
+  const data=await collectLegislativeProduction({...identity,id:member.id},{...q,scope:'self'},request);
+  return {...data,rows:data.rows.slice(((q.page-1)%25)*20,(((q.page-1)%25)+1)*20),
+    hasMore:index<members.length-1||(q.page%25!==0&&((q.page-1)%25+1)*20<data.rows.length),
+    nextPage:q.page%25!==0&&((q.page-1)%25+1)*20<data.rows.length?q.page+1:(index+1)*25+1,scope:'CURRENT_CAUCUS_MEMBER_PAGE'};
+}
+
 export async function readLegislativeProduction(db:Firestore,uid:string|undefined,input:Data,request:ProductionRequest=officialJson){
-  if(input.version!==1||input.action!=='getProduction'||Object.keys(input).some(key=>!['version','action','year','relation','page','commission','phase'].includes(key)))invalid();
+  if(input.version!==1||input.action!=='getProduction'||Object.keys(input).some(key=>!['version','action','year','relation','page','commission','phase','scope'].includes(key)))invalid();
   const q:Filters={year:input.year??new Date().getUTCFullYear(),page:input.page??1,relation:input.relation??'author',
+    scope:input.scope??'self',
     ...(input.commission!==undefined?{commission:input.commission}:{}),...(input.phase!==undefined?{phase:input.phase}:{})};
-  if(!Number.isInteger(q.year)||q.year<1990||q.year>new Date().getUTCFullYear()||!Number.isInteger(q.page)||q.page<1||q.page>100||
+  if(!['self','party','state'].includes(q.scope!)||q.scope!=='self'&&q.relation!=='author'||!Number.isInteger(q.year)||q.year<1990||q.year>new Date().getUTCFullYear()||!Number.isInteger(q.page)||q.page<1||q.page>(q.scope==='self'?100:2500)||
     !['author','rapporteur'].includes(q.relation)||q.commission!==undefined&&(typeof q.commission!=='string'||!/^\d{1,18}$/.test(q.commission))||
     q.phase!==undefined&&(typeof q.phase!=='string'||!/^[A-Z0-9]{1,20}$/.test(q.phase)))invalid();
   const token=randomUUID();
@@ -88,7 +125,7 @@ export async function readLegislativeProduction(db:Firestore,uid:string|undefine
     const actor=await legislativeContext(db,tx,uid,'legislativo.proposicoes.read');
     const tenant=(await tx.get(db.doc(`tenants/${actor.tenantId}`))).data(),identity=owner(tenant?.parliamentarian);
     if(identity.source==='camara'&&q.phase&&!/^\d{1,8}$/.test(q.phase))invalid();
-    const key=digest([identity,q.year,q.relation,identity.source==='camara'?q.page:null,identity.source==='senado'?q.commission??null:null,identity.source==='senado'?q.phase??null:null]);
+    const key=digest([identity,q.year,q.relation,identity.source==='camara'||q.scope!=='self'?q.page:null,identity.source==='senado'?q.commission??null:null,identity.source==='senado'?q.phase??null:null,...(q.scope!=='self'?[q.scope]:[])]);
     const ref=actor.root.collection('productionQueries').doc(key),saved=(await tx.get(ref)).data();
     if(saved?.data&&Date.now()-(saved.generatedAt?.toMillis()??0)<15*60*1000)return {cached:saved.data,identity};
     if(saved?.lease?.until?.toMillis()>Date.now())throw new HttpsError('aborted','Consulta legislativa em andamento.');
@@ -99,15 +136,16 @@ export async function readLegislativeProduction(db:Firestore,uid:string|undefine
     return {work:{path:ref.path,tenantId:actor.tenantId,identity},identity};
   });
   const render=(data:Data,fromCache:boolean,stale=false)=>{
-    const identity=reserved.identity,rows=identity.source==='camara'?data.rows:data.rows.slice((q.page-1)*20,q.page*20);
+    const identity=reserved.identity,rows=identity.source==='camara'||q.scope!=='self'?data.rows:data.rows.slice((q.page-1)*20,q.page*20);
     const selected=identity.source==='camara'?rows.filter((row:Data)=>(!q.commission||row.commission===q.commission)&&(!q.phase||row.phase===q.phase)):rows;
     const unverified=rows.filter((row:Data)=>!row.detailAvailable||q.commission&&row.commission===null||q.phase&&row.phase===null).length;
     return {version:1,kind:'OFFICIAL_PRODUCTION',year:q.year,relation:q.relation,source:identity.source,parliamentarianId:identity.id,
-      rows:selected,page:q.page,hasMore:identity.source==='camara'?data.hasMore:q.page*20<data.rows.length,
+      rows:selected,page:q.page,hasMore:identity.source==='camara'||q.scope!=='self'?data.hasMore:q.page*20<data.rows.length,
+      nextPage:data.nextPage??q.page+1,
       coverage:stale||data.truncated||unverified?'partial':data.supported?'confirmed_page':'unavailable',
       supported:data.supported,filterScope:data.scope,total:null,loaded:rows.length,matched:selected.length,unverified,fromCache,stale,
       checkedAt:data.checkedAt,evidenceRunId:data.evidenceRunId,
-      notice:!data.supported?'Relatoria da Câmara indisponível neste conector. Não confirma ausência de relatorias.':
+      notice:stale?'Fonte indisponível; último resultado autorizado preservado, possivelmente desatualizado.':q.scope!=='self'?'Autoria dos membros atuais da bancada '+(q.scope==='party'?'do partido':'da UF')+' na mesma casa legislativa, conforme composição oficial consultada. No Senado, a continuação percorre os parlamentares da bancada; uma página vazia não certifica ausência nos demais membros. Não certifica composição histórica nem total exaustivo.':!data.supported?'Relatoria da Câmara indisponível neste conector. Não confirma ausência de relatorias.':
         stale?'Fonte indisponível; último resultado autorizado preservado, possivelmente desatualizado.':
         'Consulta oficial do parlamentar do gabinete. Filtros da Câmara aplicam-se à página carregada; não há total exaustivo. Minutas internas são documentos separados.'};
   };
