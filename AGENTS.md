@@ -58,6 +58,8 @@ Use o [guia de integração](docs/specs/stitch-mapa-de-rotas.md), a [matriz de p
 
 ## Design da interface
 
+O padrão vigente é o design system selecionado no Figma, implementado em `frontend/src/design-system/`. Reutilize seus tokens e componentes; `SpatialPrimitives` mantém compatibilidade com consumidores existentes. Consulte `docs/frontend-design-system.md` para as famílias, variantes e a correspondência com os nós do Figma.
+
 Ao criar qualquer página do Mandato Prime, inclusive uma tela atendida pela rota dinâmica existente, aplique sempre [$mandato-prime-nextjs-performance](.codex/skills/mandato-prime-nextjs-performance/SKILL.md) junto com a skill de design. Use a skill de desempenho também ao investigar lentidão em páginas existentes.
 
 Ao criar, alterar ou revisar a UI deste projeto, use sempre a skill `$mandato-prime-design` em `.codex/skills/mandato-prime-design/`. Ela define a linguagem visual Spatial UI do Mandato Prime a partir da biblioteca Stitch. Continue seguindo os contratos, permissões e o código ativo para o comportamento da aplicação.

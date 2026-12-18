@@ -776,7 +776,7 @@ export const mandatoNews = onCall({...callableOptions,enforceAppCheck:mandatoApp
   if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
   return handleMandatoNews(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
 });
-const mandatoAlertCenterEnabled = defineBoolean('MANDATO_ALERT_CENTER_ENABLED', { default: false });
+const mandatoAlertCenterEnabled = defineBoolean('MANDATO_ALERT_CENTER_ENABLED', { default: true });
 ````
 
 #### mandatoAlertCenter
@@ -38785,3 +38785,8 @@ export function amendmentInventory(data:any,rp?:string){
 const moduleLabels:Record<string,string>={financeiro:'financeiro',pagamentos:'pagamentos de produção',emendas:'emendas',agenda:'agenda',apoiadores:'apoiadores',lideres:'líderes',grupos:'grupos',estrategias:'estratégias',instagram:'Instagram',reembolsos:'notas e reembolsos',resultados:'seu resultado eleitoral',mapa:'mapa territorial',rede:'rede e jornada',pesquisa:'pesquisas legislativas salvas',configuracoes:'dados gerais do cliente',propostas:'propostas',comunicacao:'comunicação'};
 export const toolHelp=(allowed:readonly Module[])=>`Posso consultar ${allowed.map(m=>moduleLabels[m]).join(', ')} do cliente vinculado ao seu login. Diga o que precisa; por exemplo, “quais emendas individuais de 2025 foram pagas?”. Para registrar um compromisso na agenda do parlamentar, informe título, dia, horário e local. Não faço pagamentos nem outras alterações.`;
 ````
+
+
+## Central de Alertas e saúde administrativa
+
+`mandatoDeliveryHealth` v1 oferece summary/page/item/review/options/test/inspect com autorização de gabinete ou plataforma, destinatários protegidos e testes idempotentes. As extensões de `mandatoAlertCenter` e `mandatoNews`, as permissões e os estados de entrega estão no [contrato canônico](specs/delivery-health-contract.md). Abrir a Central ou o sininho não inicia coleta nem envio.

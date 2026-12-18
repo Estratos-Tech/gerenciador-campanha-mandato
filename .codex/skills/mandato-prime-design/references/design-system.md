@@ -20,7 +20,7 @@ Interface administrativa calma e densa em informação, com profundidade óptica
 | Terciária | `#F59E0B` | `#FFD817` | Formalização, revisão pendente e destaque |
 | Erro | `#DC2626` | `#FF7189` | Erro, retenção e ação destrutiva |
 
-Nos casos de conteúdo sobre cor, use os pares `on-*` dos tokens do CSS. Gradiente da ação principal: `linear-gradient(125deg, #071E52, #0A2A72, #1D4ED8)` no claro; no escuro, o código ativo usa gradiente azul claro. Os valores completos de contêineres, contornos e pares de contraste estão em `frontend/src/app/globals.css`.
+Nos casos de conteúdo sobre cor, use os pares `on-*` dos tokens do CSS. O gradiente `linear-gradient(125deg, #071E52, #0A2A72, #1D4ED8)` vem da biblioteca Stitch; a implementação compartilhada atual usa a cor primária sólida em ambos os temas. Os valores completos de contêineres, contornos e pares de contraste estão em `frontend/src/design-system/tokens.css`.
 
 Tipografia: Plus Jakarta Sans 600–700 para cabeçalhos; Inter 400–600 para interface e dados; Source Code Pro para IDs, códigos e telemetria. Escala principal: display 36/44px (móvel 28/34), headline 24/30 e 18/24, título 15/22, corpo 14/21 e 13/19, rótulos 14/20 e 11/16, mono 12/18. Use `tabular-nums` em moeda, percentuais, contagens e colunas numéricas.
 

@@ -4,6 +4,10 @@ O chat factual C11 usa Gemini Interactions API e credenciais protegidas, conform
 
 A reconciliação administrativa C02 v1 do gabinete HML com administrador único segue o [ADR 035](adr/ADR-035-reconciliacao-admin-unico-hml.md); não constitui ativação da migração v2.
 
+## Central de Alertas e entregas
+
+O [ADR 063](adr/ADR-063-central-alertas-saude-entregas.md) define a leitura compartilhada entre sininho, Central e páginas por origem, com contagens independentes e recibos individuais. `mandatoDeliveryHealth` projeta metadados dos históricos canônicos de e-mail/WhatsApp e registra apenas os caminhos sem histórico. Autorizações administrativas, revisão por versão, idempotência dos testes e cobertura histórica seguem o [contrato](specs/delivery-health-contract.md). Abrir essas superfícies não coleta fontes nem dispara mensagens.
+
 ## Visão geral
 
 A árvore ativa contém um backend Firebase multi-tenant. Firebase Auth identifica o usuário, Firestore armazena dados operacionais e Cloud Functions concentra autorização, integrações externas e tarefas agendadas. O Next.js em `frontend/` consome os contratos deste backend e possui imagens Docker de desenvolvimento/produção conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). [ADR 039](adr/ADR-039-retirada-vite-transicao-nextjs.md)
@@ -53,6 +57,8 @@ Monitores de emendas, alertas, Instagram e mobilização executam por agenda ou 
 
 O monitor de emendas alimenta uma visão de leitura por tenant, exercício e código oficial do autor em `amendmentMonitors/{tenantId}/scopes/{scopeHash}`. A busca usa essa visão e expõe frescor e cobertura; coletas externas ocorrem no monitor ou em atualização solicitada. Veja o [ADR 010](adr/ADR-010-visao-materializada-emendas.md).
 
+O resumo executivo do Dashboard é materializado e publicado na mesma revisão imutável dos cartões, detalhes e evidências. A Callable lê esse resumo e mantém compatibilidade com retratos anteriores, conforme o [contrato C05](specs/mandato-prime-budget-contract.md#leitura-materializada-do-dashboard). O diagnóstico de cobertura por emenda também é publicado nessa revisão, em envelope compactado próprio; sua listagem paginada e seu PDF leem o retrato sem coleta, mantendo falhas gerais separadas de impactos individualizados. A navegação compartilha o contexto autorizado em memória entre Dashboard e Consulta. O mesmo escopo guarda até doze observações mensais dos retratos publicados; sua atualização é atômica com o marcador da revisão. A leitura deriva indicadores sobre populações pareadas e distingue observações de séries mensais oficiais, sem criar coleta na navegação.
+
 A consulta de beneficiários em `/emendas/beneficiarios` usa a mesma Firebase Callable e visão materializada. Ela filtra o CNPJ exato após validar tenant, autor e exercício; o cadastro empresarial complementar é obtido por um adapter servidor com cache privado por tenant. O modal dos CNPJs da área Emendas reutiliza esse contrato.
 
 O submenu `/emendas/acompanhamento` usa a Callable de Emendas para guardar planejamento e anotações por tenant e código oficial. A página resolve o contexto público na visão materializada e mantém as anotações internas em coleção separada, sem modificar a coleta ou a execução financeira.
@@ -100,7 +106,7 @@ O [ADR 020, aceito](adr/ADR-020-governanca-gabinete-permissoes.md) descreve a ev
 
 ## Legislativo C06 aditivo
 
-O módulo `mandato-legislative` mantém minutas e consultas temáticas em coleção privada por tenant, dentro do monólito modular com Firebase Callable. Reutiliza política C02 e a pesquisa oficial existente, mantendo sua ativação desabilitada. O agendador enfileira agendas vencidas com deduplicação transacional; jobs persistentes conciliam recibos e revalidam o operador e o tenant. A leitura de produção oficial mantém cache privado e capturas de origem. Revisões, recibos, auditoria e leases não concedem protocolo externo nem transportes de comunicação. Contrato e fronteiras pendentes: [Legislativo C06](specs/mandato-prime-legislative-contract.md).
+O módulo `mandato-legislative` mantém minutas e consultas temáticas em coleção privada por tenant, dentro do monólito modular com Firebase Callable. Reutiliza política C02 e a pesquisa oficial existente, mantendo sua ativação desabilitada. O agendador enfileira agendas vencidas com deduplicação transacional; jobs persistentes conciliam recibos e revalidam o operador e o tenant. A leitura de produção oficial mantém cache privado e capturas de origem. Revisões, recibos, auditoria e leases preservam a distinção entre preparação interna e registro oficial. Interesses persistem no mesmo domínio. Monitores com seleção explícita reutilizam os leitores oficiais sob orçamento por execução; os registros anteriores preservam seu coletor até configuração explícita. Eventos de monitores optantes enfileiram jobs idempotentes no transporte WhatsApp existente; o processador revalida consentimento e autorização antes do provedor. Contrato e fronteiras pendentes: [Legislativo C06](specs/mandato-prime-legislative-contract.md).
 
 ## Diretório e recepção C07 aditivos
 
@@ -156,7 +162,7 @@ O [ADR 031](adr/ADR-031-reutilizacao-conta-gabinete-cancelado.md) registra a reu
 
 A inspeção dos convites C10/C02 é pública mediante token. Aceite e retomada exigem Firebase Auth e validação do destinatário, sem App Check, conforme o [ADR 048](adr/ADR-048-desativacao-app-check.md).
 
-O código importado está em `frontend/`, com sessão Firebase e adapters Callable conectados às telas originais do ZIP. A adaptação visual e funcional é parcial; veja a [análise por tela](specs/mandato-prime-frontend-integration.md). O empacotamento e a execução Docker usam `frontend/Dockerfile`, `compose.yaml` (dev) e `compose.prod.yaml` (standalone de produção), conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). O backend publicado permanece Firebase; o corte de hospedagem pública continua posterior, sem alteração da release vigente.
+O código importado está em `frontend/`, com sessão Firebase e adapters Callable conectados às telas originais do ZIP. A adaptação visual e funcional é parcial; veja a [análise por tela](specs/mandato-prime-frontend-integration.md). O empacotamento e a execução Docker usam `frontend/Dockerfile`, `compose.yaml` (dev) e `compose.prod.yaml` (standalone de produção), conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). Em HML, a configuração preparada pelo [ADR 064](adr/ADR-064-nextjs-hosting-cloud-run-hml.md) mantém os sites Firebase Hosting e encaminha as rotas ao Next.js standalone no Cloud Run, preservando o webhook financeiro. O backend publicado permanece Firebase; nenhum corte de Hosting ocorreu e a publicação de produção continua pendente.
 
 
 A transição da administração global para grants vinculados ao IAM está em implementação local e descrita no [ADR 041](adr/ADR-041-superadmin-iam.md). O gate permanece desligado; a arquitetura vigente só muda após validação e corte autorizados.

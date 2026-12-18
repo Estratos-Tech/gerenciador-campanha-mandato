@@ -24,3 +24,5 @@ No Compose, executar somente Functions locais e Emulator UI. Auth, Firestore e S
 O repositório pode compilar e verificar o backend sem a interface antiga. O novo frontend reutilizará Firebase Auth, App Check, regras, permissões por ação e contratos Callable. A integração deve restabelecer os links públicos, a entrega do acervo e o encaminhamento de contratos financeiros. [Guia de integração](../specs/stitch-mapa-de-rotas.md)
 
 A composição provisória do Compose sem frontend foi substituída pelo [ADR 040](ADR-040-nextjs-docker-dev-prod.md), com execução Next.js em dev/prod. A release de Hosting continua independente do empacotamento em container.
+
+A definição posterior de Hosting e Cloud Run somente para HML consta no [ADR 064](ADR-064-nextjs-hosting-cloud-run-hml.md). A publicação de produção permanece independente.

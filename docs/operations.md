@@ -47,6 +47,41 @@ As quatro entradas `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DO
 
 O Compose não publica a release de Hosting nem configura domínio/TLS/proxy. Na infraestrutura de publicação, encaminhar o tráfego HTTPS ao binding escolhido e preservar os links públicos e webhooks do [guia de integração](specs/stitch-mapa-de-rotas.md). A disponibilidade do container não declara o corte público ou a homologação das seis telas ainda bloqueadas.
 
+## Frontend Next.js na homologação
+
+O [ADR 064](adr/ADR-064-nextjs-hosting-cloud-run-hml.md) fixa o destino somente de HML: serviço Cloud Run `mandato-prime-frontend-hml` em `southamerica-east1`, atrás dos sites Firebase Hosting `campanha-ulissis-lima-hml` e `gerenciador-campanha-hml`. A configuração separada `firebase.frontend.hml.json` mantém `/integrations/contracts-finance` na Function existente antes do rewrite geral para o Next.js. `firebase.json` e o CI do backend não publicam Hosting. Produção conserva a release atual.
+
+Antes de publicar, confira que os dois sites HML e a Function `syncCompletedContractToFinance` existem no projeto, que há um repositório Docker no Artifact Registry em `southamerica-east1`, e que a identidade de publicação pode enviar imagens, atualizar Cloud Run e publicar Hosting. Use uma conta de runtime própria do frontend, sem papéis administrativos do Firebase. A integração nativa de [Hosting com Cloud Run](https://firebase.google.com/docs/hosting/cloud-run) exige ingress `all`; a política de compartilhamento restrito deste projeto usa `--no-invoker-iam-check` para a aplicação web pública. O serviço ainda exige Firebase Auth e autorização de servidor para dados privados.
+
+Prepare apenas as variáveis públicas do app web HML:
+
+```bash
+cp frontend/.env.hml.example frontend/.env.hml
+# Complete API key, app ID e Storage bucket do app Firebase HML.
+# O projeto e o gate IAM ficam fixos no Compose exclusivo de HML.
+docker compose --env-file frontend/.env.hml -f compose.frontend.hml.yaml build frontend
+```
+
+O arquivo `frontend/.env.hml` é local e ignorado pelo Git. O build incorpora `NEXT_PUBLIC_*`; não passe segredos nem configuração de produção. O Compose fixa `NEXT_PUBLIC_FIREBASE_PROJECT_ID=campanha-ulissis-lima-hml` e mantém o gate IAM desligado; o Dockerfile força os emuladores a ficar desligados. A imagem local é `mandato-prime-frontend:hml`.
+
+Na publicação autorizada, substitua os valores entre `<...>` por um repositório existente, uma tag imutável e uma conta de runtime criada em HML:
+
+```bash
+gcloud auth configure-docker southamerica-east1-docker.pkg.dev
+docker tag mandato-prime-frontend:hml southamerica-east1-docker.pkg.dev/campanha-ulissis-lima-hml/<repositorio>/mandato-prime-frontend:<tag>
+docker push southamerica-east1-docker.pkg.dev/campanha-ulissis-lima-hml/<repositorio>/mandato-prime-frontend:<tag>
+gcloud run deploy mandato-prime-frontend-hml \
+  --project campanha-ulissis-lima-hml --region southamerica-east1 \
+  --image southamerica-east1-docker.pkg.dev/campanha-ulissis-lima-hml/<repositorio>/mandato-prime-frontend:<tag> \
+  --service-account <conta-runtime-hml> \
+  --port 3000 --ingress all --no-invoker-iam-check
+gcloud run services describe mandato-prime-frontend-hml \
+  --project campanha-ulissis-lima-hml --region southamerica-east1 \
+  --format='value(status.url)'
+```
+
+Valide `/entrar`, recarga em URL direta, assets `/_next/`, login Firebase HML, uma Callable autenticada e a separação por tenant na URL Cloud Run antes de alterar Hosting. Então, para cortar **somente HML**, execute `npm exec firebase -- deploy --project campanha-ulissis-lima-hml --config firebase.frontend.hml.json --only hosting --non-interactive`. Esse comando publica os dois sites declarados. Confira os mesmos fluxos nos dois domínios `.web.app` e o roteamento do webhook sem enviar um contrato real de teste. Um deploy de Hosting e um deploy de Cloud Run não são atômicos; guarde a versão anterior para rollback. Não use `npm run deploy:hml` para publicar o frontend.
+
 ## Segredos e operação do backend
 
 Para criar ou atualizar **qualquer segredo no Secret Manager** pela linha de comando, informe seu nome e selecione explicitamente um ambiente cadastrado ou o ID de outro projeto:

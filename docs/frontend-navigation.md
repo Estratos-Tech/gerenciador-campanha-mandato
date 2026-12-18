@@ -20,3 +20,7 @@ No módulo Orçamento, o menu lateral e o menu móvel agrupam os destinos por te
 - **Financeiro do gabinete:** Financeiro do Gabinete, Pagamentos & Remessas e Reembolsos & Notas.
 
 Os grupos são apresentados somente quando possuem itens visíveis após a aplicação dos filtros de acesso existentes. No menu recolhido, divisórias preservam a separação entre temas e os ícones mantêm seus títulos.
+
+O cabeçalho, abas de macroáreas, seletor de exercício e navegação lateral seguem o menu do Figma (Pesquisa Legislativa, nó `22:853`) nas rotas privadas do shell. O seletor de exercício fica oculto no Diretório, Cadastro e Perfil de Lideranças, pois suas consultas C07 não têm recorte por ano. `components/navigation/FigmaNavigationList.tsx` renderiza a mesma lista no desktop e na gaveta móvel, incluindo seleção pela URL, grupos e estados indisponíveis. O filtro de destinos e permissões permanece em `AppShell`. O rodapé ocupa a base do shell nas páginas curtas e segue o conteúdo nas páginas longas. Não há variante de menu por página.
+
+Em **Atuação Política**, o [Diretório AP01](specs/atuacao-politica/diretorio-liderancas.md) abre `/diretorio-liderancas` e `/liderancas`. O [Cadastro AP02](specs/atuacao-politica/cadastro-lideranca.md) abre `/cadastro-lideranca` e `/liderancas/nova` com `politica.liderancas.write`. O [Perfil AP03](specs/atuacao-politica/perfil-lideranca.md) abre `/liderancas/:id` com `politica.liderancas.read`; o item `/perfil-lideranca` leva à seleção no Diretório. Contatos, eventos e emendas aplicam seus grants adicionais no momento da consulta.

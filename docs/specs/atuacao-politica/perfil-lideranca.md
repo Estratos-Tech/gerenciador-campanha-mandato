@@ -2,7 +2,13 @@
 
 **Entrada no menu** `/perfil-lideranca`. **Destino da jornada** `/liderancas/:id`.
 
-O componente importado escolhe a primeira liderança da fixture.
+## Integração AP03 no Next.js
+
+O [ZIP aprovado](evidencias/ap03/perfil-lideranca-stitch-ap03-01.zip) e a [comparação visual](evidencias/ap03/AP03-INT-comparacao-Stitch-Next.pdf) da branch de origem acompanham esta integração. `/liderancas/:id` abre a identidade recebida do backend. O item de menu **Atuação Política → Perfil da Liderança** conduz ao Diretório para escolher o ID; o retorno preserva filtros, página, foco e rolagem.
+
+O perfil exige `politica.liderancas.read`. Contatos são consultados somente por ação explícita com `politica.liderancas.write`. Notas, visitas, demandas, eventos, emendas e histórico consultam o C07 por aba. Eventos e emendas exigem também os grants dos respectivos módulos; a desvinculação revalida o grant do módulo de origem. As mudanças usam UUID, revisão e inspeção de recibo quando a resposta é incerta. O vínculo de emenda é identificado como declaração do gabinete. A consulta detalhada de emendas já existente neste checkout foi preservada em um painel separado, com a permissão de orçamento; valores publicados são distinguidos da declaração do vínculo. Fotos e histórico da recepção continuam identificados como integrações pendentes.
+
+As referências visuais foram trazidas da branch de origem. A comparação visual não foi refeita neste checkout; os ensaios locais estão registrados no [log de validação](../../validation-log.md).
 
 ## Cartão do Trello e checklists por etapa
 

@@ -26,6 +26,7 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Assunto | Documento canônico |
 | --- | --- |
 | Visão dos componentes e fluxos | [Arquitetura](architecture.md) |
+| Padrão visual, tokens e componentes do frontend | [Design system do Figma](frontend-design-system.md) |
 | Seletor de módulos, menus e rotas | [Navegação por módulos](frontend-navigation.md) |
 | Rotas, Callables e endereços públicos para o Next.js | [Guia de integração](specs/stitch-mapa-de-rotas.md) |
 | Transição financeira para C02: mapa proposto de ações, compatibilidade e bloqueios | [Mapa financeiro v1](specs/stitch-financeiro-transicao-c02.md) |
@@ -56,6 +57,7 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Ligação da jornada política aos contratos reais | [Plano de integração](specs/atuacao-politica-backend.md) |
 | Estratégias do Mandato: apresentação, engenharia e tarefas | [Documentação da área](specs/estrategias-do-mandato/README.md) |
 | Planos, implantação e faturamento Mandato | [Contrato C10 v1.14](specs/mandato-prime-platform-billing-contract.md) |
+| Central de Alertas e saúde administrativa de e-mail/WhatsApp | [Contrato de leitura e entregas](specs/delivery-health-contract.md) |
 | Histórico e confirmação de e-mails pela Hostinger | [Central de e-mails](specs/platform-email-delivery-contract.md) |
 | Decisões arquiteturais | [ADRs](adr/README.md) |
 | Especificações reversas por funcionalidade | [Specs reconstruídas](specs/plataforma-e-tenants.md) |

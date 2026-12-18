@@ -2,7 +2,17 @@
 
 **Entrada no menu** `/diretorio-liderancas`. **Destino da jornada** `/liderancas`.
 
-O card importado mostra telefone e abre um perfil sem ID.
+O diretório integrado usa a projeção C07 sem telefone e abre cada perfil pelo ID da liderança. A apresentação anterior, que mostrava telefone e não preservava a identidade do perfil, permanece apenas como referência histórica.
+
+## Integração da branch AP01 no Next.js atual
+
+A referência aprovada é o **Stitch AP01-01 v1.0 (16/12/2026)**. O [ZIP aprovado](evidencias/ap01/diretorio-liderancas-stitch-ap01-01.zip) contém `diretorio-liderancas-ap01-01.html` (SHA-256 do ZIP: `5b20d0a2ba641dc083549118e8ebe73f8b66d2bc15fbb3a675774fd955bbbdd3`). A [comparação visual da branch de origem](evidencias/ap01/AP01-INT-comparacao-Stitch-Next.pdf) acompanha a referência; ela documenta a prévia daquela branch e não valida automaticamente este checkout.
+
+`/diretorio-liderancas` e `/liderancas` abrem a consulta. A busca textual atua somente na página carregada. Cargo, partido, UF, município IBGE e situação são filtros combinados no servidor pela Callable `mandatoPolitical.listLeaders`. Cada janela mostra quantidade examinada, resultados visíveis e continuação; uma janela vazia com `nextAfterId` oferece a próxima página. Cartões e lista usam a mesma projeção sem contatos. A tabela rola horizontalmente em telas estreitas.
+
+O perfil em `/liderancas/:id` consulta `getLeader` pelo ID recebido, mostra dados declarados e preserva a aba de emendas vinculadas que já existia neste checkout. Ao retornar na mesma sessão, a consulta recupera filtros, página, modo, foco e rolagem; os resultados são relidos. Essa memória é descartada ao sair, revogar a sessão ou atualizar o contexto de acesso. O diretório exige destino `political.leaders` e permissão `politica.liderancas.read`; a Callable revalida o gabinete e a árvore. A projeção de leitura rejeita campos de contato inesperados.
+
+O seletor de exercício não aparece nessas rotas, pois o C07 não usa ano orçamentário. “Modo recepção” permanece sinalizado como em integração; “Nova liderança” abre o [Cadastro AP02](cadastro-lideranca.md) para quem possui o grant de escrita. A branch AP01 foi portada por funcionalidade: seus componentes e contrato de leitura foram adaptados ao shell e ao [Perfil AP03](perfil-lideranca.md) Next.js atuais, sem mesclar a árvore antiga do frontend. Os cenários sintéticos de [Playwright](../../../frontend/e2e/ap01-diretorio.spec.ts) cobrem filtros, janela vazia, homônimos, retorno, acesso negado e resposta incompatível. A verificação com Auth e Firestore emulados da branch de origem não foi repetida neste checkout.
 
 ## Cartão do Trello e checklists por etapa
 

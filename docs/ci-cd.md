@@ -4,7 +4,7 @@ O [workflow](../.github/workflows/ci-deploy.yml) executa validação estática, 
 
 ## Destino e recursos
 
-O preflight confirma o projeto `campanha-ulissis-lima-hml` antes de autenticar. O seletor usa os nomes dos endpoints exportados pelo build e inclui `firestore:rules` e `firestore:indexes`. Aposentar uma Function remota exige operação explícita. Hosting e Storage ficam fora do deploy automático. A release de Hosting em uso e seu encaminhamento de contratos financeiros devem ser considerados na futura troca do frontend. [Integração com Next.js](specs/stitch-mapa-de-rotas.md)
+O preflight confirma o projeto `campanha-ulissis-lima-hml` antes de autenticar. O seletor usa os nomes dos endpoints exportados pelo build e inclui `firestore:rules` e `firestore:indexes`. Aposentar uma Function remota exige operação explícita. Hosting e Storage ficam fora do deploy automático. A publicação manual do frontend em HML usa a configuração separada descrita em [Operação](operations.md#frontend-nextjs-na-homologação); a release de produção não participa desse fluxo. [Integração com Next.js](specs/stitch-mapa-de-rotas.md)
 
 O job de integração usa Java 21, projetos sintéticos em loopback e guarda de rede. A execução do CI verifica a compilação e os contratos locais. O resultado do job de deploy registra ambiente, projeto e SHA publicados. [Testes](testing.md) · [Registro de validações](validation-log.md)
 

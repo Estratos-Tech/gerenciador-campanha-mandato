@@ -31,3 +31,5 @@ As variáveis públicas Firebase/reCAPTCHA de produção são argumentos explíc
 - TLS, domínio, proxy, preservação de links/webhooks da release vigente e corte público continuam dependendo da infraestrutura e da autorização de publicação. Este ADR define empacotamento/execução, sem escolher um provedor de hospedagem ou publicar a nova aplicação.
 - E2e com respostas sintéticas podem usar uma imagem Docker em uma porta loopback explícita; não homologam Firebase, App Check, identidade ou fontes oficiais reais.
 - Alterar dependências exige reconstruir a imagem; fontes do desenvolvimento atualizam por hot reload. Desenvolvimento e produção não compartilham o cache `.next`.
+
+O [ADR 064](ADR-064-nextjs-hosting-cloud-run-hml.md) resolve posteriormente o destino público apenas para HML; este ADR continua definindo o empacotamento e o Compose local.

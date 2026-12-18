@@ -100,3 +100,6 @@ Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome c
 - [ADR 060 — Leitura de planos eleitorais em homologação](ADR-060-leitura-planos-eleitorais-hml.md)
 - [ADR 061 — Antecipação do acesso ao plano agendado](ADR-061-antecipacao-acesso-plano.md)
 - [ADR 062 — Credencial SIOP por usuário](ADR-062-credencial-siop-por-usuario.md)
+
+- [ADR 063 — Central de Alertas e saúde administrativa de entregas](ADR-063-central-alertas-saude-entregas.md)
+- [ADR 064 — Next.js em Hosting e Cloud Run na homologação](ADR-064-nextjs-hosting-cloud-run-hml.md)

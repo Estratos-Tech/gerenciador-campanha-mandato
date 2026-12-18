@@ -58,6 +58,7 @@ Na conferência histórica, `mandatoTeam` anunciou os destinos de Equipe e Orça
 | Tela / operação contratada | Grant mínimo | Leitura do código atual |
 | --- | --- | --- |
 | Diretório, perfil básico e histórico paginado | `politica.liderancas.read` | O serviço C07 aplica esse grant a listagens e projeções básicas. |
+| Destino `political.leaders` | `politica.liderancas.read` ou `politica.liderancas.write` | O destino apenas permite chegar à área. Cada rota e operação revalida seu grant; escrita isolada abre o cadastro e o recibo da operação corrente, sem consultar o Diretório ou o Perfil. |
 | Mapa territorial e eleitos | `politica.territorio.read` | Abre `/mapa-territorial` no C02 v2; dados atuais usam consulta pública autenticada, arquivo histórico TSE e malhas IBGE. Não libera diretório C07, resultados financeiros nem resumo C09. |
 | Criar/editar liderança, contatos, notas, visitas, demandas e captação pelo próprio assessor | `politica.liderancas.write` | Contatos são separados da leitura básica. Vínculos de evento/emenda requerem também `politica.eventos.read` ou `orcamento.emendas.read`. |
 | Recepção e fila mínima | `politica.recepcao.read` | A projeção não inclui contatos, partido, notas privadas ou dados financeiros. |
@@ -91,6 +92,7 @@ O [mapa de resultados, notícias e rotas](stitch-resultados-noticias-transicao-c
 | Gestão de Gabinete: Equipe e permissões | `gabinete.equipe.read` ou `gabinete.perfis.read` | Grant específico de leitura, criação, edição, arquivo, convite, atualização, desativação ou atribuição. |
 | Gestão de Gabinete: Integrações | `gabinete.integracoes.read` | `gabinete.integracoes.manage` para alterar configuração. |
 | Legislativo: produção oficial | `legislativo.proposicoes.read` | `legislativo.minutas.write` para minutas; `legislativo.monitores.manage` para monitores. |
+| Legislativo: notícias por tema em `/monitoramento-legislativo` | `legislativo.monitores.manage` para abrir e consultar notícias | Notícias RSS sob demanda e gestão de temas acompanhados/alertas na mesma rota, conforme contrato C06. |
 | Legislativo: pesquisa temática | `legislativo.pesquisa.read` para abrir, buscar e consultar histórico | `legislativo.pesquisa.analyze` adicional para analisar ou refazer ideias com IA. O destino `legislative.research` depende do gate próprio. |
 | Orçamento: emendas, acompanhamento, beneficiários e Coach | `orcamento.emendas.read` | `orcamento.registros.write` para registros internos; `orcamento.relatorios.export` para exportar; atualização manual das fontes exige também `gabinete.integracoes.manage`. |
 | Atuação Política: Lideranças | `politica.liderancas.read` | `politica.liderancas.write` para operações de gestão; conferir grants adicionais em vínculos e relatórios. |
@@ -116,3 +118,8 @@ O C02 atual também possui diferenças entre catálogos de rotas: `mandateDestin
 - Projeção de destinos: [mandato-team-v2.ts](../../functions/src/mandato-team-v2.ts) e mandato-navigation-v2.ts.
 - Tela demonstrativa política: political-screens/index.tsx; montagem atual: mandate-team-page.tsx.
 - Consumidores C07 e serviços: [Contrato C07](mandato-prime-political-contract.md), [C08](mandato-prime-events-contract.md), [C09](mandato-prime-briefs-contract.md) e [Superfícies C06–C09](stitch-mapa-de-rotas.md).
+
+
+## Saúde administrativa de entregas
+
+`gabinete.entregas.read` autoriza consulta e revisão individual das entregas do gabinete; `gabinete.entregas.test` autoriza teste explícito. Integram o catálogo delegável, o perfil canônico Gestor do Gabinete e a criação do Administrador do Plano e o teto técnico de planos. Perfis persistidos não são reescritos. Compatibilidade de administradores e autorização global seguem exclusivamente o [ADR 063](../adr/ADR-063-central-alertas-saude-entregas.md). O nome “Administrador do Plano” ou `role:admin` não basta para conceder esses acessos. A Central usa a união das origens autorizadas, sem dependência de Emendas para quem só lê Notícias.

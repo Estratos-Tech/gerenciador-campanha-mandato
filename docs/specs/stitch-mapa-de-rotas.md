@@ -1,6 +1,6 @@
 # Integração do Next.js com o backend Firebase
 
-Este mapa relaciona as 11 famílias de API e os 28 caminhos da exportação Stitch aos contratos do backend. Use [a matriz de permissões](mandato-prime-permission-matrix.md) e o retorno de `mandatoTeam.getNavigationContext` v2 para decidir quais destinos e ações apresentar. Os exemplos de rota são referência de integração e compatibilidade. A publicação do Next.js será definida quando o novo código entrar.
+Este mapa relaciona as 11 famílias de API e os 28 caminhos da exportação Stitch aos contratos do backend. Use [a matriz de permissões](mandato-prime-permission-matrix.md) e o retorno de `mandatoTeam.getNavigationContext` v2 para decidir quais destinos e ações apresentar. Os exemplos de rota são referência de integração e compatibilidade. A publicação do Next.js está configurada somente para HML no [ADR 064](../adr/ADR-064-nextjs-hosting-cloud-run-hml.md); a publicação de produção permanece pendente.
 
 ## Transporte e sessão
 
@@ -62,3 +62,8 @@ O acervo eleitoral e geográfico foi guardado no backup local da retirada, junto
 Valide sessão, negação e revogação por tenant, links públicos já emitidos, recarga em URL direta, permissões por ação e estados de falha. Nas operações de escrita, confira conflito de revisão e repetição idempotente. Para o acervo e os fatos financeiros, confira data, origem e cobertura. Campanhas com disparo, notas livres de evento, consulta transversal de Registros Manuais e geração de discurso ainda dependem de contrato.
 
 [Arquitetura](../architecture.md) · [Navegação e permissões](../frontend-navigation.md) · [Operação](../operations.md)
+
+
+### Central de Alertas e atalhos
+
+A Central `/alertas` usa a união das origens autorizadas, com navegação superior e contagens individuais. Não tem atalho no menu lateral, móvel ou catálogo: a entrada é o sininho e seu botão “Ver todos”. `/alertas-execucao` e `/alertas-programas` continuam válidas sem atalhos nesses menus. A Central aceita contas somente de Notícias e superadmins sem gabinete para Entregas. Autorizações e contratos: [Central e saúde de entregas](delivery-health-contract.md).

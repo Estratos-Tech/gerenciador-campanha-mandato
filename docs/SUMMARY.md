@@ -9,6 +9,7 @@
 - [Arquitetura](architecture.md)
 - [Firebase Functions por jornada do usuário](functions-por-jornada.md)
 - [Navegação por módulos](frontend-navigation.md)
+- [Design system do Figma](frontend-design-system.md)
 - [Modelo de domínio](domain-model.md)
 - [Mapa de fontes e linhagem de dados](data-lineage.md)
 - [Mapa do backend para chat com IA](ai-chat-backend-map.md)
@@ -188,3 +189,7 @@
   - [ADR 060 — Leitura de planos eleitorais em homologação](adr/ADR-060-leitura-planos-eleitorais-hml.md)
   - [ADR 061 — Antecipação do acesso ao plano agendado](adr/ADR-061-antecipacao-acesso-plano.md)
   - [ADR 062 — Credencial SIOP por usuário](adr/ADR-062-credencial-siop-por-usuario.md)
+
+- [Central e saúde de entregas — contrato v1](specs/delivery-health-contract.md)
+- [ADR 063 — Central de Alertas e saúde administrativa de entregas](adr/ADR-063-central-alertas-saude-entregas.md)
+- [ADR 064 — Next.js em Hosting e Cloud Run na homologação](adr/ADR-064-nextjs-hosting-cloud-run-hml.md)

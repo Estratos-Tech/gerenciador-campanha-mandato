@@ -10,6 +10,12 @@ Na troca de plano C10, o console sugere a primeira competência posterior ao mê
 
 O estado e as verificações anteriores à importação estão registrados abaixo. As referências apontam para os módulos ativos equivalentes. A suíte Playwright `e2e/jornada-1-stitch.spec.ts` verifica a revisão, a emissão, a recuperação e a inspeção do convite, com respostas de teste do Firebase.
 
+## Carregamento da interface
+
+Os estados de espera fora dos botões, exceto o progresso da atualização das fontes no topbar, usam o componente compartilhado [LoadingIndicator](../../frontend/src/components/ui/LoadingIndicator.tsx), com círculo animado centralizado e mensagem visível abaixo indicando o conteúdo consultado. A sessão inicial ocupa a altura da tela; consultas e detalhes centralizam o indicador na área correspondente. O componente respeita os temas e a preferência por movimento reduzido e anuncia o estado aos leitores de tela. Atualizações preservam os dados já disponíveis até a resposta, e estados vazios ou de erro continuam distintos do carregamento.
+
+O progresso da atualização das fontes aparece somente no topbar, com a barra acima do texto da operação e da contagem de etapas, sem círculo de loading nem repetição no conteúdo da página. Antes de receber a contagem, a barra indica progresso indeterminado.
+
 ## Estado e fronteira da entrega
 
 Branch `codex/integracao-mandato-prime`. O ZIP está importado em `frontend/`, preservando a árvore de trabalho anterior. A aplicação usa o shell e a linguagem visual recebidos. Por determinação do usuário, a interface provisória criada na primeira etapa foi descartada: não existem workspace operacional genérico ou visualizador de respostas. O Dashboard mantém o componente visual original com um adaptador para C05; Consulta e Detalhe usam componentes Spatial UI conectados aos contratos de Emendas. Os componentes demonstrativos antigos dessas duas telas permanecem no arquivo de origem, mas não são montados pelo roteador.
@@ -82,6 +88,16 @@ Falha ao consultar acesso ou navegação mantém as telas privadas fechadas e of
 | Cartão QR do Assessor | Intake.createLink e QR gerado localmente a partir do token autorizado; cópia real do link | Credencial é privada do assessor; cidadão usa a captação pública sem login. Não é credencial de autenticação. |
 | Registros Manuais | trackedPage/trackedNotes/addTrackedNote por emenda escolhida | Não é consulta transversal de todos os registros. Notas não alteram dados oficiais. |
 | AI Mandato Coach | Briefs.getBrief coach + Coach.generate/inspect para priorizar perguntas factuais | Campo de chat livre original desabilitado; não substitui o contrato factual C11 ou gera discurso livre. |
+
+## Reutilização do contexto de sessão
+
+O [MandatoProvider](../../frontend/src/components/MandatoProvider.tsx) mantém C01 e a projeção C02 de navegação juntos, somente em memória, por 60 segundos após a confirmação completa. O observador Firebase, a conclusão do login e a tela de entrada usam `ensureSessionContext`: compartilham uma consulta em andamento do mesmo UID e seleção de gabinete, ou reutilizam o contexto ainda válido. Navegar pelo layout compartilhado conserva esse contexto; uma recarga completa exige nova confirmação. Permissões não são persistidas em localStorage, cookies ou cache de servidor.
+
+Ao vencer o prazo em aba visível, ou ao retornar o foco/visibilidade depois do vencimento, o provedor consulta novamente. Durante a consulta, o contexto confirmado pode continuar visível. Falha transitória conserva esse contexto somente dentro dos 60 segundos originais; após o vencimento, uma falha fecha o conteúdo protegido. Negação, sessão expirada, logout e troca de conta retiram o contexto; respostas anteriores à invalidação não podem restaurá-lo. Uma aba suspensa depende da retomada dos eventos/timers do navegador para revalidar.
+
+`refreshSessionContext` continua forçando consulta após mutações, confirmação de e-mail e atualização explícita, mesmo dentro do prazo. Essa consulta substitui leituras anteriores para não reutilizar uma resposta iniciada antes da mutação. Revisões e permissões retornadas continuam compondo o escopo do `ScopedQueryProvider`, que descarta consultas de dados do escopo anterior. Tokens de suporte permanecem em memória com expiração própria.
+
+A validade acima controla a projeção visual. Cada operação protegida continua sendo autorizada no backend e pelas regras aplicáveis. O Firebase SDK mantém a autenticação e a renovação do ID token pelo mecanismo nativo de [sessões Firebase](https://firebase.google.com/docs/auth/admin/manage-sessions); essa renovação não confirma permissões de gabinete. Cobertura: [sessão e validade](../../frontend/e2e/session-context.spec.ts) e [carregamento e revogação](../../frontend/e2e/access-loading.spec.ts).
 
 ## Jornada do superadmin
 
