@@ -4,7 +4,7 @@ const {createStore,instance,core}=require('./helpers/fns-monitor-memory.cjs');
 const {amendmentScopeHash}=require('../lib/amendment-cache');
 
 test('falha semântica do SIOP gera evento ligado à tentativa sem texto livre',async()=>{
-  const store=createStore(),run=instance(store);
+  const store=createStore(),run=instance(store,'review-a',{disableFns:true});
   run.control.siopError=new core.SiopSemanticError('SIOP_GRAPHQL_ERROR','SIOP recusou a consulta.');
   await run.module.syncAmendments(run.tenant,2026,{forceSourceRefresh:true});
   const snapshot=store.records.get(`${run.root}/sources/2026-siop`);
@@ -19,7 +19,7 @@ test('falha semântica do SIOP gera evento ligado à tentativa sem texto livre',
 });
 
 for(const actor of ['scheduler','member-without-credential'])test(`SIOP ausente em ${actor} preserva os dados, posição e sucesso anteriores`,async()=>{
- const store=createStore(),run=instance(store);
+ const store=createStore(),run=instance(store,'review-a',{disableFns:true});
  run.control.siopRows=[run.siopRow];
  await run.module.syncAmendments(run.tenant,2026,{forceSourceRefresh:true});
  const path=`${run.root}/sources/2026-siop`,before=store.records.get(path);

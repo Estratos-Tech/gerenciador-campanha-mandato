@@ -30,9 +30,10 @@ function createStore(){
  const db={collection,doc,runTransaction:async task=>{const b=batch(),result=await task({...b,get:ref=>ref.get(),getAll:async(...refs)=>Promise.all(refs.filter(r=>!Object.hasOwn(r,'fieldMask')).map(r=>r.get()))});await b.commit();return result;},batch};
  return {db,records,writes,failures};
 }
-function instance(store,tenant='review-a'){
+function instance(store,tenant='review-a',options={}){
  const key=Buffer.alloc(32,1),root='amendmentMonitors/'+tenant,source=root+'/sources/2026-investsus-fns',scope=digest(['TEST AUTHOR',2026,'4360']);
- const fns=load('amendments-fns'),sector=load('amendments-sector',{'./amendments-fns':fns});
+ const fns=load('amendments-fns');
+ const sector=load('amendments-sector',{'./amendments-fns':options.disableFns?{...fns,fnsForAmendment:async()=>[]}:fns});
  const fnas=nativeRequire('./amendments-fnas');
  const row=fns.normalizeFnsProposal(fixture,code,2026,cnpj)[0];
  const siopRow={id:'siop-a',source:'siop',amendment:code,beneficiary:cnpj,budgetUnit:'36901',date:'',status:'Indicação',amount:100,payment:false,detail:''};
