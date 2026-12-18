@@ -6,6 +6,8 @@
 
 A referência aprovada é o **Stitch AP01-01 v1.0 (16/12/2026)**, registrada na ficha de `remix-mandato-prime.zip`. O ZIP interno `diretorio-liderancas-stitch-ap01-01.zip` contém o mesmo HTML que `diretorio-liderancas-ap01-01.html` (SHA-256 do ZIP interno `5b20d0a2ba641dc083549118e8ebe73f8b66d2bc15fbb3a675774fd955bbbdd3`). O [Carômetro Stitch versionado](../../references/stitch/stitch_design_system_component_library/diret_rio_car_metro_de_lideran_as_mandato_prime/code.html) é a referência original de apresentação, comparada com a biblioteca ZIP e com a base Next.js `8c901bb`.
 
+O [ZIP aprovado](evidencias/ap01/diretorio-liderancas-stitch-ap01-01.zip) e a [comparação em desktop e celular nos temas claro e escuro](evidencias/ap01/AP01-INT-comparacao-Stitch-Next.pdf) acompanham a entrega.
+
 A integração traz a tabela, os cartões com avatar de iniciais e ação “Abrir perfil”, os filtros em grupo e a informação de escopo por página. Usa o shell, a tipografia e os tokens do Next.js, com rolagem horizontal apenas na tabela em telas estreitas. O clique abre o perfil básico do C07, com cargo, partido, localidade e situação declarados. “Modo recepção” e “Nova liderança” são sinalizados como em integração quando a pessoa tem as permissões correspondentes. Contatos, dossiê e cadastro têm entregas próprias (AP02 e AP03).
 
 ## Fluxo da rota
