@@ -39,6 +39,7 @@ import {
 import { ShellScenario, useMandato } from "@/components/MandatoProvider";
 import { getFirebaseServices } from "@/lib/firebase";
 import { permissionPages } from "@/lib/permission-pages";
+import { requiredAccountName } from "@/lib/account-name";
 import dynamic from "next/dynamic";
 import {
   BackendCallableError,
@@ -219,6 +220,8 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
   const [acceptTokenInput, setAcceptTokenInput] = useState(inviteTeamTokenParam || "");
   const [acceptCreatingPassword, setAcceptCreatingPassword] = useState(false);
   const [acceptEmail, setAcceptEmail] = useState("");
+  const [acceptFirstName, setAcceptFirstName] = useState("");
+  const [acceptLastName, setAcceptLastName] = useState("");
   const [acceptPassword, setAcceptPassword] = useState("");
   const [acceptConfirmPassword, setAcceptConfirmPassword] = useState("");
   const [verificationSent, setVerificationSent] = useState(false);
@@ -611,6 +614,10 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
+      // Auth can restore a User with fresh display data while the cached ID token
+      // still carries the previous email/email_verified claims. The callable
+      // validates the identity from that token, so refresh it before accepting.
+      if (user) await user.getIdToken(true);
       await scopedCallable("mandatoMembership", {
         version: 2,
         action: "acceptInvitation",
@@ -1041,7 +1048,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                 }}>Ver permissões</button>
                 {p.status === "active" && canManageProfiles && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {p.kind === "custom" && hasPermission("gabinete.perfis.update") && (
+                    {hasPermission("gabinete.perfis.update") && (
                       <button
                         type="button"
                         onFocus={() => prepareProfile(p)} onBlur={intent.cancel} onMouseEnter={() => prepareProfile(p)} onMouseLeave={intent.cancel}
@@ -1184,6 +1191,10 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input type="text" required value={acceptFirstName} onChange={(e) => setAcceptFirstName(e.target.value)} placeholder="Nome" autoComplete="given-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
+                      <input type="text" required value={acceptLastName} onChange={(e) => setAcceptLastName(e.target.value)} placeholder="Sobrenome" autoComplete="family-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="password"
                         value={acceptPassword}
@@ -1208,12 +1219,17 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                             setErrorMsg("Informe um e-mail válido e senha com no mínimo 6 caracteres.");
                             return;
                           }
+                          const displayName = requiredAccountName(acceptFirstName, acceptLastName);
+                          if (!displayName) {
+                            setErrorMsg("Informe nome e sobrenome para criar a conta.");
+                            return;
+                          }
                           if (acceptPassword !== acceptConfirmPassword) {
                             setErrorMsg("A confirmação da senha não confere.");
                             return;
                           }
                           try {
-                            await registerWithEmail(acceptEmail, acceptPassword);
+                            await registerWithEmail(acceptEmail, acceptPassword, { displayName });
                             setVerificationSent(true);
                             showToast("Conta criada e e-mail de verificação enviado! Confirme no seu e-mail e revalide.", "info");
                           } catch (err) {
@@ -2600,6 +2616,8 @@ export function OnboardingMandatoView() {
   // Auth branch for accepting deployment invitation (Google or email/password; optional first-access password setup)
   const [creatingPassword, setCreatingPassword] = useState(true);
   const [authEmail, setAuthEmail] = useState("");
+  const [authFirstName, setAuthFirstName] = useState("");
+  const [authLastName, setAuthLastName] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authConfirmPassword, setAuthConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
@@ -2776,6 +2794,11 @@ export function OnboardingMandatoView() {
       setErrorMsg("Informe um e-mail válido e senha com no mínimo 6 caracteres.");
       return;
     }
+    const displayName = requiredAccountName(authFirstName, authLastName);
+    if (!displayName) {
+      setErrorMsg("Informe nome e sobrenome para criar a conta.");
+      return;
+    }
     if (authPassword !== authConfirmPassword) {
       setErrorMsg("A confirmação da senha não confere.");
       return;
@@ -2783,7 +2806,7 @@ export function OnboardingMandatoView() {
     setBusy(true);
     setErrorMsg(null);
     try {
-      await registerWithEmail(authEmail.trim(), authPassword, { sendVerification: false });
+      await registerWithEmail(authEmail.trim(), authPassword, { sendVerification: false, displayName });
       showToast("Senha criada. Agora aceite o convite para entrar no gabinete.", "success");
     } catch (err) {
       if ((err as {code?:string})?.code === 'auth/email-already-in-use') {
@@ -3150,6 +3173,10 @@ export function OnboardingMandatoView() {
                   placeholder="E-mail autorizado no convite"
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="E-mail autorizado no convite"
                 />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input type="text" required value={authFirstName} onChange={(e) => setAuthFirstName(e.target.value)} placeholder="Nome" autoComplete="given-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
+                  <input type="text" required value={authLastName} onChange={(e) => setAuthLastName(e.target.value)} placeholder="Sobrenome" autoComplete="family-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="password"

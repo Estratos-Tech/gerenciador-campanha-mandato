@@ -305,13 +305,13 @@ test("menu antecipa publicações e estado salvo em paralelo sem buscar notícia
     return news(name, data);
   });
   await operator.login("/diretorio-liderancas");
-  await expect(page.getByRole("heading", { name: "Diretório de Lideranças" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recepção e Carômetro" })).toBeVisible();
   const target = page.getByRole("link", { name: "Notícias e Falas", exact: true }).first();
   await target.hover();
   try {
     await expect.poll(() => operator.calls.filter(call => call.name === "mandatoNews" && call.data.action === "publicationPage")).toHaveLength(1);
     await expect.poll(() => operator.calls.filter(call => call.name === "mandatoNews" && call.data.action === "state")).toHaveLength(1);
-    await expect(page.getByRole("heading", { name: "Diretório de Lideranças" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Recepção e Carômetro" })).toBeVisible();
     await target.click();
   } finally { release(); }
   await expect(page.getByText("Publicação de teste · Dr. Fernando Máximo")).toBeVisible();

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { callCallable, generateOperationId } from "@/lib/backend/callables";
 import { useMandato } from "@/components/MandatoProvider";
+import { requiredAccountName } from "@/lib/account-name";
 import { Badge, GlassPanel, Modal, type BadgeTone } from "@/components/ui/SpatialPrimitives";
 import {
   Mail,
@@ -1332,6 +1333,8 @@ export function UmbrellaInvitationView() {
     } | null>(null),
     [error, setError] = useState(""),
     [email, setEmail] = useState(""),
+    [firstName, setFirstName] = useState(""),
+    [lastName, setLastName] = useState(""),
     [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
     [done, setDone] = useState(false),
@@ -1353,7 +1356,14 @@ export function UmbrellaInvitationView() {
     setBusy(true);
     setError("");
     try {
-      if (create) await registerWithEmail(email, password, { sendVerification: false });
+      if (create) {
+        const displayName = requiredAccountName(firstName, lastName);
+        if (!displayName) {
+          setError("Informe nome e sobrenome para criar a conta.");
+          return;
+        }
+        await registerWithEmail(email, password, { sendVerification: false, displayName });
+      }
       else await signInWithEmail(email, password);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Autenticação indisponível.");
@@ -1560,6 +1570,12 @@ export function UmbrellaInvitationView() {
                       onChange={(e) => setEmail(e.target.value)}
                     />
                   </label>
+                  {kind === "new" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label>Nome<input required className={field} type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" /></label>
+                      <label>Sobrenome<input required className={field} type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" /></label>
+                    </div>
+                  )}
                   <label>
                     Senha
                     <input

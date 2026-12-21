@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AP10 — Ata do Evento — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    [hidden] { display: none !important; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 8px;
+      min-height: calc(100vh - 16px);
+      border-radius: 18px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 12px 40px rgba(10, 42, 114, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    @media (min-width: 768px) {
+      .frosted-screen-container { margin: 12px; min-height: calc(100vh - 24px); border-radius: 22px; }
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow: 0 16px 48px rgba(2, 6, 21, 0.55), inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(10, 42, 114, 0.08), 0px 8px 20px rgba(10, 42, 114, 0.06), 0px 22px 42px rgba(10, 42, 114, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(2, 6, 21, 0.65), 0px 10px 24px rgba(2, 6, 21, 0.5), 0px 24px 48px rgba(10, 42, 114, 0.18), inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn { box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08); }
+    .atomic-border { border: 1px solid rgba(10, 42, 114, 0.10); }
+    .dark .atomic-border { border: 1px solid rgba(166, 197, 255, 0.16); }
+    .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); }
+    .dark .prime-gradient { background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%); }
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(10, 42, 114, 0.06) 25%, rgba(10, 42, 114, 0.14) 50%, rgba(10, 42, 114, 0.06) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-screen flex flex-col frosted-screen-container">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-2">
+      <div class="flex items-center gap-gutter-sm lg:gap-gutter-md min-w-0">
+        <a href="ap07-agenda.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="body-sm">Gestão do Gabinete</span></button>
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="body-sm">Legislativo</span></button>
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="body-sm">Orçamento</span></button>
+          <button type="button" aria-current="page" class="px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg"><span data-design-text-token="label-lg">Atuação Política</span></button>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL COM VOLTAR AO EVENTO CERTO -->
+    <div class="sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <a id="back-to-event" href="ap09-detalhe-evento.html?eventId=ev-2026-041" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-primary dark:text-dark-primary shadow-soft-btn shrink-0">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+          <span id="back-event-label">Voltar para evento ev-2026-041</span>
+        </a>
+        <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Ata do Evento (AP10)</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Simular estado da tela">
+        <button type="button" onclick="setViewState('normal')" data-state-btn="normal" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Normal</button>
+        <button type="button" onclick="setViewState('empty')" data-state-btn="empty" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Vazio</button>
+        <button type="button" onclick="setViewState('loading')" data-state-btn="loading" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Carregando</button>
+        <button type="button" onclick="setViewState('error')" data-state-btn="error" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Erro</button>
+        <button type="button" onclick="setViewState('permission')" data-state-btn="permission" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Permissão</button>
+      </div>
+    </div>
+
+    <main class="flex-1 w-full max-w-5xl mx-auto p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-md">
+
+      <!-- ESTADO NORMAL -->
+      <div id="view-normal" class="flex flex-col gap-gutter-md">
+
+        <!-- CABEÇALHO + AUTORIA E REVISÃO -->
+        <section class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-col gap-1">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Ata — Encontro Regional de Saúde</h1>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span><strong>Autoria:</strong> Marina Costa</span>
+              <span><strong>Revisão:</strong> <span id="revision-info">Carlos Mendes • 03/12/2026 14:18 (v3)</span></span>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="simulateConflict()" class="px-3 py-1.5 rounded bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm">Simular conflito</button>
+            <button type="button" onclick="simulateUncertain()" class="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm">Simular resultado incerto</button>
+          </div>
+        </section>
+
+        <!-- BANNER CONFLITO (RECARREGAR PRESERVANDO RASCUNHO) -->
+        <div id="conflict-banner" hidden role="alert" class="rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container p-gutter-md atomic-border flex flex-wrap items-center justify-between gap-3 text-light-on-tertiary-container dark:text-dark-on-tertiary-container">
+          <div class="flex items-start gap-2.5 max-w-prose">
+            <span class="material-symbols-outlined shrink-0 mt-0.5" aria-hidden="true">sync_problem</span>
+            <div class="flex flex-col gap-0.5">
+              <strong class="text-label-lg">Conflito de edição detectado (v4 no servidor)</strong>
+              <span class="text-body-sm">Outro assessor atualizou esta ata enquanto você editava. Seu rascunho atual está preservado no campo de edição.</span>
+            </div>
+          </div>
+          <button type="button" onclick="reloadServerVersion()" class="px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface text-label-sm shadow-soft-btn">
+            Recarregar mantendo rascunho
+          </button>
+        </div>
+
+        <!-- BANNER RESULTADO INCERTO (PRESERVA RASCUNHO) -->
+        <div id="uncertain-banner" hidden role="alert" class="rounded-lg bg-light-error-container dark:bg-dark-error-container p-gutter-md atomic-border flex flex-wrap items-center justify-between gap-3 text-light-on-error-container dark:text-dark-on-error-container">
+          <div class="flex items-start gap-2.5 max-w-prose">
+            <span class="material-symbols-outlined shrink-0 mt-0.5" aria-hidden="true">wifi_off</span>
+            <div class="flex flex-col gap-0.5">
+              <strong class="text-label-lg">Resultado incerto ao salvar</strong>
+              <span class="text-body-sm">A conexão expirou antes da confirmação do servidor. Seu rascunho foi preservado localmente para evitar perda de texto.</span>
+            </div>
+          </div>
+          <button type="button" onclick="retrySave()" class="px-3.5 py-2 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm shadow-soft-btn">
+            Tentar salvar novamente
+          </button>
+        </div>
+
+        <!-- EDITOR COM TEXTAREA ROTULADA, TIPO (TEXTO/PAUTA/ENCAMINHAMENTO), EDITAR/SALVAR -->
+        <section aria-label="Editor de registro da ata" class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="entry-type" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tipo do registro:</label>
+              <select id="entry-type" class="px-3 py-1.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                <option value="Texto">Texto</option>
+                <option value="Pauta">Pauta</option>
+                <option value="Encaminhamento" selected>Encaminhamento</option>
+              </select>
+            </div>
+            <span id="draft-status" class="text-label-sm text-light-secondary dark:text-dark-secondary">Rascunho sincronizado</span>
+          </div>
+
+          <label for="ata-textarea" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Conteúdo do registro da ata</label>
+          <textarea id="ata-textarea" rows="3" oninput="markDraft()" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">Encaminhar ofício à Secretaria Estadual de Saúde confirmando contrapartida de R$ 1,2 milhão para a ala pediátrica.</textarea>
+
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onclick="toggleEditMode()" id="btn-edit-mode" class="px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">
+              Editar
+            </button>
+            <button type="button" onclick="saveAtaEntry()" class="px-4 py-2 rounded prime-gradient text-light-on-primary shadow-soft-btn text-label-sm">
+              Salvar
+            </button>
+          </div>
+        </section>
+
+        <!-- LISTA PAGINADA DE REGISTROS (TEXTO / PAUTA / ENCAMINHAMENTO + CHECKBOX CONCLUÍDO TECLADO) -->
+        <section aria-label="Registros da ata" class="flex flex-col gap-3">
+          <div id="ata-list" class="flex flex-col gap-2.5"></div>
+
+          <nav aria-label="Paginação da ata" class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-wrap items-center justify-between gap-3">
+            <span id="ata-page-summary" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Página 1 de 2</span>
+            <div class="flex items-center gap-2">
+              <button id="ata-prev" type="button" onclick="changeAtaPage(-1)" class="px-3.5 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">Anterior</button>
+              <button id="ata-next" type="button" onclick="changeAtaPage(1)" class="px-3.5 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">Próxima</button>
+            </div>
+          </nav>
+        </section>
+
+      </div>
+
+      <!-- ESTADO: VAZIO -->
+      <section id="view-empty" hidden class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-xl shadow-soft-premium atomic-border flex flex-col items-center text-center gap-3">
+        <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" style="font-size:36px;" aria-hidden="true">description</span>
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md">Ata sem registros</h2>
+        <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum tópico de Texto, Pauta ou Encaminhamento foi lançado para este evento.</p>
+      </section>
+
+      <!-- ESTADO: CARREGANDO -->
+      <section id="view-loading" hidden class="flex flex-col gap-3">
+        <div class="h-24 rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 shadow-soft-premium atomic-border skeleton-shimmer"></div>
+        <div class="h-40 rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 shadow-soft-premium atomic-border skeleton-shimmer"></div>
+      </section>
+
+      <!-- ESTADO: ERRO -->
+      <section id="view-error" hidden class="rounded-lg bg-light-error-container dark:bg-dark-error-container p-gutter-lg atomic-border flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-error-container dark:text-dark-on-error-container">Erro ao carregar ata do evento</h2>
+          <p data-design-text-token="body-sm" class="text-body-sm text-light-on-error-container dark:text-dark-on-error-container">Não foi possível obter os registros salvos. Seu rascunho local permanece intacto.</p>
+        </div>
+        <button type="button" onclick="setViewState('normal')" class="px-4 py-2 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm">Tentar novamente</button>
+      </section>
+
+      <!-- ESTADO: PERMISSÃO -->
+      <section id="view-permission" hidden class="rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container p-gutter-lg atomic-border flex items-start gap-3">
+        <span class="material-symbols-outlined text-light-on-tertiary-container dark:text-dark-on-tertiary-container" aria-hidden="true">lock</span>
+        <div class="flex flex-col gap-1">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Sem permissão de edição na ata</h2>
+          <p data-design-text-token="body-sm" class="text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Seu perfil possui acesso somente de leitura para as atas deste gabinete.</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const eventId = params.get('eventId') || 'ev-2026-041';
+    document.getElementById('back-to-event').href = `ap09-detalhe-evento.html?eventId=${eventId}`;
+    document.getElementById('back-event-label').textContent = `Voltar para evento ${eventId}`;
+
+    const ATA_ITEMS = [
+      { id: 1, type: 'Texto', text: 'Abertura realizada às 09:35 com presença de 118 participantes credenciados na portaria.', author: 'Marina Costa', done: false },
+      { id: 2, type: 'Pauta', text: 'Ampliação de leitos pediátricos e custeio de plantões na Santa Casa de Campinas.', author: 'Carlos Mendes', done: false },
+      { id: 3, type: 'Encaminhamento', text: 'Protocolar ofício conjunto com a Secretaria Municipal de Saúde até 10/12/2026.', author: 'Marina Costa', done: true },
+      { id: 4, type: 'Encaminhamento', text: 'Agendar reunião técnica com diretoria financeira da Santa Casa.', author: 'Carlos Mendes', done: false },
+      { id: 5, type: 'Pauta', text: 'Renovação da frota de ambulâncias da região metropolitana.', author: 'Helena Prado', done: false },
+      { id: 6, type: 'Texto', text: 'Encerramento às 12:00 com entrega de pauta assinada pelos conselheiros.', author: 'Marina Costa', done: false }
+    ];
+
+    let ataPage = 1;
+    const ataPerPage = 3;
+
+    function renderAta() {
+      const totalPages = Math.ceil(ATA_ITEMS.length / ataPerPage);
+      const start = (ataPage - 1) * ataPerPage;
+      const slice = ATA_ITEMS.slice(start, start + ataPerPage);
+
+      document.getElementById('ata-list').innerHTML = slice.map(item => `
+        <article class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-wrap items-start justify-between gap-3">
+          <div class="flex flex-col gap-1.5 flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full text-label-sm ${item.type === 'Encaminhamento' ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container' : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'}">${item.type}</span>
+              <span class="text-label-sm text-light-outline dark:text-dark-outline">Por ${item.author}</span>
+            </div>
+            <p class="text-body-sm text-light-on-surface dark:text-dark-on-surface ${item.done ? 'line-through opacity-70' : ''}">${item.text}</p>
+          </div>
+          <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer focus-within:ring-2 focus-within:ring-light-primary">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleDone(${item.id})" class="rounded border-light-outline-variant text-light-primary focus:ring-2 focus:ring-light-primary">
+            <span class="text-label-sm text-light-on-surface dark:text-dark-on-surface">Concluído</span>
+          </label>
+        </article>
+      `).join('');
+
+      document.getElementById('ata-page-summary').textContent = `Página ${ataPage} de ${totalPages} • ${ATA_ITEMS.length} registros`;
+      document.getElementById('ata-prev').disabled = ataPage <= 1;
+      document.getElementById('ata-next').disabled = ataPage >= totalPages;
+    }
+
+    function toggleDone(id) {
+      const found = ATA_ITEMS.find(i => i.id === id);
+      if (found) { found.done = !found.done; renderAta(); }
+    }
+
+    function changeAtaPage(delta) {
+      const totalPages = Math.ceil(ATA_ITEMS.length / ataPerPage);
+      const next = ataPage + delta;
+      if (next >= 1 && next <= totalPages) { ataPage = next; renderAta(); }
+    }
+
+    function markDraft() {
+      const val = document.getElementById('ata-textarea').value;
+      try { localStorage.setItem(`ata-draft-${eventId}`, val); } catch (e) {}
+      document.getElementById('draft-status').textContent = 'Rascunho preservado localmente';
+    }
+
+    function toggleEditMode() {
+      const ta = document.getElementById('ata-textarea');
+      ta.focus();
+    }
+
+    function saveAtaEntry() {
+      const text = document.getElementById('ata-textarea').value.trim();
+      const type = document.getElementById('entry-type').value;
+      if (!text) return;
+      ATA_ITEMS.unshift({ id: Date.now(), type, text, author: 'Marina Costa', done: false });
+      ataPage = 1;
+      renderAta();
+      document.getElementById('conflict-banner').hidden = true;
+      document.getElementById('uncertain-banner').hidden = true;
+      document.getElementById('draft-status').textContent = 'Salvo e revisado agora';
+    }
+
+    function simulateConflict() {
+      document.getElementById('conflict-banner').hidden = false;
+    }
+
+    function reloadServerVersion() {
+      document.getElementById('revision-info').textContent = 'Carlos Mendes • 03/12/2026 14:25 (v4)';
+      document.getElementById('conflict-banner').hidden = true;
+      document.getElementById('draft-status').textContent = 'Versão v4 recarregada • Rascunho preservado';
+    }
+
+    function simulateUncertain() {
+      document.getElementById('uncertain-banner').hidden = false;
+      document.getElementById('draft-status').textContent = 'Resultado incerto • Rascunho preservado';
+    }
+
+    function retrySave() {
+      saveAtaEntry();
+    }
+
+    function setViewState(state) {
+      ['normal', 'empty', 'loading', 'error', 'permission'].forEach(s => {
+        const el = document.getElementById(`view-${s}`);
+        if (el) el.hidden = (s !== state);
+      });
+      document.querySelectorAll('.state-btn').forEach(btn => {
+        const active = btn.dataset.stateBtn === state;
+        btn.className = active
+          ? 'state-btn px-2.5 py-1 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+          : 'state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant';
+      });
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    renderAta();
+  </script>
+</body>
+</html>

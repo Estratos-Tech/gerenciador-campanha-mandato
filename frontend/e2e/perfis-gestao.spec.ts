@@ -70,6 +70,23 @@ test("perfis exibem permissões por página e arquivamento conforme o tipo", asy
   }
 });
 
+test("administrador vê edição para perfis de sistema e customizados", async ({ page }) => {
+  const profiles = [
+    { id: "gestor_gabinete", name: "Gestor", kind: "system", status: "active", revision: 1 },
+    { id: "assessor", name: "Assessor", kind: "system", status: "active", revision: 1 },
+    { id: "custom", name: "Personalizado", kind: "custom", status: "active", revision: 1 },
+  ];
+  const p = await persona(page, ["gabinete.perfis.read", "gabinete.perfis.update"], ["office.team"], false, (name, data) => {
+    if (name !== "mandatoTeam") return;
+    if (data.action === "listProfiles") return { result: { policyRevision: 1, items: profiles, nextCursor: null } };
+    if (data.action === "listPermissionCatalog") return { result: { policyRevision: 1, items: [], nextCursor: null } };
+    if (data.action === "getProfile") return { result: { profile: { ...profiles.find(item => item.id === data.profileId), permissionIds: [] } } };
+  });
+  await p.login("/gestao-acessos");
+  await page.getByRole("button", { name: /Perfis \(/ }).click();
+  await expect(page.getByRole("button", { name: "Editar" })).toHaveCount(3);
+});
+
 test("seleção em massa inclui apenas permissões disponíveis e permite desmarcar", async ({ page }) => {
   const p = await persona(page, ["gabinete.perfis.read", "gabinete.perfis.create"], ["office.team"], false, (name, data) => {
     if (name !== "mandatoTeam") return;

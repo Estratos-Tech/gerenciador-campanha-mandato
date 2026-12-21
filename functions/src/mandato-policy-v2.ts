@@ -28,7 +28,7 @@ export function v2Fail(
 }
 export const v2Invalid = (): never => v2Fail("INVALID_REQUEST", "invalid-argument");
 export { V2_ADMIN_ACTIONS, V2_PERMISSIONS } from "./mandato-permission-catalog";
-import { V2_PERMISSIONS, V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
+import { V2_ADMIN_ACTIONS, V2_PERMISSIONS, V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
 const registered = new Set<string>(V2_PERMISSIONS.map((p) => p.id));
 export function v2PermissionIds(value: unknown): string[] {
   if (
@@ -248,7 +248,11 @@ export async function readMandatoV2Context(
       }),
     ),
   ].sort();
-  const permissionIds = assignedPermissionIds.filter((id) => !ceiling || ceiling.has(id));
+  const cabinetAdministrator = member.profileIds.includes("gestor_gabinete");
+  const permissionIds = [...new Set([
+    ...assignedPermissionIds,
+    ...(cabinetAdministrator ? V2_ADMIN_ACTIONS : []),
+  ])].filter((id) => !ceiling || ceiling.has(id)).sort();
   let delegable: string[];
   try {
     // ADR 059 extends the effective delegation ceiling for historical guards
@@ -261,7 +265,11 @@ export async function readMandatoV2Context(
   const planAdministrator = ceiling !== null &&
     await isMandatoPlanAdministrator(db, tx, { uid: uid!, tenantId, member });
   const mayDelegate = (id: string) => delegable.includes(id) &&
-    (planAdministrator ? ceiling!.has(id) : allowed.has(id));
+    (planAdministrator
+      ? ceiling!.has(id)
+      : cabinetAdministrator
+        ? !ceiling || ceiling.has(id)
+        : allowed.has(id));
   return {
     uid: uid!,
     tenantId,

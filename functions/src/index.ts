@@ -289,6 +289,7 @@ export const mandatoTeam=onCall({...callableOptions,secrets:integrationSecretBin
     ...(mandatoElectoralPlansEnabled.value()?['legislative.electoralPlans']:[]),
     ...(mandatoPoliticalEnabled.value()?['political.leaders','political.reception']:[]),
     'political.territory',
+    ...(mandatoOfficialAgendaEnabled.value()?['political.officialAgenda']:[]),
     ...(mandatoEventsEnabled.value()?['political.events','political.eventCheckIn']:[]),
     ...(mandatoBriefsEnabled.value()?['budget.coach','political.reports']:[]),
     'political.strategies',

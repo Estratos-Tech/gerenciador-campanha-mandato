@@ -24,9 +24,9 @@ export function ProductionWorkspace({ tenantId }: { tenantId: string }) {
   const initialTarget: Target | null = (linkedHouse === 'camara' || linkedHouse === 'senado') && /^[1-9]\d{0,17}$/.test(linkedId || '') ? { house: linkedHouse, id: linkedId! } : null;
   const [tab, setTab] = useState<'general' | 'own'>('general');
   const [house, setHouse] = useState<LegislativeHouse>(initialTarget?.house || 'camara');
-  const [type, setType] = useState('PL');
-  const [number, setNumber] = useState('');
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [type, setType] = useState(() => params.get('type') || 'PL');
+  const [number, setNumber] = useState(() => params.get('number') || '');
+  const [year, setYear] = useState(() => params.get('year') || String(new Date().getFullYear()));
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<LegislativeProposition[]>([]);
   const [report, setReport] = useState<LegislativeSearchResult | null>(null);

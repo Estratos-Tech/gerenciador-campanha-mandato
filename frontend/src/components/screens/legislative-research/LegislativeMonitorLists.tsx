@@ -8,6 +8,7 @@ import { useIntentPrefetch } from "@/components/useIntentPrefetch";
 import { useLegislativePage } from "./use-legislative-page";
 import { legislativeAccessDenied } from "./legislative-query-options";
 import { ServerPagination } from "./ServerPagination";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import styles from "./monitor.module.css";
 
 type MonitorSummary = {
@@ -96,11 +97,15 @@ export function LegislativeAlertList() {
           ))}
         </ul>
       )}
-      {!feed.isError && <nav className={styles.listPagination} aria-label="Páginas de alertas legislativos">
-        <button type="button" disabled={pages.page <= 1 || pages.pending} onClick={() => pages.change(pages.page - 1)}>Anterior</button>
-        <span>Página {pages.page}</span>
-        <button type="button" disabled={!pages.hasNext || pages.pending} onClick={() => pages.change(pages.page + 1)}>Próxima</button>
-      </nav>}
+      {!feed.isError && <SpatialPagination
+        label="Páginas de alertas legislativos"
+        page={pages.page}
+        onPageChange={pages.change}
+        previousDisabled={pages.page <= 1}
+        nextDisabled={!pages.hasNext}
+        pending={pages.pending}
+        className={styles.listPagination}
+      />}
     </section>
   );
 }

@@ -425,7 +425,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "diretorio-liderancas",
     number: "3.21",
-    title: "Diretório de Lideranças",
+    title: "Recepção e Carômetro",
     route: "/diretorio-liderancas",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -546,7 +546,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "modo-recepcao",
     number: "3.35",
-    title: "Modo Recepção",
+    title: "Recepção e Carômetro",
     route: "/modo-recepcao",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -796,6 +796,8 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
   if (head === "eventos") {
     const subMap: Record<string, string> = {
       detalhe: "detalhe-evento",
+      novo: "cadastro-evento",
+      anotacoes: "anotacoes-evento",
       portaria: "portaria-checkin",
       acervo: "acervo-fotos",
       comunicacao: "comunicacao-segmentada",

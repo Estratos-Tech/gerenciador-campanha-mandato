@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AP07 — Agenda de Eventos — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    [hidden] { display: none !important; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 8px;
+      min-height: calc(100vh - 16px);
+      border-radius: 18px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 12px 40px rgba(10, 42, 114, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    @media (min-width: 768px) {
+      .frosted-screen-container { margin: 12px; min-height: calc(100vh - 24px); border-radius: 22px; }
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow: 0 16px 48px rgba(2, 6, 21, 0.55), inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(10, 42, 114, 0.08), 0px 8px 20px rgba(10, 42, 114, 0.06), 0px 22px 42px rgba(10, 42, 114, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(2, 6, 21, 0.65), 0px 10px 24px rgba(2, 6, 21, 0.5), 0px 24px 48px rgba(10, 42, 114, 0.18), inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn { box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08); }
+    .atomic-border { border: 1px solid rgba(10, 42, 114, 0.10); }
+    .dark .atomic-border { border: 1px solid rgba(166, 197, 255, 0.16); }
+    .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); }
+    .dark .prime-gradient { background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%); }
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(10, 42, 114, 0.06) 25%, rgba(10, 42, 114, 0.14) 50%, rgba(10, 42, 114, 0.06) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .dark .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(166, 197, 255, 0.06) 25%, rgba(166, 197, 255, 0.16) 50%, rgba(166, 197, 255, 0.06) 75%);
+      background-size: 200% 100%;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-screen flex flex-col frosted-screen-container">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-2">
+      <div class="flex items-center gap-gutter-sm lg:gap-gutter-md min-w-0">
+        <button type="button" onclick="toggleMobileDrawer()" aria-label="Abrir menu lateral" class="lg:hidden inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+        <a href="executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Gestão do Gabinete</span></button>
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Legislativo</span></button>
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Orçamento</span></button>
+          <button type="button" aria-current="page" class="px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg"><span data-design-text-token="label-lg">Atuação Política</span></button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Notificações" class="relative inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <button type="button" onclick="history.back()" aria-label="Voltar para página anterior" class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface shadow-soft-btn shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <nav aria-label="Histórico de navegação" class="flex flex-wrap items-center gap-1.5 text-body-sm">
+          <a href="executive-dashboard/DashboardExecutivo.html" class="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Início</a>
+          <span class="material-symbols-outlined text-[14px] text-light-outline dark:text-dark-outline" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">Atuação Política</span>
+          <span class="material-symbols-outlined text-[14px] text-light-outline dark:text-dark-outline" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-lg" class="text-label-lg text-light-primary dark:text-dark-primary">Agenda de Eventos (AP07)</span>
+        </nav>
+      </div>
+
+      <!-- Seletor de Estado de Visualização -->
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Simular estado da tela">
+        <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mr-1 hidden sm:inline">Estado:</span>
+        <button type="button" onclick="setViewState('normal')" data-state-btn="normal" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Normal</button>
+        <button type="button" onclick="setViewState('empty')" data-state-btn="empty" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Vazio</button>
+        <button type="button" onclick="setViewState('loading')" data-state-btn="loading" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Carregando</button>
+        <button type="button" onclick="setViewState('error')" data-state-btn="error" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Erro</button>
+        <button type="button" onclick="setViewState('permission')" data-state-btn="permission" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Permissão</button>
+      </div>
+    </div>
+
+    <!-- CORPO -->
+    <div class="flex-1 flex items-start gap-gutter-md p-gutter-sm md:p-gutter-md relative">
+
+      <!-- SIDEBAR RESPONSIVA -->
+      <aside id="sidebar" class="hidden lg:flex sticky top-32 w-60 shrink-0 min-h-[640px] rounded-lg bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl shadow-soft-premium atomic-border flex-col justify-between p-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2.5 py-2 mb-1">
+            <span class="sidebar-label text-label-sm uppercase text-light-outline dark:text-dark-outline">Atuação Política</span>
+          </div>
+          <a href="mapa-territorial/MapaTerritorial.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">map</span>
+            <span data-design-text-token="body-sm">Mapa territorial</span>
+          </a>
+          <a href="agenda-oficial/AgendaOficial.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="body-sm">Agenda Oficial</span>
+          </a>
+          <a href="ap07-agenda.html" aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-semibold text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">event</span>
+            <span data-design-text-token="body-sm">Agenda de Eventos</span>
+          </a>
+          <a href="portaria-checkin/PortariaCheckin.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">qr_code_scanner</span>
+            <span data-design-text-token="body-sm">Portaria &amp; Check-in</span>
+          </a>
+          <a href="acervo-fotos/AcervoFotos.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">photo_library</span>
+            <span data-design-text-token="body-sm">Acervo de Fotos</span>
+          </a>
+        </div>
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="gestao-acessos/GestaoAcessos.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">admin_panel_settings</span>
+            <span data-design-text-token="body-sm">Equipe &amp; Permissões</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- MOBILE DRAWER -->
+      <div id="mobile-drawer" hidden class="fixed inset-0 z-40 lg:hidden flex">
+        <div onclick="toggleMobileDrawer()" class="fixed inset-0 bg-dark-background/50"></div>
+        <nav aria-label="Menu mobile" class="relative z-10 w-64 max-w-full bg-light-surface dark:bg-dark-surface p-4 flex flex-col gap-2 shadow-soft-premium">
+          <div class="flex items-center justify-between pb-2 border-b border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Atuação Política</span>
+            <button type="button" onclick="toggleMobileDrawer()" aria-label="Fechar menu" class="w-8 h-8 rounded flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <a href="ap07-agenda.html" class="px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-body-sm font-semibold">Agenda de Eventos</a>
+          <a href="ap08-cadastro-evento.html" class="px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant text-body-sm">Novo evento</a>
+          <a href="portaria-checkin/PortariaCheckin.html" class="px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant text-body-sm">Portaria &amp; Check-in</a>
+          <a href="acervo-fotos/AcervoFotos.html" class="px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant text-body-sm">Acervo de Fotos</a>
+        </nav>
+      </div>
+
+      <!-- CONTEÚDO PRINCIPAL -->
+      <main class="flex-1 min-w-0 flex flex-col gap-gutter-lg p-gutter-xs md:p-gutter-sm">
+
+        <!-- CABEÇALHO -->
+        <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-1 max-w-prose">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">Agenda de Eventos</h1>
+            <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+              Gerencie os eventos do mandato, acompanhe o status de ativação e inscrição pública e acesse diretamente o painel, portaria e ata de cada evento.
+            </p>
+          </div>
+          <a href="ap08-cadastro-evento.html" class="inline-flex items-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary shadow-soft-btn text-label-lg shrink-0">
+            <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
+            <span data-design-text-token="label-lg">Novo evento</span>
+          </a>
+        </div>
+
+        <!-- ESTADO: NORMAL (GRID 3 CARDS + PAGINAÇÃO) -->
+        <section id="view-normal" aria-label="Grade de eventos" class="flex flex-col gap-gutter-md">
+          <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md items-stretch">
+            <!-- Preenchido via JS para paginação real de 3 cards por página -->
+          </div>
+
+          <!-- PAGINAÇÃO ANTERIOR / PRÓXIMA -->
+          <nav aria-label="Paginação da agenda" class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-wrap items-center justify-between gap-3">
+            <span id="pagination-summary" data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              Página 1 de 3 • Exibindo 3 de 9 eventos
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-prev" type="button" onclick="changePage(-1)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
+                <span data-design-text-token="label-sm">Anterior</span>
+              </button>
+              <button id="btn-next" type="button" onclick="changePage(1)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">
+                <span data-design-text-token="label-sm">Próxima</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+              </button>
+            </div>
+          </nav>
+        </section>
+
+        <!-- ESTADO: VAZIO -->
+        <section id="view-empty" hidden class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-xl shadow-soft-premium atomic-border flex flex-col items-center text-center gap-3">
+          <span class="w-12 h-12 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined" aria-hidden="true">event_busy</span>
+          </span>
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Nenhum evento cadastrado</h2>
+          <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty">
+            Ainda não existem eventos registrados para este período. Crie o primeiro evento para liberar inscrições, portaria e ata.
+          </p>
+          <a href="ap08-cadastro-evento.html" class="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded prime-gradient text-light-on-primary shadow-soft-btn text-label-lg">
+            <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
+            <span data-design-text-token="label-lg">Novo evento</span>
+          </a>
+        </section>
+
+        <!-- ESTADO: CARREGANDO -->
+        <section id="view-loading" hidden aria-label="Carregando eventos" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md">
+          <div class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+            <div class="h-5 w-28 rounded skeleton-shimmer"></div>
+            <div class="h-6 w-full rounded skeleton-shimmer"></div>
+            <div class="h-4 w-3/4 rounded skeleton-shimmer"></div>
+            <div class="h-9 w-full rounded skeleton-shimmer mt-2"></div>
+          </div>
+          <div class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+            <div class="h-5 w-28 rounded skeleton-shimmer"></div>
+            <div class="h-6 w-full rounded skeleton-shimmer"></div>
+            <div class="h-4 w-3/4 rounded skeleton-shimmer"></div>
+            <div class="h-9 w-full rounded skeleton-shimmer mt-2"></div>
+          </div>
+          <div class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+            <div class="h-5 w-28 rounded skeleton-shimmer"></div>
+            <div class="h-6 w-full rounded skeleton-shimmer"></div>
+            <div class="h-4 w-3/4 rounded skeleton-shimmer"></div>
+            <div class="h-9 w-full rounded skeleton-shimmer mt-2"></div>
+          </div>
+        </section>
+
+        <!-- ESTADO: ERRO -->
+        <section id="view-error" hidden class="rounded-lg bg-light-error-container dark:bg-dark-error-container p-gutter-lg atomic-border flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-light-on-error-container dark:text-dark-on-error-container mt-0.5" aria-hidden="true">error</span>
+            <div class="flex flex-col gap-1">
+              <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-error-container dark:text-dark-on-error-container">Falha ao carregar a agenda de eventos</h2>
+              <p data-design-text-token="body-sm" class="text-body-sm text-light-on-error-container dark:text-dark-on-error-container">Não foi possível consultar os eventos do gabinete. Verifique sua conexão e tente novamente.</p>
+            </div>
+          </div>
+          <button type="button" onclick="setViewState('normal')" class="px-4 py-2 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm shadow-soft-btn">
+            Tentar novamente
+          </button>
+        </section>
+
+        <!-- ESTADO: PERMISSÃO -->
+        <section id="view-permission" hidden class="rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container p-gutter-lg atomic-border flex items-start gap-3">
+          <span class="material-symbols-outlined text-light-on-tertiary-container dark:text-dark-on-tertiary-container mt-0.5" aria-hidden="true">lock</span>
+          <div class="flex flex-col gap-1">
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Permissão insuficiente para Atuação Política</h2>
+            <p data-design-text-token="body-sm" class="text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">
+              Seu perfil atual não possui autorização para visualizar ou criar eventos internos deste gabinete. Solicite liberação à chefia de gabinete.
+            </p>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <footer class="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/75 dark:bg-dark-surface/75 flex flex-wrap items-center justify-between gap-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span>Mandato Prime • Spatial UI</span>
+      <span>AP07 — Agenda de Eventos</span>
+    </footer>
+  </div>
+
+  <script>
+    const EVENTS = [
+      { id: 'ev-2026-041', title: 'Encontro Regional de Saúde — Campinas/SP', date: '03/12/2026 • 09:30–12:00', location: 'Teatro Municipal Castro Mendes • Campinas/SP', active: true, open: true },
+      { id: 'ev-2026-042', title: 'Inauguração Ala Pediátrica Santa Casa', date: '05/12/2026 • 16:00–18:00', location: 'Santa Casa de Misericórdia • Piracicaba/SP', active: true, open: true },
+      { id: 'ev-2026-043', title: 'Audiência Pública Mobilidade Urbana', date: '28/11/2026 • 19:00–21:00', location: 'Câmara Municipal • Sorocaba/SP', active: false, open: false },
+      { id: 'ev-2026-044', title: 'Fórum de Prefeituras do Circuito das Águas', date: '10/12/2026 • 10:00–13:00', location: 'Centro de Convenções • Amparo/SP', active: true, open: true },
+      { id: 'ev-2026-045', title: 'Reunião Técnica Agricultura Familiar', date: '12/12/2026 • 14:30–17:00', location: 'Sindicato Rural • Limeira/SP', active: true, open: false },
+      { id: 'ev-2026-046', title: 'Entrega de Ambulância — Vila Nova', date: '15/11/2026 • 09:00–10:30', location: 'UBS Central • Indaiatuba/SP', active: false, open: false },
+      { id: 'ev-2026-047', title: 'Seminário Educação Integral 2027', date: '18/12/2026 • 08:30–12:30', location: 'Auditório Diretoria de Ensino • Jundiaí/SP', active: true, open: true },
+      { id: 'ev-2026-048', title: 'Plenária Lideranças Comunitárias', date: '20/12/2026 • 18:00–20:00', location: 'Associação Moradores Sul • Americana/SP', active: true, open: false },
+      { id: 'ev-2026-049', title: 'Balanço Anual de Emendas Parlamentares', date: '02/11/2026 • 15:00–17:30', location: 'Plenário Legislativo • São Paulo/SP', active: false, open: false }
+    ];
+
+    let currentPage = 1;
+    const perPage = 3;
+
+    function renderCards() {
+      const grid = document.getElementById('events-grid');
+      const totalPages = Math.ceil(EVENTS.length / perPage);
+      const start = (currentPage - 1) * perPage;
+      const slice = EVENTS.slice(start, start + perPage);
+
+      grid.innerHTML = slice.map(ev => `
+        <article class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-col justify-between gap-4 h-full">
+          <div class="flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">${ev.id}</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-label-sm ${ev.active ? 'bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container' : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'}">${ev.active ? 'Ativo' : 'Inativo'}</span>
+                <span class="px-2 py-0.5 rounded-full text-label-sm ${ev.open ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container' : 'bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container'}">${ev.open ? 'Inscrição aberta' : 'Inscrição fechada'}</span>
+              </div>
+            </div>
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface text-balance">${ev.title}</h2>
+            <div class="flex flex-col gap-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="inline-flex items-center gap-1.5 tabular-nums">
+                <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">calendar_today</span>
+                <span>${ev.date}</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">location_on</span>
+                <span>${ev.location}</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center gap-2">
+            <a href="ap09-detalhe-evento.html?eventId=${ev.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">dashboard</span>
+              <span>Painel</span>
+            </a>
+            <a href="portaria-checkin/PortariaCheckin.html?eventId=${ev.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code_scanner</span>
+              <span>Portaria</span>
+            </a>
+            <a href="ap10-ata.html?eventId=${ev.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit_note</span>
+              <span>Ata</span>
+            </a>
+          </div>
+        </article>
+      `).join('');
+
+      document.getElementById('pagination-summary').textContent = `Página ${currentPage} de ${totalPages} • Exibindo ${slice.length} de ${EVENTS.length} eventos`;
+      document.getElementById('btn-prev').disabled = currentPage <= 1;
+      document.getElementById('btn-next').disabled = currentPage >= totalPages;
+    }
+
+    function changePage(delta) {
+      const totalPages = Math.ceil(EVENTS.length / perPage);
+      const next = currentPage + delta;
+      if (next >= 1 && next <= totalPages) {
+        currentPage = next;
+        renderCards();
+      }
+    }
+
+    function setViewState(state) {
+      ['normal', 'empty', 'loading', 'error', 'permission'].forEach(s => {
+        const el = document.getElementById(`view-${s}`);
+        if (el) el.hidden = (s !== state);
+      });
+      document.querySelectorAll('.state-btn').forEach(btn => {
+        const active = btn.dataset.stateBtn === state;
+        btn.className = active
+          ? 'state-btn px-2.5 py-1 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+          : 'state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant';
+      });
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    function toggleMobileDrawer() {
+      const drawer = document.getElementById('mobile-drawer');
+      drawer.hidden = !drawer.hidden;
+    }
+
+    renderCards();
+  </script>
+</body>
+</html>

@@ -28,7 +28,8 @@ test("AP01 passa por janela vazia, abre homônimos pelo ID e restaura estado e r
     return { result: windowOf([itemA]) };
   });
   await operator.login("/liderancas");
-  await page.getByRole("heading", { name: "Diretório de Lideranças" }).waitFor();
+  await page.getByRole("heading", { name: "Recepção e Carômetro" }).waitFor();
+  await page.getByRole("button",{name:"Filtros",exact:true}).click();
   await page.getByLabel("Partido").fill("teste");
   await page.getByLabel("UF", { exact: true }).selectOption("SP");
   await page.getByRole("button", { name: "Aplicar filtros" }).click();
@@ -45,10 +46,18 @@ test("AP01 passa por janela vazia, abre homônimos pelo ID e restaura estado e r
   const second = page.locator('a[href="/liderancas/lider-b"]');
   await first.hover();
   await expect.poll(() => operator.calls.filter(({ data }) => data.action === "getLeader").map(({ data }) => data.leaderId)).toEqual(["lider-a"]);
-  await expect(page.getByRole("heading", { name: "Diretório de Lideranças" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recepção e Carômetro" })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 1760, height: 660 });
+  const directorySlot = await page.getByRole("main").boundingBox();
+  expect(directorySlot).not.toBeNull();
   await first.click();
   await expect(page).toHaveURL(/\/liderancas\/lider-a$/);
   await expect(page.getByRole("heading", { name: itemA.name })).toBeVisible();
+  const profileSlot = await page.getByRole("main").boundingBox();
+  expect(profileSlot?.x).toBe(directorySlot?.x);
+  expect(profileSlot?.width).toBe(directorySlot?.width);
+  await page.setViewportSize({ width: 1250, height: 660 });
   await page.goBack();
   await expect(first).toBeVisible();
   await second.scrollIntoViewIfNeeded();
@@ -65,7 +74,7 @@ test("AP01 passa por janela vazia, abre homônimos pelo ID e restaura estado e r
   await expect(second).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollBefore);
   await expect(page.getByRole("link", { name: "Nova liderança" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Modo recepção · Em integração" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Modo recepção", exact: true })).toHaveCount(0);
   expect(operator.calls.filter(({ data }) => data.action === "getLeader").map(({ data }) => data.leaderId)).toEqual(["lider-a", "lider-b"]);
   expect(operator.calls.filter(({ data }) => data.afterId === "cursor-oficial" && data.uf === "SP" && data.partyDeclared === "TESTE")).toHaveLength(1);
   await page.screenshot({ path: "/tmp/ap01-diretorio-desktop-claro.png", fullPage: true });
@@ -95,13 +104,15 @@ test("AP01 protege destino direto e rejeita projeção incompatível com contato
   await untrusted.close();
 });
 
-test("AP01 identifica ações em integração para os perfis autorizados", async ({ page }) => {
+test("AP01 identifica ações disponíveis para os perfis autorizados", async ({ page }) => {
   const operator = await persona(page, [grant, "politica.liderancas.write", "politica.recepcao.read"],
     [destination, "political.reception"], false, (name) => {
       if (name === "mandatoPolitical") return { result: windowOf([itemA]) };
     });
   await operator.login("/diretorio-liderancas");
-  await expect(page.getByRole("button", { name: "Modo recepção · Em integração" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Abrir fila da recepção" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Com propostas" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Fila da recepção" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Nova liderança" })).toHaveAttribute("href", "/cadastro-lideranca");
   await expect(page.getByRole("link", { name: /Abrir perfil de Alex Sintético/ })).toBeVisible();
   expect(operator.calls.filter(({ name }) => name === "mandatoPolitical").map(({ data }) => data.action)).toEqual(["listLeaders"]);
@@ -171,7 +182,7 @@ test("macroárea antecipa a primeira página do Diretório sem consultar contato
   await target.hover();
   await expect.poll(() => operator.calls.filter(call => call.data.action === "listLeaders")).toHaveLength(1);
   await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Diretório de Lideranças" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Recepção e Carômetro" })).toHaveCount(0);
   await target.click();
   await expect(page.getByRole("link", { name: /Abrir perfil de Alex Sintético/ })).toBeVisible();
   expect(operator.calls.filter(call => call.data.action === "listLeaders")).toHaveLength(1);

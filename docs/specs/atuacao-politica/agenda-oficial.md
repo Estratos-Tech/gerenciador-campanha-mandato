@@ -49,3 +49,11 @@ Integrar mandatoOfficialAgenda.listCommitments, getCommitment, publicAgenda e sa
 ## Referências de implementação
 
 [Comparação visual](../atuacao-politica-stitch.md) · [Integração e permissões](../atuacao-politica-backend.md) · [Contrato da Agenda Oficial](../stitch-agenda-oficial-api-v1.md)
+
+## Implementação AP06 · revisão local 21/12/2026
+
+O cliente consulta a janela civil de São Paulo, com chave de cache por fonte, início/fim e cursor. `listCommitments` inclui compromissos que começaram antes da janela e ainda a atravessam. `getCommitment` carrega o detalhe antes da edição. `saveCommitment` conserva o payload e UUID em resultado incerto; conflito mantém o rascunho e exige rebase explícito para a revisão atual.
+
+A agenda do gabinete exige `politica.agenda.read` e a edição acrescenta `politica.agenda.write`. Permissão de eventos não substitui esse gate. Fontes Câmara, Senado e STF são consultadas separadamente por `publicAgenda`, com origem, horário da consulta e cobertura; erro não é convertido em ausência de compromissos. O calendário público aceita 1 ou 7 dias; a janela mensal se aplica aos compromissos do gabinete, conforme contrato.
+
+Referência original: projeto `8312957410390299811`, nó `node_237151525078428836`, HTML exportado em `docs/references/stitch/ap06-agenda/`. Testes de backend `functions/test/mandato-official-agenda.integration.cjs` executados em emulador demo cobrem janela atravessada, grants separados, tenant, revisão concorrente, recibo e fontes parciais.

@@ -28,6 +28,9 @@ export function BudgetFirstPage({ first, children }: { first: BudgetFirstRead; c
     seed.setQueryData([...scope, "context", "saved"], first.context, stamp);
     seed.setQueryData(first.mode === "dashboard" ? [...dataScope, "dashboard", Number(firstBudgetYear)] :
       [...dataScope, "summaries", firstBudgetYear, initialSummaryFilters, 1], first.data, stamp);
+    if (first.mode === "dashboard" && first.housePosition) {
+      seed.setQueryData([...dataScope, "housePosition", Number(firstBudgetYear)], first.housePosition, stamp);
+    }
     const result = dehydrate(seed);
     seed.clear();
     return result;

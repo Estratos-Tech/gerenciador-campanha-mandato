@@ -351,11 +351,18 @@ export async function handleMandatoTeamV2(
             query = query.startAfter(after);
           }
           const docs = (await tx.get(query.limit(size + 1))).docs;
+          const displayProfiles = docs.length
+            ? await tx.getAll(...docs.map(d => db.doc(`mandatoSelf/${c.tenantId}/members/${d.id}`)))
+            : [];
           rows = [];
-          for (const d of docs) {
+          for (const [index, d] of docs.entries()) {
             const m = v2ReadMember(d.id, d.data(), c.tenantId);
             await checkMemberReferences(tx, c, m);
-            rows.push({ id: d.id, row: v2MemberSummary(d.id, m) });
+            const display = displayProfiles[index].data();
+            const name = display?.tenantId === c.tenantId && display?.uid === d.id &&
+              typeof display?.displayName === "string" && display.displayName.trim()
+              ? display.displayName.trim().slice(0, 160) : null;
+            rows.push({ id: d.id, row: { ...v2MemberSummary(d.id, m), ...(name ? { displayName: name } : {}) } });
           }
         } else {
           // At most 200 profiles per cabinet. Full filtering avoids sparse pages and lost delegable profiles.
@@ -486,7 +493,8 @@ export async function handleMandatoTeamV2(
         if (q.action !== "createProfile") {
           if (!old) v2Fail("ACTION_FORBIDDEN", "not-found");
           v2ReadProfile(resourceId, old, c.tenantId);
-          if (old.kind === "system" && (q.action !== "archiveProfile" || resourceId === "gestor_gabinete")) v2Fail("PROFILE_PROTECTED");
+          if (old.kind === "system" && q.action === "updateProfile" && !c.member.profileIds.includes("gestor_gabinete")) v2Fail("PROFILE_PROTECTED");
+          if (old.kind === "system" && q.action === "archiveProfile" && resourceId === "gestor_gabinete") v2Fail("PROFILE_PROTECTED");
           if (c.member.profileIds.includes(resourceId) &&
               !(await isMandatoPlanAdministrator(db, tx, c)))
             v2Fail("SELF_ESCALATION", "permission-denied");

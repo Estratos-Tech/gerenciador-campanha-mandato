@@ -173,7 +173,7 @@ A inspeção dos convites C10/C02 é pública mediante token. Aceite e retomada 
 O código importado está em `frontend/`, com sessão Firebase e adapters Callable conectados às telas originais do ZIP. A adaptação visual e funcional é parcial; veja a [análise por tela](specs/mandato-prime-frontend-integration.md). O empacotamento e a execução Docker usam `frontend/Dockerfile`, `compose.yaml` (dev) e `compose.prod.yaml` (standalone de produção), conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). Em HML, a configuração preparada pelo [ADR 064](adr/ADR-064-nextjs-hosting-cloud-run-hml.md) mantém os sites Firebase Hosting e encaminha as rotas ao Next.js standalone no Cloud Run, preservando o webhook financeiro. O backend publicado permanece Firebase; nenhum corte de Hosting ocorreu e a publicação de produção continua pendente.
 
 
-A transição da administração global para grants vinculados ao IAM está em implementação local e descrita no [ADR 041](adr/ADR-041-superadmin-iam.md). O gate permanece desligado; a arquitetura vigente só muda após validação e corte autorizados.
+A transição da administração global para grants vinculados ao IAM está em implementação local e descrita no [ADR 041](adr/ADR-041-superadmin-iam.md). O gate permanece desligado; a arquitetura vigente só muda após validação e corte autorizados. A manutenção de perfis do gabinete pelo `gestor_gabinete`, inclusive perfis de sistema, segue o [ADR 071](adr/ADR-071-edicao-perfis-pelo-gestor.md).
 
 A edição da política IAM do projeto usa autorização delegada da conta proprietária via Resource Manager. A identidade de execução consulta a política e o Google Cloud executa a alteração em nome do proprietário. [ADR 042](adr/ADR-042-gestao-iam-delegada.md)
 

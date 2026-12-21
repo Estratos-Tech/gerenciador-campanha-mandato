@@ -209,5 +209,6 @@
 - [ADR 069 — Guarda-Chuva sem confirmação de e-mail](adr/ADR-069-guarda-chuva-sem-confirmacao-email.md)
 
 - [ADR 070 — Stitch como fonte única de verdade visual](adr/ADR-070-stitch-fonte-visual.md)
+- [ADR 071 — Edição de perfis pelo gestor do gabinete](adr/ADR-071-edicao-perfis-pelo-gestor.md)
 
 - [Fluxo canônico de design e implementação](../DESIGN.md)

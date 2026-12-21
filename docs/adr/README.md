@@ -113,3 +113,4 @@ Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome c
 - [ADR 069 — Guarda-Chuva sem confirmação de e-mail](ADR-069-guarda-chuva-sem-confirmacao-email.md)
 
 - [ADR 070 — Stitch como fonte única de verdade visual](ADR-070-stitch-fonte-visual.md)
+- [ADR 071 — Edição de perfis pelo gestor do gabinete](ADR-071-edicao-perfis-pelo-gestor.md)

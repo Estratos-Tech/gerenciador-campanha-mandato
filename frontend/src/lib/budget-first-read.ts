@@ -1,4 +1,4 @@
-import type { AmendmentContext, AmendmentSearch } from "./backend/amendments";
+import type { AmendmentContext, AmendmentSearch, HousePosition as OfficialHousePosition } from "./backend/amendments";
 import type { SummaryPage } from "@/components/screens/AmendmentsConnectedViews";
 
 export const budgetFreshTime = 15 * 60_000;
@@ -8,4 +8,4 @@ export const initialSummaryFilters = {
 };
 export type BudgetFirstRead = {
   uid: string; tenant: string; policy: number; member: number; context: AmendmentContext; checkedAt: number;
-} & ({ mode: "dashboard"; data: AmendmentSearch } | { mode: "consultation"; data: SummaryPage });
+} & ({ mode: "dashboard"; data: AmendmentSearch; housePosition?: OfficialHousePosition } | { mode: "consultation"; data: SummaryPage });

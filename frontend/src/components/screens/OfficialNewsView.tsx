@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { initialNewsFilters, newsPublicationOptions, newsStateOptions, newsToday,
   type Params, type Publication, type Responses, type Preferences } from "@/lib/news-query-options";
 import {
@@ -461,31 +462,20 @@ export default function OfficialNewsView() {
                   </div>
                 </article>
               ))}
-              <nav aria-label="Paginação das publicações" className="flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant">
-                <p className={`${muted} tabular-nums`} aria-live="polite">
-                  Página {cursors.length + 1} · até 20 publicações por página
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={cursors.length === 0 || page.isFetching}
-                    onClick={() => setCursors((current) => current.slice(0, -1))}
-                  >
-                    Anterior
-                  </button>
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={!nextCursor || page.isFetching || page.isError}
-                    onClick={() => {
-                      if (nextCursor) setCursors((current) => [...current, nextCursor]);
-                    }}
-                  >
-                    Próxima página
-                  </button>
-                </div>
-              </nav>
+              <SpatialPagination
+                label="Paginação das publicações"
+                page={cursors.length + 1}
+                onPageChange={nextPage => {
+                  if (nextPage < cursors.length + 1) setCursors(current => current.slice(0, -1));
+                  else if (nextCursor) setCursors(current => [...current, nextCursor]);
+                }}
+                previousDisabled={cursors.length === 0}
+                nextDisabled={!nextCursor || page.isError}
+                pending={page.isFetching}
+                summary={`Página ${cursors.length + 1} · até 20 publicações por página`}
+                nextLabel="Próxima página"
+                className="border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant"
+              />
               </> : <>
                 <p className={muted}>Títulos do RSS entre {date(start)} e {date(end)}. A pesquisa usa apenas o período; categoria e histórico não se aplicam. O conteúdo das notícias não é lido.</p>
                 <QueryStatus query={web} />
@@ -501,13 +491,16 @@ export default function OfficialNewsView() {
                       </article>
                     ))}
                     {webRows.length > 10 && (
-                      <nav aria-label="Paginação da pesquisa web" className="flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant">
-                        <p className={`${muted} tabular-nums`} aria-live="polite">Página {webPage + 1} de {webPageCount} · até 10 títulos por página</p>
-                        <div className="flex items-center gap-2">
-                          <button type="button" className={button} disabled={webPage === 0 || web.isFetching} onClick={() => setWebPage((current) => current - 1)}>Anterior</button>
-                          <button type="button" className={button} disabled={webPage + 1 >= webPageCount || web.isFetching} onClick={() => setWebPage((current) => current + 1)}>Próxima página</button>
-                        </div>
-                      </nav>
+                      <SpatialPagination
+                        label="Paginação da pesquisa web"
+                        page={webPage + 1}
+                        pages={webPageCount}
+                        onPageChange={nextPage => setWebPage(nextPage - 1)}
+                        pending={web.isFetching}
+                        summary={`Página ${webPage + 1} de ${webPageCount} · até 10 títulos por página`}
+                        nextLabel="Próxima página"
+                        className="border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant"
+                      />
                     )}
                   </>
                 )}

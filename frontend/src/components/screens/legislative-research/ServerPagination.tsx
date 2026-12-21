@@ -1,5 +1,5 @@
 "use client";
-import { actionClass } from "./legislative-client";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 export function ServerPagination({
   page,
   hasMore,
@@ -16,22 +16,13 @@ export function ServerPagination({
   label: string;
 }) {
   if (page === 1 && !hasMore) return null;
-  return (
-    <nav aria-label={label} className="legislative-pagination mt-4 flex flex-wrap items-center justify-between gap-3">
-      <button
-        type="button"
-        className={actionClass}
-        disabled={busy || page === 1}
-        onClick={previous}
-      >
-        Anterior
-      </button>
-      <span aria-live="polite" className="text-label-sm tabular-nums">
-        Página {page}
-      </span>
-      <button type="button" className={actionClass} disabled={busy || !hasMore} onClick={next}>
-        Próxima
-      </button>
-    </nav>
-  );
+  return <SpatialPagination
+    label={label}
+    page={page}
+    onPageChange={nextPage => nextPage < page ? previous() : next()}
+    previousDisabled={page === 1}
+    nextDisabled={!hasMore}
+    pending={busy}
+    className="legislative-pagination mt-4"
+  />;
 }

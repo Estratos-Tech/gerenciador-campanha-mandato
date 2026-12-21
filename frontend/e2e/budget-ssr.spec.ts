@@ -110,7 +110,8 @@ test("documento autorizado, hidratação, revogação e acesso anônimo", async 
     expect(firstPageReads()).toHaveLength(1);
     const home = await page.goto("/");
     expect(home?.fromServiceWorker()).toBe(true);
-    expect(await home!.text()).toContain("98.765,00");
+    await expect(page).toHaveURL(/\/meu-perfil$/);
+    expect(await home!.text()).not.toContain("98.765,00");
     allowed = false;
     expect(await (await request.get("/consulta-emendas", { headers: { Authorization: "Bearer synthetic" } })).text()).not.toContain(summary.rows[0].code);
     allowed = true;

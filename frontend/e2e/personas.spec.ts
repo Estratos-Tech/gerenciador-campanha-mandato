@@ -36,13 +36,14 @@ for (const failedCall of ["getMandatoAccess", "mandatoTeam"] as const) {
     await expect(page.getByText("Ir para Ativação")).toHaveCount(0);
   });
 }
-test("agenda de eventos mantém integração explícita e restaura sessão",async({page})=>{
+test("agenda de eventos restaura a sessão sem alterar eventos",async({page})=>{
   const p=await persona(page,["politica.eventos.read"],["political.events"]);
   await p.login("/agenda-eventos");
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Agenda de Eventos do Mandato",exact:true})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
-  expect(p.calls.filter(c=>!["getMandatoAccess","mandatoTeam","mandatoSelf","manageAmendments","mandatoAlertCenter"].includes(c.name))).toEqual([]);
+  await expect(page.getByRole("heading",{name:"Agenda de Eventos do Mandato",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="saveEvent")).toBe(false);
+  await expect.poll(()=>p.calls.some(c=>c.data.action==="listEvents")).toBe(true);
 });
 
 test("URL direta não concede acesso a equipe", async ({ page }) => {
@@ -59,13 +60,13 @@ test("URL direta não concede acesso a equipe", async ({ page }) => {
   ).toBeVisible();
   expect(p.calls.some((c) => c.data.action === "listMembers")).toBe(false);
 });
-test("cadastro de evento pendente não grava eventos",async({page})=>{
+test("cadastro de evento não grava eventos",async({page})=>{
   const p=await persona(page,["politica.eventos.read", "politica.eventos.write"],["political.events"]);
   await p.login("/cadastro-evento");
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Cadastro de Evento",exact:true})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
-  expect(p.calls.filter(c=>!["getMandatoAccess","mandatoTeam","mandatoSelf","manageAmendments","mandatoAlertCenter"].includes(c.name))).toEqual([]);
+  await expect(page.getByRole("heading",{name:"Cadastro de Evento",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="saveEvent")).toBe(false);
 });
 
 test("minuta é salva na tela original sem protocolo oficial", async ({
@@ -113,31 +114,34 @@ test("liderança usa cadastro original e não cria usuário Auth", async ({
     .poll(() => p.calls.some((c) => c.data.action === "createLeader"))
     .toBe(true);
 });
-test("recepção pendente não grava atendimentos",async({page})=>{
+test("recepção não grava atendimentos",async({page})=>{
   const p=await persona(page,["politica.recepcao.read", "politica.atendimentos.create"],["political.reception"]);
   await p.login("/modo-recepcao");
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Fila de atendimento",exact:true})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
-  expect(p.calls.filter(c=>!["getMandatoAccess","mandatoTeam","mandatoSelf","manageAmendments","mandatoAlertCenter"].includes(c.name))).toEqual([]);
+  await expect(page.getByRole("heading",{name:"Fila de atendimento",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="createAttendance")).toBe(false);
+  await expect.poll(()=>p.calls.some(c=>c.data.action==="listAttendance")).toBe(true);
 });
 
-test("portaria pendente não registra presenças",async({page})=>{
+test("portaria não registra presenças",async({page})=>{
   const p=await persona(page,["politica.eventos.read", "politica.eventos.write"],["political.eventCheckIn"]);
-  await p.login("/portaria-checkin?eventId=1cb3b53f-bd5a-4fb1-b414-44d7e484c5b1");
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
+  await p.login("/portaria-checkin");
+  await expect(page.getByRole("heading",{name:"Portaria & Check-in",exact:true})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
-  expect(p.calls.filter(c=>!["getMandatoAccess","mandatoTeam","mandatoSelf","manageAmendments","mandatoAlertCenter"].includes(c.name))).toEqual([]);
+  await expect(page.getByRole("heading",{name:"Portaria & Check-in",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="checkIn")).toBe(false);
+  await expect.poll(()=>p.calls.some(c=>c.data.action==="listEvents")).toBe(true);
 });
 
-test("inscrição pública pendente não recebe dados pessoais",async({page})=>{
+test("inscrição pública não recebe dados pessoais",async({page})=>{
   const p=await persona(page,[],[]);
   await p.login("/inscricao-publica?convite=synthetic");
-  await expect(page.getByRole("heading",{name:"Acesso indisponível"})).toBeVisible();
+  await expect(page.getByText(/Convite inválido/)).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Acesso indisponível"})).toBeVisible();
-  expect(p.calls.filter(c=>!["getMandatoAccess","mandatoTeam","mandatoSelf","manageAmendments","mandatoAlertCenter"].includes(c.name))).toEqual([]);
+  await expect(page.getByText(/Convite inválido/)).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="register")).toBe(false);
+  expect(p.calls.some(c=>c.name==="mandatoEvents")).toBe(false);
 });
 
 test("equipe original exibe apenas membros retornados e respeita grants", async ({
@@ -390,13 +394,41 @@ test("pagamentos sem transporte não executam operação bancária", async ({
   expect(p.calls.some((c) => /bb|payment|finance/i.test(c.name))).toBe(false);
 });
 
-test("captação QR pendente não emite credenciais",async({page})=>{
-  const p=await persona(page,["politica.liderancas.read", "politica.liderancas.write"],["political.leaders"]);
+test("módulo financeiro não aparece nem abre sem permissão", async ({ page }) => {
+  const p = await persona(page, ["orcamento.emendas.read"], ["budget.dashboard"]);
+  await p.login("/dashboard");
+
+  await expect(page.getByRole("link", { name: "Financeiro do Gabinete" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Pagamentos & Remessas" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Reembolsos & Notas" })).toHaveCount(0);
+
+  for (const route of ["/financeiro", "/pagamentos", "/reembolsos"]) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { name: "Acesso indisponível", exact: true })).toBeVisible();
+  }
+  expect(p.calls.some((c) => /bb|payment|finance/i.test(c.name))).toBe(false);
+});
+
+test("captação QR não emite credenciais ao abrir ou recarregar o cartão", async ({ page }) => {
+  const p = await persona(page, ["politica.liderancas.read", "politica.liderancas.write"], ["political.leaders"], false, (name, data) => {
+    if (name !== "mandatoIntake") return;
+    if (data.action === "listLinks") return { result: { version: 1, items: [], nextAfterLinkId: null } };
+    if (data.action === "listCaptures") return { result: { version: 1, items: [], nextAfterId: null } };
+  });
   await p.login("/cartao-qr-assessor");
-  await expect(page.getByRole("heading",{name:"Acesso indisponível"})).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("heading",{name:"Acesso indisponível"})).toBeVisible();
-  expect(p.calls.filter(c=>!["getMandatoAccess","mandatoTeam","mandatoSelf","manageAmendments","mandatoAlertCenter"].includes(c.name))).toEqual([]);
+  for (const attempt of [1, 2]) {
+    if (attempt === 2) await page.reload();
+    await expect(page.getByRole("heading", { name: "Cartão Privado do Assessor & Capturas" })).toBeVisible();
+    await expect.poll(() => p.calls.filter(c => c.data.action === "listLinks").length).toBe(attempt);
+  }
+  expect(p.calls.filter(c => c.name === "mandatoIntake" && !["listLinks", "listCaptures"].includes(String(c.data.action)))).toEqual([]);
+});
+
+test("captação QR sem permissão não consulta capturas nem links", async ({ page }) => {
+  const p = await persona(page, ["politica.eventos.read"], ["political.events"]);
+  await p.login("/cartao-qr-assessor");
+  await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toBeVisible();
+  expect(p.calls.filter(c => c.name === "mandatoIntake")).toEqual([]);
 });
 
 test("comunicação pendente não prepara nem envia mensagens",async({page})=>{

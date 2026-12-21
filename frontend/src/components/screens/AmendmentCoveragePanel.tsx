@@ -5,6 +5,7 @@ import { Download, RefreshCw } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { Badge } from "@/components/ui/SpatialPrimitives";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { amendmentErrorMessage } from "@/lib/backend/amendments";
 import {
   coverageLabels,
@@ -375,32 +376,14 @@ function CoverageContent({
                   limitações gerais.
                 </p>
               )}
-              {(page > 1 || result.data.hasMore) && (
-                <nav
-                  aria-label="Paginação da cobertura"
-                  className="flex items-center justify-between gap-2"
-                >
-                  <button
-                    type="button"
-                    className={control}
-                    disabled={page === 1 || result.isFetching}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Anterior
-                  </button>
-                  <span className="text-label-sm">
-                    Página {page} de {Math.max(1, Math.ceil(result.data.total / 20))}
-                  </span>
-                  <button
-                    type="button"
-                    className={control}
-                    disabled={!result.data.hasMore || result.isFetching}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Próxima
-                  </button>
-                </nav>
-              )}
+              {(page > 1 || result.data.hasMore) && <SpatialPagination
+                label="Paginação da cobertura"
+                page={page}
+                pages={Math.max(1, Math.ceil(result.data.total / 20))}
+                onPageChange={setPage}
+                nextDisabled={!result.data.hasMore}
+                pending={result.isFetching}
+              />}
               {result.data.general.some(notice => isDisplayedAmendmentSource(notice.source)) && (
                 <section
                   className="space-y-2 text-body-sm"

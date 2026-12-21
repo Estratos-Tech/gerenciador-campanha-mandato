@@ -53,11 +53,16 @@ const MapaTerritorialView = React.lazy(() => import("@/components/screens/Result
 const MeuResultadoView = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.MeuResultadoView })));
 const Resultados2026View = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.Resultados2026View })));
 const AgendaEventosView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AgendaEventosView })));
-const AgendaOficialView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AgendaOficialView })));
+const OfficialAgendaConnectedView = React.lazy(() => import("@/components/screens/OfficialAgendaConnectedView").then(m => ({ default: m.OfficialAgendaConnectedView })));
+const InscricaoPublicaView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.InscricaoPublicaView })));
+const AdvisorIntakeView = React.lazy(() => import("@/components/screens/PoliticalIntakeViews").then(m => ({ default: m.AdvisorIntakeView })));
+const PublicIntakeView = React.lazy(() => import("@/components/screens/PoliticalIntakeViews").then(m => ({ default: m.PublicIntakeView })));
+const ReceptionView = React.lazy(() => import("@/components/screens/PoliticalReceptionView").then(m => ({ default: m.ReceptionView })));
 const AnotacoesEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AnotacoesEventoView })));
 const CadastroEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.CadastroEventoView })));
 const DetalheEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.DetalheEventoView })));
-const AcervoFotosView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.AcervoFotosView })));
+const PortariaNominalView = React.lazy(() => import("@/components/screens/EventOperations").then(m => ({ default: m.PortariaNominalView })));
+const AcervoFotosView = React.lazy(() => import("@/components/screens/EventOperations").then(m => ({ default: m.AcervoFotosView })));
 const ComunicacaoSegmentadaView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.ComunicacaoSegmentadaView })));
 const ResumoTerritorialDiscursoView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.ResumoTerritorialDiscursoView })));
 const RetrospectivaRelatoriosView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.RetrospectivaRelatoriosView })));
@@ -144,9 +149,7 @@ function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; suppor
 // The imported screens that still use fixtures or lack a compatible API remain
 // available in source for their integration stages.
 const pendingScreens = new Set([
-  "inscricao-publica", "cartao-qr-assessor", "portaria-checkin", "modo-recepcao",
-  "agenda-eventos", "cadastro-evento", "detalhe-evento", "anotacoes-evento",
-  "acervo-fotos", "comunicacao-segmentada",
+  "comunicacao-segmentada",
   "financeiro", "pagamentos", "reembolsos",
   "resumo-territorial-discurso",
   "registros-manuais",
@@ -264,6 +267,10 @@ export function ScreenRouter({
       );
   }
 
+  if (slug === "inscricao-publica")
+    return <Suspense fallback={<WorkspaceLoading />}><InscricaoPublicaView key={routeParams?.token} token={routeParams?.token} /></Suspense>;
+  if (slug === "cartao-qr-assessor" && routeParams?.token)
+    return <Suspense fallback={<WorkspaceLoading />}><PublicIntakeView key={routeParams.token} token={routeParams.token} /></Suspense>;
   if (slug === "ativar-guarda-chuva") return <UmbrellaInvitationView/>;
   if (slug === "central-alertas") {
     if (!authReady || accessLoading) return <WorkspaceLoading />;
@@ -276,7 +283,8 @@ export function ScreenRouter({
     if (!authReady || accessLoading) return <WorkspaceLoading />;
     if (accessError) return <AccessStatus />;
     if (!verified || !accessContext?.workspace || accessContext.workspace.authorizationMode !== "c02-v2" ||
-        !accessContext.capabilities.includes("workspace.enter") || accessContext.workspace.tenantId !== navigationContext?.tenantId)
+        !accessContext.capabilities.includes("workspace.enter") || accessContext.workspace.tenantId !== navigationContext?.tenantId ||
+        !navigationContext?.effectivePermissionIds.includes("orcamento.financeiro.read"))
       return <UnavailableScreen denied />;
     return <AppShell><FinanceLegacyPreview /></AppShell>;
   }
@@ -294,6 +302,15 @@ export function ScreenRouter({
   const ownReceipt = canWriteLeadership && receipt?.resourceId === routeParams?.leaderId ? receipt : null;
   if ((isRegistration && !canWriteLeadership) || (isLeadershipRoute && !canReadLeadership &&
       (slug !== "perfil-lideranca" || !ownReceipt))) return <UnavailableScreen denied />;
+  const requiredAction: Record<string, string> = {
+    "cadastro-evento": "politica.eventos.write",
+    "anotacoes-evento": "politica.eventos.ata.read",
+    "cartao-qr-assessor": canWriteLeadership ? leadershipWrite : leadershipRead,
+    pagamentos: "orcamento.financeiro.read",
+    reembolsos: "orcamento.financeiro.read",
+  };
+  if (requiredAction[slug] && !navigationContext?.effectivePermissionIds.includes(requiredAction[slug]))
+    return <UnavailableScreen denied />;
   if (pendingScreens.has(slug)) return <AppShell><IntegrationScreen /></AppShell>;
 
   // Telas internas dentro do AppShell
@@ -357,7 +374,12 @@ export function ScreenRouter({
       case "mapa-territorial":
         return <MapaTerritorialView />;
       case "agenda-oficial":
-        return <AgendaOficialView />;
+        return <OfficialAgendaConnectedView />;
+      case "cartao-qr-assessor":
+        return <AdvisorIntakeView />;
+      case "modo-recepcao":
+        return canReadLeadership ? <DiretorioLiderancasView initialReceptionOpen /> : <ReceptionView compact />;
+
       case "agenda-eventos":
         return <AgendaEventosView />;
       case "cadastro-evento":
@@ -377,6 +399,8 @@ export function ScreenRouter({
           : <DiretorioLiderancasView />;
       case "acervo-fotos":
         return <AcervoFotosView />;
+      case "portaria-checkin":
+        return <Suspense fallback={<WorkspaceLoading />}><PortariaNominalView /></Suspense>;
       case "comunicacao-segmentada":
         return <ComunicacaoSegmentadaView />;
       case "resumo-territorial-discurso":

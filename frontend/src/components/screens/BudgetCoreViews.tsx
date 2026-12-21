@@ -52,7 +52,9 @@ import { useMandato } from "@/components/MandatoProvider";
 import { useRegisterPageRefresh } from "@/components/PageRefreshProvider";
 import type { AmendmentRefreshProgress, AmendmentSearch } from "@/lib/backend/amendments";
 import { Badge, CursorCard, GlassPanel, Modal, PageHeader } from "@/components/ui/SpatialPrimitives";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { SpatialSkeleton } from "@/design-system";
+import { BudgetPdfExportDialog } from "./BudgetPdfExportDialog";
 
 export function DashboardExecutivoView() {
   const {
@@ -131,7 +133,13 @@ export function DashboardExecutivoView() {
   return <>
     {(context.isFetching || search.isFetching) && <LoadingIndicator compact>Revalidando retrato salvo…</LoadingIndicator>}
     {readError && keepPortrait && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível revalidar o retrato. Os dados salvos continuam visíveis com sua data de atualização.</p><button className="mt-2 underline" onClick={() => { void context.refetch(); void search.refetch(); }}>Tentar novamente</button></GlassPanel>}
-    <DashboardExecutiveContent data={adaptBudgetSearch(year, search.data)} position={adaptHousePosition(year, position.data)} snapshot={search.data} />
+    <DashboardExecutiveContent
+      data={adaptBudgetSearch(year, search.data)}
+      position={adaptHousePosition(year, position.data)}
+      snapshot={search.data}
+      positionLoading={position.isPending}
+      positionError={position.isError}
+    />
   </>;
 }
 
@@ -180,12 +188,13 @@ function DashboardExecutiveSkeleton() {
   );
 }
 
-function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetResponse; position: HousePosition; snapshot: AmendmentSearch }) {
+function DashboardExecutiveContent({ data, position, snapshot, positionLoading, positionError }: { data: BudgetResponse; position: HousePosition; snapshot: AmendmentSearch; positionLoading: boolean; positionError: boolean }) {
   const workspaceNavigation = useWorkspaceNavigationPrefetch();
   const {
     fiscalYear,
     selectedOrganKey,
     setSelectedOrganKey,
+    hasPermission,
   } = useMandato();
 
   const summary = data.executiveSummary;
@@ -286,6 +295,31 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
 
   return (
     <div className="legacy-dashboard flex flex-col gap-gutter-lg min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="text-label-sm uppercase text-light-primary dark:text-dark-primary">Orçamento</span>
+          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Dashboard Executivo</h1>
+          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Visão consolidada do retrato autorizado e das emendas selecionadas.</p>
+        </div>
+        <BudgetPdfExportDialog
+          dashboard={data}
+          position={position}
+          year={data.year}
+          showTrigger={false}
+          disabled={!hasPermission("orcamento.relatorios.export")}
+          filterSummary={selectedOrg ? `Órgão ${selectedOrg.shortName}` : "Todos os órgãos · Dashboard"}
+          rows={summary.bands.assignments.map(item => ({
+            code: item.amendment,
+            beneficiary: item.title,
+            uf: item.uf,
+            municipality: item.municipality,
+            budget: item.budget,
+            committed: item.committed,
+            paid: item.paid,
+            status: item.band,
+          }))}
+        />
+      </div>
       {/* Avisos que exigem atenção imediata permanecem acima dos indicadores. */}
       {(snapshot.readMode === "historical" || data.stale) && (
         <div
@@ -310,15 +344,21 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 Benchmark Parlamentar ({fiscalYear})
               </span>
               <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
-                {position.status === "partial" ? "Posição entre deputados conciliados" : "Posição na Câmara dos Deputados"}
+                {positionLoading ? "Posição parlamentar" : position.status === "partial" ? "Posição entre deputados conciliados" : "Posição na Câmara dos Deputados"}
               </h2>
             </div>
             <LegacyDashboardBadge tone={position.status === "available" ? "success" : "neutral"}>
-              {position.status === "available" ? "Posição publicada" : position.status === "partial" ? "Universo parcial" : "Posição indisponível"}
+              {positionLoading ? "Confirmando…" : positionError ? "Falha na consulta" : position.status === "available" ? "Posição publicada" : position.status === "partial" ? "Universo parcial" : "Posição indisponível"}
             </LegacyDashboardBadge>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          {positionLoading ? <div role="status" aria-label="Carregando posição parlamentar" className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            {(["w-20", "w-28", "w-32", "w-32"] as const).map((width, index) => <div key={index} className="flex flex-col gap-2">
+              <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{["Classificação", "Cota Paga", "Média dos conciliados", "Média estadual conciliada"][index]}</span>
+              <SpatialSkeleton className={`h-6 ${width} max-w-full`} />
+            </div>)}
+            <span className="sr-only">Confirmando a posição e a cota pessoal…</span>
+          </div> : <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
             <div className="flex flex-col gap-0.5">
               <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Classificação
@@ -360,7 +400,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 {position.stateAveragePaid != null ? money(position.stateAveragePaid) : percent(position.stateAveragePercentage)}
               </span>
             </div>
-          </div>
+          </div>}
         </CursorCard>
 
         <CursorCard className="lg:col-span-5 p-gutter-lg flex flex-col justify-between gap-3">
@@ -370,17 +410,21 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
                 Simulação de Execução
               </span>
               <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
-                {position.status !== "unavailable" && position.scenario
+                {positionLoading ? "Calculando posição simulada…" : position.status !== "unavailable" && position.scenario
                   ? `Posição simulada: ${position.scenario.rank}º${position.status === "partial" ? " entre conciliados" : " lugar"}`
                   : "Projeção indisponível"}
               </h2>
             </div>
             <LegacyDashboardBadge tone={position.scenario ? "success" : "neutral"}>
               <TrendingUp className="w-3.5 h-3.5" />
-              {position.scenario ? `Simulação${position.status === "partial" ? " · universo parcial" : ""}` : "Sem dados confirmados"}
+              {positionLoading ? "Aguardando posição" : position.scenario ? `Simulação${position.status === "partial" ? " · universo parcial" : ""}` : "Sem dados confirmados"}
             </LegacyDashboardBadge>
           </div>
-          {position.status !== "unavailable" && position.scenario ? (
+          {positionLoading ? <div role="status" className="flex flex-col gap-2">
+            <SpatialSkeleton className="h-4 w-full" />
+            <SpatialSkeleton className="h-4 w-11/12" />
+            <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Confirmando os dados públicos e a cota pessoal.</span>
+          </div> : position.status !== "unavailable" && position.scenario ? (
             <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
               Se os{" "}
               <strong className="text-light-primary dark:text-dark-primary tabular-nums">
@@ -2521,41 +2565,15 @@ export function ConsultaEmendasView() {
           )}
 
           {/* RODAPÉ DE PAGINAÇÃO */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              Exibindo 1–{filtered.length} de 28 emendas sincronizadas
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-outline dark:text-dark-outline cursor-pointer"
-              >
-                Anterior
-              </button>
-              {[1, 2, 3].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setCurrentPage(p)}
-                  className={
-                    currentPage === p
-                      ? "px-2.5 py-1 rounded prime-gradient text-light-on-primary text-label-sm tabular-nums cursor-pointer"
-                      : "px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums cursor-pointer"
-                  }
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(3, p + 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer"
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+          <SpatialPagination
+            label="Paginação das emendas"
+            page={currentPage}
+            pages={3}
+            total={28}
+            onPageChange={setCurrentPage}
+            summary={`Exibindo 1–${filtered.length} de 28 emendas sincronizadas`}
+            className="pt-2"
+          />
 
           {/* LIMITES DA CONSULTA */}
           <div className="bg-light-surface dark:bg-dark-surface rounded-lg atomic-border px-gutter-md py-3">
@@ -2872,41 +2890,15 @@ export function ConsultaEmendasView() {
           </div>
 
           {/* RODAPÉ DE PAGINAÇÃO DA TABELA */}
-          <div className="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
-            <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              Exibindo 1–{filtered.length} de 28 emendas sincronizadas
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-outline dark:text-dark-outline cursor-pointer"
-              >
-                Anterior
-              </button>
-              {[1, 2, 3].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setCurrentPage(p)}
-                  className={
-                    currentPage === p
-                      ? "px-2.5 py-1 rounded prime-gradient text-light-on-primary text-label-sm tabular-nums cursor-pointer"
-                      : "px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums cursor-pointer"
-                  }
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(3, p + 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer"
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+          <SpatialPagination
+            label="Paginação da tabela de emendas"
+            page={currentPage}
+            pages={3}
+            total={28}
+            onPageChange={setCurrentPage}
+            summary={`Exibindo 1–${filtered.length} de 28 emendas sincronizadas`}
+            className="border-t border-light-outline-variant bg-light-surface-variant/30 px-gutter-md py-3 dark:border-dark-outline-variant dark:bg-dark-surface-variant/30"
+          />
         </section>
       )}
 

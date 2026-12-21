@@ -1,0 +1,1041 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AP04 — Cartão Privado &amp; Captação QR V2 (Desktop) — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="9b7502e213d0720c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    [hidden] { display: none !important; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 12px;
+      min-height: calc(100vh - 24px);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 12px 40px rgba(10, 42, 114, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow: 0 16px 48px rgba(2, 6, 21, 0.55), inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(10, 42, 114, 0.08), 0px 8px 20px rgba(10, 42, 114, 0.06), 0px 22px 42px rgba(10, 42, 114, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(2, 6, 21, 0.65), 0px 10px 24px rgba(2, 6, 21, 0.5), 0px 24px 48px rgba(10, 42, 114, 0.18), inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn {
+      box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08);
+    }
+    .atomic-border { border: 1px solid rgba(10, 42, 114, 0.10); }
+    .dark .atomic-border { border: 1px solid rgba(166, 197, 255, 0.16); }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-screen flex flex-col frosted-screen-container">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a href="../executive-dashboard/DashboardExecutivo.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <a href="../gestao-acessos/GestaoAcessos.html" aria-current="page" class="px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg"><span data-design-text-token="label-lg">Gestão do Gabinete</span></a>
+          <a href="../posicao-camara/PosicaoCamara.html" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Legislativo</span></a>
+          <a href="../executive-dashboard/DashboardExecutivo.html" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Orçamento</span></a>
+          <a href="../meu-resultado/MeuResultadoDesktop.html" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><span data-design-text-token="body-sm">Atuação Política</span></a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Notificações" class="relative inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center font-headline text-label-sm">CM</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Carlos Mendes</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+        <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Gestão do Gabinete</span>
+        <span class="text-light-outline dark:text-dark-outline">•</span>
+        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">AP04 — Cartão Privado &amp; Captação QR (V2)</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <label class="inline-flex items-center gap-1.5 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span>Estado da tela:</span>
+          <select id="view-state-select" onchange="setViewState(this.value)" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">
+            <option value="normal">Normal (Operacional)</option>
+            <option value="loading">Carregando</option>
+            <option value="empty">Vazio (Sem capturas)</option>
+            <option value="error">Erro de carregamento</option>
+            <option value="denied">Sem acesso</option>
+          </select>
+        </label>
+        <a href="../ap04-formulario-publico-v2/Ap04FormularioPublicoV2.html" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">
+          <span class="material-symbols-outlined shrink-0" aria-hidden="true">open_in_new</span>
+          <span data-design-text-token="label-sm">Ver Formulário Público V2</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- CORPO -->
+    <div class="flex-1 flex items-start gap-gutter-md p-gutter-md">
+      <aside id="sidebar" class="sticky top-32 w-60 shrink-0 min-h-screen rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md shadow-soft-premium atomic-border flex flex-col justify-between p-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2.5 py-2 mb-1">
+            <span class="sidebar-label text-label-sm uppercase text-light-outline dark:text-dark-outline">Gestão do Gabinete</span>
+            <button type="button" onclick="toggleSidebar()" aria-label="Recolher menu lateral" class="inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline dark:text-dark-outline">
+              <span id="sidebar-chevron" class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+          </div>
+          <a href="../gestao-acessos/GestaoAcessos.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">admin_panel_settings</span><span class="sidebar-label" data-design-text-token="body-sm">Equipe &amp; Permissões</span></a>
+          <a href="../meu-perfil/MeuPerfil.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">badge</span><span class="sidebar-label" data-design-text-token="body-sm">Meu Perfil</span></a>
+          <a href="#" aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">qr_code_2</span><span class="sidebar-label" data-design-text-token="body-sm">Cartão Privado V2</span></a>
+          <a href="../diretorio-liderancas-operacional-v2/DiretorioOperacionalV2.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">groups</span><span class="sidebar-label" data-design-text-token="body-sm">Diretório V2</span></a>
+          <a href="../ap05-modo-recepcao/Ap05ModoRecepcao.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">support_agent</span><span class="sidebar-label" data-design-text-token="body-sm">Modo Recepção AP05</span></a>
+        </div>
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="../certificado-apis/CertificadoApis.html" class="flex items-center gap-3 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-body-sm whitespace-nowrap"><span class="material-symbols-outlined shrink-0" aria-hidden="true">settings</span><span class="sidebar-label" data-design-text-token="body-sm">Certificado A1 &amp; APIs</span></a>
+        </div>
+      </aside>
+
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <main class="p-gutter-md flex-1 flex flex-col gap-gutter-lg min-w-0">
+
+          <!-- CABEÇALHO -->
+          <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+            <div class="flex flex-col gap-1 max-w-prose">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">AP04 • Variante V2</span>
+                <span class="px-2 py-0.5 rounded bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm">Dados sintéticos</span>
+              </div>
+              <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Cartão Privado do Assessor &amp; Capturas por Link</h1>
+              <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                Emita links temporários, selecione qualquer link emitido para ver seus contadores e capturas paginadas (20 por página) e compare o desempenho por assessor.
+              </p>
+            </div>
+          </div>
+
+          <!-- ESTADO: CARREGANDO -->
+          <section id="state-loading" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+            <div class="lg:col-span-5 rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-4 animate-pulse">
+              <div class="h-5 w-40 rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+              <div class="h-40 w-full rounded-lg bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+              <div class="h-10 w-full rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+            </div>
+            <div class="lg:col-span-7 rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3 animate-pulse">
+              <div class="h-5 w-56 rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+              <div class="h-14 w-full rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+              <div class="h-14 w-full rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+              <div class="h-14 w-full rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+            </div>
+          </section>
+
+          <!-- ESTADO: ERRO -->
+          <section id="state-error" class="hidden rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-lg shadow-soft-premium atomic-border flex-col items-center text-center gap-3">
+            <span class="w-12 h-12 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container flex items-center justify-center">
+              <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            </span>
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Não foi possível carregar o cartão privado</h2>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">O serviço de emissão de links temporários e capturas não respondeu. Tente novamente em instantes.</p>
+            <button type="button" onclick="setViewState(&#39;normal&#39;)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg shadow-soft-btn">
+              <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+              <span>Tentar novamente</span>
+            </button>
+          </section>
+
+          <!-- ESTADO: SEM ACESSO -->
+          <section id="state-denied" class="hidden rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-lg shadow-soft-premium atomic-border flex-col items-center text-center gap-3">
+            <span class="w-12 h-12 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container flex items-center justify-center">
+              <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+            </span>
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Sem autorização para cartão privado</h2>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">Seu perfil atual não possui permissão para emitir links de captação nem visualizar capturas do gabinete.</p>
+          </section>
+
+          <!-- CONTEÚDO NORMAL / VAZIO -->
+          <div id="state-main" class="flex flex-col gap-gutter-lg">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-start">
+
+              <!-- COLUNA ESQUERDA: EMISSÃO + LINKS SELECIONÁVEIS COM CONTADORES + QR + CÓPIA + REVOGAÇÃO -->
+              <section aria-label="Cartão privado de emissão" class="lg:col-span-5 rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-gutter-md">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex flex-col min-w-0">
+                    <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-primary dark:text-dark-primary truncate">Cartão Privado • Assessoria</span>
+                    <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Links de Captação &amp; QR</h2>
+                  </div>
+                  <span id="link-status-badge" class="px-2.5 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm whitespace-nowrap shrink-0">Aguardando seleção</span>
+                </div>
+
+                <!-- EMISSÃO COM VALIDADE (24H / 7 DIAS) -->
+                <div class="rounded-md bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 p-3 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
+                  <label class="flex flex-col gap-1">
+                    <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Validade para nova emissão</span>
+                    <select id="validity-select" class="w-full px-3 py-2 rounded bg-light-surface dark:bg-dark-surface text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                      <option value="24h">24 horas (Evento único)</option>
+                      <option value="7d" selected>7 dias (Agenda regional)</option>
+                    </select>
+                  </label>
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="validity-info" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Selecione um link emitido ou emita um novo</span>
+                    <button type="button" id="issue-btn" onclick="issueNewLink()" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-sm shadow-soft-btn">
+                      <span class="material-symbols-outlined" aria-hidden="true">add_link</span>
+                      <span>Emitir link</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- SELETOR PAGINADO: LINKS EMITIDOS COM CONTADORES -->
+                <div class="rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 p-3 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Links emitidos</span>
+                    <span id="links-page-info" class="text-label-sm text-light-outline dark:text-dark-outline tabular-nums">1–3 de 6</span>
+                  </div>
+                  <div id="issued-links-list" role="listbox" aria-label="Links emitidos" class="flex flex-col gap-2">
+                    <!-- preenchido via JS -->
+                  </div>
+                  <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                    <button type="button" id="links-prev-btn" onclick="changeLinksPage(-1)" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface disabled:opacity-40">Links anteriores</button>
+                    <button type="button" id="links-next-btn" onclick="changeLinksPage(1)" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface disabled:opacity-40">Mais links</button>
+                  </div>
+                </div>
+
+                <!-- ESTADO DE RECUPERAÇÃO DO LINK EMITIDO -->
+                <div id="link-recovery-loading" class="hidden rounded-md bg-light-primary-container/60 dark:bg-dark-primary-container/60 border border-light-primary/30 dark:border-dark-primary/30 px-3 py-2.5 flex items-center gap-2 text-body-sm text-light-on-primary-container dark:text-dark-on-primary-container">
+                  <span class="material-symbols-outlined animate-spin" aria-hidden="true">progress_activity</span>
+                  <span>Recuperando link emitido...</span>
+                </div>
+
+                <div id="link-recovery-error" class="hidden rounded-md bg-light-error-container dark:bg-dark-error-container px-3 py-2.5 flex items-center justify-between gap-2 text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
+                  <span>Falha ao recuperar link emitido.</span>
+                  <button type="button" onclick="retryRecoverLink()" class="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface text-label-sm shrink-0">Tentar novamente</button>
+                </div>
+
+                <div id="link-rotated-notice" class="hidden rounded-md bg-light-tertiary-container/70 dark:bg-dark-tertiary-container/70 border border-light-tertiary/40 dark:border-dark-tertiary/40 px-3 py-2.5 flex items-start gap-2 text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">
+                  <span class="material-symbols-outlined shrink-0 mt-0.5" aria-hidden="true">key_off</span>
+                  <span>Link indisponível para cópia devido à rotação de chave. O botão Revogar permanece disponível.</span>
+                </div>
+
+                <!-- QR CODE -->
+                <div id="qr-container" class="rounded-lg bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 p-gutter-md flex flex-col items-center gap-3 border border-light-outline-variant dark:border-dark-outline-variant">
+                  <label class="w-full flex items-start gap-2.5 p-2.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+                    <input id="qr-confirm-checkbox" type="checkbox" disabled onchange="toggleQrConfirmation()" class="mt-0.5 rounded border-light-outline-variant text-light-primary disabled:opacity-40">
+                    <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Confirmo a exibição do QR Code para captação presencial autorizada.</span>
+                  </label>
+
+                  <div id="qr-locked-box" class="w-full py-5 px-4 rounded bg-light-surface dark:bg-dark-surface border border-dashed border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center text-center gap-2">
+                    <span class="material-symbols-outlined text-light-outline dark:text-dark-outline" aria-hidden="true">qr_code_2</span>
+                    <span id="qr-locked-title" class="text-label-lg text-light-on-surface dark:text-dark-on-surface">QR Code indisponível</span>
+                    <span id="qr-locked-desc" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Selecione um link ativo com token disponível ou emita um novo link para liberar o QR.</span>
+                  </div>
+
+                  <div id="qr-unlocked-box" class="hidden flex flex-col items-center gap-2">
+                    <div class="p-3 rounded bg-light-surface shadow-soft-btn">
+                      <svg width="136" height="136" viewBox="0 0 144 144" role="img" aria-label="QR Code confirmado pelo serviço">
+                        <rect width="144" height="144" fill="#FFFFFF"></rect>
+                        <rect x="12" y="12" width="36" height="36" fill="#0F172A"></rect>
+                        <rect x="18" y="18" width="24" height="24" fill="#FFFFFF"></rect>
+                        <rect x="24" y="24" width="12" height="12" fill="#0A2A72"></rect>
+                        <rect x="96" y="12" width="36" height="36" fill="#0F172A"></rect>
+                        <rect x="102" y="18" width="24" height="24" fill="#FFFFFF"></rect>
+                        <rect x="108" y="24" width="12" height="12" fill="#0A2A72"></rect>
+                        <rect x="12" y="96" width="36" height="36" fill="#0F172A"></rect>
+                        <rect x="18" y="102" width="24" height="24" fill="#FFFFFF"></rect>
+                        <rect x="24" y="108" width="12" height="12" fill="#0A2A72"></rect>
+                        <rect x="60" y="18" width="12" height="12" fill="#0F172A"></rect>
+                        <rect x="78" y="18" width="12" height="12" fill="#0F172A"></rect>
+                        <rect x="54" y="54" width="36" height="36" fill="#0A2A72"></rect>
+                        <rect x="62" y="62" width="20" height="20" fill="#FFFFFF"></rect>
+                        <rect x="68" y="68" width="8" height="8" fill="#0F172A"></rect>
+                        <rect x="96" y="60" width="12" height="24" fill="#0F172A"></rect>
+                        <rect x="60" y="96" width="12" height="18" fill="#0F172A"></rect>
+                        <rect x="96" y="114" width="12" height="18" fill="#0F172A"></rect>
+                        <rect x="114" y="114" width="18" height="18" fill="#0F172A"></rect>
+                      </svg>
+                    </div>
+                    <span class="text-label-sm text-light-secondary dark:text-dark-secondary">QR liberado após emissão confirmada pelo serviço</span>
+                  </div>
+                </div>
+
+                <!-- CÓPIA COM FALLBACK MANUAL + REVOGAR -->
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center gap-2">
+                    <input id="issued-link-input" type="text" readonly value placeholder="Aguardando link emitido..." class="flex-1 min-w-0 px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                    <button type="button" id="copy-btn" disabled onclick="copyLinkWithFallback()" class="inline-flex shrink-0 items-center gap-1.5 px-3 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">
+                      <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
+                      <span>Copiar</span>
+                    </button>
+                  </div>
+
+                  <div id="copy-feedback" class="hidden text-label-sm text-light-secondary dark:text-dark-secondary">Link copiado para a área de transferência.</div>
+
+                  <div id="manual-fallback-box" class="rounded bg-light-tertiary-container/60 dark:bg-dark-tertiary-container/60 border border-light-tertiary/40 dark:border-dark-tertiary/40 p-2.5 flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-label-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Fallback de cópia manual</span>
+                      <button type="button" id="select-manual-btn" disabled onclick="selectManualLink()" class="text-label-sm text-light-primary dark:text-dark-primary underline disabled:opacity-40">Selecionar texto</button>
+                    </div>
+                    <span class="text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Se o bloqueio do navegador impedir a cópia automática, selecione o campo acima e pressione Ctrl+C.</span>
+                  </div>
+
+                  <button type="button" id="revoke-btn" disabled onclick="revokeLink()" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm disabled:opacity-40">
+                    <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                    <span>Revogar link</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- COLUNA DIREITA: CAPTURAS POR LINK + FILTROS + PAGINAÇÃO INDEPENDENTE (20 REGISTROS) -->
+              <section aria-label="Capturas do link selecionado" class="lg:col-span-7 rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-gutter-md">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
+                  <div class="flex flex-col min-w-0">
+                    <span id="captures-link-eyebrow" data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline truncate">Capturas do Link • cm04-7d-8f2a</span>
+                    <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Registros Capturados</h2>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <span id="kpi-recebidos" class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm tabular-nums">26 recebidos</span>
+                    <span id="kpi-aceitos" class="px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm tabular-nums">12 aceitos</span>
+                    <span id="kpi-retirados" class="px-2.5 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm tabular-nums">2 retirados</span>
+                  </div>
+                </div>
+
+                <!-- FILTROS DAS CAPTURAS -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div class="sm:col-span-6 relative">
+                    <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-light-outline dark:text-dark-outline" aria-hidden="true">search</span>
+                    <input id="captures-search" type="search" oninput="resetCapturesPageAndRender()" placeholder="Buscar nome, município ou contato..." aria-label="Buscar capturas" class="w-full pl-8 pr-3 py-1.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant">
+                  </div>
+                  <select id="captures-filter-type" onchange="resetCapturesPageAndRender()" aria-label="Filtrar por perfil" class="sm:col-span-3 px-2.5 py-1.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant">
+                    <option value>Todos os perfis</option>
+                    <option value="Liderança">Liderança</option>
+                    <option value="Eleitor">Eleitor</option>
+                  </select>
+                  <select id="captures-filter-status" onchange="resetCapturesPageAndRender()" aria-label="Filtrar por situação" class="sm:col-span-3 px-2.5 py-1.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant">
+                    <option value>Todas situações</option>
+                    <option value="recebido">Recebido</option>
+                    <option value="aceito">Aceito</option>
+                    <option value="retirado">Retirado</option>
+                  </select>
+                </div>
+
+                <!-- LISTA VAZIA -->
+                <div id="captures-empty" class="hidden py-10 px-4 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-dashed border-light-outline-variant dark:border-dark-outline-variant flex-col items-center text-center gap-2">
+                  <span class="material-symbols-outlined text-light-outline dark:text-dark-outline" aria-hidden="true">inbox</span>
+                  <span class="text-title-md font-headline text-light-on-surface dark:text-dark-on-surface">Nenhuma captura encontrada</span>
+                  <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">Nenhum registro corresponde ao link ou aos filtros selecionados.</span>
+                </div>
+
+                <!-- LISTA PAGINADA (20 REGISTROS POR PÁGINA) -->
+                <div id="captures-list" class="flex flex-col gap-2">
+                  <!-- preenchido via JS -->
+                </div>
+
+                <!-- PAGINAÇÃO INDEPENDENTE DE 20 REGISTROS -->
+                <div id="captures-pagination" class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3">
+                  <span id="pagination-info" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Página 1 de 2 • Exibindo 20 de 26 (20/pág.)</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="prev-page-btn" onclick="changePage(-1)" class="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface text-label-sm disabled:opacity-40">Anterior</button>
+                    <button type="button" id="next-page-btn" onclick="changePage(1)" class="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface text-label-sm disabled:opacity-40">Próxima</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- COMPARAÇÃO AGREGADA POR ASSESSOR -->
+            <section aria-label="Comparação agregada por assessor" class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Desempenho da Equipe</span>
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Comparação Agregada por Assessor</h2>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm tabular-nums">4 assessores ativos</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border-b border-light-outline-variant dark:border-dark-outline-variant text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <th class="px-3 py-2">Assessor(a)</th>
+                      <th class="px-3 py-2 text-right">Links emitidos</th>
+                      <th class="px-3 py-2 text-right">Recebidos</th>
+                      <th class="px-3 py-2 text-right">Aceitos</th>
+                      <th class="px-3 py-2 text-right">Retirados</th>
+                      <th class="px-3 py-2 text-right">Taxa de aceite</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant text-body-sm tabular-nums">
+                    <tr>
+                      <td class="px-3 py-2.5 font-medium text-light-on-surface dark:text-dark-on-surface">Carlos Mendes (Você)</td>
+                      <td class="px-3 py-2.5 text-right">6</td>
+                      <td class="px-3 py-2.5 text-right font-mono">42</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-secondary dark:text-dark-secondary">21</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-error dark:text-dark-error">4</td>
+                      <td class="px-3 py-2.5 text-right font-mono">50,0%</td>
+                    </tr>
+                    <tr>
+                      <td class="px-3 py-2.5 font-medium text-light-on-surface dark:text-dark-on-surface">Ana Beatriz Souza</td>
+                      <td class="px-3 py-2.5 text-right">5</td>
+                      <td class="px-3 py-2.5 text-right font-mono">38</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-secondary dark:text-dark-secondary">24</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-error dark:text-dark-error">2</td>
+                      <td class="px-3 py-2.5 text-right font-mono">63,2%</td>
+                    </tr>
+                    <tr>
+                      <td class="px-3 py-2.5 font-medium text-light-on-surface dark:text-dark-on-surface">Lucas Ferreira</td>
+                      <td class="px-3 py-2.5 text-right">4</td>
+                      <td class="px-3 py-2.5 text-right font-mono">29</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-secondary dark:text-dark-secondary">15</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-error dark:text-dark-error">3</td>
+                      <td class="px-3 py-2.5 text-right font-mono">51,7%</td>
+                    </tr>
+                    <tr>
+                      <td class="px-3 py-2.5 font-medium text-light-on-surface dark:text-dark-on-surface">Mariana Costa</td>
+                      <td class="px-3 py-2.5 text-right">3</td>
+                      <td class="px-3 py-2.5 text-right font-mono">19</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-secondary dark:text-dark-secondary">11</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-light-error dark:text-dark-error">1</td>
+                      <td class="px-3 py-2.5 text-right font-mono">57,9%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+        </main>
+
+        <footer class="bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-4">
+          <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">AP04 • Cartão Privado V2 (Mandato Prime)</span>
+          <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline">Rastreável • Variante Atualizada</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLE_NAMES = [
+      'Marcos Vinícius Lima', 'Fernanda Souza Costa', 'Roberto Almeida Neto', 'Patrícia Oliveira Dias',
+      'Eduardo Henrique Ramos', 'Luciana Martins Ferreira', 'Gabriel Santos Rocha', 'Camila Andrade Silva',
+      'Thiago Pereira Moura', 'Aline Cardoso Borges', 'Bruno César Nogueira', 'Juliana Ribeiro Campos',
+      'Rafael Teixeira Duarte', 'Beatriz Gomes Carvalho', 'Henrique Barbosa Lima', 'Larissa Monteiro Alves',
+      'Diego Farias Mendonça', 'Renata Cavalcanti Dias', 'Gustavo Peixoto Araújo', 'Vanessa Correia Nunes',
+      'Rodrigo Siqueira Melo', 'Tatiana Vasconcelos Luz', 'Felipe Azevedo Castro', 'Priscila Duarte Morais',
+      'Leonardo Cunha Freitas', 'Simone Tavares Pinto'
+    ];
+    const SAMPLE_CITIES = [
+      { city: 'Campinas/SP', ibge: '3509502' },
+      { city: 'Sorocaba/SP', ibge: '3552205' },
+      { city: 'Ribeirão Preto/SP', ibge: '3543402' },
+      { city: 'Uberlândia/MG', ibge: '3170206' },
+      { city: 'Londrina/PR', ibge: '4113700' }
+    ];
+    const SAMPLE_CARGOS = ['Prefeito(a)', 'Vereador(a)', 'Gestor(a) de Saúde', 'Liderança Comunitária'];
+    const SAMPLE_PARTIDOS = ['MDB', 'PL', 'PSD', 'UNIÃO', 'Sem partido'];
+
+    function buildCapturesForLink(linkId, total, acceptedCount, withdrawnCount, baseTime) {
+      const list = [];
+      for (let i = 0; i < total; i++) {
+        const isLeader = i % 3 !== 2;
+        let status = 'recebido';
+        if (i < acceptedCount) status = 'aceito';
+        else if (i < acceptedCount + withdrawnCount) status = 'retirado';
+        const name = SAMPLE_NAMES[i % SAMPLE_NAMES.length] + (i >= SAMPLE_NAMES.length ? ` (${i + 1})` : '');
+        const loc = SAMPLE_CITIES[i % SAMPLE_CITIES.length];
+        list.push({
+          id: `${linkId}-c${i + 1}`,
+          linkId,
+          name,
+          profileType: isLeader ? 'Liderança' : 'Eleitor',
+          cargo: isLeader ? SAMPLE_CARGOS[i % SAMPLE_CARGOS.length] : 'Eleitor',
+          partido: isLeader ? SAMPLE_PARTIDOS[i % SAMPLE_PARTIDOS.length] : '',
+          city: loc.city,
+          ibge: loc.ibge,
+          phone: `(19) 99${String(100 + i).padStart(3, '0')}-${String(4000 + i * 17).slice(0, 4)}`,
+          email: `contato${i + 1}@mandatoprime.org.br`,
+          time: `${baseTime} • ${String(18 - (i % 10)).padStart(2, '0')}:${String((i * 7) % 60).padStart(2, '0')}`,
+          status
+        });
+      }
+      return list;
+    }
+
+    const CAPTURES_BY_LINK = {
+      'lnk-01': buildCapturesForLink('lnk-01', 26, 12, 2, '21/12'),
+      'lnk-02': buildCapturesForLink('lnk-02', 8, 5, 1, '20/12'),
+      'lnk-03': buildCapturesForLink('lnk-03', 5, 3, 1, '19/12'),
+      'lnk-04': buildCapturesForLink('lnk-04', 3, 1, 0, '18/12'),
+      'lnk-05': [],
+      'lnk-06': []
+    };
+
+    const STORAGE_KEY_LINKS = 'ap04_v2_issued_links';
+    const STORAGE_KEY_SELECTED = 'ap04_v2_selected_link_id';
+
+    const DEFAULT_LINKS = [
+      { id: 'lnk-01', code: 'cm04-7d-8f2a', validityLabel: '7 dias', expiresAt: '28/12/2026 23:59', status: 'ativo', tokenAvailable: true, url: 'https://mp.leg.br/elena-vance/cm04-7d-8f2a', stats: { recebidos: 26, aceitos: 12, retirados: 2 } },
+      { id: 'lnk-02', code: 'cm04-24h-k9p1', validityLabel: '24 horas', expiresAt: '22/12/2026 11:30', status: 'ativo', tokenAvailable: false, url: '', stats: { recebidos: 8, aceitos: 5, retirados: 1 } },
+      { id: 'lnk-03', code: 'cm04-7d-3m8x', validityLabel: '7 dias', expiresAt: '20/12/2026 23:59', status: 'expirado', tokenAvailable: false, url: '', stats: { recebidos: 5, aceitos: 3, retirados: 1 } },
+      { id: 'lnk-04', code: 'cm04-24h-7b4n', validityLabel: '24 horas', expiresAt: '19/12/2026 18:00', status: 'revogado', tokenAvailable: false, url: '', stats: { recebidos: 3, aceitos: 1, retirados: 0 } },
+      { id: 'lnk-05', code: 'cm04-7d-1q5w', validityLabel: '7 dias', expiresAt: '15/12/2026 23:59', status: 'expirado', tokenAvailable: false, url: '', stats: { recebidos: 0, aceitos: 0, retirados: 0 } },
+      { id: 'lnk-06', code: 'cm04-24h-9z2c', validityLabel: '24 horas', expiresAt: '12/12/2026 14:00', status: 'revogado', tokenAvailable: false, url: '', stats: { recebidos: 0, aceitos: 0, retirados: 0 } }
+    ];
+
+    let ISSUED_LINKS = [];
+    let selectedLinkId = null;
+    let linksPage = 1;
+    const linksPageSize = 3;
+    let recoveryTimer = null;
+    let recoveryState = 'idle';
+
+    let viewState = 'normal';
+    let currentPage = 1;
+    const pageSize = 20;
+
+    function loadPersistedLinks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_LINKS);
+        ISSUED_LINKS = raw ? JSON.parse(raw) : DEFAULT_LINKS.map(l => ({ ...l, stats: { ...l.stats } }));
+        if (!Array.isArray(ISSUED_LINKS) || ISSUED_LINKS.length === 0) {
+          ISSUED_LINKS = DEFAULT_LINKS.map(l => ({ ...l, stats: { ...l.stats } }));
+        }
+        const savedId = localStorage.getItem(STORAGE_KEY_SELECTED);
+        selectedLinkId = ISSUED_LINKS.some(l => l.id === savedId) ? savedId : ISSUED_LINKS[0].id;
+      } catch (e) {
+        ISSUED_LINKS = DEFAULT_LINKS.map(l => ({ ...l, stats: { ...l.stats } }));
+        selectedLinkId = ISSUED_LINKS[0].id;
+      }
+      const idx = ISSUED_LINKS.findIndex(l => l.id === selectedLinkId);
+      linksPage = idx >= 0 ? Math.floor(idx / linksPageSize) + 1 : 1;
+      savePersistedLinks();
+      renderIssuedLinks();
+      applySelectedLinkUI(getSelectedLink());
+    }
+
+    function savePersistedLinks() {
+      try {
+        localStorage.setItem(STORAGE_KEY_LINKS, JSON.stringify(ISSUED_LINKS));
+        if (selectedLinkId) localStorage.setItem(STORAGE_KEY_SELECTED, selectedLinkId);
+      } catch (e) {}
+    }
+
+    function getSelectedLink() {
+      return ISSUED_LINKS.find(l => l.id === selectedLinkId) || null;
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    let collapsed = false;
+    function toggleSidebar() {
+      collapsed = !collapsed;
+      const sidebar = document.getElementById('sidebar');
+      const chevron = document.getElementById('sidebar-chevron');
+      sidebar.classList.toggle('w-60', !collapsed);
+      sidebar.classList.toggle('w-16', collapsed);
+      chevron.textContent = collapsed ? 'chevron_right' : 'chevron_left';
+      document.querySelectorAll('.sidebar-label').forEach(el => el.classList.toggle('hidden', collapsed));
+    }
+
+    function setViewState(next) {
+      viewState = next;
+      document.getElementById('view-state-select').value = next;
+      document.getElementById('state-loading').classList.toggle('hidden', next !== 'loading');
+      document.getElementById('state-error').classList.toggle('hidden', next !== 'error');
+      document.getElementById('state-error').classList.toggle('flex', next === 'error');
+      document.getElementById('state-denied').classList.toggle('hidden', next !== 'denied');
+      document.getElementById('state-denied').classList.toggle('flex', next === 'denied');
+      const isMain = next === 'normal' || next === 'empty';
+      document.getElementById('state-main').classList.toggle('hidden', !isMain);
+      renderCaptures();
+    }
+
+    function changeLinksPage(delta) {
+      const totalPages = Math.max(1, Math.ceil(ISSUED_LINKS.length / linksPageSize));
+      linksPage = Math.max(1, Math.min(totalPages, linksPage + delta));
+      renderIssuedLinks();
+    }
+
+    function renderIssuedLinks() {
+      const listEl = document.getElementById('issued-links-list');
+      const total = ISSUED_LINKS.length;
+      const totalPages = Math.max(1, Math.ceil(total / linksPageSize));
+      if (linksPage > totalPages) linksPage = totalPages;
+      const start = (linksPage - 1) * linksPageSize;
+      const slice = ISSUED_LINKS.slice(start, start + linksPageSize);
+
+      const statusMeta = {
+        ativo: { label: 'Ativo', cls: 'bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container' },
+        revogado: { label: 'Revogado', cls: 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container' },
+        expirado: { label: 'Expirado', cls: 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant' }
+      };
+
+      listEl.innerHTML = slice.map(item => {
+        const isSelected = item.id === selectedLinkId;
+        const meta = statusMeta[item.status] || statusMeta.expirado;
+        const st = item.stats || { recebidos: 0, aceitos: 0, retirados: 0 };
+        return `
+          <button type="button" role="option" aria-selected="${isSelected}" onclick="selectIssuedLink('${item.id}')" class="w-full text-left px-2.5 py-2 rounded border transition-colors flex flex-col gap-1.5 ${isSelected ? 'bg-light-primary-container/70 dark:bg-dark-primary-container/70 border-light-primary dark:border-dark-primary' : 'bg-light-surface dark:bg-dark-surface border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant/60 dark:hover:bg-dark-surface-variant/60'}">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">${item.code}</span>
+              <span class="px-2 py-0.5 rounded-full text-label-sm shrink-0 ${meta.cls}">${meta.label}</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              <span>Val.: ${item.expiresAt}</span>
+              <span class="font-mono text-mono-sm">Rec: ${st.recebidos} • Ac: ${st.aceitos} • Ret: ${st.retirados}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const end = Math.min(start + slice.length, total);
+      document.getElementById('links-page-info').textContent = `${start + 1}–${end} de ${total}`;
+      document.getElementById('links-prev-btn').disabled = linksPage <= 1;
+      document.getElementById('links-next-btn').disabled = linksPage >= totalPages;
+    }
+
+    function selectIssuedLink(id, simulateFailure = false) {
+      selectedLinkId = id;
+      currentPage = 1;
+      savePersistedLinks();
+      renderIssuedLinks();
+
+      if (recoveryTimer) clearTimeout(recoveryTimer);
+      recoveryState = 'loading';
+      updateRecoveryBanners();
+
+      recoveryTimer = setTimeout(() => {
+        if (simulateFailure) {
+          recoveryState = 'error';
+          updateRecoveryBanners();
+          return;
+        }
+        recoveryState = 'idle';
+        updateRecoveryBanners();
+        applySelectedLinkUI(getSelectedLink());
+        renderCaptures();
+      }, 240);
+    }
+
+    function retryRecoverLink() {
+      if (!selectedLinkId) return;
+      selectIssuedLink(selectedLinkId, false);
+    }
+
+    function updateRecoveryBanners() {
+      const loadingEl = document.getElementById('link-recovery-loading');
+      const errorEl = document.getElementById('link-recovery-error');
+      const rotatedEl = document.getElementById('link-rotated-notice');
+
+      loadingEl.classList.toggle('hidden', recoveryState !== 'loading');
+      errorEl.classList.toggle('hidden', recoveryState !== 'error');
+
+      if (recoveryState === 'loading' || recoveryState === 'error') {
+        rotatedEl.classList.add('hidden');
+        document.getElementById('qr-confirm-checkbox').disabled = true;
+        document.getElementById('copy-btn').disabled = true;
+        document.getElementById('select-manual-btn').disabled = true;
+        document.getElementById('revoke-btn').disabled = true;
+      }
+    }
+
+    function applySelectedLinkUI(link) {
+      const badge = document.getElementById('link-status-badge');
+      const input = document.getElementById('issued-link-input');
+      const info = document.getElementById('validity-info');
+      const qrCheck = document.getElementById('qr-confirm-checkbox');
+      const copyBtn = document.getElementById('copy-btn');
+      const selectBtn = document.getElementById('select-manual-btn');
+      const revokeBtn = document.getElementById('revoke-btn');
+      const rotatedEl = document.getElementById('link-rotated-notice');
+      const qrLockedTitle = document.getElementById('qr-locked-title');
+      const qrLockedDesc = document.getElementById('qr-locked-desc');
+
+      if (!link) return;
+
+      qrCheck.checked = false;
+      document.getElementById('qr-locked-box').classList.remove('hidden');
+      document.getElementById('qr-unlocked-box').classList.add('hidden');
+
+      if (link.status === 'ativo' && link.tokenAvailable) {
+        badge.textContent = 'Ativo (Confirmado)';
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm whitespace-nowrap shrink-0';
+        input.value = link.url;
+        input.placeholder = '';
+        info.textContent = `Confirmado pelo serviço • Expira em ${link.expiresAt}`;
+        rotatedEl.classList.add('hidden');
+        qrCheck.disabled = false;
+        copyBtn.disabled = false;
+        selectBtn.disabled = false;
+        revokeBtn.disabled = false;
+        qrLockedTitle.textContent = 'QR Code oculto';
+        qrLockedDesc.textContent = 'Marque a confirmação acima para liberar a exibição do QR.';
+      } else if (link.status === 'ativo' && !link.tokenAvailable) {
+        badge.textContent = 'Ativo (Sem token)';
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm whitespace-nowrap shrink-0';
+        input.value = '';
+        input.placeholder = 'Link indisponível para cópia';
+        info.textContent = `Ativo • Expira em ${link.expiresAt} • Chave rotacionada`;
+        rotatedEl.classList.remove('hidden');
+        qrCheck.disabled = true;
+        copyBtn.disabled = true;
+        selectBtn.disabled = true;
+        revokeBtn.disabled = false;
+        qrLockedTitle.textContent = 'QR Code indisponível';
+        qrLockedDesc.textContent = 'Chave atual não permite recuperar o QR deste link, mas a revogação permanece disponível.';
+      } else if (link.status === 'revogado') {
+        badge.textContent = 'Revogado';
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm whitespace-nowrap shrink-0';
+        input.value = '';
+        input.placeholder = 'Link revogado';
+        info.textContent = 'Link revogado • Selecione outro link emitido ou emita um novo';
+        rotatedEl.classList.add('hidden');
+        qrCheck.disabled = true;
+        copyBtn.disabled = true;
+        selectBtn.disabled = true;
+        revokeBtn.disabled = true;
+        qrLockedTitle.textContent = 'QR Code indisponível';
+        qrLockedDesc.textContent = 'Este link foi revogado. Selecione outro link ativo ou emita um novo.';
+      } else {
+        badge.textContent = 'Expirado';
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm whitespace-nowrap shrink-0';
+        input.value = '';
+        input.placeholder = 'Link expirado';
+        info.textContent = `Expirado em ${link.expiresAt} • Selecione outro link ou emita um novo`;
+        rotatedEl.classList.add('hidden');
+        qrCheck.disabled = true;
+        copyBtn.disabled = true;
+        selectBtn.disabled = true;
+        revokeBtn.disabled = true;
+        qrLockedTitle.textContent = 'QR Code indisponível';
+        qrLockedDesc.textContent = 'Este link expirou. Selecione outro link ativo ou emita um novo.';
+      }
+    }
+
+    function toggleQrConfirmation() {
+      const link = getSelectedLink();
+      if (!link || link.status !== 'ativo' || !link.tokenAvailable) return;
+      const confirmed = document.getElementById('qr-confirm-checkbox').checked;
+      document.getElementById('qr-locked-box').classList.toggle('hidden', confirmed);
+      document.getElementById('qr-unlocked-box').classList.toggle('hidden', !confirmed);
+    }
+
+    function issueNewLink() {
+      const val = document.getElementById('validity-select').value;
+      const expiresAt = val === '24h' ? '22/12/2026 11:30' : '28/12/2026 23:59';
+      const suffix = Math.random().toString(36).substring(2, 6);
+      const code = `cm04-${val}-${suffix}`;
+      const newLink = {
+        id: `lnk-${Date.now()}`,
+        code,
+        validityLabel: val === '24h' ? '24 horas' : '7 dias',
+        expiresAt,
+        status: 'ativo',
+        tokenAvailable: true,
+        url: `https://mp.leg.br/elena-vance/${code}`,
+        stats: { recebidos: 0, aceitos: 0, retirados: 0 }
+      };
+      CAPTURES_BY_LINK[newLink.id] = [];
+      ISSUED_LINKS.unshift(newLink);
+      selectedLinkId = newLink.id;
+      linksPage = 1;
+      currentPage = 1;
+      recoveryState = 'idle';
+      updateRecoveryBanners();
+      savePersistedLinks();
+      renderIssuedLinks();
+      applySelectedLinkUI(newLink);
+      renderCaptures();
+    }
+
+    function revokeLink() {
+      const link = getSelectedLink();
+      if (!link || link.status !== 'ativo') return;
+      link.status = 'revogado';
+      link.tokenAvailable = false;
+      link.url = '';
+      savePersistedLinks();
+      renderIssuedLinks();
+      applySelectedLinkUI(link);
+    }
+
+    function copyLinkWithFallback() {
+      const input = document.getElementById('issued-link-input');
+      const feedback = document.getElementById('copy-feedback');
+      if (!input.value) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(() => {
+          feedback.classList.remove('hidden');
+          setTimeout(() => feedback.classList.add('hidden'), 2500);
+        }).catch(() => selectManualLink());
+      } else {
+        selectManualLink();
+      }
+    }
+
+    function selectManualLink() {
+      const input = document.getElementById('issued-link-input');
+      input.focus();
+      input.select();
+    }
+
+    function resetCapturesPageAndRender() {
+      currentPage = 1;
+      renderCaptures();
+    }
+
+    function changePage(delta) {
+      const filtered = getFilteredCaptures();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      currentPage = Math.max(1, Math.min(totalPages, currentPage + delta));
+      renderCaptures();
+    }
+
+    function getFilteredCaptures() {
+      const link = getSelectedLink();
+      const all = link ? (CAPTURES_BY_LINK[link.id] || []) : [];
+      const q = document.getElementById('captures-search').value.trim().toLowerCase();
+      const type = document.getElementById('captures-filter-type').value;
+      const status = document.getElementById('captures-filter-status').value;
+
+      return all.filter(item => {
+        if (type && item.profileType !== type) return false;
+        if (status && item.status !== status) return false;
+        if (q) {
+          const text = `${item.name} ${item.city} ${item.ibge} ${item.phone} ${item.email} ${item.cargo}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderCaptures() {
+      const listEl = document.getElementById('captures-list');
+      const emptyEl = document.getElementById('captures-empty');
+      const pagEl = document.getElementById('captures-pagination');
+      const link = getSelectedLink();
+      const st = (link && link.stats) ? link.stats : { recebidos: 0, aceitos: 0, retirados: 0 };
+
+      document.getElementById('captures-link-eyebrow').textContent = link ? `Capturas do Link • ${link.code}` : 'Capturas do Link';
+      document.getElementById('kpi-recebidos').textContent = `${viewState === 'empty' ? 0 : st.recebidos} recebidos`;
+      document.getElementById('kpi-aceitos').textContent = `${viewState === 'empty' ? 0 : st.aceitos} aceitos`;
+      document.getElementById('kpi-retirados').textContent = `${viewState === 'empty' ? 0 : st.retirados} retirados`;
+
+      const filtered = viewState === 'empty' ? [] : getFilteredCaptures();
+      if (filtered.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        emptyEl.classList.add('flex');
+        pagEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      emptyEl.classList.remove('flex');
+      pagEl.classList.remove('hidden');
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const start = (currentPage - 1) * pageSize;
+      const items = filtered.slice(start, start + pageSize);
+
+      const statusBadge = {
+        recebido: { label: 'Recebido', cls: 'bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container' },
+        aceito: { label: 'Aceito', cls: 'bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container' },
+        retirado: { label: 'Retirado', cls: 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container' }
+      };
+
+      listEl.innerHTML = items.map(item => {
+        const sb = statusBadge[item.status] || statusBadge.recebido;
+        const subtitle = item.profileType === 'Liderança'
+          ? `${item.cargo}${item.partido ? ' • ' + item.partido : ''} • ${item.city} • IBGE ${item.ibge}`
+          : `Eleitor • ${item.city}`;
+        return `
+          <article class="px-3 py-2.5 rounded-md bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">${item.name}</span>
+                <span class="px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">${item.profileType}</span>
+                <span class="px-2 py-0.5 rounded-full text-label-sm ${sb.cls}">${sb.label}</span>
+              </div>
+              <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${subtitle}</span>
+              <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">${item.phone} • ${item.email} • ${item.time}</span>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      document.getElementById('pagination-info').textContent = `Página ${currentPage} de ${totalPages} • Exibindo ${items.length} de ${filtered.length} (20/pág.)`;
+      document.getElementById('prev-page-btn').disabled = currentPage <= 1;
+      document.getElementById('next-page-btn').disabled = currentPage >= totalPages;
+    }
+
+    loadPersistedLinks();
+    renderCaptures();
+  </script>
+
+
+</body></html>

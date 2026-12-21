@@ -285,6 +285,31 @@ test("administrador vinculado ao plano pode alterar os próprios perfis dentro d
     expectedRevision: 3, expectedPolicyRevision: 4, operationId: randomUUID(),
   }), reason("ACTION_FORBIDDEN"));
 });
+
+test("gestor do gabinete pode editar perfis de sistema sem alterar a própria atribuição", async () => {
+  const f = await setupV2(db);
+  const system = await f.as(f.b, { action: "getProfile", profileId: "assessor_orcamento" });
+  const updated = await f.as(f.b, {
+    action: "updateProfile",
+    profileId: "assessor_orcamento",
+    name: "Orçamento do gabinete",
+    permissionIds: system.profile.permissionIds,
+    expectedRevision: system.profile.revision,
+    expectedPolicyRevision: system.policyRevision,
+    operationId: randomUUID(),
+  });
+  assert.equal(updated.revision, system.profile.revision + 1);
+  assert.equal((await f.root.collection("profiles").doc("assessor_orcamento").get()).get("name"), "Orçamento do gabinete");
+  await assert.rejects(f.as(f.b, {
+    action: "updateProfile",
+    profileId: "gestor_gabinete",
+    name: "Gestor alterado",
+    permissionIds: (await f.as(f.b, { action: "getProfile", profileId: "gestor_gabinete" })).profile.permissionIds,
+    expectedRevision: 1,
+    expectedPolicyRevision: updated.policyRevision,
+    operationId: randomUUID(),
+  }), reason("SELF_ESCALATION"));
+});
 test("administrador C10 delega ações do plano sem possuí-las, respeitando revogação e teto", async () => {
   const f = await setupV2(db);
   const resultActions = require("../lib/mandato-permission-catalog").V2_MY_RESULT_ACTIONS;
@@ -587,7 +612,7 @@ test("C02 v2 recibo histórico é privado, permanece após arquivo/inativação 
     assigned,
   );
   await db.doc(`users/${f.a}`).update({ profileIds: ["gestor_gabinete"] });
-  await assert.rejects(f.call(inspect), reason("ACTION_FORBIDDEN"));
+  assert.deepEqual(await f.call(inspect), result);
   const op = f.root.collection("v2Operators").doc(f.a).collection("operations").doc(q.operationId);
   await op.update({ "result.version": 1 });
   await db

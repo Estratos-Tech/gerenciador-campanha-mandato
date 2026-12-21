@@ -1,6 +1,7 @@
 name: campanha-fns-fontes-publicas
 services:
   functions:
+    restart: unless-stopped
     build:
       context: .
       target: functions-emulator

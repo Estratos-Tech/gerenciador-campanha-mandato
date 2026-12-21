@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { randomUUID } from "node:crypto";
 import type { MandatoAccessContextDto, NavigationContextDto } from "@/components/MandatoProvider";
 import type { SummaryPage } from "@/components/screens/AmendmentsConnectedViews";
-import type { AmendmentContext, AmendmentSearch } from "./backend/amendments";
+import type { AmendmentContext, AmendmentSearch, HousePosition as OfficialHousePosition } from "./backend/amendments";
 import { firstBudgetYear, initialSummaryFilters, type BudgetFirstRead } from "./budget-first-read";
 
 export async function serverBudgetRead(dashboard: boolean): Promise<BudgetFirstRead | null> {
@@ -49,8 +49,13 @@ export async function serverBudgetRead(dashboard: boolean): Promise<BudgetFirstR
     const year = Number(firstBudgetYear);
     if (!context.years.includes(year)) return null;
     const scope = { uid: access.uid, tenant, policy: nav.policyRevision, member: nav.memberRevision, context, checkedAt: Date.now() };
-    return dashboard
-      ? { ...scope, mode: "dashboard", data: await read<AmendmentSearch>("savedDashboard", { filter: { year } }) }
-      : { ...scope, mode: "consultation", data: await read<SummaryPage>("searchSummaries", { years: [year], page: 1, filter: initialSummaryFilters }) };
+    if (!dashboard) {
+      return { ...scope, mode: "consultation", data: await read<SummaryPage>("searchSummaries", { years: [year], page: 1, filter: initialSummaryFilters }) };
+    }
+    const [dashboardResult, positionResult] = await Promise.all([
+      read<AmendmentSearch>("savedDashboard", { filter: { year } }),
+      read<OfficialHousePosition>("housePosition", { year }).catch(() => undefined),
+    ]);
+    return { ...scope, mode: "dashboard", data: dashboardResult, housePosition: positionResult };
   } catch { return null; }
 }

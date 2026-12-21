@@ -24,6 +24,7 @@ import {
   Modal,
   PageHeader,
 } from "./ui/SpatialPrimitives";
+import { SpatialPagination } from "./ui/SpatialPagination";
 import { LoadingIndicator } from "./ui/LoadingIndicator";
 import {
   alertTypes,
@@ -518,26 +519,15 @@ export function AlertBell() {
             </ul>
           </div>
           <footer className="shrink-0 space-y-2 border-t border-light-outline-variant p-2 dark:border-dark-outline-variant">
-            <nav
-              aria-label="Páginas de notificações"
-              className="flex items-center justify-between gap-2"
-            >
-              <button
-                className={button}
-                disabled={page === 1 || paging}
-                onClick={() => {setPaging(true);setPage((value) => value - 1);}}
-              >
-                Anterior
-              </button>
-              <span className="text-label-sm">Página {preview.page}</span>
-              <button
-                className={button}
-                disabled={!preview.hasNext || paging}
-                onClick={() => {setPaging(true);setPage((value) => value + 1);}}
-              >
-                Próxima
-              </button>
-            </nav>
+            <SpatialPagination
+              label="Páginas de notificações"
+              page={preview.page}
+              onPageChange={nextPage => { setPaging(true); setPage(nextPage); }}
+              previousDisabled={page === 1}
+              nextDisabled={!preview.hasNext}
+              pending={paging}
+              className="gap-2"
+            />
             <Link
               href="/alertas"
               onClick={close}
@@ -641,10 +631,16 @@ export function AlertFeed({
         )}
       <GlassPanel className="flex flex-wrap items-center justify-between gap-3 p-3">
         <p className="text-label-sm">Página {pages.page} · {events.length} alerta(s) nesta página</p>
-        <nav aria-label="Paginação dos alertas" className="flex items-center gap-2">
-          <button type="button" className={button} disabled={pages.page<=1||pages.pending} onClick={()=>pages.change(pages.page-1)}>Anterior</button>
-          <button type="button" className={button} disabled={!pages.hasNext||pages.pending} onClick={()=>pages.change(pages.page+1)}>Próxima</button>
-        </nav>
+        <SpatialPagination
+          label="Paginação dos alertas"
+          page={pages.page}
+          onPageChange={page => pages.change(page)}
+          previousDisabled={pages.page <= 1}
+          nextDisabled={!pages.hasNext}
+          pending={pages.pending}
+          summary={`${events.length} alerta(s) nesta página`}
+          className="flex-1"
+        />
         {pages.pending&&<span role="status" className="text-label-sm">Carregando página…</span>}
       </GlassPanel>
       {detail?.program && (

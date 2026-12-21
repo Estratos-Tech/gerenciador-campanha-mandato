@@ -1,8 +1,10 @@
 # Cadastro de Evento
 
-**Entrada no menu** `/cadastro-evento`. **Destino da jornada** `Novo evento em /eventos`.
+**Entrada pela Agenda de Eventos** `/cadastro-evento`. **Destino da jornada** `Novo evento em /eventos`. Não há item próprio no menu lateral.
 
 A prévia junta publicação e geração de link em um único aviso de sucesso.
+
+O cadastro separa **Projetos de lei vinculados** de **Propostas das emendas**. O evento usa o mesmo diálogo de seleção do perfil da liderança, com busca por exercício e texto, seleção múltipla e validação do identificador e da emenda no servidor. Os projetos de lei existentes permanecem em `amendmentReferences` e abrem a pesquisa do módulo Legislativo. A atualização da composição no Stitch está pendente porque a edição do projeto original retornou `Precondition check failed` em 21/12/2026; não há aprovação visual desta variante.
 
 ## Cartão do Trello e checklists por etapa
 
@@ -37,7 +39,7 @@ Incorporar a versão aprovada de Cadastro de Evento aos componentes Next.js, pre
 ### AP08-02 · Cadastro de Evento · Engenharia
 
 **Executor:** Codex. **Depende de:** AP08-INT.
-Integrar mandatoEvents.saveEvent com eventId estável e revisão, depois createInvite com vencimento.
+Integrar mandatoEvents.saveEvent com eventId estável e revisão, depois createInvite com vencimento. Responsável e assessores devem ser selecionados por pessoas ativas da equipe; a gravação mantém os IDs dos membros para identificar quem participará, além do texto compatível legado.
 
 **Critérios de aceitação**
 
@@ -49,3 +51,11 @@ Integrar mandatoEvents.saveEvent com eventId estável e revisão, depois createI
 ## Referências de implementação
 
 [Comparação visual](../atuacao-politica-stitch.md) · [Integração e permissões](../atuacao-politica-backend.md) · [Contrato C08](../mandato-prime-events-contract.md)
+
+## Entrega local de 21/12/2026
+
+Referência: projeto original Stitch `8312957410390299811`, variantes e hashes no [manifesto AP07–AP10](../../references/stitch/ap07-ap10/manifest.json). A exportação precedeu a transposição. Código em [EventsAndAgendaViews.tsx](../../../frontend/src/components/screens/EventsAndAgendaViews.tsx), cliente em [events.ts](../../../frontend/src/lib/backend/events.ts) e backend em [mandato-events.ts](../../../functions/src/mandato-events.ts).
+
+A verificação de backend executou nove testes no Firestore emulado de `demo-campanha-bb`, incluindo persistência, concorrência, autorização atual, isolamento de evento/tenant/raiz, paginação e horário real de check-in. A ata usa grants explícitos C02 v2; perfis legados não recebem acesso automaticamente. Testes do navegador e comparação visual são registrados separadamente; não há afirmação de homologação remota, deploy ou aceite humano.
+
+Mensagem sugerida para commit pela pessoa responsável: `feat(atuacao-politica): conectar agenda, cadastro, detalhe e ata privada de eventos`.

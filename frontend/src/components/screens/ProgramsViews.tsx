@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Download, ExternalLink, RefreshCw, Search, X } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, CursorCard, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import {
   amendmentsCall,
   amendmentErrorMessage,
@@ -703,37 +704,15 @@ function ProgramsWorkspace({
             )}
           </section>
           {!alertsMode && (
-            <nav
-              aria-label="Paginação de programas"
-              className="flex flex-wrap items-center justify-between gap-3"
-            >
-              <p className="text-body-sm tabular-nums">
-                Página {page} · {rows.length} de até 20 janelas carregadas
-                {filters.window ? " · filtro de janela aplicado nesta página" : ""}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  className={button}
-                  disabled={page <= 1 || query.isFetching}
-                  onClick={() => {
-                    setPage(page - 1);
-                    setSelection(null);
-                  }}
-                >
-                  Anterior
-                </button>
-                <button
-                  className={button}
-                  disabled={!catalog.data?.hasMore || page >= 10000 || query.isFetching}
-                  onClick={() => {
-                    setPage(page + 1);
-                    setSelection(null);
-                  }}
-                >
-                  Próxima
-                </button>
-              </div>
-            </nav>
+            <SpatialPagination
+              label="Paginação de programas"
+              page={page}
+              onPageChange={nextPage => { setPage(nextPage); setSelection(null); }}
+              previousDisabled={page <= 1}
+              nextDisabled={!catalog.data?.hasMore || page >= 10000}
+              pending={query.isFetching}
+              summary={`Página ${page} · ${rows.length} de até 20 janelas carregadas${filters.window ? " · filtro de janela aplicado nesta página" : ""}`}
+            />
           )}
           {selection && (
             <DetailDialog
@@ -762,21 +741,12 @@ function LocalPages({
 }) {
   if (count <= 20) return null;
   return (
-    <nav
-      aria-label={`Paginação de ${label}`}
-      className="flex flex-wrap items-center justify-between gap-3"
-    >
-      <p className="text-body-sm tabular-nums">
-        Página {page} de {Math.ceil(count / 20)} · {count} janelas carregadas
-      </p>
-      <div className="flex gap-2">
-        <button className={button} disabled={page <= 1} onClick={() => change(page - 1)}>
-          Anterior
-        </button>
-        <button className={button} disabled={page * 20 >= count} onClick={() => change(page + 1)}>
-          Próxima
-        </button>
-      </div>
-    </nav>
+    <SpatialPagination
+      label={`Paginação de ${label}`}
+      page={page}
+      pages={Math.ceil(count / 20)}
+      total={count}
+      onPageChange={change}
+    />
   );
 }

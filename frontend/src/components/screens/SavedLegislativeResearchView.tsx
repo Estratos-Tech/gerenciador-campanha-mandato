@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Sparkles } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { callCallable, mapReasonToPtBr, normalizeCallableError } from "@/lib/backend/callables";
 
 type Evidence = { id: string; source: string; kind: "projeto" | "norma" | "movimentacao" | "publicacao"; title: string; summary: string; status: string; url: string; sourceId?: string; documentUrl?: string; author?: string; date?: string; organ?: string };
@@ -194,7 +195,7 @@ export function SavedLegislativeResearchView() {
             </GlassPanel>;
           })}
           {!rows.length && <GlassPanel className="research-copy-empty"><h2>Nenhum registro encontrado</h2><p>Confira os filtros e a cobertura das fontes. O resultado não comprova ausência de propostas sobre o tema.</p></GlassPanel>}
-          <nav aria-label="Páginas das evidências" className="research-results-pagination"><SpatialButton variant="outline" size="sm" type="button" className="legislative-button" disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)}>Anterior</SpatialButton><span aria-live="polite">Página {currentPage} de {totalPages} (carregados)</span><SpatialButton variant="outline" size="sm" type="button" className="legislative-button" disabled={currentPage === totalPages} onClick={() => goToPage(currentPage + 1)}>Próxima</SpatialButton></nav>
+          <SpatialPagination label="Páginas das evidências" page={currentPage} pages={totalPages} onPageChange={goToPage} summary={`Página ${currentPage} de ${totalPages} (carregados)`} className="research-results-pagination" />
           <details className="research-source-details"><summary>Cobertura e evidências da consulta</summary><p>{result.limits}</p><p>{result.start && result.end ? `Período: ${result.start} a ${result.end}` : 'Consulta anterior sem filtro de período.'}</p>{result.sources.map(source => <div key={source.source}><Badge tone={source.status === 'ok' ? 'secondary' : 'tertiary'}>{source.status === 'ok' ? 'Disponível' : source.status === 'error' ? 'Indisponível' : 'Cobertura parcial'}</Badge><strong>{source.source}</strong><p>{source.message}</p>{officialUrl(source.url) && <a href={officialUrl(source.url)!} target="_blank" rel="noopener noreferrer">Conferir fonte oficial</a>}</div>)}</details>
         </> : busy === 'search' || busy === 'get' ? null : <GlassPanel className="research-copy-empty"><Search size={24} aria-hidden="true" /><h2>Pesquise nas fontes oficiais</h2><p>Informe um tema ou autor, escolha as fontes e o período. As consultas ficam salvas no histórico do gabinete.</p></GlassPanel>}
       </section>

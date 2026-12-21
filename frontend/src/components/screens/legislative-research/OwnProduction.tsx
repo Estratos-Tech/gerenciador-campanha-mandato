@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { legislative } from "./legislative-client";
 
 type Production = {
@@ -135,28 +136,22 @@ export function OwnProduction() {
             {!production.data.rows.length && (
               <p>Nenhuma proposição neste recorte. Confira o aviso de cobertura.</p>
             )}
-            <nav
-              aria-label="Páginas de produção do gabinete"
-              className="flex flex-wrap items-center justify-between gap-3"
-            >
-              <button
-                className="legislative-button"
-                type="button"
-                disabled={page === 1 || production.isFetching}
-                onClick={() => { setPage(previousPages.at(-1) ?? 1); setPreviousPages(previousPages.slice(0,-1)); }}
-              >
-                Anterior
-              </button>
-              <span className="tabular-nums text-label-sm">Página {previousPages.length + 1}</span>
-              <button
-                className="legislative-button"
-                type="button"
-                disabled={!production.data.hasMore || production.isFetching}
-                onClick={() => { setPreviousPages([...previousPages,page]); setPage(production.data!.nextPage ?? page+1); }}
-              >
-                Próxima
-              </button>
-            </nav>
+            <SpatialPagination
+              label="Páginas de produção do gabinete"
+              page={previousPages.length + 1}
+              onPageChange={nextPage => {
+                if (nextPage < previousPages.length + 1) {
+                  setPage(previousPages.at(-1) ?? 1);
+                  setPreviousPages(previousPages.slice(0, -1));
+                } else {
+                  setPreviousPages([...previousPages, page]);
+                  setPage(production.data!.nextPage ?? page + 1);
+                }
+              }}
+              previousDisabled={page === 1}
+              nextDisabled={!production.data.hasMore}
+              pending={production.isFetching}
+            />
           </>
         )
       )}

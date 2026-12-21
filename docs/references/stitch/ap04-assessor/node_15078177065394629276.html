@@ -1,0 +1,628 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AP04 — Cartão Privado &amp; Captação QR (Mobile) — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="9b7502e213d0720c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0A2A72',
+        'accent-dark': '#A6C5FF',
+        'committed': '#0A2A72',
+        'paid': '#059669',
+        'formalized': '#F59E0B',
+        'light-primary': '#0A2A72',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4EDFF',
+        'light-on-primary-container': '#0A2A72',
+        'light-secondary': '#047857',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#064E3B',
+        'light-tertiary': '#F59E0B',
+        'light-on-tertiary': '#09162E',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#EDF3F8',
+        'light-on-background': '#0B1529',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0B1529',
+        'light-surface-variant': '#EEF3FB',
+        'light-on-surface-variant': '#3E4E6C',
+        'light-outline': '#5A6B89',
+        'light-outline-variant': '#DCE4F3',
+        'dark-primary': '#A6C5FF',
+        'dark-on-primary': '#09162E',
+        'dark-primary-container': '#1E355B',
+        'dark-on-primary-container': '#E4EEFF',
+        'dark-secondary': '#38D6A2',
+        'dark-on-secondary': '#042B1E',
+        'dark-secondary-container': '#0D3B2E',
+        'dark-on-secondary-container': '#A7F3D0',
+        'dark-tertiary': '#FFD817',
+        'dark-on-tertiary': '#09162E',
+        'dark-tertiary-container': '#524100',
+        'dark-on-tertiary-container': '#FEF3C7',
+        'dark-error': '#FF7189',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FECACA',
+        'dark-background': '#070B16',
+        'dark-on-background': '#F3F6FF',
+        'dark-surface': '#0D172B',
+        'dark-on-surface': '#F3F6FF',
+        'dark-surface-variant': '#15233D',
+        'dark-on-surface-variant': '#AEBBD3',
+        'dark-outline': '#5B7399',
+        'dark-outline-variant': '#253451',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.72px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.48px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.36px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'menu-open': '200ms',
+        'surface-enter': '280ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'menu-open': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'menu-open': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    [hidden] { display: none !important; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem);
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem);
+    }
+    .frosted-screen-container {
+      margin: 8px;
+      min-height: calc(100vh - 16px);
+      border-radius: 20px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.65) 0%, rgba(238, 243, 251, 0.50) 100%);
+      backdrop-filter: blur(20px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.72) 0%, rgba(7, 11, 22, 0.58) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+    }
+    .shadow-soft-premium { box-shadow: 0px 1px 2px rgba(10, 42, 114, 0.08), 0px 8px 20px rgba(10, 42, 114, 0.06); }
+    .shadow-soft-btn { box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14); }
+    .atomic-border { border: 1px solid rgba(10, 42, 114, 0.10); }
+    .dark .atomic-border { border: 1px solid rgba(166, 197, 255, 0.16); }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-screen flex flex-col max-w-md mx-auto frosted-screen-container">
+    <header class="sticky top-0 z-30 h-14 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-soft-btn shrink-0">
+          <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
+        </span>
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none truncate">Cartão Privado AP04</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-none mt-0.5">Carlos Mendes • Gab. 412</span>
+        </div>
+      </div>
+      <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-8 h-8 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+        <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <div class="bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2 flex items-center justify-between gap-2">
+      <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Estado:</span>
+      <select id="view-state-select" onchange="setViewState(this.value)" class="flex-1 px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface">
+        <option value="normal">Normal</option>
+        <option value="loading">Carregando</option>
+        <option value="empty">Vazio</option>
+        <option value="error">Erro</option>
+        <option value="denied">Sem acesso</option>
+      </select>
+    </div>
+
+    <main class="flex-1 p-gutter-md flex flex-col gap-gutter-md">
+      <!-- CARREGANDO -->
+      <section id="state-loading" class="hidden rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3 animate-pulse">
+        <div class="h-5 w-36 rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+        <div class="h-36 w-full rounded-lg bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+        <div class="h-10 w-full rounded bg-light-surface-variant dark:bg-dark-surface-variant"></div>
+      </section>
+
+      <!-- ERRO -->
+      <section id="state-error" class="hidden rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex-col items-center text-center gap-2.5">
+        <span class="material-symbols-outlined text-light-error dark:text-dark-error" aria-hidden="true">error</span>
+        <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Erro ao carregar cartão</h1>
+        <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Falha na conexão com o serviço de links e capturas.</p>
+        <button type="button" onclick="setViewState(&#39;normal&#39;)" class="px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-sm">Tentar novamente</button>
+      </section>
+
+      <!-- SEM ACESSO -->
+      <section id="state-denied" class="hidden rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex-col items-center text-center gap-2.5">
+        <span class="material-symbols-outlined text-light-error dark:text-dark-error" aria-hidden="true">lock</span>
+        <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Sem acesso</h1>
+        <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Seu perfil não tem permissão para emitir links privados.</p>
+      </section>
+
+      <!-- CONTEÚDO -->
+      <div id="state-main" class="flex flex-col gap-gutter-md">
+        <section class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h1 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Emissão &amp; QR Privado</h1>
+            <span id="link-status-badge" class="px-2 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-sm shrink-0">Aguardando seleção</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="validity-select" class="flex-1 px-2.5 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm border border-light-outline-variant dark:border-dark-outline-variant">
+              <option value="24h">Validade: 24h</option>
+              <option value="7d" selected>Validade: 7 dias</option>
+            </select>
+            <button type="button" onclick="issueNewLink()" class="px-3 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-sm shadow-soft-btn shrink-0">Emitir</button>
+          </div>
+          <span id="validity-info" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Selecione um link emitido ou emita um novo</span>
+
+          <!-- SELETOR PAGINADO: LINKS EMITIDOS -->
+          <div class="rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 p-2.5 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface">Links emitidos</span>
+              <span id="links-page-info" class="text-label-sm text-light-outline dark:text-dark-outline tabular-nums">1–3 de 6</span>
+            </div>
+            <div id="issued-links-list" role="listbox" aria-label="Links emitidos" class="flex flex-col gap-1.5"></div>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <button type="button" id="links-prev-btn" onclick="changeLinksPage(-1)" class="px-2 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">Links anteriores</button>
+              <button type="button" id="links-next-btn" onclick="changeLinksPage(1)" class="px-2 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">Mais links</button>
+            </div>
+          </div>
+
+          <div id="link-recovery-loading" class="hidden rounded bg-light-primary-container/60 dark:bg-dark-primary-container/60 border border-light-primary/30 px-2.5 py-2 flex items-center gap-2 text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined animate-spin" aria-hidden="true">progress_activity</span>
+            <span>Recuperando link emitido...</span>
+          </div>
+
+          <div id="link-recovery-error" class="hidden rounded bg-light-error-container dark:bg-dark-error-container px-2.5 py-2 flex items-center justify-between gap-2 text-label-sm text-light-on-error-container dark:text-dark-on-error-container">
+            <span>Falha ao recuperar link emitido.</span>
+            <button type="button" onclick="retryRecoverLink()" class="px-2 py-1 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface text-label-sm shrink-0">Tentar novamente</button>
+          </div>
+
+          <div id="link-rotated-notice" class="hidden rounded bg-light-tertiary-container/70 dark:bg-dark-tertiary-container/70 border border-light-tertiary/40 px-2.5 py-2 flex items-start gap-2 text-label-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">key_off</span>
+            <span>Link indisponível para cópia por rotação de chave. O botão Revogar segue disponível.</span>
+          </div>
+
+          <label class="flex items-start gap-2 p-2.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border border-light-outline-variant dark:border-dark-outline-variant">
+            <input id="qr-confirm-checkbox" type="checkbox" disabled onchange="toggleQr()" class="mt-0.5 rounded border-light-outline-variant text-light-primary disabled:opacity-40">
+            <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">Confirmar exibição do QR para captação presencial</span>
+          </label>
+
+          <div id="qr-locked-box" class="py-5 px-3 rounded border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-center flex flex-col items-center gap-1">
+            <span class="material-symbols-outlined text-light-outline dark:text-dark-outline" aria-hidden="true">lock</span>
+            <span id="qr-locked-desc" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Selecione um link ativo com token disponível ou emita um novo</span>
+          </div>
+
+          <div id="qr-unlocked-box" class="hidden flex flex-col items-center gap-2 py-2">
+            <div class="p-2.5 rounded bg-light-surface shadow-soft-btn">
+              <svg width="128" height="128" viewBox="0 0 144 144" role="img" aria-label="QR Code confirmado pelo serviço">
+                <rect width="144" height="144" fill="#FFFFFF"></rect>
+                <rect x="12" y="12" width="36" height="36" fill="#0F172A"></rect>
+                <rect x="18" y="18" width="24" height="24" fill="#FFFFFF"></rect>
+                <rect x="24" y="24" width="12" height="12" fill="#0A2A72"></rect>
+                <rect x="96" y="12" width="36" height="36" fill="#0F172A"></rect>
+                <rect x="102" y="18" width="24" height="24" fill="#FFFFFF"></rect>
+                <rect x="108" y="24" width="12" height="12" fill="#0A2A72"></rect>
+                <rect x="12" y="96" width="36" height="36" fill="#0F172A"></rect>
+                <rect x="18" y="102" width="24" height="24" fill="#FFFFFF"></rect>
+                <rect x="24" y="108" width="12" height="12" fill="#0A2A72"></rect>
+                <rect x="54" y="54" width="36" height="36" fill="#0A2A72"></rect>
+                <rect x="62" y="62" width="20" height="20" fill="#FFFFFF"></rect>
+                <rect x="68" y="68" width="8" height="8" fill="#0F172A"></rect>
+              </svg>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input id="issued-link-input" type="text" readonly value placeholder="Aguardando link emitido..." class="flex-1 min-w-0 px-2.5 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant font-mono text-mono-sm border border-light-outline-variant dark:border-dark-outline-variant">
+            <button type="button" id="copy-btn" disabled onclick="copyLink()" class="px-3 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm disabled:opacity-40 shrink-0">Copiar</button>
+          </div>
+          <span class="text-label-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container bg-light-tertiary-container/60 dark:bg-dark-tertiary-container/60 p-2 rounded">Fallback manual: toque no campo acima para selecionar e copiar.</span>
+
+          <button type="button" id="revoke-btn" disabled onclick="revokeLink()" class="w-full py-2 rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm disabled:opacity-40">Revogar link</button>
+        </section>
+
+        <!-- CAPTURAS PAGINADAS NÃO VERIFICADAS -->
+        <section class="rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Capturas Não Verificadas</h2>
+            <span id="captures-count-badge" class="px-2 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm tabular-nums">6</span>
+          </div>
+          <div id="captures-empty" class="hidden py-6 text-center text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma captura não verificada no momento.</div>
+          <div id="captures-list" class="flex flex-col gap-2"></div>
+          <div id="captures-pagination" class="flex items-center justify-between pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span id="pagination-info" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Pág. 1/2</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="prev-btn" onclick="changePage(-1)" class="px-2.5 py-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm disabled:opacity-40">Anterior</button>
+              <button type="button" id="next-btn" onclick="changePage(1)" class="px-2.5 py-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm disabled:opacity-40">Próxima</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const CAPTURES = [
+      { name: 'Marcos Vinícius Lima', phone: '(19) 99124-8820', time: '14:12' },
+      { name: 'Fernanda Souza Costa', phone: '(19) 98841-1023', time: '13:45' },
+      { name: 'Roberto Almeida Neto', phone: '(15) 99702-4419', time: '11:20' },
+      { name: 'Patrícia Oliveira Dias', phone: '(19) 99311-5504', time: '09:58' },
+      { name: 'Eduardo Henrique Ramos', phone: '(11) 98102-7741', time: 'Ontem' },
+      { name: 'Luciana Martins Ferreira', phone: '(19) 99640-2218', time: 'Ontem' }
+    ];
+    const STORAGE_KEY_LINKS = 'ap04_issued_links_v2';
+    const STORAGE_KEY_SELECTED = 'ap04_selected_link_id_v2';
+
+    const DEFAULT_LINKS = [
+      { id: 'lnk-01', code: 'cm04-7d-8f2a', validityLabel: '7 dias', expiresAt: '28/12/2026 23:59', status: 'ativo', tokenAvailable: true, url: 'https://mp.leg.br/elena-vance/cm04-7d-8f2a' },
+      { id: 'lnk-02', code: 'cm04-24h-k9p1', validityLabel: '24 horas', expiresAt: '22/12/2026 11:30', status: 'ativo', tokenAvailable: false, url: '' },
+      { id: 'lnk-03', code: 'cm04-7d-3m8x', validityLabel: '7 dias', expiresAt: '20/12/2026 23:59', status: 'expirado', tokenAvailable: false, url: '' },
+      { id: 'lnk-04', code: 'cm04-24h-7b4n', validityLabel: '24 horas', expiresAt: '19/12/2026 18:00', status: 'revogado', tokenAvailable: false, url: '' },
+      { id: 'lnk-05', code: 'cm04-7d-1q5w', validityLabel: '7 dias', expiresAt: '15/12/2026 23:59', status: 'expirado', tokenAvailable: false, url: '' },
+      { id: 'lnk-06', code: 'cm04-24h-9z2c', validityLabel: '24 horas', expiresAt: '12/12/2026 14:00', status: 'revogado', tokenAvailable: false, url: '' }
+    ];
+
+    let ISSUED_LINKS = [];
+    let selectedLinkId = null;
+    let linksPage = 1;
+    const linksPageSize = 3;
+    let recoveryTimer = null;
+    let recoveryState = 'idle';
+
+    let page = 1;
+    const perPage = 3;
+    let state = 'normal';
+
+    function loadPersistedLinks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_LINKS);
+        ISSUED_LINKS = raw ? JSON.parse(raw) : DEFAULT_LINKS.map(l => ({ ...l }));
+        if (!Array.isArray(ISSUED_LINKS) || ISSUED_LINKS.length === 0) {
+          ISSUED_LINKS = DEFAULT_LINKS.map(l => ({ ...l }));
+        }
+        const savedId = localStorage.getItem(STORAGE_KEY_SELECTED);
+        selectedLinkId = ISSUED_LINKS.some(l => l.id === savedId) ? savedId : ISSUED_LINKS[0].id;
+      } catch (e) {
+        ISSUED_LINKS = DEFAULT_LINKS.map(l => ({ ...l }));
+        selectedLinkId = ISSUED_LINKS[0].id;
+      }
+      const idx = ISSUED_LINKS.findIndex(l => l.id === selectedLinkId);
+      linksPage = idx >= 0 ? Math.floor(idx / linksPageSize) + 1 : 1;
+      savePersistedLinks();
+      renderIssuedLinks();
+      applySelectedLinkUI(getSelectedLink());
+    }
+
+    function savePersistedLinks() {
+      try {
+        localStorage.setItem(STORAGE_KEY_LINKS, JSON.stringify(ISSUED_LINKS));
+        if (selectedLinkId) localStorage.setItem(STORAGE_KEY_SELECTED, selectedLinkId);
+      } catch (e) {}
+    }
+
+    function getSelectedLink() {
+      return ISSUED_LINKS.find(l => l.id === selectedLinkId) || null;
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+
+    function setViewState(s) {
+      state = s;
+      document.getElementById('state-loading').classList.toggle('hidden', s !== 'loading');
+      document.getElementById('state-error').classList.toggle('hidden', s !== 'error');
+      document.getElementById('state-error').classList.toggle('flex', s === 'error');
+      document.getElementById('state-denied').classList.toggle('hidden', s !== 'denied');
+      document.getElementById('state-denied').classList.toggle('flex', s === 'denied');
+      document.getElementById('state-main').classList.toggle('hidden', s !== 'normal' && s !== 'empty');
+      renderCaptures();
+    }
+
+    function changeLinksPage(delta) {
+      const totalPages = Math.max(1, Math.ceil(ISSUED_LINKS.length / linksPageSize));
+      linksPage = Math.max(1, Math.min(totalPages, linksPage + delta));
+      renderIssuedLinks();
+    }
+
+    function renderIssuedLinks() {
+      const listEl = document.getElementById('issued-links-list');
+      const total = ISSUED_LINKS.length;
+      const totalPages = Math.max(1, Math.ceil(total / linksPageSize));
+      if (linksPage > totalPages) linksPage = totalPages;
+      const start = (linksPage - 1) * linksPageSize;
+      const slice = ISSUED_LINKS.slice(start, start + linksPageSize);
+
+      const statusMeta = {
+        ativo: { label: 'Ativo', cls: 'bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container' },
+        revogado: { label: 'Revogado', cls: 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container' },
+        expirado: { label: 'Expirado', cls: 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant' }
+      };
+
+      listEl.innerHTML = slice.map(item => {
+        const isSelected = item.id === selectedLinkId;
+        const meta = statusMeta[item.status] || statusMeta.expirado;
+        return `
+          <button type="button" role="option" aria-selected="${isSelected}" onclick="selectIssuedLink('${item.id}')" class="w-full text-left px-2.5 py-1.5 rounded border flex items-center justify-between gap-2 ${isSelected ? 'bg-light-primary-container/70 dark:bg-dark-primary-container/70 border-light-primary dark:border-dark-primary' : 'bg-light-surface dark:bg-dark-surface border-light-outline-variant dark:border-dark-outline-variant'}">
+            <div class="flex flex-col min-w-0">
+              <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate">${item.code}</span>
+              <span class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Validade: ${item.expiresAt}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-label-sm shrink-0 ${meta.cls}">${meta.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      const end = Math.min(start + slice.length, total);
+      document.getElementById('links-page-info').textContent = `${start + 1}–${end} de ${total}`;
+      document.getElementById('links-prev-btn').disabled = linksPage <= 1;
+      document.getElementById('links-next-btn').disabled = linksPage >= totalPages;
+    }
+
+    function selectIssuedLink(id, simulateFailure = false) {
+      selectedLinkId = id;
+      savePersistedLinks();
+      renderIssuedLinks();
+
+      if (recoveryTimer) clearTimeout(recoveryTimer);
+      recoveryState = 'loading';
+      updateRecoveryBanners();
+
+      recoveryTimer = setTimeout(() => {
+        if (simulateFailure) {
+          recoveryState = 'error';
+          updateRecoveryBanners();
+          return;
+        }
+        recoveryState = 'idle';
+        updateRecoveryBanners();
+        applySelectedLinkUI(getSelectedLink());
+      }, 280);
+    }
+
+    function retryRecoverLink() {
+      if (!selectedLinkId) return;
+      selectIssuedLink(selectedLinkId, false);
+    }
+
+    function updateRecoveryBanners() {
+      const loadingEl = document.getElementById('link-recovery-loading');
+      const errorEl = document.getElementById('link-recovery-error');
+      const rotatedEl = document.getElementById('link-rotated-notice');
+
+      loadingEl.classList.toggle('hidden', recoveryState !== 'loading');
+      errorEl.classList.toggle('hidden', recoveryState !== 'error');
+
+      if (recoveryState === 'loading' || recoveryState === 'error') {
+        rotatedEl.classList.add('hidden');
+        document.getElementById('qr-confirm-checkbox').disabled = true;
+        document.getElementById('copy-btn').disabled = true;
+        document.getElementById('revoke-btn').disabled = true;
+      }
+    }
+
+    function applySelectedLinkUI(link) {
+      const badge = document.getElementById('link-status-badge');
+      const input = document.getElementById('issued-link-input');
+      const info = document.getElementById('validity-info');
+      const qrCheck = document.getElementById('qr-confirm-checkbox');
+      const copyBtn = document.getElementById('copy-btn');
+      const revokeBtn = document.getElementById('revoke-btn');
+      const rotatedEl = document.getElementById('link-rotated-notice');
+      const qrLockedDesc = document.getElementById('qr-locked-desc');
+
+      if (!link) return;
+
+      qrCheck.checked = false;
+      document.getElementById('qr-locked-box').classList.remove('hidden');
+      document.getElementById('qr-unlocked-box').classList.add('hidden');
+
+      if (link.status === 'ativo' && link.tokenAvailable) {
+        badge.textContent = 'Ativo (Confirmado)';
+        input.value = link.url;
+        input.placeholder = '';
+        info.textContent = `Confirmado pelo serviço • Expira em ${link.expiresAt}`;
+        rotatedEl.classList.add('hidden');
+        qrCheck.disabled = false;
+        copyBtn.disabled = false;
+        revokeBtn.disabled = false;
+        qrLockedDesc.textContent = 'Marque a confirmação acima para liberar a exibição do QR.';
+      } else if (link.status === 'ativo' && !link.tokenAvailable) {
+        badge.textContent = 'Ativo (Sem token)';
+        input.value = '';
+        input.placeholder = 'Link indisponível para cópia';
+        info.textContent = `Ativo • Expira em ${link.expiresAt} • Chave rotacionada`;
+        rotatedEl.classList.remove('hidden');
+        qrCheck.disabled = true;
+        copyBtn.disabled = true;
+        revokeBtn.disabled = false;
+        qrLockedDesc.textContent = 'Chave atual não permite recuperar o QR, mas a revogação permanece disponível.';
+      } else if (link.status === 'revogado') {
+        badge.textContent = 'Revogado';
+        input.value = '';
+        input.placeholder = 'Link revogado';
+        info.textContent = 'Link revogado • Selecione outro link ou emita um novo';
+        rotatedEl.classList.add('hidden');
+        qrCheck.disabled = true;
+        copyBtn.disabled = true;
+        revokeBtn.disabled = true;
+        qrLockedDesc.textContent = 'Link revogado. Selecione outro link ativo ou emita um novo.';
+      } else {
+        badge.textContent = 'Expirado';
+        input.value = '';
+        input.placeholder = 'Link expirado';
+        info.textContent = `Expirado em ${link.expiresAt} • Selecione outro link ou emita um novo`;
+        rotatedEl.classList.add('hidden');
+        qrCheck.disabled = true;
+        copyBtn.disabled = true;
+        revokeBtn.disabled = true;
+        qrLockedDesc.textContent = 'Link expirado. Selecione outro link ativo ou emita um novo.';
+      }
+    }
+
+    function toggleQr() {
+      const link = getSelectedLink();
+      if (!link || link.status !== 'ativo' || !link.tokenAvailable) return;
+      const ok = document.getElementById('qr-confirm-checkbox').checked;
+      document.getElementById('qr-locked-box').classList.toggle('hidden', ok);
+      document.getElementById('qr-unlocked-box').classList.toggle('hidden', !ok);
+    }
+
+    function issueNewLink() {
+      const v = document.getElementById('validity-select').value;
+      const expiresAt = v === '24h' ? '22/12/2026 11:30' : '28/12/2026 23:59';
+      const code = `cm04-${v}-${Math.random().toString(36).slice(2, 6)}`;
+      const newLink = {
+        id: `lnk-${Date.now()}`,
+        code,
+        validityLabel: v === '24h' ? '24 horas' : '7 dias',
+        expiresAt,
+        status: 'ativo',
+        tokenAvailable: true,
+        url: `https://mp.leg.br/elena-vance/${code}`
+      };
+      ISSUED_LINKS.unshift(newLink);
+      selectedLinkId = newLink.id;
+      linksPage = 1;
+      recoveryState = 'idle';
+      updateRecoveryBanners();
+      savePersistedLinks();
+      renderIssuedLinks();
+      applySelectedLinkUI(newLink);
+    }
+
+    function revokeLink() {
+      const link = getSelectedLink();
+      if (!link || link.status !== 'ativo') return;
+      link.status = 'revogado';
+      link.tokenAvailable = false;
+      link.url = '';
+      savePersistedLinks();
+      renderIssuedLinks();
+      applySelectedLinkUI(link);
+    }
+
+    function copyLink() {
+      const el = document.getElementById('issued-link-input');
+      if (!el.value) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value).catch(() => { el.focus(); el.select(); });
+      } else { el.focus(); el.select(); }
+    }
+
+    function changePage(d) {
+      page = Math.max(1, Math.min(Math.ceil(CAPTURES.length / perPage), page + d));
+      renderCaptures();
+    }
+
+    function renderCaptures() {
+      const list = document.getElementById('captures-list');
+      const empty = document.getElementById('captures-empty');
+      const pag = document.getElementById('captures-pagination');
+      if (state === 'empty') {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        pag.classList.add('hidden');
+        document.getElementById('captures-count-badge').textContent = '0';
+        return;
+      }
+      empty.classList.add('hidden');
+      pag.classList.remove('hidden');
+      document.getElementById('captures-count-badge').textContent = String(CAPTURES.length);
+      const total = Math.ceil(CAPTURES.length / perPage);
+      const slice = CAPTURES.slice((page - 1) * perPage, page * perPage);
+      list.innerHTML = slice.map(c => `
+        <div class="p-2.5 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2">
+          <div class="flex flex-col min-w-0">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">${c.name}</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">${c.phone} • ${c.time}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-label-sm shrink-0">Não verificada</span>
+        </div>
+      `).join('');
+      document.getElementById('pagination-info').textContent = `Pág. ${page}/${total}`;
+      document.getElementById('prev-btn').disabled = page <= 1;
+      document.getElementById('next-btn').disabled = page >= total;
+    }
+
+    loadPersistedLinks();
+    renderCaptures();
+  </script>
+
+
+</body></html>

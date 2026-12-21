@@ -10,6 +10,7 @@ import { useAlertAccess } from "@/lib/backend/alerts";
 import { AlertBell } from "./AlertCenter";
 import { OfficialSourceHealth } from "./OfficialSourceHealth";
 import { usePageRefresh } from "./PageRefreshProvider";
+import { useBudgetPdfExport } from "./BudgetPdfExportProvider";
 import { useWorkspaceNavigationPrefetch } from "./useWorkspaceNavigationPrefetch";
 import {
   AlertTriangle,
@@ -84,6 +85,8 @@ interface SidebarItem {
   group?: string;
   disabled?: boolean;
   separated?: boolean;
+  active?: boolean;
+  children?: SidebarItem[];
 }
 
 const SIDEBAR_BY_MACRO: Record<MacroAreaId, SidebarItem[]> = {
@@ -94,47 +97,51 @@ const SIDEBAR_BY_MACRO: Record<MacroAreaId, SidebarItem[]> = {
     { label: "Consulta de Programas", route: "/consulta-programas", group: "Programas e convênios", icon: GitBranch, destinationId: "budget.programs" },
     { label: "Acompanhamento (Kanban)", route: "/acompanhamento-kanban", group: "Emendas", icon: Kanban, destinationId: "budget.tracking" },
     { label: "Beneficiários & Entidades", route: "/beneficiarios-entidades", group: "Emendas", icon: Building2, destinationId: "budget.beneficiaries" },
-    { label: "Financeiro do Gabinete", route: "/financeiro", group: "Financeiro do gabinete", icon: Wallet },
-    { label: "Pagamentos & Remessas", route: "/pagamentos", group: "Financeiro do gabinete", icon: CreditCard },
-    { label: "Reembolsos & Notas", route: "/reembolsos", group: "Financeiro do gabinete", icon: ReceiptText },
+    { label: "Financeiro do Gabinete", route: "/financeiro", group: "Financeiro do gabinete", icon: Wallet, requiredPerm: "orcamento.financeiro.read" },
+    { label: "Pagamentos & Remessas", route: "/pagamentos", group: "Financeiro do gabinete", icon: CreditCard, requiredPerm: "orcamento.financeiro.read" },
+    { label: "Reembolsos & Notas", route: "/reembolsos", group: "Financeiro do gabinete", icon: ReceiptText, requiredPerm: "orcamento.financeiro.read" },
     { label: "Registros Manuais", route: "/registros-manuais", group: "Emendas", icon: FileEdit, disabled: true },
   ],
   legislativo: [
-    { label: "Pesquisa Legislativa", route: "/pesquisa-legislativa", icon: Search, destinationId: "legislative.research" },
-    { label: "Minutas de Proposição", route: "/cadastro-proposicao", icon: FilePlus2, destinationId: "legislative.drafts" },
-    { label: "Monitoramento Legislativo", route: "/monitoramento-legislativo", icon: Eye, destinationId: "legislative.monitors" },
-    { label: "Posição na Câmara", route: "/posicao-camara", icon: Landmark, destinationId: "budget.housePosition", separated: true },
-    { label: "Comparar Propostas", route: "/propostas", icon: Lightbulb, destinationId: "legislative.electoralPlans" },
+    { label: "Pesquisa Legislativa", group: "Pesquisa e produção", route: "/pesquisa-legislativa", icon: Search, destinationId: "legislative.research" },
+    { label: "Minutas de Proposição", group: "Pesquisa e produção", route: "/cadastro-proposicao", icon: FilePlus2, destinationId: "legislative.drafts" },
+    { label: "Monitoramento Legislativo", group: "Pesquisa e produção", route: "/monitoramento-legislativo", icon: Eye, destinationId: "legislative.monitors" },
+    { label: "Posição na Câmara", group: "Câmara e propostas", route: "/posicao-camara", icon: Landmark, destinationId: "budget.housePosition", separated: true },
+    { label: "Comparar Propostas", group: "Câmara e propostas", route: "/propostas", icon: Lightbulb, destinationId: "legislative.electoralPlans" },
   ],
   politica: [
-    { label: "Meu Resultado", route: "/meu-resultado", icon: BarChart3, destinationId: "political.myResult" },
-    { label: "Diretório de Lideranças", route: "/diretorio-liderancas", icon: Users, destinationId: "political.leaders", requiredPerm: "politica.liderancas.read" },
-    { label: "Cadastro de Liderança", route: "/cadastro-lideranca", icon: UserPlus, destinationId: "political.leaders", requiredPerm: "politica.liderancas.write" },
-    { label: "Perfil da Liderança", route: "/perfil-lideranca", icon: UserCircle2, destinationId: "political.leaders", requiredPerm: "politica.liderancas.read" },
-    { label: "Modo Recepção", route: "/modo-recepcao", icon: Users, destinationId: "political.reception" },
-    { label: "Captação QR (Assessor)", route: "/cartao-qr-assessor", icon: QrCode, destinationId: "political.leaders" },
-    { label: "Agenda Oficial", route: "/agenda-oficial", icon: CalendarDays, destinationId: "political.officialAgenda" },
-    { label: "Agenda de Eventos", route: "/agenda-eventos", icon: CalendarRange, destinationId: "political.events" },
-    { label: "Cadastro de Evento", route: "/cadastro-evento", icon: FilePlus2, destinationId: "political.events", requiredPerm: "politica.eventos.write" },
-    { label: "Detalhe do Evento", route: "/detalhe-evento", icon: FileText, destinationId: "political.events" },
-    { label: "Anotações do Evento", route: "/anotacoes-evento", icon: FileEdit, destinationId: "political.events" },
-    { label: "Acervo de Fotos", route: "/acervo-fotos", icon: Camera, destinationId: "political.events" },
-    { label: "Comunicação de Eventos", route: "/comunicacao-segmentada", icon: Megaphone, destinationId: "political.communications" },
-    { label: "Notícias e Falas", route: "/comunicacao", icon: Newspaper, destinationId: "political.officialNews" },
-    { label: "Discurso Territorial", route: "/resumo-territorial-discurso", icon: Mic, destinationId: "political.reports" },
-    { label: "Retrospectiva & Relatórios", route: "/retrospectiva-relatorios", icon: History, destinationId: "political.reports" },
-    { label: "Estratégias do Mandato", route: "/estrategias", icon: Compass, destinationId: "political.strategies" },
-    { label: "Portaria & Check-in", route: "/portaria-checkin", icon: QrCode, destinationId: "political.eventCheckIn" },
-    { label: "Mapa Territorial", route: "/mapa-territorial", icon: MapPin, destinationId: "political.territory" },
-    { label: "Resultados 2026 (TSE)", route: "/resultados-2026", icon: BarChart3, destinationId: "political.territory" },
+    { label: "Meu Resultado", group: "Resultados e território", route: "/meu-resultado", icon: BarChart3, destinationId: "political.myResult" },
+    { label: "Recepção e Carômetro", group: "Lideranças e atendimento", route: "/diretorio-liderancas", icon: Users, destinationId: "political.leaders", requiredPerm: "politica.liderancas.read" },
+    { label: "Captação QR (Assessor)", group: "Lideranças e atendimento", route: "/cartao-qr-assessor", icon: QrCode, destinationId: "political.leaders" },
+    { label: "Agenda Oficial", group: "Agendas", route: "/agenda-oficial", icon: CalendarDays, destinationId: "political.officialAgenda" },
+    { label: "Agenda de Eventos", group: "Eventos", route: "/agenda-eventos", icon: CalendarRange, destinationId: "political.events" },
+    { label: "Anotações do Evento", group: "Eventos", route: "/anotacoes-evento", icon: FileEdit, destinationId: "political.events", requiredPerm: "politica.eventos.ata.read" },
+    { label: "Acervo de Fotos", group: "Eventos", route: "/acervo-fotos", icon: Camera, destinationId: "political.events" },
+    { label: "Comunicação de Eventos", group: "Eventos", route: "/comunicacao-segmentada", icon: Megaphone, destinationId: "political.communications" },
+    { label: "Notícias e Falas", group: "Comunicação e estratégia", route: "/comunicacao", icon: Newspaper, destinationId: "political.officialNews" },
+    { label: "Discurso Territorial", group: "Comunicação e estratégia", route: "/resumo-territorial-discurso", icon: Mic, destinationId: "political.reports" },
+    { label: "Retrospectiva & Relatórios", group: "Comunicação e estratégia", route: "/retrospectiva-relatorios", icon: History, destinationId: "political.reports" },
+    { label: "Estratégias do Mandato", group: "Comunicação e estratégia", route: "/estrategias", icon: Compass, destinationId: "political.strategies" },
+    { label: "Portaria & Check-in", group: "Eventos", route: "/portaria-checkin", icon: QrCode, destinationId: "political.eventCheckIn" },
+    { label: "Mapa Territorial", group: "Resultados e território", route: "/mapa-territorial", icon: MapPin, destinationId: "political.territory" },
+    { label: "Resultados 2026 (TSE)", group: "Resultados e território", route: "/resultados-2026", icon: BarChart3, destinationId: "political.territory" },
   ],
   gestao: [
-    { label: "Gestão de Acessos", route: "/gestao-acessos", icon: ShieldCheck, destinationId: "office.team" },
-    { label: "Guarda-Chuva", route: "/guarda-chuva", icon: Shield, destinationId: "office.umbrella" },
-    { label: "Meu Perfil", route: "/meu-perfil", icon: UserCircle2, destinationId: "office.self" },
-    { label: "Certificado A1 & APIs", route: "/certificado-apis", icon: Settings, destinationId: "office.integrations" },
-    { label: "AI Mandato Coach", route: "/ai-mandato-coach", icon: Sparkles, destinationId: "budget.coach" },
-    { label: "Permissões e Diagnóstico", route: "/app-shell", icon: Layers },
+    { label: "Gestão de Acessos", group: "Acessos e gabinetes", route: "/gestao-acessos", icon: ShieldCheck, destinationId: "office.team" },
+    {
+      label: "Guarda-Chuva", group: "Acessos e gabinetes",
+      route: "/guarda-chuva",
+      icon: Shield,
+      destinationId: "office.umbrella",
+      children: [
+        { label: "Gabinetes", route: "/guarda-chuva?aba=gabinetes", icon: Building2, active: false },
+        { label: "Convites", route: "/guarda-chuva?aba=convites", icon: Mail, active: false },
+        { label: "Cobranças", route: "/guarda-chuva?aba=cobrancas", icon: ReceiptText, active: false },
+      ],
+    },
+    { label: "Meu Perfil", group: "Perfil e integrações", route: "/meu-perfil", icon: UserCircle2, destinationId: "office.self" },
+    { label: "Certificado A1 & APIs", group: "Perfil e integrações", route: "/certificado-apis", icon: Settings, destinationId: "office.integrations" },
+    { label: "Permissões e Diagnóstico", group: "Assistentes e diagnóstico", route: "/app-shell", icon: Layers },
   ],
   sistema: [
     { label: "Console Superadmin", route: "/superadmin-console", icon: Shield },
@@ -151,10 +158,19 @@ import {ResearchDesignIcon} from './screens/legislative-research/ResearchDesignI
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pageRefresh = usePageRefresh();
+  const budgetPdfExport = useBudgetPdfExport();
   const workspaceNavigation = useWorkspaceNavigationPrefetch();
   const pathname = usePathname() || "/dashboard";
   const router = useRouter();
-  const umbrellaTab = useSearchParams().get("aba") ?? "gabinetes";
+  const routeQuery = useSearchParams();
+  const umbrellaTab = routeQuery.get("aba") ?? "gabinetes";
+  const eventId = routeQuery.get("event");
+  const agendaQuery = new URLSearchParams();
+  for (const key of ["after", "trail"]) {
+    const value = routeQuery.get(key);
+    if (value) agendaQuery.set(key, value);
+  }
+  const agendaHref = agendaQuery.size ? `/eventos?${agendaQuery}` : "/eventos";
   const isUmbrellaRoute = pathname === "/guarda-chuva";
   const umbrellaSection = umbrellaTab === "convites" ? "Convites" : umbrellaTab === "cobrancas" ? "Cobranças" : "Gabinetes";
   const currentScreen = useMemo(() => getScreenByRoute(pathname), [pathname]);
@@ -213,22 +229,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [mobileMenuOpen]);
 
   const activeMacro: MacroAreaId = currentScreen.macro;
+  const socialProfile = currentScreen.id === "perfil-lideranca" && pathname.startsWith("/liderancas/") && !sessionRevoked && hasPermission("politica.liderancas.read");
   const leadershipView = ["diretorio-liderancas", "perfil-lideranca", "cadastro-lideranca"].includes(currentScreen.id);
+  const politicalScreen = leadershipView || currentScreen.macro === "politica" && ["acervo-fotos","agenda-oficial","agenda-eventos","cadastro-evento","detalhe-evento","anotacoes-evento","cartao-qr-assessor","modo-recepcao"].includes(currentScreen.id);
+  const budgetView = currentScreen.macro === "orcamento";
   const sidebarItems = SIDEBAR_BY_MACRO[activeMacro] ?? SIDEBAR_BY_MACRO.orcamento;
+
+  const sidebarItemsWithActiveUmbrella = useMemo(() => sidebarItems.map(item => {
+    if (item.route === "/diretorio-liderancas") {
+      if (!hasPermission("politica.liderancas.read") && hasDestination("political.reception") && hasPermission("politica.recepcao.read")) {
+        return { ...item, route: "/recepcao", destinationId: "political.reception", requiredPerm: "politica.recepcao.read", active: currentScreen.id === "modo-recepcao" || undefined };
+      }
+      return { ...item, active: ["cadastro-lideranca", "perfil-lideranca", "modo-recepcao"].includes(currentScreen.id) || undefined };
+    }
+    if (item.route === "/agenda-eventos" && ["cadastro-evento", "detalhe-evento"].includes(currentScreen.id)) {
+      return { ...item, active: true };
+    }
+    if (item.route !== "/guarda-chuva" || !item.children) return item;
+    return {
+      ...item,
+      children: item.children.map(child => ({
+        ...child,
+        active: isUmbrellaRoute && child.route.endsWith(`aba=${umbrellaTab}`),
+      })),
+    };
+  }), [currentScreen.id, hasDestination, hasPermission, isUmbrellaRoute, sidebarItems, umbrellaTab]);
 
   const isSidebarItemVisible = (item: SidebarItem) => {
     if (scenario === "leitura" || scenario === "duas_areas") {
       if (item.requiredPerm) return false;
     }
+    if (item.requiredPerm && !hasPermission(item.requiredPerm)) return false;
     if (!item.destinationId) return true;
     if (!accessContext) return false;
     if (!hasDestination(item.destinationId) && !(item.destinationId === "legislative.research" && hasDestination("legislative.production"))) return false;
-    if (item.requiredPerm && !hasPermission(item.requiredPerm)) return false;
     return true;
   };
 
   const sidebarGroups = Array.from(
-    sidebarItems.filter(isSidebarItemVisible).sort((a,b) => Number(b.route === "/pesquisa-legislativa") - Number(a.route === "/pesquisa-legislativa")).reduce((groups, item) => {
+    sidebarItemsWithActiveUmbrella.filter(isSidebarItemVisible).sort((a,b) => Number(b.route === "/pesquisa-legislativa") - Number(a.route === "/pesquisa-legislativa")).reduce((groups, item) => {
       const label = item.group ?? "";
       const items = groups.get(label) ?? [];
       items.push(item);
@@ -242,11 +281,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (scenario === "leitura") return id === "orcamento";
     if (scenario === "duas_areas") return id === "orcamento" || id === "politica";
     const areaItems = SIDEBAR_BY_MACRO[id] ?? [];
-    return areaItems.some((item) => !item.disabled && isSidebarItemVisible(item));
+    const receptionOnly = id === "politica" &&
+      !hasPermission("politica.liderancas.read") &&
+      hasDestination("political.reception") &&
+      hasPermission("politica.recepcao.read");
+    return receptionOnly || areaItems.some((item) => !item.disabled && isSidebarItemVisible(item));
   };
 
-  const areaRoute = (id: MacroAreaId, fallback: string) =>
-    SIDEBAR_BY_MACRO[id].find(item => !item.disabled && isSidebarItemVisible(item))?.route || fallback;
+  const areaRoute = (id: MacroAreaId, fallback: string) => {
+    if (id === "politica" && !hasPermission("politica.liderancas.read") &&
+        hasDestination("political.reception") && hasPermission("politica.recepcao.read")) {
+      return "/recepcao";
+    }
+    return SIDEBAR_BY_MACRO[id].find(item => !item.disabled && isSidebarItemVisible(item))?.route || fallback;
+  };
 
   function handleRefresh() {
     if (pageRefresh) {
@@ -528,8 +576,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className={`flex flex-col mp-shell frosted-screen-container ${shellStyles.shell} ${isUmbrellaRoute ? "umbrella-stitch-shell" : ""}`} data-navigation-design="figma-22-853" data-research-design={researchLayout ? "figma-22-853" : undefined} data-monitor-layout={pathname === "/monitoramento-legislativo" ? "true" : undefined}>
-      <header className="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
+    <div className={`flex flex-col mp-shell frosted-screen-container ${shellStyles.shell} ${leadershipView ? "leadership-stitch-shell" : ""} ${isUmbrellaRoute ? "umbrella-stitch-shell" : ""}`} data-research-design={researchLayout ? "figma-22-853" : undefined} data-monitor-layout={pathname === "/monitoramento-legislativo" ? "true" : undefined}>
+      <header className="sticky top-0 z-30 h-16 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md flex items-center justify-between gap-3">
         <div className="flex items-center gap-gutter-md min-w-0">
           <button
             type="button"
@@ -563,11 +611,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onMouseEnter={() => workspaceNavigation.prepare(areaRoute(macro.id, macro.defaultRoute))} onMouseLeave={workspaceNavigation.cancel}
                   onFocus={() => workspaceNavigation.prepare(areaRoute(macro.id, macro.defaultRoute))} onBlur={workspaceNavigation.cancel}
                   aria-current={isActive ? "page" : undefined}
-                  className={
-                    isActive
-                      ? "px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg whitespace-nowrap shrink-0 transition-colors"
-                      : "px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant whitespace-nowrap shrink-0 transition-colors"
-                  }
+                  className={shellStyles.macroAreaItem}
                 >
                   {macro.label}
                 </Link>
@@ -577,7 +621,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {!currentScreen.id.startsWith("meu-resultado") && !leadershipView && <label className={shellStyles.year}><ResearchDesignIcon name="calendar" /><select aria-label="Exercício do gabinete" value={fiscalYear} disabled={pageRefresh?.busy} onChange={event => setFiscalYear(event.target.value as FiscalYear)}>{["2024","2025","2026"].map(year => <option key={year} value={year}>Exercício {year}</option>)}</select></label>}
+          {!currentScreen.id.startsWith("meu-resultado") && !politicalScreen && <label className={shellStyles.year}><ResearchDesignIcon name="calendar" /><select aria-label="Exercício do gabinete" value={fiscalYear} disabled={pageRefresh?.busy} onChange={event => setFiscalYear(event.target.value as FiscalYear)}>{["2024","2025","2026"].map(year => <option key={year} value={year}>Exercício {year}</option>)}</select></label>}
           <AlertBell />
 
           <SpatialIconButton variant="outline" aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"} onClick={toggleDarkMode} icon={<ResearchDesignIcon name="theme" />} />
@@ -609,17 +653,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* SUB-TOP BAR CONTEXTUAL */}
-      <div className={`sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant ${isUmbrellaRoute ? "px-gutter-sm py-2 lg:px-gutter-md lg:py-2.5" : "px-gutter-md py-2.5"} flex flex-wrap items-center justify-between gap-3`}>
+      <div className={`sticky top-16 z-20 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant ${isUmbrellaRoute ? "px-gutter-sm py-2 lg:px-gutter-md lg:py-2.5" : "px-gutter-md py-2.5"} flex flex-wrap items-center justify-between gap-3`}>
+        {socialProfile && !isRouteDeniedByProjection ? <section id="leader-context" className="contents" /> : <>
         <div className={`${isUmbrellaRoute ? "flex-nowrap gap-2" : "flex-wrap gap-2.5"} flex items-center min-w-0`}>
-          <button
+          {currentScreen.id === "detalhe-evento" || currentScreen.id === "anotacoes-evento" ? (
+            <Link className="inline-flex items-center gap-1.5 shrink-0 rounded px-3 py-1.5 text-label-sm bg-light-surface dark:bg-dark-surface-variant atomic-border shadow-soft-btn"
+              href={currentScreen.id === "anotacoes-evento" && eventId ? `/eventos/detalhe?event=${encodeURIComponent(eventId)}` : agendaHref}>
+              <ArrowLeft className="w-4 h-4" />
+              {currentScreen.id === "anotacoes-evento" && eventId ? "Voltar ao evento" : "Voltar à agenda"}
+            </Link>
+          ) : <button
             type="button"
             onClick={() => router.back()}
             aria-label="Voltar para página anterior"
             className="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant shadow-soft-btn shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
-          </button>
+          </button>}
 
           <nav aria-label="Histórico de navegação" className={shellStyles.breadcrumb}>
             <i aria-hidden="true" /><span>{currentScreen.macroLabel}</span><span>/</span>
@@ -638,7 +688,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing || pageRefresh?.busy ? "motion-safe:animate-spin" : ""}`} />
             <span>{pageRefresh?.busy ? "Atualizando…" : "Atualizar"}</span>
           </button>}
+          {budgetView && budgetPdfExport && <button
+            type="button"
+            disabled={budgetPdfExport.disabled}
+            onClick={budgetPdfExport.open}
+            title="Exportar relatório orçamentário em PDF"
+            className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded prime-gradient text-light-on-primary shadow-soft-btn text-label-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Exportar PDF</span>
+          </button>}
         </div>
+        </>}
       </div>
 
       {pageRefresh?.busy && <div role="status" aria-live="polite" className="border-b border-light-outline-variant bg-light-surface/80 px-gutter-md py-2 text-label-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface/80 dark:text-dark-on-surface-variant">
@@ -657,7 +718,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* CORPO */}
       <div className={`flex-1 flex items-start gap-gutter-md p-gutter-md ${shellStyles.body}`}>
-        <aside
+        {<aside
           className={`hidden lg:flex sticky top-32 ${
             sidebarCollapsed ? "w-16" : "w-60"
           } shrink-0 min-h-[600px] max-h-[calc(100vh-160px)] overflow-y-auto rounded-lg bg-light-surface/75 card-surface backdrop-blur-xl shadow-soft-premium atomic-border flex-col justify-between p-3 transition-all duration-menu-open`}
@@ -680,18 +741,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={currentScreen.route} collapsed={sidebarCollapsed} />
-            {hasDestination("office.umbrella") && activeMacro === "gestao" && !sidebarCollapsed && <nav aria-label="Guarda-Chuva" className="flex flex-col gap-1">{[{label:"Gabinetes",value:"gabinetes"},{label:"Convites",value:"convites"},{label:"Cobranças",value:"cobrancas"}].map(tab => <Link key={tab.value} href={`/guarda-chuva?aba=${tab.value}`} aria-current={isUmbrellaRoute && umbrellaTab===tab.value ? "page" : undefined} className="px-3 py-2 rounded text-body-sm">{tab.label}</Link>)}</nav>}
           </div>
 
-          <div className="pt-3 mt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1">
+          <div className="pt-3 mt-3 flex flex-col gap-1">
             <button type="button" className={shellStyles.navigationItem} title="Abrir Assistentes Oficiais" aria-label="Abrir Assistentes Oficiais" onClick={() => setAiDrawerOpen(true)}><ResearchDesignIcon name="ai" />{!sidebarCollapsed && <span>Assistentes</span>}</button>
-            {activeMacro !== "gestao" && activeMacro !== "sistema" && hasDestination("office.team") && <Link href="/gestao-acessos" onMouseEnter={() => workspaceNavigation.prepare("/gestao-acessos")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/gestao-acessos")} onBlur={workspaceNavigation.cancel} className="flex items-center gap-3 px-2.5 py-2 rounded text-body-sm text-light-on-surface-variant"><ResearchDesignIcon name="team" />{!sidebarCollapsed && <span>Equipe &amp; Permissões</span>}</Link>}
+            {activeMacro !== "gestao" && activeMacro !== "sistema" && hasDestination("office.team") && <Link href="/gestao-acessos" onMouseEnter={() => workspaceNavigation.prepare("/gestao-acessos")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/gestao-acessos")} onBlur={workspaceNavigation.cancel} className={shellStyles.navigationItem}><ResearchDesignIcon name="team" />{!sidebarCollapsed && <span>Equipe &amp; Permissões</span>}</Link>}
             {hasDestination("office.integrations") && (
               <Link
                 href="/certificado-apis"
                 onMouseEnter={() => workspaceNavigation.prepare("/certificado-apis")} onMouseLeave={workspaceNavigation.cancel}
                 onFocus={() => workspaceNavigation.prepare("/certificado-apis")} onBlur={workspaceNavigation.cancel}
-                className="flex items-center gap-3 px-2.5 py-2 rounded text-light-outline dark:text-dark-outline hover:bg-light-surface-variant text-body-sm"
+                className={shellStyles.navigationItem}
               >
                 <Settings className="w-4 h-4 shrink-0" />
                 {!sidebarCollapsed && <span className="truncate">Certificado A1 &amp; APIs</span>}
@@ -700,17 +760,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {accessContext?.platformAdmin && (
               <Link
                 href="/superadmin-console"
-                className="flex items-center gap-3 px-2.5 py-2 rounded text-light-outline dark:text-dark-outline hover:bg-light-surface-variant text-body-sm"
+                className={shellStyles.navigationItem}
               >
                 <Shield className="w-4 h-4 shrink-0" />
                 {!sidebarCollapsed && <span className="truncate">Console Superadmin</span>}
               </Link>
             )}
           </div>
-        </aside>
+        </aside>}
 
-        <div className="flex-1 self-stretch flex flex-col justify-between min-w-0 gap-gutter-lg">
-          <main className="flex-1 flex flex-col gap-gutter-lg min-w-0">
+        <div className="relative flex-1 self-stretch flex flex-col justify-between min-w-0 gap-gutter-lg">
+          <main className="mx-auto flex w-full max-w-7xl flex-1 self-stretch flex-col justify-between min-w-0 gap-gutter-lg">
             {isRouteDeniedByProjection ? (
               <section className="rounded-lg bg-light-surface/85 card-surface p-gutter-xl shadow-soft-premium atomic-border flex flex-col items-center text-center gap-3">
                 <Lock className="w-10 h-10 text-light-error dark:text-dark-error" />
@@ -733,12 +793,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </main>
 
-          {!researchLayout && pathname !== "/cadastro-proposicao" && pathname !== "/monitoramento-legislativo" && <footer className="rounded-lg bg-light-surface/85 card-surface atomic-border backdrop-blur-md px-gutter-lg py-3 text-label-sm text-light-outline dark:text-dark-outline">
+          {socialProfile ? <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-light-outline-variant bg-light-surface/85 px-gutter-lg py-3 backdrop-blur-md dark:border-dark-outline-variant dark:bg-dark-surface/85">
+            <span className="text-label-sm uppercase text-light-outline dark:text-dark-on-surface-variant">Saúde das Fontes Oficiais</span>
+            <span className="text-body-sm">Não consultada neste perfil</span>
+          </footer> : !researchLayout && pathname !== "/cadastro-proposicao" && pathname !== "/monitoramento-legislativo" && <footer className="absolute inset-x-0 bottom-0 mt-[100px] rounded-lg bg-light-surface/85 card-surface atomic-border backdrop-blur-md px-gutter-lg py-3 text-label-sm text-light-outline dark:text-dark-outline">
             {pathname==="/consulta-emendas" && !isRouteDeniedByProjection && !sessionRevoked && hasPermission("orcamento.emendas.read") && pageRefresh?.sourceHealth && (
               <div className="mb-3 border-b border-light-outline-variant pb-3 dark:border-dark-outline-variant">
                 <OfficialSourceHealth {...pageRefresh.sourceHealth}/>
               </div>
             )}
+            {budgetView && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-light-outline-variant pb-3 dark:border-dark-outline-variant">
+              <span className="text-label-sm uppercase">Saúde das Fontes Oficiais</span>
+              {!pageRefresh?.sourceHealth && <span className="text-body-sm">Saúde não consultada neste recorte</span>}
+            </div>}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>Mandato Prime · {!leadershipView && <>Exercício {fiscalYear} · </>}{tenantLabel}</span>
               <div className="flex items-center gap-4">
@@ -749,6 +816,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </footer>}
         </div>
       </div>
+
+      {leadershipView && <button
+        type="button"
+        onClick={() => setAiDrawerOpen(true)}
+        aria-label="Abrir AI Mandato Coach"
+        className={`fixed bottom-16 right-6 z-40 hidden sm:inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-label-lg shadow-soft-premium hover:opacity-95 ${socialProfile ? "max-sm:hidden bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary" : "prime-gradient text-light-on-primary"}`}
+      >
+        {socialProfile ? <Sparkles size={18}/> : <ResearchDesignIcon name="ai" />}
+        <span className="hidden sm:inline">AI Mandato Coach</span>
+      </button>}
 
       {/* MOBILE NAVIGATION DRAWER */}
       {mounted &&
@@ -773,7 +850,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              {!currentScreen.id.startsWith("meu-resultado") && !leadershipView && <label className="flex items-center gap-2 px-2 text-label-sm"><ResearchDesignIcon name="calendar" /><select aria-label="Exercício do gabinete no menu" value={fiscalYear} disabled={pageRefresh?.busy} onChange={event => setFiscalYear(event.target.value as FiscalYear)}>{["2024", "2025", "2026"].map(year => <option key={year} value={year}>Exercício {year}</option>)}</select></label>}
+              {!currentScreen.id.startsWith("meu-resultado") && !politicalScreen && <label className="flex items-center gap-2 px-2 text-label-sm"><ResearchDesignIcon name="calendar" /><select aria-label="Exercício do gabinete no menu" value={fiscalYear} disabled={pageRefresh?.busy} onChange={event => setFiscalYear(event.target.value as FiscalYear)}>{["2024", "2025", "2026"].map(year => <option key={year} value={year}>Exercício {year}</option>)}</select></label>}
+              {leadershipView && <button type="button" className={shellStyles.navigationItem} onClick={()=>{setMobileMenuOpen(false);setAiDrawerOpen(true);}}><Sparkles size={18}/>AI Mandato Coach</button>}
               <div className="flex flex-col gap-1">
                 <span className="text-label-sm text-light-outline px-2">Macroáreas</span>
                 {MACRO_AREAS.map((m) => {

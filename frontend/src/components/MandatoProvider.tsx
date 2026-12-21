@@ -10,6 +10,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   type User,
 } from "firebase/auth";
 import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase";
@@ -106,7 +107,7 @@ interface MandatoContextValue {
   setSupportToken: (token: string | null, expiresAt?: string) => void;
   signInWithGoogle: () => Promise<User | null>;
   signInWithEmail: (email: string, password: string) => Promise<User | null>;
-  registerWithEmail: (email: string, password: string, options?: { sendVerification?: boolean }) => Promise<User | null>;
+  registerWithEmail: (email: string, password: string, options?: { sendVerification?: boolean; displayName?: string }) => Promise<User | null>;
   sendVerification: () => Promise<void>;
   reloadCurrentUser: () => Promise<User | null>;
   ensureSessionContext: () => Promise<MandatoAccessContextDto | null>;
@@ -482,12 +483,13 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
   },[]);
 
   const registerWithEmail = useCallback(
-    async (email: string, password: string, options?: { sendVerification?: boolean }) => {
+    async (email: string, password: string, options?: { sendVerification?: boolean; displayName?: string }) => {
       const services = getFirebaseServices();
       if (!services.configured || !services.auth) {
         throw new Error("Firebase Web SDK não configurado neste ambiente.");
       }
       const cred = await createUserWithEmailAndPassword(services.auth, email.trim().normalize("NFC").toLowerCase(), password);
+      if (options?.displayName) await updateProfile(cred.user, { displayName: options.displayName });
       setUser(services.auth.currentUser);
       if (options?.sendVerification !== false) {
         try {

@@ -302,10 +302,11 @@ export async function handleMandatoMembershipV2(
           row.state !== "pending" ||
           row.expiresAt.toMillis() <= Date.now() ||
           row.keyHash !== keyHash(key!) ||
-          row.tokenHash !== hash(q.token) ||
-          row.recipientHash !== recipient(key!, email(actor.email))
+          row.tokenHash !== hash(q.token)
         )
           v2Fail("INVITATION_UNAVAILABLE");
+        if (row.recipientHash !== recipient(key!, email(actor.email)))
+          v2Fail("INVITATION_IDENTITY_MISMATCH", "permission-denied");
         if (row.issuerUid === actor.uid) v2Fail("SELF_ESCALATION", "permission-denied");
         if (row.umbrellaBinding && !options.umbrellaEnabled) v2Fail("INVITATION_UNAVAILABLE");
         const c = await readMandatoV2Context(db, tx, row.issuerUid, row.umbrellaBinding ? { token: undefined, operation: "acceptInvitation", umbrellaBinding: row.umbrellaBinding } : undefined);

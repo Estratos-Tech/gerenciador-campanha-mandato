@@ -1,9 +1,10 @@
-import {assertMandatoOperationalAction as assertMandatoAction} from './mandato-authorization';
+import { assertMandatoOperationalAction as assertMandatoAction } from "./mandato-authorization";
 import { createHash, createHmac } from "node:crypto";
 import { FieldPath, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { MandatoPolicyError } from "./mandato-policy";
 import { politicalContext } from "./mandato-political";
+import { eventProposalOptions, eventProposalDetails, validateEventProposals } from "./mandato-political-relations";
 import { assertCredentialFirestoreProject } from "./integration-credentials";
 
 type Data = Record<string, any>;
@@ -17,6 +18,14 @@ const revision = (v: unknown): v is number =>
 const text = (v: unknown, max: number) => {
   if (typeof v !== "string" || !v.trim() || v.length > max) invalid();
   return (v as string).trim();
+};
+const personIds = (v: unknown) => {
+  if (!Array.isArray(v) || v.length > 50) invalid();
+  const raw = v as unknown[];
+  if (raw.some(id => typeof id !== "string" || !id.trim() || id.length > 128)) invalid();
+  const ids = raw.map(id => (id as string).trim());
+  if (new Set(ids).size !== ids.length) invalid();
+  return ids;
 };
 function date(value: unknown) {
   if (
@@ -97,6 +106,7 @@ export async function handleMandatoEvents(
       saveEvent: ["eventId", "operationId", "expectedRevision", "fields"],
       getEvent: ["eventId"],
       listEvents: ["afterId", "limit"],
+      listEventProposalOptions: ["year", "afterCode"],
       createInvite: ["eventId", "operationId", "expiresAt"],
       getPublicEvent: ["token"],
       registerPublic: [
@@ -107,11 +117,15 @@ export async function handleMandatoEvents(
         "email",
         "consents",
         "consentVersion",
-        "municipality", "topic", "organization",
+        "municipality",
+        "topic",
+        "organization",
       ],
       withdrawRegistration: ["token"],
       revokeConsent: ["token", "purposes"],
       listRegistrations: ["eventId", "afterId", "limit"],
+      listMinuteBlocks: ["eventId", "afterId", "limit"],
+      saveMinuteBlock: ["eventId", "blockId", "operationId", "expectedRevision", "fields"],
       checkIn: ["eventId", "registrationId", "operationId"],
       inspectOperation: ["operationId"],
     };
@@ -122,7 +136,7 @@ export async function handleMandatoEvents(
       Object.keys(q).some((k) => !["version", "action", ...fields[q.action]].includes(k))
     )
       invalid();
-    for (const id of ["eventId", "operationId", "registrationId"])
+    for (const id of ["eventId", "operationId", "registrationId", "blockId"])
       if (q[id] !== undefined && (typeof q[id] !== "string" || !uuid.test(q[id]))) invalid();
     const limit = q.limit ?? 20;
     if (
@@ -170,7 +184,14 @@ export async function handleMandatoEvents(
             if (Object.keys(update).length) tx.update(ref, update);
             return { version: 1, status: "revoked", purposes: q.purposes };
           }
-          if (registration.state !== "withdrawn")
+          if (registration.state !== "withdrawn") {
+            const eventRef = ref.parent.parent!;
+            const event = (await tx.get(eventRef)).data();
+            const checkIn = await tx.get(eventRef.collection("checkins").doc(ref.id));
+            // Historical events without this counter cannot distinguish prior withdrawals.
+            if (!checkIn.exists && event && revision(event.withdrawalsBeforeEntry)) {
+              tx.update(eventRef, { withdrawalsBeforeEntry: event.withdrawalsBeforeEntry + 1 });
+            }
             tx.update(ref, {
               state: "withdrawn",
               consents: {
@@ -182,6 +203,7 @@ export async function handleMandatoEvents(
               },
               withdrawnAt: Timestamp.now(),
             });
+          }
           return { version: 1, status: "withdrawn" };
         }
         const invitation = (await tx.get(db.doc(`mandatoEventInvites/${sha(q.token)}`))).data();
@@ -243,9 +265,10 @@ export async function handleMandatoEvents(
           photos: q.consents.photos === true,
           version: policy.version,
         };
-        const requestHash = municipality === null && topic === null && organization === null
-          ? sha([sha(q.token), name, phone, email, consents])
-          : sha([sha(q.token), name, phone, email, consents, municipality, topic, organization]);
+        const requestHash =
+          municipality === null && topic === null && organization === null
+            ? sha([sha(q.token), name, phone, email, consents])
+            : sha([sha(q.token), name, phone, email, consents, municipality, topic, organization]);
         const registrationRef = ref.collection("registrations").doc(q.registrationId),
           existing = (await tx.get(registrationRef)).data();
         if (existing && existing.requestHash !== requestHash)
@@ -275,7 +298,9 @@ export async function handleMandatoEvents(
             name,
             phone,
             email,
-            municipality, topic, organization,
+            municipality,
+            topic,
+            organization,
             consents,
             requestHash,
             state: "registered",
@@ -305,10 +330,10 @@ export async function handleMandatoEvents(
         };
       });
     }
-    const writes = ["saveEvent", "createInvite", "checkIn"].includes(q.action);
+    const writes = ["saveEvent", "createInvite", "checkIn", "saveMinuteBlock"].includes(q.action);
     if (
       (writes && !q.operationId) ||
-      (!["listEvents", "inspectOperation"].includes(q.action) && !q.eventId) ||
+      (!["listEvents", "listEventProposalOptions", "inspectOperation"].includes(q.action) && !q.eventId) ||
       (q.action === "inspectOperation" && !q.operationId)
     )
       invalid();
@@ -329,7 +354,13 @@ export async function handleMandatoEvents(
               "location",
               "active",
               "publicRegistrationEnabled",
-              "requester", "officeResponsible", "assessors", "amendmentReferences",
+              "requester",
+              "officeResponsible",
+              "officeResponsiblePersonIds",
+              "assessors",
+              "assessorPersonIds",
+              "amendmentReferences",
+              "budgetProposals",
             ].includes(k),
         ) ||
         typeof f.active !== "boolean" ||
@@ -343,12 +374,48 @@ export async function handleMandatoEvents(
         location: text(f.location, 300),
         active: f.active,
         publicRegistrationEnabled: f.publicRegistrationEnabled,
-        ...(f.requester !== undefined ? { requester: f.requester === null ? null : text(f.requester, 300) } : {}),
-        ...(f.officeResponsible !== undefined ? { officeResponsible: f.officeResponsible === null ? null : text(f.officeResponsible, 200) } : {}),
-        ...(f.assessors !== undefined ? { assessors: f.assessors === null ? null : text(f.assessors, 500) } : {}),
-        ...(f.amendmentReferences !== undefined ? { amendmentReferences: f.amendmentReferences === null ? null : text(f.amendmentReferences, 500) } : {}),
+        ...(f.requester !== undefined
+          ? { requester: f.requester === null ? null : text(f.requester, 300) }
+          : {}),
+        ...(f.officeResponsible !== undefined
+          ? {
+              officeResponsible:
+                f.officeResponsible === null ? null : text(f.officeResponsible, 200),
+            }
+          : {}),
+        ...(f.officeResponsiblePersonIds !== undefined
+          ? { officeResponsiblePersonIds: personIds(f.officeResponsiblePersonIds) }
+          : {}),
+        ...(f.assessors !== undefined
+          ? { assessors: f.assessors === null ? null : text(f.assessors, 500) }
+          : {}),
+        ...(f.assessorPersonIds !== undefined
+          ? { assessorPersonIds: personIds(f.assessorPersonIds) }
+          : {}),
+        ...(f.amendmentReferences !== undefined
+          ? {
+              amendmentReferences:
+                f.amendmentReferences === null ? null : text(f.amendmentReferences, 500),
+            }
+          : {}),
+        ...(f.budgetProposals !== undefined ? { budgetProposals: f.budgetProposals } : {}),
       };
       if (payload.endsAt && Date.parse(payload.endsAt) < Date.parse(payload.startsAt)) invalid();
+    }
+    if (q.action === "saveMinuteBlock") {
+      const f = q.fields;
+      if (
+        !q.blockId ||
+        !revision(q.expectedRevision) ||
+        !f ||
+        typeof f !== "object" ||
+        Array.isArray(f) ||
+        Object.keys(f).some((k) => !["kind", "text", "completed"].includes(k)) ||
+        !["text", "agenda", "follow_up"].includes(f.kind) ||
+        typeof f.completed !== "boolean"
+      )
+        invalid();
+      payload = { kind: f.kind, text: text(f.text, 10000), completed: f.completed };
     }
     if (q.action === "createInvite") {
       payload = { expiresAt: date(q.expiresAt) };
@@ -359,10 +426,17 @@ export async function handleMandatoEvents(
         root = db.doc(`mandatoEvents/${actor.tenantId}`),
         events = root.collection("events");
       const permission =
-        writes || q.action === "inspectOperation"
-          ? "politica.eventos.write"
-          : "politica.eventos.read";
-      assertMandatoAction(actor.actor, permission, actor.tenantId);
+        q.action === "listMinuteBlocks"
+          ? "politica.eventos.ata.read"
+          : q.action === "saveMinuteBlock"
+            ? "politica.eventos.ata.write"
+            : q.action === "listEventProposalOptions" || writes
+              ? "politica.eventos.write"
+              : "politica.eventos.read";
+      if (q.action !== "inspectOperation")
+        assertMandatoAction(actor.actor, permission, actor.tenantId);
+      if (q.action === "listEventProposalOptions")
+        return eventProposalOptions(db, tx, actor, q.year, q.afterCode);
       const operations = root.collection("operators").doc(actor.uid).collection("operations");
       const scope = (data: Data | undefined) => {
         if (
@@ -396,8 +470,19 @@ export async function handleMandatoEvents(
       }
       if (q.action === "inspectOperation") {
         const receipt = (await tx.get(operations.doc(q.operationId))).data();
-        if (!receipt) return { version: 1, status: "unknown", operationId: q.operationId };
-        assertMandatoAction(actor.actor, "politica.eventos.write", actor.tenantId);
+        if (!receipt) {
+          try {
+            assertMandatoAction(actor.actor, "politica.eventos.ata.write", actor.tenantId);
+          } catch {
+            assertMandatoAction(actor.actor, "politica.eventos.write", actor.tenantId);
+          }
+          return { version: 1, status: "unknown", operationId: q.operationId };
+        }
+        assertMandatoAction(
+          actor.actor,
+          receipt.permission ?? "politica.eventos.write",
+          actor.tenantId,
+        );
         scope((await tx.get(events.doc(receipt.eventId))).data());
         return receiptResult(receipt, signingKey);
       }
@@ -412,7 +497,10 @@ export async function handleMandatoEvents(
         )
           throw new HttpsError("failed-precondition", "Estado do evento precisa de revisão.");
       } else if (q.action !== "saveEvent") scope(undefined);
-      if (q.action === "getEvent")
+      if (q.action === "getEvent") {
+        const budgetProposals = saved!.budgetProposals ?? [];
+        const budgetProposalDetails = actor.actor.permissions.includes("orcamento.emendas.read")
+          ? await eventProposalDetails(db, tx, actor, budgetProposals) : null;
         return {
           ...publicEvent(ref.id, saved!),
           revision: saved!.revision,
@@ -420,12 +508,46 @@ export async function handleMandatoEvents(
           publicRegistrationEnabled: saved!.publicRegistrationEnabled,
           requester: saved!.requester ?? null,
           officeResponsible: saved!.officeResponsible ?? null,
+          officeResponsiblePersonIds: saved!.officeResponsiblePersonIds ?? [],
           assessors: saved!.assessors ?? null,
+          assessorPersonIds: saved!.assessorPersonIds ?? [],
           amendmentReferences: saved!.amendmentReferences ?? null,
+          budgetProposals,
+          budgetProposalDetails,
           registrationCount: saved!.registrationCount,
           checkInCount: saved!.checkInCount,
+          waitingCount: revision(saved!.withdrawalsBeforeEntry) &&
+            saved!.registrationCount >= saved!.checkInCount + saved!.withdrawalsBeforeEntry
+            ? saved!.registrationCount - saved!.checkInCount - saved!.withdrawalsBeforeEntry
+            : null,
           capabilities: { faceSearch: "not_supported", messaging: "not_configured" },
         };
+      }
+      if (q.action === "listMinuteBlocks") {
+        let query = ref.collection("minuteBlocks").orderBy(FieldPath.documentId());
+        if (q.afterId) {
+          const anchor = await tx.get(ref.collection("minuteBlocks").doc(q.afterId));
+          if (!anchor.exists) invalid();
+          query = query.startAfter(anchor);
+        }
+        const page = await tx.get(query.limit(limit + 1)),
+          docs = page.docs.slice(0, limit);
+        return {
+          version: 1,
+          items: docs.map((doc) => ({
+            id: doc.id,
+            kind: doc.get("kind"),
+            text: doc.get("text"),
+            completed: doc.get("completed"),
+            revision: doc.get("revision"),
+            authorUid: doc.get("authorUid"),
+            updatedByUid: doc.get("updatedByUid"),
+            createdAt: doc.get("createdAt").toDate().toISOString(),
+            updatedAt: doc.get("updatedAt").toDate().toISOString(),
+          })),
+          nextAfterId: page.size > limit ? docs[docs.length - 1].id : null,
+        };
+      }
       if (q.action === "listRegistrations") {
         let query = ref.collection("registrations").orderBy(FieldPath.documentId());
         if (q.afterId) {
@@ -435,10 +557,14 @@ export async function handleMandatoEvents(
         }
         const result = await tx.get(query.limit(limit + 1)),
           docs = result.docs.slice(0, limit);
+        const checkins = docs.length
+          ? await tx.getAll(...docs.map((doc) => ref.collection("checkins").doc(doc.id)))
+          : [];
         return {
           version: 1,
-          items: docs.map((doc) => ({
+          items: docs.map((doc, index) => ({
             id: doc.id,
+            checkedAt: checkins[index]?.get("checkedAt")?.toDate().toISOString() ?? null,
             name: doc.get("name"),
             state: doc.get("state"),
             identityStatus: doc.get("identityStatus"),
@@ -455,6 +581,7 @@ export async function handleMandatoEvents(
           q.registrationId ?? null,
           q.expectedRevision ?? null,
           payload,
+          ...(q.blockId ? [q.blockId] : []),
         ]);
       if (receipt) {
         if (receipt.requestHash !== requestHash)
@@ -465,9 +592,45 @@ export async function handleMandatoEvents(
       let result: Data,
         inviteClaims: unknown[] | null = null,
         signingKeyHash: string | null = null;
-      if (q.action === "saveEvent") {
+      if (q.action === "saveMinuteBlock") {
+        const blockRef = ref.collection("minuteBlocks").doc(q.blockId),
+          block = (await tx.get(blockRef)).data();
+        if ((block?.revision ?? 0) !== q.expectedRevision)
+          throw new MandatoPolicyError("REVISION_CONFLICT");
+        result = {
+          version: 1,
+          status: "completed",
+          operationId: q.operationId,
+          resourceId: blockRef.id,
+          eventId: ref.id,
+          revision: q.expectedRevision + 1,
+        };
+        tx.set(blockRef, {
+          ...payload,
+          revision: result.revision,
+          authorUid: block?.authorUid ?? actor.uid,
+          updatedByUid: actor.uid,
+          createdAt: block?.createdAt ?? now,
+          updatedAt: now,
+        });
+      } else if (q.action === "saveEvent") {
         if ((saved?.revision ?? 0) !== q.expectedRevision)
           throw new MandatoPolicyError("REVISION_CONFLICT");
+        if (payload.budgetProposals !== undefined) {
+          if (!Array.isArray(payload.budgetProposals) || payload.budgetProposals.length > 20 ||
+            payload.budgetProposals.some((item: Data) => !item || typeof item.id !== "string" || !/^[a-f0-9]{64}$/.test(item.id) || typeof item.amendment !== "string" || !/^\d{12}$/.test(item.amendment)) ||
+            new Set(payload.budgetProposals.map((item: Data) => item.id)).size !== payload.budgetProposals.length) invalid();
+          await validateEventProposals(db, tx, actor, payload.budgetProposals);
+        }
+        const selectedPersonIds = [
+          ...(payload.officeResponsiblePersonIds ?? []),
+          ...(payload.assessorPersonIds ?? []),
+        ];
+        if (selectedPersonIds.length) {
+          const members = await tx.getAll(...selectedPersonIds.map((id: string) => db.doc(`users/${id}`)));
+          if (members.some(member => !member.exists || member.get("tenantId") !== actor.tenantId || member.get("active") !== true))
+            invalid();
+        }
         result = {
           version: 1,
           status: "completed",
@@ -478,14 +641,18 @@ export async function handleMandatoEvents(
         tx.set(ref, {
           requester: saved?.requester ?? null,
           officeResponsible: saved?.officeResponsible ?? null,
+          officeResponsiblePersonIds: saved?.officeResponsiblePersonIds ?? [],
           assessors: saved?.assessors ?? null,
+          assessorPersonIds: saved?.assessorPersonIds ?? [],
           amendmentReferences: saved?.amendmentReferences ?? null,
+          budgetProposals: saved?.budgetProposals ?? [],
           ...payload,
           schemaVersion: 1,
           revision: result.revision,
           rootLeaderId: saved?.rootLeaderId ?? actor.treeRoot,
           registrationCount: saved?.registrationCount ?? 0,
           checkInCount: saved?.checkInCount ?? 0,
+          withdrawalsBeforeEntry: saved ? saved.withdrawalsBeforeEntry ?? null : 0,
           updatedAt: now,
         });
       } else if (q.action === "createInvite") {
@@ -559,6 +726,7 @@ export async function handleMandatoEvents(
         requestHash,
         result: storedResult,
         eventId: ref.id,
+        permission,
         createdAt: now,
         ...(inviteClaims ? { inviteClaims, signingKeyHash } : {}),
       });
@@ -566,6 +734,7 @@ export async function handleMandatoEvents(
         actorUid: actor.uid,
         action: q.action,
         eventId: ref.id,
+        ...(q.blockId ? { blockId: q.blockId } : {}),
         createdAt: now,
       });
       return result;
