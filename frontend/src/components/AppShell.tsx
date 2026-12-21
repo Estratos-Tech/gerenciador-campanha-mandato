@@ -144,7 +144,7 @@ const SIDEBAR_BY_MACRO: Record<MacroAreaId, SidebarItem[]> = {
   ],
 };
 
-import {SpatialButton} from '@/design-system';
+import {SpatialIconButton} from '@/design-system';
 import shellStyles from './navigation/figma-shell.module.css';
 import { FigmaNavigationList } from './navigation/FigmaNavigationList';
 import {ResearchDesignIcon} from './screens/legislative-research/ResearchDesignIcon';
@@ -580,7 +580,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!currentScreen.id.startsWith("meu-resultado") && !leadershipView && <label className={shellStyles.year}><ResearchDesignIcon name="calendar" /><select aria-label="Exercício do gabinete" value={fiscalYear} disabled={pageRefresh?.busy} onChange={event => setFiscalYear(event.target.value as FiscalYear)}>{["2024","2025","2026"].map(year => <option key={year} value={year}>Exercício {year}</option>)}</select></label>}
           <AlertBell />
 
-          <SpatialButton variant="outline" size="icon" aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"} onClick={toggleDarkMode}><ResearchDesignIcon name="theme" /></SpatialButton>
+          <SpatialIconButton variant="outline" aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"} onClick={toggleDarkMode} icon={<ResearchDesignIcon name="theme" />} />
 
           <div className="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
             <Link href="/meu-perfil" onMouseEnter={() => workspaceNavigation.prepare("/meu-perfil")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/meu-perfil")} onBlur={workspaceNavigation.cancel} className="flex items-center gap-2 hover:opacity-90">
