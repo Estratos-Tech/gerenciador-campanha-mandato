@@ -103,7 +103,13 @@ Novos ADRs usam [o modelo](../templates/adr.md), numeração sequencial e nome c
 
 - [ADR 063 — Central de Alertas e saúde administrativa de entregas](ADR-063-central-alertas-saude-entregas.md)
 - [ADR 064 — Next.js em Hosting e Cloud Run na homologação](ADR-064-nextjs-hosting-cloud-run-hml.md)
+- [ADR 065 — Primeira leitura privada de emendas no Next.js](ADR-065-ssr-emendas.md)
+- [ADR 066 — Classificação pública compartilhada da Câmara](ADR-066-classificacao-publica-camara.md)
 
 - [ADR 067 — Administração delegada Guarda-Chuva](ADR-067-administracao-delegada-guarda-chuva.md)
+
 - [ADR 068 — Permissões atuais do plano](ADR-068-permissoes-atuais-do-plano.md)
+
 - [ADR 069 — Guarda-Chuva sem confirmação de e-mail](ADR-069-guarda-chuva-sem-confirmacao-email.md)
+
+- [ADR 070 — Stitch como fonte única de verdade visual](ADR-070-stitch-fonte-visual.md)

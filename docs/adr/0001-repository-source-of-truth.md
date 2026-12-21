@@ -19,3 +19,5 @@ Relatórios de deploy e teste externo são evidências históricas. Eles não su
 - Documentos externos podem servir para colaboração, mas devem apontar para o repositório e não duplicar regras normativas.
 - Divergências devem ser tratadas como defeitos.
 - Revisões de código passam a incluir impacto documental.
+
+O [ADR 070](ADR-070-stitch-fonte-visual.md) substitui parcialmente esta decisão somente quanto à autoria visual: Stitch é a fonte da apresentação, com exportações rastreáveis no Git. Os demais domínios permanecem sob a autoridade deste repositório.

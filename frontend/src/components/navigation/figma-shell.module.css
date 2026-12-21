@@ -4,14 +4,6 @@
   max-width: var(--mp-page-max-width);
   min-height: calc(100vh - 24px);
 }
-@media (min-width: 1024px) {
-  .shell.shell[data-research-design] {
-    width: calc(100vw * 5 / 6);
-    max-width: none;
-    inline-size: calc(100vw * 5 / 6);
-    max-inline-size: none;
-  }
-}
 .shell > header { padding: 0 16px; background: color-mix(in srgb,var(--color-light-surface) 85%,transparent); }
 .brandSubtitle { display: block; margin-top: 3px; font-family: var(--font-body); font-size: 11px; line-height: 11px; color: var(--color-light-on-surface-variant); }
 .year { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--color-light-outline-variant); border-radius: 10px; background: color-mix(in srgb,var(--color-light-surface-variant) 70%,transparent); }

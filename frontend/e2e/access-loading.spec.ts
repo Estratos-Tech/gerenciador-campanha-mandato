@@ -134,3 +134,37 @@ test("revalidação mantém a tela enquanto aguarda e bloqueia ao receber revoga
   await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toBeVisible();
   await expect(content).toHaveCount(0);
 });
+
+test("restauração orçamentária sobrepõe C01 e C02 sem consultar o gabinete antes da confirmação", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const fixture = await persona(page, ["orcamento.emendas.read"], ["budget.dashboard"], false, async name => {
+    if (name === "getMandatoAccess") await pending;
+  });
+  await fixture.login("/dashboard");
+  try {
+    await expect.poll(() => fixture.calls.filter(c => c.data.action === "getNavigationContext")).toHaveLength(1);
+    expect(fixture.calls.filter(c => c.name === "getMandatoAccess")).toHaveLength(1);
+    expect(fixture.calls.some(c => c.name === "manageAmendments")).toBe(false);
+    await expect(page.getByText("Carregando sessão e permissões…")).toBeVisible();
+  } finally { release(); }
+  await expect.poll(() => fixture.calls.filter(c => c.data.action === "savedDashboard")).toHaveLength(1);
+  expect(fixture.calls.filter(c => c.data.action === "getNavigationContext")).toHaveLength(1);
+});
+
+test("falha antecipada da navegação bloqueia a leitura de emendas", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const fixture = await persona(page, ["orcamento.emendas.read"], ["budget.amendments"], false, async (name, data) => {
+    if (name === "getMandatoAccess") await pending;
+    if (data.action === "getNavigationContext") {
+      return { error: { status: "PERMISSION_DENIED", message: "Acesso revogado" } };
+    }
+  });
+  await fixture.login("/consulta-emendas");
+  try {
+    await expect.poll(() => fixture.calls.some(c => c.data.action === "getNavigationContext")).toBe(true);
+  } finally { release(); }
+  await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toBeVisible();
+  expect(fixture.calls.some(c => c.name === "manageAmendments")).toBe(false);
+});

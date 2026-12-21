@@ -4,11 +4,10 @@ import { AlertCenter } from "./AlertCenter";
 import { useAlertAccess } from "@/lib/backend/alerts";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
-import { DiretorioLiderancasView } from "./screens/LeaderDirectoryViews";
-import { PerfilLiderancaView } from "./screens/LeaderProfileView";
-import { CadastroLiderancaView, LeaderCreationReceipt } from "./screens/LeaderRegistrationView";
 import { leadershipRead } from "@/lib/backend/political-directory";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
+import { FinanceLegacyPreview } from "@/components/screens/FinanceLegacyPreview";
+import { CadastroLiderancaView, LeaderCreationReceipt } from "./screens/LeaderRegistrationView";
 import React, { Suspense } from "react";
 import { UmbrellaView, UmbrellaInvitationView } from "@/components/screens/UmbrellaView";
 import Link from "next/link";
@@ -16,54 +15,9 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Landmark, LogOut, Moon, Shield, Sun } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConsultaProgramasView, AlertasProgramasView } from "@/components/screens/ProgramsViews";
-import { FinanceLegacyPreview } from "@/components/screens/FinanceLegacyPreview";
-import { StrategyView } from "@/components/screens/StrategyView";
-import { ElectoralPlansPanel } from "@/components/integration/ElectoralPlansPanel";
 import { useMandato } from "@/components/MandatoProvider";
 import { ALL_SCREENS } from "@/lib/navigation";
 import { GlassPanel } from "@/components/ui/SpatialPrimitives";
-import {
-  DashboardExecutivoView,
-  PosicaoCamaraView,
-  RestosAPagarView,
-} from "@/components/screens/BudgetCoreViews";
-import { BeneficiariosEntidadesView } from "@/components/screens/BeneficiariesView";
-import { AcompanhamentoKanbanView } from "@/components/screens/AmendmentTrackingView";
-import { ConsultaEmendasConnectedView, DetalheEmendaConnectedView } from "@/components/screens/AmendmentsConnectedViews";
-import {
-  AlertasExecucaoView,
-  CertificadoApisView,
-  EmpenhosOrdensView,
-  FinanceiroView,
-  PagamentosView,
-  ReembolsosView,
-  RegistrosManuaisView,
-} from "@/components/screens/FinanceAndOpsViews";
-import { CadastroProposicaoView } from "@/components/screens/LegislativeDraftsView";
-import { MonitoramentoLegislativoView, ProducaoLegislativaView } from "@/components/screens/LegislativeOfficialViews";
-import { LegislativeResearchView } from "@/components/screens/LegislativeResearchView";
-import {
-  MapaTerritorialView,
-  MeuResultadoView,
-  Resultados2026View,
-} from "@/components/screens/ResultsAndMapViews";
-import {
-  AgendaEventosView,
-  AgendaOficialView,
-  AnotacoesEventoView,
-  CadastroEventoView,
-  CartaoQrAssessorView,
-  DetalheEventoView,
-  InscricaoPublicaView,
-  ModoRecepcaoView,
-  PortariaCheckinView,
-} from "@/components/screens/EventsAndAgendaViews";
-import {
-  AcervoFotosView,
-  ComunicacaoSegmentadaView,
-  ResumoTerritorialDiscursoView,
-  RetrospectivaRelatoriosView,
-} from "@/components/screens/OutreachAndCommsViews";
 import {
   AiMandatoCoachView,
   AppShellC02View,
@@ -74,6 +28,39 @@ import {
   SuperadminConsoleView,
 } from "@/components/screens/CabinetAndSystemViews";
 
+const DiretorioLiderancasView = React.lazy(() => import("./screens/LeaderDirectoryViews").then(m => ({ default: m.DiretorioLiderancasView })));
+const PerfilLiderancaView = React.lazy(() => import("./screens/LeaderProfileView").then(m => ({ default: m.PerfilLiderancaView })));
+const StrategyView = React.lazy(() => import("@/components/screens/StrategyView").then(m => ({ default: m.StrategyView })));
+const ElectoralPlansPanel = React.lazy(() => import("@/components/integration/ElectoralPlansPanel").then(m => ({ default: m.ElectoralPlansPanel })));
+const DashboardExecutivoView = React.lazy(() => import("@/components/screens/BudgetCoreViews").then(m => ({ default: m.DashboardExecutivoView })));
+const PosicaoCamaraView = React.lazy(() => import("@/components/screens/BudgetCoreViews").then(m => ({ default: m.PosicaoCamaraView })));
+const RestosAPagarView = React.lazy(() => import("@/components/screens/BudgetCoreViews").then(m => ({ default: m.RestosAPagarView })));
+const BeneficiariosEntidadesView = React.lazy(() => import("@/components/screens/BeneficiariesView").then(m => ({ default: m.BeneficiariosEntidadesView })));
+const AcompanhamentoKanbanView = React.lazy(() => import("@/components/screens/AmendmentTrackingView").then(m => ({ default: m.AcompanhamentoKanbanView })));
+const ConsultaEmendasConnectedView = React.lazy(() => import("@/components/screens/AmendmentsConnectedViews").then(m => ({ default: m.ConsultaEmendasConnectedView })));
+const DetalheEmendaConnectedView = React.lazy(() => import("@/components/screens/AmendmentsConnectedViews").then(m => ({ default: m.DetalheEmendaConnectedView })));
+const AlertasExecucaoView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.AlertasExecucaoView })));
+const CertificadoApisView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.CertificadoApisView })));
+const EmpenhosOrdensView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.EmpenhosOrdensView })));
+const FinanceiroView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.FinanceiroView })));
+const PagamentosView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.PagamentosView })));
+const ReembolsosView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.ReembolsosView })));
+const RegistrosManuaisView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.RegistrosManuaisView })));
+const CadastroProposicaoView = React.lazy(() => import("@/components/screens/LegislativeDraftsView").then(m => ({ default: m.CadastroProposicaoView })));
+const MonitoramentoLegislativoView = React.lazy(() => import("@/components/screens/LegislativeOfficialViews").then(m => ({ default: m.MonitoramentoLegislativoView })));
+const LegislativeResearchView = React.lazy(() => import("@/components/screens/LegislativeResearchView").then(m => ({ default: m.LegislativeResearchView })));
+const MapaTerritorialView = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.MapaTerritorialView })));
+const MeuResultadoView = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.MeuResultadoView })));
+const Resultados2026View = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.Resultados2026View })));
+const AgendaEventosView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AgendaEventosView })));
+const AgendaOficialView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AgendaOficialView })));
+const AnotacoesEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AnotacoesEventoView })));
+const CadastroEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.CadastroEventoView })));
+const DetalheEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.DetalheEventoView })));
+const AcervoFotosView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.AcervoFotosView })));
+const ComunicacaoSegmentadaView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.ComunicacaoSegmentadaView })));
+const ResumoTerritorialDiscursoView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.ResumoTerritorialDiscursoView })));
+const RetrospectivaRelatoriosView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.RetrospectivaRelatoriosView })));
 const OfficialNewsView = React.lazy(() => import("@/components/screens/OfficialNewsView"));
 
 function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; support: boolean }) {
@@ -241,10 +228,14 @@ export function ScreenRouter({
   const verified = Boolean(user && accessContext?.uid === user.uid);
   const platform = verified && accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter");
   const screen = ALL_SCREENS.find(item => item.id === slug);
+  const destinationAllowed = Boolean(screen && (
+    (screen.destinationId && navigationContext?.destinationIds.includes(screen.destinationId)) ||
+    (slug === "pesquisa-legislativa" && navigationContext?.destinationIds.includes("legislative.production"))
+  ));
   const workspace = Boolean(verified && accessContext?.workspace?.authorizationMode === "c02-v2" &&
     accessContext.capabilities.includes("workspace.enter") &&
     accessContext.workspace.tenantId === navigationContext?.tenantId &&
-    screen && (slug === "meu-perfil" || (screen.destinationId ? navigationContext?.destinationIds.includes(screen.destinationId) : slug === "app-shell")));
+    screen && (slug === "meu-perfil" || destinationAllowed || slug === "app-shell"));
 
   switch (slug) {
     case "entrar":
@@ -343,8 +334,6 @@ export function ScreenRouter({
         return <ReembolsosView />;
       case "certificado-apis":
         return <CertificadoApisView />;
-      case "producao-legislativa":
-        return <ProducaoLegislativaView />;
       case "comunicacao-noticias":
         return <Suspense fallback={<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>}><OfficialNewsView /></Suspense>;
       case "pesquisa-legislativa":
@@ -407,5 +396,11 @@ export function ScreenRouter({
     }
   })();
 
-  return <AppShell>{content}</AppShell>;
+  return (
+    <AppShell>
+      <Suspense fallback={<LoadingIndicator>Carregando página…</LoadingIndicator>}>
+        {content}
+      </Suspense>
+    </AppShell>
+  );
 }

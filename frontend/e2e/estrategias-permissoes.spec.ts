@@ -52,3 +52,25 @@ test("análise com os três grants chama o namespace autorizado", async ({ page 
   await expect(page.getByText("Recomendação de teste.")).toBeVisible();
   expect(p.calls.some(call => call.data.action === "strategyOverviewChat" && call.data.namespace === "strategy")).toBe(true);
 });
+
+test("entrada direta de estratégia consulta o histórico em paralelo à visão geral", async ({ page }) => {
+  let releaseOverview!: () => void;
+  const overview = new Promise<void>(resolve => { releaseOverview = resolve; });
+  const p = await persona(page, [read], ["political.strategies"], false, async (name, data) => {
+    if (name === "bootstrapAdmin" && data.namespace === "strategy") {
+      if (data.action === "bootstrap") await overview;
+      if (data.action === "strategyMessages") return {
+        result: { messages: [{ role: "assistant", content: "Histórico de teste" }], posts: [], postsAvailable: true },
+      };
+    }
+    return reply(name, data);
+  });
+  try {
+    await p.login("/estrategias/strategy-1");
+    await expect.poll(() => p.calls.filter(call => call.data.action === "strategyMessages").length).toBe(1);
+  } finally {
+    releaseOverview();
+  }
+  await expect(page.getByText("Histórico de teste", { exact: true })).toBeVisible();
+  expect(p.calls.filter(call => call.data.action === "bootstrap")).toHaveLength(1);
+});

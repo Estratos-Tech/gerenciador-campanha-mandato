@@ -29,11 +29,11 @@
       #070B16;
     background-attachment: fixed;
   }
-  body.surface-texture:has([data-research-design="figma-22-853"]) {
+  body.surface-texture {
     background: linear-gradient(135deg, #f1f3f5 0%, #dce2e9 55%, #e9edf2 100%);
     background-attachment: fixed;
   }
-  .dark body.surface-texture:has([data-research-design="figma-22-853"]) {
+  .dark body.surface-texture {
     background: linear-gradient(135deg, #070b16 0%, #101d3c 55%, #0d172b 100%);
     background-attachment: fixed;
   }

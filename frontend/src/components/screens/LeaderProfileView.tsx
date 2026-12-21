@@ -3,15 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowLeft, CalendarDays, ClipboardList, Handshake, History, ImageIcon, Newspaper, NotebookPen } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { LeaderCreationReceipt } from "@/components/screens/LeaderRegistrationView";
 import { LeaderAmendmentsDetail } from "@/components/screens/LeaderAmendmentsDetail";
 import { AvatarInitials, GlassPanel } from "@/components/ui/SpatialPrimitives";
 import { generateOperationId, normalizeCallableError } from "@/lib/backend/callables";
-import { directoryError, getLeader, offices, type LeaderProfile } from "@/lib/backend/political-directory";
+import { directoryError, leaderProfileQuery, leadershipRead, offices } from "@/lib/backend/political-directory";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
 import {
-  readLeaderContacts, readProfileEntries, readProfileVersions, submitProfileOperation,
+  readLeaderContacts, leaderEntriesQuery, readProfileVersions, submitProfileOperation,
   type ProfileEntry, type ProfileOperation, type ProfileRequest, type ProfileTab, type RecordTab,
 } from "@/lib/backend/leader-profile";
 import { LeaderProfileEditor, demandLabels, profileButton, profileControl, profileMuted, profilePrimary, visitLabels, type EditorKind } from "./LeaderProfileEditor";
@@ -107,8 +108,9 @@ function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [opened, setOpened] = useState<string>();
   const cursor = cursors.at(-1) ?? null;
-  const load = useCallback(() => readProfileEntries(leaderId, tab, cursor, active), [leaderId, tab, cursor, active]);
-  const { value, retry } = useRead(load);
+  const query = useQuery(leaderEntriesQuery(leaderId, tab, cursor, active));
+  const value = query.isError ? { error: query.error } : query.data ? { data: query.data } : undefined;
+  const retry = () => void query.refetch();
   if (!value || "error" in value) return <ReadNotice error={value && "error" in value ? value.error : undefined} retry={retry} />;
   return <div className="grid gap-3">
     {value.data.items.length === 0 && <GlassPanel className="p-gutter-md"><p className={profileMuted}>Nenhum registro neste recorte.</p></GlassPanel>}
@@ -146,12 +148,12 @@ function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
 }
 
 export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
+  const client = useQueryClient();
   const router = useRouter();
-  const { leaderDirectoryReturn, leaderRegistration, hasPermission } = useMandato();
+  const { leaderDirectoryReturn, leaderRegistration, hasPermission, sessionRevoked, markSessionRevoked } = useMandato();
   const [tab, setTab] = useState<ProfileTab>("notes");
   const [historyTab, setHistoryTab] = useState<RecordTab>("notes");
   const [active, setActive] = useState(true);
-  const [loaded, setLoaded] = useState<LeaderProfile>();
   const [contacts, setContacts] = useState<Awaited<ReturnType<typeof readLeaderContacts>>>();
   const [contactBusy, setContactBusy] = useState(false);
   const [contactError, setContactError] = useState(false);
@@ -164,9 +166,17 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
   const alive = useRef(false);
   const running = useRef(false);
   const contactRun = useRef(0);
-  const load = useCallback(() => getLeader(leaderId), [leaderId]);
-  const { value, retry } = useRead(load);
-  const leader = loaded ?? (value && "data" in value ? value.data : null);
+  const options = leaderProfileQuery(leaderId);
+  const allowed = !sessionRevoked && hasPermission(leadershipRead);
+  const profile = useQuery({ ...options, enabled: allowed });
+  const leader = allowed && !profile.isError ? profile.data : undefined;
+  const retry = () => void profile.refetch();
+  useQuery({ ...leaderEntriesQuery(leaderId, "notes", null, true), enabled: allowed && tab === "notes" });
+  useEffect(() => {
+    if (profile.error && ["permission-denied", "unauthenticated"].includes(normalizeCallableError(profile.error).code)) {
+      markSessionRevoked();
+    }
+  }, [profile.error, markSessionRevoked]);
   const receipt = leaderRegistration.current.receipt;
   const canWrite = hasPermission(leadershipWrite);
   const events = hasPermission("politica.eventos.read");
@@ -213,6 +223,11 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     setRepeat(false);
     try {
       const confirmed = await submitProfileOperation(operation, mode === "inspect");
+      if (confirmed) {
+        void client.invalidateQueries({ queryKey: ["leader-directory"] });
+        await client.cancelQueries({ queryKey: ["leader-profile", leaderId] });
+        void client.invalidateQueries({ queryKey: ["leader-profile", leaderId], refetchType: "none" });
+      }
       if (!alive.current) return;
       if (!confirmed) {
         setRepeat(true);
@@ -222,10 +237,10 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
       setPending(undefined);
       setEditor(undefined);
       setEpoch(n => n + 1);
-      setLoaded({ ...leader, revision: operation.action.expectedRevision + 1 });
+      client.setQueryData(options.queryKey, { ...leader, revision: operation.action.expectedRevision + 1 });
+      void client.invalidateQueries({ queryKey: ["leader-profile", leaderId, "entries"] });
       try {
-        const updated = await getLeader(leaderId);
-        if (alive.current) setLoaded(updated);
+        await client.fetchQuery({ ...options, staleTime: 0 });
       } catch {
         if (alive.current) setIssue("A gravação foi confirmada. Atualize a página para recarregar o perfil.");
       }
@@ -238,8 +253,9 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
       } else if (failure.code === "aborted") {
         setIssue("O perfil foi atualizado por outra operação. Confira os dados antes de salvar novamente.");
         try {
-          const updated = await getLeader(leaderId);
-          if (alive.current) { setLoaded(updated); setEpoch(n => n + 1); }
+          await client.fetchQuery({ ...options, staleTime: 0 });
+          void client.invalidateQueries({ queryKey: ["leader-profile", leaderId, "entries"] });
+          if (alive.current) setEpoch(n => n + 1);
         } catch { if (alive.current) setIssue("Não foi possível atualizar a revisão. O rascunho continua aberto."); }
       } else {
         setIssue(failure.code === "permission-denied" ? "Você não tem permissão para esta alteração."
@@ -250,6 +266,11 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
       running.current = false;
       if (alive.current) setBusy(false);
     }
+  }
+
+  function prefetchTab(next: ProfileTab) {
+    if (!allowed || !leader || next === "history" || next === "photos" || !canSee(next)) return;
+    void client.prefetchQuery(leaderEntriesQuery(leaderId, next, null, true));
   }
 
   function selectTab(next: ProfileTab) {
@@ -278,7 +299,7 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
       else router.push("/diretorio-liderancas");
     }}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</button>
     {receipt?.resourceId === leaderId && canWrite && <LeaderCreationReceipt receipt={receipt} />}
-    {!leader ? <ReadNotice error={value && "error" in value ? value.error : undefined} retry={retry} profile /> : <>
+    {!leader ? <ReadNotice error={profile.error ?? undefined} retry={retry} profile /> : <>
       <GlassPanel className="grid gap-4 p-gutter-md">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
@@ -327,7 +348,7 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
             aria-selected={tab === key} aria-controls="ap03-panel" tabIndex={tab === key ? 0 : -1}
             className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-label-sm focus-visible:outline-2 ${tab === key
               ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container" : profileMuted}`}
-            onClick={() => selectTab(key)} onKeyDown={event => navigateTabs(event, index)}><Icon size={16} aria-hidden="true" />{label}</button>)}
+            onClick={() => selectTab(key)} onKeyDown={event => navigateTabs(event, index)} onMouseEnter={() => prefetchTab(key)} onFocus={() => prefetchTab(key)}><Icon size={16} aria-hidden="true" />{label}</button>)}
         </div>
       </GlassPanel>
       <section id="ap03-panel" role="tabpanel" aria-labelledby={`ap03-tab-${tab}`} className="grid min-w-0 gap-3">

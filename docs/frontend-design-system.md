@@ -1,8 +1,8 @@
-# Design system do Figma
+# Implementação do design system
 
-O padrão visual do frontend é a seleção do arquivo Figma `VkIXasUUXn8HDv3IRuLXcT`, implementada em `frontend/src/design-system/`. Ela substitui definições visuais independentes por tokens e componentes compartilhados. O layout raiz carrega esse padrão em todas as páginas; estilos de domínio continuam responsáveis pela composição e por destaques semânticos específicos.
+O projeto original Stitch é a autoridade visual conforme o [ADR 070](adr/ADR-070-stitch-fonte-visual.md) e o [fluxo obrigatório](../DESIGN.md). Os componentes em `frontend/src/design-system/` são a implementação compartilhada existente. Os nós Figma abaixo registram sua origem histórica. Novas mudanças visuais seguem a exportação do Stitch, preservando contratos e consumidores.
 
-## Fontes canônicas
+## Mapeamento histórico da implementação
 
 | Nó | Família | Implementação |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ O padrão visual do frontend é a seleção do arquivo Figma `VkIXasUUXn8HDv3IRu
 
 ## Fidelidade e semântica
 
-Os preenchimentos reais e a hierarquia dos componentes selecionados determinam a paleta: azul executivo `#0A2A72`, esmeralda `#047857`, âmbar `#F59E0B`, erro `#DC2626`, canvas `#EDF3F8` e superfície `#FFFFFF` com transparência conforme o material. Alguns rótulos hexadecimais do quadro de fundamentos divergem dos seus preenchimentos, inclusive contêineres primário/secundário; esses textos demonstrativos não substituem as cores efetivas do design.
+A implementação herdada utiliza a paleta a seguir; sua correspondência com o Stitch deve ser verificada conforme DESIGN.md: azul executivo `#0A2A72`, esmeralda `#047857`, âmbar `#F59E0B`, erro `#DC2626`, canvas `#EDF3F8` e superfície `#FFFFFF` com transparência conforme o material. Alguns rótulos hexadecimais do quadro de fundamentos divergem dos seus preenchimentos, inclusive contêineres primário/secundário; esses textos demonstrativos não substituem as cores efetivas do design.
 
 Plus Jakarta Sans é usada nos cabeçalhos, Inter nos controles e dados, e Source Code Pro nos identificadores. Raios são 6, 10, 14 e 18 px, com 22 px no shell. Painéis usam vidro a 75%, sobreposições a 85%, blur de 24 px e elevação em três camadas. Movimento usa `cubic-bezier(0.16,1,0.3,1)`, com 120 ms em estados, 200 ms em menus e 280 ms em superfícies. A preferência por movimento reduzido desativa as animações não essenciais.
 

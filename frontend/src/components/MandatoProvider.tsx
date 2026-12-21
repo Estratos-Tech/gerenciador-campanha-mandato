@@ -21,6 +21,7 @@ import {
   mapFirebaseAuthErrorToPtBr,
 } from "@/lib/backend/callables";
 import type { DirectoryReturn } from "@/lib/backend/political-directory";
+import { firstBudgetYear } from "@/lib/budget-first-read";
 
 export type ShellScenario =
   | "real"
@@ -118,6 +119,12 @@ interface MandatoContextValue {
 
 const ACCESS_CONTEXT_TTL_MS = 60_000;
 
+function readNavigation() {
+  return callCallable<{ version: 2; action: "getNavigationContext" }, NavigationContextDto>(
+    "mandatoTeam", { version: 2, action: "getNavigationContext" },
+  );
+}
+
 const MandatoContext = createContext<MandatoContextValue | undefined>(undefined);
 
 export function useMandato() {
@@ -130,7 +137,7 @@ export function useMandato() {
 
 export function MandatoProvider({ children }: { children: React.ReactNode }) {
   const [darkMode, setDarkModeState] = useState(false);
-  const [fiscalYear, setFiscalYear] = useState<FiscalYear>("2026");
+  const [fiscalYear, setFiscalYear] = useState<FiscalYear>(firstBudgetYear);
   const [scenario, setScenario] = useState<ShellScenario>("real");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
@@ -208,7 +215,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
   }, [resetAccess]);
 
   const loadSessionContext = useCallback(
-    async (tenantIdOverride?: string, reuseFresh = false): Promise<MandatoAccessContextDto | null> => {
+    async (tenantIdOverride?: string, reuseFresh = false, restoringBudget = false): Promise<MandatoAccessContextDto | null> => {
       const services = getFirebaseServices();
       const currentUser = services.auth?.currentUser ?? null;
       if (!currentUser) {
@@ -252,7 +259,12 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
       const request = (async () => {
         try {
           const payload = tenantIdOverride ? { tenantId: tenantIdOverride } : {};
-          const ctx = await callCallable<typeof payload, MandatoAccessContextDto>("getMandatoAccess", payload);
+          const access = callCallable<typeof payload, MandatoAccessContextDto>("getMandatoAccess", payload);
+          // C02 authorizes independently. Settle even if C01 fails or the account changes.
+          const earlyNavigation = restoringBudget && !previous && !tenantIdOverride
+            ? readNavigation().then(data => ({ data }), (error: unknown) => ({ error }))
+            : null;
+          const ctx = await access;
           if (!isCurrent()) return null;
           if (ctx?.version !== 1 || ctx.uid !== currentUser.uid ||
               typeof ctx.platformAdmin !== "boolean" || !Array.isArray(ctx.capabilities)) {
@@ -276,10 +288,13 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
           let nav: NavigationContextDto | null = null;
           if (ctx.workspace?.authorizationMode === "c02-v2" && ctx.capabilities.includes("workspace.enter")) {
             source = "navigation";
-            nav = await callCallable<{ version: 2; action: "getNavigationContext" }, NavigationContextDto>(
-              "mandatoTeam",
-              { version: 2, action: "getNavigationContext" },
-            );
+            if (earlyNavigation) {
+              const result = await earlyNavigation;
+              if ("error" in result) throw result.error;
+              nav = result.data;
+            } else {
+              nav = await readNavigation();
+            }
             if (!isCurrent()) return null;
             if (nav?.version !== 2 || nav.tenantId !== ctx.workspace.tenantId ||
                 !Number.isSafeInteger(nav.policyRevision) || !Number.isSafeInteger(nav.memberRevision) ||
@@ -388,11 +403,15 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let initial = true;
     const unsubscribe = onAuthStateChanged(services.auth, (firebaseUser) => {
+      const restoringBudget = initial && !window.location.search &&
+        (window.location.pathname === "/" || /^\/(dashboard(?:-executivo)?|consulta-emendas)\/?$/.test(window.location.pathname));
+      initial = false;
       setUser(firebaseUser);
       setAuthReady(true);
       if (firebaseUser) {
-        void ensureSessionContext();
+        void loadSessionContext(undefined, true, restoringBudget);
       } else {
         clearAuthorizedState();
         setAccessLoading(false);
@@ -405,7 +424,7 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
       accessGeneration.current++;
       pendingAccess.current = null;
     };
-  }, [clearAuthorizedState, ensureSessionContext]);
+  }, [clearAuthorizedState, loadSessionContext]);
 
   const signInWithGoogle = useCallback(async () => {
     const services = getFirebaseServices();

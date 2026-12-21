@@ -7,12 +7,13 @@ import { useMandato } from '@/components/MandatoProvider';
 import { LoadingIndicator } from '@/components/ui/LoadingIndicator';
 import { InterestButton } from './LegislativeInterests';
 import { PaginatedList } from './PaginatedList';
-import { propositionDetailRequest, sourceDateLabel } from './legislative-tracking-contract.js';
-import { requestResearch } from './research-api';
-import type { LegislativeTrackingResult } from './legislative-tracking-types';
+import { sourceDateLabel } from './legislative-tracking-contract.js';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { legislativeAccessDenied, propositionDetailOptions, type TrackingTarget } from './legislative-query-options';
+import { useTrackingPrefetch } from './use-tracking-prefetch';
 import styles from './tracking-dialog.module.css';
 
-export type TrackingTarget = { house: 'camara' | 'senado'; id: string };
+export type { TrackingTarget } from './legislative-query-options';
 
 function officialUrl(value?: string) {
   try {
@@ -24,20 +25,31 @@ function officialUrl(value?: string) {
 
 /** Mounted only while open. Each request is scoped to the active cabinet. */
 export function TrackingDialog({ target, onClose }: { target: TrackingTarget; onClose: () => void }) {
-  const { accessContext, navigationContext } = useMandato();
+  const { user, accessContext, navigationContext, sessionRevoked, refreshSessionContext } = useMandato();
   const tenantId = accessContext?.workspace?.tenantId;
   const permissions = navigationContext?.effectivePermissionIds ?? [];
-  const allowed = Boolean(tenantId && permissions.includes('legislativo.proposicoes.read'));
+  const allowed = Boolean(tenantId && !sessionRevoked && permissions.includes('legislativo.proposicoes.read') && navigationContext?.destinationIds.includes('legislative.production'));
   const canMonitor = permissions.includes('legislativo.monitores.manage') && navigationContext?.destinationIds.includes('legislative.monitors');
   const canDraft = permissions.includes('legislativo.minutas.write') && navigationContext?.destinationIds.includes('legislative.drafts');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const [result, setResult] = useState<LegislativeTrackingResult | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(0);
-
+  const client = useQueryClient();
+  const [blocked, setBlocked] = useState(false);
+  const query = useQuery({ ...propositionDetailOptions(user?.uid, tenantId, target), enabled: allowed && !blocked });
+  const denied = legislativeAccessDenied(query.error);
+  const loading = allowed && !blocked && (query.isPending || query.isFetching);
+  const result = allowed && !blocked && !query.isError && !query.isFetching ? query.data : undefined;
+  const error = !allowed || blocked || denied ? 'Acesso à tramitação indisponível para este perfil.' :
+    query.error instanceof Error ? query.error.message : query.isError ? 'Não foi possível consultar a tramitação.' : '';
+  useEffect(() => {
+    if (!denied || blocked) return;
+    setBlocked(true);
+    const scope = ['legislative-tracking', user?.uid, tenantId];
+    void client.cancelQueries({ queryKey: scope });
+    client.removeQueries({ queryKey: scope });
+    void refreshSessionContext();
+  }, [denied, blocked, client, user?.uid, tenantId, refreshSessionContext]);
   useEffect(() => {
     const dialog = dialogRef.current;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -47,26 +59,6 @@ export function TrackingDialog({ target, onClose }: { target: TrackingTarget; on
       if (previous?.isConnected) previous.focus();
     };
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setResult(null); setError(''); setLoading(true);
-    if (!allowed) {
-      setError('Acesso à tramitação indisponível para este perfil.');
-      setLoading(false);
-      return;
-    }
-    requestResearch(propositionDetailRequest(tenantId, target)).then((data: LegislativeTrackingResult) => {
-      if (!cancelled) {
-        if (!data?.proposition || data.proposition.id !== target.id || data.proposition.house !== target.house ||
-          !Array.isArray(data.movements) || !Array.isArray(data.evidence)) throw Error('Resposta de tramitação inválida.');
-        setResult(data);
-      }
-    }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Não foi possível consultar a tramitação.');
-    }).finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [allowed, tenantId, target.house, target.id, revision]);
 
   const item = result?.proposition;
   return <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="tracking-dialog-title"
@@ -79,14 +71,14 @@ export function TrackingDialog({ target, onClose }: { target: TrackingTarget; on
       </header>
       <div className={styles.body} aria-busy={loading}>
         {loading && <LoadingIndicator compact>Lendo registros oficiais da proposição…</LoadingIndicator>}
-        {error && <div role="alert" className={styles.notice}>{error} {allowed && <button type="button" onClick={() => setRevision(value => value + 1)}>Tentar novamente</button>}</div>}
+        {error && <div role="alert" className={styles.notice}>{error} {allowed && <button type="button" onClick={() => void query.refetch()}>Tentar novamente</button>}</div>}
         {item && result && allowed && <>
           <div className={styles.intro}>
             <p className={styles.identifier}>{item.title} · ID oficial {item.id}</p>
             <h3>{item.summary || 'Ementa não informada pela fonte.'}</h3>
             <div className={styles.actions}>
               {officialUrl(item.url) && <a href={officialUrl(item.url)!} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={16} />Abrir proposição oficial</a>}
-              <button type="button" onClick={() => setRevision(value => value + 1)}><RefreshCw size={16} />Atualizar tramitação</button>
+              <button type="button" onClick={() => void query.refetch()}><RefreshCw size={16} />Atualizar tramitação</button>
               {canMonitor && <Link href={'/monitoramento-legislativo?' + new URLSearchParams({ tema: item.title.slice(0, 100), house: item.house, id: item.id })}><GitBranch size={16} />Monitorar tramitação</Link>}
               {canDraft && <Link href={'/cadastro-proposicao?' + new URLSearchParams({ house: item.house, id: item.id })}><FilePenLine size={16} />Vincular a uma minuta</Link>}
             </div>
@@ -130,8 +122,9 @@ export function TrackingButton({ target, className, children }: {
   target: TrackingTarget; className?: string; children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const prefetch = useTrackingPrefetch();
   return <>
-    <button type="button" className={className} onClick={() => setOpen(true)}>{children || 'Ver tramitação'}</button>
+    <button type="button" className={className} onClick={() => setOpen(true)} onMouseEnter={() => prefetch.prepare(target)} onMouseLeave={prefetch.cancel} onFocus={() => prefetch.prepare(target)} onBlur={prefetch.cancel}>{children || 'Ver tramitação'}</button>
     {open && <TrackingDialog target={target} onClose={() => setOpen(false)} />}
   </>;
 }

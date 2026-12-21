@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { budgetSummaryOptions } from "@/lib/budget-query-options";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {SourceHealthData} from "@/components/OfficialSourceHealth";
@@ -22,7 +23,7 @@ import { AmendmentConsultationCard, AmendmentConsultationTable, type ListedAmend
 type TrackingList = { items: { amendment: string }[]; unavailableYears: number[] };
 type PortalDocumentDetail = { document:string; beneficiary:string; beneficiaryDocument:string; phase:string; date:string; amount:number|null; sourcePublishedAt?:string; finalBeneficiariesStatus:string; finalBeneficiariesMessage?:string; finalBeneficiaries:{id:string;name:string;document:string;amount:number|null;municipality:string;uf:string}[] };
 const rpOptions = ["RP6", "RP3", "RP5", "RP7", "RP8", "RP9"];
-type SummaryPage = { rows:Listed[]; total:number; matched:number; budget:number|null; page:number; ufs:string[]; municipalities:string[];
+export type SummaryPage = { rows:Listed[]; total:number; matched:number; budget:number|null; page:number; ufs:string[]; municipalities:string[];
   organs:{key:string;name:string;year:number}[];snapshots:(Pick<AmendmentSearch,"generatedAt"|"partial"|"stale"|"cacheStatus"|"sources">&{year:number})[] };
 const fromCollective = (row: CollectiveSnapshot["rows"][number], year: number): Listed => ({
   code: row.amendment, year, rp: row.type, status: row.normalizedRecord.status || "Situação não informada",
@@ -103,8 +104,7 @@ export function ConsultaEmendasConnectedView() {
   const trackedCodes = useMemo(() => new Set(tracking.data?.items.map(item => item.amendment) ?? []), [tracking.data]);
   const filters=useMemo(()=>({query:searchText.query,status,program:searchText.program,organ,ufs:selectedUfs,municipalities:selectedMunicipalities,
     onlyConflict,tracked:onlyTracked?[...trackedCodes]:null}),[searchText,status,organ,selectedUfs,selectedMunicipalities,onlyConflict,onlyTracked,trackedCodes]);
-  const pageOptions=(n:number)=>({queryKey:[...dataScope,"summaries",yearsKey,filters,n],staleTime:15*60_000,
-    queryFn:()=>amendmentsCall<SummaryPage>(tenantId,"searchSummaries",{years:selectedYears,page:n,filter:filters})});
+  const pageOptions = (n: number) => budgetSummaryOptions(dataScope, tenantId, selectedYears, filters, n);
   const individual=useQuery({...pageOptions(page),enabled:!!tenantId && allowed && rp==="RP6" && query===searchText.query && program===searchText.program && (!onlyTracked||tracking.isSuccess)});
   useEffect(()=>{
     if(!allowed || rp!=="RP6" || !individual.data || query!==searchText.query || program!==searchText.program || individual.data.page*20>=individual.data.matched)return;

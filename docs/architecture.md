@@ -90,6 +90,10 @@ As integrações HML leem suas configurações protegidas no Firestore remoto pe
 
 ## Emendas: coleta pública e materialização
 
+A posição na Câmara usa uma classificação pública compartilhada por exercício e uma projeção pessoal autorizada, conforme o [ADR 066](adr/ADR-066-classificacao-publica-camara.md).
+
+A abertura de documento do Dashboard e da Consulta usa o retrato autorizado conforme o [ADR 065](adr/ADR-065-ssr-emendas.md). A coleta periódica continua no backend.
+
 A consulta e os alertas de Emendas reutilizam Callables com a fronteira descrita no [modelo de segurança](security-model.md). Os destinos da interface constam no [guia do Next.js](specs/stitch-mapa-de-rotas.md).
 
 O [ADR 015](adr/ADR-015-emendas-fontes-publicas.md) mantém a arquitetura existente: adapters de fontes oficiais → validação de escopo/integridade → snapshots por tenant/autor/exercício → reconciliação → visão materializada e notificações. O frontend consulta a visão via Callable. Complemento autenticado e cobertura setorial permanecem separados da base pública. Datas de posição e consulta são distintas; o preenchimento histórico é progressivo.
@@ -200,3 +204,7 @@ O cargo eleitoral da candidatura pode variar por exercício sem alterar a identi
 A administração delegada por vínculo, recurso do plano e contexto revogável segue o [ADR 067](adr/ADR-067-administracao-delegada-guarda-chuva.md) e o [contrato C12](specs/mandato-prime-umbrella-contract.md). A primeira superfície operacional permite gerenciar vínculos, convites, pagador e equipe do membro, revalidando o contexto no backend. A expansão aos demais módulos e a homologação real permanecem pendentes. A funcionalidade inicia desativada pela flag `MANDATO_UMBRELLA_ENABLED`.
 
 O [ADR 069](adr/ADR-069-guarda-chuva-sem-confirmacao-email.md) remove o requisito `emailVerified` dos fluxos C12, mantendo autenticação, plano, perfil e destinatário. Não altera os atributos Auth nem as políticas de outros módulos.
+
+## Autoridade visual
+
+O [ADR 070](adr/ADR-070-stitch-fonte-visual.md) integra o projeto original Stitch DESIGN_V2 como fonte única da apresentação. [DESIGN.md](../DESIGN.md) define geração, exportação, transposição e comparação obrigatória. Componentes, tokens e referências Figma existentes são implementação e histórico; regras de negócio, segurança e contratos continuam canônicos no Git.

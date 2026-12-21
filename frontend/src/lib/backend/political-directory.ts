@@ -122,6 +122,28 @@ export async function getLeader(leaderId: string): Promise<LeaderProfile> {
   return { ...parseLeader(row, basicProfileFields), revision: row.revision, contactsAvailable: row.contactsAvailable === true };
 }
 
+export const initialDirectoryFilters: DirectoryFilters = {
+  active: true, officeDeclared: "", partyDeclared: "", uf: "", municipalityCodeDeclared: "",
+};
+
+export function leaderDirectoryQuery(snapshotTimestamp: number, filters: DirectoryFilters, cursor: string | null) {
+  return {
+    queryKey: ["leader-directory", snapshotTimestamp, filters, cursor],
+    queryFn: () => listLeaders(filters, cursor),
+    staleTime: 30_000,
+    gcTime: 60_000,
+  };
+}
+
+export function leaderProfileQuery(leaderId: string) {
+  return {
+    queryKey: ["leader-profile", leaderId, "identity"],
+    queryFn: () => getLeader(leaderId),
+    staleTime: 15_000,
+    gcTime: 60_000,
+  };
+}
+
 export function directoryError(error: unknown, profile = false) {
   if (error instanceof InvalidDirectoryResponse)
     return { message: "Resposta incompatível com os dados de liderança. Tente novamente.", restart: false, retry: true };

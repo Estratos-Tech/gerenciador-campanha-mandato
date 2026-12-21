@@ -57,7 +57,7 @@ export function CadastroLiderancaView() {
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               placeholder="Ex.: José Roberto Tavares"
-              className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+              className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Nome Completo"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -67,7 +67,7 @@ export function CadastroLiderancaView() {
                 type="text"
                 value={cargo}
                 onChange={(e) => setCargo(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Cargo / Função"
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -76,7 +76,7 @@ export function CadastroLiderancaView() {
                 type="text"
                 value={municipio}
                 onChange={(e) => setMunicipio(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Município"
               />
             </div>
           </div>
@@ -192,7 +192,7 @@ export function ComunicacaoSegmentadaView() {
               <select
                 value={canal}
                 onChange={(e) => setCanal(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Canal"
               >
                 <option>WhatsApp Institucional</option>
                 <option>E-mail Newsletter Regional</option>
@@ -204,7 +204,7 @@ export function ComunicacaoSegmentadaView() {
               <select
                 value={regiao}
                 onChange={(e) => setRegiao(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Segmento Territorial"
               >
                 <option>RMC Campinas (1.420 contatos)</option>
                 <option>Nordeste Paulista — Ribeirão (980 contatos)</option>
@@ -219,7 +219,7 @@ export function ComunicacaoSegmentadaView() {
               rows={4}
               value={mensagem}
               onChange={(e) => setMensagem(e.target.value)}
-              className="p-3 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+              className="p-3 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Conteúdo da Mensagem"
             />
           </div>
           <div className="flex justify-end">

@@ -10,6 +10,7 @@ import { useAlertAccess } from "@/lib/backend/alerts";
 import { AlertBell } from "./AlertCenter";
 import { OfficialSourceHealth } from "./OfficialSourceHealth";
 import { usePageRefresh } from "./PageRefreshProvider";
+import { useWorkspaceNavigationPrefetch } from "./useWorkspaceNavigationPrefetch";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -52,7 +53,6 @@ import {
   QrCode,
   ReceiptText,
   RefreshCw,
-  Scale,
   Search,
   Settings,
   Shield,
@@ -100,7 +100,6 @@ const SIDEBAR_BY_MACRO: Record<MacroAreaId, SidebarItem[]> = {
     { label: "Registros Manuais", route: "/registros-manuais", group: "Emendas", icon: FileEdit, disabled: true },
   ],
   legislativo: [
-    { label: "Produção Legislativa", route: "/producao-legislativa", icon: Scale, destinationId: "legislative.production" },
     { label: "Pesquisa Legislativa", route: "/pesquisa-legislativa", icon: Search, destinationId: "legislative.research" },
     { label: "Minutas de Proposição", route: "/cadastro-proposicao", icon: FilePlus2, destinationId: "legislative.drafts" },
     { label: "Monitoramento Legislativo", route: "/monitoramento-legislativo", icon: Eye, destinationId: "legislative.monitors" },
@@ -152,13 +151,14 @@ import {ResearchDesignIcon} from './screens/legislative-research/ResearchDesignI
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pageRefresh = usePageRefresh();
+  const workspaceNavigation = useWorkspaceNavigationPrefetch();
   const pathname = usePathname() || "/dashboard";
   const router = useRouter();
-  const researchLayout = pathname === "/pesquisa-legislativa";
   const umbrellaTab = useSearchParams().get("aba") ?? "gabinetes";
   const isUmbrellaRoute = pathname === "/guarda-chuva";
   const umbrellaSection = umbrellaTab === "convites" ? "Convites" : umbrellaTab === "cobrancas" ? "Cobranças" : "Gabinetes";
   const currentScreen = useMemo(() => getScreenByRoute(pathname), [pathname]);
+  const researchLayout = currentScreen.id === "pesquisa-legislativa";
 
   const {
     darkMode,
@@ -222,7 +222,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     if (!item.destinationId) return true;
     if (!accessContext) return false;
-    if (!hasDestination(item.destinationId)) return false;
+    if (!hasDestination(item.destinationId) && !(item.destinationId === "legislative.research" && hasDestination("legislative.production"))) return false;
     if (item.requiredPerm && !hasPermission(item.requiredPerm)) return false;
     return true;
   };
@@ -286,6 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isC02V2 &&
     Boolean(currentScreen.destinationId) &&
     !hasDestination(currentScreen.destinationId!) &&
+    !(currentScreen.id === "pesquisa-legislativa" && hasDestination("legislative.production")) &&
     currentScreen.route !== "/meu-perfil" &&
     currentScreen.route !== "/app-shell";
 
@@ -541,7 +542,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu className="w-4 h-4" />
           </button>
 
-          <Link href="/dashboard" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          <Link href="/dashboard" onMouseEnter={() => workspaceNavigation.prepare("/dashboard")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/dashboard")} onBlur={workspaceNavigation.cancel} className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             <span className="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
               <ResearchDesignIcon name="brand" />
             </span>
@@ -559,6 +560,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={macro.id}
                   href={areaRoute(macro.id, macro.defaultRoute)}
+                  onMouseEnter={() => workspaceNavigation.prepare(areaRoute(macro.id, macro.defaultRoute))} onMouseLeave={workspaceNavigation.cancel}
+                  onFocus={() => workspaceNavigation.prepare(areaRoute(macro.id, macro.defaultRoute))} onBlur={workspaceNavigation.cancel}
                   aria-current={isActive ? "page" : undefined}
                   className={
                     isActive
@@ -580,7 +583,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SpatialButton variant="outline" size="icon" aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"} onClick={toggleDarkMode}><ResearchDesignIcon name="theme" /></SpatialButton>
 
           <div className="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
-            <Link href="/meu-perfil" className="flex items-center gap-2 hover:opacity-90">
+            <Link href="/meu-perfil" onMouseEnter={() => workspaceNavigation.prepare("/meu-perfil")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/meu-perfil")} onBlur={workspaceNavigation.cancel} className="flex items-center gap-2 hover:opacity-90">
               <span className="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm font-bold">
                 {initials}
               </span>
@@ -676,16 +679,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={pathname} collapsed={sidebarCollapsed} />
+            <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={currentScreen.route} collapsed={sidebarCollapsed} />
             {hasDestination("office.umbrella") && activeMacro === "gestao" && !sidebarCollapsed && <nav aria-label="Guarda-Chuva" className="flex flex-col gap-1">{[{label:"Gabinetes",value:"gabinetes"},{label:"Convites",value:"convites"},{label:"Cobranças",value:"cobrancas"}].map(tab => <Link key={tab.value} href={`/guarda-chuva?aba=${tab.value}`} aria-current={isUmbrellaRoute && umbrellaTab===tab.value ? "page" : undefined} className="px-3 py-2 rounded text-body-sm">{tab.label}</Link>)}</nav>}
           </div>
 
           <div className="pt-3 mt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1">
             <button type="button" className={shellStyles.navigationItem} title="Abrir Assistentes Oficiais" aria-label="Abrir Assistentes Oficiais" onClick={() => setAiDrawerOpen(true)}><ResearchDesignIcon name="ai" />{!sidebarCollapsed && <span>Assistentes</span>}</button>
-            {activeMacro !== "gestao" && activeMacro !== "sistema" && hasDestination("office.team") && <Link href="/gestao-acessos" className="flex items-center gap-3 px-2.5 py-2 rounded text-body-sm text-light-on-surface-variant"><ResearchDesignIcon name="team" />{!sidebarCollapsed && <span>Equipe &amp; Permissões</span>}</Link>}
+            {activeMacro !== "gestao" && activeMacro !== "sistema" && hasDestination("office.team") && <Link href="/gestao-acessos" onMouseEnter={() => workspaceNavigation.prepare("/gestao-acessos")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/gestao-acessos")} onBlur={workspaceNavigation.cancel} className="flex items-center gap-3 px-2.5 py-2 rounded text-body-sm text-light-on-surface-variant"><ResearchDesignIcon name="team" />{!sidebarCollapsed && <span>Equipe &amp; Permissões</span>}</Link>}
             {hasDestination("office.integrations") && (
               <Link
                 href="/certificado-apis"
+                onMouseEnter={() => workspaceNavigation.prepare("/certificado-apis")} onMouseLeave={workspaceNavigation.cancel}
+                onFocus={() => workspaceNavigation.prepare("/certificado-apis")} onBlur={workspaceNavigation.cancel}
                 className="flex items-center gap-3 px-2.5 py-2 rounded text-light-outline dark:text-dark-outline hover:bg-light-surface-variant text-body-sm"
               >
                 <Settings className="w-4 h-4 shrink-0" />
@@ -737,7 +742,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>Mandato Prime · {!leadershipView && <>Exercício {fiscalYear} · </>}{tenantLabel}</span>
               <div className="flex items-center gap-4">
-                <Link href="/meu-perfil" className="hover:underline">Meu Perfil</Link>
+                <Link href="/meu-perfil" onMouseEnter={() => workspaceNavigation.prepare("/meu-perfil")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/meu-perfil")} onBlur={workspaceNavigation.cancel} className="hover:underline">Meu Perfil</Link>
                 <Link href="/app-shell" className="hover:underline">Permissões</Link>
               </div>
             </div>
@@ -777,6 +782,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={m.id}
                       href={areaRoute(m.id, m.defaultRoute)}
+                      onMouseEnter={() => workspaceNavigation.prepare(areaRoute(m.id, m.defaultRoute))} onMouseLeave={workspaceNavigation.cancel}
+                      onFocus={() => workspaceNavigation.prepare(areaRoute(m.id, m.defaultRoute))} onBlur={workspaceNavigation.cancel}
                       onClick={() => setMobileMenuOpen(false)}
                       aria-current={activeMacro === m.id ? "page" : undefined}
                       className={shellStyles.navigationItem}
@@ -788,7 +795,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="flex flex-col gap-1 pt-2 border-t border-light-outline-variant">
                 <span className="text-label-sm text-light-outline px-2">{currentScreen.macroLabel}</span>
-                <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={pathname} onNavigate={() => setMobileMenuOpen(false)} />
+                <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={currentScreen.route} onNavigate={() => setMobileMenuOpen(false)} />
               </div>
               <button type="button" className={shellStyles.navigationItem} aria-label="Abrir Assistentes Oficiais" onClick={() => {setMobileMenuOpen(false); setAiDrawerOpen(true);}}><ResearchDesignIcon name="ai" /><span>Assistentes</span></button>
               <button
@@ -834,7 +841,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               value={catalogSearch}
               onChange={(e) => setCatalogSearch(e.target.value)}
               placeholder="Buscar por nome, módulo ou rota..."
-              className="w-full pl-9 pr-3 py-2 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+              className="w-full pl-9 pr-3 py-2 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Buscar por nome, módulo ou rota..."
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[60vh] overflow-y-auto pr-1">

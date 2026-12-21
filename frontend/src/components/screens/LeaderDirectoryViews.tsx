@@ -1,19 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { BackendCallableError } from "@/lib/backend/callables";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight, LayoutGrid, List, MapPin } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
 import { AvatarInitials, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
 import {
-  directoryError, listLeaders, offices, stateCodes,
-  type DirectoryFilters, type DirectoryPage, type DirectoryPosition, type Leader,
+  directoryError, initialDirectoryFilters, leaderDirectoryQuery, leaderProfileQuery, leadershipRead, offices, stateCodes,
+  type DirectoryFilters, type DirectoryPosition, type Leader,
 } from "@/lib/backend/political-directory";
 
-const initialFilters: DirectoryFilters = {
-  active: true, officeDeclared: "", partyDeclared: "", uf: "", municipalityCodeDeclared: "",
-};
+import { leaderEntriesQuery } from "@/lib/backend/leader-profile";
+
+const initialFilters = initialDirectoryFilters;
 const initialPosition: DirectoryPosition = {
   draft: initialFilters, filters: initialFilters, cursors: [null], query: "", view: "grid",
 };
@@ -32,30 +34,6 @@ const location = (leader: Leader) =>
 const searchable = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
 const profileHref = (id: string) => `/liderancas/${encodeURIComponent(id)}`;
 
-type Result<T> = { data: T } | { failure: ReturnType<typeof directoryError> };
-
-function useDirectoryRead<T>(load: () => Promise<T>) {
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ load: () => Promise<T>; attempt: number; value: Result<T> }>();
-  useEffect(() => {
-    let current = true;
-    queueMicrotask(async () => {
-      if (!current) return;
-      try {
-        const data = await load();
-        if (current) setResult({ load, attempt, value: { data } });
-      } catch (error) {
-        if (current) setResult({ load, attempt, value: { failure: directoryError(error) } });
-      }
-    });
-    return () => { current = false; };
-  }, [load, attempt]);
-  return {
-    result: result?.load === load && result.attempt === attempt ? result.value : undefined,
-    retry: () => setAttempt(value => value + 1),
-  };
-}
-
 function FailureNotice({ failure, retry, restart }: {
   failure: ReturnType<typeof directoryError>;
   retry: () => void;
@@ -70,7 +48,8 @@ function FailureNotice({ failure, retry, restart }: {
 }
 
 export function DiretorioLiderancasView() {
-  const { leaderDirectoryReturn, hasDestination, hasPermission } = useMandato();
+  const { leaderDirectoryReturn, hasDestination, hasPermission, markSessionRevoked, snapshotTimestamp, sessionRevoked } = useMandato();
+  const client = useQueryClient();
   const [restore] = useState(() => leaderDirectoryReturn.current);
   const [position, setPosition] = useState(() => restore?.position ?? initialPosition);
   const [filterError, setFilterError] = useState("");
@@ -78,9 +57,15 @@ export function DiretorioLiderancasView() {
   const tableRegion = useRef<HTMLDivElement>(null);
   const { draft, filters, cursors, query, view } = position;
   const cursor = cursors.at(-1) ?? null;
-  const load = useCallback(() => listLeaders(filters, cursor), [filters, cursor]);
-  const { result, retry } = useDirectoryRead<DirectoryPage>(load);
-  const data = result && "data" in result ? result.data : null;
+  const directory = useQuery(leaderDirectoryQuery(snapshotTimestamp, filters, cursor));
+  useEffect(() => {
+    const error = directory.error;
+    if (error instanceof BackendCallableError && ["permission-denied", "unauthenticated"].includes(error.code)) {
+      markSessionRevoked();
+    }
+  }, [directory.error, markSessionRevoked]);
+  const data = directory.isError ? undefined : directory.data;
+  const ready = !directory.isPending;
   const term = searchable(query.trim());
   const visible = data?.items.filter(leader => !term ||
     [leader.name, location(leader), officeLabel(leader), leader.partyDeclared ?? ""].some(field =>
@@ -90,7 +75,7 @@ export function DiretorioLiderancasView() {
   const showRegistration = hasPermission(leadershipWrite);
 
   useEffect(() => {
-    if (!restore || !result || leaderDirectoryReturn.current !== restore) return;
+    if (!restore || !ready || leaderDirectoryReturn.current !== restore) return;
     const frame = requestAnimationFrame(() => {
       leaderDirectoryReturn.current = null;
       const link = resultRegion.current?.querySelector<HTMLAnchorElement>(`[data-leader-id="${restore.leaderId}"]`);
@@ -99,7 +84,7 @@ export function DiretorioLiderancasView() {
       window.scrollTo({ top: restore.scrollY, behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [result, restore, leaderDirectoryReturn]);
+  }, [ready, restore, leaderDirectoryReturn]);
 
   function updateDraft<K extends keyof DirectoryFilters>(field: K, value: DirectoryFilters[K]) {
     setFilterError("");
@@ -133,9 +118,19 @@ export function DiretorioLiderancasView() {
     if (nextAfterId) setPosition(previous => ({ ...previous, cursors: [...previous.cursors, nextAfterId] }));
   }
 
+  function prefetchProfile(id: string) {
+    if (sessionRevoked || !hasDestination("political.leaders") || !hasPermission(leadershipRead)) return;
+    void client.prefetchQuery(leaderProfileQuery(id));
+    void client.prefetchQuery(leaderEntriesQuery(id, "notes", null, true));
+    void import("./LeaderProfileView").catch(() => undefined);
+  }
+
   function profileLink(leader: Leader) {
     return <Link href={profileHref(leader.id)} data-leader-id={leader.id} prefetch={false} scroll={false}
       aria-label={`Abrir perfil de ${leader.name} — ${location(leader)}`}
+      onFocus={() => prefetchProfile(leader.id)}
+      onMouseEnter={() => prefetchProfile(leader.id)}
+      onPointerDown={() => prefetchProfile(leader.id)}
       onNavigate={() => {
         leaderDirectoryReturn.current = {
           position, scrollY: window.scrollY, tableScrollLeft: tableRegion.current?.scrollLeft ?? 0, leaderId: leader.id,
@@ -206,10 +201,10 @@ export function DiretorioLiderancasView() {
       </form>
     </GlassPanel>
 
-    <div ref={resultRegion} tabIndex={-1} aria-label="Resultados do diretório" aria-busy={!result} className="flex flex-col gap-3">
-      {!result && <p role="status" className={subdued}>Carregando lideranças…</p>}
-      {result && "failure" in result && <FailureNotice failure={result.failure} retry={retry}
-        restart={() => { setPosition(previous => ({ ...previous, cursors: [null] })); retry(); }} />}
+    <div ref={resultRegion} tabIndex={-1} aria-label="Resultados do diretório" aria-busy={!ready} className="flex flex-col gap-3">
+      {!ready && <p role="status" className={subdued}>Carregando lideranças…</p>}
+      {directory.isError && <FailureNotice failure={directoryError(directory.error)} retry={() => void directory.refetch()}
+        restart={() => { if (cursor) setPosition(previous => ({ ...previous, cursors: [null] })); else void directory.refetch(); }} />}
       {data && <>
         {!visible.length && <GlassPanel className="flex flex-col items-center gap-3 p-gutter-md text-center">
           <h2 className="font-headline text-title-md">

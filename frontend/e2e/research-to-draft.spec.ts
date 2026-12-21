@@ -33,10 +33,12 @@ for(const mobile of [false,true]) test('análise leva referências para minuta e
   await fixture.login('/pesquisa-legislativa');
   await page.getByRole('button',{name:/^Saúde regional/}).click();
   await expect(page.getByRole('link',{name:'Levar referências para Minuta',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('link',{name:'Ver tramitação',exact:true})).toHaveCount(2);
-  await page.getByRole('link',{name:'Ver tramitação',exact:true}).nth(1).click();
-  await expect(page).toHaveURL(/producao-legislativa\?house=senado&id=456/);
+  await expect(page.getByRole('button',{name:'Ver tramitação',exact:true})).toHaveCount(2);
+  await page.getByRole('button',{name:'Ver tramitação',exact:true}).nth(1).click();
+  await expect(page.getByRole('dialog',{name:'Tramitação da proposição'})).toBeVisible();
+  expect(fixture.calls.some(call=>call.data.researchAction==='propositionDetail' && call.data.id==='456' && call.data.house==='senado')).toBe(true);
   await expect(page.getByRole('link',{name:'Abrir proposição oficial',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Fechar tramitação'}).click();
   await page.goto('/pesquisa-legislativa');
   await page.getByRole('button',{name:/^Saúde regional/}).click();
   await page.getByRole('button',{name:'Analisar e sugerir ideias com IA',exact:true}).click();

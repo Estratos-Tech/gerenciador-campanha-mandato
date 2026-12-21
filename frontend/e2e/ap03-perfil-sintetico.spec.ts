@@ -9,13 +9,22 @@ const leader = {
 };
 
 test("AP03 leitor consulta notas sem receber contatos ou dados de módulos não autorizados", async ({ page }) => {
-  const operator = await persona(page, ["politica.liderancas.read"], ["political.leaders"], false, (name, data) => {
-    if (name === "mandatoPolitical" && data.action === "getLeader") return { result: leader };
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const operator = await persona(page, ["politica.liderancas.read"], ["political.leaders"], false, async (name, data) => {
+    if (name === "mandatoPolitical" && data.action === "getLeader") {
+      await pending;
+      return { result: leader };
+    }
     if (name === "mandatoPolitical" && data.action === "listLeaderNotes") return {
       result: { version: 1, items: [{ id: "nota-1", revision: 2, body: "Nota interna AP03" }], nextAfterId: null },
     };
   });
   await operator.login("/liderancas/lider-ap03");
+  try {
+    await expect.poll(() => operator.calls.filter(call => call.data.action === "listLeaderNotes")).toHaveLength(1);
+    await expect(page.getByRole("heading", { name: leader.name })).toHaveCount(0);
+  } finally { release(); }
   await expect(page.getByRole("heading", { name: leader.name })).toBeVisible();
   await expect(page.getByText("Nota interna AP03")).toBeVisible();
   await expect(page.getByRole("button", { name: "Consultar contatos" })).toHaveCount(0);
@@ -42,8 +51,11 @@ test("AP03 consulta contatos somente após ação e identifica emenda indisponí
   expect(operator.calls.some(call => call.data.action === "getLeaderContacts")).toBe(false);
   await page.getByRole("button", { name: "Consultar contatos" }).click();
   await expect(page.getByText("Telefone · 5500000000000")).toBeVisible();
+  await page.getByRole("tab", { name: "Emendas" }).hover();
+  await expect.poll(() => operator.calls.filter(call => call.data.action === "listRelations")).toHaveLength(1);
   await page.getByRole("tab", { name: "Emendas" }).click();
   await expect(page.getByRole("heading", { name: "Emenda · Alvo indisponível" })).toBeVisible();
+  expect(operator.calls.filter(call => call.data.action === "listRelations")).toHaveLength(1);
   await expect(page.getByText("Referência de emenda indisponível.")).toBeVisible();
   await expect(page.getByText(/R\$/)).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });

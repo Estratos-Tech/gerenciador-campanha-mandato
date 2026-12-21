@@ -85,6 +85,15 @@ export async function readProfileEntries(leaderId: string, tab: RecordTab, after
   return { items: data.items.map(row => parseEntry(row, tab)), next: typeof data.nextAfterId === "string" ? data.nextAfterId : null };
 }
 
+export function leaderEntriesQuery(leaderId: string, tab: RecordTab, cursor: string | null, active: boolean) {
+  return {
+    queryKey: ["leader-profile", leaderId, "entries", tab, cursor, active],
+    queryFn: () => readProfileEntries(leaderId, tab, cursor, active),
+    staleTime: 15_000,
+    gcTime: 60_000,
+  };
+}
+
 export async function readProfileVersions(leaderId: string, tab: Exclude<RecordTab, "notes">, recordId: string, beforeRevision: number | null) {
   const kind = tab === "visits" ? "visit" : tab === "demands" ? "demand" : "relation";
   const data = asObject(await callCallable("mandatoPoliticalRelations", {

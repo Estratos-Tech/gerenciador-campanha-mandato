@@ -22,3 +22,5 @@ O frontend possui Compose de desenvolvimento (`npm run dev`, porta 5173) e image
 Push validado em `developer` publica as Functions nomeadas, regras e índices do Firestore em homologação. Consulte [CI/CD](docs/ci-cd.md) e [Operação](docs/operations.md) para destinos, verificações e execução manual.
 
 [Índice da documentação](docs/README.md) · [Arquitetura](docs/architecture.md) · [Segurança](docs/security-model.md) · [Testes](docs/testing.md)
+
+O [fluxo de design](DESIGN.md) define o projeto original Stitch como fonte única de verdade visual; o Git preserva a autoridade sobre comportamento, segurança e implementação.

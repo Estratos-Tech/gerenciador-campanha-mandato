@@ -43,6 +43,9 @@ test("AP01 passa por janela vazia, abre homônimos pelo ID e restaura estado e r
   await page.getByLabel("Buscar nesta página").fill("alex");
   const first = page.locator('a[href="/liderancas/lider-a"]');
   const second = page.locator('a[href="/liderancas/lider-b"]');
+  await first.hover();
+  await expect.poll(() => operator.calls.filter(({ data }) => data.action === "getLeader").map(({ data }) => data.leaderId)).toEqual(["lider-a"]);
+  await expect(page.getByRole("heading", { name: "Diretório de Lideranças" })).toBeVisible();
   await first.click();
   await expect(page).toHaveURL(/\/liderancas\/lider-a$/);
   await expect(page.getByRole("heading", { name: itemA.name })).toBeVisible();
@@ -64,7 +67,7 @@ test("AP01 passa por janela vazia, abre homônimos pelo ID e restaura estado e r
   await expect(page.getByRole("link", { name: "Nova liderança" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Modo recepção · Em integração" })).toHaveCount(0);
   expect(operator.calls.filter(({ data }) => data.action === "getLeader").map(({ data }) => data.leaderId)).toEqual(["lider-a", "lider-b"]);
-  expect(operator.calls.some(({ data }) => data.afterId === "cursor-oficial" && data.uf === "SP" && data.partyDeclared === "TESTE")).toBe(true);
+  expect(operator.calls.filter(({ data }) => data.afterId === "cursor-oficial" && data.uf === "SP" && data.partyDeclared === "TESTE")).toHaveLength(1);
   await page.screenshot({ path: "/tmp/ap01-diretorio-desktop-claro.png", fullPage: true });
   await page.getByRole("button", { name: "Alternar modo escuro" }).click();
   await page.screenshot({ path: "/tmp/ap01-diretorio-desktop-escuro.png", fullPage: true });
@@ -102,4 +105,75 @@ test("AP01 identifica ações em integração para os perfis autorizados", async
   await expect(page.getByRole("link", { name: "Nova liderança" })).toHaveAttribute("href", "/cadastro-lideranca");
   await expect(page.getByRole("link", { name: /Abrir perfil de Alex Sintético/ })).toBeVisible();
   expect(operator.calls.filter(({ name }) => name === "mandatoPolitical").map(({ data }) => data.action)).toEqual(["listLeaders"]);
+});
+
+test("benchmark da abertura do perfil com e sem antecipação", async ({ browser, baseURL }) => {
+  test.skip(!process.env.BENCH_LEADER_PROFILE, "Medição optativa em build local de produção.");
+  test.setTimeout(90_000);
+  const delayMs = 400;
+  const samples: { mode: string; elapsedMs: number }[] = [];
+  for (const mode of ["click", "prefetch"]) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 850 } });
+    try {
+      const operator = await persona(page, [grant], [destination], false, async (name, data) => {
+        if (name !== "mandatoPolitical") return;
+        if (data.action === "listLeaders") return { result: windowOf([itemA]) };
+        if (data.action === "getLeader" || data.action === "listLeaderNotes") {
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+          if (data.action === "getLeader") return { result: { ...itemA, version: 1 } };
+          return { result: { version: 1, items: [{ id: "nota-1", revision: 1, body: "Nota sintética medida" }], nextAfterId: null } };
+        }
+      });
+      await operator.login("/diretorio-liderancas");
+      const trigger = page.getByRole("link", { name: /Abrir perfil de Alex Sintético/ });
+      await expect(trigger).toBeVisible();
+      if (mode === "prefetch") await trigger.hover();
+      await page.waitForTimeout(800);
+      const count = (action: string) => operator.calls.filter(c => c.data.action === action).length;
+      expect(count("getLeader")).toBe(mode === "prefetch" ? 1 : 0);
+      expect(count("listLeaderNotes")).toBe(mode === "prefetch" ? 1 : 0);
+      await trigger.evaluate(element => {
+        type TimingWindow = Window & { profileTiming?: number };
+        const timing = window as TimingWindow;
+        element.addEventListener("click", () => {
+          const start = performance.now();
+          function check() {
+            const heading = Array.from(document.querySelectorAll("h1")).find(node => node.innerText === "Alex Sintético");
+            if (heading?.getClientRects().length && document.body.innerText.includes("Nota sintética medida")) {
+              requestAnimationFrame(() => { timing.profileTiming = performance.now() - start; });
+            } else requestAnimationFrame(check);
+          }
+          requestAnimationFrame(check);
+        }, { once: true, capture: true });
+      });
+      await trigger.click();
+      await expect(page.getByRole("heading", { name: itemA.name })).toBeVisible();
+      await expect(page.getByText("Nota sintética medida")).toBeVisible();
+      await page.waitForFunction(() => typeof (window as Window & { profileTiming?: number }).profileTiming === "number", null, { timeout: 10_000 });
+      const elapsedMs = Math.round(await page.evaluate(() => (window as Window & { profileTiming?: number }).profileTiming!));
+      expect(count("getLeader")).toBe(1);
+      expect(count("listLeaderNotes")).toBe(1);
+      samples.push({ mode, elapsedMs });
+    } finally {
+      await page.close();
+    }
+  }
+  console.log("BENCH_LEADER_PROFILE", JSON.stringify({ delayMs, samples }));
+});
+
+test("macroárea antecipa a primeira página do Diretório sem consultar contatos", async ({ page }) => {
+  const operator = await persona(page, [grant, "orcamento.emendas.read"], [destination, "budget.dashboard"], false, (name, data) => {
+    if (name === "mandatoPolitical" && data.action === "listLeaders") return { result: windowOf([itemA]) };
+  });
+  await operator.login("/dashboard");
+  await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+  const target = page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Atuação Política", exact: true });
+  await target.hover();
+  await expect.poll(() => operator.calls.filter(call => call.data.action === "listLeaders")).toHaveLength(1);
+  await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Diretório de Lideranças" })).toHaveCount(0);
+  await target.click();
+  await expect(page.getByRole("link", { name: /Abrir perfil de Alex Sintético/ })).toBeVisible();
+  expect(operator.calls.filter(call => call.data.action === "listLeaders")).toHaveLength(1);
+  expect(operator.calls.some(call => ["getLeader", "getLeaderContacts", "listLeaderNotes"].includes(call.data.action))).toBe(false);
 });

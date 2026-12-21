@@ -168,3 +168,225 @@ test("link de uma fonte abre a proposição na rota de produção", async ({ pag
   await expect(page.getByRole("link", { name: "Abrir proposição oficial" })).toBeVisible();
   expect(p.calls.some(c => c.data.researchAction === "propositionDetail" && c.data.id === "11")).toBe(true);
 });
+
+test("menu antecipa catálogo e histórico da pesquisa e a lista de monitores sem iniciar coletas", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const p = await persona(page, [...permissions, "orcamento.emendas.read"], [...destinations, "budget.dashboard"], false, async (name, data) => {
+    if (name === "mandatoLegislativeResearch" && data.action === "history") await pending;
+    return service(name, data);
+  });
+  await p.login("/dashboard");
+  await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+  const research = page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Legislativo", exact: true });
+  await research.hover();
+  const historyCalls = () => p.calls.filter(call => call.name === "mandatoLegislativeResearch" && call.data.action === "history");
+  const sourceCalls = () => p.calls.filter(call => call.data.researchAction === "officialSources");
+  try {
+    await expect.poll(historyCalls).toHaveLength(1);
+    await expect.poll(sourceCalls).toHaveLength(1);
+    await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+    await research.click();
+  } finally { release(); }
+  await expect(page.getByRole("button", { name: "Pesquisar leis e projetos" })).toBeEnabled();
+  await expect(page.getByText("PL 1/2026", { exact: true })).toBeVisible();
+  expect(historyCalls()).toHaveLength(1);
+  expect(sourceCalls()).toHaveLength(1);
+
+  const monitors = page.getByRole("link", { name: "Monitoramento Legislativo", exact: true }).first();
+  await monitors.hover();
+  const count = (action: string) => p.calls.filter(call => call.name === "mandatoLegislative" && call.data.action === action).length;
+  await expect.poll(() => count("listMonitors")).toBe(1);
+  await expect.poll(() => count("listMonitorSources")).toBe(1);
+  expect(count("listMonitorRecipients")).toBe(0);
+  await monitors.click();
+  await expect(page.getByText("Nenhum monitor ativo neste gabinete.")).toBeVisible();
+  expect(count("listMonitors")).toBe(1);
+  expect(count("listMonitorSources")).toBe(1);
+  await expect.poll(() => count("listMonitorRecipients")).toBe(1);
+  expect(p.calls.some(call => ["search", "analyze", "runMonitor", "saveMonitor"].includes(call.data.action) ||
+    ["topicNews", "officialSearch", "propositionSearch"].includes(call.data.researchAction))).toBe(false);
+});
+
+test("recusa do histórico antecipado bloqueia a pesquisa após a navegação", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const allowedDestinations = ["budget.dashboard", "legislative.research"];
+  const p = await persona(page, ["orcamento.emendas.read", "legislativo.pesquisa.read"], allowedDestinations, false, async (name, data) => {
+    if (name === "mandatoLegislativeResearch" && data.action === "history") {
+      await pending;
+      allowedDestinations.splice(allowedDestinations.indexOf("legislative.research"), 1);
+      return { error: { status: "PERMISSION_DENIED", message: "Acesso revogado." } };
+    }
+    return service(name, data);
+  });
+  await p.login("/dashboard");
+  const research = page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Legislativo", exact: true });
+  await research.hover();
+  try {
+    await expect.poll(() => p.calls.filter(call => call.name === "mandatoLegislativeResearch" && call.data.action === "history")).toHaveLength(1);
+    await research.click();
+    await expect(page).toHaveURL(/\/pesquisa-legislativa$/);
+  } finally { release(); }
+  await expect(page.getByText(/Acesso (à Pesquisa Legislativa )?indisponível/).first()).toBeVisible();
+  await expect(page.getByText("PL 1/2026", { exact: true })).toHaveCount(0);
+  await expect.poll(() => p.calls.filter(call => call.data.action === "getNavigationContext").length).toBeGreaterThan(1);
+});
+
+test("benchmark da navegação para Pesquisa e Monitoramento Legislativo", async ({ browser, baseURL }) => {
+  test.skip(!process.env.BENCH_LEGISLATIVE_NAVIGATION, "Medição optativa em build local de produção.");
+  test.setTimeout(120_000);
+  const delayMs = 400;
+  const samples: { mode: string; researchMs: number; monitorsMs: number }[] = [];
+  for (const mode of ["cold", "prefetch"]) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1366, height: 900 } });
+    try {
+      await page.addInitScript(saveData => {
+        Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData, effectiveType: "4g" } });
+      }, mode === "cold");
+      const p = await persona(page, [...permissions, "orcamento.emendas.read"], [...destinations, "budget.dashboard"], false, async (name, data) => {
+        if ((name === "mandatoLegislativeResearch" && (data.action === "history" || data.researchAction === "officialSources")) ||
+            (name === "mandatoLegislative" && ["listMonitors", "listMonitorSources"].includes(data.action))) {
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        }
+        return service(name, data);
+      });
+      await p.login("/dashboard");
+      await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+      async function measure(trigger: import("@playwright/test").Locator, content: string, actions: (() => number)[]) {
+        for (const count of actions) expect(count()).toBe(0);
+        await trigger.hover();
+        await page.waitForTimeout(800);
+        for (const count of actions) expect(count()).toBe(mode === "prefetch" ? 1 : 0);
+        await trigger.evaluate((element, expected) => {
+          type TimingWindow = Window & { legislativeTiming?: number };
+          const timing = window as TimingWindow;
+          timing.legislativeTiming = undefined;
+          element.addEventListener("click", () => {
+            const start = performance.now();
+            function check() {
+              if (document.body.innerText.includes(expected)) {
+                requestAnimationFrame(() => { timing.legislativeTiming = performance.now() - start; });
+              } else requestAnimationFrame(check);
+            }
+            requestAnimationFrame(check);
+          }, { once: true, capture: true });
+        }, content);
+        await trigger.click();
+        await expect(page.getByText(content, { exact: true })).toBeVisible();
+        await page.waitForFunction(() => typeof (window as Window & { legislativeTiming?: number }).legislativeTiming === "number", null, { timeout: 10_000 });
+        const elapsed = Math.round(await page.evaluate(() => (window as Window & { legislativeTiming?: number }).legislativeTiming!));
+        for (const count of actions) expect(count()).toBe(1);
+        return elapsed;
+      }
+      const researchMs = await measure(page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Legislativo", exact: true }),
+        "PL 1/2026", [
+          () => p.calls.filter(call => call.name === "mandatoLegislativeResearch" && call.data.action === "history").length,
+          () => p.calls.filter(call => call.data.researchAction === "officialSources").length,
+        ]);
+      const monitorsMs = await measure(page.getByRole("link", { name: "Monitoramento Legislativo", exact: true }).first(),
+        "Nenhum monitor ativo neste gabinete.", [
+          () => p.calls.filter(call => call.name === "mandatoLegislative" && call.data.action === "listMonitors").length,
+          () => p.calls.filter(call => call.name === "mandatoLegislative" && call.data.action === "listMonitorSources").length,
+        ]);
+      samples.push({ mode, researchMs, monitorsMs });
+    } finally {
+      await page.close();
+    }
+  }
+  console.log("BENCH_LEGISLATIVE_NAVIGATION", JSON.stringify({ delayMs, samples }));
+});
+
+test("tramitação antecipa somente a proposição escolhida e reutiliza o resultado ao reabrir", async ({ page }) => {
+  const p = await persona(page, permissions, destinations, false, service);
+  await p.login("/producao-legislativa");
+  await page.getByRole("button", { name: "Consultar proposições" }).click();
+  const trigger = page.getByRole("button", { name: /^PL 1\/2026/ });
+  const count = () => p.calls.filter(call => call.data.researchAction === "propositionDetail");
+  await expect(trigger).toBeVisible();
+  expect(count()).toHaveLength(0);
+  await trigger.hover();
+  await expect.poll(() => count().map(call => call.data.id)).toEqual(["1"]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Tramitação da proposição" });
+  await expect(dialog.getByText("Linha do tempo da tramitação")).toBeVisible();
+  expect(count()).toHaveLength(1);
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  await expect(dialog.getByText("Linha do tempo da tramitação")).toBeVisible();
+  expect(count()).toHaveLength(1);
+  await dialog.getByRole("button", { name: "Atualizar tramitação", exact: true }).click();
+  await expect.poll(() => count()).toHaveLength(2);
+  await expect(dialog.getByText("Linha do tempo da tramitação")).toBeVisible();
+});
+
+test("benchmark de lista e texto de minuta e modal de tramitação", async ({ browser, baseURL }) => {
+  test.skip(!process.env.BENCH_DRAFT_TRACKING, "Medição optativa em build local de produção.");
+  test.setTimeout(120_000);
+  const delayMs = 400;
+  const saved = { id: "11111111-1111-4111-8111-111111111111", title: "Minuta sintética medida", body: "Texto sintético medido",
+    revision: 1, status: "draft", updatedAt: null };
+  const samples: { mode: string; listMs: number; draftMs: number; trackingMs: number }[] = [];
+  for (const mode of ["cold", "prefetch"]) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1366, height: 900 } });
+    try {
+      await page.addInitScript(saveData => {
+        Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData, effectiveType: "4g" } });
+      }, mode === "cold");
+      const p = await persona(page, [...permissions, "legislativo.minutas.write"], [...destinations, "legislative.drafts"], false, async (name, data) => {
+        if (name === "mandatoLegislative" && ["listDrafts", "getDraft"].includes(data.action)) {
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+          if (data.action === "listDrafts") return { result: { items: [{ ...saved, body: undefined }], nextAfterId: null } };
+          return { result: saved };
+        }
+        if (name === "mandatoLegislativeResearch" && data.researchAction === "propositionDetail")
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        return service(name, data);
+      });
+      await p.login("/pesquisa-legislativa");
+      await expect(page.getByRole("button", { name: "Pesquisar leis e projetos" })).toBeEnabled();
+      async function measure(trigger: import("@playwright/test").Locator, marker: string, input: boolean, count: () => number) {
+        expect(count()).toBe(0);
+        await trigger.hover();
+        await page.waitForTimeout(800);
+        expect(count()).toBe(mode === "prefetch" ? 1 : 0);
+        await trigger.evaluate((element, target) => {
+          type TimingWindow = Window & { legislativeTiming?: number };
+          const timing = window as TimingWindow;
+          timing.legislativeTiming = undefined;
+          element.addEventListener("click", () => {
+            const start = performance.now();
+            function check() {
+              const ready = target.input
+                ? Array.from(document.querySelectorAll("textarea")).some(field => field.value === target.marker && field.getClientRects().length)
+                : document.body.innerText.includes(target.marker);
+              if (ready) requestAnimationFrame(() => { timing.legislativeTiming = performance.now() - start; });
+              else requestAnimationFrame(check);
+            }
+            requestAnimationFrame(check);
+          }, { once: true, capture: true });
+        }, { marker, input });
+        await trigger.click();
+        if (input) await expect(page.getByLabel("Texto da minuta", { exact: true })).toHaveValue(marker);
+        else await expect(page.getByText(marker, { exact: true })).toBeVisible();
+        await page.waitForFunction(() => typeof (window as Window & { legislativeTiming?: number }).legislativeTiming === "number", null, { timeout: 10_000 });
+        const elapsed = Math.round(await page.evaluate(() => (window as Window & { legislativeTiming?: number }).legislativeTiming!));
+        expect(count()).toBe(1);
+        return elapsed;
+      }
+      const listMs = await measure(page.getByRole("link", { name: "Minutas de Proposição", exact: true }), saved.title, false,
+        () => p.calls.filter(call => call.name === "mandatoLegislative" && call.data.action === "listDrafts").length);
+      const draftMs = await measure(page.getByRole("button", { name: /Minuta sintética medida/ }), saved.body, true,
+        () => p.calls.filter(call => call.name === "mandatoLegislative" && call.data.action === "getDraft").length);
+      await page.goto("/producao-legislativa");
+      await page.getByRole("button", { name: "Consultar proposições" }).click();
+      const trackingMs = await measure(page.getByRole("button", { name: /^PL 1\/2026/ }),
+        "Linha do tempo da tramitação", false, () => p.calls.filter(call => call.data.researchAction === "propositionDetail").length);
+      samples.push({ mode, listMs, draftMs, trackingMs });
+    } finally {
+      await page.close();
+    }
+  }
+  console.log("BENCH_DRAFT_TRACKING", JSON.stringify({ delayMs, samples }));
+});

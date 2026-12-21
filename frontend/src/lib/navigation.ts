@@ -33,7 +33,7 @@ export const MACRO_AREAS: {
   defaultRoute: string;
 }[] = [
   { id: "gestao", label: "Gestão do Gabinete", defaultRoute: "/gestao-acessos" },
-  { id: "legislativo", label: "Legislativo", defaultRoute: "/producao-legislativa" },
+  { id: "legislativo", label: "Legislativo", defaultRoute: "/pesquisa-legislativa" },
   { id: "orcamento", label: "Orçamento", defaultRoute: "/dashboard" },
   { id: "politica", label: "Atuação Política", defaultRoute: "/diretorio-liderancas" },
 ];
@@ -232,17 +232,6 @@ export const ALL_SCREENS: ScreenEntry[] = [
   },
 
   // Legislativo
-  {
-    id: "producao-legislativa",
-    number: "3.42",
-    title: "Produção Legislativa",
-    route: "/producao-legislativa",
-    macro: "legislativo",
-    macroLabel: "Legislativo",
-    description: "Consulta de proposições e tramitação oficial na Câmara e no Senado.",
-    shellType: "app",
-    destinationId: "legislative.production",
-  },
   {
     id: "cadastro-proposicao",
     number: "3.13",
@@ -719,6 +708,7 @@ const SINGLE_SEGMENT_ALIASES: Record<string, string> = {
   coach: "ai-mandato-coach",
   relatorios: "retrospectiva-relatorios",
   programas: "consulta-programas",
+  "producao-legislativa": "pesquisa-legislativa",
 };
 
 export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
@@ -847,7 +837,7 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
 
   if (head === "legislativo") {
     const subMap: Record<string, string> = {
-      producao: "producao-legislativa",
+      producao: "pesquisa-legislativa",
       minutas: "cadastro-proposicao",
       monitores: "monitoramento-legislativo",
       planos: "propostas",

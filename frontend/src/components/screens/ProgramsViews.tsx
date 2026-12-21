@@ -1,6 +1,7 @@
 "use client";
 
-import {ProgramDetailsDialog} from "./ProgramDetailsDialog";
+
+import { ProgramDetailsDialog, programDetailKey, useProgramDetailOptions } from "./ProgramDetailsDialog";
 import {repairProgramPayload} from "@/lib/backend/programs";
 import { AlertCard } from "../AlertCenter";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
@@ -19,7 +20,6 @@ import {
 import {
   officialProgramUrl,
   programCsv,
-  programDetails,
   programStatuses,
   type ProgramAlerts,
   type ProgramCatalog,
@@ -98,6 +98,26 @@ function ProgramCard({
   busy?: boolean;
 }) {
   const p=repairProgramPayload(original);
+  const client = useQueryClient();
+  const { allowed, options, snapshotTimestamp } = useProgramDetailOptions(p);
+  const timer = useRef<number | undefined>(undefined);
+  function cancelPrefetch() {
+    window.clearTimeout(timer.current);
+  }
+  useEffect(() => cancelPrefetch, [client, allowed, p.sourceId, p.code, p.year, snapshotTimestamp]);
+  function prepareDetail() {
+    cancelPrefetch();
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (!allowed || !p.sourceId || connection?.saveData ||
+        ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
+    timer.current = window.setTimeout(() => {
+      if (!document.hidden && !client.isFetching({ queryKey: programDetailKey })) {
+        void client.prefetchQuery(options);
+      }
+    }, 150);
+  }
   if (notice) return <AlertCard event={{id:notice.id,origin:"programs",title:repairProgramPayload(notice.title),description:repairProgramPayload(notice.note)+"\n"+p.name,at:notice.createdAt,read:notice.read,program:p}} read={read} busy={busy} open={open}><SourceLink url={p.sourceUrl}/></AlertCard>;
   return (
     <CursorCard className="p-gutter-md min-w-0 flex flex-col gap-4">
@@ -146,7 +166,7 @@ function ProgramCard({
         </div>
       </dl>
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-light-outline-variant dark:border-dark-outline-variant pt-3">
-        <button className={button} onClick={open}>
+        <button className={button} onMouseEnter={prepareDetail} onMouseLeave={cancelPrefetch} onFocus={prepareDetail} onBlur={cancelPrefetch} onClick={() => { cancelPrefetch(); open(); }}>
           Ver detalhes
         </button>
         <SourceLink url={p.sourceUrl} />
@@ -384,6 +404,7 @@ function ProgramsWorkspace({
               disabled={historyUnavailable || query.isFetching}
               onClick={() => {
                 setBlocked(null);
+                client.removeQueries({ queryKey: programDetailKey });
                 void query.refetch();
               }}
             >

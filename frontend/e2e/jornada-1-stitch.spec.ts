@@ -463,7 +463,7 @@ test("convite só confirma envio após aceite do servidor de e-mail", async ({ p
   await expect(page.getByRole("button", { name: "Convite aceito pelo servidor de e-mail", exact: true })).toBeDisabled();
   const requests = fixture.calls.filter(call => call.data.action === "sendAdministratorInvitation");
   expect(requests).toHaveLength(1);
-  expect(requests[0].data).toMatchObject({ token: "B".repeat(43), origin: "http://127.0.0.1:3217" });
+  expect(requests[0].data).toMatchObject({ token: "B".repeat(43), origin: new URL(page.url()).origin });
 });
 
 test("timeout no envio do convite consulta o recibo sem reenviar", async ({ page }) => {

@@ -124,3 +124,27 @@ test("atualização explícita supera leitura anterior sem restaurar acesso revo
   await expect(page.getByRole("heading", { name: heading })).toHaveCount(0);
   expect(fixture.calls.filter(c => c.name === "getMandatoAccess")).toHaveLength(3);
 });
+
+test("entrada permite digitar antes da hidratação e aguarda o Auth para enviar", async ({ page }) => {
+  let release!: () => void;
+  const scripts = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/_next/static/**/*.js*", async route => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto("/entrar", { waitUntil: "commit" });
+  const email = page.getByLabel("E-mail institucional", { exact: true });
+  const password = page.getByLabel("Senha", { exact: true });
+  const submit = page.getByRole("button", { name: "Entrar com E-mail e Senha" });
+  try {
+    await expect(submit).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Entrar com Google" })).toBeDisabled();
+    await email.fill("teste@example.invalid");
+    await password.fill("sintetica");
+  } finally {
+    release();
+  }
+  await expect(submit).toBeEnabled();
+  await expect(email).toHaveValue("teste@example.invalid");
+  await expect(password).toHaveValue("sintetica");
+});

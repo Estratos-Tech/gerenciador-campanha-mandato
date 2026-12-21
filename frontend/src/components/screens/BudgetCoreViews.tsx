@@ -40,11 +40,13 @@ import {
   type BudgetResponse,
   type HousePosition,
 } from "@/lib/budgetDashboardData";
-import { amendmentErrorMessage, amendmentsCall, savedDashboard, isTemporaryAmendmentError, type HousePosition as OfficialHousePosition } from "@/lib/backend/amendments";
+import { amendmentErrorMessage, amendmentsCall, isTemporaryAmendmentError, type HousePosition as OfficialHousePosition } from "@/lib/backend/amendments";
 import { adaptBudgetSearch, adaptHousePosition } from "@/lib/budgetLiveAdapter";
 import { isDisplayedAmendmentSource } from "@/lib/amendment-consultation";
 import { legacyAttentionItems, legacyCoverageTone, legacyExecutionStages, legacyStageDefinitions } from "@/lib/legacy-dashboard";
 import { LegacyDashboardBadge } from "./LegacyDashboardBadge";
+import { budgetDashboardOptions } from "@/lib/budget-query-options";
+import { useWorkspaceNavigationPrefetch } from "@/components/useWorkspaceNavigationPrefetch";
 import { useAmendmentScope } from "@/components/useAmendmentScope";
 import { useMandato } from "@/components/MandatoProvider";
 import { useRegisterPageRefresh } from "@/components/PageRefreshProvider";
@@ -62,6 +64,7 @@ export function DashboardExecutivoView() {
   } = useMandato();
   const { tenantId, dataScope, context } = useAmendmentScope();
   const year = Number(fiscalYear);
+  const workspaceNavigation = useWorkspaceNavigationPrefetch();
   const queryClient = useQueryClient();
   const previousRefresh = useRef(snapshotTimestamp);
   useEffect(() => {
@@ -71,8 +74,7 @@ export function DashboardExecutivoView() {
   }, [snapshotTimestamp, queryClient, user?.uid, tenantId]);
   const allowed = Boolean(context.data?.years.includes(year));
   const search = useQuery({
-    queryKey: [...dataScope, "dashboard", year], enabled: Boolean(tenantId && allowed), staleTime: 15 * 60_000,
-    queryFn: () => savedDashboard(tenantId, year),
+    ...budgetDashboardOptions(dataScope, tenantId, year), enabled: Boolean(tenantId && allowed),
   });
   const position = useQuery({
     queryKey: [...dataScope, "housePosition", year], enabled: Boolean(tenantId && allowed), staleTime: 60 * 60_000,
@@ -125,7 +127,7 @@ export function DashboardExecutivoView() {
   const keepPortrait = Boolean(search.data && isTemporaryAmendmentError(readError));
   if (readError && !keepPortrait) return <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(context.error ?? search.error)}</p><button type="button" className="mt-3 text-light-primary dark:text-dark-primary underline" onClick={() => { void context.refetch(); if (allowed) void search.refetch(); }}>Tentar novamente</button></GlassPanel>;
   if (!allowed) return <GlassPanel className="p-gutter-lg"><p role="status">O exercício {fiscalYear} não consta no histórico autorizado deste gabinete.</p></GlassPanel>;
-  if (!search.data || search.data.cacheStatus === "miss") return <GlassPanel className="p-gutter-lg"><p role="status">{search.data?.message ?? "Ainda não há retrato materializado para este exercício."}</p><Link href="/consulta-emendas" className="mt-3 inline-block text-light-primary underline dark:text-dark-primary">Abrir consulta e atualizar fontes</Link></GlassPanel>;
+  if (!search.data || search.data.cacheStatus === "miss") return <GlassPanel className="p-gutter-lg"><p role="status">{search.data?.message ?? "Ainda não há retrato materializado para este exercício."}</p><Link href="/consulta-emendas" className="mt-3 inline-block text-light-primary underline dark:text-dark-primary" onMouseEnter={() => workspaceNavigation.prepare("/consulta-emendas")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/consulta-emendas")} onBlur={workspaceNavigation.cancel}>Abrir consulta e atualizar fontes</Link></GlassPanel>;
   return <>
     {(context.isFetching || search.isFetching) && <LoadingIndicator compact>Revalidando retrato salvo…</LoadingIndicator>}
     {readError && keepPortrait && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível revalidar o retrato. Os dados salvos continuam visíveis com sua data de atualização.</p><button className="mt-2 underline" onClick={() => { void context.refetch(); void search.refetch(); }}>Tentar novamente</button></GlassPanel>}
@@ -179,6 +181,7 @@ function DashboardExecutiveSkeleton() {
 }
 
 function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetResponse; position: HousePosition; snapshot: AmendmentSearch }) {
+  const workspaceNavigation = useWorkspaceNavigationPrefetch();
   const {
     fiscalYear,
     selectedOrganKey,
@@ -424,7 +427,7 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
           {
             key: "committed" as const,
             label: "Empenhado",
-            tone: "violet" as const,
+            tone: "primary" as const,
             badgeText: percent(
               extensions.budgetStageProgress.stages.find((s) => s.key === "committed")
                 ?.ratePercent
@@ -521,6 +524,8 @@ function DashboardExecutiveContent({ data, position, snapshot }: { data: BudgetR
           </span>
           <Link
             href="/consulta-emendas"
+            onMouseEnter={() => workspaceNavigation.prepare("/consulta-emendas")} onMouseLeave={workspaceNavigation.cancel}
+            onFocus={() => workspaceNavigation.prepare("/consulta-emendas")} onBlur={workspaceNavigation.cancel}
             className="text-label-sm text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1"
           >
             <span>Abrir consulta completa ({summary.amendments} emendas)</span>
@@ -1822,7 +1827,7 @@ export function ConsultaEmendasView() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Emenda, programa, proponente, CNPJ ou destinação..."
-              className="w-full pl-9 pr-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary dark:focus:border-dark-primary focus:outline-none transition-colors duration-state-change"
+              className="w-full pl-9 pr-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary dark:focus:border-dark-primary focus:outline-none transition-colors duration-state-change" aria-label="Emenda, programa, proponente, CNPJ ou destinação..."
             />
           </div>
 

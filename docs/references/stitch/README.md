@@ -1,8 +1,8 @@
-# Referências visuais C12
+# Referências visuais do Stitch
 
-Origem no [projeto Stitch](https://stitch.google.com/projects/8312957410390299811).
+Fluxo canônico em [DESIGN.md](../../../DESIGN.md). Origem no [projeto Stitch DESIGN_V2](https://stitch.google.com/projects/8312957410390299811).
 
-
+## Guarda-Chuva Parlamentar (C12)
 
 As doze telas C12 foram regeneradas em 20/12/2026 pela IA do Stitch dentro do [projeto original DESIGN_V2](https://stitch.google.com/projects/8312957410390299811), com o App Shell e o design system presentes no canvas. Após a falha de pré-condição do MCP na geração, a IA foi acionada pelo editor do próprio projeto. As exportações HTML obtidas pelo MCP substituem a entrega visual anterior e usam dados fictícios:
 

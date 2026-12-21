@@ -150,6 +150,18 @@ for (const width of [390, 1280])
         preview.getByRole("link", { name: "Ver todos", exact: true }),
       ).toBeVisible();
       await expect(preview.locator("li")).toHaveCount(5);
+      const layering = await preview.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const navbar = document.querySelector("header");
+        const atTop = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 8);
+        return {
+          dropdown: Number(getComputedStyle(element).zIndex),
+          navbar: navbar ? Number(getComputedStyle(navbar).zIndex) : 0,
+          visibleAbove: Boolean(atTop && element.contains(atTop)),
+        };
+      });
+      expect(layering.dropdown).toBeGreaterThan(layering.navbar);
+      expect(layering.visibleAbove).toBe(true);
       expect(
         p.calls.some(
           (c) => c.data.action === "read" || c.data.action === "review",
@@ -362,7 +374,7 @@ for(const width of [390,1280])test(`prévia fixa pagina dez itens, aguarda curso
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Alternar modo escuro',exact:true}).click();await bell.click();await expect(dialog.locator('li')).toHaveCount(10);await expect(dialog.getByRole('link',{name:'Ver todos',exact:true})).toBeInViewport();expect((await dialog.boundingBox())!.height).toBe(360);await page.screenshot({path:`/tmp/sininho-paginado-dark-${width}.png`});await page.keyboard.press('Escape');
 });
 
-test('Central e catálogo abrem o mesmo programa completo e reutilizam os detalhes',async({page})=>{
+test('Central e catálogo reutilizam o detalhe apenas dentro do mesmo vínculo',async({page})=>{
  const name='Emendas Parlamentares ? 210V ? CV ? Estrutura��o Produtiva, Promo��o e Fortalecimento da Agricultura Familiar e da Agroecologia.';
  const program={id:'123:amendment',sourceId:'123',code:'5500020260005',year:2026,name,ministry:'Órgão publicado',rps:['RP6'],matches:[],eligibilities:[],states:[],windowLabel:'Emendas',sourceUrl:'https://api-publica.transferegov.gestao.gov.br/discricionarias/todos-programas?id_programa=123'};
  const original=responder();
@@ -377,7 +389,15 @@ test('Central e catálogo abrem o mesmo programa completo e reutilizam os detalh
  await expect(dialog).toContainText('Estruturação Produtiva, Promoção');await expect(dialog).not.toContainText('�');await expect(dialog).toContainText('Observação final publicada');await expect(dialog).toContainText('Descrição do subtipo na fonte');
  expect(p.calls.find(c=>c.data.action==='programDetails')?.data.programNotificationId).toBe(ids.programs);
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Ver detalhes',exact:true}).click();await expect(dialog).toContainText('Critérios integrais');expect(p.calls.filter(c=>c.data.action==='programDetails')).toHaveLength(1);
- await page.keyboard.press('Escape');await page.getByRole('link',{name:'Consulta de Programas',exact:true}).click();await page.getByRole('button',{name:'Ver detalhes',exact:true}).click();await expect(dialog).toContainText('Observação final publicada');expect(p.calls.filter(c=>c.data.action==='programDetails')).toHaveLength(1);
+ await page.keyboard.press('Escape');
+ await page.getByRole('link',{name:'Consulta de Programas',exact:true}).click();
+ for (let i = 0; i < 2; i++) {
+   await page.getByRole('button',{name:'Ver detalhes',exact:true}).click();
+   await expect(dialog).toContainText('Observação final publicada');
+   await page.keyboard.press('Escape');
+ }
+ expect(p.calls.filter(c => c.data.action === 'programDetails').map(c => c.data.programNotificationId))
+   .toEqual([ids.programs, undefined]);
 });
 
 for(const width of [390,1280])test(`Central pagina dez alertas com cache e leitura individual (${width})`,async({page})=>{
@@ -437,4 +457,91 @@ test('cache do sininho permite paginar enquanto a Central revalida a primeira co
  stall=true;await preview.getByRole('link',{name:'Ver todos',exact:true}).click();const list=page.getByRole('list',{name:'Alertas desta página'});await expect(list.getByRole('listitem')).toHaveCount(10);
  try{await page.getByRole('navigation',{name:'Paginação dos alertas'}).getByRole('button',{name:'Próxima'}).click();await expect(list.getByRole('listitem').first()).toContainText('Alerta em cache 10');await expect(page.getByText('Lista parcial: uma origem não concluiu a consulta.',{exact:true})).toHaveCount(0);}
  finally{release();}
+});
+
+for (const saveData of [false, true])
+  test(`sininho antecipa somente a primeira página autorizada (${saveData ? "economia de dados" : "rede normal"})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.addInitScript(saveData => {
+      Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData, effectiveType: "4g" } });
+    }, saveData);
+    const p = await persona(page, ["politica.noticias.read", "gabinete.perfil.self.read"], ["political.officialNews", "office.self"], false, responder());
+    await p.login("/meu-perfil");
+    const bell = page.getByRole("button", { name: "Notificações", exact: true });
+    await expect(bell).toContainText("29");
+    const pages = () => p.calls.filter(call => call.name === "mandatoNews" && call.data.action === "alertPage");
+    expect(pages()).toHaveLength(0);
+    await bell.hover();
+    await page.waitForTimeout(450);
+    expect(pages()).toHaveLength(saveData ? 0 : 2);
+    await bell.click();
+    const preview = page.getByRole("dialog", { name: "Notificações", exact: true });
+    await expect(preview.locator("li")).toHaveCount(2);
+    expect(pages()).toHaveLength(2);
+    expect(pages().every(call => !call.data.cursor)).toBe(true);
+    expect(p.calls.some(call => call.name === "mandatoAlertCenter" || call.data.action === "read" || call.data.action === "review")).toBe(false);
+    await page.keyboard.press("Escape");
+    await bell.click();
+    await expect(preview.locator("li")).toHaveCount(2);
+    await expect.poll(() => pages().length).toBe(4);
+  });
+
+test("benchmark da abertura do sininho", async ({ browser, baseURL }) => {
+  test.skip(process.env.BENCH_ALERT_BELL !== "1", "Medição optativa em build de produção local");
+  const delayMs = 400;
+  const samples = [];
+  for (const mode of ["cold", "prefetch"]) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 900 } });
+    try {
+      await page.addInitScript(saveData => {
+        Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData, effectiveType: "4g" } });
+      }, mode === "cold");
+      const respond = responder();
+      const p = await persona(page, ["politica.noticias.read", "gabinete.perfil.self.read"], ["political.officialNews", "office.self"], false, async (name, data) => {
+        if (name === "mandatoNews" && data.action === "alertPage") await new Promise(resolve => setTimeout(resolve, delayMs));
+        return respond(name, data);
+      });
+      await p.login("/meu-perfil");
+      const bell = page.getByRole("button", { name: "Notificações", exact: true });
+      await expect(bell).toContainText("29");
+      const pages = () => p.calls.filter(call => call.name === "mandatoNews" && call.data.action === "alertPage");
+      expect(pages()).toHaveLength(0);
+      await bell.hover();
+      await page.waitForTimeout(800);
+      expect(pages()).toHaveLength(mode === "prefetch" ? 2 : 0);
+      const start = performance.now();
+      await bell.click();
+      await page.getByRole("dialog", { name: "Notificações", exact: true }).getByText("Atualização real simulada · news", { exact: true }).waitFor();
+      samples.push({ mode, previewMs: Math.round(performance.now() - start) });
+      expect(pages()).toHaveLength(2);
+    } finally {
+      await page.close();
+    }
+  }
+  console.log("BENCH_ALERT_BELL", JSON.stringify({ delayMs, samples }));
+});
+
+test("recusa na antecipação retira a origem do sininho após revalidar o acesso", async ({ page }) => {
+  let revoked = false;
+  const respond = responder();
+  const p = await persona(page, ["politica.noticias.read", "gabinete.perfil.self.read"],
+    ["political.officialNews", "office.self"], false, (name, data) => {
+      if (revoked && name === "mandatoTeam" && data.action === "getNavigationContext") {
+        return { result: { version: 2, tenantId: "demo-office", policyRevision: 2, memberRevision: 2,
+          destinationIds: ["office.self"], effectivePermissionIds: ["gabinete.perfil.self.read"] } };
+      }
+      if (name === "mandatoNews" && data.action === "alertPage") {
+        revoked = true;
+        return { error: { status: "PERMISSION_DENIED", message: "Permissão revogada" } };
+      }
+      return respond(name, data);
+    });
+  await p.login("/meu-perfil");
+  const bell = page.getByRole("button", { name: "Notificações", exact: true });
+  await expect(bell).toContainText("29");
+  await bell.hover();
+  await expect.poll(() => p.calls.some(call => call.name === "mandatoNews" && call.data.action === "alertPage")).toBe(true);
+  await expect(bell).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Meu Perfil", exact: true })).toBeVisible();
+  expect(p.calls.some(call => call.data.action === "read" || call.data.action === "review")).toBe(false);
 });

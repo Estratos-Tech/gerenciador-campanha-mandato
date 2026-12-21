@@ -136,7 +136,7 @@ export function LegislativeInterests() {
                   <Link
                     className="legislative-interest-chip"
                     href={
-                      "/producao-legislativa?" +
+                      "/pesquisa-legislativa?" +
                       new URLSearchParams({ house: item.house, id: item.propositionId })
                     }
                   >
