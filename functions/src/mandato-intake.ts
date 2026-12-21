@@ -232,7 +232,23 @@ export async function handleMandatoIntake(
           if (!Number.isSafeInteger(link.captureCount) || link.captureCount < 0) unavailable();
           if (link.captureCount >= 1000)
             throw new HttpsError("resource-exhausted", "Limite de cadastros do link atingido.");
+          // Serialize new captures across all links of the same advisor and root.
+          const queueLock = actor.intake.collection("limits").doc(digest(["captures", actor.treeRoot]));
+          await tx.get(queueLock);
+          const captures = await tx.get(actor.intake.collection("captures")
+            .where("rootLeaderId", "==", actor.treeRoot));
+          const phone = payload!.phone?.replace(/^\+/, ""),
+            email = payload!.email?.toLowerCase();
+          const duplicate = captures.docs.some((doc) => {
+            const existing = doc.data();
+            return existing.state === "received" &&
+              ((phone && existing.phone?.replace(/^\+/, "") === phone) ||
+               (email && existing.email?.toLowerCase() === email));
+          });
+          if (duplicate)
+            throw new HttpsError("already-exists", "Já existe um cadastro de atendimento com estes dados.");
           const now = Timestamp.now();
+          tx.set(queueLock, { updatedAt: now });
           tx.create(ref, {
             ...payload,
             schemaVersion: 1,
