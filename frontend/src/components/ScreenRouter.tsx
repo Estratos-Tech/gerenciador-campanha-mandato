@@ -10,6 +10,7 @@ import { CadastroLiderancaView, LeaderCreationReceipt } from "./screens/LeaderRe
 import { leadershipRead } from "@/lib/backend/political-directory";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
 import React, { Suspense } from "react";
+import { UmbrellaView, UmbrellaInvitationView } from "@/components/screens/UmbrellaView";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Landmark, LogOut, Moon, Shield, Sun } from "lucide-react";
@@ -257,13 +258,22 @@ export function ScreenRouter({
         <Suspense
           fallback={<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>}
         >
-          <GestaoAcessosEntry workspace={workspace} support={Boolean(platform && supportToken)} />
+          <GestaoAcessosEntry
+            workspace={workspace}
+            support={Boolean(platform && supportToken)}
+          />
         </Suspense>
       );
     case "superadmin-console":
-      return <SuperadminConsoleView key={user?.uid ?? "anonymous"} initialTab={routeParams?.tab} />;
+      return (
+        <SuperadminConsoleView
+          key={user?.uid ?? "anonymous"}
+          initialTab={routeParams?.tab}
+        />
+      );
   }
 
+  if (slug === "ativar-guarda-chuva") return <UmbrellaInvitationView/>;
   if (slug === "central-alertas") {
     if (!authReady || accessLoading) return <WorkspaceLoading />;
     if (accessError) return <AccessStatus />;
@@ -298,6 +308,8 @@ export function ScreenRouter({
   // Telas internas dentro do AppShell
   const content = (() => {
     switch (slug) {
+      case "guarda-chuva":
+        return <UmbrellaView key={`${user?.uid ?? "anonymous"}:${navigationContext?.tenantId ?? "none"}`} />;
       case "dashboard":
       case "dashboard-executivo":
         return <DashboardExecutivoView />;

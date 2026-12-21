@@ -1,3 +1,4 @@
+import { authorizeUmbrellaHead } from "./mandato-umbrella";
 import type { IamPlatformProof } from "./mandato-platform-iam-admin";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { FieldPath, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
@@ -63,6 +64,7 @@ export const V2_DESTINATIONS: ReadonlyArray<readonly [string, readonly string[]]
 type Context = Awaited<ReturnType<typeof readMandatoV2Context>>;
 type Options = {
   iamProof?: IamPlatformProof;
+  umbrellaEnabled?: boolean;
   enabled?: boolean;
   cursorKey?: Uint8Array;
   loadCursorKey?: () => Promise<Uint8Array>;
@@ -224,6 +226,10 @@ export async function handleMandatoTeamV2(
         getNavigationContext: [],
       };
     const supportToken = q.supportToken;
+    const umbrellaToken = q.umbrellaToken;
+    if (umbrellaToken !== undefined && (!options.umbrellaEnabled || supportToken !== undefined || typeof umbrellaToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(umbrellaToken)))
+      v2Fail("ACTION_FORBIDDEN", "permission-denied");
+    delete q.umbrellaToken;
     if (
       supportToken !== undefined &&
       (typeof supportToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(supportToken))
@@ -279,22 +285,27 @@ export async function handleMandatoTeamV2(
           db,
           tx,
           uid,
-          supportToken === undefined ? undefined : { token: supportToken, operation: q.action, iamProof: options.iamProof },
+          umbrellaToken !== undefined ? { token: umbrellaToken, operation: q.action, umbrella: true } : supportToken === undefined ? undefined : { token: supportToken, operation: q.action, iamProof: options.iamProof },
         ),
         generation = c.guard.policyRevision as number;
       if (q.action === "getNavigationContext") {
-        const available = new Set(options.availableDestinationIds ?? ["office.team"]);
+        const available = new Set(umbrellaToken !== undefined ? ["office.team"] : options.availableDestinationIds ?? ["office.team"]);
+        let umbrellaEligible = false;
+        if (options.umbrellaEnabled && umbrellaToken === undefined && supportToken === undefined && c.member.profileIds.includes("gestor_gabinete")) {
+          try { await authorizeUmbrellaHead(db, tx, c.uid); umbrellaEligible = true; }
+          catch (error) { if (!(error instanceof HttpsError) || !["permission-denied", "failed-precondition"].includes(error.code)) throw error; }
+        }
         return {
           version: 2,
           tenantId: c.tenantId,
           policyRevision: generation,
           memberRevision: c.member.revision,
-          destinationIds: V2_DESTINATIONS.filter(
+          destinationIds: [...V2_DESTINATIONS.filter(
             ([id, actions]) =>
               available.has(id) && (["political.communications", "political.eventCheckIn"].includes(id)
                 ? actions.every((a) => c.permissionIds.includes(a))
                 : actions.some((a) => c.permissionIds.includes(a))),
-          ).map(([id]) => id),
+          ).map(([id]) => id), ...(umbrellaEligible ? ["office.umbrella"] : [])],
           effectivePermissionIds: c.permissionIds,
         };
       }

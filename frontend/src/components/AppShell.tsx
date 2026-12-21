@@ -5,7 +5,7 @@ import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAlertAccess } from "@/lib/backend/alerts";
 import { AlertBell } from "./AlertCenter";
 import { OfficialSourceHealth } from "./OfficialSourceHealth";
@@ -43,6 +43,7 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  Mail,
   Megaphone,
   Menu,
   Mic,
@@ -130,6 +131,7 @@ const SIDEBAR_BY_MACRO: Record<MacroAreaId, SidebarItem[]> = {
   ],
   gestao: [
     { label: "Gestão de Acessos", route: "/gestao-acessos", icon: ShieldCheck, destinationId: "office.team" },
+    { label: "Guarda-Chuva", route: "/guarda-chuva", icon: Shield, destinationId: "office.umbrella" },
     { label: "Meu Perfil", route: "/meu-perfil", icon: UserCircle2, destinationId: "office.self" },
     { label: "Certificado A1 & APIs", route: "/certificado-apis", icon: Settings, destinationId: "office.integrations" },
     { label: "AI Mandato Coach", route: "/ai-mandato-coach", icon: Sparkles, destinationId: "budget.coach" },
@@ -153,6 +155,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/dashboard";
   const router = useRouter();
   const researchLayout = pathname === "/pesquisa-legislativa";
+  const umbrellaTab = useSearchParams().get("aba") ?? "gabinetes";
+  const isUmbrellaRoute = pathname === "/guarda-chuva";
+  const umbrellaSection = umbrellaTab === "convites" ? "Convites" : umbrellaTab === "cobrancas" ? "Cobranças" : "Gabinetes";
   const currentScreen = useMemo(() => getScreenByRoute(pathname), [pathname]);
 
   const {
@@ -522,7 +527,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className={`flex flex-col mp-shell frosted-screen-container ${shellStyles.shell}`} data-navigation-design="figma-22-853" data-research-design={researchLayout ? "figma-22-853" : undefined} data-monitor-layout={pathname === "/monitoramento-legislativo" ? "true" : undefined}>
+    <div className={`flex flex-col mp-shell frosted-screen-container ${shellStyles.shell} ${isUmbrellaRoute ? "umbrella-stitch-shell" : ""}`} data-navigation-design="figma-22-853" data-research-design={researchLayout ? "figma-22-853" : undefined} data-monitor-layout={pathname === "/monitoramento-legislativo" ? "true" : undefined}>
       <header className="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-3">
         <div className="flex items-center gap-gutter-md min-w-0">
           <button
@@ -602,8 +607,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* SUB-TOP BAR CONTEXTUAL */}
-      <div className="sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+      <div className={`sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant ${isUmbrellaRoute ? "px-gutter-sm py-2 lg:px-gutter-md lg:py-2.5" : "px-gutter-md py-2.5"} flex flex-wrap items-center justify-between gap-3`}>
+        <div className={`${isUmbrellaRoute ? "flex-nowrap gap-2" : "flex-wrap gap-2.5"} flex items-center min-w-0`}>
           <button
             type="button"
             onClick={() => router.back()}
@@ -672,6 +677,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={pathname} collapsed={sidebarCollapsed} />
+            {hasDestination("office.umbrella") && activeMacro === "gestao" && !sidebarCollapsed && <nav aria-label="Guarda-Chuva" className="flex flex-col gap-1">{[{label:"Gabinetes",value:"gabinetes"},{label:"Convites",value:"convites"},{label:"Cobranças",value:"cobrancas"}].map(tab => <Link key={tab.value} href={`/guarda-chuva?aba=${tab.value}`} aria-current={isUmbrellaRoute && umbrellaTab===tab.value ? "page" : undefined} className="px-3 py-2 rounded text-body-sm">{tab.label}</Link>)}</nav>}
           </div>
 
           <div className="pt-3 mt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1">
@@ -834,7 +840,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[60vh] overflow-y-auto pr-1">
             {filteredCatalog.map((screen) => {
               const allowed =
-                !screen.destinationId || hasDestination(screen.destinationId);
+                (!screen.destinationId || hasDestination(screen.destinationId));
               if (screen.disabled || !allowed) {
                 return (
                   <div

@@ -1,3 +1,4 @@
+import { handleMandatoUmbrella, reconcileUmbrellaHead, authorizeUmbrellaHead } from "./mandato-umbrella";
 import {mandatoLegislativeEnabled} from './mandato-legislative-config';
 import {emailHistoryRecord,emailHistoryRef,updateEmailHistory,emailFailure} from "./platform-email-history";
 import {handleDeliveryHealth,trackedWhatsAppSend} from "./delivery-health";
@@ -164,6 +165,50 @@ export const mandatoPlatformIam = onCall(callableOptions, async request => {
 });
 const mandatoPlatformEnabled=defineBoolean('MANDATO_PLATFORM_ENABLED',{default:false});
 const mandatoPlatformKey=integrationCredentialParam('MANDATO_PLATFORM_KEY');
+const mandatoUmbrellaEnabled=defineBoolean('MANDATO_UMBRELLA_ENABLED',{default:false});
+export const reconcileMandatoUmbrellas=onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 60 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:540},async()=>{
+  if (!mandatoUmbrellaEnabled.value()) return;
+  const query=db.collection('mandatoUmbrellaHeads').where('memberCount','>',0).orderBy('memberCount').limit(100);
+  let page=await query.get();
+  while (!page.empty) {
+    for (const root of page.docs) await reconcileUmbrellaHead(db,root.id);
+    if (page.size<100) break;
+    page=await query.startAfter(page.docs.at(-1)!).get();
+  }
+});
+export const mandatoUmbrella=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+  if (!mandatoUmbrellaEnabled.value()) throw new HttpsError('unavailable','Guarda-Chuva indisponível.');
+  const data=request.data, actor=request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined;
+  if (data?.action==='listOfficialCandidates') {
+    if (!actor) throw new HttpsError('unauthenticated','Entre na sua conta.');
+    if(data.version!==1 || Object.keys(data).some(key=>!['version','action','source','query'].includes(key)) || !['camara','senado'].includes(data.source) || typeof data.query!=='string' || data.query.trim().length<2 || data.query.length>100) throw new HttpsError('invalid-argument','Busca inválida.');
+    await db.runTransaction(tx=>authorizeUmbrellaHead(db,tx,actor.uid));
+    const query=data.query.toLocaleLowerCase('pt-BR').trim(), result=await parliamentarianCatalog(data.source);
+    const items=result.rows.filter(row=>row.name.toLocaleLowerCase('pt-BR').includes(query)).slice(0,100).map(row=>({officialId:String(row.id),name:row.name,uf:row.uf,source:data.source}));
+    await db.runTransaction(tx=>authorizeUmbrellaHead(db,tx,actor.uid));
+    return {version:1,items,nextCursor:null};
+  }
+  if (data?.action==='inviteNew') {
+    if (!actor) throw new HttpsError('unauthenticated','Entre na sua conta.');
+    const allowed=['version','action','operationId','identity','recipient','planId','planRevision','baseYear','payer'];
+    if (data.version!==1 || Object.keys(data).some(key=>!allowed.includes(key)) || !['head','member'].includes(data.payer)) throw new HttpsError('invalid-argument','Convite inválido.');
+    const {payer,...rest}=data;
+    const result=await handleMandatoPlatformBilling(db,actor.uid,{...rest,action:'createDeployment',sourceMode:'both'},{...await billingOptions(),umbrellaCreate:{payer},lookupAccountByEmail:async email=>{try{return await getAuth().getUserByEmail(email);}catch(error){if((error as {code?:string}).code==='auth/user-not-found')return null;throw error;}}});
+    return {...result,tenantId:result.resourceId,...(result.token?{invitationToken:result.token}:{})};
+  }
+  if (data?.action==='reissueInvitation' && data.kind==='new') {
+    if (!actor) throw new HttpsError('unauthenticated','Entre na sua conta.');
+    const allowed=['version','action','operationId','kind','memberTenantId','expectedRevision','expectedAgreementRevision','recipient'];
+    if(data.version!==1 || Object.keys(data).some(key=>!allowed.includes(key))) throw new HttpsError('invalid-argument','Convite inválido.');
+    const result=await handleMandatoPlatformBilling(db,actor.uid,{version:1,action:'reissueAdministratorInvitation',operationId:data.operationId,tenantId:data.memberTenantId,expectedRevision:data.expectedAgreementRevision,recipient:data.recipient},{...await billingOptions(),umbrellaReissue:{expectedLinkRevision:data.expectedRevision},lookupAccountByEmail:async email=>{try{return await getAuth().getUserByEmail(email);}catch(error){if((error as {code?:string}).code==='auth/user-not-found')return null;throw error;}}});
+    return {...result,tenantId:result.resourceId,...(result.token?{invitationToken:result.token}:{})};
+  }
+  if ((data?.action==='inspectInvitation'||data?.action==='acceptInvitation') && data.kind==='new') {
+    const {kind,...rest}=data;
+    return handleMandatoDeploymentActivation(db,actor,{...rest,action:data.action==='inspectInvitation'?'inspect':'accept'},{...await billingOptions(),umbrellaInvitation:true});
+  }
+  return handleMandatoUmbrella(db,actor,data,{enabled:true});
+});
 const mandatoSupportPermissionIds=new Set(['gabinete.equipe.read','gabinete.perfis.read']);
 async function platformKey(purpose:string){
  const value=await integrationSecretValue(mandatoPlatformKey);
@@ -233,7 +278,7 @@ const mandatoSelfEnabled=defineBoolean('MANDATO_SELF_ENABLED',{default:false});
 const mandatoTeamV2Enabled=defineBoolean('MANDATO_TEAM_V2_ENABLED',{default:false});
 const mandatoGovernanceCursorKey=integrationCredentialParam('MANDATO_GOVERNANCE_CURSOR_KEY');
 export const mandatoTeam=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>
-  handleMandatoTeamV2(db,request.auth?.uid,request.data,{iamProof:mandatoPlatformIamEnabled.value() && request.data?.supportToken ? await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()) : undefined,enabled:mandatoTeamV2Enabled.value(),availableDestinationIds:[
+  handleMandatoTeamV2(db,request.auth?.uid,request.data,{umbrellaEnabled:mandatoUmbrellaEnabled.value(),iamProof:mandatoPlatformIamEnabled.value() && request.data?.supportToken ? await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()) : undefined,enabled:mandatoTeamV2Enabled.value(),availableDestinationIds:[
     ...(mandatoMyResultEnabled.value()?['political.myResult']:[]),
     'office.team','budget.dashboard','budget.housePosition','budget.amendments','budget.tracking','budget.beneficiaries','budget.programs','budget.executionAlerts',
     ...(mandatoAiChatEnabled.value()?['budget.assistant']:[]),
@@ -255,7 +300,7 @@ export const mandatoTeam=onCall({...callableOptions,secrets:integrationSecretBin
 const mandatoMembershipKey=integrationCredentialParam('MANDATO_MEMBERSHIP_KEY');
 export const mandatoMembership=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoMembershipKey])},request=>
  handleMandatoMembershipV2(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
- {enabled:mandatoTeamV2Enabled.value(),loadTokenKey:async()=>{
+ {enabled:mandatoTeamV2Enabled.value(),umbrellaEnabled:mandatoUmbrellaEnabled.value(),loadTokenKey:async()=>{
   const configured=await integrationSecretValue(mandatoMembershipKey);
   if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de convite indisponível.');
   return Buffer.from(configured,'base64url');

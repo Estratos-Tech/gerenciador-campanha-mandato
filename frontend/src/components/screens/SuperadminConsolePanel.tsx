@@ -122,6 +122,7 @@ interface DeploymentDetailDto {
   capabilities?: string[];
   activatedAt: string | null;
   administratorUid: string | null;
+  umbrella?: { headTenantId: string; status: string; revision: number; newDeployment?: boolean };
   negotiationReason: string | null;
   cancellationReason: string | null;
   invitation: {
@@ -185,6 +186,7 @@ interface InvoiceDetailDto {
 interface PlanChangePreviewDto {
   version: 1;
   effectiveCompetence: string;
+  umbrellaLossPolicyRequired?: boolean;
   removedPermissionIds: string[];
   affectedProfiles: Array<{ id: string; removedPermissionIds: string[] }>;
   affectedUsers: Array<{ uid: string; removedPermissionIds: string[] }>;
@@ -351,11 +353,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
   const [cfgDueDay, setCfgDueDay] = useState(10);
   const [reissueRecipient, setReissueRecipient] = useState("");
   const [cancelReason, setCancelReason] = useState("");
+  const [umbrellaDetachReason,setUmbrellaDetachReason]=useState("");
+  const [umbrellaDetachConfirm,setUmbrellaDetachConfirm]=useState<string|null>(null);
   const [confirmCancelTenantId, setConfirmCancelTenantId] = useState<string | null>(null);
 
   // Plan change preview & apply
   const [changePlanId, setChangePlanId] = useState("");
   const [changeCompetence, setChangeCompetence] = useState("");
+  const [umbrellaLossPolicy, setUmbrellaLossPolicy] = useState<"suspend" | "detach">("suspend");
   const [planChangePreview, setPlanChangePreview] = useState<{
     impact: PlanChangePreviewDto;
     tenantId: string;
@@ -943,8 +948,10 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     const params = new URLSearchParams();
     params.set("convite", issuedInvite.token);
     if (issuedInvite.recipient) params.set("email", issuedInvite.recipient);
-    return `${origin}/ativar-mandato#${params.toString()}`;
-  }, [issuedInvite]);
+    const umbrella = deploymentDetail?.tenantId === issuedInvite.tenantId && deploymentDetail.umbrella?.newDeployment;
+    if (umbrella) params.set("tipo","new");
+    return `${origin}/${umbrella ? "ativar-guarda-chuva" : "ativar-mandato"}#${params.toString()}`;
+  }, [issuedInvite,deploymentDetail]);
 
   const [deploymentReview, setDeploymentReview] = useState<{
     name: string;
@@ -2179,11 +2186,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               Perfis afetados: <strong>{planChangePreview.impact.affectedProfiles.length}</strong> ·
                               Usuários afetados: <strong>{planChangePreview.impact.affectedUsers.length}</strong>
                             </p>
+                            {planChangePreview.impact.umbrellaLossPolicyRequired && <fieldset className="rounded border border-light-outline-variant dark:border-dark-outline-variant p-3 grid gap-3"><legend className="font-semibold px-1">Perda da funcionalidade Guarda-Chuva</legend><label className="flex gap-2 items-start"><input type="radio" name="umbrellaLossPolicy" checked={umbrellaLossPolicy === "suspend"} onChange={() => setUmbrellaLossPolicy("suspend")}/><span><strong>Suspender mantendo vínculos</strong><small className="block">O acesso delegado é suspenso. Os vínculos permanecem para eventual retomada.</small></span></label><label className="flex gap-2 items-start"><input type="radio" name="umbrellaLossPolicy" checked={umbrellaLossPolicy === "detach"} onChange={() => setUmbrellaLossPolicy("detach")}/><span><strong>Desvincular automaticamente</strong><small className="block">Encerra vínculos na competência selecionada. Um novo aceite será necessário.</small></span></label></fieldset>}
                             <button
                               type="button"
                               disabled={loading || Boolean(pendingRecovery)}
                               onClick={async () => {
                                 const effectiveCompetence = planChangePreview.impact.effectiveCompetence;
+                                const lossPolicy = planChangePreview.impact.umbrellaLossPolicyRequired ? umbrellaLossPolicy : undefined;
                                 setPlanChangePreview(null);
                                 setPlanChangeError("");
                                 const res = await runMutation<{ revision: number }>(
@@ -2198,6 +2207,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                     planId: targetPlan.id,
                                     planRevision: targetPlan.revision,
                                     effectiveCompetence,
+                                    ...(lossPolicy ? { umbrellaLossPolicy: lossPolicy } : {}),
                                   }),
                                   undefined,
                                   { reportError: error => setPlanChangeError(error.reason === "SCHEDULE_CONFLICT"
@@ -2256,6 +2266,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                         {advancePlanError && <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">{advancePlanError}</p>}
                       </section>
                     )}
+                    {deploymentDetail.umbrella && deploymentDetail.umbrella.status !== "detached" && <section className="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant grid gap-2"><strong>Guarda-Chuva Parlamentar</strong><p className="text-body-sm">Gabinete administrador: {deploymentDetail.umbrella.headTenantId} · vínculo {deploymentDetail.umbrella.status}</p><label className="text-body-sm">Motivo da desvinculação<input value={umbrellaDetachReason} maxLength={500} onChange={e=>{setUmbrellaDetachReason(e.target.value);setUmbrellaDetachConfirm(null);}} className="w-full px-3 py-2 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant"/></label><p className="text-body-sm">A desvinculação revoga a administração delegada. Cobranças futuras retornam ao gabinete membro.</p><div className="flex gap-2"><button type="button" disabled={!umbrellaDetachReason.trim()||loading} className="px-3 py-2 rounded bg-light-error-container text-light-on-error-container" onClick={async()=>{if(umbrellaDetachConfirm!==deploymentDetail.tenantId){setUmbrellaDetachConfirm(deploymentDetail.tenantId);return;}const result=await runMutation<{revision:number}>("mandatoPlatformBilling","Desvincular gabinete",operationId=>({version:1,action:"detachUmbrellaMember",operationId,tenantId:deploymentDetail.tenantId,expectedLinkRevision:deploymentDetail.umbrella!.revision,reason:umbrellaDetachReason.trim()}));if(result){setUmbrellaDetachReason("");setUmbrellaDetachConfirm(null);await loadCoreData();await loadDeploymentDetail(deploymentDetail.tenantId);}}}>{umbrellaDetachConfirm===deploymentDetail.tenantId?"Confirmar desvinculação":"Desvincular gabinete"}</button>{umbrellaDetachConfirm===deploymentDetail.tenantId&&<button type="button" onClick={()=>setUmbrellaDetachConfirm(null)}>Voltar</button>}</div></section>}
 
                     {/* Cancelar implantação */}
                     {deploymentDetail.status !== "cancelled" && (

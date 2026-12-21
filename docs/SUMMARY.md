@@ -193,3 +193,9 @@
 - [Central e saúde de entregas — contrato v1](specs/delivery-health-contract.md)
 - [ADR 063 — Central de Alertas e saúde administrativa de entregas](adr/ADR-063-central-alertas-saude-entregas.md)
 - [ADR 064 — Next.js em Hosting e Cloud Run na homologação](adr/ADR-064-nextjs-hosting-cloud-run-hml.md)
+
+- [ADR 067 — Administração delegada Guarda-Chuva](adr/ADR-067-administracao-delegada-guarda-chuva.md)
+- [Guarda-Chuva Parlamentar C12](specs/mandato-prime-umbrella-contract.md)
+- [Referências Stitch C12](references/stitch/README.md)
+- [ADR 068 — Permissões atuais do plano](adr/ADR-068-permissoes-atuais-do-plano.md)
+- [ADR 069 — Guarda-Chuva sem confirmação de e-mail](adr/ADR-069-guarda-chuva-sem-confirmacao-email.md)

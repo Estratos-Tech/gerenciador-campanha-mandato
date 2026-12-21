@@ -131,6 +131,11 @@ service cloud.firestore {
     match /accountEmailRateLimits/{document=**} { allow read, write: if false; }
     match /mandatoBillingOperations/{document=**} { allow read, write: if false; }
     match /mandatoBillingAudit/{document=**} { allow read, write: if false; }
+    match /mandatoUmbrellaMemberships/{document=**} { allow read, write: if false; }
+    match /mandatoUmbrellaHeads/{document=**} { allow read, write: if false; }
+    match /mandatoUmbrellaInvitations/{document=**} { allow read, write: if false; }
+    match /mandatoUmbrellaContexts/{document=**} { allow read, write: if false; }
+    match /mandatoUmbrellaOperations/{document=**} { allow read, write: if false; }
     match /mandatoDeploymentTokens/{document=**} { allow read, write: if false; }
     match /platformBootstrap/{document=**} { allow read, write: if false; }
     match /{document=**} { allow read, write: if false; }

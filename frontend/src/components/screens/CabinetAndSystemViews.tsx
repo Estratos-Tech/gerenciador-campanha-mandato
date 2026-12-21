@@ -207,7 +207,7 @@ function maskEmail(email: string): string {
 // pertence apenas à identidade Firebase atual e ao link aberto neste documento.
 const acceptedTeamInvites = new WeakMap<import("firebase/auth").User, string>();
 
-export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?: boolean } = {}) {
+export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: { invitationOnly?: boolean; umbrellaContext?: { token: string; permissionIds: string[] } } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inviteTeamTokenParam = searchParams.get("conviteEquipe");
@@ -218,7 +218,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     accessContext,
     navigationContext,
     supportToken,
-    hasPermission,
+    hasPermission: hasOwnPermission,
     signInWithEmail,
     signInWithGoogle,
     registerWithEmail,
@@ -282,7 +282,13 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     }
   }, [inviteTeamTokenParam, user]);
 
-  const effectiveSupportToken = invitationOnly ? undefined : supportToken || undefined;
+  const hasPermission = (permission: string) => umbrellaContext ? umbrellaContext.permissionIds.includes(permission) : hasOwnPermission(permission);
+  const scopedCallable = useCallback(<TReq, TRes,>(name: string, payload: TReq): Promise<TRes> => {
+    if (!umbrellaContext) return callCallable<TReq,TRes>(name, payload);
+    if (name !== "mandatoTeam" && name !== "mandatoMembership") return Promise.reject(new BackendCallableError("failed-precondition", "Operação não disponível neste contexto delegado."));
+    return callCallable<TReq & { umbrellaToken: string },TRes>(name, { ...payload, umbrellaToken: umbrellaContext.token });
+  }, [umbrellaContext]);
+  const effectiveSupportToken = invitationOnly || umbrellaContext ? undefined : supportToken || undefined;
   const isV2 = !invitationOnly && accessContext?.workspace?.authorizationMode === "c02-v2";
   const isLegacyWorkspace = Boolean(accessContext?.workspace) && !isV2;
   const canReadMembers = Boolean(effectiveSupportToken) || (!invitationOnly && hasPermission("gabinete.equipe.read"));
@@ -300,9 +306,9 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
 
   const queryClient = useQueryClient();
   const enabled = Boolean(user && (isV2 || effectiveSupportToken));
-  const support = effectiveSupportToken ? { supportToken: effectiveSupportToken } : {};
+  const support = umbrellaContext ? { umbrellaToken: umbrellaContext.token } : effectiveSupportToken ? { supportToken: effectiveSupportToken } : {};
   const membersQuery = useInfiniteQuery({
-    queryKey: ["mandatoTeam", "members", memberActiveFilter],
+    queryKey: ["mandatoTeam", "members", memberActiveFilter, umbrellaContext?.token ?? "own"],
     enabled: enabled && canReadMembers && tab === "membros",
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => readTeamPage<TeamMemberDto>("listMembers", {
@@ -313,7 +319,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
   });
   // A tabela de membros também apresenta os nomes dos perfis atribuídos.
   const profilesQuery = useInfiniteQuery({
-    queryKey: ["mandatoTeam", "profiles", profileStatusFilter],
+    queryKey: ["mandatoTeam", "profiles", profileStatusFilter, umbrellaContext?.token ?? "own"],
     enabled: enabled && canReadProfiles && (tab === "perfis" || (tab === "membros" && canReadMembers)),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => readTeamPage<TeamProfileDto>("listProfiles", {
@@ -323,19 +329,19 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     getNextPageParam: last => last.nextCursor,
   });
   const assignments = useQuery({
-    queryKey: ["mandatoTeam", "assignable"],
+    queryKey: ["mandatoTeam", "assignable", umbrellaContext?.token ?? "own"],
     enabled: enabled && canAssign && Boolean(editingMember || inviteModalOpen),
     queryFn: () => readTeamOptions<TeamProfileDto>("listAssignableProfiles", support),
   });
   const catalog = useQuery({
-    queryKey: ["mandatoTeam", "catalog"],
+    queryKey: ["mandatoTeam", "catalog", umbrellaContext?.token ?? "own"],
     enabled: enabled && canReadProfiles && Boolean(viewProfile || profileModalOpen),
     queryFn: () => readTeamOptions<PermissionCatalogItemDto>("listPermissionCatalog", support),
   });
   const queries = [membersQuery, profilesQuery, assignments, catalog];
   const denied = queries.some(q => accessDenied(q.error));
   useEffect(() => {
-    if (denied && !effectiveSupportToken) markSessionRevoked();
+    if (denied && !effectiveSupportToken && !umbrellaContext) markSessionRevoked();
   }, [denied, effectiveSupportToken, markSessionRevoked]);
 
   const readError = queries.find(q => q.isEnabled && q.error)?.error;
@@ -372,13 +378,13 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setErrorMsg(null);
     try {
       if (pendingTeamOp.kind === "team") {
-        const res = await callCallable<Record<string, unknown>, { status: string; revision?: number }>(
+        const res = await scopedCallable<Record<string, unknown>, { status: string; revision?: number }>(
           "mandatoTeam",
           { version: 2, action: "inspectOperation", operationId: pendingTeamOp.operationId },
         );
         showToast(`Operação (${pendingTeamOp.label}): status ${res.status}.`, "info");
       } else {
-        const res = await callCallable<Record<string, unknown>, { status: string; revision?: number }>(
+        const res = await scopedCallable<Record<string, unknown>, { status: string; revision?: number }>(
           "mandatoMembership",
           {
             version: 2,
@@ -390,7 +396,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       }
       setPendingTeamOp(null);
       await loadTeamData();
-      await refreshSessionContext();
+      if (!umbrellaContext) await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -409,7 +415,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setLoading(true);
     setErrorMsg(null);
     try {
-      await callCallable("mandatoTeam", {
+      await scopedCallable("mandatoTeam", {
         version: 2,
         action: "assignProfiles",
         uid: editingMember.uid,
@@ -426,7 +432,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
         return;
       }
       await loadTeamData();
-      await refreshSessionContext();
+      if (!umbrellaContext) await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -449,7 +455,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setLoading(true);
     setErrorMsg(null);
     try {
-      await callCallable("mandatoMembership", {
+      await scopedCallable("mandatoMembership", {
         version: 2,
         action: "setMemberActive",
         uid: m.uid,
@@ -468,7 +474,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
         return;
       }
       await loadTeamData();
-      await refreshSessionContext();
+      if (!umbrellaContext) await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -494,7 +500,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await callCallable<
+      const res = await scopedCallable<
         Record<string, unknown>,
         { resourceId: string; revision: number; policyRevision: number; token?: string }
       >("mandatoMembership", {
@@ -544,7 +550,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await callCallable<
+      const res = await scopedCallable<
         Record<string, unknown>,
         { resourceId: string; revision: number; policyRevision: number; token?: string }
       >("mandatoMembership", {
@@ -593,7 +599,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await callCallable<
+      const res = await scopedCallable<
         Record<string, unknown>,
         { resourceId: string; revision: number; policyRevision: number }
       >("mandatoMembership", {
@@ -640,7 +646,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setLoading(true);
     setErrorMsg(null);
     try {
-      await callCallable("mandatoMembership", {
+      await scopedCallable("mandatoMembership", {
         version: 2,
         action: "acceptInvitation",
         token: cleanToken,
@@ -649,7 +655,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       if (user && inviteTeamTokenParam === cleanToken) acceptedTeamInvites.set(user, cleanToken);
       setTeamInviteAccepted(true);
       showToast("Convite de equipe aceito! Carregando seu acesso ao gabinete...", "success");
-      await refreshSessionContext();
+      if (!umbrellaContext) await refreshSessionContext();
       await loadTeamData();
     } catch (err) {
       const n =
@@ -676,7 +682,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setErrorMsg(null);
     try {
       if (editingProfile) {
-        await callCallable("mandatoTeam", {
+        await scopedCallable("mandatoTeam", {
           version: 2,
           action: "updateProfile",
           profileId: editingProfile.id,
@@ -688,7 +694,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
         });
         showToast("Perfil customizado atualizado.", "success");
       } else {
-        await callCallable("mandatoTeam", {
+        await scopedCallable("mandatoTeam", {
           version: 2,
           action: "createProfile",
           name: profileName.trim(),
@@ -703,7 +709,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
       setProfileName("");
       setProfilePermIds([]);
       await loadTeamData();
-      await refreshSessionContext();
+      if (!umbrellaContext) await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -723,7 +729,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
     setLoading(true);
     setErrorMsg(null);
     try {
-      await callCallable("mandatoTeam", {
+      await scopedCallable("mandatoTeam", {
         version: 2,
         action: "archiveProfile",
         profileId: p.id,
@@ -1498,7 +1504,7 @@ export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?:
                       onClick={async () => {
                         if (!inspectInviteId.trim()) return;
                         try {
-                          const res = await callCallable<
+                          const res = await scopedCallable<
                             Record<string, unknown>,
                             {
                               invitationId: string;

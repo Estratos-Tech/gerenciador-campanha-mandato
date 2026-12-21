@@ -583,7 +583,8 @@ export const ALL_SCREENS: ScreenEntry[] = [
     macro: "politica",
     macroLabel: "Atuação Política",
     description: "Links de captação por QR Code, cadastros recebidos e autoatendimento.",
-    shellType: "public",
+    shellType: "app",
+    destinationId: "political.leaders",
   },
 
   // Rede Legada (Jornada 9)
@@ -622,6 +623,8 @@ export const ALL_SCREENS: ScreenEntry[] = [
   },
 
   // Gestão do Gabinete & Sistema
+  { id: "guarda-chuva", number: "C12", title: "Guarda-Chuva Parlamentar", route: "/guarda-chuva", macro: "gestao", macroLabel: "Gestão do Gabinete", description: "Gabinetes parlamentares vinculados, convites e cobranças.", shellType: "app", destinationId: "office.umbrella" },
+  { id: "ativar-guarda-chuva", number: "C12", title: "Convite Guarda-Chuva", route: "/ativar-guarda-chuva", macro: "sistema", macroLabel: "Sistema", description: "Aceite de vínculo parlamentar", shellType: "public", menuHidden: true },
   {
     id: "gestao-acessos",
     number: "3.26",

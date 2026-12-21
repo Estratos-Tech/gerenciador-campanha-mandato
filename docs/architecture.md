@@ -8,6 +8,10 @@ A reconciliação administrativa C02 v1 do gabinete HML com administrador único
 
 O [ADR 063](adr/ADR-063-central-alertas-saude-entregas.md) define a leitura compartilhada entre sininho, Central e páginas por origem, com contagens independentes e recibos individuais. `mandatoDeliveryHealth` projeta metadados dos históricos canônicos de e-mail/WhatsApp e registra apenas os caminhos sem histórico. Autorizações administrativas, revisão por versão, idempotência dos testes e cobertura histórica seguem o [contrato](specs/delivery-health-contract.md). Abrir essas superfícies não coleta fontes nem dispara mensagens.
 
+## Permissões atuais dos planos
+
+O [ADR 068](adr/ADR-068-permissoes-atuais-do-plano.md) separa o catálogo funcional atual do histórico comercial C10. A autorização transacional resolve o plano de acesso vigente e lê suas permissões atuais, preservando perfis, preços e faturas. Remover Guarda-Chuva bloqueia a delegação imediatamente e suspende os vínculos na reconciliação.
+
 ## Visão geral
 
 A árvore ativa contém um backend Firebase multi-tenant. Firebase Auth identifica o usuário, Firestore armazena dados operacionais e Cloud Functions concentra autorização, integrações externas e tarefas agendadas. O Next.js em `frontend/` consome os contratos deste backend e possui imagens Docker de desenvolvimento/produção conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). [ADR 039](adr/ADR-039-retirada-vite-transicao-nextjs.md)
@@ -190,3 +194,9 @@ Território histórico, leitura/OAuth C02 do Instagram e análise pontual seguem
 O percentual histórico consulta o denominador oficial por cargo/turno/UF em arquivo TSE separado, nos limites do leitor ZIP existente, conforme o [ADR 055](adr/ADR-055-percentual-eleitoral-historico.md).
 
 O cargo eleitoral da candidatura pode variar por exercício sem alterar a identidade parlamentar do gabinete; a busca nos cargos parlamentares e a renovação de evidências seguem o [ADR 056](adr/ADR-056-cargo-eleitoral-por-exercicio.md).
+
+## Guarda-Chuva Parlamentar C12
+
+A administração delegada por vínculo, recurso do plano e contexto revogável segue o [ADR 067](adr/ADR-067-administracao-delegada-guarda-chuva.md) e o [contrato C12](specs/mandato-prime-umbrella-contract.md). A primeira superfície operacional permite gerenciar vínculos, convites, pagador e equipe do membro, revalidando o contexto no backend. A expansão aos demais módulos e a homologação real permanecem pendentes. A funcionalidade inicia desativada pela flag `MANDATO_UMBRELLA_ENABLED`.
+
+O [ADR 069](adr/ADR-069-guarda-chuva-sem-confirmacao-email.md) remove o requisito `emailVerified` dos fluxos C12, mantendo autenticação, plano, perfil e destinatário. Não altera os atributos Auth nem as políticas de outros módulos.
