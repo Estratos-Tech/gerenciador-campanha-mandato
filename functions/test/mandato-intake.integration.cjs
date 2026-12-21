@@ -280,3 +280,23 @@ test("C07 revoga canal isolado sem cancelar atendimento e o retry não restaura 
       code: "invalid-argument",
     });
 });
+
+
+test("C07 bloqueia contatos repetidos entre links, inclusive concorrentes", async () => {
+  const f = await setup(),
+    otherLink = await f.call({ ...f.command, operationId: randomUUID() }),
+    first = submit(f.link.token),
+    second = { ...submit(otherLink.token), phone: `+${first.phone}`, email: null };
+  const results = await Promise.allSettled([f.publicCall(first), f.publicCall(second)]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(results.find((r) => r.status === "rejected").reason.code, "already-exists");
+  const winner = results[0].status === "fulfilled" ? first : second;
+  const receipt = await f.publicCall(winner);
+  assert.equal((await f.call({ action: "listCaptures" })).items.length, 1);
+  await assert.rejects(f.publicCall({ ...submit(otherLink.token), phone: null, email: first.email.toUpperCase(), ...(!winner.email ? { phone: first.phone } : {}) }), { code: "already-exists" });
+  await f.publicCall({ action: "withdraw", token: receipt.managementToken });
+  const next = submit(otherLink.token);
+  assert.equal((await f.publicCall(next)).status, "received");
+  await assert.rejects(f.publicCall({ ...submit(f.link.token), phone: null, email: next.email.toUpperCase() }), { code: "already-exists" });
+  assert.equal((await f.publicCall(next)).status, "received");
+});

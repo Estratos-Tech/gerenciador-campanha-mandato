@@ -138,3 +138,7 @@ Os filtros remotos já contratados de cargo, partido, UF, código municipal e at
 “Nova Liderança” abre a etapa de cadastro com revisão e campos declarados C07, incluindo contatos opcionais protegidos pela ação de escrita, usando `createLeader` existente. Não inclui descrição livre de “Outra atuação”, fotos ou campos fora do contrato. Tenant, árvore e ID são derivados pela fonte; confirmação exige recibo compatível. Resultado incerto conserva operação/payload e bloqueia nova escrita até conciliação. O estado é sintético e vive somente na sessão da prévia.
 
 O dossiê Stitch agora oferece perfil, consulta explícita de contatos, anotações, visitas, demandas, relações e históricos paginados. Recepção usa somente sua projeção mínima e registro de espera. A [passagem das etapas políticas](mandato-prime-political-stitch-progress.md) registra rotas, verificações e limites de cada etapa; valores direcionados, exportação do dossiê e ampliação da fila continuam fora desta adoção v1. Não houve ativação dos gates ou integração remota.
+
+## Deduplicação da fila de atendimento
+
+Novos envios são recusados com `already-exists` quando uma captura recebida do mesmo emissor e raiz possui telefone coincidente (sem o `+` inicial) ou e-mail coincidente (sem distinção de maiúsculas). A verificação inclui capturas anteriores e outros links da mesma fila, com serialização transacional. Retiradas permitem novo envio. Repetir o mesmo ID e conteúdo mantém a conciliação original. A resposta de duplicidade não revela o cadastro anterior.
