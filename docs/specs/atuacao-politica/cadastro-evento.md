@@ -39,7 +39,7 @@ Incorporar a versão aprovada de Cadastro de Evento aos componentes Next.js, pre
 ### AP08-02 · Cadastro de Evento · Engenharia
 
 **Executor:** Codex. **Depende de:** AP08-INT.
-Integrar mandatoEvents.saveEvent com eventId estável e revisão, depois createInvite com vencimento. Responsável e assessores devem ser selecionados por pessoas ativas da equipe; a gravação mantém os IDs dos membros para identificar quem participará, além do texto compatível legado.
+Integrar mandatoEvents.saveEvent com eventId estável e revisão, depois createInvite por ação manual, com vencimento automático no início do evento. Responsável e assessores devem ser selecionados por pessoas ativas da equipe; a gravação mantém os IDs dos membros para identificar quem participará, além do texto compatível legado.
 
 **Critérios de aceitação**
 

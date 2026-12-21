@@ -341,9 +341,10 @@ test("AP09 detalhe recusado não mostra título e acesso sem grant não consulta
 
 test("AP09 QR público de inscrição após recibo e download de relatório do evento selecionado", async ({ page }) => {
   const token = "a".repeat(43);
+  const startsAt = new Date(Date.now() + 30 * 86400000).toISOString();
   const operator = await persona(page, grants, ["political.events"], false, (name, data) => {
     if (name === "mandatoEvents" && data.action === "getEvent")
-      return { result: event(String(data.eventId)) };
+      return { result: { ...event(String(data.eventId)), startsAt } };
     if (name === "mandatoEvents" && data.action === "createInvite")
       return { result: { version: 1, status: "completed", operationId: data.operationId,
         resourceId: "b".repeat(64), token, expiresAt: data.expiresAt } };
@@ -354,12 +355,12 @@ test("AP09 QR público de inscrição após recibo e download de relatório do e
   await operator.login(`/detalhe-evento?event=${idB}`);
   await expect(page.getByRole("heading", { name: "Evento sintético B" })).toBeVisible();
   await expect(page.getByRole("img", { name: "QR Code de inscrição pública do evento" })).toHaveCount(0);
-  const expires = new Date(Date.now() + 3600000);
-  const local = new Date(expires.getTime() - expires.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  await page.getByLabel("Vencimento do convite").fill(local);
+  await expect(page.getByLabel("Vencimento do convite")).not.toBeEditable();
+  expect(operator.calls.some((c) => c.data.action === "createInvite")).toBe(false);
   await page.getByRole("button", { name: "Emitir convite" }).click();
   const qr = page.getByRole("img", { name: "QR Code de inscrição pública do evento" });
   await expect(qr).toHaveAttribute("src", /^data:image\/png;base64,/);
+  expect(operator.calls.find((c) => c.data.action === "createInvite")?.data.expiresAt).toBe(startsAt);
   await expect(page.getByRole("link", { name: "Abrir página pública" }))
     .toHaveAttribute("href", `/inscricao-publica?token=${token}`);
   if (process.env.EVENT_VISUAL_QA_DIR) {

@@ -126,6 +126,22 @@ test("C08 conta retiradas antes da entrada uma única vez e preserva o total his
   assert.equal((await details()).registrationCount, 1);
   assert.equal((await details()).checkInCount, 0);
 });
+test("C08 convite manual pode vencer no início do evento mesmo após sete dias", async () => {
+  const f = await setup();
+  const startsAt = new Date(Date.now() + 30 * 86400000).toISOString();
+  await f.call({ action: "saveEvent", eventId: f.eventId, operationId: randomUUID(),
+    expectedRevision: 1, fields: { ...f.fields, startsAt } });
+  const command = { action: "createInvite", eventId: f.eventId, operationId: randomUUID(), expiresAt: startsAt };
+  const invite = await f.call(command);
+  assert.equal(invite.expiresAt, startsAt);
+  assert.deepEqual(await f.call(command), invite);
+  await assert.rejects(f.call({ ...command, operationId: randomUUID(),
+    expiresAt: new Date(Date.parse(startsAt) + 60000).toISOString() }), { code: "invalid-argument" });
+  await f.call({ action: "saveEvent", eventId: f.eventId, operationId: randomUUID(),
+    expectedRevision: 2, fields: { ...f.fields, startsAt: new Date(Date.now() - 60000).toISOString() } });
+  await assert.rejects(f.call({ ...command, operationId: randomUUID(),
+    expiresAt: new Date(Date.now() + 60000).toISOString() }), { code: "invalid-argument" });
+});
 
 test("C08 origem opaca, consentimentos separados e recibo sem token persistido", async () => {
   const f = await setup(),

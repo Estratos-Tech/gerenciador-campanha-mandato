@@ -656,13 +656,17 @@ export async function handleMandatoEvents(
           updatedAt: now,
         });
       } else if (q.action === "createInvite") {
-        if (
-          Date.parse(payload.expiresAt) <= Date.now() ||
-          Date.parse(payload.expiresAt) > Date.now() + 7 * 86400000
-        )
-          invalid();
         if (!saved?.active || !saved.publicRegistrationEnabled)
           throw new HttpsError("failed-precondition", "Inscrição pública desativada.");
+        const expiresAt = Date.parse(payload.expiresAt);
+        const eventStartsAt = Date.parse(saved.startsAt);
+        if (
+          !Number.isFinite(eventStartsAt) ||
+          expiresAt <= now.toMillis() ||
+          expiresAt > eventStartsAt ||
+          (expiresAt !== eventStartsAt && expiresAt > now.toMillis() + 7 * 86400000)
+        )
+          invalid();
         const inviteId = sha([actor.uid, q.operationId]),
           claims = ["invite", actor.tenantId, ref.id, inviteId, saved.revision, payload.expiresAt];
         inviteClaims = claims;

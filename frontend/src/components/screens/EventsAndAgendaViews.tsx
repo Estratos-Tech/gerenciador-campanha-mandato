@@ -628,7 +628,7 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
         <div className="flex flex-col gap-0.5 max-w-prose">
           <h2 className="font-headline text-title-md">Convite público (etapa separada)</h2>
           <p className={`text-body-sm ${muted}`}>
-            Salve o evento primeiro para emitir um convite com prazo de vencimento no painel.
+            Salve o evento primeiro para emitir o convite. O vencimento será o início do evento.
           </p>
         </div>
         {initial ? (
@@ -792,8 +792,8 @@ export function DetalheEventoView() {
 }
 function InviteForm({ event }: { event: MandatoEvent }) {
   const { showToast } = useMandato();
-  const [expiresAt, setExpiresAt] = useState(""),
-    [receipt, setReceipt] = useState<EventReceipt | null>(null),
+  const expiresAt = new Date(event.startsAt).toISOString();
+  const [receipt, setReceipt] = useState<EventReceipt | null>(null),
     [validation, setValidation] = useState<string | null>(null);
   const operation = useEventOperation((result) => {
     setReceipt(result);
@@ -801,12 +801,15 @@ function InviteForm({ event }: { event: MandatoEvent }) {
   const [expired, setExpired] = useState(false);
   const receiptExpiresAt = receipt?.expiresAt;
   useEffect(() => {
-    if (!receiptExpiresAt) return;
-    const remaining = Date.parse(receiptExpiresAt) - Date.now();
-    setExpired(remaining <= 0);
-    const timeout = window.setTimeout(() => setExpired(true), Math.max(0, remaining));
+    let timeout: number;
+    const update = () => {
+      const remaining = Date.parse(expiresAt) - Date.now();
+      setExpired(remaining <= 0);
+      if (remaining > 0) timeout = window.setTimeout(update, Math.min(remaining, 2_147_483_647));
+    };
+    update();
     return () => window.clearTimeout(timeout);
-  }, [receiptExpiresAt]);
+  }, [expiresAt]);
   const link = event.active && event.publicRegistrationEnabled && !expired &&
     receipt?.token && receiptExpiresAt && Date.parse(receiptExpiresAt) > Date.now()
     ? `/inscricao-publica?token=${encodeURIComponent(receipt.token)}`
@@ -815,18 +818,17 @@ function InviteForm({ event }: { event: MandatoEvent }) {
     e.preventDefault();
     if (operation.busy || operation.pending) return;
     const time = Date.parse(expiresAt);
-    if (!Number.isFinite(time) || time <= Date.now() || time > Date.now() + 7 * 86400000) {
-      setValidation("Escolha um vencimento futuro, em até sete dias.");
+    if (time <= Date.now()) {
+      setValidation("O horário de início do evento já passou.");
       return;
     }
     setValidation(null);
     setReceipt(null);
-    setExpired(false);
     await operation.run({
       action: "createInvite",
       eventId: event.id,
       operationId: generateOperationId(),
-      expiresAt: new Date(time).toISOString(),
+      expiresAt,
     });
   }
   return (
@@ -834,7 +836,7 @@ function InviteForm({ event }: { event: MandatoEvent }) {
       <div className="flex flex-col gap-0.5">
         <h2 className="font-headline text-title-md">Convite público e recibo de emissão</h2>
         <p className={`text-body-sm ${muted}`}>
-          Defina o vencimento. O link e o QR ficam disponíveis após o recibo de emissão vigente. Uma nova revisão do evento invalida o convite anterior.
+          O convite vence automaticamente na data e hora de início do evento. O link e o QR ficam disponíveis após a emissão. Uma nova revisão do evento invalida o convite anterior.
         </p>
       </div>
       {!event.active || !event.publicRegistrationEnabled ? (
@@ -849,14 +851,12 @@ function InviteForm({ event }: { event: MandatoEvent }) {
               <input
                 className={`${input} mt-1.5`}
                 type="datetime-local"
-                required
-                value={expiresAt}
-                disabled={operation.busy || !!operation.pending}
-                onChange={(e) => setExpiresAt(e.target.value)}
+                value={localDate(expiresAt)}
+                readOnly
               />
             </label>
             <div className="md:col-span-7 flex flex-wrap gap-2">
-              <button disabled={operation.busy || !!operation.pending} className={primary}>
+              <button disabled={operation.busy || !!operation.pending || expired || Date.parse(expiresAt) <= Date.now()} className={primary}>
                 {operation.busy ? "Emitindo…" : "Emitir convite"}
               </button>
               <button
@@ -890,9 +890,9 @@ function InviteForm({ event }: { event: MandatoEvent }) {
             </div>
           )}
           {link && <RegistrationQr key={link} link={link} eventId={event.id} />}
-          {receiptExpiresAt && expired && (
+          {expired && (
             <div role="status" className="rounded bg-light-tertiary-container dark:bg-dark-tertiary-container p-3 flex items-center gap-2 text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">
-              <QrCode className="w-4 h-4 shrink-0" /> O convite venceu. Emita um novo convite para divulgar a inscrição.
+              <QrCode className="w-4 h-4 shrink-0" /> O horário de início do evento já passou. A emissão de convites está encerrada.
             </div>
           )}
         </form>

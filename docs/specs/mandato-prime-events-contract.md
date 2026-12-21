@@ -25,7 +25,7 @@ Todas as ações exigem `{version:1,action}`. IDs de evento, inscrição e opera
 | `saveEvent` | `eventId,operationId,expectedRevision,fields` | Recibo com revisão; nova versão invalida convites anteriores. |
 | `getEvent` | `eventId` | Dados, revisão, contagens e capacidades indisponíveis explicitadas. |
 | `listEvents` | paginação opcional | Projeção de eventos no tenant/raiz. |
-| `createInvite` | `eventId,operationId,expiresAt` | Token opaco e vencimento, máximo sete dias. |
+| `createInvite` | `eventId,operationId,expiresAt` | Token opaco e vencimento no início do evento. Clientes antigos podem informar prazo anterior de até sete dias. |
 | `getPublicEvent` | `token` | Título, datas, local e textos versionados de consentimento. |
 | `registerPublic` | `token,registrationId,name,phone?,email?,consentVersion,consents` | Estado, token de gestão e titularidade não verificada. |
 | `withdrawRegistration` | token de gestão | Cancela inscrição e revoga todas as finalidades. |
@@ -74,7 +74,7 @@ O recibo fica no espaço privado do operador e registra a permissão necessária
 
 ## Jornada Next.js AP07–AP10
 
-O cliente em [events.ts](../../frontend/src/lib/backend/events.ts) e as [telas conectadas](../../frontend/src/components/screens/EventsAndAgendaViews.tsx) usam a Callable normal `mandatoEvents`, com cache privado no provedor de escopo e invalidação após mutações. A agenda usa o cursor retornado pelo servidor, mantém o recorte na URL ao visitar o detalhe e propaga `event` para ata, portaria e acervo. O cadastro separa salvar de emitir convite. O detalhe distingue inscrições cumulativas e check-ins internos, e só apresenta link público depois do recibo de emissão com vencimento explícito.
+O cliente em [events.ts](../../frontend/src/lib/backend/events.ts) e as [telas conectadas](../../frontend/src/components/screens/EventsAndAgendaViews.tsx) usam a Callable normal `mandatoEvents`, com cache privado no provedor de escopo e invalidação após mutações. A agenda usa o cursor retornado pelo servidor, mantém o recorte na URL ao visitar o detalhe e propaga `event` para ata, portaria e acervo. O cadastro separa salvar de emitir convite. O detalhe distingue inscrições cumulativas e check-ins internos, e só apresenta link público depois do recibo de emissão manual. O vencimento é preenchido automaticamente com a data e hora de início do evento salvo, inclusive se estiver a mais de sete dias. O servidor impede novas emissões com prazo posterior ao início ou já vencido.
 
 A inscrição pública aceita token do caminho ou dos parâmetros `token`/`convite`, carrega somente a projeção pública e mantém as finalidades opcionais desmarcadas. Resultado confirmado mostra o código real da inscrição e oferece retirada e revogação; não apresenta QR visual fictício nem interpreta inscrição como presença ou identidade verificada. Dados e capacidades permanecem na memória da tela e não são gravados no armazenamento do navegador. O resultado fornece um link de gestão por capacidade (`?gestao=…`) para retirada/revogação posterior, inclusive sem novas inscrições habilitadas. Não se promete recuperação de um comprovante perdido.
 
