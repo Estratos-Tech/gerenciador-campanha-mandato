@@ -8,8 +8,9 @@ import { ArrowUpRight, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
-import { BackendCallableError, callCallable } from "@/lib/backend/callables";
-import { BRAZIL_STATES, HISTORICAL_YEARS, loadTerritoryHistory, type TerritoryRepresentative, type TerritoryResult } from "@/lib/territory-data";
+import { useInitialRead } from "@/components/useInitialRead";
+import { fetchTerritoryJson, loadTerritoryMesh, nationalMeshOptions, politicalAccessDenied, territoryResultOptions } from "@/lib/political-query-options";
+import { BRAZIL_STATES, HISTORICAL_YEARS, prepareMunicipalityIndex, type TerritoryRepresentative } from "@/lib/territory-data";
 import dfRegions from "@/lib/df-administrative-regions.json";
 import { GeometryMap, UF_IDS, type GeoFeature } from "./TerritoryGeography";
 import { TerritoryPortrait } from "./TerritoryPortrait";
@@ -24,12 +25,6 @@ const states = Object.fromEntries(BRAZIL_STATES);
 const statesById = new Map(BRAZIL_STATES.map(([uf, name]) => [UF_IDS[uf], { uf, name }]));
 const stateAbbreviation = (id: string) => statesById.get(id)?.uf.toUpperCase() || "";
 const dfFeatures = dfRegions.features as GeoFeature[];
-
-async function fetchJson(url: string, signal: AbortSignal): Promise<any> {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw Error("Mapa ou catálogo territorial indisponível.");
-  return response.json();
-}
 
 function officialLink(url: unknown): string | null {
   if (typeof url !== "string") return null;
@@ -54,12 +49,35 @@ export function TerritoryMapPanel() {
   const [period, setPeriod] = useState("current");
   const [office, setOffice] = useState("");
   const [search, setSearch] = useState("");
-  const [mesh, setMesh] = useState<{ uf: string; features: GeoFeature[] } | null>(null);
-  const features = mesh?.uf === uf ? mesh.features : [];
-  const [baseFeatures, setBaseFeatures] = useState<GeoFeature[]>([]);
-  const [cities, setCities] = useState<Municipality[]>([]);
-  const [mapError, setMapError] = useState("");
-  const [mapLoading, setMapLoading] = useState(true);
+  const authorized = Boolean(user && accessContext?.workspace && hasDestination("political.territory"));
+  const national = useQuery({ ...nationalMeshOptions(), enabled: authorized });
+  const stateEnabled = authorized && !!uf && uf !== "df";
+  const stateMesh = useQuery({
+    queryKey: ["territory-mesh", uf],
+    enabled: stateEnabled,
+    staleTime: 15 * 60_000,
+    queryFn: ({ signal }) => loadTerritoryMesh(
+      `https://servicodados.ibge.gov.br/api/v3/malhas/estados/${UF_IDS[uf]}?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=municipio`,
+      signal,
+    ),
+  });
+  const municipalitiesQuery = useQuery({
+    queryKey: ["territory-cities", uf],
+    enabled: stateEnabled,
+    staleTime: 15 * 60_000,
+    queryFn: async ({ signal }): Promise<Municipality[]> => {
+      const data = await fetchTerritoryJson(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${UF_IDS[uf]}/municipios`, signal);
+      if (!Array.isArray(data)) throw Error("Lista de municípios inválida.");
+      return data;
+    },
+  });
+  const mesh = uf ? stateMesh : national;
+  const features = uf === "df" ? dfFeatures : mesh.data ?? [];
+  const baseFeatures = national.data ?? [];
+  const cities = municipalitiesQuery.data ?? [];
+  const mapLoading = uf !== "df" && mesh.isPending;
+  const mapError = uf !== "df" && mesh.error ? mesh.error.message : municipalitiesQuery.isError
+    ? "Lista de municípios indisponível. Use o mapa se estiver carregado." : "";
 
   const setState = useCallback((next: string) => {
     setUf(next);
@@ -69,51 +87,11 @@ export function TerritoryMapPanel() {
     setSearch("");
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setMapError("");
-    setMapLoading(true);
-    setCities([]);
-    if (uf === "df") {
-      setMesh({ uf, features: dfFeatures });
-      setMapLoading(false);
-      return () => controller.abort();
-    }
-    const mapUrl = uf
-      ? `https://servicodados.ibge.gov.br/api/v3/malhas/estados/${UF_IDS[uf]}?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=municipio`
-      : "/data/brazil-states.geojson";
-    void fetchJson(mapUrl, controller.signal)
-      .then(data => {
-        if (controller.signal.aborted) return;
-        if (!Array.isArray(data.features)) throw Error("Malha territorial inválida.");
-        setMesh({ uf, features: data.features });
-        if (!uf) setBaseFeatures(data.features);
-      })
-      .catch(error => { if (!controller.signal.aborted) { setMesh({ uf, features: [] }); setMapError(error.message); } })
-      .finally(() => { if (!controller.signal.aborted) setMapLoading(false); });
-    if (uf) void fetchJson(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${UF_IDS[uf]}/municipios`, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setCities(Array.isArray(data) ? data : []); })
-      .catch(() => { if (!controller.signal.aborted) setMapError("Lista de municípios indisponível; use o mapa se estiver carregado."); });
-    return () => controller.abort();
-  }, [uf]);
-
-  const resultQuery = useQuery({
-    queryKey: ["territory", user?.uid, accessContext?.workspace?.tenantId, navigationContext?.policyRevision, uf, city, period],
-    enabled: Boolean(user && accessContext?.workspace && hasDestination("political.territory")),
-    queryFn: async (): Promise<TerritoryResult> => {
-    const selectedYear = Number(period);
-    return period === "current" || selectedYear === 2026
-      ? city && selectedYear === 2026
-        ? Promise.resolve({ rows: [], warnings: ["Eleição geral: volte ao estado para consultar os eleitos ou selecione uma eleição municipal."], note: "Eleição de 2026 · TSE" })
-        : callCallable<Record<string, unknown>, TerritoryResult>("mandatePublicData", {
-            action: "politicians", uf: uf || "br", ...(city ? { municipality: city } : {}),
-            period: period === "current" ? "current" : period,
-          })
-      : loadTerritoryHistory(selectedYear, uf || "br", city || undefined);
-    },
+  const resultQuery = useInitialRead({
+    ...territoryResultOptions(user?.uid, accessContext?.workspace?.tenantId, navigationContext?.policyRevision, uf, city, period),
+    enabled: authorized,
   });
-  const denied = resultQuery.error instanceof BackendCallableError &&
-    (["permission-denied", "unauthenticated"].includes(resultQuery.error.code) || ["ACTION_FORBIDDEN", "AUTH_REQUIRED", "TENANT_UNAVAILABLE"].includes(resultQuery.error.reason || ""));
+  const denied = politicalAccessDenied(resultQuery.error);
   useEffect(() => { if (denied) markSessionRevoked("ACTION_FORBIDDEN"); }, [denied, markSessionRevoked]);
   const result = denied ? null : resultQuery.data ?? null;
   const resultError = resultQuery.error instanceof Error ? resultQuery.error.message : "Consulta indisponível.";
@@ -164,7 +142,7 @@ export function TerritoryMapPanel() {
           {features.length ? <GeometryMap features={features} projectionFeatures={baseFeatures}
             selected={city || ra} onSelect={selectMap} label={placeName} stateLabels={!uf}
             mapLabel={!uf ? stateAbbreviation : placeName} />
-            : mapLoading || mesh?.uf !== uf ? <LoadingIndicator className="min-h-64">Carregando mapa…</LoadingIndicator>
+            : mapLoading ? <LoadingIndicator className="min-h-64">Carregando mapa…</LoadingIndicator>
             : <p role="status" className="min-h-64 grid place-items-center text-body-sm">Use a lista de territórios abaixo.</p>}
           {selectedPlace && <span className="territory-map-selection">{selectedPlace}</span>}
         </div>
@@ -187,7 +165,7 @@ export function TerritoryMapPanel() {
         <h2 className="font-headline text-headline-md">{selectedPlace || stateName}</h2>
         {uf === "df" && <p className="mt-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">O DF não possui prefeitos ou vereadores. A seleção de RA mantém os representantes do Distrito Federal.</p>}
         <label className="mt-5 flex flex-col gap-1 text-label-sm max-w-xs">Período
-          <select className={fieldClass} value={period} onChange={event => { setPeriod(event.target.value); setOffice(""); }}>
+          <select className={fieldClass} value={period} onChange={event => { setPeriod(event.target.value); setOffice(""); }} onFocus={authorized && city ? prepareMunicipalityIndex : undefined}>
             <option value="current">Panorama atual</option>
             <option value="2026">2026 · Eleição geral</option>
             {HISTORICAL_YEARS.map(year => <option key={year} value={year}>{year} · {year % 4 === 0 ? "Municipal" : "Geral"}</option>)}

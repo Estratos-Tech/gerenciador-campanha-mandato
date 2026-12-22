@@ -57,9 +57,10 @@ export function StrategyView({ mode, strategyId }: { mode?: string; strategyId?:
   const canAnalyze = canWrite && hasPermission("politica.estrategias.analyze");
   const scope = [user?.uid, tenantId, navigationContext?.policyRevision, navigationContext?.memberRevision];
   const overviewKey = ["strategy", ...scope, "bootstrap"];
-  const overview = useQuery({ queryKey: overviewKey, queryFn: () => strategyCall<Bootstrap>("bootstrap"), enabled: Boolean(user && tenantId && canRead), staleTime: 30_000, retry: false });
-  const detail = useQuery({ queryKey: ["strategy", ...scope, "detail", strategyId], queryFn: () => strategyCall<StrategyDetail>("strategyMessages", { strategyId }), enabled: Boolean(overview.isSuccess && strategyId && canRead), retry: false });
-  const postQuery = useQuery({ queryKey: ["strategy", ...scope, "posts"], queryFn: () => strategyCall<{ posts: Post[] }>("strategyPosts"), enabled: Boolean(overview.isSuccess && mode === "new" && canWrite), retry: false, staleTime: 60_000 });
+  const canLoad = Boolean(user && tenantId && canRead);
+  const overview = useQuery({ queryKey: overviewKey, queryFn: () => strategyCall<Bootstrap>("bootstrap"), enabled: canLoad, staleTime: 30_000, retry: false });
+  const detail = useQuery({ queryKey: ["strategy", ...scope, "detail", strategyId], queryFn: () => strategyCall<StrategyDetail>("strategyMessages", { strategyId }), enabled: Boolean(canLoad && strategyId), retry: false });
+  const postQuery = useQuery({ queryKey: ["strategy", ...scope, "posts"], queryFn: () => strategyCall<{ posts: Post[] }>("strategyPosts"), enabled: Boolean(canLoad && mode === "new" && canWrite), retry: false, staleTime: 60_000 });
   const [draft, setDraft] = useState<Strategy>(emptyStrategy);
   const [context, setContext] = useState("");
   const [overviewMessages, setOverviewMessages] = useState<Message[]>([]);
@@ -80,9 +81,12 @@ export function StrategyView({ mode, strategyId }: { mode?: string; strategyId?:
   useEffect(() => {
     setDraft(mode === "new" ? emptyStrategy() : found ?? emptyStrategy());
     setSelectedPosts(mode === "new" ? [] : found?.selectedPosts ?? []);
-    setMessages([]);
     setNotice("");
   }, [mode, strategyId, overview.isSuccess]);
+  useEffect(() => {
+    setMessages([]);
+    setPostsAvailable(true);
+  }, [strategyId]);
   useEffect(() => {
     if (!detail.data) return;
     setMessages(detail.data.messages ?? []);

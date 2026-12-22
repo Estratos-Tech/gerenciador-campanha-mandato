@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { alertLink, useAlertFeeds, useAlertPages } from "@/lib/backend/alerts";
+import { useIntentPrefetch } from "@/components/useIntentPrefetch";
 import { useLegislativePage } from "./use-legislative-page";
+import { legislativeAccessDenied } from "./legislative-query-options";
 import { ServerPagination } from "./ServerPagination";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import styles from "./monitor.module.css";
 
 type MonitorSummary = {
@@ -15,13 +19,19 @@ type MonitorSummary = {
   lastRunAt?: string | null;
 };
 
-export function LegislativeMonitorList({ selectedId, disabled, open }: {
+export function LegislativeMonitorList({ selectedId, disabled, open, prepare, onAccessDenied }: {
   selectedId: string | null;
   disabled: boolean;
-  open: (id: string) => Promise<void>;
+  open: (id: string, revision: number) => Promise<void>;
+  prepare: (id: string, revision: number) => void;
+  onAccessDenied: () => void;
 }) {
+  const intent = useIntentPrefetch(!disabled);
   const [filter, setFilter] = useState<"active" | "all">("active");
   const monitors = useLegislativePage<MonitorSummary>("listMonitors", filter === "active" ? { enabled: true } : {});
+  useEffect(() => {
+    if (legislativeAccessDenied(monitors.error)) onAccessDenied();
+  }, [monitors.error, onAccessDenied]);
   return (
     <section className={styles.listPanel} aria-labelledby="legislative-monitors-title">
       <div className={styles.listHeading}>
@@ -45,7 +55,7 @@ export function LegislativeMonitorList({ selectedId, disabled, open }: {
         <ul className={styles.listRows}>
           {monitors.data.items.map(item => (
             <li key={item.id}>
-              <button type="button" aria-pressed={selectedId === item.id} disabled={disabled} onClick={() => void open(item.id)}>
+              <button type="button" aria-pressed={selectedId === item.id} disabled={disabled} onMouseEnter={() => intent.prepare(() => prepare(item.id, item.revision))} onMouseLeave={intent.cancel} onFocus={() => intent.prepare(() => prepare(item.id, item.revision))} onBlur={intent.cancel} onClick={() => { intent.cancel(); void open(item.id, item.revision); }}>
                 <strong>{item.topic}</strong>
                 <span>{item.enabled ? "Ativo" : "Desativado"} · Versão {item.revision}</span>
                 {item.lastRunAt && <small>Última consulta em {new Date(item.lastRunAt).toLocaleString("pt-BR")}</small>}
@@ -87,11 +97,15 @@ export function LegislativeAlertList() {
           ))}
         </ul>
       )}
-      {!feed.isError && <nav className={styles.listPagination} aria-label="Páginas de alertas legislativos">
-        <button type="button" disabled={pages.page <= 1 || pages.pending} onClick={() => pages.change(pages.page - 1)}>Anterior</button>
-        <span>Página {pages.page}</span>
-        <button type="button" disabled={!pages.hasNext || pages.pending} onClick={() => pages.change(pages.page + 1)}>Próxima</button>
-      </nav>}
+      {!feed.isError && <SpatialPagination
+        label="Páginas de alertas legislativos"
+        page={pages.page}
+        onPageChange={pages.change}
+        previousDisabled={pages.page <= 1}
+        nextDisabled={!pages.hasNext}
+        pending={pages.pending}
+        className={styles.listPagination}
+      />}
     </section>
   );
 }

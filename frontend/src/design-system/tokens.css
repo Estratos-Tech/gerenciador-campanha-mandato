@@ -53,7 +53,7 @@
   --color-dark-on-surface: #F3F6FF;
   --color-dark-surface-variant: #15233D;
   --color-dark-on-surface-variant: #AEBBD3;
-  --color-dark-outline: #AEBBD3;
+  --color-dark-outline: #5B7399;
   --color-dark-outline-variant: #253451;
 
   --radius: 10px;
@@ -144,14 +144,15 @@
   --mp-shadow-volume: 0 8px 20px rgba(10,42,114,.06);
   --mp-shadow-atmosphere: 0 22px 42px rgba(10,42,114,.04);
   --mp-shadow-panel: var(--mp-shadow-contact), var(--mp-shadow-volume), var(--mp-shadow-atmosphere), inset 0 1px 0 var(--mp-highlight);
-  --mp-shadow-control: 0 2px 6px rgba(10,42,114,.12), 0 6px 14px rgba(10,42,114,.06);
+  --mp-shadow-control: 0 2px 6px rgba(10,42,114,.14), 0 6px 14px rgba(10,42,114,.08);
   --mp-shell-fill: linear-gradient(150deg, rgba(255,255,255,.62), rgba(238,243,251,.48));
   --mp-shell-border: rgba(255,255,255,.78);
   --mp-shell-shadow: 0 12px 40px rgba(10,42,114,.08), inset 0 1px 0 1px rgba(255,255,255,.85), inset 0 0 0 2px rgba(10,42,114,.06);
   --mp-primary-fill: var(--color-light-primary);
   --mp-primary-text: var(--color-light-on-primary);
-  --mp-page-max-width: 1700px;
+  --mp-page-max-width: 1850px;
   --mp-page-gutter: 12px;
+  --mp-page-inline-gutter: 100px;
 }
 .dark {
   --mp-panel-fill: color-mix(in srgb, var(--color-dark-surface) 85%, transparent);
@@ -163,10 +164,10 @@
   --mp-shadow-volume: 0 10px 24px rgba(2,6,21,.5);
   --mp-shadow-atmosphere: 0 24px 48px rgba(10,42,114,.18);
   --mp-shadow-control: 0 2px 6px rgba(2,6,21,.35), 0 6px 14px rgba(2,6,21,.22);
-  --mp-shell-fill: linear-gradient(130deg, #b1d5ff12, #b1d5ff06);
-  --mp-shell-border: #253451;
-  --mp-shell-shadow: 0 16px 48px rgba(2,6,21,.55), inset 0 1px 0 rgba(177,213,255,.14);
+  --mp-shell-fill: linear-gradient(150deg, rgba(13,23,43,.68), rgba(7,11,22,.56));
+  --mp-shell-border: rgba(166,197,255,.16);
+  --mp-shell-shadow: 0 16px 48px rgba(2,6,21,.55), inset 0 1px 0 rgba(166,197,255,.22);
   --mp-primary-fill: var(--color-dark-primary);
   --mp-primary-text: var(--color-dark-on-primary);
 }
-@media (max-width: 639px) { :root { --mp-page-gutter: 6px; } }
+@media (max-width: 639px) { :root { --mp-page-gutter: 6px; --mp-page-inline-gutter: 6px; } }

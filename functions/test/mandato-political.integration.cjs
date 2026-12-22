@@ -73,3 +73,35 @@ test('C07 varredura filtrada vazia mantém continuação e não perde liderança
  const first=await f.call({action:'listLeaders',partyDeclared:'SINT'});assert.equal(first.items.length,0);assert.ok(first.nextAfterId);assert.equal(first.total,null);
  const second=await f.call({action:'listLeaders',partyDeclared:'SINT',afterId:first.nextAfterId});assert.equal(second.items.length,1);assert.equal(second.nextAfterId,null);
 });
+
+test('C07 anexo privado, edição, remoção, isolamento, paginação e repetição',async()=>{
+ const f=await setup(), other=await setup(),leaderId=f.leaderId;
+ const objects=new Map(),store={
+   put:async(path,bytes)=>{objects.set(path,bytes.toString('base64'));return '1';},
+   read:async path=>objects.get(path),
+   remove:async path=>objects.delete(path),
+ };
+ const call=q=>handleMandatoPolitical(db,f.uid,{version:1,leaderId,...q},true,store);
+ const photo=Buffer.from([255,216,1,2,255,217]).toString('base64');
+ const request={action:'addLeaderNote',operationId:randomUUID(),expectedRevision:0,body:'',photo};
+ await assert.rejects(call({...request,photo:'abcdef'}),{code:'invalid-argument'});
+ await assert.rejects(call({...request,leaderId:other.leaderId}),{code:'not-found'});
+ assert.equal(objects.size,0);
+ const receipt=await call(request),noteId=receipt.recordId;
+ assert.deepEqual(await call(request),receipt);
+ assert.equal((await call({action:'listLeaderPhotos'})).total,1);
+ assert.equal((await call({action:'getLeaderPhoto',noteId})).base64,photo);
+ await assert.rejects(other.call({action:'getLeaderPhoto',leaderId,noteId}),{code:'not-found'});
+ const edit={action:'editLeaderNote',noteId,body:'Registro atualizado',operationId:randomUUID(),expectedRevision:1};
+ assert.deepEqual(await call(edit),await call(edit));
+ const updated=(await call({action:'listLeaderNotes'})).items[0];
+ assert.equal(updated.body,edit.body);
+ assert.equal(updated.hasPhoto,true);
+ await assert.rejects(call({...edit,operationId:randomUUID()}),{code:'aborted'});
+ const remove={action:'removeLeaderNote',noteId,operationId:randomUUID(),expectedRevision:2};
+ assert.deepEqual(await call(remove),await call(remove));
+ assert.equal(objects.size,0);
+ assert.equal((await call({action:'listLeaderPhotos'})).total,0);
+ assert.equal((await call({action:'listLeaderNotes'})).items.length,0);
+ await assert.rejects(call({action:'getLeaderPhoto',noteId}),{code:'not-found'});
+});

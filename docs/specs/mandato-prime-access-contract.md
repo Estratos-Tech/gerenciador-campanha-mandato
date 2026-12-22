@@ -99,6 +99,8 @@ Estados distintos: `restoring-session`, `signed-out`, `signing-in`, `resolving-a
 
 Na entrada Stitch real, o adapter firebase-mandato-session.ts prepara explicitamente `browserLocalPersistence` do Firebase Auth antes de observar a identidade ou autenticar. Recarregar na mesma origem restaura a identidade pelo SDK e refaz C01/C02; o DTO de acesso e os grants permanecem em memória e não são usados como autoridade persistida. A senha não é salva pelo aplicativo. Falha de armazenamento mantém a entrada fechada e pede permissão de armazenamento ao usuário, sem fallback silencioso para uma sessão volátil. O teste firebase-auth-persistence.browser.mjs cobre recarga, revalidação e logout com SDK real e transporte externo inteiramente sintético/bloqueado.
 
+No Next.js, o SDK compartilha a identidade entre página e worker por IndexedDB conforme o [ADR 065](../adr/ADR-065-ssr-emendas.md). Dados financeiros e grants permanecem em memória.
+
 Logout limpa contexto e listeners em memória, além de encerrar a sessão Firebase. Invalidar contexto em troca de usuário/gabinete efetivo; respostas assíncronas carregam a identidade da requisição e são descartadas se ela mudou. Não reutilizar o DTO em localStorage como autorização. Preferência visual de tema pode persistir separadamente.
 
 ## Compatibilidade e liberação

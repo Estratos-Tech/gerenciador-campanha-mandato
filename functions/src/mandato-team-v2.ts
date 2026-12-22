@@ -1,3 +1,4 @@
+import { authorizeUmbrellaHead } from "./mandato-umbrella";
 import type { IamPlatformProof } from "./mandato-platform-iam-admin";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { FieldPath, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
@@ -63,6 +64,7 @@ export const V2_DESTINATIONS: ReadonlyArray<readonly [string, readonly string[]]
 type Context = Awaited<ReturnType<typeof readMandatoV2Context>>;
 type Options = {
   iamProof?: IamPlatformProof;
+  umbrellaEnabled?: boolean;
   enabled?: boolean;
   cursorKey?: Uint8Array;
   loadCursorKey?: () => Promise<Uint8Array>;
@@ -224,6 +226,10 @@ export async function handleMandatoTeamV2(
         getNavigationContext: [],
       };
     const supportToken = q.supportToken;
+    const umbrellaToken = q.umbrellaToken;
+    if (umbrellaToken !== undefined && (!options.umbrellaEnabled || supportToken !== undefined || typeof umbrellaToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(umbrellaToken)))
+      v2Fail("ACTION_FORBIDDEN", "permission-denied");
+    delete q.umbrellaToken;
     if (
       supportToken !== undefined &&
       (typeof supportToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(supportToken))
@@ -279,22 +285,27 @@ export async function handleMandatoTeamV2(
           db,
           tx,
           uid,
-          supportToken === undefined ? undefined : { token: supportToken, operation: q.action, iamProof: options.iamProof },
+          umbrellaToken !== undefined ? { token: umbrellaToken, operation: q.action, umbrella: true } : supportToken === undefined ? undefined : { token: supportToken, operation: q.action, iamProof: options.iamProof },
         ),
         generation = c.guard.policyRevision as number;
       if (q.action === "getNavigationContext") {
-        const available = new Set(options.availableDestinationIds ?? ["office.team"]);
+        const available = new Set(umbrellaToken !== undefined ? ["office.team"] : options.availableDestinationIds ?? ["office.team"]);
+        let umbrellaEligible = false;
+        if (options.umbrellaEnabled && umbrellaToken === undefined && supportToken === undefined && c.member.profileIds.includes("gestor_gabinete")) {
+          try { await authorizeUmbrellaHead(db, tx, c.uid); umbrellaEligible = true; }
+          catch (error) { if (!(error instanceof HttpsError) || !["permission-denied", "failed-precondition"].includes(error.code)) throw error; }
+        }
         return {
           version: 2,
           tenantId: c.tenantId,
           policyRevision: generation,
           memberRevision: c.member.revision,
-          destinationIds: V2_DESTINATIONS.filter(
+          destinationIds: [...V2_DESTINATIONS.filter(
             ([id, actions]) =>
               available.has(id) && (["political.communications", "political.eventCheckIn"].includes(id)
                 ? actions.every((a) => c.permissionIds.includes(a))
                 : actions.some((a) => c.permissionIds.includes(a))),
-          ).map(([id]) => id),
+          ).map(([id]) => id), ...(umbrellaEligible ? ["office.umbrella"] : [])],
           effectivePermissionIds: c.permissionIds,
         };
       }
@@ -340,11 +351,18 @@ export async function handleMandatoTeamV2(
             query = query.startAfter(after);
           }
           const docs = (await tx.get(query.limit(size + 1))).docs;
+          const displayProfiles = docs.length
+            ? await tx.getAll(...docs.map(d => db.doc(`mandatoSelf/${c.tenantId}/members/${d.id}`)))
+            : [];
           rows = [];
-          for (const d of docs) {
+          for (const [index, d] of docs.entries()) {
             const m = v2ReadMember(d.id, d.data(), c.tenantId);
             await checkMemberReferences(tx, c, m);
-            rows.push({ id: d.id, row: v2MemberSummary(d.id, m) });
+            const display = displayProfiles[index].data();
+            const name = display?.tenantId === c.tenantId && display?.uid === d.id &&
+              typeof display?.displayName === "string" && display.displayName.trim()
+              ? display.displayName.trim().slice(0, 160) : null;
+            rows.push({ id: d.id, row: { ...v2MemberSummary(d.id, m), ...(name ? { displayName: name } : {}) } });
           }
         } else {
           // At most 200 profiles per cabinet. Full filtering avoids sparse pages and lost delegable profiles.
@@ -475,7 +493,8 @@ export async function handleMandatoTeamV2(
         if (q.action !== "createProfile") {
           if (!old) v2Fail("ACTION_FORBIDDEN", "not-found");
           v2ReadProfile(resourceId, old, c.tenantId);
-          if (old.kind === "system" && (q.action !== "archiveProfile" || resourceId === "gestor_gabinete")) v2Fail("PROFILE_PROTECTED");
+          if (old.kind === "system" && q.action === "updateProfile" && !c.member.profileIds.includes("gestor_gabinete")) v2Fail("PROFILE_PROTECTED");
+          if (old.kind === "system" && q.action === "archiveProfile" && resourceId === "gestor_gabinete") v2Fail("PROFILE_PROTECTED");
           if (c.member.profileIds.includes(resourceId) &&
               !(await isMandatoPlanAdministrator(db, tx, c)))
             v2Fail("SELF_ESCALATION", "permission-denied");

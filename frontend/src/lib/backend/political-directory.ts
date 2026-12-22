@@ -35,7 +35,7 @@ export type Leader = {
   municipalityCodeDeclared: string | null;
   municipalityNameDeclared: string | null;
 };
-export type LeaderProfile = Leader & { revision: number; contactsAvailable: boolean };
+export type LeaderProfile = Leader & { revision: number; contactsAvailable: boolean; intakeReviewRequired?: boolean };
 export type DirectoryPage = { items: Leader[]; nextAfterId: string | null; scanned: number };
 export type DirectoryPosition = {
   draft: DirectoryFilters;
@@ -55,7 +55,7 @@ const leaderFields = [
   "id", "name", "active", "officeDeclared", "partyDeclared", "uf", "municipalityCodeDeclared",
   "municipalityNameDeclared", "revision", "provenance", "updatedAt",
 ];
-const basicProfileFields = [...leaderFields, "version", "contactsAvailable", "financialDataAvailable"];
+const basicProfileFields = [...leaderFields, "version", "contactsAvailable", "financialDataAvailable", "intakeReviewRequired"];
 const listFields = ["version", "items", "nextAfterId", "scanned", "total", "filterScope"];
 const validId = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -119,7 +119,29 @@ export async function getLeader(leaderId: string): Promise<LeaderProfile> {
   if (row.version !== 1 || row.id !== leaderId || typeof row.revision !== "number" ||
       !Number.isSafeInteger(row.revision) || row.revision < 0 ||
       (row.contactsAvailable !== undefined && typeof row.contactsAvailable !== "boolean")) throw new InvalidDirectoryResponse();
-  return { ...parseLeader(row, basicProfileFields), revision: row.revision, contactsAvailable: row.contactsAvailable === true };
+  return { ...parseLeader(row, basicProfileFields), revision: row.revision, contactsAvailable: row.contactsAvailable === true, intakeReviewRequired: row.intakeReviewRequired === true };
+}
+
+export const initialDirectoryFilters: DirectoryFilters = {
+  active: true, officeDeclared: "", partyDeclared: "", uf: "", municipalityCodeDeclared: "",
+};
+
+export function leaderDirectoryQuery(snapshotTimestamp: number, filters: DirectoryFilters, cursor: string | null) {
+  return {
+    queryKey: ["leader-directory", snapshotTimestamp, filters, cursor],
+    queryFn: () => listLeaders(filters, cursor),
+    staleTime: 30_000,
+    gcTime: 60_000,
+  };
+}
+
+export function leaderProfileQuery(leaderId: string) {
+  return {
+    queryKey: ["leader-profile", leaderId, "identity"],
+    queryFn: () => getLeader(leaderId),
+    staleTime: 15_000,
+    gcTime: 60_000,
+  };
 }
 
 export function directoryError(error: unknown, profile = false) {

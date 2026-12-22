@@ -429,3 +429,112 @@ test("callback sintético da Meta conclui vínculo no gabinete e retira o códig
     "year",
   );
 });
+
+test("menu antecipa resumo e distribuição padrão sem duplicar a abertura", async ({ page }) => {
+  const p = await persona(page, [...permissions, "orcamento.emendas.read"], ["political.myResult", "budget.dashboard"], false, (name, data) => {
+    if (name === "mandatoMyResult" && data.action === "get") return { result: overview };
+    if (name === "mandatoMyResult" && data.action === "territory") return { result: {
+      territory: { state: "available", total: 20, rows: [{ name: "Município antecipado", votes: 20 }] },
+    } };
+  });
+  await p.login("/dashboard");
+  await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+  const target = page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Atuação Política", exact: true });
+  await target.hover();
+  const count = (action: string) => p.calls.filter(call => call.name === "mandatoMyResult" && call.data.action === action).length;
+  await expect.poll(() => count("territory")).toBe(1);
+  expect(count("get")).toBe(1);
+  expect(p.calls.find(call => call.name === "mandatoMyResult" && call.data.action === "get")?.data).not.toHaveProperty("year");
+  await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+  await page.waitForTimeout(100);
+  await target.click();
+  await expect(page.getByRole("heading", { name: candidate.name })).toBeVisible();
+  await expect(page.getByText("Município antecipado").first()).toBeVisible();
+  expect(count("get")).toBe(1);
+  expect(count("territory")).toBe(1);
+  expect(p.calls.some(call => call.name === "mandatoMyResult" && ["searchCandidate", "saveBinding", "analyzeInstagram"].includes(call.data.action))).toBe(false);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+  await target.click();
+  await expect(page.getByRole("heading", { name: candidate.name })).toBeVisible();
+  await expect.poll(() => count("get")).toBe(2);
+  await page.getByRole("button", { name: "Atualizar Meu Resultado" }).click();
+  await expect.poll(() => count("get")).toBe(3);
+});
+
+test("benchmark da navegação Meu Resultado e Mapa Territorial", async ({ browser, baseURL }) => {
+  test.skip(!process.env.BENCH_POLITICAL_RESULTS, "Medição optativa em build local de produção.");
+  test.setTimeout(120_000);
+  const delayMs = 400;
+  const samples: { mode: string; overviewMs: number; territoryMs: number; mapMs: number }[] = [];
+  for (const mode of ["cold", "prefetch"]) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1366, height: 900 } });
+    try {
+      await page.addInitScript(saveData => {
+        Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData, effectiveType: "4g" } });
+      }, mode === "cold");
+      const p = await persona(page, [...permissions, "orcamento.emendas.read", "politica.territorio.read"],
+        ["political.myResult", "budget.dashboard", "political.territory"], false, async (name, data) => {
+          if (name === "mandatoMyResult" && ["get", "territory"].includes(data.action)) {
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+            if (data.action === "get") return { result: overview };
+            return { result: { territory: { state: "available", total: 20, rows: [{ name: "Município sintético medido", votes: 20 }] } } };
+          }
+          if (name === "mandatePublicData" && data.action === "politicians") {
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+            return { result: { rows: [{ id: "rep", name: "Representante sintético medido", office: "Deputado federal", party: "TESTE", status: "Em exercício" }], warnings: [], note: "Fonte sintética." } };
+          }
+        });
+      await p.login("/dashboard");
+      await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
+      async function measure(trigger: import("@playwright/test").Locator, markers: string[], actions: (() => number)[]) {
+        for (const count of actions) expect(count()).toBe(0);
+        await trigger.hover();
+        await page.waitForTimeout(1400);
+        for (const count of actions) expect(count()).toBe(mode === "prefetch" ? 1 : 0);
+        const start = performance.now();
+        await trigger.click();
+        const values = await Promise.all(markers.map(async marker => {
+          await page.getByText(marker, { exact: true }).first().waitFor({ state: "visible", timeout: 10_000 });
+          return Math.round(performance.now() - start);
+        }));
+        for (const count of actions) expect(count()).toBe(1);
+        return values;
+      }
+      const [overviewMs, territoryMs] = await measure(
+        page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Atuação Política", exact: true }),
+        [candidate.name, "Município sintético medido"], [
+          () => p.calls.filter(call => call.name === "mandatoMyResult" && call.data.action === "get").length,
+          () => p.calls.filter(call => call.name === "mandatoMyResult" && call.data.action === "territory").length,
+        ]);
+      const [mapMs] = await measure(page.getByRole("link", { name: "Mapa Territorial", exact: true }).first(),
+        ["Representante sintético medido"], [() => p.calls.filter(call => call.name === "mandatePublicData" && call.data.action === "politicians").length]);
+      samples.push({ mode, overviewMs, territoryMs, mapMs });
+    } finally {
+      await page.close();
+    }
+  }
+  console.log("BENCH_POLITICAL_RESULTS", JSON.stringify({ delayMs, samples }));
+});
+
+test("recusa da leitura antecipada impede exibição do resultado ao entrar", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const p = await persona(page, [...permissions, "orcamento.emendas.read"], ["political.myResult", "budget.dashboard"], false, async (name, data) => {
+    if (name === "mandatoMyResult" && data.action === "get") {
+      await pending;
+      return { error: { status: "PERMISSION_DENIED", message: "Permissão revogada" } };
+    }
+  });
+  await p.login("/dashboard");
+  const target = page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Atuação Política", exact: true });
+  await target.hover();
+  try {
+    await expect.poll(() => p.calls.filter(call => call.name === "mandatoMyResult" && call.data.action === "get")).toHaveLength(1);
+    await target.click();
+    await expect(page).toHaveURL(/\/meu-resultado$/);
+  } finally { release(); }
+  await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: candidate.name })).toHaveCount(0);
+  expect(p.calls.some(call => call.name === "mandatoMyResult" && call.data.action === "territory")).toBe(false);
+});

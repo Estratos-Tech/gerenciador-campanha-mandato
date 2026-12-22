@@ -57,7 +57,7 @@ export function CadastroLiderancaView() {
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               placeholder="Ex.: José Roberto Tavares"
-              className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+              className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Nome Completo"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -67,7 +67,7 @@ export function CadastroLiderancaView() {
                 type="text"
                 value={cargo}
                 onChange={(e) => setCargo(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Cargo / Função"
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -76,7 +76,7 @@ export function CadastroLiderancaView() {
                 type="text"
                 value={municipio}
                 onChange={(e) => setMunicipio(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Município"
               />
             </div>
           </div>
@@ -90,76 +90,6 @@ export function CadastroLiderancaView() {
           </div>
         </form>
       </GlassPanel>
-    </div>
-  );
-}
-
-export function AcervoFotosView() {
-  const [filterEvent, setFilterEvent] = useState("Todos");
-  const [selectedFoto, setSelectedFoto] = useState<{ title: string; evento: string; data: string; gradient: string } | null>(null);
-
-  const fotos = [
-    { id: 1, title: "Abertura Fórum Regional de Saúde", evento: "Campinas", data: "12/12/2026", pessoas: "Dep. Elena Vance, Pref. Carlos Mendes", gradient: "from-[#0A2A72] to-[#1D4ED8]" },
-    { id: 2, title: "Vistoria Obras Pavimentação Bairro Esperança", evento: "Sorocaba", data: "02/12/2026", pessoas: "Dep. Elena Vance, Marcos Aurélio", gradient: "from-[#047857] to-[#0D172B]" },
-    { id: 3, title: "Sessão CCJC — Relatoria Telemedicina", evento: "Brasília", data: "28/11/2026", pessoas: "Dep. Elena Vance", gradient: "from-[#1E355B] to-[#3B82F6]" },
-    { id: 4, title: "Encontro Santa Casa & Diretoria Clínica", evento: "Campinas", data: "21/11/2026", pessoas: "Dr. Ricardo Silveira, Dep. Elena Vance", gradient: "from-[#071E52] to-[#059669]" },
-  ].filter((f) => filterEvent === "Todos" || f.evento === filterEvent);
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Banco de Imagens Institucional"
-        title="Acervo de Fotos do Mandato"
-        description="Registros oficiais organizados por cidade, evento e lideranças marcadas."
-        actions={
-          <div className="flex gap-2">
-            {["Todos", "Campinas", "Sorocaba", "Brasília"].map((ev) => (
-              <button
-                key={ev}
-                type="button"
-                onClick={() => setFilterEvent(ev)}
-                className={
-                  filterEvent === ev
-                    ? "px-3 py-1 rounded-full prime-gradient text-light-on-primary text-label-sm"
-                    : "px-3 py-1 rounded-full bg-light-surface dark:bg-dark-surface atomic-border text-label-sm"
-                }
-              >
-                {ev}
-              </button>
-            ))}
-          </div>
-        }
-      />
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-        {fotos.map((f) => (
-          <CursorCard key={f.id} className="overflow-hidden flex flex-col">
-            <button
-              type="button"
-              onClick={() => setSelectedFoto(f)}
-              className={`h-44 w-full bg-gradient-to-br ${f.gradient} text-white p-4 flex flex-col justify-between text-left hover:opacity-95 transition-opacity`}
-            >
-              <div className="flex justify-between items-center w-full">
-                <span className="px-2 py-0.5 rounded-full bg-white/20 text-[11px]">{f.evento}</span>
-                <Camera className="w-4 h-4 opacity-80" />
-              </div>
-              <span className="font-headline text-title-md">{f.title}</span>
-            </button>
-            <div className="p-3 text-body-sm">
-              <p className="text-[12px] text-light-on-surface-variant">{f.pessoas}</p>
-              <span className="font-mono text-[11px] text-light-outline">{f.data}</span>
-            </div>
-          </CursorCard>
-        ))}
-      </div>
-
-      <Modal open={!!selectedFoto} onClose={() => setSelectedFoto(null)} title={selectedFoto?.title ?? ""}>
-        {selectedFoto && (
-          <div className={`h-64 rounded-md bg-gradient-to-br ${selectedFoto.gradient} text-white p-6 flex flex-col justify-end`}>
-            <span className="text-label-sm uppercase opacity-80">{selectedFoto.evento} • {selectedFoto.data}</span>
-            <h3 className="font-headline text-headline-md mt-1">{selectedFoto.title}</h3>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }
@@ -192,7 +122,7 @@ export function ComunicacaoSegmentadaView() {
               <select
                 value={canal}
                 onChange={(e) => setCanal(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Canal"
               >
                 <option>WhatsApp Institucional</option>
                 <option>E-mail Newsletter Regional</option>
@@ -204,7 +134,7 @@ export function ComunicacaoSegmentadaView() {
               <select
                 value={regiao}
                 onChange={(e) => setRegiao(e.target.value)}
-                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Segmento Territorial"
               >
                 <option>RMC Campinas (1.420 contatos)</option>
                 <option>Nordeste Paulista — Ribeirão (980 contatos)</option>
@@ -219,7 +149,7 @@ export function ComunicacaoSegmentadaView() {
               rows={4}
               value={mensagem}
               onChange={(e) => setMensagem(e.target.value)}
-              className="p-3 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+              className="p-3 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Conteúdo da Mensagem"
             />
           </div>
           <div className="flex justify-end">

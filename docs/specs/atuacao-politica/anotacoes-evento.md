@@ -2,7 +2,7 @@
 
 **Entrada no menu** `/anotacoes-evento`. **Destino da jornada** `Ata acessada pelo detalhe com eventId`.
 
-AnotacoesEventoView adiciona blocos em memória e alterna a conclusão por clique. O C08 não persiste ata.
+A ata privada persiste blocos por evento com autoria, revisão e recibos. O contrato aprovado está descrito na [seção AP10 do C08](../mandato-prime-events-contract.md#ata-privada-ap10).
 
 ## Cartão do Trello e checklists por etapa
 
@@ -50,3 +50,11 @@ Propor contrato privado de ata com leitura paginada, criação e atualização d
 ## Referências de implementação
 
 [Comparação visual](../atuacao-politica-stitch.md) · [Integração e permissões](../atuacao-politica-backend.md) · [Contrato C08](../mandato-prime-events-contract.md)
+
+## Entrega local de 21/12/2026
+
+Referência: projeto original Stitch `8312957410390299811`, variantes e hashes no [manifesto AP07–AP10](../../references/stitch/ap07-ap10/manifest.json). A exportação precedeu a transposição. Código em [EventsAndAgendaViews.tsx](../../../frontend/src/components/screens/EventsAndAgendaViews.tsx), cliente em [events.ts](../../../frontend/src/lib/backend/events.ts) e backend em [mandato-events.ts](../../../functions/src/mandato-events.ts).
+
+A verificação de backend executou nove testes no Firestore emulado de `demo-campanha-bb`, incluindo persistência, concorrência, autorização atual, isolamento de evento/tenant/raiz, paginação e horário real de check-in. A ata usa grants explícitos C02 v2; perfis legados não recebem acesso automaticamente. Testes do navegador e comparação visual são registrados separadamente; não há afirmação de homologação remota, deploy ou aceite humano.
+
+Mensagem sugerida para commit pela pessoa responsável: `feat(atuacao-politica): conectar agenda, cadastro, detalhe e ata privada de eventos`.

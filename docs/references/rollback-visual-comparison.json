@@ -1,0 +1,101 @@
+{
+  "method": "Same synthetic responses, fonts from published image, transitions settled before capture",
+  "comparisons": [
+    {
+      "scenario": "alertas-1280-false",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 912
+    },
+    {
+      "scenario": "alertas-1280-true",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 912
+    },
+    {
+      "scenario": "alertas-390-false",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 906
+    },
+    {
+      "scenario": "alertas-390-true",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 906
+    },
+    {
+      "scenario": "dashboard-1280-false",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 2080
+    },
+    {
+      "scenario": "dashboard-1280-true",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 2080
+    },
+    {
+      "scenario": "dashboard-390-false",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 3804
+    },
+    {
+      "scenario": "dashboard-390-true",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 3804
+    },
+    {
+      "scenario": "estrategias-1280-false",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 1111
+    },
+    {
+      "scenario": "estrategias-1280-true",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 1111
+    },
+    {
+      "scenario": "estrategias-390-false",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 1487
+    },
+    {
+      "scenario": "estrategias-390-true",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 1487
+    },
+    {
+      "scenario": "meu-perfil-1280-false",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 912
+    },
+    {
+      "scenario": "meu-perfil-1280-true",
+      "pixelIdentical": true,
+      "width": 1280,
+      "height": 912
+    },
+    {
+      "scenario": "meu-perfil-390-false",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 1123
+    },
+    {
+      "scenario": "meu-perfil-390-true",
+      "pixelIdentical": true,
+      "width": 390,
+      "height": 1123
+    }
+  ]
+}

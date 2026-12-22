@@ -7,10 +7,10 @@ import { useSearchParams } from 'next/navigation';
 import { useMandato } from '@/components/MandatoProvider';
 import { GlassPanel } from '@/components/ui/SpatialPrimitives';
 import { LegislativeWorkspace } from './LegislativeWorkspace';
+import { LegislativeMonitors } from './legislative-research/LegislativeMonitors';
 import styles from './legislative-research/workspace.module.css';
 import shellStyles from '@/components/navigation/figma-shell.module.css';
 
-const Monitors = dynamic(() => import('./legislative-research/LegislativeMonitors').then(module => module.LegislativeMonitors));
 const TopicNews = dynamic(() => import('./legislative-research/topic-news-search').then(module => module.TopicNewsSearch));
 
 export function ProducaoLegislativaView() {
@@ -34,7 +34,7 @@ export function MonitoramentoLegislativoView() {
     {tabHost && createPortal(tabs, tabHost)}
     <div className={shellStyles.monitorTabsMobile}>
       <nav aria-label="Área legislativa" className={shellStyles.mobileMonitorNav}>
-        {navigationContext?.destinationIds.includes('legislative.research') ? <Link href="/pesquisa-legislativa">Pesquisa e tramitação</Link> : navigationContext?.destinationIds.includes('legislative.production') ? <Link href="/producao-legislativa">Pesquisa e tramitação</Link> : <span aria-disabled="true">Pesquisa e tramitação</span>}
+        {navigationContext?.destinationIds.includes('legislative.research') ? <Link href="/pesquisa-legislativa">Pesquisa e tramitação</Link> : <span aria-disabled="true">Pesquisa e tramitação</span>}
         {navigationContext?.destinationIds.includes('legislative.drafts') ? <Link href="/cadastro-proposicao">Minutas</Link> : <span aria-disabled="true">Minutas</span>}
         <details>
           <summary>Monitoramento</summary>
@@ -43,6 +43,6 @@ export function MonitoramentoLegislativoView() {
       </nav>
     </div>
     <header className="legislative-page-heading"><h1>Monitoramento Legislativo</h1><p>Configure temas acompanhados, revise cobertura por fonte, acompanhe entregas via WhatsApp e consulte notícias relacionadas.</p></header>
-    <div className="legislative-workspace">{mode === 'news' ? <TopicNews key={`${user?.uid}:${tenantId}:${newsTopic}`} tenantId={tenantId} initialTopic={newsTopic} /> : <Monitors key={`${user?.uid}:${tenantId}:${initialTopic}`} initialTopic={initialTopic} onNews={(topic) => {setNewsTopic(topic); setMode('news');}} />}</div>
+    <div className="legislative-workspace">{mode === 'news' ? <TopicNews key={`${user?.uid}:${tenantId}:${newsTopic}`} tenantId={tenantId} initialTopic={newsTopic} /> : <LegislativeMonitors key={`${user?.uid}:${tenantId}:${initialTopic}`} initialTopic={initialTopic} onNews={(topic) => {setNewsTopic(topic); setMode('news');}} />}</div>
   </div>;
 }

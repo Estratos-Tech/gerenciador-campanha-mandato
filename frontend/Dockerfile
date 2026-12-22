@@ -18,10 +18,10 @@ COPY --chown=node:node functions/src/amendment-card /workspace/functions/src/ame
 FROM source AS development
 ENV NODE_ENV=development
 RUN mkdir -p .next
-EXPOSE 3000
+EXPOSE 5173
 HEALTHCHECK --interval=10s --timeout=5s --start-period=45s --retries=6 \
-  CMD node -e "fetch('http://127.0.0.1:3000/entrar',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
+  CMD node -e "fetch('http://127.0.0.1:5173/entrar',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "5173"]
 
 FROM source AS builder
 ARG NEXT_PUBLIC_FIREBASE_API_KEY

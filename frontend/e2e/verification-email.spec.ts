@@ -147,10 +147,12 @@ test("Meu Perfil oferece confirmação mesmo sem permissão de editar preferênc
 });
 
 test("login por senha com e-mail pendente abre gabinete já autorizado", async ({ page }) => {
-  await persona(page, [], ["budget.dashboard"], false, undefined, { emailVerified: false });
+  await persona(page, ["orcamento.emendas.read"], ["budget.dashboard"], false, undefined, { emailVerified: false });
   await page.goto("/entrar");
   await page.getByPlaceholder("nome@gabinete.leg.br").fill("persona@example.invalid");
   await page.getByPlaceholder("••••••••").fill("senha-sintetica");
   await page.getByRole("button", { name: "Entrar com E-mail e Senha" }).click();
+  await expect(page.getByText("E-mail com confirmação pendente",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"Entrar no Gabinete"}).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });

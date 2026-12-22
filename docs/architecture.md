@@ -8,6 +8,10 @@ A reconciliação administrativa C02 v1 do gabinete HML com administrador único
 
 O [ADR 063](adr/ADR-063-central-alertas-saude-entregas.md) define a leitura compartilhada entre sininho, Central e páginas por origem, com contagens independentes e recibos individuais. `mandatoDeliveryHealth` projeta metadados dos históricos canônicos de e-mail/WhatsApp e registra apenas os caminhos sem histórico. Autorizações administrativas, revisão por versão, idempotência dos testes e cobertura histórica seguem o [contrato](specs/delivery-health-contract.md). Abrir essas superfícies não coleta fontes nem dispara mensagens.
 
+## Permissões atuais dos planos
+
+O [ADR 068](adr/ADR-068-permissoes-atuais-do-plano.md) separa o catálogo funcional atual do histórico comercial C10. A autorização transacional resolve o plano de acesso vigente e lê suas permissões atuais, preservando perfis, preços e faturas. Remover Guarda-Chuva bloqueia a delegação imediatamente e suspende os vínculos na reconciliação.
+
 ## Visão geral
 
 A árvore ativa contém um backend Firebase multi-tenant. Firebase Auth identifica o usuário, Firestore armazena dados operacionais e Cloud Functions concentra autorização, integrações externas e tarefas agendadas. O Next.js em `frontend/` consome os contratos deste backend e possui imagens Docker de desenvolvimento/produção conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). [ADR 039](adr/ADR-039-retirada-vite-transicao-nextjs.md)
@@ -85,6 +89,10 @@ Push validado em `developer` publica Functions nomeadas, regras e índices em HM
 As integrações HML leem suas configurações protegidas no Firestore remoto pelo backend. A identidade inicial do Admin SDK e a raiz de criptografia continuam entregues pela infraestrutura antes do acesso ao banco. A leitura não possui fallback de projeto, ambiente ou tenant e não mantém cache de valores. Produção preserva a origem anterior. A decisão está no [ADR 014](adr/ADR-014-credenciais-firestore-hml.md), com contrato em [Integrações](integrations.md#credenciais-no-firestore-remoto-de-homologação).
 
 ## Emendas: coleta pública e materialização
+
+A posição na Câmara usa uma classificação pública compartilhada por exercício e uma projeção pessoal autorizada, conforme o [ADR 066](adr/ADR-066-classificacao-publica-camara.md).
+
+A abertura de documento do Dashboard e da Consulta usa o retrato autorizado conforme o [ADR 065](adr/ADR-065-ssr-emendas.md). A coleta periódica continua no backend.
 
 A consulta e os alertas de Emendas reutilizam Callables com a fronteira descrita no [modelo de segurança](security-model.md). Os destinos da interface constam no [guia do Next.js](specs/stitch-mapa-de-rotas.md).
 
@@ -165,7 +173,7 @@ A inspeção dos convites C10/C02 é pública mediante token. Aceite e retomada 
 O código importado está em `frontend/`, com sessão Firebase e adapters Callable conectados às telas originais do ZIP. A adaptação visual e funcional é parcial; veja a [análise por tela](specs/mandato-prime-frontend-integration.md). O empacotamento e a execução Docker usam `frontend/Dockerfile`, `compose.yaml` (dev) e `compose.prod.yaml` (standalone de produção), conforme o [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md). Em HML, a configuração preparada pelo [ADR 064](adr/ADR-064-nextjs-hosting-cloud-run-hml.md) mantém os sites Firebase Hosting e encaminha as rotas ao Next.js standalone no Cloud Run, preservando o webhook financeiro. O backend publicado permanece Firebase; nenhum corte de Hosting ocorreu e a publicação de produção continua pendente.
 
 
-A transição da administração global para grants vinculados ao IAM está em implementação local e descrita no [ADR 041](adr/ADR-041-superadmin-iam.md). O gate permanece desligado; a arquitetura vigente só muda após validação e corte autorizados.
+A transição da administração global para grants vinculados ao IAM está em implementação local e descrita no [ADR 041](adr/ADR-041-superadmin-iam.md). O gate permanece desligado; a arquitetura vigente só muda após validação e corte autorizados. A manutenção de perfis do gabinete pelo `gestor_gabinete`, inclusive perfis de sistema, segue o [ADR 071](adr/ADR-071-edicao-perfis-pelo-gestor.md).
 
 A edição da política IAM do projeto usa autorização delegada da conta proprietária via Resource Manager. A identidade de execução consulta a política e o Google Cloud executa a alteração em nome do proprietário. [ADR 042](adr/ADR-042-gestao-iam-delegada.md)
 
@@ -190,3 +198,13 @@ Território histórico, leitura/OAuth C02 do Instagram e análise pontual seguem
 O percentual histórico consulta o denominador oficial por cargo/turno/UF em arquivo TSE separado, nos limites do leitor ZIP existente, conforme o [ADR 055](adr/ADR-055-percentual-eleitoral-historico.md).
 
 O cargo eleitoral da candidatura pode variar por exercício sem alterar a identidade parlamentar do gabinete; a busca nos cargos parlamentares e a renovação de evidências seguem o [ADR 056](adr/ADR-056-cargo-eleitoral-por-exercicio.md).
+
+## Guarda-Chuva Parlamentar C12
+
+A administração delegada por vínculo, recurso do plano e contexto revogável segue o [ADR 067](adr/ADR-067-administracao-delegada-guarda-chuva.md) e o [contrato C12](specs/mandato-prime-umbrella-contract.md). A primeira superfície operacional permite gerenciar vínculos, convites, pagador e equipe do membro, revalidando o contexto no backend. A expansão aos demais módulos e a homologação real permanecem pendentes. A funcionalidade inicia desativada pela flag `MANDATO_UMBRELLA_ENABLED`.
+
+O [ADR 069](adr/ADR-069-guarda-chuva-sem-confirmacao-email.md) remove o requisito `emailVerified` dos fluxos C12, mantendo autenticação, plano, perfil e destinatário. Não altera os atributos Auth nem as políticas de outros módulos.
+
+## Autoridade visual
+
+O [ADR 070](adr/ADR-070-stitch-fonte-visual.md) integra o projeto original Stitch DESIGN_V2 como fonte única da apresentação. [DESIGN.md](../DESIGN.md) define geração, exportação, transposição e comparação obrigatória. Componentes, tokens e referências Figma existentes são implementação e histórico; regras de negócio, segurança e contratos continuam canônicos no Git.

@@ -24,12 +24,14 @@ import {
   Modal,
   PageHeader,
 } from "./ui/SpatialPrimitives";
+import { SpatialPagination } from "./ui/SpatialPagination";
 import { LoadingIndicator } from "./ui/LoadingIndicator";
 import {
   alertTypes,
   deliveryStates,
   alertLink,
   alertRequest,
+  alertFeedOptions,
   deliveryScope,
   normalizeAlert,
   useAlertAccess,
@@ -41,6 +43,7 @@ import {
 } from "@/lib/backend/alerts";
 import { callCallable, generateOperationId } from "@/lib/backend/callables";
 import { useMandato } from "./MandatoProvider";
+import { useIntentPrefetch } from "./useIntentPrefetch";
 
 const button =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded atomic-border bg-light-surface-variant/60 px-3 py-2 text-label-sm dark:bg-dark-surface-variant focus-visible:outline-2 focus-visible:outline-light-primary disabled:opacity-50";
@@ -257,10 +260,54 @@ export function AlertBell() {
   const [open, setOpen] = useState(false),
     summary = useAlertSummary();
   const data = useAlertFeeds(open ? summary.origins : []);
+  const client = useQueryClient();
+  const { authReady, accessLoading, accessError, sessionRevoked } = useMandato();
+  const scopeKey = JSON.stringify([summary.scope, summary.origins]);
+  const currentScope = useRef(scopeKey);
+  currentScope.current = scopeKey;
+  const preparation = useRef({
+    generation: 0,
+    pages: new Map<AlertOrigin, { updatedAt: number; expiresAt: number }>(),
+  });
+  const intent = useIntentPrefetch(authReady && !accessLoading && !accessError && !sessionRevoked && summary.origins.length > 0);
   useEffect(() => {
-    if (open)
-      for (const origin of summary.origins)
-        void data.feeds[origin].refetch({ cancelRefetch: false });
+    preparation.current = { generation: preparation.current.generation + 1, pages: new Map() };
+    return intent.cancel;
+  }, [scopeKey]);
+
+  function preparePreview() {
+    if (open) return;
+    intent.prepare(() => {
+      if (currentScope.current !== scopeKey) return;
+      const generation = preparation.current.generation;
+      for (const origin of summary.origins) {
+        const options = alertFeedOptions(summary.scope, summary.platform, origin);
+        if (client.getQueryData(options.queryKey) !== undefined) continue;
+        void client.fetchInfiniteQuery(options).then(() => {
+          const state = client.getQueryState(options.queryKey);
+          if (currentScope.current === scopeKey && generation === preparation.current.generation && state) {
+            preparation.current.pages.set(origin, { updatedAt: state.dataUpdatedAt, expiresAt: Date.now() + 10_000 });
+          }
+        }).catch(error => {
+          if (currentScope.current === scopeKey && ["permission-denied", "unauthenticated"].includes(error?.code)) {
+            void summary.revalidateAccess();
+          }
+        });
+      }
+    });
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    preparation.current.generation += 1;
+    for (const origin of summary.origins) {
+      const state = client.getQueryState(alertFeedOptions(summary.scope, summary.platform, origin).queryKey);
+      const prepared = preparation.current.pages.get(origin);
+      if (prepared && state && !state.isInvalidated && !state.error &&
+          prepared.updatedAt === state.dataUpdatedAt && prepared.expiresAt >= Date.now()) continue;
+      void data.feeds[origin].refetch({ cancelRefetch: false });
+    }
+    preparation.current.pages.clear();
   }, [open]);
   const [page, setPage] = useState(1),
     [preview, setPreview] = useState<{
@@ -361,11 +408,15 @@ export function AlertBell() {
     <DropdownPanel
       panelLabel="Notificações"
       align="center"
-      fixedHeight={360}
+      fixedHeight={540}
       panelClassName="!overflow-hidden !p-0"
       icon
+      onTriggerIntent={preparePreview}
+      onTriggerIntentEnd={intent.cancel}
       onOpen={() => {
+        intent.cancel();
         setOpen(true);
+        setPaging(true);
         setPage(1);
         setPreview({ page:1,events: [], hasNext: false, partial: false });
         void summary.refresh();
@@ -405,9 +456,9 @@ export function AlertBell() {
             aria-busy={paging}
           >
             {paging && (
-              <p role="status" className="px-2 py-2 text-body-sm">
-                Atualizando alertas…
-              </p>
+              <LoadingIndicator compact className="min-h-32">
+                <span className="sr-only">Atualizando alertas…</span>
+              </LoadingIndicator>
             )}
             {summary.origins
               .filter((origin) => data.feeds[origin].error)
@@ -468,26 +519,15 @@ export function AlertBell() {
             </ul>
           </div>
           <footer className="shrink-0 space-y-2 border-t border-light-outline-variant p-2 dark:border-dark-outline-variant">
-            <nav
-              aria-label="Páginas de notificações"
-              className="flex items-center justify-between gap-2"
-            >
-              <button
-                className={button}
-                disabled={page === 1 || paging}
-                onClick={() => {setPaging(true);setPage((value) => value - 1);}}
-              >
-                Anterior
-              </button>
-              <span className="text-label-sm">Página {preview.page}</span>
-              <button
-                className={button}
-                disabled={!preview.hasNext || paging}
-                onClick={() => {setPaging(true);setPage((value) => value + 1);}}
-              >
-                Próxima
-              </button>
-            </nav>
+            <SpatialPagination
+              label="Páginas de notificações"
+              page={preview.page}
+              onPageChange={nextPage => { setPaging(true); setPage(nextPage); }}
+              previousDisabled={page === 1}
+              nextDisabled={!preview.hasNext}
+              pending={paging}
+              className="gap-2"
+            />
             <Link
               href="/alertas"
               onClick={close}
@@ -591,10 +631,16 @@ export function AlertFeed({
         )}
       <GlassPanel className="flex flex-wrap items-center justify-between gap-3 p-3">
         <p className="text-label-sm">Página {pages.page} · {events.length} alerta(s) nesta página</p>
-        <nav aria-label="Paginação dos alertas" className="flex items-center gap-2">
-          <button type="button" className={button} disabled={pages.page<=1||pages.pending} onClick={()=>pages.change(pages.page-1)}>Anterior</button>
-          <button type="button" className={button} disabled={!pages.hasNext||pages.pending} onClick={()=>pages.change(pages.page+1)}>Próxima</button>
-        </nav>
+        <SpatialPagination
+          label="Paginação dos alertas"
+          page={pages.page}
+          onPageChange={page => pages.change(page)}
+          previousDisabled={pages.page <= 1}
+          nextDisabled={!pages.hasNext}
+          pending={pages.pending}
+          summary={`${events.length} alerta(s) nesta página`}
+          className="flex-1"
+        />
         {pages.pending&&<span role="status" className="text-label-sm">Carregando página…</span>}
       </GlassPanel>
       {detail?.program && (

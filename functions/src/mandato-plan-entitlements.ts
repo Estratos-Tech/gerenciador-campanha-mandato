@@ -1,6 +1,17 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
-import { V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
+import { V2_PERMISSIONS, V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
+const planPermissionIds = new Set([...V2_PERMISSIONS.map(p => p.id), "umbrella.manage"]);
+export async function readCurrentPlanPermissions(db: Firestore, tx: Transaction, planId: unknown): Promise<Set<string>> {
+  const unavailable = () => new HttpsError("failed-precondition", "Plano indisponível.", { reason: "POLICY_UNAVAILABLE" });
+  if (typeof planId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(planId)) throw unavailable();
+  const plan = (await tx.get(db.doc(`mandatoPlans/${planId}`))).data();
+  if (!plan || !["active", "archived"].includes(plan.status) ||
+      !Number.isSafeInteger(plan.revision) || plan.revision < 1 ||
+      !Array.isArray(plan.permissionIds) ||
+      plan.permissionIds.some((p: unknown) => typeof p !== "string" || !planPermissionIds.has(p))) throw unavailable();
+  return new Set(plan.permissionIds);
+}
 export const billingZone = "America/Sao_Paulo";
 export function civilDate(at = Date.now()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -53,6 +64,7 @@ export async function readMandatoPlanCeiling(
   tx: Transaction,
   tenantId: string,
   tenant: Record<string, any>,
+  at = Date.now(),
 ): Promise<Set<string> | null> {
   if (tenant.platformBillingVersion === undefined) return null;
   if (tenant.platformBillingVersion !== 1)
@@ -60,17 +72,18 @@ export async function readMandatoPlanCeiling(
       reason: "POLICY_UNAVAILABLE",
     });
   const agreement = (await tx.get(db.doc(`mandatoBillingAgreements/${tenantId}`))).data();
-  const terms = effectiveAccessTerms(agreement);
+  const terms = effectiveAccessTerms(agreement, civilDate(at).slice(0, 7), at);
   if (
     !terms ||
     !Array.isArray(terms.permissionIds) ||
-    terms.permissionIds.some((p: unknown) => typeof p !== "string")
+    terms.permissionIds.some((p: unknown) => typeof p !== "string") ||
+    typeof terms.planId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(terms.planId)
   )
     throw new HttpsError("failed-precondition", "Plano indisponível.", {
       reason: "POLICY_UNAVAILABLE",
     });
-  // ADR 059: Estratégias is a product entitlement for every active C10 plan.
-  // Keep the commercial term snapshot immutable; the member still needs an
-  // assigned profile carrying these actions.
-  return new Set([...terms.permissionIds, ...V2_STRATEGY_ACTIONS, ...V2_DELIVERY_ACTIONS]);
+  // ADR 068: the selected plan follows its current functional catalogue.
+  // Commercial terms, historical revisions and invoices remain unchanged.
+  const permissions = await readCurrentPlanPermissions(db, tx, terms.planId);
+  return new Set([...permissions, ...V2_STRATEGY_ACTIONS, ...V2_DELIVERY_ACTIONS]);
 }

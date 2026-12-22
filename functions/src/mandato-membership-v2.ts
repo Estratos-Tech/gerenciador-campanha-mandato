@@ -18,6 +18,7 @@ import { isCursorDocumentId } from "./mandato-page-cursor";
 type Actor = { uid: string; email?: string; emailVerified?: boolean };
 type Options = {
   enabled?: boolean;
+  umbrellaEnabled?: boolean;
   tokenKey?: Uint8Array;
   loadTokenKey?: () => Promise<Uint8Array>;
 };
@@ -177,6 +178,10 @@ export async function handleMandatoMembershipV2(
     if (!actor || !isCursorDocumentId(actor.uid)) v2Fail("AUTH_REQUIRED", "unauthenticated");
     if (!input || typeof input !== "object" || Array.isArray(input)) v2Invalid();
     const q = { ...(input as V2Data) };
+    const umbrellaToken = q.umbrellaToken;
+    if (umbrellaToken !== undefined && (!options.umbrellaEnabled || q.action === "acceptInvitation" || typeof umbrellaToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(umbrellaToken))) v2Fail("ACTION_FORBIDDEN", "permission-denied");
+    delete q.umbrellaToken;
+    const context = umbrellaToken === undefined ? undefined : { token: umbrellaToken, operation: q.action, umbrella: true };
     if (
       q.version !== 2 ||
       !Object.hasOwn(fields, q.action) ||
@@ -251,7 +256,7 @@ export async function handleMandatoMembershipV2(
         saved = (q.operationId ? await tx.get(op) : undefined)?.data();
       if (q.action === "inspectMembershipOperation" && saved) {
         const r = receipt(saved, actor.uid, q.operationId),
-          c = await readMandatoV2Context(db, tx, actor.uid);
+          c = await readMandatoV2Context(db, tx, actor.uid, context);
         if (c.tenantId !== saved.tenantId) v2Fail("ACTION_FORBIDDEN", "permission-denied");
         if (saved.action !== "acceptInvitation") authorize(c, saved.action, saved.active);
         return r;
@@ -260,7 +265,7 @@ export async function handleMandatoMembershipV2(
         if (saved.requestHash !== requestHash || saved.action !== q.action)
           v2Fail("IDEMPOTENCY_CONFLICT", "aborted");
         const r = receipt(saved, actor.uid, q.operationId),
-          c = await readMandatoV2Context(db, tx, actor.uid);
+          c = await readMandatoV2Context(db, tx, actor.uid, context);
         if (c.tenantId !== saved.tenantId) v2Fail("ACTION_FORBIDDEN", "permission-denied");
         if (saved.action !== "acceptInvitation") authorize(c, saved.action, saved.active);
         if (["createInvitation", "reissueInvitation"].includes(q.action)) {
@@ -297,12 +302,14 @@ export async function handleMandatoMembershipV2(
           row.state !== "pending" ||
           row.expiresAt.toMillis() <= Date.now() ||
           row.keyHash !== keyHash(key!) ||
-          row.tokenHash !== hash(q.token) ||
-          row.recipientHash !== recipient(key!, email(actor.email))
+          row.tokenHash !== hash(q.token)
         )
           v2Fail("INVITATION_UNAVAILABLE");
+        if (row.recipientHash !== recipient(key!, email(actor.email)))
+          v2Fail("INVITATION_IDENTITY_MISMATCH", "permission-denied");
         if (row.issuerUid === actor.uid) v2Fail("SELF_ESCALATION", "permission-denied");
-        const c = await readMandatoV2Context(db, tx, row.issuerUid);
+        if (row.umbrellaBinding && !options.umbrellaEnabled) v2Fail("INVITATION_UNAVAILABLE");
+        const c = await readMandatoV2Context(db, tx, row.issuerUid, row.umbrellaBinding ? { token: undefined, operation: "acceptInvitation", umbrellaBinding: row.umbrellaBinding } : undefined);
         authorize(c, "createInvitation");
         if (c.tenantId !== index.tenantId) v2Fail("POLICY_UNAVAILABLE");
         await profiles(tx, c, row.profileIds, row.profiles);
@@ -368,7 +375,7 @@ export async function handleMandatoMembershipV2(
         });
         return result;
       }
-      const c = await readMandatoV2Context(db, tx, actor.uid);
+      const c = await readMandatoV2Context(db, tx, actor.uid, context);
       if (q.action === "inspectMembershipOperation")
         return { version: 2, operationId: q.operationId, status: "unknown" };
       if (q.action === "getInvitation") {
@@ -441,6 +448,7 @@ export async function handleMandatoMembershipV2(
             schemaVersion: 2,
             tenantId: c.tenantId,
             issuerUid: actor.uid,
+            ...(c.umbrellaBinding ? { umbrellaBinding: c.umbrellaBinding } : {}),
             profileIds: q.profileIds,
             profiles: refs,
             recipientHash: q.recipientHash,
@@ -458,6 +466,7 @@ export async function handleMandatoMembershipV2(
             if (row.issuerUid !== actor.uid) v2Fail("ACTION_FORBIDDEN", "permission-denied");
             row = {
               ...row,
+              ...(c.umbrellaBinding ? { umbrellaBinding: c.umbrellaBinding } : {}),
               profiles: await profiles(tx, c, row.profileIds),
               expiresAt: q.expiresAt,
               keyHash: keyHash(key!),

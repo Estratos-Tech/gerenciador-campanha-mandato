@@ -2,7 +2,7 @@
 
 **Entrada no menu** `/portaria-checkin`. **Destino da jornada** `/eventos/portaria?event=<id>`.
 
-Na prévia, simular leitura marca o primeiro pendente. O C08 confirma check-in manual.
+O operador escolhe o evento, localiza a inscrição nominal na lista paginada e confirma a presença. Após a confirmação do C08, a portaria atualiza a inscrição e os totais do evento. A interface bloqueia nova confirmação de presença já registrada. O cenário AP12 em `frontend/e2e/ap11-ap12.spec.ts` cobre a jornada com dados sintéticos.
 
 ## Cartão do Trello e checklists por etapa
 

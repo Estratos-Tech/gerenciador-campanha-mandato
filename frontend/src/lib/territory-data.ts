@@ -46,10 +46,19 @@ async function read(path: string): Promise<any> {
           throw Error("Acervo histórico indisponível. Tente novamente.");
         return response.json();
       })
-      .catch(error => { files.delete(path); throw error; });
+      .catch(error => { if (files.get(path) === pending) files.delete(path); throw error; });
     files.set(path, pending);
   }
   return files.get(path);
+}
+
+export function prepareMunicipalityIndex() {
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  if (document.hidden || connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
+  // A speculative failure must allow the requested read to retry.
+  void read("municipalities.json").catch(() => undefined);
 }
 
 export async function loadTerritoryHistory(year: number, uf: string, municipality?: string): Promise<TerritoryResult> {

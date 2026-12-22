@@ -88,7 +88,12 @@ test("tempo da primeira página da aba do dossiê", async ({ page }) => {
     false,
     async (n, d) => {
       if (n === "mandatoPolitical" && d.action === "getLeader")
-        return { result: { id: "alpha", name: "Ana" } };
+        return { result: {
+          version: 1, id: "alpha", name: "Liderança sintética", active: true, revision: 1,
+          officeDeclared: "councillor", partyDeclared: "TESTE", uf: "SP",
+          municipalityCodeDeclared: "3550308", municipalityNameDeclared: "São Paulo",
+          provenance: "CABINET_DECLARATION", updatedAt: null, contactsAvailable: false,
+        } };
       if (
         n === "mandatoPoliticalRelations" &&
         d.action === "listAmendmentSummaries"
@@ -100,7 +105,7 @@ test("tempo da primeira página da aba do dossiê", async ({ page }) => {
     },
   );
   await p.login("/liderancas/alpha");
-  const tab = page.getByRole("button", { name: "Emendas", exact: true }),
+  const tab = page.getByRole("tab", { name: "Emendas", exact: true }),
     card = page.getByRole("heading", { name: /Emenda 2026/ }).first();
   await tab.waitFor();
   const begin = performance.now();
@@ -108,7 +113,7 @@ test("tempo da primeira página da aba do dossiê", async ({ page }) => {
   await card.waitFor();
   const cold = performance.now() - begin,
     coldBytes = bytes;
-  await tab.click();
+  await page.getByRole("tab", { name: "Notas", exact: true }).click();
   await card.waitFor({ state: "detached" });
   const start = performance.now();
   await tab.evaluate((b) => (b as HTMLElement).click());

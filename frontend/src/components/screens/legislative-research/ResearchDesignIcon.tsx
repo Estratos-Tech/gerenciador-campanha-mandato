@@ -15,7 +15,7 @@ export function ResearchDesignIcon({name}: {name:keyof typeof assets}) {
   return <img src={'/assets/figma/legislative-research/'+assets[name]} alt="" aria-hidden="true" width={18} height={18} style={{display:'inline-block',flexShrink:0,verticalAlign:'middle'} as CSSProperties} />;
 }
 export const researchNavigationIcons: Record<string,keyof typeof assets> = {
- '/pesquisa-legislativa':'research', '/producao-legislativa':'production',
+ '/pesquisa-legislativa':'research',
  '/cadastro-proposicao':'draft','/monitoramento-legislativo':'monitor',
  '/posicao-camara':'chamber','/gestao-acessos':'team',
 };

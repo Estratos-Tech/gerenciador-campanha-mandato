@@ -453,3 +453,49 @@ test("dossiê lê cartões e detalhes apenas do vínculo ativo autorizado", asyn
   await assert.rejects(f.call(list),{code:"permission-denied"});
   await assert.rejects(f.call(detail),{code:"permission-denied"});
 });
+
+test("propostas do gabinete: lote atômico, recibo, isolamento, desvinculação e permissão", async () => {
+  const f = await setup(), other = await setup();
+  const sources = [{source:"transparencia", status:"ok"}];
+  const rows = require("../lib/amendments-unified").mergeAmendments(["001", "002"].map(proposalNumber => ({
+    id:proposalNumber, proposalNumber, source:"transparencia", amendment:f.amendment, year:2026,
+    beneficiary:"Município", amendmentAttributedAmount:1250, proposalPublishedPaid:500, status:"Proposta", date:"", amount:null, payment:false, detail:""
+  })), 2026, "1234", sources);
+  const revision = await require("../lib/amendment-saved-read").stageSavedRevision(f.scope, rows, [], sources, new Date());
+  await f.scope.update({consultationRevision:revision, consultationSources:sources});
+  const options = {action:"listProposalOptions", leaderId:f.leaderId, year:2026};
+  const {items} = await f.call(options);
+  assert.equal(items.length, 2);
+  const request = { action:"linkProposals", leaderId:f.leaderId, operationId:randomUUID(), expectedRevision:0,
+    proposals:items.map(({id,amendment})=>({id,amendment})) };
+  const list = {action:"listRelations", leaderId:f.leaderId, kind:"proposal"};
+  await assert.rejects(other.call({...request,leaderId:other.leaderId}), {code:"not-found"});
+  await assert.rejects(f.call({...request, proposals:[request.proposals[0],{id:"a".repeat(64),amendment:f.amendment}]}), {code:"not-found"});
+  assert.equal((await f.call(list)).items.length,0);
+  const result = await f.call(request);
+  assert.deepEqual(await f.call(request), result);
+  const linked = (await f.call(list)).items;
+  assert.equal(linked.length,2);
+  for (const item of linked) {
+    assert.equal(item.target.amendment, f.amendment);
+    assert.deepEqual(item.target.amounts,{registered:1250,paid:500});
+    assert.ok(Number.isFinite(Date.parse(item.createdAt)));
+    assert.equal(item.updatedAt, item.createdAt);
+  }
+  const newer = linked[1].id;
+  await f.profile.collection("relations").doc(newer).update({updatedAt: Timestamp.fromMillis(Date.now() + 1000)});
+  const firstPage = await f.call({...list,limit:1});
+  assert.equal(firstPage.items[0].id, newer);
+  assert.equal((await f.call({...list,limit:1,afterId:firstPage.nextAfterId})).items[0].id,linked[0].id);
+  await f.call({action:"unlinkRelation",leaderId:f.leaderId,relationId:items[0].id,operationId:randomUUID(),expectedRevision:1});
+  assert.equal((await f.call(list)).items.length,1);
+  const history = {...list, active:false};
+  const removed = (await f.call(history)).items;
+  assert.equal(removed.length,1);
+  assert.equal(removed[0].active,false);
+  assert.equal(removed[0].targetState,"unlinked");
+  assert.deepEqual(removed[0].target,linked.find(item=>item.id===items[0].id).target);
+  await db.doc("users/"+f.uid).update({profileIds:["articulacao_territorial"]});
+  await assert.rejects(f.call(history), {code:"permission-denied"});
+  await assert.rejects(f.call(options), {code:"permission-denied"});
+});

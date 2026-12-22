@@ -3,6 +3,7 @@ import { test, expect, Page } from "@playwright/test";
 // Browser journeys with real Firebase Web SDK and synthetic HTTP responses.
 // These tests do not prove deployed authorization, gates or external data sources.
 import { persona } from "./support/persona";
+import { platformPersona } from "./support/platform";
 
 test("interface original de login preservada, sem workspace paralelo", async ({
   page,
@@ -10,7 +11,7 @@ test("interface original de login preservada, sem workspace paralelo", async ({
   await persona(page, [], []);
   await page.goto("/entrar");
   await expect(
-    page.getByRole("button", { name: "Entrar com Google (Firebase Auth)" }),
+    page.getByRole("button", { name: "Entrar com Google" }),
   ).toBeVisible();
   await expect(page.locator(".prime-app,.prime-integration")).toHaveCount(0);
 });
@@ -35,33 +36,16 @@ for (const failedCall of ["getMandatoAccess", "mandatoTeam"] as const) {
     await expect(page.getByText("Ir para Ativação")).toHaveCount(0);
   });
 }
-test("agenda original usa eventos do backend e restaura sessão", async ({
-  page,
-}) => {
-  const p = await persona(
-    page,
-    ["politica.eventos.read"],
-    ["political.events"],
-  );
+test("agenda de eventos restaura a sessão sem alterar eventos",async({page})=>{
+  const p=await persona(page,["politica.eventos.read"],["political.events"]);
   await p.login("/agenda-eventos");
-  await expect(
-    page.getByRole("heading", { name: "Encontro institucional de teste" }),
-  ).toBeVisible();
-  if (process.env.PRIME_CAPTURE_SCREENSHOT)
-    await page.screenshot({
-      path: process.env.PRIME_CAPTURE_SCREENSHOT,
-      fullPage: true,
-    });
+  await expect(page.getByRole("heading",{name:"Agenda de Eventos do Mandato",exact:true})).toBeVisible();
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Encontro institucional de teste" }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Fórum Regional de Saúde & Entrega de Emendas", {
-      exact: true,
-    }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading",{name:"Agenda de Eventos do Mandato",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="saveEvent")).toBe(false);
+  await expect.poll(()=>p.calls.some(c=>c.data.action==="listEvents")).toBe(true);
 });
+
 test("URL direta não concede acesso a equipe", async ({ page }) => {
   const p = await persona(
     page,
@@ -70,57 +54,35 @@ test("URL direta não concede acesso a equipe", async ({ page }) => {
   );
   await p.login("/gestao-acessos");
   await expect(
-    page.getByText("Nenhuma página disponível para o seu perfil", {
+    page.getByText("Acesso indisponível", {
       exact: true,
     }),
   ).toBeVisible();
   expect(p.calls.some((c) => c.data.action === "listMembers")).toBe(false);
 });
-test("formulário original de evento persiste pelo contrato", async ({
-  page,
-}) => {
-  const p = await persona(
-    page,
-    ["politica.eventos.read", "politica.eventos.write"],
-    ["political.events"],
-  );
+test("cadastro de evento não grava eventos",async({page})=>{
+  const p=await persona(page,["politica.eventos.read", "politica.eventos.write"],["political.events"]);
   await p.login("/cadastro-evento");
-  await page
-    .getByPlaceholder(
-      "Ex.: Entrega de Ambulâncias & Prestação de Contas Regional",
-    )
-    .fill("Evento criado no formulário original");
-  const form = page.locator("form");
-  await form.locator("input[type=text]").nth(1).fill("Auditório");
-  await form.locator("input[type=datetime-local]").fill("2026-12-20T14:30");
-  await page
-    .getByRole("button", { name: "Salvar Evento", exact: true })
-    .click();
-  await expect
-    .poll(() => p.calls.some((c) => c.data.action === "saveEvent"))
-    .toBe(true);
-  expect(
-    p.calls.find((c) => c.data.action === "saveEvent")?.data.fields
-      .publicRegistrationEnabled,
-  ).toBe(false);
+  await expect(page.getByRole("heading",{name:"Cadastro de Evento",exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Cadastro de Evento",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="saveEvent")).toBe(false);
 });
+
 test("minuta é salva na tela original sem protocolo oficial", async ({
   page,
 }) => {
   const p = await persona(
     page,
-    ["legislativo.minutas.write"],
+    ["legislativo.proposicoes.read", "legislativo.minutas.write"],
     ["legislative.drafts"],
   );
   await p.login("/cadastro-proposicao");
+  await page.getByRole("button",{name:"Nova minuta",exact:true}).last().click();
+  await page.getByLabel("Título",{exact:true}).fill("Minuta de teste");
+  await page.getByLabel("Texto da minuta",{exact:true}).fill("Texto de trabalho");
   await page
-    .getByPlaceholder(
-      "Ex.: Política de Prontuário Unificado em Consórcios Regionais",
-    )
-    .fill("Minuta de teste");
-  await page.getByPlaceholder("Dispõe sobre...").fill("Texto de trabalho");
-  await page
-    .getByRole("button", { name: "Salvar Minuta", exact: true })
+    .getByRole("button", { name: "Salvar minuta", exact: true })
     .click();
   await expect
     .poll(() => p.calls.some((c) => c.data.action === "saveDraft"))
@@ -141,90 +103,45 @@ test("liderança usa cadastro original e não cria usuário Auth", async ({
     ["political.leaders"],
   );
   await p.login("/cadastro-lideranca");
-  await page
-    .getByPlaceholder("Ex.: José Roberto Tavares")
-    .fill("Nova liderança");
-  await page
-    .getByRole("button", { name: "Salvar Liderança", exact: true })
-    .click();
+  await page.getByLabel("Nome completo").fill("Nova liderança");
+  await page.getByLabel("UF",{exact:true}).selectOption("SP");
+  await page.getByLabel("Código IBGE (7 dígitos)").fill("3509502");
+  await page.getByLabel("Município declarado").fill("Campinas");
+  await page.getByRole("button",{name:"Revisar dados"}).click();
+  expect(p.calls.some(c=>c.data.action==="createLeader")).toBe(false);
+  await page.getByRole("button",{name:"Confirmar cadastro"}).click();
   await expect
     .poll(() => p.calls.some((c) => c.data.action === "createLeader"))
     .toBe(true);
 });
-test("recepção original usa projeção mínima do backend", async ({ page }) => {
-  const p = await persona(
-    page,
-    ["politica.recepcao.read", "politica.atendimentos.create"],
-    ["political.reception"],
-  );
+test("recepção não grava atendimentos",async({page})=>{
+  const p=await persona(page,["politica.recepcao.read", "politica.atendimentos.create"],["political.reception"]);
   await p.login("/modo-recepcao");
-  await expect(
-    page.getByRole("heading", { name: "Liderança de teste" }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Registrar atendimento", exact: true })
-    .click();
-  await expect
-    .poll(() => p.calls.some((c) => c.data.action === "createAttendance"))
-    .toBe(true);
-  expect(p.calls.some((c) => c.data.action === "getLeaderContacts")).toBe(
-    false,
-  );
-});
-test("portaria original registra presença sem simular QR", async ({ page }) => {
-  const p = await persona(
-    page,
-    ["politica.eventos.read", "politica.eventos.write"],
-    ["political.eventCheckIn"],
-  );
-  await p.login(
-    "/portaria-checkin?eventId=1cb3b53f-bd5a-4fb1-b414-44d7e484c5b1",
-  );
-  await expect(
-    page.getByRole("heading", { name: "Inscrito de teste" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Check-in", exact: true }).click();
-  await expect
-    .poll(() => p.calls.some((c) => c.data.action === "checkIn"))
-    .toBe(true);
-  await expect(
-    page.getByRole("button", { name: "Leitura QR indisponível" }),
-  ).toBeDisabled();
+  await expect(page.getByRole("heading",{name:"Fila de atendimento",exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Fila de atendimento",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="createAttendance")).toBe(false);
+  await expect.poll(()=>p.calls.some(c=>c.data.action==="listAttendance")).toBe(true);
 });
 
-test("inscrição usa o formulário original e consentimento de participação", async ({
-  page,
-}) => {
-  const p = await persona(page, [], []);
-  await page.goto("/inscricao-publica?convite=synthetic");
-  await expect(
-    page.getByRole("heading", { name: "Evento de teste", exact: true }),
-  ).toBeVisible();
-  await page
-    .getByPlaceholder("Nome completo", { exact: true })
-    .fill("Pessoa de teste");
-  expect(
-    await page
-      .locator("form")
-      .evaluate((f: HTMLFormElement) => f.checkValidity()),
-  ).toBe(true);
-  await page
-    .getByRole("button", {
-      name: "Inscrever-se e Aceitar Participação",
-      exact: true,
-    })
-    .click();
-  await expect
-    .poll(() => p.calls.some((c) => c.data.action === "registerPublic"))
-    .toBe(true);
-  expect(
-    p.calls.find((c) => c.data.action === "registerPublic")?.data.consents,
-  ).toEqual({
-    participation: true,
-    whatsapp: false,
-    email: false,
-    photos: false,
-  });
+test("portaria não registra presenças",async({page})=>{
+  const p=await persona(page,["politica.eventos.read", "politica.eventos.write"],["political.eventCheckIn"]);
+  await p.login("/portaria-checkin");
+  await expect(page.getByRole("heading",{name:"Portaria & Check-in",exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Portaria & Check-in",exact:true})).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="checkIn")).toBe(false);
+  await expect.poll(()=>p.calls.some(c=>c.data.action==="listEvents")).toBe(true);
+});
+
+test("inscrição pública não recebe dados pessoais",async({page})=>{
+  const p=await persona(page,[],[]);
+  await p.login("/inscricao-publica?convite=synthetic");
+  await expect(page.getByText(/Convite inválido/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Convite inválido/)).toBeVisible();
+  expect(p.calls.some(c=>c.data.action==="register")).toBe(false);
+  expect(p.calls.some(c=>c.name==="mandatoEvents")).toBe(false);
 });
 
 test("equipe original exibe apenas membros retornados e respeita grants", async ({
@@ -236,11 +153,11 @@ test("equipe original exibe apenas membros retornados e respeita grants", async 
     page.getByText("Assessor de teste", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Convidar Assessor", exact: true }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Convidar membro", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Suspender", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(page.getByText("Dep. Elena Vance", { exact: true })).toHaveCount(
     0,
   );
@@ -330,8 +247,8 @@ test("atualização das fontes exige gestão de integrações", async ({ page })
   await p.login("/consulta-emendas");
   await page.getByRole("button", { name: "Atualizar fontes" }).click();
   await expect.poll(() => p.calls.some(call => call.name === "manageAmendments" && call.data.action === "sync" && call.data.year === 2026)).toBe(true);
-  await expect(page.getByRole("progressbar", { name: "Etapas da coleta" })).toHaveAttribute("aria-valuenow", "3");
-  await expect(page.getByRole("main").getByText("3 de 12 etapas")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Progresso da atualização do retrato" })).toHaveAttribute("value", "3");
+  await expect(page.getByText("3 de 12 etapas",{exact:true})).toBeVisible();
   await expect(page.getByRole("button", { name: "Atualizar fontes" })).toBeDisabled();
   releaseSync();
   await expect(page.getByRole("button", { name: "Atualizar fontes" })).toBeEnabled();
@@ -354,7 +271,7 @@ test("Kanban original move apenas etapa interna com revisão", async ({
     ["budget.tracking"],
   );
   await p.login("/acompanhamento-kanban");
-  await expect(page.getByText("202641200018", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link",{name:"202641200018",exact:true})).toBeVisible();
   await page.getByRole("button", { name: "Avançar →", exact: true }).click();
   await expect
     .poll(() => p.calls.some((c) => c.data.action === "moveTrackedAmendment"))
@@ -391,12 +308,13 @@ test("nota na tela original usa identificador idempotente próprio", async ({
   const p = await persona(
     page,
     ["orcamento.emendas.read", "orcamento.registros.write"],
-    ["budget.amendments"],
+    ["budget.tracking"],
   );
-  await p.login("/detalhe-emenda?codigo=202641200018");
-  await page.locator("textarea").fill("Nota interna de teste");
+  await p.login("/acompanhamento-kanban");
+  await page.getByRole("button",{name:"Abrir cartão 202641200018"}).click();
+  await page.getByRole("dialog").locator("textarea").fill("Nota interna de teste");
   await page
-    .getByRole("button", { name: "Registrar anotação", exact: true })
+    .getByRole("button", { name: "Adicionar anotação", exact: true })
     .click();
   await expect
     .poll(() => p.calls.some((c) => c.data.action === "addTrackedNote"))
@@ -416,7 +334,7 @@ test("ativação original inspeciona convite antes de liberar Google", async ({
   );
   await expect(
     page.getByRole("button", {
-      name: "Entrar com Google (Firebase Auth)",
+      name: "Entrar com Google",
       exact: true,
     }),
   ).toBeEnabled();
@@ -429,8 +347,9 @@ test("ativação original inspeciona convite antes de liberar Google", async ({
 test("superadmin original consulta somente a projeção administrativa", async ({
   page,
 }) => {
-  const p = await persona(page, [], [], true);
+  const p = await platformPersona(page);
   await p.login("/superadmin-console");
+  await page.getByRole("button",{name:"Suporte",exact:true}).click();
   await expect
     .poll(() =>
       p.calls.some(
@@ -439,7 +358,7 @@ test("superadmin original consulta somente a projeção administrativa", async (
     )
     .toBe(true);
   await expect(
-    page.getByText("Mandato Prime • Superadmin", { exact: true }),
+    page.getByRole("heading",{name:"Gabinetes na Plataforma (mandatoPlatform)"}),
   ).toBeVisible();
   await expect(
     page.getByText("mp.leg.br/onboarding/tok_8f42a9", { exact: true }),
@@ -468,67 +387,55 @@ test("pagamentos sem transporte não executam operação bancária", async ({
   );
   await p.login("/pagamentos");
   await expect(
-    page.getByText("Nenhuma página disponível para o seu perfil", {
+    page.getByText("Acesso indisponível", {
       exact: true,
     }),
   ).toBeVisible();
   expect(p.calls.some((c) => /bb|payment|finance/i.test(c.name))).toBe(false);
 });
 
-test("QR original é gerado localmente a partir da credencial autorizada", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const p = await persona(
-    page,
-    ["politica.liderancas.read", "politica.liderancas.write"],
-    ["political.leaders"],
-  );
-  await p.login("/cartao-qr-assessor");
-  await page
-    .getByRole("button", { name: "Copiar Link QR", exact: true })
-    .click();
-  await expect(
-    page.getByAltText("QR do link autorizado de captação"),
-  ).toBeVisible();
-  expect(
-    p.calls.find(
-      (c) => c.name === "mandatoIntake" && c.data.action === "createLink",
-    )?.data.operationId,
-  ).toMatch(/^[a-f0-9-]{36}$/);
+test("módulo financeiro não aparece nem abre sem permissão", async ({ page }) => {
+  const p = await persona(page, ["orcamento.emendas.read"], ["budget.dashboard"]);
+  await p.login("/dashboard");
+
+  await expect(page.getByRole("link", { name: "Financeiro do Gabinete" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Pagamentos & Remessas" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Reembolsos & Notas" })).toHaveCount(0);
+
+  for (const route of ["/financeiro", "/pagamentos", "/reembolsos"]) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { name: "Acesso indisponível", exact: true })).toBeVisible();
+  }
+  expect(p.calls.some((c) => /bb|payment|finance/i.test(c.name))).toBe(false);
 });
-test("comunicação original prepara aviso e não anuncia envio externo", async ({
-  page,
-}) => {
-  const p = await persona(
-    page,
-    [
-      "politica.eventos.read",
-      "politica.segmentos.read",
-      "politica.comunicacao.send",
-    ],
-    ["political.communications"],
-  );
-  await p.login("/comunicacao-segmentada");
-  const select = page.locator("form select").nth(1);
-  await expect(select.locator("option")).toHaveCount(2);
-  await select.selectOption("1cb3b53f-bd5a-4fb1-b414-44d7e484c5b1");
-  await page
-    .getByRole("button", { name: "Preparar Aviso Operacional", exact: true })
-    .click();
-  await expect(
-    page.getByText(
-      "Aviso preparado; transporte não configurado. Nenhuma mensagem foi enviada.",
-      {
-        exact: true,
-      },
-    ),
-  ).toBeVisible();
-  expect(
-    p.calls.find((c) => c.data.action === "prepareNotice")?.data,
-  ).toMatchObject({
-    channel: "whatsapp",
-    registrationIds: ["93ca25b5-27ef-4928-9b02-f44669df7319"],
+
+test("captação QR não emite credenciais ao abrir ou recarregar o cartão", async ({ page }) => {
+  const p = await persona(page, ["politica.liderancas.read", "politica.liderancas.write"], ["political.leaders"], false, (name, data) => {
+    if (name !== "mandatoIntake") return;
+    if (data.action === "listLinks") return { result: { version: 1, items: [], nextAfterLinkId: null } };
+    if (data.action === "listCaptures") return { result: { version: 1, items: [], nextAfterId: null } };
   });
+  await p.login("/cartao-qr-assessor");
+  for (const attempt of [1, 2]) {
+    if (attempt === 2) await page.reload();
+    await expect(page.getByRole("heading", { name: "Cartão Privado do Assessor & Capturas" })).toBeVisible();
+    await expect.poll(() => p.calls.filter(c => c.data.action === "listLinks").length).toBe(attempt);
+  }
+  expect(p.calls.filter(c => c.name === "mandatoIntake" && !["listLinks", "listCaptures"].includes(String(c.data.action)))).toEqual([]);
+});
+
+test("captação QR sem permissão não consulta capturas nem links", async ({ page }) => {
+  const p = await persona(page, ["politica.eventos.read"], ["political.events"]);
+  await p.login("/cartao-qr-assessor");
+  await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toBeVisible();
+  expect(p.calls.filter(c => c.name === "mandatoIntake")).toEqual([]);
+});
+
+test("comunicação pendente não prepara nem envia mensagens",async({page})=>{
+  const p=await persona(page,["politica.eventos.read", "politica.segmentos.read", "politica.comunicacao.send"],["political.communications"]);
+  await p.login("/comunicacao-segmentada");
+  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Tela em integração"})).toBeVisible();
+  expect(p.calls.filter(c=>!["getMandatoAccess","mandatoTeam","mandatoSelf","manageAmendments","mandatoAlertCenter"].includes(c.name))).toEqual([]);
 });

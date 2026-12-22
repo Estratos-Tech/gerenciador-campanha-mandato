@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { budgetSummaryOptions } from "@/lib/budget-query-options";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {SourceHealthData} from "@/components/OfficialSourceHealth";
@@ -13,16 +14,21 @@ import { CheckboxDropdown } from "@/components/ui/DropdownPanel";
 import { useAmendmentScope } from "@/components/useAmendmentScope";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
-import { amendmentErrorMessage, amendmentsCall, isTemporaryAmendmentError, type AmendmentDetails, type AmendmentRefreshProgress, type AmendmentSearch, type CollectiveDocuments, type CollectiveSnapshot } from "@/lib/backend/amendments";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
+import { amendmentErrorMessage, amendmentsCall, isTemporaryAmendmentError, savedDetailQuery, type AmendmentDetails, type AmendmentRefreshProgress, type AmendmentSearch, type AmendmentRow, type CollectiveDocuments, type CollectiveSnapshot } from "@/lib/backend/amendments";
 import { money } from "@/lib/budgetDashboardData";
 import { isDisplayedAmendmentSource } from "@/lib/amendment-consultation";
+import { BudgetPdfExportDialog } from "./BudgetPdfExportDialog";
+import { legacyAmendment } from "@/lib/legacy-amendments/adapter";
+import { prototypeAmendment } from "@/lib/legacy-amendments/amendment-prototype-model";
+import { projectAmendmentReportTable } from "@/lib/legacy-amendments/amendment-report-table-model";
 
 import { AmendmentConsultationCard, AmendmentConsultationTable, type ListedAmendment as Listed } from "./AmendmentConsultationResults";
 
 type TrackingList = { items: { amendment: string }[]; unavailableYears: number[] };
 type PortalDocumentDetail = { document:string; beneficiary:string; beneficiaryDocument:string; phase:string; date:string; amount:number|null; sourcePublishedAt?:string; finalBeneficiariesStatus:string; finalBeneficiariesMessage?:string; finalBeneficiaries:{id:string;name:string;document:string;amount:number|null;municipality:string;uf:string}[] };
 const rpOptions = ["RP6", "RP3", "RP5", "RP7", "RP8", "RP9"];
-type SummaryPage = { rows:Listed[]; total:number; matched:number; budget:number|null; page:number; ufs:string[]; municipalities:string[];
+export type SummaryPage = { rows:Listed[]; total:number; matched:number; budget:number|null; page:number; ufs:string[]; municipalities:string[];
   organs:{key:string;name:string;year:number}[];snapshots:(Pick<AmendmentSearch,"generatedAt"|"partial"|"stale"|"cacheStatus"|"sources">&{year:number})[] };
 const fromCollective = (row: CollectiveSnapshot["rows"][number], year: number): Listed => ({
   code: row.amendment, year, rp: row.type, status: row.normalizedRecord.status || "Situação não informada",
@@ -103,8 +109,7 @@ export function ConsultaEmendasConnectedView() {
   const trackedCodes = useMemo(() => new Set(tracking.data?.items.map(item => item.amendment) ?? []), [tracking.data]);
   const filters=useMemo(()=>({query:searchText.query,status,program:searchText.program,organ,ufs:selectedUfs,municipalities:selectedMunicipalities,
     onlyConflict,tracked:onlyTracked?[...trackedCodes]:null}),[searchText,status,organ,selectedUfs,selectedMunicipalities,onlyConflict,onlyTracked,trackedCodes]);
-  const pageOptions=(n:number)=>({queryKey:[...dataScope,"summaries",yearsKey,filters,n],staleTime:15*60_000,
-    queryFn:()=>amendmentsCall<SummaryPage>(tenantId,"searchSummaries",{years:selectedYears,page:n,filter:filters})});
+  const pageOptions = (n: number) => budgetSummaryOptions(dataScope, tenantId, selectedYears, filters, n);
   const individual=useQuery({...pageOptions(page),enabled:!!tenantId && allowed && rp==="RP6" && query===searchText.query && program===searchText.program && (!onlyTracked||tracking.isSuccess)});
   useEffect(()=>{
     if(!allowed || rp!=="RP6" || !individual.data || query!==searchText.query || program!==searchText.program || individual.data.page*20>=individual.data.matched)return;
@@ -233,11 +238,28 @@ export function ConsultaEmendasConnectedView() {
     setQuery(""); setStatus("all"); setSelectedUfs([]); setSelectedMunicipalities([]);
     setProgram(""); setOrgan(""); setOnlyTracked(false); setOnlyConflict(false); setPage(1);
   }
+  async function loadAmendmentTables() {
+    if (!tenantId) throw new Error("Gabinete não identificado para exportação.");
+    return Promise.all(visibleRows.map(async row => {
+      const detail = row.collective ? null : await queryClient.fetchQuery(savedDetailQuery(tenantId, row.year, row.code, row.revision));
+      const raw = detail?.row || row.raw || {
+        amendment: row.code,
+        rows: row.collectiveRecords || [],
+        essential: { year: row.year, rp: row.rp, beneficiaries: [], totalPaid: null },
+        paid: row.paid,
+        committed: row.committed,
+        paymentStatus: row.status,
+        conflicts: [],
+      };
+      const projected = projectAmendmentReportTable(prototypeAmendment(legacyAmendment(raw)), row.code);
+      return { code: row.code, headings: projected.headings, rows: projected.rows.map(item => item.cells) };
+    }));
+  }
   if (sessionRevoked || !hasPermission("orcamento.emendas.read") || ["permission-denied","unauthenticated"].includes((error as {code?:string})?.code ?? "")) {
     return <p role="alert">Acesso à consulta de emendas indisponível.</p>;
   }
   return <div className="flex flex-col gap-gutter-lg min-w-0" onChange={() => setPage(1)}>
-    <div className="flex flex-wrap items-end justify-between gap-4"><PageHeader title="Consulta & Filtros de Emendas" description="Rastreamento de propostas, empenhos e ordens bancárias nas fontes oficiais." /><GlassPanel className="flex max-w-full flex-wrap items-center gap-4 px-4 py-2.5"><div><span className="block text-label-sm uppercase text-light-outline dark:text-dark-outline">Total filtrado</span><strong className="font-headline text-title-md tabular-nums">{count} de {total} emendas</strong></div><div className="border-l border-light-outline-variant pl-4 dark:border-dark-outline-variant"><span className="block text-label-sm uppercase text-light-outline dark:text-dark-outline">Dotação selecionada</span><strong className="font-headline text-title-md tabular-nums text-light-primary dark:text-dark-primary">{totalBudget === null ? "Sem total confirmado" : money(totalBudget)}</strong></div></GlassPanel></div>
+    <div className="flex flex-wrap items-end justify-between gap-4"><PageHeader title="Consulta & Filtros de Emendas" description="Rastreamento de propostas, empenhos e ordens bancárias nas fontes oficiais." actions={<BudgetPdfExportDialog showTrigger={false} year={selectedYears[0] ?? Number(fiscalYear)} rows={visibleRows} loadAmendmentTables={loadAmendmentTables} disabled={!hasPermission("orcamento.relatorios.export")} filterSummary={`${rp} · ${count} emenda(s) filtrada(s)${status !== "all" ? ` · ${status}` : ""}${selectedUfs.length ? ` · ${selectedUfs.join(", ")}` : ""}`} />} /><GlassPanel className="flex max-w-full flex-wrap items-center gap-4 px-4 py-2.5"><div><span className="block text-label-sm uppercase text-light-outline dark:text-dark-outline">Total filtrado</span><strong className="font-headline text-title-md tabular-nums">{count} de {total} emendas</strong></div><div className="border-l border-light-outline-variant pl-4 dark:border-dark-outline-variant"><span className="block text-label-sm uppercase text-light-outline dark:text-dark-outline">Dotação selecionada</span><strong className="font-headline text-title-md tabular-nums text-light-primary dark:text-dark-primary">{totalBudget === null ? "Sem total confirmado" : money(totalBudget)}</strong></div></GlassPanel></div>
     <GlassPanel className="p-gutter-md flex flex-col gap-4">
       <div
         className="flex flex-wrap items-center gap-3"
@@ -514,7 +536,14 @@ export function ConsultaEmendasConnectedView() {
       <div className="flex flex-wrap items-center justify-between gap-3 px-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-headline text-title-md">{count} emendas na consulta</h2>{selectedUfs.map(item => <Badge key={item} tone="primary">{item}</Badge>)}{selectedMunicipalities.map(item => <Badge key={item} tone="primary">{item}</Badge>)}</div>{view === "cards" && <div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => setExpandedCodes(new Set(visibleRows.map(row => row.code)))}>Expandir todas</button><button className={buttonClass} onClick={() => setExpandedCodes(new Set())}>Recolher todas</button></div>}</div>
       {view === "cards" && <section className="flex flex-col gap-3" aria-label="Emendas consultadas">{visibleRows.map(row => <AmendmentConsultationCard key={`${row.code}:${row.rp}`} row={row} expanded={expandedCodes.has(row.code)} onExpandedChange={open => setExpandedCodes(current => { const next = new Set(current); if (open) next.add(row.code); else next.delete(row.code); return next; })} tracked={trackedCodes.has(row.code)} canTrack={hasPermission("orcamento.registros.write")} trackingDisabled={tracking.isPending || tracking.isError} trackingUnavailable={tracking.isError} trackingSaving={trackingWrites.has(`${trackingScope}:${row.code}`)} trackingError={trackingErrors[`${trackingScope}:${row.code}`]} onTrack={() => void toggleTracking(row)}/>)}</section>}
       {view === "table" && filtered.length > 0 && <GlassPanel className="overflow-hidden"><AmendmentConsultationTable rows={visibleRows}/></GlassPanel>}
-      {filtered.length > 0 && <nav aria-label="Paginação das emendas" className="flex flex-wrap items-center justify-between gap-3 text-label-sm"><span>Mostrando {(activePage - 1) * pageSize + 1}–{Math.min(activePage * pageSize, count)} de {count} emendas · Página {activePage} de {pages}</span><div className="flex gap-2"><button className={buttonClass} disabled={activePage <= 1} onClick={() => setPage(activePage - 1)}>Anterior</button><button className={buttonClass} disabled={activePage >= pages} onClick={() => setPage(activePage + 1)}>Próxima</button></div></nav>}
+      {filtered.length > 0 && <SpatialPagination
+        label="Paginação das emendas"
+        page={activePage}
+        pages={pages}
+        total={count}
+        onPageChange={setPage}
+        summary={`Mostrando ${(activePage - 1) * pageSize + 1}–${Math.min(activePage * pageSize, count)} de ${count} emendas · Página ${activePage} de ${pages}`}
+      />}
 
     </>}
   </div>;
@@ -533,19 +562,67 @@ export function DetalheEmendaConnectedView() {
   const pendingNote = useRef<{ id: string; text: string } | null>(null);
   const [documentPage, setDocumentPage] = useState(1);
   const [selectedDocument, setSelectedDocument] = useState<string | null>(null);
+  const [cardExpanded, setCardExpanded] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const allowed = valid && Boolean(context.data?.years.includes(year));
   const details = useQuery({ queryKey: [...dataScope, "details", code], enabled: Boolean(tenantId && allowed && !collective), staleTime: 5 * 60_000,
-    queryFn: () => amendmentsCall<AmendmentDetails>(tenantId, "savedDetail", { filter: { year }, amendment: code }) });
+    queryFn: () => amendmentsCall<AmendmentDetails & { row: AmendmentRow; revision: string }>(tenantId, "savedDetail", { filter: { year }, amendment: code }) });
+  const collectivePortrait = useQuery({ queryKey: [...dataScope, "collective-detail", year, code], enabled: Boolean(tenantId && allowed && collective), staleTime: 5 * 60_000,
+    queryFn: () => amendmentsCall<CollectiveSnapshot>(tenantId, "collectiveSnapshot", { filter: { year } }) });
   const documents = useQuery({ queryKey: [...dataScope, "collectiveDocuments", code, documentPage], enabled: Boolean(tenantId && allowed && collective), staleTime: 5 * 60_000,
     queryFn: () => amendmentsCall<CollectiveDocuments>(tenantId, "collectiveDocuments", { filter: { year, page: documentPage }, amendment: code }) });
   const selectedDocumentDetail = useQuery({ queryKey: [...dataScope, "portalDocument", year, code, selectedDocument, collective ? documentPage : 0], enabled: Boolean(tenantId && allowed && selectedDocument), staleTime: 5 * 60_000,
     queryFn: () => amendmentsCall<PortalDocumentDetail>(tenantId, collective ? "collectiveExecutionDocument" : "executionDocument", { filter: { year, page: documentPage }, amendment: code, document: selectedDocument }) });
   const tracked = useQuery({ queryKey: [...dataScope, "dossierTracking", code], enabled: Boolean(tenantId && allowed && !collective), staleTime: 60_000,
     queryFn: () => amendmentsCall<Record<string, unknown>>(tenantId, "dossierTracking", { amendment: code }) });
-  const financialValue = (key: string) => details.data?.financial.metrics[key]?.coverage === "confirmed"
-    ? details.data.financial.metrics[key].amount : null;
+  const cardRow = useMemo<Listed | null>(() => {
+    if (collective) {
+      const records = collectivePortrait.data?.rows.filter(item => item.amendment === code) ?? [];
+      if (!records.length) return null;
+      const result = fromCollective(records[0], year);
+      result.partial = collectivePortrait.data?.partial;
+      result.collectiveRecords = records.map(item => ({
+        ...item.normalizedRecord,
+        id: item.id,
+        source: item.source,
+        beneficiary: item.beneficiary,
+        beneficiaryDocument: item.beneficiaryDocument || item.normalizedRecord.beneficiaryDocument,
+        municipality: item.municipality,
+        uf: item.uf,
+        date: item.date,
+        amount: null,
+        status: item.normalizedRecord.status || "",
+        detail: item.normalizedRecord.detail || "",
+      }));
+      if (records.length > 1) result.beneficiary = `${records.length} vínculos publicados`;
+      return result;
+    }
+    const row = details.data?.row;
+    if (!row) return null;
+    const firstRecord = row.rows[0];
+    const program = row.programIdentities?.map(item => item.name || item.code).filter(Boolean).join(" / ") || firstRecord?.budgetProgramName || "Programa não informado";
+    return {
+      code: row.amendment,
+      year: row.essential.year,
+      rp: row.essential.rp || "RP não informado",
+      status: row.paymentStatus || "Situação não informada",
+      beneficiary: row.essential.beneficiaries[0] || firstRecord?.beneficiary || "Beneficiário não informado",
+      municipality: firstRecord?.municipality || "",
+      uf: firstRecord?.uf || "",
+      budget: row.financial?.metrics.budget?.amount ?? null,
+      indicated: row.financial?.metrics.indications?.amount ?? null,
+      committed: row.committed,
+      paid: row.paid,
+      program,
+      conflict: row.conflicts.length > 0,
+      collective: false,
+      source: firstRecord?.source || "Retrato materializado",
+      revision: details.data.revision,
+      partial: details.data.sources.some(item => item.status !== "success" && item.status !== "ok"),
+      raw: row,
+    };
+  }, [collective, collectivePortrait.data, code, details.data, year]);
   async function saveNote() {
     if (!note.trim()) return;
     setSaving(true); setSaveError("");
@@ -567,10 +644,22 @@ export function DetalheEmendaConnectedView() {
     {valid && !context.isPending && !context.isError && !allowed && <GlassPanel className="p-gutter-lg"><p role="alert">Emenda fora dos exercícios autorizados para este gabinete.</p></GlassPanel>}
     {allowed && collective && documents.isPending && <GlassPanel className="p-gutter-lg"><LoadingIndicator>Carregando documentos coletivos…</LoadingIndicator></GlassPanel>}
     {allowed && collective && documents.isError && <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(documents.error)}</p></GlassPanel>}
-    {allowed && collective && documents.data && <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Documentos da emenda coletiva</h2><p className="mt-2 text-body-sm">Vínculo institucional; nenhum valor representa cota pessoal do parlamentar ou crédito bancário.</p><div className="mt-4 flex flex-col gap-2">{documents.data.documents.map(item => <div key={item.document} className="rounded-md bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50"><p className="font-mono">{item.document} · {item.phase || "Fase não informada"} · {item.date || "Data não informada"}</p><button type="button" className="mt-2 font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => setSelectedDocument(item.document)}>Ver detalhes do documento</button></div>)}{documents.data.documents.length === 0 && <p>Nenhum documento publicado nesta página.</p>}</div><div className="mt-3 flex items-center gap-3 text-label-sm"><button type="button" className={buttonClass} disabled={documentPage <= 1} onClick={() => {setSelectedDocument(null);setDocumentPage(page => page - 1);}}>Anterior</button><span>Página {documents.data.page}</span><button type="button" className={buttonClass} disabled={!documents.data.hasMore} onClick={() => {setSelectedDocument(null);setDocumentPage(page => page + 1);}}>Próxima</button></div></GlassPanel>}
+    {allowed && collective && documents.data && <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Documentos da emenda coletiva</h2><p className="mt-2 text-body-sm">Vínculo institucional; nenhum valor representa cota pessoal do parlamentar ou crédito bancário.</p><div className="mt-4 flex flex-col gap-2">{documents.data.documents.map(item => <div key={item.document} className="rounded-md bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50"><p className="font-mono">{item.document} · {item.phase || "Fase não informada"} · {item.date || "Data não informada"}</p><button type="button" className="mt-2 font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => setSelectedDocument(item.document)}>Ver detalhes do documento</button></div>)}{documents.data.documents.length === 0 && <p>Nenhum documento publicado nesta página.</p>}</div><SpatialPagination label="Paginação dos documentos" page={documents.data.page} onPageChange={nextPage => { setSelectedDocument(null); setDocumentPage(nextPage); }} previousDisabled={documentPage <= 1} nextDisabled={!documents.data.hasMore} className="mt-3" /></GlassPanel>}
     {allowed && !collective && details.isPending && <GlassPanel className="p-gutter-lg"><LoadingIndicator>Carregando evidências da emenda…</LoadingIndicator></GlassPanel>}
     {allowed && !collective && details.isError && <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(details.error)}</p><button type="button" className={buttonClass} onClick={() => void details.refetch()}>Tentar novamente</button></GlassPanel>}
-    {details.data && <><div className="grid gap-gutter-md sm:grid-cols-2 lg:grid-cols-4">{[["Dotação LOA", financialValue("budget")], ["Indicado", financialValue("indications")], ["Empenhado", financialValue("committed")], ["Pago", financialValue("paid")]].map(([name, value]) => <GlassPanel key={String(name)} className="p-gutter-md"><span className="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">{name}</span><p className="mt-2 font-display text-headline-md tabular-nums">{label(value as number | null)}</p></GlassPanel>)}</div>
+    {cardRow && <section aria-label={`Card da emenda ${code}`}>
+      <AmendmentConsultationCard
+        row={cardRow}
+        expanded={cardExpanded}
+        onExpandedChange={setCardExpanded}
+        tracked={(tracked.data?.tracking as { active?: boolean } | undefined)?.active === true}
+        canTrack={false}
+        trackingDisabled={false}
+        trackingUnavailable={false}
+        onTrack={() => undefined}
+      />
+    </section>}
+    {details.data && <>
       <div className="grid gap-gutter-md lg:grid-cols-2"><GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Registros das fontes</h2><div className="mt-4 flex flex-col gap-3">{details.data?.rows.map(item => <article key={`${item.source}:${item.id}`} className="rounded-md bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50"><div className="flex flex-wrap justify-between gap-2"><strong>{item.source}</strong><span>{item.date || "Data não informada"}</span></div><p>{item.status}</p><p>{item.detail}</p><p className="tabular-nums">Valor do registro: {label(item.amount)}</p>{item.source === "transparencia" && item.documentCode && <button type="button" className="mt-2 font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => setSelectedDocument(item.documentCode!)}>Ver detalhes do documento</button>}</article>)}{details.data?.rows.length === 0 && <p>Nenhum registro individual disponível nesta consulta.</p>}</div></GlassPanel>
         <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Cobertura e proveniência</h2><div className="mt-4 flex flex-col gap-3 text-body-sm">{details.data?.sources.filter(item => isDisplayedAmendmentSource(item.source)).map(item => <p key={item.source}><strong>{item.source}</strong> · {item.status}<br/>{item.message}</p>)}{details.data?.provenance?.map(item => <p key={item.payloadHash} className="break-all"><FileText className="mr-1 inline h-4 w-4"/>{item.source} · SHA-256 {item.payloadHash}</p>)}</div></GlassPanel></div>
       {hasPermission("orcamento.registros.write") && <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Anotação interna</h2><p className="mt-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A anotação fica no acompanhamento do gabinete e não altera registros oficiais.</p><textarea className={`${inputClass} mt-3 w-full`} rows={3} value={note} onChange={event => setNote(event.target.value)} aria-label="Nova anotação"/><div className="mt-3 flex items-center gap-3"><button type="button" className="rounded-md prime-gradient px-4 py-2 text-label-sm text-light-on-primary disabled:opacity-50" disabled={saving || !note.trim() || (tracked.data?.tracking as { active?: boolean } | undefined)?.active !== true} onClick={() => void saveNote()}>{saving ? "Salvando…" : "Registrar anotação"}</button>{tracked.isPending && <LoadingIndicator compact>Carregando acompanhamento…</LoadingIndicator>}</div>{tracked.data && (tracked.data.tracking as { active?: boolean } | undefined)?.active !== true && <p className="mt-2 text-label-sm">Ative o acompanhamento da emenda na consulta antes de registrar uma anotação.</p>}{saveError && <p role="alert" className="mt-2 text-light-error dark:text-dark-error">{saveError}</p>}</GlassPanel>}
