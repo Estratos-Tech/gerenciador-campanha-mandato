@@ -9,7 +9,7 @@ import {useEffect,
 } from "react";
 import { createPortal } from "react-dom";
 import {SpatialIcon} from "@/design-system";
-import { SpatialButton } from "@/design-system";
+import { SpatialButton, type SpatialButtonSize } from "@/design-system";
 
 export function DropdownPanel({
   label,
@@ -27,6 +27,7 @@ export function DropdownPanel({
   fixedHeight,
   panelWidth = "26rem",
   matchTriggerWidth = false,
+  size = "md",
 }: {
   align?: "start" | "center";
   fixedHeight?: number;
@@ -43,6 +44,7 @@ export function DropdownPanel({
   onClose?: () => void;
   onTriggerIntent?: () => void;
   onTriggerIntentEnd?: () => void;
+  size?: SpatialButtonSize;
 }) {
   const [open, setOpen] = useState(false),
     [position, setPosition] = useState({ left: 8, top: 64, maxHeight: 500, width: 360 });
@@ -125,6 +127,7 @@ export function DropdownPanel({
         aria-controls={open ? id : undefined}
         className={`mp-button ${className || "inline-flex min-h-10 items-center justify-between gap-3"}`}
         variant="outline"
+        size={size}
         onMouseEnter={onTriggerIntent}
         onMouseLeave={onTriggerIntentEnd}
         onFocus={onTriggerIntent}
@@ -159,7 +162,7 @@ export function DropdownPanel({
               ...(fixedHeight
                 ? { height: Math.min(fixedHeight, position.maxHeight) }
                 : {}),
-              zIndex: "var(--mp-z-dropdown, 60)",
+              zIndex: "var(--mp-z-dropdown, 100)",
             }}
             className={`mp-panel overflow-y-auto overscroll-contain rounded-lg atomic-border bg-light-surface/95 dialog-surface p-3 text-light-on-surface shadow-soft-premium backdrop-blur-xl dark:text-dark-on-surface ${panelClassName}`}
             onKeyDown={(event) => {

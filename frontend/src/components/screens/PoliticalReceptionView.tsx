@@ -174,6 +174,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                   <SpatialSelectField
                     label="Nome da liderança"
                     value={selected}
+                    size="sm"
                     options={leaderOptions}
                     disabled={leaders.isPending || leaders.isError || busy || !!pending}
                     placeholder="Selecione uma liderança"
@@ -231,6 +232,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                   <SpatialSelectField
                     label="Tipo de atendimento"
                     value={kind}
+                    size="sm"
                     options={[
                       { value: "meeting", label: "Reunião" },
                       { value: "visit", label: "Visita" },
@@ -386,7 +388,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                             disabled={busy || !!pending}
                             onClick={() => transition(item, "called")}
                           >
-                            Marcar como chamado
+                            Chamar
                           </SpatialButton>
                         )}
                         {item.state === "called" && (
@@ -410,7 +412,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                               setError("");
                             }}
                           >
-                            Marcar como retirado
+                            Retirar
                           </SpatialButton>
                         )}
                         {item.state === "withdrawn" && (

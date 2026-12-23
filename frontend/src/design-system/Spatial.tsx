@@ -1,5 +1,5 @@
 'use client';
-import {forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type HTMLAttributes} from 'react';
+import {forwardRef, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type HTMLAttributes} from 'react';
 
 const icons = {
   sun:'e0eae8677dc51f1e.svg', moon:'083d8b9683fd6371.svg', check:'4612e85873e9b527.svg', error:'9f987bb1d5143331.svg',
@@ -61,6 +61,15 @@ export function SpatialSlider({label,value,onChange,min=0,max=100,step=1}: {labe
 export function SpatialFileUpload({label,help,accept,maxBytes,onSelect,disabled=false}: {label:string;help?:string;accept?:string;maxBytes?:number;onSelect:(file:File)=>void;disabled?:boolean}) {
   const [error,setError]=useState('');const [name,setName]=useState('');const id=useId();
   return <div><label className="mp-upload" htmlFor={id}><span className="mp-upload-icon"><SpatialIcon name="upload"/></span><strong>{label}</strong><p>{name||help}</p><input id={id} className="sr-only" type="file" accept={accept} disabled={disabled} aria-describedby={error?id+'-error':undefined} onChange={event=>{const file=event.target.files?.[0];if(!file)return;if(maxBytes&&file.size>maxBytes){setError('Arquivo acima do tamanho permitido.');event.target.value='';return;}setError('');setName(file.name);onSelect(file);}}/></label>{error&&<p id={id+'-error'} className="mp-field-error" role="alert">{error}</p>}</div>;
+}
+export function SpatialPhotoUploadButton({label='Anexar foto',help,accept='image/jpeg,image/png,image/webp',maxBytes,onSelect,disabled=false,size='sm'}: {label?:string;help?:string;accept?:string;maxBytes?:number;onSelect:(file:File)=>void;disabled?:boolean;size?:SpatialButtonSize}) {
+  const [error,setError]=useState('');const [name,setName]=useState('');const id=useId();const inputRef=useRef<HTMLInputElement>(null);
+  return <div className="grid min-w-0 gap-1.5">
+    <SpatialButton variant="outline" size={size} type="button" className="mp-photo-upload-button" icon={<SpatialIcon name="upload"/>} disabled={disabled} onClick={()=>inputRef.current?.click()}>{label}</SpatialButton>
+    <input ref={inputRef} id={id} className="sr-only" type="file" accept={accept} disabled={disabled} aria-describedby={error?id+'-error':undefined} onChange={event=>{const file=event.target.files?.[0];if(!file)return;if(maxBytes&&file.size>maxBytes){setError('Arquivo acima do tamanho permitido.');event.target.value='';return;}setError('');setName(file.name);onSelect(file);}}/>
+    {(name||help)&&<p className="mp-field-help truncate">{name||help}</p>}
+    {error&&<p id={id+'-error'} className="mp-field-error" role="alert">{error}</p>}
+  </div>;
 }
 export function SpatialPanel({children,className='',padding,elevation='card',...props}: HTMLAttributes<HTMLElement> & {padding?:'none'|'md'|'lg';elevation?:'card'|'overlay'}) {return <section {...props} className={`mp-panel ${className}`} data-padding={padding} data-elevation={elevation}>{children}</section>;}
 export function SpatialMetricCard({label,value,detail,tone='neutral',badge,icon,className=''}: {label:string;value:ReactNode;detail?:ReactNode;tone?:SpatialTone;badge?:ReactNode;icon?:ReactNode;className?:string}) {

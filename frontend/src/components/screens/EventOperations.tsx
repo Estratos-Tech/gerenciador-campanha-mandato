@@ -1,5 +1,13 @@
 "use client";
-import { SpatialButton } from "@/design-system";
+import {
+  SpatialAlert,
+  SpatialBadge,
+  SpatialButton,
+  SpatialDialog,
+  SpatialEmptyState,
+  SpatialMetricCard,
+  SpatialPanel,
+} from "@/design-system";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -15,6 +23,7 @@ import {
 import { useMandato } from "@/components/MandatoProvider";
 import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { ConsultationDialog } from "@/components/ui/ConsultationDialog";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { generateOperationId } from "@/lib/backend/callables";
 import {
   confirmEntry,
@@ -50,6 +59,7 @@ const date = (value: string) =>
 function usePage<T>(
   action: "listPhotos" | "listEvents" | "listRegistrations",
   eventId: string,
+  showEmpty = true,
 ) {
   const [stack, setStack] = useState<(string | null)[]>([null]);
   const cursor = stack.at(-1) ?? null;
@@ -78,8 +88,8 @@ function usePage<T>(
   const status = query.isError ? (
     <Retry retry={() => void query.refetch()} />
   ) : query.isPending ? (
-    <p role="status">Carregando…</p>
-  ) : !query.data.items.length ? (
+    <LoadingIndicator compact>Carregando registros…</LoadingIndicator>
+  ) : showEmpty && !query.data.items.length ? (
     <p className={muted}>Nenhum registro nesta página.</p>
   ) : null;
   return {
@@ -113,6 +123,12 @@ function SelectEvent({ gate }: { gate: boolean }) {
       </h1>
       <p>Selecione um evento</p>
       {page.status}
+      {!page.status && !page.items.length && (
+        <SpatialEmptyState
+          title="Nenhum evento disponível"
+          description="Não há eventos autorizados para selecionar neste momento."
+        />
+      )}
       {page.items.map((e) => (
         <Link
           key={e.id}
@@ -153,7 +169,7 @@ function EventRoute({ id, gate }: { id: string; gate: boolean }) {
   ) : query.isError ? (
     <Retry retry={() => void query.refetch()} />
   ) : !event ? (
-    <p role="status">Carregando evento…</p>
+    <LoadingIndicator compact>Carregando evento…</LoadingIndicator>
   ) : gate ? (
     <Gate event={event} />
   ) : (
@@ -212,10 +228,10 @@ function matches(r: Registration, search: string) {
 
 function Gate({ event }: { event: EventDetails }) {
   const client = useQueryClient();
-  const page = usePage<Registration>("listRegistrations", event.id);
+  const page = usePage<Registration>("listRegistrations", event.id, false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Registration | null>(null);
-  const [receipt, setReceipt] = useState("");
+  const [receipt, setReceipt] = useState<{ checkedAt: string; operationId: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -230,7 +246,7 @@ function Gate({ event }: { event: EventDetails }) {
     operations.current.set(r.id, op);
     try {
       const checkedAt = await confirmEntry(event.id, r.id, op);
-      setReceipt(checkedAt);
+      setReceipt({ checkedAt, operationId: op });
       await client.invalidateQueries({
         queryKey: ["event-operations", event.id],
       });
@@ -254,7 +270,7 @@ function Gate({ event }: { event: EventDetails }) {
   }
   const count = event.registrationCount,
     present = event.checkInCount;
-  const metrics = [
+  const metrics: Array<[string, number | string, string, string]> = [
     ["Inscrições", count, "Total acumulado", ""],
     [
       "Check-ins realizados",
@@ -279,12 +295,11 @@ function Gate({ event }: { event: EventDetails }) {
   ];
   return (
     <>
-      <section className="flex flex-col gap-gutter-md">
+      <section aria-label="Resumo de presença nominal do evento" className="flex flex-col gap-gutter-md">
         <div className="flex flex-col gap-1 max-w-prose">
-          <span className="self-start rounded-full px-2.5 py-0.5 text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant">
-            QR desabilitado
-          </span>
+          <SpatialBadge tone="neutral" className="self-start">QR desabilitado</SpatialBadge>
           <h1 className={heading}>{event.title}</h1>
+          <p className={muted}>{event.location} · {date(event.startsAt)}</p>
           <p className={muted}>
             Portaria &amp; Check-in nominal. Confirme a entrada dos
             participantes pela lista de inscritos com emissão imediata de
@@ -293,29 +308,21 @@ function Gate({ event }: { event: EventDetails }) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-gutter-md">
           {metrics.map(([label, value, help, color]) => (
-            <div
+            <SpatialMetricCard
               key={label}
-              className={
-                card + " p-gutter-md flex flex-col justify-between gap-1"
-              }
-            >
-              <span className="text-label-sm uppercase">{label}</span>
-              <span
-                className={
-                  "font-headline text-headline-lg md:text-display-lg tabular-nums " +
-                  color
-                }
-              >
-                {value}
-              </span>
-              <span className={muted}>{help}</span>
-            </div>
+              label={label}
+              value={<span className={color}>{value}</span>}
+              detail={help}
+            />
           ))}
         </div>
       </section>
-      <section className="rounded-lg bg-light-surface-variant/60 dark:bg-dark-surface-variant/50 p-3.5 md:p-gutter-md atomic-border flex flex-wrap items-center justify-between gap-3 opacity-85">
+      <SpatialPanel
+        aria-label="Status do leitor de QR"
+        className="rounded-lg bg-light-surface-variant/60 dark:bg-dark-surface-variant/50 p-3.5 md:p-gutter-md atomic-border flex flex-wrap items-center justify-between gap-3 opacity-85"
+      >
         <div className="flex items-center gap-3">
-          <ScanQrCode className="size-10 p-2 rounded bg-light-surface dark:bg-dark-surface shrink-0" />
+          <ScanQrCode aria-hidden="true" className="size-10 p-2 rounded bg-light-surface dark:bg-dark-surface shrink-0" />
           <div>
             <h2 className="font-headline text-title-md">
               Leitura por QR desabilitada
@@ -329,8 +336,13 @@ function Gate({ event }: { event: EventDetails }) {
         <SpatialButton variant="secondary" className={secondary + " opacity-60"} disabled>
           Leitor QR desabilitado
         </SpatialButton>
-      </section>
-      <section className={card + " overflow-hidden"}>
+      </SpatialPanel>
+      {!event.active && (
+        <SpatialAlert tone="warning" title="Evento inativo">
+          A confirmação de entrada está indisponível para este evento.
+        </SpatialAlert>
+      )}
+      <SpatialPanel aria-label="Lista de inscritos para check-in nominal" className={card + " overflow-hidden"}>
         <div
           className={
             "p-3.5 md:p-gutter-md border-b flex flex-wrap items-center justify-between gap-3 " +
@@ -340,10 +352,13 @@ function Gate({ event }: { event: EventDetails }) {
           <h2 className="font-headline text-title-md">Inscritos no evento</h2>
           <SearchPage value={search} change={setSearch} />
         </div>
-        {page.status ||
-          (!rows.length && (
-            <p className="p-4">Nenhum inscrito encontrado nesta página.</p>
-          ))}
+        {page.status}
+        {!page.status && !rows.length && (
+          <SpatialEmptyState
+            title={search ? "Nenhum inscrito encontrado" : "Nenhum inscrito nesta página"}
+            description={search ? "Ajuste a busca ou avance para outra página." : "Não há inscrições disponíveis neste recorte."}
+          />
+        )}
         {rows.map((r) => (
           <article
             key={r.id}
@@ -357,20 +372,14 @@ function Gate({ event }: { event: EventDetails }) {
               <p className="font-mono text-mono-sm break-all">{r.id}</p>
             </div>
             <div className="flex items-center flex-wrap gap-2.5">
-              <span
-                className={
-                  r.state !== "registered"
-                    ? "rounded-full px-2 py-0.5 text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant"
+              <span>
+                <SpatialBadge tone={r.state !== "registered" ? "neutral" : r.checkedAt ? "secondary" : "primary"}>
+                  {r.state !== "registered"
+                    ? "Inscrição retirada"
                     : r.checkedAt
-                      ? "rounded-full px-2 py-0.5 text-label-sm bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container"
-                      : badge
-                }
-              >
-                {r.state !== "registered"
-                  ? "Inscrição retirada"
-                  : r.checkedAt
-                    ? "Presente · " + date(r.checkedAt)
-                    : "Inscrito (Aguardando)"}
+                      ? "Presente · " + date(r.checkedAt)
+                      : "Inscrito (Aguardando)"}
+                </SpatialBadge>
               </span>
               {r.state === "registered" && !r.checkedAt && (
                 <SpatialButton variant="primary"
@@ -378,7 +387,7 @@ function Gate({ event }: { event: EventDetails }) {
                   className={primary}
                   onClick={() => {
                     setSelected(r);
-                    setReceipt("");
+                    setReceipt(null);
                     setError("");
                   }}
                 >
@@ -389,40 +398,58 @@ function Gate({ event }: { event: EventDetails }) {
           </article>
         ))}
         <div className="p-3">{page.pages}</div>
-      </section>
+      </SpatialPanel>
       {selected && (
-        <ConsultationDialog
-          compact
+        <SpatialDialog
+          open
           title={receipt ? "Entrada confirmada" : "Confirmar entrada nominal"}
-          subtitle={event.title}
-          close={() => {
+          description={event.title}
+          busy={busy}
+          onClose={() => {
             if (!busy) setSelected(null);
           }}
-        >
-          <p className="font-headline text-title-md">{selected.name}</p>
-          <p className="font-mono break-all">{selected.id}</p>
-          {error && <p role="alert">{error}</p>}
-          {receipt ? (
-            <p role="status">Recibo de check-in · {date(receipt)}</p>
-          ) : (
-            <SpatialButton variant="primary"
-              className={primary}
-              disabled={
-                busy ||
-                !event.active ||
-                !rows.some(
-                  (r) =>
-                    r.id === selected.id &&
-                    r.state === "registered" &&
-                    !r.checkedAt,
-                )
-              }
-              onClick={() => void checkIn(selected)}
-            >
-              {busy ? "Confirmando…" : "Confirmar entrada"}
+          footer={receipt ? (
+            <SpatialButton variant="primary" onClick={() => setSelected(null)}>
+              Fechar
             </SpatialButton>
+          ) : (
+            <>
+              <SpatialButton variant="outline" disabled={busy} onClick={() => setSelected(null)}>
+                Cancelar
+              </SpatialButton>
+              <SpatialButton
+                variant="primary"
+                loading={busy}
+                loadingText="Confirmando…"
+                disabled={
+                  !event.active ||
+                  !rows.some(
+                    (r) => r.id === selected.id && r.state === "registered" && !r.checkedAt,
+                  )
+                }
+                onClick={() => void checkIn(selected)}
+              >
+                Confirmar entrada
+              </SpatialButton>
+            </>
           )}
-        </ConsultationDialog>
+        >
+          <SpatialPanel padding="md" className="grid gap-1 bg-light-surface-variant/60 dark:bg-dark-surface-variant/60">
+            <span className="text-label-sm uppercase">Participante</span>
+            <strong className="font-headline text-title-md">{selected.name}</strong>
+            <code className="font-mono break-all">{selected.id}</code>
+          </SpatialPanel>
+          {error && <SpatialAlert tone="error" title="Entrada não confirmada">{error}</SpatialAlert>}
+          {receipt && (
+            <SpatialAlert tone="success" title="Recibo de check-in emitido">
+              <dl className="grid gap-1 text-body-sm">
+                <div className="flex justify-between gap-3"><dt>Participante</dt><dd className="text-right">{selected.name}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Horário</dt><dd className="font-mono">{date(receipt.checkedAt)}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Operação</dt><dd className="font-mono break-all text-right">{receipt.operationId}</dd></div>
+              </dl>
+            </SpatialAlert>
+          )}
+        </SpatialDialog>
       )}
     </>
   );

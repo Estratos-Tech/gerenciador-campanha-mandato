@@ -88,10 +88,10 @@ const listRequests = {
 export async function readProfileEntries(leaderId: string, tab: RecordTab, afterId: string | null, active: boolean) {
   const { callable, ...query } = listRequests[tab];
   const data = asObject(await callCallable(callable, {
-    version: 1, ...query, leaderId, limit: 20, ...(afterId ? { afterId } : {}),
+    version: 1, ...query, leaderId, limit: 15, ...(afterId ? { afterId } : {}),
     ...("kind" in query ? { active } : {}),
   }));
-  if (data.version !== 1 || !Array.isArray(data.items) || data.items.length > 20 ||
+  if (data.version !== 1 || !Array.isArray(data.items) || data.items.length > 15 ||
       !(data.nextAfterId === null || id(data.nextAfterId) && data.nextAfterId !== afterId)) return invalid();
   const items = data.items.map(row => parseEntry(row, tab));
   if ("kind" in query && items.some(item => item.active !== active)) return invalid();
@@ -163,9 +163,9 @@ export function leaderPhotosQuery(leaderId: string, afterId: string | null) {
     staleTime: 15_000,
     queryFn: async () => {
       const page = asObject(await callCallable("mandatoPolitical", {
-        version: 1, action: "listLeaderPhotos", leaderId, limit: 12, ...(afterId ? {afterId} : {}),
+        version: 1, action: "listLeaderPhotos", leaderId, limit: 15, ...(afterId ? {afterId} : {}),
       }));
-      if (!integer(page.total) || page.version !== 1 || !Array.isArray(page.items) || page.items.length > 12 ||
+      if (!integer(page.total) || page.version !== 1 || !Array.isArray(page.items) || page.items.length > 15 ||
         !(page.nextAfterId === null || id(page.nextAfterId) && page.nextAfterId !== afterId)) return invalid();
       return {total:page.total, next:typeof page.nextAfterId === "string" ? page.nextAfterId : null, items:page.items.map(item => {
         const row = asObject(item);

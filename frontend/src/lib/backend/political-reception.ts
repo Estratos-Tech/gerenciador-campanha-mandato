@@ -42,14 +42,14 @@ export async function listAttendance(afterId: string | null) {
     await callCallable("mandatoPolitical", {
       version: 1,
       action: "listAttendance",
-      limit: 20,
+      limit: 15,
       ...(afterId ? { afterId } : {}),
     }),
   );
   if (
     data.version !== 1 ||
     !Array.isArray(data.items) ||
-    data.items.length > 20 ||
+    data.items.length > 15 ||
     !cursor(data.nextAfterId, afterId)
   )
     return invalid();
@@ -82,7 +82,7 @@ export async function listAttendanceHistory(
       version: 1,
       action: "listAttendanceHistory",
       leaderId,
-      limit: 20,
+      limit: 15,
       ...(afterId ? { afterId } : {}),
     }),
   );
@@ -90,7 +90,7 @@ export async function listAttendanceHistory(
     data.version !== 1 ||
     data.leaderId !== leaderId ||
     !Array.isArray(data.items) ||
-    data.items.length > 20 ||
+    data.items.length > 15 ||
     !cursor(data.nextAfterId, afterId)
   )
     return invalid();

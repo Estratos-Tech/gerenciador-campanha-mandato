@@ -14,7 +14,7 @@ Todo request contém `version:1` e `action`. IDs de liderança seguem o formato 
 
 | Action | Campos | Grant |
 | --- | --- | --- |
-| `listLeaders` | `afterId?`, `limit?`, `active?`, `officeDeclared?`, `partyDeclared?`, `uf?`, `municipalityCodeDeclared?` | `politica.liderancas.read` |
+| `listLeaders` | `afterId?`, `limit?`, `active?`, `officeDeclared?`, `partyDeclared?`, `uf?`, `municipalityCodeDeclared?`, `municipalityCodes?` (até 50 códigos IBGE) | `politica.liderancas.read` |
 | `getLeader` | `leaderId` | `politica.liderancas.read` |
 | `getLeaderContacts` | `leaderId` | `politica.liderancas.write` |
 | `saveLeader` | `leaderId`, `operationId`, `expectedRevision`, `fields` | `politica.liderancas.write` |

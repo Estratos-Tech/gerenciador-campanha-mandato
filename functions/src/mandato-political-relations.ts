@@ -418,11 +418,16 @@ export async function handleMandatoPoliticalRelations(
         if (!validExecutiveYear(q.year) || (q.afterCode !== undefined && (typeof q.afterCode !== "string" || !/^\d{12}$/.test(q.afterCode)))) invalid();
         const scope = await proposalScope(db, tx, actor, q.year);
         if (!scope) return { version: 1, items: [], next: null };
+        const linked = new Set<string>((await tx.get(
+          profileRef.collection("relations")
+            .where("kind", "==", "proposal")
+            .select("active", "proposalId"),
+        )).docs.filter(document => document.get("active") === true).map(document => document.get("proposalId")).filter(hex));
         const source = scope.legacy ? scope.ref.collection("amendments") : scope.generation.collection("details");
         const query = source.orderBy(FieldPath.documentId()).select();
         const page = await tx.get((q.afterCode ? query.startAfter(q.afterCode) : query).limit(7));
         const docs = page.docs.slice(0, 6);
-        const items = (await Promise.all(docs.filter(d => /^\d{12}$/.test(d.id)).map(d => proposalsFor(tx, scope, d.id)))).flat();
+        const items = (await Promise.all(docs.filter(d => /^\d{12}$/.test(d.id)).map(d => proposalsFor(tx, scope, d.id)))).flat().filter(item => !linked.has(item.id));
         return { version: 1, items, next: page.size > 6 ? docs.at(-1)!.id : null };
       }
       if (q.action === "linkProposals") {

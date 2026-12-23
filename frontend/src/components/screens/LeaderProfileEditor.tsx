@@ -64,7 +64,7 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
     if (kind === "note") {
       const body = value("body");
       if (!body) return setError("Escreva a anotação antes de salvar.");
-      return write("mandatoPolitical", "editLeaderNote", { noteId:entry?.id, body });
+      return write("mandatoPolitical", entry ? "editLeaderNote" : "addLeaderNote", entry ? { noteId: entry.id, body } : { body });
     }
     if (kind === "unlink") return write("mandatoPoliticalRelations", "unlinkRelation", { relationId: entry?.id });
     if (kind === "event") {
@@ -85,7 +85,7 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
 
   const formId = "leader-profile-editor-form";
   const busyState = busy || locked;
-  return <SpatialDialog open onClose={cancel} title={titles[kind]}
+  return <SpatialDialog open onClose={cancel} title={kind === "note" && !entry ? "Nova anotação" : titles[kind]}
     description={[leader.name, leader.municipalityNameDeclared].filter(Boolean).join(" • ")}
     size="md" closeOnBackdrop={false} busy={busyState}
     footer={<div className="flex flex-wrap justify-end gap-2">

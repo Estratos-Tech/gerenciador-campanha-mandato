@@ -72,7 +72,7 @@ export async function handleMandatoPolitical(db:Firestore,uid:string|undefined,i
     if(!input||typeof input!=='object'||Array.isArray(input))fail('INVALID_REQUEST');
     const q=input as Data;
     if(receptionActions.includes(q.action))return await handleMandatoReception(db,uid,input);
-    const fields:Record<string,string[]>={listLeaders:['afterId','limit','active','officeDeclared','partyDeclared','uf','municipalityCodeDeclared'],
+    const fields:Record<string,string[]>={listLeaders:['afterId','limit','active','officeDeclared','partyDeclared','uf','municipalityCodeDeclared','municipalityCodes'],
       createLeader:['operationId','fields'],getLeader:['leaderId'],getLeaderContacts:['leaderId'],saveLeader:['leaderId','operationId','expectedRevision','fields'],
       addLeaderNote:['leaderId','operationId','expectedRevision','body','photo'],
       editLeaderNote:['leaderId','operationId','expectedRevision','noteId','body'],
@@ -105,7 +105,9 @@ export async function handleMandatoPolitical(db:Firestore,uid:string|undefined,i
     if(q.action==='createAttendance'){if(!['meeting','visit','delivery'].includes(q.kind))fail('INVALID_REQUEST');payload={kind:q.kind};}
     if(q.action==='listLeaders'){
       if(q.active!==undefined&&typeof q.active!=='boolean'||q.officeDeclared!==undefined&&!['mayor','vice_mayor','councillor','deputy','community','other'].includes(q.officeDeclared)||q.partyDeclared!==undefined&&(typeof q.partyDeclared!=='string'||!/^[A-Z0-9.-]{1,20}$/.test(q.partyDeclared))||
-        q.uf!==undefined&&!Object.values(stateByIbgeCode).includes(q.uf)||q.municipalityCodeDeclared!==undefined&&(typeof q.municipalityCodeDeclared!=='string'||!/^\d{7}$/.test(q.municipalityCodeDeclared)))fail('INVALID_REQUEST');
+        q.uf!==undefined&&!Object.values(stateByIbgeCode).includes(q.uf)||
+        q.municipalityCodeDeclared!==undefined&&(typeof q.municipalityCodeDeclared!=='string'||!/^\d{7}$/.test(q.municipalityCodeDeclared))||
+        q.municipalityCodes!==undefined&&(!Array.isArray(q.municipalityCodes)||q.municipalityCodes.length>50||q.municipalityCodes.some(code=>typeof code!=='string'||!/^\d{7}$/.test(code))))fail('INVALID_REQUEST');
     }
     const photoPath=(tenant:string,id:string)=>`mandato-leaders/${tenant}/${q.leaderId}/${id}`;
     if(q.action==='getLeaderPhoto'){
@@ -165,7 +167,7 @@ export async function handleMandatoPolitical(db:Firestore,uid:string|undefined,i
         const sources=await tx.get(query.select(...basicFields).limit(101)),window=sources.docs.slice(0,100);
         const profiles=window.length?await tx.getAll(...window.map(doc=>actor.root.collection('leaderProfiles').doc(doc.id))):[];
         const matches=window.map((doc,index)=>directory(doc.id,scope(actor,doc.data()),profiles[index].data()??{})).filter(item=>
-          q.action==='listReception'||(!q.officeDeclared||item.officeDeclared===q.officeDeclared)&&(!q.partyDeclared||item.partyDeclared===q.partyDeclared)&&(!q.uf||item.uf===q.uf)&&(!q.municipalityCodeDeclared||item.municipalityCodeDeclared===q.municipalityCodeDeclared));
+          q.action==='listReception'||(!q.officeDeclared||item.officeDeclared===q.officeDeclared)&&(!q.partyDeclared||item.partyDeclared===q.partyDeclared)&&(!q.uf||item.uf===q.uf)&&(!q.municipalityCodeDeclared||item.municipalityCodeDeclared===q.municipalityCodeDeclared)&&(!q.municipalityCodes?.length||q.municipalityCodes.includes(item.municipalityCodeDeclared)));
         const items=matches.slice(0,limit),more=matches.length>limit||sources.size>100;
         const next=more?(items.length===limit?items[items.length-1].id:window[window.length-1].id):null;
         return {version:1,items:q.action==='listReception'?items.map(reception):items,nextAfterId:next,total:null,scanned:window.length,filterScope:'SCAN_WINDOW'};

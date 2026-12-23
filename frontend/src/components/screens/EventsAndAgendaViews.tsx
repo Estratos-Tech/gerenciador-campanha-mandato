@@ -89,17 +89,16 @@ function knownPersonIds(values: string[], options: SpatialOption[]) {
 }
 function Feedback({ children, retry }: { children: React.ReactNode; retry?: () => unknown }) {
   return (
-    <div
-      role="alert"
-      className="rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container p-gutter-md flex flex-wrap items-center justify-between gap-3"
-    >
-      <p className="text-body-sm">{children}</p>
-      {retry && (
+    <SpatialAlert
+      tone="error"
+      action={retry ? (
         <SpatialButton variant="outline" type="button" className={button} onClick={retry}>
           Recarregar
         </SpatialButton>
-      )}
-    </div>
+      ) : undefined}
+    >
+      {children}
+    </SpatialAlert>
   );
 }
 function Loading() {
@@ -1346,6 +1345,12 @@ export function InscricaoPublicaView({ token: pathToken }: { token?: string } = 
     gcTime: 0,
     retry: false,
   });
+  const publicError = query.error instanceof BackendCallableError ? query.error : null;
+  const unavailableState = publicError?.code === "failed-precondition"
+    ? "permission"
+    : publicError?.code === "not-found"
+      ? "empty"
+      : "error";
   return (
     <div className="px-2 md:px-4 flex justify-center">
       <div className="flex flex-col frosted-screen-container public-event-registration">
@@ -1359,7 +1364,14 @@ export function InscricaoPublicaView({ token: pathToken }: { token?: string } = 
               <span className={`text-label-sm leading-none mt-0.5 ${muted}`}>Canal Público de Participação</span>
             </div>
           </div>
-          <SpatialButton variant="outline" type="button" aria-label="Alternar modo escuro" onClick={toggleDarkMode} className={`${button} w-8 h-8 !p-0 shrink-0`}>
+          <SpatialButton
+            variant="outline"
+            type="button"
+            aria-label={darkMode ? "Ativar modo claro" : "Ativar modo escuro"}
+            aria-pressed={darkMode}
+            onClick={toggleDarkMode}
+            className={`${button} w-8 h-8 !p-0 shrink-0`}
+          >
             {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </SpatialButton>
         </header>
@@ -1371,24 +1383,43 @@ export function InscricaoPublicaView({ token: pathToken }: { token?: string } = 
           ) : query.isPending ? (
             <Loading />
           ) : query.isError ? (
-            <Feedback retry={query.refetch}>
-              Inscrição indisponível. O convite pode ter expirado ou sido encerrado pela organização.
-            </Feedback>
+            unavailableState === "empty" ? (
+              <SpatialEmptyState
+                icon={<CalendarDays className="w-6 h-6" />}
+                title="Nenhum evento público ativo"
+                description="Este link não possui evento disponível para inscrição no momento."
+              />
+            ) : unavailableState === "permission" ? (
+              <SpatialAlert tone="warning" title="Inscrições encerradas ou convite expirado">
+                O prazo deste convite público expirou ou as inscrições foram fechadas pela organização.
+              </SpatialAlert>
+            ) : (
+              <Feedback retry={query.refetch}>
+                Não foi possível carregar o evento. Tente novamente em instantes.
+              </Feedback>
+            )
           ) : (
             <PublicRegistration key={token} token={token} event={query.data!} />
           )}
         </main>
+        <footer className="px-gutter-md py-3 text-center border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/85 dark:bg-dark-surface/85">
+          <span className={`text-label-sm ${muted}`}>
+            Canal Público de Inscrição • Proteção LGPD
+          </span>
+        </footer>
       </div>
     </div>
   );
 }
 function PublicManagement({ token }: { token: string }) {
   const [busy, setBusy] = useState(false),
+    [activeAction, setActiveAction] = useState<"withdrawRegistration" | "revokeConsent" | null>(null),
     [status, setStatus] = useState<string | null>(null),
     [error, setError] = useState<string | null>(null);
   async function manage(action: "withdrawRegistration" | "revokeConsent") {
     if (busy) return;
     setBusy(true);
+    setActiveAction(action);
     setError(null);
     try {
       const result = await eventsCall<{ version: number; status: string }>(action, {
@@ -1405,6 +1436,7 @@ function PublicManagement({ token }: { token: string }) {
       setError(eventError(issue));
     } finally {
       setBusy(false);
+      setActiveAction(null);
     }
   }
   if (!/^[A-Za-z0-9_-]{43}$/.test(token))
@@ -1425,13 +1457,17 @@ function PublicManagement({ token }: { token: string }) {
       <div className="flex flex-wrap gap-2">
         <SpatialButton variant="outline"
           className={button}
+          loading={activeAction === "revokeConsent"}
+          loadingText="Revogando…"
           disabled={busy || status === "withdrawn" || status === "revoked"}
           onClick={() => manage("revokeConsent")}
         >
           Revogar consentimentos opcionais
         </SpatialButton>
-        <SpatialButton variant="outline"
+        <SpatialButton variant="destructive"
           className={button}
+          loading={activeAction === "withdrawRegistration"}
+          loadingText="Cancelando…"
           disabled={busy || status === "withdrawn"}
           onClick={() => manage("withdrawRegistration")}
         >
@@ -1458,6 +1494,7 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
     photos: false,
   });
   const [busy, setBusy] = useState(false),
+    [activeAction, setActiveAction] = useState<"withdrawRegistration" | "revokeConsent" | null>(null),
     [error, setError] = useState<string | null>(null),
     [result, setResult] = useState<RegistrationResult | null>(null),
     [pending, setPending] = useState<Record<string, unknown> | null>(null),
@@ -1507,6 +1544,7 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
   async function manage(action: "withdrawRegistration" | "revokeConsent") {
     if (!result || busy) return;
     setBusy(true);
+    setActiveAction(action);
     setError(null);
     try {
       const saved = await eventsCall<{ version: number; status: string }>(action, {
@@ -1524,6 +1562,7 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
       setError(eventError(issue));
     } finally {
       setBusy(false);
+      setActiveAction(null);
     }
   }
   return (
@@ -1555,24 +1594,29 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
             verificado.
           </p>
           <p className="font-mono text-mono-sm break-all">Código: {result.registrationId}</p>
-          <Link
-            className="text-label-sm underline"
+          <SpatialLinkButton
+            variant="ghost"
+            size="sm"
+            className="self-start !px-0 !py-0 underline"
             href={`/inscricao-publica?gestao=${encodeURIComponent(result.managementToken)}`}
           >
             Abrir comprovante de gestão
-          </Link>
+          </SpatialLinkButton>
           {result.status !== "withdrawn" && (
             <div className="flex flex-wrap gap-2">
               <SpatialButton variant="outline"
                 className={button}
+                loading={activeAction === "revokeConsent"}
+                loadingText="Revogando…"
                 disabled={busy || revoked}
                 onClick={() => manage("revokeConsent")}
               >
                 Revogar consentimentos opcionais
               </SpatialButton>
-              <SpatialButton variant="outline"
+              <SpatialButton variant="destructive"
                 className={button}
-                disabled={busy}
+                loading={activeAction === "withdrawRegistration"}
+                loadingText="Cancelando…"
                 onClick={() => manage("withdrawRegistration")}
               >
                 Cancelar inscrição
@@ -1590,6 +1634,7 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
           <form onSubmit={submit} className="flex flex-col gap-3">
             <h2 className="font-headline text-title-md">Dados da inscrição</h2>
             <fieldset disabled={locked} className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+              <legend className="sr-only">Dados da inscrição</legend>
               {(
                 [
                   ["name", "Nome completo", "text", 200],
@@ -1600,46 +1645,57 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
                   ["topic", "Pauta (opcional)", "text", 150],
                 ] as const
               ).map(([key, label, type, max]) => (
-                <label key={key} className={`text-label-sm flex flex-col gap-1 ${key === "name" || key === "topic" ? "sm:col-span-2" : ""} ${muted}`}>
-                  {label}
-                  <input
-                    className={input}
-                    required={key === "name"}
-                    type={type}
-                    maxLength={max}
-                    value={fields[key]}
-                    onChange={(e) =>
-                      setFields((previous) => ({ ...previous, [key]: e.target.value }))
-                    }
-                  />
-                </label>
+                <SpatialField
+                  key={key}
+                  label={label}
+                  className={`${key === "name" || key === "topic" ? "sm:col-span-2" : ""} ${muted}`}
+                >
+                  {({ id, describedBy }) => (
+                    <SpatialInput
+                      id={id}
+                      aria-describedby={describedBy}
+                      required={key === "name"}
+                      type={type}
+                      maxLength={max}
+                      value={fields[key]}
+                      className={input}
+                      onChange={(e) =>
+                        setFields((previous) => ({ ...previous, [key]: e.target.value }))
+                      }
+                    />
+                  )}
+                </SpatialField>
               ))}
-              <div className="sm:col-span-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
-                <h2 className="text-label-sm mb-1">Consentimentos (LGPD)</h2>
+              <fieldset disabled={locked} className="sm:col-span-2 flex flex-col gap-2">
+                <legend className="text-label-sm pt-2 mb-1 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  Consentimentos (LGPD)
+                </legend>
                 {(["participation", "whatsapp", "email", "photos"] as const).map((key) => (
-                  <label key={key} className={`text-body-sm flex items-start gap-2.5 p-2.5 rounded border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer ${key === "participation" ? "bg-light-primary-container/40 dark:bg-dark-primary-container/40" : "bg-light-surface-variant/40 dark:bg-dark-surface-variant/40"} ${muted}`}>
-                    <input
-                      type="checkbox"
-                      className="mt-1 shrink-0"
+                  <div key={key} className={`p-2.5 rounded border border-light-outline-variant dark:border-dark-outline-variant ${key === "participation" ? "bg-light-primary-container/40 dark:bg-dark-primary-container/40" : "bg-light-surface-variant/40 dark:bg-dark-surface-variant/40"} ${muted}`}>
+                    <SpatialCheckbox
                       required={key === "participation"}
                       checked={consents[key]}
                       onChange={(e) =>
                         setConsents((previous) => ({ ...previous, [key]: e.target.checked }))
                       }
+                      label={<span className="text-body-sm">{event.consentPolicy[key]}{" "}{key === "participation" ? "(obrigatório)" : "(opcional)"}</span>}
                     />
-                    <span>
-                      {event.consentPolicy[key]}{" "}
-                      {key === "participation" ? "(obrigatório)" : "(opcional)"}
-                    </span>
-                  </label>
+                  </div>
                 ))}
-              </div>
+              </fieldset>
             </fieldset>
             <p className={`text-body-sm ${muted}`}>
               A inscrição não confirma presença física nem identidade.
             </p>
-            <SpatialButton variant="primary" className={`${primary} w-full !py-3 !text-label-lg`} disabled={locked || !consents.participation}>
-              {busy ? "Registrando…" : "Registrar inscrição"}
+            <SpatialButton
+              variant="primary"
+              type="submit"
+              className={`${primary} w-full !py-3 !text-label-lg`}
+              loading={busy}
+              loadingText="Registrando…"
+              disabled={!!pending || !consents.participation}
+            >
+              Registrar inscrição
             </SpatialButton>
           </form>
         </GlassPanel>

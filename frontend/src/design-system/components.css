@@ -24,6 +24,8 @@
 .mp-button[data-size="sm"] { min-height: 32px; padding: 6px 12px; font-size: 11px; line-height: 16px; letter-spacing: .4px; }
 .mp-button[data-size="lg"] { min-height: 48px; padding: 12px 20px; font-size: 15px; line-height: 22px; }
 .mp-button[data-size="icon"] { width: 36px; height: 36px; min-height: 36px; padding: 0; }
+.mp-photo-upload-button[data-size="md"] { height: 40px; min-height: 40px; }
+.mp-proposal-send-button { width: 40px; height: 40px; min-height: 40px; padding: 0; margin-top: 26px; flex: 0 0 40px; }
 /* Ação dominante. O mesmo gradiente é preservado nos dois temas; o texto claro evita perda de contraste no escuro. */
 .mp-button[data-variant="primary"], .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); color: #F3F6FF; border-color: transparent; box-shadow: var(--mp-shadow-control); }
 .dark .mp-button[data-variant="primary"], .dark .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); color: #F3F6FF; }
@@ -138,7 +140,7 @@
 .mp-button:disabled, .mp-button[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 .mp-button:not(:disabled):active { transform: translateY(1px); }
 .mp-button:focus-visible, .mp-field:focus-visible, .mp-theme-switch button:focus-visible, .mp-segmented button:focus-visible { outline: 2px solid var(--color-light-primary); outline-offset: 3px; }
-.mp-field { width: 100%; min-width: 0; min-height: 40px; padding: 9px 12px; border: 1px solid var(--color-light-outline-variant); border-radius: var(--radius); background: var(--mp-field-fill); color: var(--color-light-on-surface); box-shadow: var(--mp-shadow-control); font-family: var(--font-body, Arial), sans-serif; font-weight: 400; font-size: 14px; line-height: 21px; }
+.mp-field { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; min-height: 40px; padding: 9px 12px; border: 1px solid var(--color-light-outline-variant); border-radius: var(--radius); background: var(--mp-field-fill); color: var(--color-light-on-surface); box-shadow: var(--mp-shadow-control); font-family: var(--font-body, Arial), sans-serif; font-weight: 400; font-size: 14px; line-height: 21px; }
 .mp-field::placeholder { color: var(--color-light-outline); opacity: 1; }
 .mp-field:read-only:not(select), .mp-field:disabled { background: var(--color-light-surface-variant); box-shadow: none; color: var(--color-light-outline); }
 .mp-field:disabled { cursor: not-allowed; opacity: .65; }
@@ -169,8 +171,8 @@
 .mp-badge[data-tone="error"] { background: var(--color-light-error-container); color: var(--color-light-on-error-container); }
 /* Chip é um valor/filtro removível; o botão interno só remove o chip e recebe nome acessível. */
 .mp-chip button { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; min-height: 18px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; }
-.mp-segmented { display: inline-flex; padding: 4px; gap: 4px; background: var(--color-light-surface-variant); border: 1px solid var(--color-light-outline-variant); border-radius: var(--radius); }
-.mp-segmented button { min-height: 0; padding: 6px 14px; border: 0; border-radius: var(--radius-sm); background: transparent; font-family: var(--font-label, Arial), sans-serif; font-weight: 600; font-size: 11px; line-height: 16px; color: var(--color-light-on-surface-variant); font-variant-numeric: tabular-nums; transition: background-color 120ms var(--ease-state-change),box-shadow 120ms var(--ease-state-change),color 120ms var(--ease-state-change); }
+.mp-segmented { display: inline-flex; box-sizing: border-box; height: 40px; align-items: center; padding: 4px; gap: 4px; background: var(--color-light-surface-variant); border: 1px solid var(--color-light-outline-variant); border-radius: var(--radius); }
+.mp-segmented button { height: 30px; min-height: 0; padding: 6px 14px; border: 0; border-radius: var(--radius-sm); background: transparent; font-family: var(--font-label, Arial), sans-serif; font-weight: 600; font-size: 11px; line-height: 16px; color: var(--color-light-on-surface-variant); font-variant-numeric: tabular-nums; transition: background-color 120ms var(--ease-state-change),box-shadow 120ms var(--ease-state-change),color 120ms var(--ease-state-change); }
 .mp-segmented button[aria-pressed="true"] { background: var(--mp-panel-fill); color: var(--color-light-on-surface); box-shadow: var(--mp-shadow-control); }
 .mp-segmented button:not(:disabled):hover { background: var(--color-light-surface); }
 .dark .mp-segmented button { color: var(--color-dark-on-surface-variant); }
@@ -287,10 +289,10 @@
 /* Shared form compositions: themed select, searchable multiselect, checkbox group and filter card. */
 .mp-filter-bar { border: 1px solid var(--mp-atomic-border); border-radius: var(--radius-lg); background: var(--mp-panel-fill); box-shadow: var(--mp-shadow-panel); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); color: var(--color-light-on-surface); }
 .mp-form-label { display:block; font-family:var(--font-label, Arial), sans-serif; font-size:14px; line-height:20px; font-weight:600; color:var(--color-light-on-surface); }
-.mp-select-trigger { width:100%; min-height:40px; justify-content:space-between; border-radius:var(--radius); background:var(--mp-field-fill); color:var(--color-light-on-surface); }
+.mp-select-trigger { box-sizing:border-box; width:100%; height:40px; min-height:40px; justify-content:space-between; border-radius:var(--radius); background:var(--mp-field-fill); color:var(--color-light-on-surface); }
 .mp-select-trigger .mp-multiselect-trigger-icon { flex:none; color:var(--color-light-primary); }
 .mp-select-trigger > span:not(.mp-select-value) { display:inline-flex; align-items:center; gap:8px; min-width:0; margin-right:auto; }
-.mp-select-trigger.mp-multiselect-trigger-primary { min-height:36px; padding:4px 10px; border-color:var(--color-light-outline-variant); background:var(--mp-field-fill); color:var(--color-light-on-surface); box-shadow:var(--mp-shadow-control); }
+.mp-select-trigger.mp-multiselect-trigger-primary { min-height:40px; padding:4px 10px; border-color:var(--color-light-outline-variant); background:var(--mp-field-fill); color:var(--color-light-on-surface); box-shadow:var(--mp-shadow-control); }
 .mp-select-trigger.mp-multiselect-trigger-primary > span:not(.mp-select-value) { justify-content:center; flex:1; margin-right:0; text-align:center; font-size:11px; line-height:14px; }
 .mp-select-trigger.mp-multiselect-trigger-primary .mp-multiselect-trigger-icon { color:var(--color-light-primary); }
 .dark .mp-select-trigger.mp-multiselect-trigger-primary { border-color:var(--color-dark-outline-variant); background:var(--mp-field-fill); color:var(--color-dark-on-surface); }
@@ -314,8 +316,9 @@
 .mp-multiselect-search-wrap { display:flex; align-items:center; gap:8px; padding:0 10px; border:1px solid var(--color-light-outline-variant); border-radius:var(--radius); background:var(--mp-field-fill); color:var(--color-light-outline); }
 .mp-multiselect-search { width:100%; min-height:36px; border:0; outline:0; background:transparent; color:var(--color-light-on-surface); }
 .mp-multiselect-search::placeholder { color:var(--color-light-outline); }
-.mp-multiselect-options { display:grid; gap:2px; max-height:18rem; overflow-y:auto; }
-.mp-multiselect-option { display:flex; align-items:center; justify-content:flex-start; gap:9px; width:100%; padding:8px 9px; border:1px solid transparent; border-radius:var(--radius); background:transparent; color:var(--color-light-on-surface); text-align:left; }
+.mp-multiselect-options { display:grid; grid-auto-rows:max-content; align-content:start; gap:2px; max-height:18rem; overflow-y:auto; }
+.mp-multiselect-option { display:flex; align-items:flex-start; justify-content:flex-start; gap:9px; width:100%; min-height:0; height:auto; padding:8px 9px; border:1px solid transparent; border-radius:var(--radius); background:transparent; color:var(--color-light-on-surface); text-align:left; line-height:20px; white-space:normal; }
+.mp-multiselect-option > input[type="checkbox"] { flex:0 0 auto; margin-top:2px; }
 .mp-multiselect-people .mp-multiselect-option { min-height:48px; gap:10px; border-radius:0; border-bottom-color:var(--color-light-outline-variant); }
 .mp-multiselect-people .mp-multiselect-option > span:not(.mp-checkbox-mark) { flex:1; }
 .mp-multiselect-avatar { display:grid; place-items:center; width:40px; height:40px; flex:none; overflow:hidden; border-radius:100%; background:var(--color-light-surface-variant); color:var(--color-light-primary); font-family:var(--font-label); font-size:9px; font-weight:700; }
@@ -327,7 +330,9 @@
 .mp-multiselect-option:hover { border-color:var(--mp-atomic-border); background:var(--color-light-surface-variant); }
 .mp-multiselect-option[aria-selected="true"] { border-color:transparent; background:var(--color-light-primary-container); color:var(--color-light-on-primary-container); }
 .mp-multiselect-panel:not(.mp-multiselect-people) .mp-multiselect-option[aria-selected="true"] { border-radius:0; background:var(--color-light-primary-container); }
-.mp-multiselect-option > span:not(.mp-checkbox-mark) { display:grid; gap:2px; min-width:0; }
+.mp-multiselect-option > span:not(.mp-checkbox-mark) { display:grid; flex:1 1 auto; gap:2px; min-width:0; }
+.mp-multiselect-option > span:not(.mp-checkbox-mark) strong { display:block; overflow-wrap:anywhere; line-height:18px; }
+.mp-multiselect-option > span:not(.mp-checkbox-mark) small { display:block; overflow-wrap:anywhere; line-height:16px; }
 .mp-multiselect-option > span:last-child { display:grid; gap:2px; min-width:0; }
 .mp-multiselect-option .mp-checkbox-mark { display:grid; place-items:center; width:16px; height:16px; flex:none; border:1px solid var(--color-light-outline-variant); border-radius:4px; color:var(--color-light-on-primary); }
 .mp-multiselect-option[aria-selected="true"] .mp-checkbox-mark { border-color:var(--color-light-primary); background:var(--color-light-primary); }

@@ -24,6 +24,7 @@ export type DirectoryFilters = {
   partyDeclared: string;
   uf: "" | State;
   municipalityCodeDeclared: string;
+  municipalityCodes?: string[];
 };
 export type Leader = {
   id: string;
@@ -96,7 +97,11 @@ export async function listLeaders(filters: DirectoryFilters, afterId: string | n
     ...(filters.officeDeclared ? { officeDeclared: filters.officeDeclared } : {}),
     ...(filters.partyDeclared ? { partyDeclared: filters.partyDeclared } : {}),
     ...(filters.uf ? { uf: filters.uf } : {}),
-    ...(filters.municipalityCodeDeclared ? { municipalityCodeDeclared: filters.municipalityCodeDeclared } : {}),
+    ...(filters.municipalityCodes?.length
+      ? { municipalityCodes: filters.municipalityCodes }
+      : filters.municipalityCodeDeclared
+        ? { municipalityCodeDeclared: filters.municipalityCodeDeclared }
+        : {}),
   };
   const row = asRecord(await callCallable<typeof request, unknown>("mandatoPolitical", request));
   if (Object.keys(row).some(key => !listFields.includes(key)) ||

@@ -4,7 +4,7 @@ import {useEffect, useId, useMemo, useRef, useState, type ReactNode } from "reac
 import { Check, Search } from 'lucide-react';
 import { SpatialChip } from '@/design-system';
 import { DropdownPanel } from './DropdownPanel';
-import { SpatialButton } from '@/design-system';
+import { SpatialButton, type SpatialButtonSize } from '@/design-system';
 
 export type SpatialOption<T extends string = string> = {
   value: T;
@@ -30,6 +30,7 @@ export function SpatialSelectField<T extends string>({
   error,
   placeholder = 'Selecione uma opção',
   matchTriggerWidth = true,
+  size = 'md',
 }: {
   label: string;
   value: T | '';
@@ -40,6 +41,7 @@ export function SpatialSelectField<T extends string>({
   error?: ReactNode;
   placeholder?: string;
   matchTriggerWidth?: boolean;
+  size?: SpatialButtonSize;
 }) {
   const selected = options.find(option => option.value === value);
   return <div className="mp-form-field">
@@ -51,6 +53,7 @@ export function SpatialSelectField<T extends string>({
       className="mp-select-trigger"
       panelClassName="mp-select-menu"
       matchTriggerWidth={matchTriggerWidth}
+      size={size}
     >{close => <div role="listbox" aria-label={label} className="mp-select-options">
       {options.map(option => <SpatialButton variant="outline"
         type="button"
@@ -178,7 +181,7 @@ export function SpatialMultiSelect<T extends string>({
         />
         {visual === 'people' && showAvatar && <span className="mp-multiselect-avatar" aria-hidden="true">{option.avatar ? <img src={option.avatar} alt="" /> : option.label.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</span>}
         <span><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
-        <span className="mp-checkbox-mark" aria-hidden="true">{value.includes(option.value) && <Check size={13} />}</span>
+        {visual === 'people' && <span className="mp-checkbox-mark" aria-hidden="true">{value.includes(option.value) && <Check size={13} />}</span>}
       </div>)}
       {!filtered.length && <p role="status" className="mp-field-help">Nenhuma opção corresponde à busca.</p>}
     </div>

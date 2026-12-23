@@ -84,7 +84,7 @@ test('AP04 formulário público exibe campos de liderança e envia dados declara
   await page.getByLabel('Nome completo').fill('Pessoa sintética');
   await page.getByLabel('Cargo / Papel político').selectOption('community');
   await page.getByLabel('UF',{exact:true}).selectOption('RO');
-  await page.getByLabel('Município',{exact:true}).fill('Porto Velho');
+  await page.getByLabel('Município declarado',{exact:true}).fill('Porto Velho');
   await page.getByLabel('Código IBGE (7 dígitos)').fill('1100205');
   await page.getByLabel('E-mail',{exact:true}).fill('fixture@example.test');
   await page.getByRole('checkbox',{name:/Usar dados para atendimento/}).check();
@@ -108,11 +108,14 @@ test('AP04 diretório conclui captura legada e substitui pelo perfil', async ({p
     if(name==='mandatoPolitical'&&q.action==='getLeader') return {result:{version:1,...leader,contactsAvailable:false}};
   });
   await fixture.login('/liderancas');
-  await page.getByRole('button',{name:'Concluir cadastro'}).click();
-  const dialog = page.getByRole('dialog',{name:'Concluir cadastro'});
-  await dialog.getByLabel('UF',{exact:true}).selectOption('RO');
-  await dialog.getByLabel('Município',{exact:true}).fill('Porto Velho');
-  await compareVisuals(page,browser,info,['diretorio-liderancas/node_17637659125050643779.html','diretorio-liderancas/node_17637659125050643779.html'],'directory-modal',true);
+  await page.getByRole('link',{name:'Concluir cadastro'}).click();
+  await expect(page).toHaveURL(/\/cadastro-lideranca\?captura=/);
+  await page.getByRole('button',{name:'Próxima etapa',exact:true}).click();
+  await page.getByLabel('UF',{exact:true}).selectOption('RO');
+  await page.getByLabel('Município declarado',{exact:true}).fill('Porto Velho');
+  await compareVisuals(page,browser,info,['diretorio-liderancas/node_17637659125050643779.html','diretorio-liderancas/node_17637659125050643779.html'],'directory-registration');
+  await page.getByRole('button',{name:'Próxima etapa',exact:true}).click();
+  await page.getByRole('button',{name:'Revisar dados',exact:true}).click();
   await page.getByRole('button',{name:'Aceitar cadastro'}).click();
   await expect(page).toHaveURL(new RegExp(`/liderancas/${leaderId}$`));
   await page.goto('/liderancas');

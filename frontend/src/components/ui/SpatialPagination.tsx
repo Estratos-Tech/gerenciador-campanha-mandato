@@ -63,14 +63,14 @@ export function SpatialPagination({
         {summary ?? defaultSummary}
       </span>
       <div className="flex flex-wrap items-center gap-1.5">
-        <SpatialButton variant="outline" type="button" className={buttonClass} disabled={previousIsDisabled} onClick={() => onPageChange(page - 1)}>
+        <SpatialButton variant="outline" size="sm" type="button" className={buttonClass} disabled={previousIsDisabled} onClick={() => onPageChange(page - 1)}>
           {previousLabel}
         </SpatialButton>
         {canShowPageNumbers && pageItems(page, totalPages).map((item) =>
           typeof item === "string" ? (
             <span key={item} aria-hidden="true" className="px-1 text-label-sm text-light-outline dark:text-dark-outline">…</span>
           ) : (
-            <SpatialButton variant="outline"
+            <SpatialButton variant="outline" size="sm"
               key={item}
               type="button"
               className={item === page ? activeClass : buttonClass}
@@ -83,7 +83,7 @@ export function SpatialPagination({
             </SpatialButton>
           ),
         )}
-        <SpatialButton variant="outline" type="button" className={buttonClass} disabled={nextIsDisabled} onClick={() => onPageChange(page + 1)}>
+        <SpatialButton variant="outline" size="sm" type="button" className={buttonClass} disabled={nextIsDisabled} onClick={() => onPageChange(page + 1)}>
           {nextLabel}
         </SpatialButton>
       </div>

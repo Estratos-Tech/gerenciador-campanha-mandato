@@ -1,11 +1,11 @@
 "use client";
-import { SpatialButton, SpatialFileUpload, SpatialSelect, SpatialTabs, SpatialTextarea, SpatialToggleButton } from "@/design-system";
+import { SpatialButton, SpatialDialog, SpatialPhotoUploadButton, SpatialTabs, SpatialToggleButton } from "@/design-system";
 
 import { attendanceHistoryQuery, attendanceLabels } from "@/lib/backend/political-reception";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, Wallet, History, ArrowLeft, Download, Trash2, Link2, NotebookPen, PencilLine } from "lucide-react";
+import { ArrowDown, Wallet, History, ArrowLeft, Download, Trash2, NotebookPen, PencilLine, ImagePlus, FileText, ClipboardList } from "lucide-react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { LeaderCreationReceipt } from "@/components/screens/LeaderRegistrationView";
@@ -21,12 +21,14 @@ import { directoryError, leaderProfileQuery, leadershipRead, offices } from "@/l
 import { leadershipWrite } from "@/lib/backend/leader-registration";
 import {
   leaderEntriesQuery, readProfileVersions, submitProfileOperation,
-  type ProfileEntry, type ProfileOperation, type ProfileRequest, type ProfileTab, type RecordTab,
+  type ProfileEntry, type ProfileOperation, type ProfileRequest, type RecordTab,
 } from "@/lib/backend/leader-profile";
 import { LeaderProfileEditor, demandLabels, profileButton, profileControl, profileMuted, profilePrimary, visitLabels, type EditorKind } from "./LeaderProfileEditor";
 
 const tabs = [
-  ["notes", "Feed / Linha do Tempo"],
+  ["timeline", "Feed / Linha do Tempo"],
+  ["notes", "Notas"],
+  ["demands", "Demandas"],
   ["proposals", "Propostas Orçamentárias"],
   ["photos", "Fotos Junto"],
   ["events", "Eventos & Compromissos"],
@@ -45,6 +47,8 @@ const dateLabel = (value: string | null | undefined) => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split("-").reverse().join("/");
   return Number.isFinite(Date.parse(value)) ? dateTime.format(new Date(value)) : null;
 };
+const entryChronology = (entry: ProfileEntry) =>
+  entry.fields?.date ?? entry.fields?.dueOn ?? entry.target?.startsAt ?? entry.updatedAt ?? entry.createdAt ?? "";
 
 function useRead<T>(load: () => Promise<T>) {
   const [attempt, setAttempt] = useState(0);
@@ -245,9 +249,12 @@ function Timeline({ leaderId, events, amendments, canEdit, onEdit }: { leaderId:
     leaderEntriesQuery(leaderId, tabFor(source), cursor[source] ?? null, source !== "unlinkedProposals")) });
   const merged = results.flatMap((result, index) => result.isError ? [] : (result.data?.items ?? []).map(entry => ({
     entry, source: sources[index], kind: tabFor(sources[index]),
-    date: entry.updatedAt ?? entry.createdAt ?? entry.fields?.date ?? entry.target?.startsAt,
-  }))).sort((a, b) => (Date.parse(b.date ?? "") || 0) - (Date.parse(a.date ?? "") || 0));
-  const rows = merged.slice(0,3);
+    date: entryChronology(entry),
+  }))).sort((a, b) => {
+    const difference = (Date.parse(b.date ?? "") || 0) - (Date.parse(a.date ?? "") || 0);
+    return difference || (a.entry.id < b.entry.id ? 1 : -1);
+  });
+  const rows = merged.slice(0,15);
   const next = {...cursor};
   for (const {source,entry} of rows) next[source] = entry.id;
   const hasMore = merged.length > rows.length || results.some(result => result.data?.next);
@@ -280,13 +287,13 @@ function Timeline({ leaderId, events, amendments, canEdit, onEdit }: { leaderId:
   </>;
 }
 
-function ReceptionHistory({leaderId}:{leaderId:string}) {
+function ReceptionHistory({leaderId, embedded = false}:{leaderId:string; embedded?: boolean}) {
   const [cursors,setCursors]=useState<(string|null)[]>([null]);
   const query=useQuery(attendanceHistoryQuery(leaderId,cursors.at(-1) ?? null));
   const next=query.data?.nextAfterId;
-  return <section className={panel} aria-label="Histórico da recepção">
+  return <section className={embedded ? "grid gap-3" : panel} aria-label="Histórico da recepção">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-headline text-title-md">Histórico da recepção</h2>
+      {!embedded && <h2 className="font-headline text-title-md">Histórico da recepção</h2>}
       <span className="rounded-full px-2 py-0.5 bg-light-primary-container dark:bg-dark-primary-container text-label-sm">Permissão ativa</span>
     </div>
     {query.isError ? <p role="alert">Histórico indisponível. <SpatialButton variant="outline" onClick={()=>void query.refetch()}>Tentar novamente</SpatialButton></p>
@@ -308,16 +315,16 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
   const client = useQueryClient();
   const router = useRouter();
   const { leaderDirectoryReturn, leaderRegistration, hasPermission, sessionRevoked, markSessionRevoked } = useMandato();
-  const [tab, setTab] = useState<VisibleTab>("notes");
-  const [feedKind, setFeedKind] = useState<RecordTab | "all">("all");
-  const [picking, setPicking] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [tab, setTab] = useState<VisibleTab>("timeline");
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setSlot(document.getElementById("leader-context")); }, []);
   const [active, setActive] = useState(true);
   const [photo,setPhoto] = useState("");
   const [preparing,setPreparing] = useState(false);
   const [photoError,setPhotoError] = useState("");
+  const [photoComposerOpen, setPhotoComposerOpen] = useState(false);
+  const [proposalComposerOpen, setProposalComposerOpen] = useState(false);
+  const [receptionHistoryOpen, setReceptionHistoryOpen] = useState(false);
   const [editor, setEditor] = useState<{ kind: EditorKind; entry?: ProfileEntry }>();
   const [pending, setPending] = useState<ProfileOperation>();
   const [issue, setIssue] = useState("");
@@ -332,7 +339,7 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
   const profile = useQuery({ ...options, enabled: allowed });
   const leader = allowed && !profile.isError ? profile.data : undefined;
   const retry = () => void profile.refetch();
-  useQuery({ ...leaderEntriesQuery(leaderId, "notes", null, true), enabled: allowed && tab === "notes" });
+  useQuery({ ...leaderEntriesQuery(leaderId, "notes", null, true), enabled: allowed && tab === "timeline" });
   useEffect(() => {
     if (profile.error && ["permission-denied", "unauthenticated"].includes(normalizeCallableError(profile.error).code)) {
       markSessionRevoked();
@@ -381,10 +388,11 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
         setIssue("O recibo ainda não está disponível. Consulte novamente ou reenvie a mesma alteração.");
         return;
       }
-      if (operation.action.action === "linkProposals") setPicking(false);
-      if (operation.action.action === "addLeaderNote") { setDraft(""); setPhoto(""); setPhotoError(""); }
+      if (operation.action.action === "addLeaderNote") { setPhoto(""); setPhotoError(""); }
       setPending(undefined);
       setEditor(undefined);
+      setPhotoComposerOpen(false);
+      setProposalComposerOpen(false);
       setEpoch(n => n + 1);
       client.setQueryData(options.queryKey, { ...leader, revision: operation.action.expectedRevision + 1 });
       void client.invalidateQueries({ queryKey: ["leader-profile", leaderId, "entries"] });
@@ -417,19 +425,19 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     }
   }
 
-  function prefetchTab(next: ProfileTab) {
-    if (!allowed || !leader || next === "history" || next === "photos" || !canSee(next)) return;
-    void client.prefetchQuery(leaderEntriesQuery(leaderId, next, null, true));
+  function prefetchTab(next: VisibleTab) {
+    const recordTab = next === "timeline" || next === "photos" ? null : next;
+    if (!allowed || !leader || !recordTab || !canSee(recordTab)) return;
+    void client.prefetchQuery(leaderEntriesQuery(leaderId, recordTab, null, true));
   }
 
-  function selectTab(next: ProfileTab) {
+  function selectTab(next: VisibleTab) {
     if (tabs.some(([key]) => key === next)) setTab(next as VisibleTab);
     setActive(true);
   }
 
   async function selectPhoto(file: File) {
-    selectTab("notes");
-    setFeedKind("all");
+    selectTab("timeline");
     setPreparing(true);
     setPhotoError("");
     setPhoto("");
@@ -442,18 +450,18 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     }
   }
 
-  const section = tab === "photos" ? "notes" : tab === "notes" && feedKind !== "all" ? feedKind : tab;
+  const section: RecordTab = tab === "timeline" || tab === "photos" ? "notes" : tab;
   const locked = preparing || busy || Boolean(pending) || Boolean(editor);
   const startEditor = (kind: EditorKind, entry?: ProfileEntry) => {
     if (!pending && !busy) { setIssue(""); setEditor({ kind, entry }); }
   };
-  const picker = picking && amendments && canWrite && leader?.active && <LeaderProposalPicker leaderId={leaderId}
-    disabled={locked} cancel={() => { setPicking(false); setIssue(""); }}
-    save={items => void send({ callable: "mandatoPoliticalRelations", action: {
+  const publishProposal = (items: Array<{ id: string; amendment: string }>) => {
+    setProposalComposerOpen(false);
+    void send({ callable: "mandatoPoliticalRelations", action: {
       action: "linkProposals", proposals: items.map(({ id, amendment }) => ({ id, amendment })),
-    } })} />;
-  const proposalButton = amendments && canWrite && <SpatialButton variant="outline" type="button" aria-expanded={picking} aria-controls="leader-proposals"
-    className={chip} disabled={locked || !leader?.active} onClick={() => setPicking(value => !value)}><Link2 size={18}/>Vincular propostas</SpatialButton>;
+    } });
+  };
+  const proposalButton = amendments && canWrite && leader?.active && <SpatialButton variant="outline" size="sm" type="button" disabled={locked || !leader.active} onClick={() => setProposalComposerOpen(true)}><FileText size={15} aria-hidden="true" />Vincular proposta</SpatialButton>;
   const notice = issue && <GlassPanel className="grid gap-2 p-4">
         <p role="alert">{issue}</p>
         {pending && <div className="flex flex-wrap gap-2">
@@ -477,7 +485,7 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     {!leader ? <ReadNotice error={profile.error ?? undefined} retry={retry} profile /> : <>
       {process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.startsWith("demo-") && <span className="w-fit rounded-full bg-light-tertiary-container px-2.5 py-0.5 text-label-sm text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">TEST • Dados sintéticos</span>}
       <section className={panel + " max-sm:p-3.5 sm:gap-gutter-md"}>
-        <div className="flex flex-col items-start gap-3">
+        <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 max-w-full items-start gap-3 sm:gap-4 max-sm:[&>:first-child]:size-11 max-sm:gap-2.5">
             <AvatarInitials name={leader.name} size="xl" />
             <div className="flex min-w-0 flex-col gap-1">
@@ -495,7 +503,10 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
               {canWrite && leader.contactsAvailable && <LeaderContacts leaderId={leader.id}/>}
             </div>
           </div>
-          {canWrite && <SpatialButton variant="outline" type="button" className={action + " justify-center py-2 shadow-soft-btn max-sm:w-full"} disabled={locked || !leader.active} onClick={() => startEditor("visit")}><PencilLine size={18}/>Registrar Atendimento</SpatialButton>}
+          {(canWrite || (hasPermission("politica.recepcao.history.read") && !sessionRevoked)) && <div className="flex shrink-0 flex-col items-stretch gap-2">
+            {canWrite && <SpatialButton variant="primary" size="sm" type="button" disabled={locked || !leader.active} onClick={() => startEditor("visit")}><PencilLine size={15}/>Registrar Atendimento</SpatialButton>}
+            {hasPermission("politica.recepcao.history.read") && !sessionRevoked && <SpatialButton variant="outline" size="sm" type="button" disabled={locked} onClick={() => setReceptionHistoryOpen(true)}>Histórico da recepção</SpatialButton>}
+          </div>}
         </div>
         <div className="grid grid-cols-2 gap-2 border-t border-light-outline-variant pt-2 sm:gap-3 sm:pt-3 dark:border-dark-outline-variant md:grid-cols-4" aria-label="Métricas do perfil">
           {relationship.metrics.map(([label,value],index) => <div key={label} className="flex min-w-0 flex-col rounded bg-light-surface-variant/50 p-2.5 sm:p-3 dark:bg-dark-surface-variant/50">
@@ -512,32 +523,45 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
       {!editor && notice}
       {editor && canWrite && <LeaderProfileEditor key={`${editor.kind}:${editor.entry?.id ?? "new"}`} leader={leader} kind={editor.kind}
         entry={editor.entry} notice={notice} busy={busy} locked={Boolean(pending)} cancel={() => { setEditor(undefined); setIssue(""); }} submit={request => void send(request)} />}
+      {photoComposerOpen && canWrite && <SpatialDialog open onClose={() => { if (!busy) { setPhotoComposerOpen(false); setPhoto(""); setPhotoError(""); } }} title="Publicar foto"
+        description={`${leader.name} · Foto Junto`} size="sm" closeOnBackdrop={false} busy={busy}
+        footer={<div className="flex justify-end gap-2">
+          <SpatialButton variant="outline" type="button" disabled={busy} className={profileButton} onClick={() => { setPhotoComposerOpen(false); setPhoto(""); setPhotoError(""); }}>Cancelar</SpatialButton>
+          <SpatialButton variant="primary" type="button" disabled={busy || !photo} loading={busy} loadingText="Publicando…" className={profilePrimary}
+            onClick={() => void send({ callable: "mandatoPolitical", action: { action: "addLeaderNote", body: "", photo } })}>Publicar foto</SpatialButton>
+        </div>}>
+        <div className="grid gap-3 p-gutter-lg">
+          <SpatialPhotoUploadButton size="md" label="Selecionar foto" help={preparing ? "Preparando…" : "JPEG, PNG ou WebP até 12 MB"} maxBytes={12 * 1024 * 1024} onSelect={file => void selectPhoto(file)} disabled={locked || !leader.active} />
+          {photo && <img alt="Prévia da foto" className="mx-auto size-40 rounded-lg object-cover" src={`data:image/jpeg;base64,${photo}`} />}
+          {photoError && <p role="alert" className="text-body-sm">{photoError}</p>}
+        </div>
+      </SpatialDialog>}
+      {proposalComposerOpen && canWrite && amendments && <LeaderProposalPicker leaderId={leaderId} disabled={busy || Boolean(pending)} cancel={() => setProposalComposerOpen(false)} save={items => publishProposal(items)} />}
+      {receptionHistoryOpen && hasPermission("politica.recepcao.history.read") && !sessionRevoked && <SpatialDialog open onClose={() => setReceptionHistoryOpen(false)} title="Histórico da recepção"
+        description={leader.name} size="lg" closeOnBackdrop>
+        <div className="p-gutter-lg"><ReceptionHistory key={leader.id} leaderId={leader.id} embedded /></div>
+      </SpatialDialog>}
 
       <section id={`ap03-panel-${tab}`} role="tabpanel" aria-labelledby={`ap03-tab-${tab}`} className="grid min-w-0 grid-cols-1 items-start gap-2 sm:gap-gutter-md lg:grid-cols-12">
-        <div className={tab === "notes" ? "flex min-w-0 flex-col gap-2 sm:gap-gutter-md lg:col-span-8" : "grid min-w-0 gap-gutter-md lg:col-span-12"}>
-          {tab === "notes" && canWrite && <form className={panel} onSubmit={event => {
-            event.preventDefault();
-            if (!locked && leader.active && (draft.trim() || photo)) void send({ callable: "mandatoPolitical", action: { action: "addLeaderNote", body: draft.trim(), ...(photo ? {photo} : {}) } });
-          }}>
-            <SpatialTextarea aria-label="Atualização de relacionamento" rows={2} required={!photo} maxLength={5000} disabled={locked || !leader.active}
-              placeholder={`Registrar atualização de relacionamento, reunião ou proposta orçamentária com ${leader.name}...`}
-              value={draft} onChange={event => setDraft(event.target.value)}
-              className="w-full rounded border border-light-outline-variant bg-light-surface-variant/60 px-3 py-2 text-body-sm focus:border-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-variant dark:focus:border-dark-primary" />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-2">
-                <SpatialFileUpload label="Anexar foto" help={preparing ? "Preparando…" : "JPEG, PNG ou WebP até 12 MB"} accept="image/jpeg,image/png,image/webp" maxBytes={12 * 1024 * 1024} onSelect={file => void selectPhoto(file)} disabled={locked || !leader.active} />
-                {proposalButton}
+        <div className={tab === "timeline" ? "flex min-w-0 flex-col gap-2 sm:gap-gutter-md lg:col-span-8" : "grid min-w-0 gap-gutter-md lg:col-span-12"}>
+          {tab === "timeline" && canWrite && <section className={panel} aria-label="Publicar no histórico">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-headline text-title-md">Publicar no histórico</h2>
+                <p className={profileMuted + " text-body-sm"}>Adicione uma atualização ao relacionamento desta liderança.</p>
               </div>
-              <SpatialButton variant="outline" type="submit" className={action+" max-sm:w-full max-sm:justify-center"} disabled={locked || !leader.active || (!draft.trim() && !photo)}>Publicar no Histórico</SpatialButton>
+              <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Tipos de publicação">
+                <SpatialButton variant="outline" size="sm" type="button" disabled={locked || !leader.active} onClick={() => setPhotoComposerOpen(true)}><ImagePlus size={15} aria-hidden="true" />Foto</SpatialButton>
+                {amendments && <SpatialButton variant="outline" size="sm" type="button" disabled={locked || !leader.active} onClick={() => setProposalComposerOpen(true)}><FileText size={15} aria-hidden="true" />Proposta</SpatialButton>}
+                <SpatialButton variant="outline" size="sm" type="button" disabled={locked || !leader.active} onClick={() => startEditor("demand")}><ClipboardList size={15} aria-hidden="true" />Demanda</SpatialButton>
+                <SpatialButton variant="outline" size="sm" type="button" disabled={locked || !leader.active} onClick={() => startEditor("note")}><NotebookPen size={15} aria-hidden="true" />Anotação</SpatialButton>
+              </div>
             </div>
-            {photoError && <p role="alert">{photoError}</p>}
-            {photo && <div className="flex items-center gap-3"><img alt="Prévia da foto" className="size-24 rounded object-cover" src={"data:image/jpeg;base64,"+photo}/><SpatialButton variant="outline" type="button" className={chip} disabled={locked} onClick={()=>setPhoto("")}>Retirar foto</SpatialButton></div>}
-          </form>}
-          {(tab === "notes" || tab === "proposals") && picker}
+          </section>}
           {tab === "photos" ? <>
-            {canWrite && <SpatialFileUpload label="Anexar foto" help={preparing ? "Preparando…" : "JPEG, PNG ou WebP até 12 MB"} accept="image/jpeg,image/png,image/webp" maxBytes={12 * 1024 * 1024} onSelect={file => void selectPhoto(file)} disabled={locked || !leader.active} />}
+            {canWrite && <SpatialPhotoUploadButton size="md" label="Anexar foto" help={preparing ? "Preparando…" : "JPEG, PNG ou WebP até 12 MB"} maxBytes={12 * 1024 * 1024} onSelect={file => void selectPhoto(file)} disabled={locked || !leader.active} />}
             <LeaderGallery key={epoch} leaderId={leaderId}/>
-          </> : tab === "notes" && feedKind === "all" ?
+          </> : tab === "timeline" ?
             <Timeline key={epoch} leaderId={leader.id} events={events} amendments={amendments} canEdit={canWrite && !locked} onEdit={startEditor} /> :
             canSee(section) ? <>
               {(section === "events" || section === "proposals") && <>
@@ -552,7 +576,7 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
                 history={(section === "proposals" || section === "events") && !active} canEdit={canWrite && !locked} onEdit={startEditor} />
             </> : <p className={panel}>Seu perfil não tem permissão para consultar {section === "proposals" ? "propostas" : "eventos"}.</p>}
         </div>
-        {tab === "notes" && <aside className="contents lg:col-span-4 lg:grid lg:min-w-0 lg:gap-gutter-md">
+        {tab === "timeline" && <aside className="contents lg:col-span-4 lg:grid lg:min-w-0 lg:gap-gutter-md">
           <div className={panel + " max-lg:order-first max-sm:p-3.5"}>
             <h2 className="font-headline text-title-md">Resumo de Relacionamento</h2>
             <dl className="grid gap-1.5 text-body-sm sm:gap-2">
@@ -561,13 +585,6 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
               </div>)}
             </dl>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <SpatialSelect aria-label="Tipo de registro" className={profileControl} value={feedKind} onChange={event => setFeedKind(event.target.value as typeof feedKind)}>
-              <option value="all">Todos os registros</option><option value="notes">Notas</option><option value="visits">Visitas</option><option value="demands">Demandas</option>
-            </SpatialSelect>
-            {canWrite && <SpatialButton variant="outline" type="button" className={chip} disabled={locked || !leader.active} onClick={() => startEditor("demand")}>Abrir demanda</SpatialButton>}
-          </div>
-          {hasPermission("politica.recepcao.history.read") && !sessionRevoked && <ReceptionHistory key={leader.id} leaderId={leader.id}/>}
         </aside>}
       </section>
     </>}
