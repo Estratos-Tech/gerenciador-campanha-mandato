@@ -9,7 +9,7 @@ const leaderId = 'c'.repeat(64);
 const details = {officeDeclared:'community',partyDeclared:'PSD',uf:'RO',municipalityCodeDeclared:'1100205',municipalityNameDeclared:'Porto Velho'};
 const now = new Date().toISOString();
 const capture = {id:captureId,name:'Liderança sintética',category:'leadership',state:'received',createdAt:now,linkId:linkA,acceptedLeaderId:null};
-const link = (linkId:string, received:number) => ({linkId,createdAt:now,expiresAt:new Date(Date.now()+3600000).toISOString(),state:'active',issuerUid:'persona',received,accepted:0,withdrawn:0});
+const link = (linkId:string, received:number) => ({linkId,createdAt:now,expiresAt:new Date(Date.now()+3600000).toISOString(),state:'active',issuerUid:'persona',issuerDisplayName:'Assessor sintético',received,accepted:0,withdrawn:0});
 
 async function compareVisuals(page: Page, browser: Browser, info: TestInfo, refs: [string,string], label: string, modal = false) {
   if(!process.env.INTAKE_CAPTURE) return;
@@ -50,7 +50,8 @@ test('AP04 seleciona link, pagina capturas e aceita liderança', async ({page,br
   });
   await fixture.login('/cartao-qr-assessor');
   await expect(page.getByText('Pessoa 0', {exact:true})).toBeVisible();
-  await expect(page.getByText('Assessor sintético')).toBeVisible();
+  await expect(page.getByText('Assessor sintético', { exact: true })).toBeVisible();
+  await expect(page.getByText('Assessor: Assessor sintético').first()).toBeVisible();
   await compareVisuals(page,browser,info,['ap04-assessor/node_15677740455230925546.html','ap04-assessor/node_10805232003890498138.html'],'private');
   await page.getByRole('button',{name:/bbbbbbbbbbbb/}).click();
   await expect(page.getByText('Eleitor sintético')).toBeVisible();
@@ -60,8 +61,12 @@ test('AP04 seleciona link, pagina capturas e aceita liderança', async ({page,br
   await page.getByRole('button',{name:'Próxima',exact:true}).first().click();
   await expect(page.getByText(capture.name)).toBeVisible();
   await page.getByRole('button',{name:'Concluir cadastro'}).click();
-  await expect(page.getByRole('dialog',{name:'Concluir cadastro'})).toBeVisible();
+  await expect(page).toHaveURL(/\/cadastro-lideranca\?captura=/);
+  await expect(page.getByRole('heading',{name:'Cadastro de Nova Liderança'})).toBeVisible();
+  await page.getByRole('button',{name:'Próxima etapa',exact:true}).click();
   await expect(page.getByLabel('UF',{exact:true})).toHaveValue('RO');
+  await page.getByRole('button',{name:'Próxima etapa',exact:true}).click();
+  await page.getByRole('button',{name:'Revisar dados',exact:true}).click();
   await page.getByRole('button',{name:'Aceitar cadastro'}).click();
   await expect(page).toHaveURL(new RegExp(`/liderancas/${leaderId}$`));
   expect(accepted).toBe(true);

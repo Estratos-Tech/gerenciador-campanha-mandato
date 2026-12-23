@@ -226,11 +226,11 @@ export function DiretorioLiderancasView({ initialReceptionOpen = false }: { init
           <SpatialButton variant="outline" type="button" className={button} aria-expanded={expanded} aria-controls="directory-filters" onClick={()=>setExpanded(!expanded)}>
             <SlidersHorizontal size={16}/>Filtros{filterCount>0&&<span className="rounded-full bg-light-primary px-1.5 text-light-on-primary">{filterCount}</span>}<ChevronDown size={16} className={expanded?"rotate-180":""}/>
           </SpatialButton>
-          <div role="group" aria-label="Visualização" className="inline-flex rounded p-1 bg-light-surface-variant dark:bg-dark-surface-variant atomic-border">
-            <SpatialButton variant="outline" type="button" className={`inline-flex gap-1.5 items-center px-3 py-1.5 text-label-sm rounded-sm ${view === "grid" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "grid"}
-              onClick={() => setPosition(previous => ({ ...previous, view: "grid" }))}><LayoutGrid size={16} aria-hidden="true" /> Carômetro</SpatialButton>
-            <SpatialButton variant="outline" type="button" className={`inline-flex gap-1.5 items-center px-3 py-1.5 text-label-sm rounded-sm ${view === "list" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "list"}
-              onClick={() => setPosition(previous => ({ ...previous, view: "list" }))}><List size={16} aria-hidden="true" /> Lista</SpatialButton>
+          <div role="group" aria-label="Visualização" className="inline-flex rounded p-0.5 bg-light-surface-variant dark:bg-dark-surface-variant atomic-border">
+            <SpatialButton variant="outline" size="sm" type="button" className={`inline-flex gap-1 items-center px-2 py-1 text-label-sm rounded-sm ${view === "grid" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "grid"}
+              onClick={() => setPosition(previous => ({ ...previous, view: "grid" }))}><LayoutGrid size={14} aria-hidden="true" /> Carômetro</SpatialButton>
+            <SpatialButton variant="outline" size="sm" type="button" className={`inline-flex gap-1 items-center px-2 py-1 text-label-sm rounded-sm ${view === "list" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "list"}
+              onClick={() => setPosition(previous => ({ ...previous, view: "list" }))}><List size={14} aria-hidden="true" /> Lista</SpatialButton>
           </div>
         </div>
         <p id="directory-search-scope" className="sr-only">

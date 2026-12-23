@@ -1,9 +1,18 @@
 "use client";
-import { SpatialButton } from "@/design-system";
+import {
+  SpatialBadge,
+  SpatialButton,
+  SpatialDialog,
+  SpatialEmptyState,
+  SpatialSegmented,
+  SpatialSkeleton,
+  SpatialTextarea,
+} from "@/design-system";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
-import { Badge, GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { SpatialSelectField } from "@/components/ui/FormControls";
 import {
   BackendCallableError,
   generateOperationId,
@@ -26,7 +35,6 @@ import {
   operationMuted as muted,
   operationPrimary as primary,
   OperationFeedback,
-  OperationsDialog,
 } from "./PoliticalOperationsPrimitives";
 
 export function ReceptionView({ compact = false }: { compact?: boolean }) {
@@ -143,42 +151,40 @@ function ReceptionContent({ compact }: { compact: boolean }) {
     : (queue.data?.items ?? []).filter(
         (i) => filter === "all" || i.state === filter,
       );
+  const leaderOptions = leaders.data?.items.map((leader) => ({
+    value: leader.id,
+    label: leader.name,
+    description: "Liderança autorizada para recepção",
+  })) ?? [];
+  const selectedLeader = leaders.data?.items.find((leader) => leader.id === selected);
+  const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return (
     <div className={compact ? "w-full min-w-0 flex flex-col gap-gutter-md" : "w-full max-w-6xl mx-auto flex flex-col gap-gutter-lg"}>
       <div className={compact ? "flex flex-col gap-gutter-md" : "grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start"}>
         <div className={compact ? "flex flex-col gap-gutter-md" : "lg:col-span-5 flex flex-col gap-gutter-md"}>
           <GlassPanel className="p-gutter-md">
             <form className="flex flex-col gap-3" onSubmit={register}>
-              <h1 className="font-headline text-title-md">
-                Registrar Liderança na Fila
-              </h1>
+              <div>
+                <p className={"text-label-sm uppercase tracking-wide " + muted}>Recepção e carômetro</p>
+                <h1 className="font-headline text-title-md">Registrar atendimento na fila</h1>
+                <p className={"text-body-sm mt-1 " + muted}>Inclua uma liderança autorizada e informe o tipo do atendimento.</p>
+              </div>
               {create ? (
                 <>
-                  <label className="flex flex-col gap-1 text-label-sm">
-                    Nome da liderança
-                    <select
-                      required
-                      className={control}
-                      disabled={
-                        leaders.isPending ||
-                        leaders.isError ||
-                        busy ||
-                        !!pending
-                      }
-                      value={selected}
-                      onChange={(e) => setSelected(e.target.value)}
-                    >
-                      <option value="">Selecione uma liderança</option>
-                      {!leaders.isError &&
-                        leaders.data?.items.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
+                  <SpatialSelectField
+                    label="Nome da liderança"
+                    value={selected}
+                    options={leaderOptions}
+                    disabled={leaders.isPending || leaders.isError || busy || !!pending}
+                    placeholder="Selecione uma liderança"
+                    help={selectedLeader ? "A projeção de recepção não inclui contatos ou dados privados." : undefined}
+                    onChange={setSelected}
+                  />
                   {leaders.isPending && (
-                    <p role="status">Carregando lideranças…</p>
+                    <div role="status" aria-label="Carregando lideranças" className="grid gap-2">
+                      <SpatialSkeleton className="h-10 w-full rounded-md" />
+                      <SpatialSkeleton className="h-3 w-48 rounded-md" />
+                    </div>
                   )}
                   {leaders.isError && (
                     <>
@@ -195,7 +201,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                       </SpatialButton>
                     </>
                   )}
-                  <div className="flex justify-between gap-2">
+                  <div className="flex flex-wrap justify-between gap-2">
                     <SpatialButton variant="outline"
                       type="button"
                       className={button}
@@ -222,21 +228,17 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                       Mais lideranças
                     </SpatialButton>
                   </div>
-                  <label className="flex flex-col gap-1 text-label-sm">
-                    Tipo de atendimento
-                    <select
-                      className={control}
-                      value={kind}
-                      disabled={busy || !!pending}
-                      onChange={(e) =>
-                        setKind(e.target.value as Attendance["kind"])
-                      }
-                    >
-                      <option value="meeting">Reunião</option>
-                      <option value="visit">Visita</option>
-                      <option value="delivery">Entrega</option>
-                    </select>
-                  </label>
+                  <SpatialSelectField
+                    label="Tipo de atendimento"
+                    value={kind}
+                    options={[
+                      { value: "meeting", label: "Reunião" },
+                      { value: "visit", label: "Visita" },
+                      { value: "delivery", label: "Entrega" },
+                    ]}
+                    disabled={busy || !!pending}
+                    onChange={(value) => setKind(value as Attendance["kind"])}
+                  />
                   <SpatialButton variant="primary"
                     className={primary}
                     disabled={!selected || busy || !!pending}
@@ -263,9 +265,19 @@ function ReceptionContent({ compact }: { compact: boolean }) {
               )}
             </form>
           </GlassPanel>
+          {historyAccess && selected ? (
+            <ReceptionHistoryPanel key={selected} leaderId={selected} />
+          ) : (
+            <GlassPanel className="p-gutter-md">
+              <h2 className="font-headline text-title-md">Histórico de movimentações</h2>
+              <p className={"text-body-sm mt-2 " + muted}>
+                {historyAccess ? "Selecione uma liderança no registro ou na fila para consultar seu histórico." : "Seu perfil não tem autorização para ler justificativas de retirada."}
+              </p>
+            </GlassPanel>
+          )}
         </div>
         <GlassPanel className={compact ? "p-gutter-md flex flex-col gap-3" : "lg:col-span-7 p-gutter-md flex flex-col gap-3"}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-light-outline-variant dark:border-dark-outline-variant">
+          <div className="flex flex-col gap-3 border-b pb-3 border-light-outline-variant dark:border-dark-outline-variant">
             <div>
               <h2 className="font-headline text-title-md">
                 Fila de atendimento
@@ -274,32 +286,25 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                 {rows.length} itens exibidos nesta página
               </p>
             </div>
-            <div
-              className="flex flex-wrap gap-1.5"
-              aria-label="Filtrar estado nesta página"
-            >
-              {(
-                ["all", "waiting", "called", "completed", "withdrawn"] as const
-              ).map((state) => (
-                <SpatialButton variant="primary"
-                  key={state}
-                  type="button"
-                  aria-pressed={filter === state}
-                  className={
-                    "px-2.5 py-1 rounded-full text-label-sm focus-visible:outline-2 focus-visible:outline-offset-2 " +
-                    (filter === state
-                      ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
-                      : "bg-light-surface-variant dark:bg-dark-surface-variant")
-                  }
-                  onClick={() => setFilter(state)}
-                >
-                  {state === "all" ? "Todos" : attendanceLabels[state]}
-                </SpatialButton>
-              ))}
-            </div>
+            <SpatialSegmented
+              label="Filtrar estado nesta página"
+              value={filter}
+              options={[
+                { value: "all", label: "Todos" },
+                { value: "waiting", label: "Aguardando" },
+                { value: "called", label: "Chamado" },
+                { value: "completed", label: "Concluído" },
+                { value: "withdrawn", label: "Retirado" },
+              ]}
+              onChange={(value) => setFilter(value as typeof filter)}
+            />
           </div>
           {queue.isPending ? (
-            <p role="status">Carregando fila…</p>
+            <div role="status" aria-label="Carregando fila" className="grid gap-2.5">
+              <SpatialSkeleton className="h-24 w-full rounded-md" />
+              <SpatialSkeleton className="h-24 w-full rounded-md" />
+              <SpatialSkeleton className="h-24 w-full rounded-md" />
+            </div>
           ) : queue.isError ? (
             <>
               <OperationFeedback message={operationError(queue.error)} error />
@@ -314,21 +319,26 @@ function ReceptionContent({ compact }: { compact: boolean }) {
           ) : (
             <>
               {!rows.length && (
-                <p className={"py-6 text-body-sm " + muted}>
-                  Nenhum atendimento nesta página para este filtro.
-                </p>
+                <SpatialEmptyState
+                  title="Nenhum atendimento nesta página"
+                  description="Não há registros para este filtro. Você pode registrar uma liderança na fila ou mudar o estado selecionado."
+                />
               )}
               {rows.map((item) => (
                 <article
                   key={item.id}
-                  className="p-3 rounded-md bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 atomic-border flex flex-wrap items-center justify-between gap-3"
+                  className="p-3 rounded-md bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 atomic-border flex flex-wrap items-start justify-between gap-3"
                 >
-                  <div className="flex flex-col gap-0.5 min-w-0">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-primary-container text-label-sm font-semibold text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container">
+                      {initials(item.name)}
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-label-lg font-semibold break-words">
                         {item.name}
                       </h3>
-                      <Badge
+                      <SpatialBadge
                         tone={
                           item.state === "withdrawn"
                             ? "error"
@@ -340,7 +350,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                         }
                       >
                         {attendanceLabels[item.state]}
-                      </Badge>
+                      </SpatialBadge>
                     </div>
                     <p className={"text-label-sm tabular-nums " + muted}>
                       Registrado em {displayDate(item.createdAt)}
@@ -354,6 +364,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                           ? "Visita"
                           : "Entrega"}
                     </p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {historyAccess && (
@@ -448,79 +459,72 @@ function ReceptionContent({ compact }: { compact: boolean }) {
           )}
         </GlassPanel>
       </div>
-      {historyAccess && selected ? (
-        <ReceptionHistoryPanel key={selected} leaderId={selected} />
-      ) : (
-        <GlassPanel className="p-gutter-md">
-          <h2 className="font-headline text-title-md">Histórico de movimentações</h2>
-          <p className={"text-body-sm mt-2 " + muted}>
-            {historyAccess ? "Selecione uma liderança no registro ou na fila para consultar seu histórico." : "Seu perfil não tem autorização para ler justificativas de retirada."}
-          </p>
-        </GlassPanel>
-      )}
-      {dialog && (
-        <OperationsDialog
-          title="Retirar atendimento da fila"
-          busy={busy || !!pending}
-          onClose={() => {
-            setDialog(null);
-            setReason("");
-          }}
-        >
-          <form
+      <SpatialDialog
+        open={!!dialog}
+        title="Retirar atendimento da fila"
+        description={dialog ? `${dialog.name}. A justificativa ficará preservada no histórico da liderança.` : undefined}
+        size="sm"
+        busy={busy || !!pending}
+        onClose={() => {
+          setDialog(null);
+          setReason("");
+        }}
+        footer={
+          <div className="flex justify-end flex-wrap gap-2">
+            <SpatialButton
+              variant="outline"
+              type="button"
+              className={button}
+              disabled={busy || !!pending}
+              onClick={() => {
+                setDialog(null);
+                setReason("");
+              }}
+            >
+              Cancelar
+            </SpatialButton>
+            {pending ? (
+              <SpatialButton
+                variant="primary"
+                type="button"
+                className={primary}
+                disabled={busy}
+                onClick={() => void run(pending)}
+              >
+                Repetir mesma operação
+              </SpatialButton>
+            ) : (
+              <SpatialButton variant="primary" type="submit" form="withdraw-reception-form" className={primary} disabled={busy || !reason.trim()}>
+                Confirmar retirada
+              </SpatialButton>
+            )}
+          </div>
+        }
+      >
+        {dialog && <form
+            id="withdraw-reception-form"
             className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               if (reason.trim()) transition(dialog, "withdrawn", reason.trim());
             }}
           >
-            <p className="text-body-sm">
-              {dialog.name} · A justificativa ficará preservada no histórico da
-              liderança.
-            </p>
-            <label className="flex flex-col gap-1 text-label-sm">
-              Motivo da retirada
-              <textarea
-                required
-                maxLength={2000}
-                rows={4}
-                disabled={busy || !!pending}
-                className={control}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
+            <SpatialTextarea
+              required
+              maxLength={2000}
+              rows={4}
+              disabled={busy || !!pending}
+              className={control}
+              aria-label="Motivo da retirada"
+              placeholder="Informe o motivo obrigatório para registrar a retirada no histórico."
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              showCount
+            />
             <OperationFeedback message={error} error />
-            <div className="flex justify-end flex-wrap gap-2">
-              <SpatialButton variant="outline"
-                type="button"
-                className={button}
-                disabled={busy || !!pending}
-                onClick={() => {
-                  setDialog(null);
-                  setReason("");
-                }}
-              >
-                Cancelar
-              </SpatialButton>
-              {pending ? (
-                <SpatialButton variant="primary"
-                  type="button"
-                  className={primary}
-                  disabled={busy}
-                  onClick={() => void run(pending)}
-                >
-                  Repetir mesma operação
-                </SpatialButton>
-              ) : (
-                <SpatialButton variant="primary" className={primary} disabled={busy || !reason.trim()}>
-                  Confirmar retirada
-                </SpatialButton>
-              )}
-            </div>
           </form>
-        </OperationsDialog>
-      )}
+        }
+      </SpatialDialog>
     </div>
   );
 }
@@ -534,7 +538,10 @@ export function ReceptionHistoryPanel({ leaderId }: { leaderId: string }) {
         Entradas, chamadas, retiradas e recolocações da liderança selecionada.
       </p>
       {history.isPending ? (
-        <p role="status">Carregando histórico…</p>
+        <div role="status" aria-label="Carregando histórico" className="grid gap-2">
+          <SpatialSkeleton className="h-16 w-full rounded-md" />
+          <SpatialSkeleton className="h-16 w-full rounded-md" />
+        </div>
       ) : history.isError ? (
         <>
           <OperationFeedback message={operationError(history.error)} error />
@@ -545,7 +552,10 @@ export function ReceptionHistoryPanel({ leaderId }: { leaderId: string }) {
       ) : (
         <>
           {!history.data.items.length && (
-            <p className={muted}>Nenhuma ocorrência registrada.</p>
+            <SpatialEmptyState
+              title="Nenhuma ocorrência registrada"
+              description="As movimentações desta liderança aparecerão aqui após o primeiro atendimento."
+            />
           )}
           {history.data.items.map((item) => (
             <article

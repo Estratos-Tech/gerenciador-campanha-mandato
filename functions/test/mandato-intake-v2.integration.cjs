@@ -112,7 +112,7 @@ test("AP04 links emitidos reabrem em nova chamada sem armazenamento no navegador
   assert.ok(page.nextAfterLinkId);
   assert.deepEqual(
     Object.keys(page.items[0]).sort(),
-    ["linkId", "state", "expiresAt", "createdAt", "issuerUid", "received", "accepted", "withdrawn"].sort(),
+    ["linkId", "state", "expiresAt", "createdAt", "issuerUid", "issuerDisplayName", "received", "accepted", "withdrawn"].sort(),
   );
   const next = await call({
     action: "listLinks",

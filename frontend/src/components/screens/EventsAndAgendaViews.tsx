@@ -1,5 +1,14 @@
 "use client";
-import { SpatialButton, SpatialEmptyState, SpatialSkeleton } from "@/design-system";
+import {
+  SpatialAlert,
+  SpatialBadge,
+  SpatialButton,
+  SpatialCheckbox,
+  SpatialEmptyState,
+  SpatialField,
+  SpatialInput,
+  SpatialMetricCard,
+} from "@/design-system";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -29,8 +38,8 @@ import {
 import { useEventOperation } from "@/lib/backend/use-event-operation";
 import { exportEventReport } from "@/lib/backend/event-operations";
 import { SpatialMultiSelect, type SpatialOption } from "@/components/ui/FormControls";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { SELECTABLE_PROPOSICOES } from "@/lib/propostasData";
-import { LeaderProposalPicker } from "./LeaderProposalPicker";
 import type { ProposalOption } from "@/lib/backend/leader-profile";
 import { teamMembersOptions, type TeamMemberDto } from "@/lib/team-query-options";
 
@@ -94,13 +103,7 @@ function Feedback({ children, retry }: { children: React.ReactNode; retry?: () =
   );
 }
 function Loading() {
-  return (
-    <div role="status" aria-label="Carregando eventos" className="grid gap-4">
-      <span className="sr-only">Carregando eventos</span>
-      <SpatialSkeleton className="h-36 rounded-lg" />
-      <SpatialSkeleton className="h-48 rounded-lg" />
-    </div>
-  );
+  return <LoadingIndicator fullScreen>Carregando eventos…</LoadingIndicator>;
 }
 function useEventAccess(permission = "politica.eventos.read") {
   const context = useMandato();
@@ -133,11 +136,10 @@ function EventState({
   error?: unknown;
   retry?: () => unknown;
 }) {
-  if (!allowed) return <Feedback>Seu acesso a estes dados está indisponível.</Feedback>;
-  if (id !== undefined && !eventIdValid(id))
-    return <Feedback>Selecione um evento na agenda para continuar.</Feedback>;
-  if (error) return <Feedback retry={retry}>{eventError(error)}</Feedback>;
-  if (loading) return <Loading />;
+  if (!allowed) return <SpatialAlert tone="warning" title="Acesso restrito ao detalhe do evento">Você não possui permissão para visualizar este evento ou a sessão não está mais autorizada.</SpatialAlert>;
+  if (id !== undefined && !eventIdValid(id)) return <SpatialAlert tone="warning" title="Evento não selecionado">Selecione um evento na agenda para continuar.</SpatialAlert>;
+  if (error) return <SpatialAlert tone="error" title="Não foi possível carregar o evento" action={retry ? <SpatialButton variant="outline" type="button" onClick={retry}>Recarregar</SpatialButton> : undefined}>{eventError(error)}</SpatialAlert>;
+  if (loading) return <LoadingIndicator fullScreen>Carregando evento…</LoadingIndicator>;
   return null;
 }
 function OperationFeedback({ operation }: { operation: ReturnType<typeof useEventOperation> }) {
@@ -382,7 +384,6 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
   const router = useRouter(),
     client = useQueryClient();
   const access = useEventAccess();
-  const [proposalPickerOpen, setProposalPickerOpen] = useState(false);
   const teamQuery = useInfiniteQuery({
     ...teamMembersOptions("active"),
     enabled: access.allowed && access.hasPermission("gabinete.equipe.read"),
@@ -391,6 +392,20 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
   useEffect(() => {
     if (teamQuery.hasNextPage && !teamQuery.isFetchingNextPage) void teamQuery.fetchNextPage();
   }, [teamQuery.hasNextPage, teamQuery.isFetchingNextPage, teamQuery.fetchNextPage]);
+  const budgetQuery = useInfiniteQuery({
+    queryKey: ["mandato-events", "proposal-options", access.fiscalYear],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => eventsCall<{ version: number; items: ProposalOption[]; next: string | null }>(
+      "listEventProposalOptions",
+      { year: Number(access.fiscalYear), ...(pageParam ? { afterCode: pageParam } : {}) },
+    ),
+    getNextPageParam: page => page.next ?? undefined,
+    enabled: access.allowed && access.hasPermission("orcamento.emendas.read"),
+    staleTime: 15_000,
+  });
+  useEffect(() => {
+    if (budgetQuery.hasNextPage && !budgetQuery.isFetchingNextPage) void budgetQuery.fetchNextPage();
+  }, [budgetQuery.hasNextPage, budgetQuery.isFetchingNextPage, budgetQuery.fetchNextPage]);
   const teamMembers = teamQuery.data?.pages.flatMap(page => page.items) ?? [];
   const teamOptions = useMemo<SpatialOption[]>(() => teamMembers
     .filter(member => member.active)
@@ -404,6 +419,21 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
     label: proposal.numero,
     description: `${proposal.tipo} · ${proposal.ementa}`,
   })), []);
+  const budgetProposalItems = budgetQuery.data?.pages.flatMap(page => page.items) ?? [];
+  const budgetProposalMap = useMemo(() => new Map(budgetProposalItems.map(item => [item.id, item])), [budgetProposalItems]);
+  const budgetProposalOptions = useMemo<SpatialOption[]>(() => {
+    const loaded = budgetProposalItems.map(item => ({
+      value: item.id,
+      label: `${item.title} · ${item.source}`,
+      description: `${item.object} · Beneficiário: ${item.beneficiary || "Não informado"} · Emenda ${item.amendment}`,
+    }));
+    const existing = (initial?.budgetProposals ?? []).filter(item => !budgetProposalMap.has(item.id)).map(item => ({
+      value: item.id,
+      label: initial?.budgetProposalDetails?.find(detail => detail.id === item.id)?.current?.title ?? "Proposta indisponível",
+      description: `Emenda ${item.amendment}`,
+    }));
+    return [...existing, ...loaded];
+  }, [budgetProposalItems, budgetProposalMap, initial]);
   const [fields, setFields] = useState({
     title: initial?.title ?? "",
     startsAt: localDate(initial?.startsAt ?? null),
@@ -472,6 +502,7 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
       setValidation(eventError(issue));
     }
   }
+  const dateRangeError = Boolean(fields.endsAt && fields.startsAt && fields.endsAt < fields.startsAt);
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-gutter-lg min-w-0">
       <div>
@@ -482,51 +513,22 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
         </p>
       </div>
       <GlassPanel className={panel}>
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form noValidate onSubmit={submit} className="flex flex-col gap-4">
           <fieldset disabled={locked} className="flex flex-col gap-4 min-w-0">
-            <label className={`text-label-sm ${muted}`}>
-              Título do evento
-              <input
-                className={`${input} mt-1.5`}
-                required
-                maxLength={200}
-                value={fields.title}
-                onChange={(e) => set("title", e.target.value)}
-              />
-            </label>
+            <SpatialField label="Título do evento">
+              {({ id }) => <SpatialInput id={id} className={`${input} mt-1.5`} required maxLength={200} value={fields.title} onChange={(e) => set("title", e.target.value)} />}
+            </SpatialField>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className={`text-label-sm ${muted}`}>
-                Início
-                <input
-                  className={`${input} mt-1.5`}
-                  required
-                  type="datetime-local"
-                  value={fields.startsAt}
-                  onChange={(e) => set("startsAt", e.target.value)}
-                />
-              </label>
-              <label className={`text-label-sm ${muted}`}>
-                Fim
-                <input
-                  className={`${input} mt-1.5`}
-                  type="datetime-local"
-                  aria-invalid={!!validation && fields.endsAt < fields.startsAt}
-                  aria-describedby={validation ? "event-validation" : undefined}
-                  value={fields.endsAt}
-                  onChange={(e) => set("endsAt", e.target.value)}
-                />
-              </label>
+              <SpatialField label="Início">
+                {({ id }) => <SpatialInput id={id} className={`${input} mt-1.5`} required type="datetime-local" value={fields.startsAt} onChange={(e) => set("startsAt", e.target.value)} />}
+              </SpatialField>
+              <SpatialField label="Fim" error={dateRangeError ? "O fim deve ser igual ou posterior ao início." : undefined}>
+                {({ id, describedBy, invalid }) => <SpatialInput id={id} className={`${input} mt-1.5`} type="datetime-local" aria-invalid={invalid} aria-describedby={describedBy} value={fields.endsAt} onChange={(e) => set("endsAt", e.target.value)} />}
+              </SpatialField>
             </div>
-            <label className={`text-label-sm ${muted}`}>
-              Local
-              <input
-                className={`${input} mt-1.5`}
-                required
-                maxLength={300}
-                value={fields.location}
-                onChange={(e) => set("location", e.target.value)}
-              />
-            </label>
+            <SpatialField label="Local">
+              {({ id }) => <SpatialInput id={id} className={`${input} mt-1.5`} required maxLength={300} value={fields.location} onChange={(e) => set("location", e.target.value)} />}
+            </SpatialField>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
               {(
                 [
@@ -538,22 +540,19 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
                   ],
                 ] as const
               ).map(([field, label, help]) => (
-                <label
+                <div
                   key={field}
                   className="flex items-start gap-2.5 p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer"
                 >
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    aria-label={label}
-                    checked={fields[field]}
-                    onChange={(e) => set(field, e.target.checked)}
-                  />
-                  <span className="flex flex-col">
-                    <span className="text-label-lg">{label}</span>
+                  <div className="flex flex-col gap-1">
+                    <SpatialCheckbox
+                      label={label}
+                      checked={fields[field]}
+                      onChange={(e) => set(field, e.target.checked)}
+                    />
                     <span className={`text-body-sm ${muted}`}>{help}</span>
-                  </span>
-                </label>
+                  </div>
+                </div>
               ))}
             </div>
             <fieldset className="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md min-w-0">
@@ -561,24 +560,14 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
                 <legend className="font-headline text-title-md">
                   Referências privadas do gabinete
                 </legend>
-                <span className="rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm px-2 py-0.5">
+                <SpatialBadge tone="primary">
                   Privado • Nunca exibido no link público
-                </span>
+                </SpatialBadge>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                {(
-                  [["requester", "Solicitante", 300]] as const
-                ).map(([key, label, max]) => (
-                  <label key={key} className={`text-label-sm flex flex-col gap-1.5 ${muted}`}>
-                    {label}
-                    <input
-                      className={input}
-                      maxLength={max}
-                      value={fields[key]}
-                      onChange={(e) => set(key, e.target.value)}
-                    />
-                  </label>
-                ))}
+                <SpatialField label="Solicitante">
+                  {({ id }) => <SpatialInput id={id} className={input} maxLength={300} value={fields.requester} onChange={(e) => set("requester", e.target.value)} />}
+                </SpatialField>
               </div>
               <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
                 <SpatialMultiSelect
@@ -602,32 +591,36 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
                   help={teamQuery.isError ? "Não foi possível carregar a equipe." : "Equipe que participará do evento."}
                 />
               </div>
-              <SpatialMultiSelect
-                label="Projetos de lei vinculados"
-                options={proposalOptions}
-                value={fields.amendmentReferences}
-                onChange={value => set("amendmentReferences", value)}
-                variant="form"
-                placeholder="Pesquisar por número, tipo ou ementa…"
-                help="Referências legislativas existentes do gabinete."
-              />
-              <div className="grid gap-2">
-                <h3 className="font-headline text-title-md">Propostas das emendas</h3>
-                {!access.hasPermission("orcamento.emendas.read") && <p className={muted}>A consulta exige acesso às emendas do gabinete.</p>}
-                <SpatialButton variant="outline" type="button" className={button} disabled={locked || !access.hasPermission("orcamento.emendas.read")} onClick={() => setProposalPickerOpen(true)}>Vincular propostas</SpatialButton>
-                {!!fields.budgetProposals.length && <div className="flex flex-wrap gap-2">{fields.budgetProposals.map(item => <span key={item.id} className="rounded-full bg-light-primary-container px-3 py-1 text-label-sm dark:bg-dark-primary-container">{initial?.budgetProposalDetails?.find(detail => detail.id === item.id)?.current?.title ?? "Proposta selecionada"} · Emenda {item.amendment}</span>)}</div>}
+              <div className="grid grid-cols-1 gap-gutter-md lg:grid-cols-2">
+                <SpatialMultiSelect
+                  label="Projetos de lei vinculados"
+                  options={proposalOptions}
+                  value={fields.amendmentReferences}
+                  onChange={value => set("amendmentReferences", value)}
+                  variant="form"
+                  placeholder="Pesquisar por número, tipo ou ementa…"
+                  help="Referências legislativas existentes do gabinete."
+                />
+                <SpatialMultiSelect
+                  label="Propostas de emendas vinculadas"
+                  options={budgetProposalOptions}
+                  value={fields.budgetProposals.map(item => item.id)}
+                  onChange={ids => set("budgetProposals", ids.map(id => {
+                    const loaded = budgetProposalMap.get(id);
+                    const existing = fields.budgetProposals.find(item => item.id === id);
+                    return { id, amendment: loaded?.amendment ?? existing?.amendment ?? "" };
+                  }))}
+                  disabled={!access.hasPermission("orcamento.emendas.read") || budgetQuery.isError}
+                  variant="form"
+                  trigger="input"
+                  autoFocus={false}
+                  placeholder="Pesquisar por proposta, objeto ou beneficiário…"
+                  help={budgetQuery.isError ? "Não foi possível carregar as propostas de emendas." : budgetQuery.isPending ? "Carregando propostas de emendas…" : "Selecione propostas autorizadas do gabinete."}
+                />
               </div>
             </fieldset>
           </fieldset>
-          {validation && (
-            <p
-              id="event-validation"
-              role="alert"
-              className="text-body-sm text-light-error dark:text-dark-error"
-            >
-              {validation}
-            </p>
-          )}
+          {validation && !dateRangeError && <div id="event-validation"><SpatialAlert tone="error">{validation}</SpatialAlert></div>}
           <OperationFeedback operation={operation} />
           {operation.error && initial && !operation.pending && (
             <SpatialButton variant="outline" type="button" onClick={reloadRevision} className={button}>
@@ -635,13 +628,11 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
             </SpatialButton>
           )}
           <div className="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap justify-end gap-2">
-            <Link
-              href={initial ? `/eventos/detalhe?event=${eventId}` : "/eventos"}
-              className={button}
-            >
+            <SpatialLinkButton href={initial ? `/eventos/detalhe?event=${eventId}` : "/eventos"} variant="outline">
               Voltar
-            </Link>
+            </SpatialLinkButton>
             <SpatialButton variant="primary"
+              type="submit"
               disabled={locked || operation.errorReason === "REVISION_CONFLICT"}
               className={primary}
             >
@@ -658,27 +649,15 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
           </p>
         </div>
         {initial ? (
-          <Link href={`/eventos/detalhe?event=${eventId}`} className={button}>
+          <SpatialLinkButton href={`/eventos/detalhe?event=${eventId}`} variant="outline">
             Configurar convite no painel
-          </Link>
+          </SpatialLinkButton>
         ) : (
           <SpatialButton variant="outline" type="button" className={button} disabled>
             Configurar convite no painel
           </SpatialButton>
         )}
       </GlassPanel>
-      {proposalPickerOpen && <LeaderProposalPicker
-        leaderId={eventId}
-        context="event"
-        disabled={locked}
-        cancel={() => setProposalPickerOpen(false)}
-        initialSelected={fields.budgetProposals.map(link => {
-          const current = initial?.budgetProposalDetails?.find(detail => detail.id === link.id)?.current;
-          return { ...link, title: current?.title ?? "Proposta indisponível", source: current?.source ?? "", beneficiary: current?.beneficiary ?? "", object: current?.object ?? "" };
-        })}
-        loadOptions={async (year, afterCode) => eventsCall<{ version: number; items: ProposalOption[]; next: string | null }>("listEventProposalOptions", { year, ...(afterCode ? { afterCode } : {}) })}
-        save={items => { set("budgetProposals", items.map(({ id, amendment }) => ({ id, amendment }))); setProposalPickerOpen(false); }}
-      />}
     </div>
   );
 }
@@ -713,9 +692,9 @@ export function DetalheEventoView() {
             </Badge>
           </div>
           {access.hasPermission("politica.eventos.write") && (
-            <Link className={button} href={`/cadastro-evento?event=${id}`}>
+            <SpatialLinkButton variant="outline" className={button} href={`/cadastro-evento?event=${id}`}>
               Editar
-            </Link>
+            </SpatialLinkButton>
           )}
         </div>
         <div className="flex flex-col gap-1.5">
@@ -733,21 +712,19 @@ export function DetalheEventoView() {
         </div>
         <div className="flex flex-wrap gap-2 pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
           {access.hasPermission("politica.eventos.write") && (
-            <Link href={`/portaria-checkin?event=${id}`} className={primary}>
-              <QrCode className="w-4 h-4" />
+            <SpatialLinkButton variant="primary" className={primary} href={`/portaria-checkin?event=${id}`} icon={<QrCode className="w-4 h-4" aria-hidden="true" />}>
               Portaria
-            </Link>
+            </SpatialLinkButton>
           )}
           {access.hasPermission("politica.eventos.ata.read") && (
-            <Link href={`/anotacoes-evento?event=${id}`} className={button}>
+            <SpatialLinkButton variant="outline" href={`/anotacoes-evento?event=${id}`} className={button}>
               Ata
-            </Link>
+            </SpatialLinkButton>
           )}
           {access.hasPermission("politica.fotos.read") && (
-            <Link href={`/acervo-fotos?event=${id}`} className={button}>
-              <Camera className="w-4 h-4" />
+            <SpatialLinkButton variant="outline" href={`/acervo-fotos?event=${id}`} className={button} icon={<Camera className="w-4 h-4" aria-hidden="true" />}>
               Acervo
-            </Link>
+            </SpatialLinkButton>
           )}
           {access.hasPermission("politica.eventos.ata.read") && (
             <EventReportDownload key={event.id} eventId={event.id} />
@@ -767,17 +744,23 @@ export function DetalheEventoView() {
             "Presenças confirmadas pela equipe de portaria.",
           ],
         ].map(([label, count, description], i) => (
-          <GlassPanel className="p-gutter-md flex flex-col gap-2 min-w-0" key={String(label)}>
-            <span className={`text-label-sm uppercase ${muted}`}>{label}</span>
-            <strong
-              className={`font-headline text-display-lg tabular-nums ${i ? "text-light-secondary dark:text-dark-secondary" : "text-light-primary dark:text-dark-primary"}`}
-            >
-              {count}
-            </strong>
-            <p className={`text-body-sm ${muted}`}>{description}</p>
-          </GlassPanel>
+          <SpatialMetricCard
+            key={String(label)}
+            label={String(label)}
+            value={<span className="tabular-nums">{count}</span>}
+            detail={description}
+            tone={i ? "secondary" : "primary"}
+            className="min-w-0"
+          />
         ))}
       </div>
+      {event.registrationCount === 0 && event.checkInCount === 0 && (
+        <SpatialEmptyState
+          title="Evento sem movimentações"
+          description="Ainda não há inscrições ou check-ins registrados para este evento."
+          icon={<CalendarDays className="w-8 h-8" />}
+        />
+      )}
       {access.hasPermission("politica.eventos.write") && (
         <InviteForm key={`${event.id}:${event.revision}`} event={event} />
       )}
@@ -786,7 +769,7 @@ export function DetalheEventoView() {
           <h2 className="font-headline text-title-md">Campos privados do gabinete</h2>
           <Badge tone="primary">Uso interno restrito</Badge>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <dl className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {[
             ["Solicitante", event.requester],
             ["Responsável", event.officeResponsible],
@@ -797,20 +780,20 @@ export function DetalheEventoView() {
               key={label}
               className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50"
             >
-              <span className={`block text-label-sm ${muted}`}>{label}</span>
-              <p className="text-body-sm mt-1 break-words">{value || "Não informado"}</p>
+              <dt className={`block text-label-sm ${muted}`}>{label}</dt>
+              <dd className="text-body-sm mt-1 break-words">{value || "Não informado"}</dd>
             </div>
           ))}
-        </div>
+        </dl>
         {!!event.amendmentReferences && <div className="flex flex-wrap gap-2">{splitSelection(event.amendmentReferences).map(reference => {
           const proposal = SELECTABLE_PROPOSICOES.find(item => item.numero === reference);
           const match = reference.match(/^(PL|PEC|PLP)\s+(\d+)\/(\d{4})$/i);
           const href = proposal && match ? `/pesquisa-legislativa?${new URLSearchParams({ view: "tracking", type: match[1], number: match[2], year: match[3] })}` : "/pesquisa-legislativa?view=tracking";
-          return <Link key={reference} href={href} className={button}>{reference} ↗ Ver no Legislativo</Link>;
+          return <SpatialLinkButton key={reference} href={href} variant="outline" className={button}>{reference} ↗ Ver no Legislativo</SpatialLinkButton>;
         })}</div>}
         {!!event.budgetProposals?.length && <div className="grid gap-2"><h3 className="font-headline text-title-md">Propostas das emendas</h3>{event.budgetProposals.map(link => {
           const detail = event.budgetProposalDetails?.find(item => item.id === link.id)?.current;
-          return <div key={link.id} className="rounded bg-light-surface-variant/50 p-3 dark:bg-dark-surface-variant/50"><strong>{detail?.title ?? "Proposta indisponível"}</strong>{detail && <p>{detail.object} · {detail.beneficiary}</p>}<span>Emenda {link.amendment}</span> <Link className="underline" href={`/emendas/${link.amendment}`}>Abrir emenda ↗</Link></div>;
+          return <article key={link.id} className="rounded bg-light-surface-variant/50 p-3 dark:bg-dark-surface-variant/50"><strong>{detail?.title ?? "Proposta indisponível"}</strong>{detail && <p>{detail.object} · {detail.beneficiary}</p>}<span>Emenda {link.amendment}</span> <SpatialLinkButton className="underline" variant="ghost" size="sm" href={`/emendas/${link.amendment}`}>Abrir emenda ↗</SpatialLinkButton></article>;
         })}</div>}
       </GlassPanel>
     </div>
@@ -872,15 +855,20 @@ function InviteForm({ event }: { event: MandatoEvent }) {
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <label className={`md:col-span-5 text-label-sm ${muted}`}>
-              Vencimento do convite
-              <input
-                className={`${input} mt-1.5`}
-                type="datetime-local"
-                value={localDate(expiresAt)}
-                readOnly
-              />
-            </label>
+            <div className="md:col-span-5">
+              <SpatialField label="Vencimento do convite" help="O convite vence automaticamente no início do evento.">
+                {({ id, describedBy }) => (
+                  <SpatialInput
+                    id={id}
+                    type="datetime-local"
+                    value={localDate(expiresAt)}
+                    readOnly
+                    aria-describedby={describedBy}
+                    mono
+                  />
+                )}
+              </SpatialField>
+            </div>
             <div className="md:col-span-7 flex flex-wrap gap-2">
               <SpatialButton variant="primary" disabled={operation.busy || !!operation.pending || expired || Date.parse(expiresAt) <= Date.now()} className={primary}>
                 {operation.busy ? "Emitindo…" : "Emitir convite"}
@@ -903,16 +891,16 @@ function InviteForm({ event }: { event: MandatoEvent }) {
               </SpatialButton>
             </div>
           </div>
-          {validation && <Feedback>{validation}</Feedback>}
+          {validation && <SpatialAlert tone="error" title="Não foi possível emitir o convite">{validation}</SpatialAlert>}
           <OperationFeedback operation={operation} />
           {link && (
             <div className="p-3 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex flex-wrap items-center justify-between gap-3">
               <span className="text-body-sm break-all">
                 Recibo: {receipt!.operationId} · Válido até {dateLabel(receipt!.expiresAt ?? null)}
               </span>
-              <Link href={link} className="underline text-label-sm">
+              <SpatialLinkButton href={link} variant="ghost" size="sm" className="underline text-label-sm">
                 Abrir página pública
-              </Link>
+              </SpatialLinkButton>
             </div>
           )}
           {link && <RegistrationQr key={link} link={link} eventId={event.id} />}
@@ -957,7 +945,7 @@ function RegistrationQr({ link, eventId }: { link: string; eventId: string }) {
             </a>
           </div>
         </>
-      ) : <span role="status" className={`text-body-sm ${muted}`}>Gerando QR de inscrição…</span>}
+      ) : <LoadingIndicator compact>Gerando QR de inscrição…</LoadingIndicator>}
     </div>
   );
 }
@@ -1009,21 +997,16 @@ function EventReportDownload({ eventId }: { eventId: string }) {
         <Download className="w-4 h-4" />
         Baixar relatório pós-evento
       </SpatialButton>
-      {busy && (
-        <div role="status" className="w-full rounded bg-light-primary-container/60 dark:bg-dark-primary-container/60 px-3 py-2 flex items-center gap-2 text-body-sm text-light-on-primary-container dark:text-dark-on-primary-container">
-          <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> Gerando relatório pós-evento em PDF…
-        </div>
-      )}
+      {busy && <LoadingIndicator compact>Gerando relatório pós-evento em PDF…</LoadingIndicator>}
       {error && (
-        <div role="alert" className="w-full rounded bg-light-error-container dark:bg-dark-error-container px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
-          <span>{error}</span>
-          <SpatialButton variant="outline" type="button" className={compactButton} onClick={download}>Tentar novamente</SpatialButton>
-        </div>
+        <SpatialAlert tone="error" title="Não foi possível baixar o relatório" action={<SpatialButton variant="outline" type="button" onClick={download}>Tentar novamente</SpatialButton>}>
+          {error}
+        </SpatialAlert>
       )}
       {ready && (
-        <div role="status" className="w-full rounded bg-light-secondary-container dark:bg-dark-secondary-container px-3 py-2 flex items-center gap-2 text-body-sm text-light-on-secondary-container dark:text-dark-on-secondary-container">
-          <CheckCircle2 className="w-4 h-4 shrink-0" /> Relatório pós-evento em PDF preparado para download.
-        </div>
+        <SpatialAlert tone="success" title="Relatório preparado">
+          <CheckCircle2 className="w-4 h-4 inline mr-1" aria-hidden="true" /> Relatório pós-evento em PDF preparado para download.
+        </SpatialAlert>
       )}
     </>
   );

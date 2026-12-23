@@ -13,6 +13,7 @@ import {
   type ProfileEntry,
 } from "@/lib/backend/leader-profile";
 import { profileMuted } from "./LeaderProfileEditor";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
 function useRecords(
   leaderId: string,
@@ -246,7 +247,7 @@ export function LeaderPhoto({
       className="max-h-96 w-full rounded object-contain"
     />
   ) : (
-    <p role="status">Carregando foto…</p>
+    <LoadingIndicator compact>Carregando foto…</LoadingIndicator>
   );
 }
 
@@ -259,7 +260,7 @@ export function LeaderGallery({ leaderId }: { leaderId: string }) {
         Tentar consultar fotos novamente
       </SpatialButton>
     );
-  if (!photos.data) return <p role="status">Carregando fotos…</p>;
+  if (!photos.data) return <LoadingIndicator compact>Carregando fotos…</LoadingIndicator>;
   const { items, next } = photos.data;
   return (
     <>

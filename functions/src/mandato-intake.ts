@@ -77,6 +77,18 @@ async function captureCounts(tx: Transaction, query: Query) {
   return { received: received.data().count, accepted: accepted.data().count, withdrawn: withdrawn.data().count };
 }
 
+async function advisorDisplayName(tx: Transaction, db: Firestore, tenantId: string, uid: string) {
+  const [userSnapshot, memberSnapshot] = await Promise.all([
+    tx.get(db.doc(`users/${uid}`)),
+    tx.get(db.doc(`mandatoSelf/${tenantId}/members/${uid}`)),
+  ]);
+  const user = userSnapshot.data() || {};
+  const member = memberSnapshot.data() || {};
+  const declaredName = member.tenantId === tenantId && member.uid === uid ? member.displayName : null;
+  const name = declaredName || user.displayName || user.name;
+  return typeof name === "string" && name.trim() ? name.trim().slice(0, 160) : null;
+}
+
 /** Public service intake is isolated from people, authority, event presence and communication outboxes. */
 export async function handleMandatoIntake(
   db: Firestore,
@@ -338,11 +350,10 @@ export async function handleMandatoIntake(
         const page = await tx.get(query.limit(limit + 1)), docs = page.docs.slice(0, limit);
         const items = await Promise.all(docs.map(async doc => {
           const captures = actor.root.collection('intakeOperators').doc(doc.id).collection('captures').where('tenantId', '==', actor.tenantId).where('issuerUid', '==', doc.id);
-          const [counts, display] = await Promise.all([captureCounts(tx, captures), tx.get(db.doc(`mandatoSelf/${actor.tenantId}/members/${doc.id}`))]);
-          const member = display.data();
-          const declaredName = member?.tenantId === actor.tenantId && member?.uid === doc.id ? member.displayName : null;
-          const name = declaredName || doc.get('displayName') || doc.get('name');
-          const displayName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 160) : null;
+          const [counts, displayName] = await Promise.all([
+            captureCounts(tx, captures),
+            advisorDisplayName(tx, db, actor.tenantId, doc.id),
+          ]);
           return { issuerUid: doc.id, displayName, ...counts };
         }));
         return { version: 1, items, nextAfterAdvisorId: page.size > limit ? docs.at(-1)!.id : null };
@@ -353,7 +364,7 @@ export async function handleMandatoIntake(
           const row = bound(actor, data);
           if (!['active', 'revoked'].includes(row.state) || typeof row.expiresAt?.toDate !== 'function' || typeof row.createdAt?.toDate !== 'function') unavailable();
           const counts = await captureCounts(tx, actor.intake.collection('captures').where('rootLeaderId', '==', actor.treeRoot).where('linkId', '==', id));
-          return {linkId: id, issuerUid: actor.uid, state: row.state, expiresAt: row.expiresAt.toDate().toISOString(), createdAt: row.createdAt.toDate().toISOString(), ...counts};
+          return {linkId: id, issuerUid: actor.uid, issuerDisplayName: await advisorDisplayName(tx, db, actor.tenantId, actor.uid), state: row.state, expiresAt: row.expiresAt.toDate().toISOString(), createdAt: row.createdAt.toDate().toISOString(), ...counts};
         };
         if (q.action !== "getLink") {
           let query = links.where('rootLeaderId', '==', actor.treeRoot).orderBy(FieldPath.documentId());

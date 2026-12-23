@@ -7,6 +7,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { proposalOptions, type ProposalOption } from "@/lib/backend/leader-profile";
 import { profileButton, profileMuted, profilePrimary } from "./LeaderProfileEditor";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
 export function LeaderProposalPicker({ leaderId, disabled, cancel, save, loadOptions, initialSelected = [], context = "leader" }: {
   leaderId: string; disabled: boolean; cancel: () => void; save: (items: ProposalOption[]) => void;
@@ -58,9 +59,9 @@ export function LeaderProposalPicker({ leaderId, disabled, cancel, save, loadOpt
           onChange={ids => {
             if (ids.length <= 20) setSelected(ids.map(id => optionMap.get(id)).filter((item): item is ProposalOption => Boolean(item)));
           }}
-          trigger="input" matchTriggerWidth showFooter={false}
+          trigger="input" matchTriggerWidth showFooter={false} autoFocus
           placeholder="Buscar por número, objeto ou beneficiário..." disabled={disabled} />
-        {isFetching && <p role="status" className="text-body-sm">Buscando propostas…</p>}
+        {isFetching && <LoadingIndicator compact>Buscando propostas…</LoadingIndicator>}
         {isError && <p role="alert" className="text-body-sm">Não foi possível consultar as propostas. <SpatialButton variant="ghost" type="button" className="font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => void query.refetch()}>Tentar novamente</SpatialButton></p>}
         {!isFetching && !isError && !options.length && <p className="text-body-sm">Nenhuma proposta encontrada neste exercício.</p>}
       </fieldset>

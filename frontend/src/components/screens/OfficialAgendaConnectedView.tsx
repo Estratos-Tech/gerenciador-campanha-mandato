@@ -1,9 +1,21 @@
 "use client";
-import { SpatialButton } from "@/design-system";
+import {
+  SpatialAlert,
+  SpatialBadge,
+  SpatialButton,
+  SpatialEmptyState,
+  SpatialField,
+  SpatialInput,
+  SpatialKanbanCard,
+  SpatialPanel,
+  SpatialSegmented,
+  SpatialTextarea,
+} from "@/design-system";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
-import { Badge, GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import {
   BackendCallableError,
   generateOperationId,
@@ -21,7 +33,6 @@ import {
 import {
   displayDate,
   operationButton as button,
-  operationControl as control,
   operationError,
   operationMuted as muted,
   operationPrimary as primary,
@@ -107,14 +118,14 @@ export function OfficialAgendaConnectedView() {
   const { hasPermission } = useMandato();
   if (!hasPermission("politica.agenda.read"))
     return (
-      <GlassPanel className="p-gutter-lg">
+      <SpatialPanel className="p-gutter-lg" role="region" aria-labelledby="agenda-access-title">
         <h1 className="font-headline text-headline-md">
-          Sem acesso à Agenda Oficial
+          <span id="agenda-access-title">Sem acesso à Agenda Oficial</span>
         </h1>
         <p className={muted}>
           Seu perfil não tem autorização para consultar compromissos oficiais.
         </p>
-      </GlassPanel>
+      </SpatialPanel>
     );
   return <OfficialAgendaContent />;
 }
@@ -278,10 +289,10 @@ function OfficialAgendaContent() {
   const rowCount = list.isError ? 0 : (list.data?.items.length ?? 0);
   return (
     <div className="flex flex-col gap-gutter-md min-w-0">
-      <GlassPanel className="p-gutter-md flex flex-col gap-4">
+      <SpatialPanel className="p-gutter-md flex flex-col gap-4" aria-labelledby="official-agenda-title">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
-            <h1 className="font-headline text-title-md sm:text-headline-lg">
+            <h1 id="official-agenda-title" className="font-headline text-title-md sm:text-headline-lg">
               Agenda Oficial & Fontes Públicas
             </h1>
             <p className={"text-body-sm tabular-nums " + muted}>
@@ -290,30 +301,19 @@ function OfficialAgendaContent() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full bg-light-surface-variant dark:bg-dark-surface-variant p-1">
-              {[
-                ["day", "Hoje"],
-                ["week", "Esta Semana"],
-                ["month", "Mês"],
-              ].map(([value, label]) => (
-                <SpatialButton variant="primary"
-                  key={value}
-                  className={
-                    "px-3 py-1.5 rounded-full text-label-sm font-semibold" +
-                    (period === value
-                      ? " bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn"
-                      : "")
-                  }
-                  aria-pressed={period === value}
-                  onClick={() => {
-                    setPeriod(value);
-                    setCursors([null]);
-                  }}
-                >
-                  {label}
-                </SpatialButton>
-              ))}
-            </div>
+            <SpatialSegmented
+              label="Período da agenda"
+              value={period}
+              options={[
+                { value: "day", label: "Hoje" },
+                { value: "week", label: "Esta Semana" },
+                { value: "month", label: "Mês" },
+              ]}
+              onChange={(value) => {
+                setPeriod(value);
+                setCursors([null]);
+              }}
+            />
             {canWrite && (
               <SpatialButton variant="primary"
                 className={primary}
@@ -328,9 +328,9 @@ function OfficialAgendaContent() {
         <div className="flex flex-wrap justify-between items-center gap-2">
           <label className="order-last text-label-sm">
             <span className="sr-only">Dia selecionado</span>
-            <input
+            <SpatialInput
               type="date"
-              className="rounded px-2 py-1 text-label-sm atomic-border bg-light-surface-variant dark:bg-dark-surface-variant"
+              className="text-label-sm"
               value={selected}
               onChange={(e) => selectDate(e.target.value)}
             />
@@ -338,7 +338,7 @@ function OfficialAgendaContent() {
           <div className="flex flex-wrap gap-2">
             {Array.from({ length: 7 }, (_, i) => addDays(selected, i - 3)).map(
               (d) => (
-                <SpatialButton variant="primary"
+                <SpatialButton variant={selected === d ? "primary" : "outline"}
                   key={d}
                   className={
                     "rounded px-2.5 py-1 text-label-sm font-semibold " +
@@ -369,22 +369,23 @@ function OfficialAgendaContent() {
             </SpatialButton>
           )}
         </div>
-      </GlassPanel>
-      <div
+      </SpatialPanel>
+      <section
         className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md"
-        aria-label="Fontes públicas"
+        aria-labelledby="public-sources-title"
       >
+        <h2 id="public-sources-title" className="sr-only">Fontes públicas</h2>
         {sourceIds.map((source, index) => {
           const q = publicPages[index],
             data = q.isError ? undefined : q.data;
           return (
-            <GlassPanel key={source} className="px-gutter-md py-2 self-start">
+            <SpatialPanel key={source} className="px-gutter-md py-2 self-start">
               <details open={q.isError || Boolean(data?.warnings.length)}>
                 <summary className="flex min-h-7 items-center justify-between gap-2 cursor-pointer">
                   <span className="font-headline text-label-lg">
                     {sources[source]}
                   </span>
-                  <Badge
+                  <SpatialBadge
                     tone={
                       q.isError
                         ? "neutral"
@@ -400,7 +401,7 @@ function OfficialAgendaContent() {
                         : data?.coverage === "partial"
                           ? "Cobertura parcial"
                           : "Cobertura completa"}
-                  </Badge>
+                  </SpatialBadge>
                 </summary>
                 <div className="pt-2 flex flex-col gap-2">
                   <p className={"text-body-sm " + muted}>
@@ -421,6 +422,7 @@ function OfficialAgendaContent() {
                       ))}
                     </>
                   )}
+                  {q.isPending && <LoadingIndicator compact>Consultando {sources[source]}…</LoadingIndicator>}
                   {q.isError && (
                     <>
                       <OperationFeedback
@@ -437,10 +439,10 @@ function OfficialAgendaContent() {
                   )}
                 </div>
               </details>
-            </GlassPanel>
+            </SpatialPanel>
           );
         })}
-      </div>
+      </section>
       {period === "month" && (
         <p className={"text-body-sm " + muted}>
           O mês se aplica aos compromissos do gabinete. Cada fonte pública cobre
@@ -448,9 +450,9 @@ function OfficialAgendaContent() {
         </p>
       )}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-gutter-md items-start">
-        <GlassPanel className="xl:col-span-7 p-gutter-md flex flex-col gap-3">
+        <SpatialPanel className="xl:col-span-7 p-gutter-md flex flex-col gap-3" aria-labelledby="agenda-items-title">
           <div className="flex justify-between gap-3">
-            <h2 className="font-headline text-title-md">
+            <h2 id="agenda-items-title" className="font-headline text-title-md">
               Compromissos & Programação Oficial
             </h2>
             <span className={"text-label-sm " + muted}>
@@ -461,7 +463,7 @@ function OfficialAgendaContent() {
             Compromissos do gabinete
           </h3>
           {list.isPending ? (
-            <p role="status">Carregando compromissos…</p>
+            <LoadingIndicator compact>Carregando compromissos…</LoadingIndicator>
           ) : list.isError ? (
             <>
               <OperationFeedback error message={operationError(list.error)} />
@@ -478,58 +480,46 @@ function OfficialAgendaContent() {
                 </p>
               )}
               {!list.data.items.length && (
-                <p className={"py-4 text-body-sm " + muted}>
-                  Nenhum compromisso do gabinete neste período.
-                </p>
+                <SpatialEmptyState
+                  title="Nenhum compromisso neste período"
+                  description="Não há compromissos do gabinete no recorte selecionado."
+                />
               )}
               {list.data.items.map((item) => (
-                <article
-                  className="p-3 rounded atomic-border bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 flex flex-col gap-2"
+                <SpatialKanbanCard
                   key={item.id}
-                >
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <Badge tone="primary">Gabinete</Badge>
-                    <span className={"text-label-sm " + muted}>
-                      {item.status === "scheduled"
-                        ? "Agendado"
-                        : item.status === "completed"
-                          ? "Concluído"
-                          : "Cancelado"}
-                    </span>
-                  </div>
-                  <h3 className="font-headline text-title-md">{item.title}</h3>
-                  <p className={"text-body-sm tabular-nums " + muted}>
-                    {displayDate(item.startsAt)}
-                    {item.endsAt ? " até " + displayDate(item.endsAt) : ""}
-                  </p>
-                  <p className={"text-body-sm " + muted}>{item.address}</p>
-                  <SpatialButton variant="outline"
-                    className={button + " self-start"}
-                    disabled={busy || !!pending || loadingDetail}
-                    onClick={() => void edit(item.id)}
-                  >
-                    {canWrite ? "Editar compromisso" : "Ver compromisso"}
-                  </SpatialButton>
-                </article>
-              ))}
-              <div className="flex justify-between gap-2">
-                <SpatialButton variant="outline"
-                  className={button}
-                  disabled={cursors.length === 1}
-                  onClick={() => setCursors((c) => c.slice(0, -1))}
-                >
-                  Anterior
-                </SpatialButton>
-                <SpatialButton variant="outline"
-                  className={button}
-                  disabled={!list.data.nextCursor}
-                  onClick={() =>
-                    setCursors((c) => [...c, list.data.nextCursor])
+                  reference={item.id}
+                  title={item.title}
+                  status={
+                    <>
+                      <SpatialBadge tone="primary">Gabinete</SpatialBadge>
+                      <span>{item.status === "scheduled" ? "Agendado" : item.status === "completed" ? "Concluído" : "Cancelado"}</span>
+                    </>
+                  }
+                  note={<div className="flex flex-col gap-1">
+                    <span className="tabular-nums">{displayDate(item.startsAt)}{item.endsAt ? " até " + displayDate(item.endsAt) : ""}</span>
+                    <span>{item.address}</span>
+                  </div>}
+                  actions={
+                    <SpatialButton variant="outline"
+                      className={button + " self-start"}
+                      disabled={busy || !!pending || loadingDetail}
+                      onClick={() => void edit(item.id)}
+                    >
+                      {canWrite ? "Editar compromisso" : "Ver compromisso"}
+                    </SpatialButton>
                   }
                 >
-                  Próxima
-                </SpatialButton>
-              </div>
+                </SpatialKanbanCard>
+              ))}
+              <SpatialPagination
+                label="Páginas de compromissos"
+                page={cursors.length}
+                summary={`${rowCount} compromissos nesta página`}
+                previousDisabled={cursors.length === 1}
+                nextDisabled={!list.data.nextCursor}
+                onPageChange={(page) => setCursors((current) => page < current.length ? current.slice(0, -1) : [...current, list.data.nextCursor!])}
+              />
             </>
           )}
           {sourceIds.map((source, index) => {
@@ -578,9 +568,9 @@ function OfficialAgendaContent() {
               </section>
             );
           })}
-        </GlassPanel>
-        <GlassPanel className="xl:col-span-5 p-gutter-md flex flex-col gap-3">
-          <h2 className="font-headline text-title-md">
+        </SpatialPanel>
+        <SpatialPanel className="xl:col-span-5 p-gutter-md flex flex-col gap-3" aria-labelledby="commitment-editor-title">
+          <h2 id="commitment-editor-title" className="font-headline text-title-md">
             {draft
               ? editing
                 ? canWrite
@@ -590,89 +580,38 @@ function OfficialAgendaContent() {
               : "Compromisso do gabinete"}
           </h2>
           {loadingDetail ? (
-            <p role="status">Carregando detalhe…</p>
+            <LoadingIndicator compact>Carregando detalhe…</LoadingIndicator>
           ) : draft ? (
             <form className="flex flex-col gap-3" onSubmit={save}>
               {conflict && (
-                <div className="rounded-md p-3 bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container flex flex-col gap-2">
-                  <p className="text-body-sm">
-                    Conflito de revisão detectado. Seu rascunho foi conservado.
-                  </p>
-                  <SpatialButton variant="outline"
-                    type="button"
-                    className={button}
-                    disabled={busy}
-                    onClick={() => void rebase()}
-                  >
-                    Recarregar revisão (mantendo rascunho)
-                  </SpatialButton>
-                </div>
+                <SpatialAlert
+                  tone="error"
+                  title="Conflito de revisão"
+                  action={<SpatialButton variant="outline" type="button" className={button} disabled={busy} onClick={() => void rebase()}>Recarregar revisão (mantendo rascunho)</SpatialButton>}
+                >Conflito de revisão detectado. Seu rascunho foi conservado. Confira as alterações antes de salvar.</SpatialAlert>
               )}
               <fieldset
                 disabled={!canWrite || busy || !!pending}
                 className="flex flex-col gap-3"
               >
-                <label className="text-label-sm flex flex-col gap-1">
-                  Título
-                  <input
-                    required
-                    maxLength={200}
-                    className={control}
-                    value={draft.title}
-                    onChange={(e) =>
-                      setDraft({ ...draft, title: e.target.value })
-                    }
-                  />
-                </label>
-                <label className="text-label-sm flex flex-col gap-1">
-                  Local
-                  <input
-                    required
-                    maxLength={500}
-                    className={control}
-                    value={draft.address}
-                    onChange={(e) =>
-                      setDraft({ ...draft, address: e.target.value })
-                    }
-                  />
-                </label>
-                <label className="text-label-sm flex flex-col gap-1">
-                  Início
-                  <input
-                    required
-                    type="datetime-local"
-                    className={control}
-                    value={starts}
-                    onChange={(e) => setStarts(e.target.value)}
-                  />
-                </label>
-                <label className="text-label-sm flex flex-col gap-1">
-                  Fim
-                  <input
-                    type="datetime-local"
-                    className={control}
-                    value={ends}
-                    onChange={(e) => setEnds(e.target.value)}
-                  />
-                </label>
+                <SpatialField label="Título">
+                  {({ id }) => <SpatialInput id={id} required maxLength={200} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />}
+                </SpatialField>
+                <SpatialField label="Local">
+                  {({ id }) => <SpatialInput id={id} required maxLength={500} value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} />}
+                </SpatialField>
+                <SpatialField label="Início">
+                  {({ id }) => <SpatialInput id={id} required type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />}
+                </SpatialField>
+                <SpatialField label="Fim">
+                  {({ id }) => <SpatialInput id={id} type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />}
+                </SpatialField>
                 <p className={"text-body-sm " + muted}>
                   Horários em America/Sao_Paulo.
                 </p>
-                <label className="text-label-sm flex flex-col gap-1">
-                  Notas
-                  <textarea
-                    maxLength={2000}
-                    rows={3}
-                    className={control}
-                    value={draft.notes ?? ""}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        notes: e.target.value.trim() ? e.target.value : null,
-                      })
-                    }
-                  />
-                </label>
+                <SpatialField label="Notas">
+                  {({ id }) => <SpatialTextarea id={id} maxLength={2000} rows={3} value={draft.notes ?? ""} onChange={(e) => setDraft({ ...draft, notes: e.target.value.trim() ? e.target.value : null })} />}
+                </SpatialField>
               </fieldset>
               {canWrite && editing?.revision === "" && (
                 <SpatialButton variant="outline"
@@ -686,6 +625,7 @@ function OfficialAgendaContent() {
               )}
               {canWrite && (
                 <SpatialButton variant="primary"
+                  type="submit"
                   className={primary}
                   disabled={busy || conflict || editing?.revision === ""}
                 >
@@ -705,7 +645,7 @@ function OfficialAgendaContent() {
           )}
           <OperationFeedback error message={error} />
           <OperationFeedback message={feedback} />
-        </GlassPanel>
+        </SpatialPanel>
       </div>
     </div>
   );

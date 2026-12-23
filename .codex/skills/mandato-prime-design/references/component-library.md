@@ -32,7 +32,9 @@ As rotas `atomos-1`, `atomos-2`, `botoes-1`, `botoes-2` e `formularios-1` são a
 | Registro operacional | `SpatialKanbanCard` | `article` com referência, status e valor |
 | Conteúdo secundário expansível | `SpatialDisclosure` | `<details>`/`<summary>` |
 | Estado sem resultados | `SpatialEmptyState` | explica o vazio e oferece ação opcional |
-| Espera de consulta | `LoadingIndicator` ou `SpatialSkeleton` | anuncia espera ou reserva estrutura |
+| Carregamento de tela inteira | `LoadingIndicator fullScreen` | padrão de espera com spinner circular em looping e mensagem contextual |
+| Espera de consulta ou seção | `LoadingIndicator` (`compact` quando adequado) | toda mensagem “Carregando…” acompanha o spinner compartilhado |
+| Reserva de estrutura | `SpatialSkeleton` | complemento visual durante o carregamento |
 
 ## Primitivas de `@/design-system`
 
@@ -92,7 +94,7 @@ As rotas `atomos-1`, `atomos-2`, `botoes-1`, `botoes-2` e `formularios-1` são a
 - `SpatialCheckboxGroup({ label, options, value, onChange })`: grupo de checkboxes com descrição opcional; use para seleção múltipla sempre que não precisar de busca.
 - `DropdownPanel({ label, panelLabel, children, matchTriggerWidth, align, fixedHeight })`: shell de dropdown não modal. Fecha com Escape/clique externo, mantém foco e pode igualar a largura do acionador. Não aplique `aria-modal="true"`.
 - `CheckboxDropdown`: compatibilidade para filtros com checkbox e busca. Para novos selects pesquisáveis, prefira `SpatialMultiSelect`.
-- `LoadingIndicator({ children, fullScreen, compact })`: espera anunciada com `role="status"`; use `compact` em seções e `fullScreen` somente quando a página inteira estiver bloqueada.
+- `LoadingIndicator({ children, fullScreen, compact })`: espera anunciada com `role="status"`, spinner circular em looping, contraste claro/escuro e respeito à preferência de movimento reduzido. Use `<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>` como padrão de tela inteira e `<LoadingIndicator compact>Carregando membros…</LoadingIndicator>` para espera localizada. Siga a regra obrigatória de carregamento da skill.
 - `SpatialPagination({ label, page, pages, total, onPageChange, pending })`: navegação semântica de páginas com `aria-current`, resumo ao vivo e estados anterior/próxima. `pending` bloqueia novas mudanças.
 - `ConsultationDialog`: diálogo legado de consulta com toolbar/footer. Para novos diálogos, prefira `SpatialDialog`; preserve `title`, `subtitle`, foco, Escape e botão de fechamento ao manter consumidores antigos.
 

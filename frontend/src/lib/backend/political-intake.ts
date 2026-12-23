@@ -13,6 +13,8 @@ export type IntakeLink = {
   token: string;
   expiresAt: string;
   state: "active" | "revoked";
+  issuerUid?: string;
+  issuerDisplayName?: string | null;
   tokenUnavailable?: boolean;
   received?: number;
   accepted?: number;
@@ -87,6 +89,7 @@ export type IntakeLinkSummary = {
   expiresAt: string;
   createdAt: string;
   issuerUid?: string;
+  issuerDisplayName?: string | null;
   received?: number;
   accepted?: number;
   withdrawn?: number;
@@ -103,6 +106,8 @@ function parseLink(value: unknown): IntakeLinkSummary {
     !Number.isFinite(Date.parse(r.createdAt))
   )
     return invalid();
+  if (r.issuerUid !== undefined && typeof r.issuerUid !== "string") return invalid();
+  if (r.issuerDisplayName !== undefined && !(r.issuerDisplayName === null || typeof r.issuerDisplayName === "string")) return invalid();
   return r as IntakeLinkSummary;
 }
 export async function listIntakeLinks(afterLinkId: string | null, readOnly = false) {

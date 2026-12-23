@@ -2,12 +2,16 @@
 import { SpatialButton, SpatialInput, SpatialLinkButton, SpatialSelect } from "@/design-system";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { AvatarInitials, GlassPanel } from "@/components/ui/SpatialPrimitives";
 import { generateOperationId, normalizeCallableError } from "@/lib/backend/callables";
+import { acceptIntakeCapture, getIntakeCapture, type IntakeLeadershipDetails } from "@/lib/backend/political-intake";
+import { intakeDetailsDraft, validateIntakeDetails } from "./IntakeLeadershipFields";
+import { operationError } from "./PoliticalOperationsPrimitives";
 import { offices, stateCodes } from "@/lib/backend/political-directory";
 import {
   createLeader, emptyLeaderDraft, inspectLeaderCreation, leaderDraftFromFields, leadershipWrite, validateLeaderDraft,
@@ -68,8 +72,20 @@ function PendingField({ id, label, description, select = false }: { id: string; 
 
 export function CadastroLiderancaView() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const { leaderRegistration, hasPermission } = useMandato();
   const session = leaderRegistration.current;
+  const intakeCaptureId = searchParams.get("captura");
+  const intakeMode = Boolean(intakeCaptureId);
+  const intakeCaptureQuery = useQuery({
+    queryKey: ["intake-capture", intakeCaptureId],
+    queryFn: () => getIntakeCapture(intakeCaptureId!),
+    enabled: intakeMode && hasPermission(leadershipWrite),
+    staleTime: 0,
+  });
+  const intakeCapture = intakeCaptureQuery.data;
+  const intakeDetailsLocked = intakeMode && Boolean(intakeCapture?.details);
   const [draft, setDraft] = useState(() => session.pending ? leaderDraftFromFields(session.pending.fields) : emptyLeaderDraft);
   const [formStep, setFormStep] = useState(session.pending ? 2 : 0);
   const [reviewing, setReviewing] = useState(Boolean(session.pending));
@@ -79,6 +95,8 @@ export function CadastroLiderancaView() {
   const [pending, setPending] = useState(Boolean(session.pending));
   const [retryAllowed, setRetryAllowed] = useState(false);
   const running = useRef(false);
+  const intakeOperation = useRef<{ id: string; details?: IntakeLeadershipDetails } | null>(null);
+  const intakeInitialized = useRef(false);
   const completed = useRef(false);
   const mounted = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -87,6 +105,19 @@ export function CadastroLiderancaView() {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    if (!intakeCapture || intakeInitialized.current) return;
+    const details = intakeDetailsDraft(intakeCapture.details);
+    setDraft({
+      ...emptyLeaderDraft,
+      name: intakeCapture.name ?? "",
+      phone: intakeCapture.phone ?? "",
+      email: intakeCapture.email ?? "",
+      ...details,
+    });
+    intakeInitialized.current = true;
+  }, [intakeCapture]);
 
   function change<K extends keyof LeaderDraft>(field: K, value: LeaderDraft[K]) {
     setDraft(previous => ({ ...previous, [field]: value }));
@@ -99,7 +130,8 @@ export function CadastroLiderancaView() {
     if ("fields" in result) return result.fields;
     setError(result.error);
     setInvalidField(result.field);
-    setFormStep(0);
+    const errorStep = ["uf", "municipalityCodeDeclared", "municipalityNameDeclared"].includes(result.field) ? 1 : 0;
+    setFormStep(errorStep);
     setReviewing(false);
     requestAnimationFrame(() => document.getElementById(`ap02-${result.field}`)?.focus());
     return null;
@@ -115,6 +147,47 @@ export function CadastroLiderancaView() {
 
   async function run(mode: "send" | "inspect" | "repeat") {
     if (running.current || completed.current || !hasPermission(leadershipWrite) || leaderRegistration.current !== session) return;
+    if (intakeMode) {
+      if (!intakeCaptureId || !intakeCapture || !intakeCapture.serviceConsent) return;
+      let operation = intakeOperation.current;
+      if (mode === "send") {
+        if (operation) return;
+        const checked = validateIntakeDetails({
+          officeDeclared: draft.officeDeclared,
+          partyDeclared: draft.partyDeclared,
+          uf: draft.uf,
+          municipalityCodeDeclared: draft.municipalityCodeDeclared,
+          municipalityNameDeclared: draft.municipalityNameDeclared,
+        });
+        if (checked.error) { setError(checked.error); return; }
+        operation = {
+          id: generateOperationId(),
+          ...(intakeCapture.details ? {} : { details: checked.details }),
+        };
+        intakeOperation.current = operation;
+      }
+      if (!operation) return;
+      running.current = true;
+      setBusy(true);
+      setError("");
+      try {
+        const leaderId = await acceptIntakeCapture(intakeCaptureId, operation.id, operation.details);
+        await Promise.all([
+          ["intake-captures"], ["intake-links"], ["intake-link"], ["intake-metrics"], ["directory-captures"], ["leader-directory"],
+        ].map(queryKey => queryClient.invalidateQueries({ queryKey })));
+        if (mounted.current) router.replace(`/liderancas/${encodeURIComponent(leaderId)}`);
+      } catch (failure) {
+        const issue = normalizeCallableError(failure);
+        if (!issue.isUncertain) intakeOperation.current = null;
+        setError(operationError(failure));
+        setPending(issue.isUncertain);
+      } finally {
+        running.current = false;
+        setBusy(false);
+      }
+      return;
+    }
+
     let operation = session.pending;
     if (mode === "send") {
       if (operation) return;
@@ -162,7 +235,7 @@ export function CadastroLiderancaView() {
   }
 
   function textInput(field: keyof Omit<LeaderDraft, "active" | "officeDeclared" | "uf">,
-    options: { maxLength: number; type?: "tel" | "email"; inputMode?: "numeric"; placeholder?: string; ariaLabel?: string }) {
+    options: { maxLength: number; type?: "tel" | "email"; inputMode?: "numeric"; placeholder?: string; ariaLabel?: string; disabled?: boolean }) {
     const { ariaLabel, ...inputOptions } = options;
     return <SpatialInput id={`ap02-${field}`} value={draft[field]} {...inputOptions}
       aria-label={ariaLabel}
@@ -194,13 +267,19 @@ export function CadastroLiderancaView() {
     }
   }
 
+  if (intakeMode && intakeCaptureQuery.isPending) {
+    return <div className="mx-auto flex w-full min-w-0 max-w-[832px] flex-col gap-gutter-md"><GlassPanel className="p-gutter-md"><p role="status">Carregando captura para concluir o cadastro…</p></GlassPanel></div>;
+  }
+  if (intakeMode && intakeCaptureQuery.isError) {
+    return <div className="mx-auto flex w-full min-w-0 max-w-[832px] flex-col gap-gutter-md"><GlassPanel className="grid gap-3 p-gutter-md"><h1 className="font-headline text-title-lg">Não foi possível carregar a captura</h1><p role="alert" className={subdued}>Confira o acesso ao cadastro e tente novamente.</p><SpatialButton variant="outline" type="button" className={button} onClick={() => void intakeCaptureQuery.refetch()}>Tentar novamente</SpatialButton></GlassPanel></div>;
+  }
   return <div className="mx-auto flex w-full min-w-0 max-w-[832px] flex-col gap-gutter-md">
     <div className="flex flex-col gap-1">
       {process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.startsWith("demo-") && <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-light-tertiary-container px-2.5 py-0.5 text-label-sm text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">TEST • Dados sintéticos</span>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-prose">
           <h1 className="font-headline text-title-lg leading-tight sm:text-headline-lg text-light-on-surface dark:text-dark-on-surface">Cadastro de Nova Liderança</h1>
-          <p className="mt-1 text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Registre os dados da liderança, vincule ao município e organização e defina a origem do contato para compor o histórico do mandato.</p>
+          <p className="mt-1 text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{intakeMode ? "Confira a captura recebida, complete os dados territoriais e conclua o cadastro da liderança." : "Registre os dados da liderança, vincule ao município e organização e defina a origem do contato para compor o histórico do mandato."}</p>
         </div>
         <Link href="/diretorio-liderancas" className={button+" max-sm:hidden"}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</Link>
       </div>
@@ -218,34 +297,34 @@ export function CadastroLiderancaView() {
           <SpatialButton variant="outline" type="button" className={button} disabled title="Upload de foto ainda não possui contrato conectado">Enviar foto · Aguardando integração</SpatialButton>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field field="name" label="Nome completo">{textInput("name", { maxLength: 200, placeholder: "Ex.: Dra. Beatriz Almeida" })}</Field>
+          <Field field="name" label="Nome completo">{textInput("name", { maxLength: 200, placeholder: "Ex.: Dra. Beatriz Almeida", disabled: intakeMode })}</Field>
           <Field field="officeDeclared" label="Cargo / Papel Político">
-            <SpatialSelect id="ap02-officeDeclared" aria-label="Cargo declarado" value={draft.officeDeclared}
+            <SpatialSelect id="ap02-officeDeclared" aria-label="Cargo declarado" value={draft.officeDeclared} disabled={intakeDetailsLocked}
               onChange={event => change("officeDeclared", event.target.value as LeaderDraft["officeDeclared"])}>
               <option value="">Não declarado</option>
               {Object.entries(offices).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </SpatialSelect>
           </Field>
-          <Field field="partyDeclared" label="Partido declarado">{textInput("partyDeclared", { maxLength: 20, placeholder: "Ex.: PSD" })}</Field>
+          <Field field="partyDeclared" label="Partido declarado">{textInput("partyDeclared", { maxLength: 20, placeholder: "Ex.: PSD", disabled: intakeDetailsLocked })}</Field>
           <Field field="active" label="Situação inicial">
-            <SpatialSelect id="ap02-active" value={String(draft.active)} onChange={event => change("active", event.target.value === "true")}>
+            <SpatialSelect id="ap02-active" value={String(draft.active)} disabled={intakeMode} onChange={event => change("active", event.target.value === "true")}>
               <option value="true">Ativa</option><option value="false">Inativa</option>
             </SpatialSelect>
           </Field>
-          <Field field="phone" label="Telefone (opcional)">{textInput("phone", { type: "tel", maxLength: 30, placeholder: "(19) 99999-0000" })}</Field>
-          <Field field="email" label="E-mail (opcional)">{textInput("email", { type: "email", maxLength: 254, placeholder: "contato@entidade.org.br" })}</Field>
+          <Field field="phone" label="Telefone (opcional)">{textInput("phone", { type: "tel", maxLength: 30, placeholder: "(19) 99999-0000", disabled: intakeMode })}</Field>
+          <Field field="email" label="E-mail (opcional)">{textInput("email", { type: "email", maxLength: 254, placeholder: "contato@entidade.org.br", disabled: intakeMode })}</Field>
         </div>
       </section>}
       {formStep === 1 && <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
         <h2 className="mb-4 font-headline text-title-md">2. Território, Organização &amp; Pautas</h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field field="municipalityNameDeclared" label="Município">{textInput("municipalityNameDeclared", { maxLength: 120, placeholder: "Ex.: Campinas", ariaLabel: "Município declarado" })}</Field>
+          <Field field="municipalityNameDeclared" label="Município">{textInput("municipalityNameDeclared", { maxLength: 120, placeholder: "Ex.: Campinas", ariaLabel: "Município declarado", disabled: intakeDetailsLocked })}</Field>
           <Field field="uf" label="UF">
-            <SpatialSelect id="ap02-uf" value={draft.uf} onChange={event => change("uf", event.target.value as LeaderDraft["uf"])}>
+            <SpatialSelect id="ap02-uf" value={draft.uf} disabled={intakeDetailsLocked} onChange={event => change("uf", event.target.value as LeaderDraft["uf"])}>
               <option value="">Não declarada</option>{sortedStates.map(uf => <option key={uf}>{uf}</option>)}
             </SpatialSelect>
           </Field>
-          <Field field="municipalityCodeDeclared" label="Código IBGE (7 dígitos)">{textInput("municipalityCodeDeclared", { maxLength: 7, inputMode: "numeric", placeholder: "Ex.: 3509502" })}</Field>
+          <Field field="municipalityCodeDeclared" label="Código IBGE (7 dígitos)">{textInput("municipalityCodeDeclared", { maxLength: 7, inputMode: "numeric", placeholder: "Ex.: 3509502", disabled: intakeDetailsLocked })}</Field>
         </div>
         <div className="mt-3 grid gap-3">
           <PendingField id="ap02-organization" label="Organização / Entidade vinculada" description="Aguardando integração com o cadastro de organizações." />
@@ -264,6 +343,7 @@ export function CadastroLiderancaView() {
         </label>
       </section>}
       {notice}
+      {intakeMode && intakeCapture && <p className={`rounded-lg border p-3 text-body-sm ${line} ${subdued}`}>Origem: captura do assessor · {intakeCapture.name}</p>}
       <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
         <SpatialLinkButton href="/diretorio-liderancas" variant="destructive" className={button}>Cancelar</SpatialLinkButton>
         {formStep > 0 && <SpatialButton variant="outline" type="button" className={button} onClick={() => changeStep(formStep - 1)}>Voltar</SpatialButton>}
@@ -286,11 +366,11 @@ export function CadastroLiderancaView() {
         {notice}
         <div className="flex flex-wrap justify-end gap-2">
           {pending ? <>
-            <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run("inspect")}>Consultar recibo</SpatialButton>
-            {retryAllowed && <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => void run("repeat")}>Reenviar o mesmo pedido</SpatialButton>}
+            <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run(intakeMode ? "repeat" : "inspect")}>{intakeMode ? "Repetir aceite" : "Consultar recibo"}</SpatialButton>
+            {!intakeMode && retryAllowed && <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => void run("repeat")}>Reenviar o mesmo pedido</SpatialButton>}
           </> : <>
             <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => { setError(""); setReviewing(false); setFormStep(0); }}>Editar dados</SpatialButton>
-            <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run("send")}>{busy ? "Confirmando…" : "Confirmar cadastro"}</SpatialButton>
+            <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run("send")}>{busy ? "Confirmando…" : intakeMode ? "Aceitar cadastro" : "Confirmar cadastro"}</SpatialButton>
           </>}
         </div>
       </GlassPanel>}

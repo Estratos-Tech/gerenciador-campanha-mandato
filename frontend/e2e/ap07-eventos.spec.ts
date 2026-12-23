@@ -153,10 +153,10 @@ test("AP08 seleciona proposta da emenda separada do projeto de lei", async ({ pa
     if (data.action === "getEvent") return { result: { ...event(String(data.eventId)), budgetProposals: [{ id: proposalId, amendment: "202643600002" }], amendmentReferences: "PL 1842/2026" } };
   });
   await actor.login("/cadastro-evento");
-  await page.getByRole("button", { name: "Vincular propostas" }).click();
+  await page.getByRole("combobox", { name: "Propostas de emendas vinculadas" }).click();
   await expect(page.getByText("8716/2026", { exact: false })).toBeVisible();
   await page.getByRole("checkbox", { name: /8716\/2026/ }).check();
-  await page.getByRole("button", { name: "Vincular propostas" }).last().click();
+  await page.getByRole("combobox", { name: "Propostas de emendas vinculadas" }).press("Escape");
   await page.getByLabel("Título do evento").fill("Evento sintético");
   await page.getByLabel("Local").fill("Local sintético");
   await page.getByLabel("Início").fill("2027-01-01T12:00");

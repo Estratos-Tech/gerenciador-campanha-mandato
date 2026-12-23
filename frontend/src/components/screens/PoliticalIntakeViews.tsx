@@ -10,8 +10,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Headset, Landmark, Moon, Sun, QrCode } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { IntakeLeadershipFields, emptyIntakeDetails, validateIntakeDetails } from './IntakeLeadershipFields';
-import { IntakeAcceptanceDialog } from './IntakeAcceptanceDialog';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Badge,
   GlassPanel,
@@ -65,6 +65,7 @@ export function AdvisorIntakeView() {
 }
 function AdvisorIntakeContent() {
   const { hasPermission, markSessionRevoked } = useMandato();
+  const router = useRouter();
   const canWrite = hasPermission("politica.liderancas.write"),
     canRead = hasPermission("politica.liderancas.read"),
     client = useQueryClient();
@@ -73,7 +74,6 @@ function AdvisorIntakeContent() {
   const [linkCursors, setLinkCursors] = useState<(string | null)[]>([null]),
     [selectedLinkId, setSelectedLinkId] = useState("");
   const [captureCategory, setCaptureCategory] = useState<"all" | IntakeCategory | "unclassified">("all");
-  const [accepting, setAccepting] = useState<string | null>(null);
   const captures = useQuery({
     queryKey: ["intake-captures", selectedLinkId, captureCategory, cursor],
     queryFn: () => listIntakeCaptures(cursor, captureCategory === 'all' ? undefined : captureCategory, selectedLinkId),
@@ -293,11 +293,11 @@ function AdvisorIntakeContent() {
                 {busy ? "Aguardando confirmação…" : "Emitir link"}
               </SpatialButton>
             </div>
-            <div
+            <section
               className="p-3 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 atomic-border flex flex-col gap-3"
-              aria-label="Links emitidos"
+              aria-labelledby="issued-links-title"
             >
-              <h3 className="text-label-lg">Links emitidos</h3>
+              <h3 id="issued-links-title" className="text-label-lg">Links emitidos</h3>
               {links.isPending ? (
                 <div role="status" aria-label="Carregando links emitidos" className="grid gap-2">
                   <SpatialSkeleton className="h-12 w-full rounded-md" />
@@ -326,10 +326,10 @@ function AdvisorIntakeContent() {
                     />
                   )}
                   {links.data.items.map((item) => (
-                    <SpatialButton variant="primary"
+                    <SpatialButton variant="outline"
                       key={item.linkId}
                       className={
-                        button + " flex flex-col items-start text-left " + (selectedLinkId === item.linkId ? "border-light-primary bg-light-primary-container dark:border-dark-primary dark:bg-dark-primary-container" : "bg-light-surface dark:bg-dark-surface")
+                        button + " flex flex-col items-start text-left text-light-on-surface dark:text-dark-on-surface " + (selectedLinkId === item.linkId ? "border-light-primary bg-light-primary-container dark:border-dark-primary dark:bg-dark-primary-container dark:text-dark-on-primary-container" : "bg-light-surface dark:bg-dark-surface")
                       }
                       aria-pressed={selectedLinkId === item.linkId}
                       disabled={busy || !!pending}
@@ -351,6 +351,9 @@ function AdvisorIntakeContent() {
                       </span>
                       <span className="font-mono text-label-sm">
                         {item.linkId.slice(0, 12)}
+                      </span>
+                      <span className="text-label-sm">
+                        Assessor: {item.issuerDisplayName || "Nome não informado"}
                       </span>
                       <span className="text-label-sm tabular-nums">{item.received ?? '—'} recebidos · {item.accepted ?? '—'} aceitos · {item.withdrawn ?? '—'} retirados</span>
                     </SpatialButton>
@@ -380,7 +383,7 @@ function AdvisorIntakeContent() {
                   </div>
                 </>
               )}
-            </div>
+            </section>
             {selectedLinkId && recovery.isPending && (
               <p role="status">Recuperando link emitido…</p>
             )}
@@ -401,7 +404,11 @@ function AdvisorIntakeContent() {
             {link?.tokenUnavailable && (
               <OperationFeedback message="Link indisponível para cópia devido à rotação de chave. O botão Revogar permanece disponível." />
             )}
-            <div className="rounded-lg p-gutter-md bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 atomic-border flex flex-col items-center gap-3">
+            <section
+              className="rounded-lg p-gutter-md bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 atomic-border flex flex-col items-center gap-3"
+              aria-labelledby="qr-display-title"
+            >
+              <h3 id="qr-display-title" className="sr-only">Exibição do QR Code</h3>
               <label className="flex items-start gap-2 text-body-sm">
                 <input
                   type="checkbox"
@@ -430,7 +437,7 @@ function AdvisorIntakeContent() {
                   </p>
                 </div>
               )}
-            </div>
+            </section>
             {link && (
               <div className="flex flex-col gap-3">
                 <p className={"text-body-sm tabular-nums " + muted}>
@@ -563,7 +570,7 @@ function AdvisorIntakeContent() {
                     <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                       <Badge tone={c.state !== 'withdrawn' && c.acceptedLeaderId ? 'secondary' : 'neutral'}>{c.state === "withdrawn" ? "Retirado" : c.acceptedLeaderId ? 'Aceito' : "Não verificado"}</Badge>
                       {c.acceptedLeaderId && <Link className={button} href={`/liderancas/${encodeURIComponent(c.acceptedLeaderId)}`}>Abrir perfil</Link>}
-                      {canWrite && c.category === 'leadership' && c.state === 'received' && !c.acceptedLeaderId && <SpatialButton variant="primary" type="button" className={primary} onClick={() => setAccepting(c.id)}>Concluir cadastro</SpatialButton>}
+                      {canWrite && c.category === 'leadership' && c.state === 'received' && !c.acceptedLeaderId && <SpatialButton variant="primary" type="button" className={primary} onClick={() => router.push(`/cadastro-lideranca?captura=${encodeURIComponent(c.id)}`)}>Concluir cadastro</SpatialButton>}
                       {canWrite && c.state !== "withdrawn" && !c.acceptedLeaderId && <select className={control + ' max-w-[10rem]'} value={c.category ?? ""} disabled={classifying === c.id}
                         aria-label={`Classificar ${c.name ?? "cadastro"}`} onChange={event => {
                           const value = event.target.value;
@@ -599,7 +606,6 @@ function AdvisorIntakeContent() {
         )}
       </div>
       {canRead && <AdvisorMetrics />}
-      {accepting && canWrite && <IntakeAcceptanceDialog captureId={accepting} close={() => setAccepting(null)}/>}
     </div>
   );
 }
@@ -609,7 +615,7 @@ function AdvisorMetrics() {
   const query = useQuery({queryKey:['intake-metrics',pages.at(-1)], queryFn:()=>listAdvisorMetrics(pages.at(-1) ?? null), staleTime:15_000});
   return <GlassPanel className="grid gap-3 p-gutter-md"><h2 className="font-headline text-title-md">Captação por assessor</h2>
     <p className={`text-label-sm ${muted}`}>Recebidos e aceitos são totais históricos. Retirados identificam cadastros retirados pelo participante.</p>
-    {query.isPending ? <p role="status">Carregando indicadores…</p> : query.isError ? <div className="grid gap-2"><OperationFeedback message={operationError(query.error)} error/><SpatialButton variant="outline" className={button} onClick={()=>void query.refetch()}>Tentar novamente</SpatialButton></div> : <>
+    {query.isPending ? <div role="status" aria-label="Carregando indicadores" className="grid gap-2"><SpatialSkeleton className="h-10 w-full rounded-md" /><SpatialSkeleton className="h-10 w-full rounded-md" /></div> : query.isError ? <div className="grid gap-2"><OperationFeedback message={operationError(query.error)} error/><SpatialButton variant="outline" className={button} onClick={()=>void query.refetch()}>Tentar novamente</SpatialButton></div> : <>
       <div className="overflow-x-auto"><table className="w-full text-body-sm"><thead className={`text-label-sm ${muted}`}><tr><th scope="col" className="text-left p-2">Assessor</th>{['Recebidos','Aceitos','Retirados'].map(label=><th key={label} scope="col" className="text-right p-2">{label}</th>)}</tr></thead><tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">{query.data.items.map(item=><tr key={item.issuerUid}><th scope="row" className="text-left p-2 font-medium">{item.displayName || `Assessor ${item.issuerUid.slice(0,8)}`}</th>{[item.received,item.accepted,item.withdrawn].map((value,index)=><td key={index} className="text-right p-2 tabular-nums">{value}</td>)}</tr>)}</tbody></table></div>
       <div className="flex justify-between gap-2"><SpatialButton variant="outline" className={button} disabled={pages.length === 1} onClick={()=>setPages(old=>old.slice(0,-1))}>Anterior</SpatialButton><span className="self-center text-label-sm">Página {pages.length}</span><SpatialButton variant="outline" className={button} disabled={!query.data.nextAfterAdvisorId} onClick={()=>setPages(old=>[...old,query.data.nextAfterAdvisorId])}>Próxima</SpatialButton></div>
     </>}

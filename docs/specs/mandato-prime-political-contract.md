@@ -121,11 +121,11 @@ Falta de recurso no escopo retorna `not-found`, falta de grant retorna `permissi
 | Ação | Campos adicionais | Fronteira |
 | --- | --- | --- |
 | `createLink` | `operationId,expiresAt` | `politica.liderancas.write`; emite somente para o próprio operador. |
-| `listLinks` | `afterLinkId?,limit?` | `politica.liderancas.write`. Página de links do emissor e da raiz atuais, com datas e estado. A listagem não contém tokens. |
-| `getLink` | `linkId` | Mesmo acesso da listagem. Recupera o token somente se o link estiver ativo, dentro da validade e o índice original corresponder ao emissor, gabinete, raiz e link. Em caso de divergência do índice, retorna `tokenUnavailable` e mantém a opção de revogar. |
+| `listLinks` | `afterLinkId?,limit?` | `politica.liderancas.write`. Página de links do emissor e da raiz atuais, com nome de exibição do assessor, datas e estado. A listagem não contém tokens. |
+| `getLink` | `linkId` | Mesmo acesso da listagem. Retorna também o nome de exibição do assessor. Recupera o token somente se o link estiver ativo, dentro da validade e o índice original corresponder ao emissor, gabinete, raiz e link. Em caso de divergência do índice, retorna `tokenUnavailable` e mantém a opção de revogar. |
 | `revokeLink` | `linkId,operationId` | Mesmo grant e vínculo atual; impede novos usos do link. |
 | `inspectOperation` | `operationId` | Recibo próprio, com grant de escrita e vínculo atual. |
-| `listCaptureLinks` | `afterLinkId?,limit?` | `politica.liderancas.read`; resumo dos próprios links, sem tokens. |
+| `listCaptureLinks` | `afterLinkId?,limit?` | `politica.liderancas.read`; resumo dos próprios links, com nome de exibição do assessor e sem tokens. |
 | `listAdvisorMetrics` | `afterAdvisorId?,limit?` | `politica.liderancas.read`; totais agregados dos membros do mesmo gabinete, paginados, sem dados pessoais de participantes. |
 | `listCaptures` | `afterId?,limit?,linkId?,category?,pendingOnly?` | `politica.liderancas.read`; capturas próprias, sem contatos, com link, categoria e referência de aceite, filtradas no servidor. |
 | `getCapture` | `captureId` | `politica.liderancas.write`; cadastro próprio, com contatos declarados. |

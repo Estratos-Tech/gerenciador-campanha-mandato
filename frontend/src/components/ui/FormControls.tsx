@@ -87,6 +87,7 @@ export function SpatialMultiSelect<T extends string>({
   showLabel = true,
   matchTriggerWidth = false,
   triggerClassName = '',
+  autoFocus = false,
 }: {
   label: string;
   options: SpatialOption<T>[];
@@ -111,9 +112,10 @@ export function SpatialMultiSelect<T extends string>({
   showLabel?: boolean;
   matchTriggerWidth?: boolean;
   triggerClassName?: string;
+  autoFocus?: boolean;
 }) {
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(trigger === 'input' && autoFocus);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const filtered = useMemo(() => {
@@ -155,18 +157,29 @@ export function SpatialMultiSelect<T extends string>({
       className="mp-multiselect-search"
     /></div>}
     <div role="listbox" aria-label={`${label} disponíveis`} aria-multiselectable="true" className="mp-multiselect-options">
-      {filtered.map(option => <SpatialButton variant="outline"
-        type="button"
+      {filtered.map(option => <div
         role="option"
         aria-selected={value.includes(option.value)}
         key={option.value}
-        className="mp-multiselect-option"
-        onClick={() => toggle(option.value)}
+        className="mp-button mp-multiselect-option"
+        data-variant="outline"
+        data-size="md"
+        onClick={event => {
+          if (event.target !== event.currentTarget) return;
+          toggle(option.value);
+        }}
       >
+        <input
+          type="checkbox"
+          className="size-4 shrink-0"
+          checked={value.includes(option.value)}
+          onChange={() => toggle(option.value)}
+          aria-label={option.label}
+        />
         {visual === 'people' && showAvatar && <span className="mp-multiselect-avatar" aria-hidden="true">{option.avatar ? <img src={option.avatar} alt="" /> : option.label.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</span>}
         <span><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
         <span className="mp-checkbox-mark" aria-hidden="true">{value.includes(option.value) && <Check size={13} />}</span>
-      </SpatialButton>)}
+      </div>)}
       {!filtered.length && <p role="status" className="mp-field-help">Nenhuma opção corresponde à busca.</p>}
     </div>
     {showFooter && <div className="mp-multiselect-footer"><span>{value.length} selecionada(s)</span><SpatialButton variant="outline" type="button" className="mp-link-button" onClick={() => onChange([])}>Limpar seleção</SpatialButton><SpatialButton variant="outline" type="button" className="mp-link-button" onClick={close}>Concluir</SpatialButton></div>}
@@ -182,6 +195,7 @@ export function SpatialMultiSelect<T extends string>({
         <Search size={15} aria-hidden="true" />
         <input
           type="search"
+          autoFocus={autoFocus}
           disabled={disabled}
           value={query}
           onFocus={() => setOpen(true)}

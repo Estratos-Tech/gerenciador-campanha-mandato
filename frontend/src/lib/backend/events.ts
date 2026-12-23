@@ -226,6 +226,15 @@ export function parseEventReceipt(
   operationId: string,
   command?: EventCommand,
 ): EventReceipt | null {
+  if (value && typeof value === "object" && "error" in value) {
+    const error = (value as { error?: { status?: unknown; message?: unknown } }).error;
+    throw new BackendCallableError(
+      typeof error?.status === "string" ? error.status.toLowerCase() : "unavailable",
+      typeof error?.message === "string" && error.message.trim() ? error.message : "Não foi possível confirmar a operação.",
+      null,
+      true,
+    );
+  }
   const row = value as
     EventReceipt | { version: 1; status: "unknown"; operationId: string };
   if (row?.version !== 1 || row.operationId !== operationId) incompatible();

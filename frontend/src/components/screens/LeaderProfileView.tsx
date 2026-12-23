@@ -14,6 +14,7 @@ import { LeaderProposalCardActions } from "./LeaderProposalCardActions";
 import { brl, LeaderContacts, LeaderGallery, LeaderPhoto, preparePhoto, useRelationship } from "./LeaderRelationship";
 import { LeaderProposalPicker } from "./LeaderProposalPicker";
 import { AvatarInitials, GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { generateOperationId, normalizeCallableError } from "@/lib/backend/callables";
 import { directoryError, leaderProfileQuery, leadershipRead, offices } from "@/lib/backend/political-directory";
@@ -63,7 +64,7 @@ function useRead<T>(load: () => Promise<T>) {
 }
 
 function ReadNotice({ error, retry, profile = false }: { error?: unknown; retry: () => void; profile?: boolean }) {
-  if (!error) return <p role="status" className={profileMuted}>Carregando…</p>;
+  if (!error) return <LoadingIndicator compact={!profile}>{profile ? "Carregando perfil…" : "Carregando registros…"}</LoadingIndicator>;
   const issue = normalizeCallableError(error);
   const message = profile ? directoryError(error, true).message
     : issue.code === "permission-denied" ? "Seu perfil não tem permissão para esta consulta."
@@ -258,7 +259,7 @@ function Timeline({ leaderId, events, amendments, canEdit, onEdit }: { leaderId:
     {results.map((result, i) => result.isError && <div key={sources[i]} className="text-body-sm">
       {sources[i] === "unlinkedProposals" ? "Propostas desvinculadas" : singular[tabFor(sources[i])]}<ReadNotice error={result.error} retry={() => void result.refetch()} />
     </div>)}
-    {results.some(result => result.isPending) && <p role="status">Carregando…</p>}
+    {results.some(result => result.isPending) && <LoadingIndicator compact>Carregando linha do tempo…</LoadingIndicator>}
     {results.every(result => result.isSuccess) && !rows.length && <p className={panel}>Nenhum registro neste recorte.</p>}
     {rows.map(({ entry, kind, date }) => kind === "proposals" ? <ProposalCard key={kind + ":" + entry.id} leaderId={leaderId} entry={entry} canEdit={canEdit} onEdit={onEdit}/> : <article className={panel} key={kind + ":" + entry.id}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -289,7 +290,7 @@ function ReceptionHistory({leaderId}:{leaderId:string}) {
       <span className="rounded-full px-2 py-0.5 bg-light-primary-container dark:bg-dark-primary-container text-label-sm">Permissão ativa</span>
     </div>
     {query.isError ? <p role="alert">Histórico indisponível. <SpatialButton variant="outline" onClick={()=>void query.refetch()}>Tentar novamente</SpatialButton></p>
-      : query.isPending ? <p role="status">Carregando histórico…</p>
+      : query.isPending ? <LoadingIndicator compact>Carregando histórico…</LoadingIndicator>
       : !query.data.items.length ? <p className="text-body-sm">Nenhuma movimentação nesta página.</p>
       : query.data.items.map(item=><article key={item.id} className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">

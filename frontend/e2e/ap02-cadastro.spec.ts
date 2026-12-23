@@ -10,15 +10,15 @@ async function fill(page: Page) {
   await page.getByLabel("Situação inicial").selectOption("false");
   await page.getByLabel("Cargo declarado").selectOption("councillor");
   await page.getByLabel("Partido declarado").fill("teste");
+  await page.getByLabel("Telefone (opcional)").fill("(19) 0000-0000");
+  await page.getByLabel("E-mail (opcional)").fill("ap02@example.invalid");
+  await page.getByRole("button", { name: "Próxima etapa" }).click();
   await page.getByLabel("UF", { exact: true }).selectOption("SP");
   await page.getByLabel("Código IBGE (7 dígitos)").fill("3509502");
   await page.getByLabel("Município declarado").fill("Campinas");
-  await page.getByLabel("Telefone (opcional)").fill("(19) 0000-0000");
-  await page.getByLabel("E-mail (opcional)").fill("ap02@example.invalid");
 }
 
 async function advanceToReview(page: Page) {
-  await page.getByRole("button", { name: "Próxima etapa" }).click();
   await page.getByRole("button", { name: "Próxima etapa" }).click();
   await page.getByRole("button", { name: "Revisar dados" }).click();
 }
@@ -34,17 +34,17 @@ test("AP02 preserva todos os campos e impede revisão de nome vazio ou IBGE inco
   await expect(page.getByRole("alert").filter({ hasText: "compatível com a UF" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar cadastro" })).toHaveCount(0);
   await page.getByLabel("UF", { exact: true }).selectOption("SP");
-  const form = page.locator("form").filter({ has: page.getByLabel("Nome completo") });
-  const draftValues = () => form.locator("input, select").evaluateAll(elements =>
-    elements.map(element => (element as HTMLInputElement).value));
-  const before = await draftValues();
   await advanceToReview(page);
   await expect(page.getByText("Campinas", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Etapa 2: Território" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Etapa 3: Origem" })).toBeEnabled();
   await page.getByRole("button", { name: "Etapa 1: Identificação" }).click();
   await expect(page.getByLabel("Nome completo")).toHaveValue("Liderança fictícia AP02");
-  expect(await draftValues()).toEqual(before);
+  await expect(page.getByLabel("Cargo declarado")).toHaveValue("councillor");
+  await expect(page.getByLabel("Partido declarado")).toHaveValue("teste");
+  await expect(page.getByLabel("Situação inicial")).toHaveValue("false");
+  await expect(page.getByLabel("Telefone (opcional)")).toHaveValue("(19) 0000-0000");
+  await expect(page.getByLabel("E-mail (opcional)")).toHaveValue("ap02@example.invalid");
   expect(operator.calls.some(call => call.name === "mandatoPolitical")).toBe(false);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
