@@ -17,14 +17,20 @@ async function fill(page: Page) {
   await page.getByLabel("E-mail (opcional)").fill("ap02@example.invalid");
 }
 
+async function advanceToReview(page: Page) {
+  await page.getByRole("button", { name: "Próxima etapa" }).click();
+  await page.getByRole("button", { name: "Próxima etapa" }).click();
+  await page.getByRole("button", { name: "Revisar dados" }).click();
+}
+
 test("AP02 preserva todos os campos e impede revisão de nome vazio ou IBGE incompatível", async ({ page }) => {
   const operator = await persona(page, [read, write], [destination]);
   await operator.login("/liderancas/nova");
-  await page.getByRole("button", { name: "Revisar dados" }).click();
+  await page.getByRole("button", { name: "Próxima etapa" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Informe o nome completo" })).toBeVisible();
   await fill(page);
   await page.getByLabel("UF", { exact: true }).selectOption("DF");
-  await page.getByRole("button", { name: "Revisar dados" }).click();
+  await advanceToReview(page);
   await expect(page.getByRole("alert").filter({ hasText: "compatível com a UF" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar cadastro" })).toHaveCount(0);
   await page.getByLabel("UF", { exact: true }).selectOption("SP");
@@ -32,9 +38,12 @@ test("AP02 preserva todos os campos e impede revisão de nome vazio ou IBGE inco
   const draftValues = () => form.locator("input, select").evaluateAll(elements =>
     elements.map(element => (element as HTMLInputElement).value));
   const before = await draftValues();
-  await page.getByRole("button", { name: "Revisar dados" }).click();
+  await advanceToReview(page);
   await expect(page.getByText("Campinas", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Editar dados" }).click();
+  await expect(page.getByRole("button", { name: "Etapa 2: Território" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Etapa 3: Origem" })).toBeEnabled();
+  await page.getByRole("button", { name: "Etapa 1: Identificação" }).click();
+  await expect(page.getByLabel("Nome completo")).toHaveValue("Liderança fictícia AP02");
   expect(await draftValues()).toEqual(before);
   expect(operator.calls.some(call => call.name === "mandatoPolitical")).toBe(false);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -63,10 +72,10 @@ test("AP02 reconcilia incerteza com o mesmo pedido e abre o ID recebido", async 
     }
   });
   await operator.login("/cadastro-lideranca");
-  await expect(page.getByRole("link", { name: "Cadastro de Liderança", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Histórico de navegação" }).getByText("Cadastro de Liderança", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Diretório de Lideranças", exact: true })).toHaveCount(0);
   await fill(page);
-  await page.getByRole("button", { name: "Revisar dados" }).click();
+  await advanceToReview(page);
   await page.getByRole("button", { name: "Confirmar cadastro" }).click();
   await expect(page.getByText("Liderança fictícia AP02", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar dados" })).toHaveCount(0);

@@ -1,8 +1,7 @@
 "use client";
-import { SpatialButton } from "@/design-system";
+import { SpatialButton, SpatialDialog, SpatialInput, SpatialSelect, SpatialTextarea } from "@/design-system";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { PencilLine, X } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { offices, stateCodes, type LeaderProfile } from "@/lib/backend/political-directory";
 import { emptyLeaderDraft, validateLeaderDraft, type LeaderDraft } from "@/lib/backend/leader-registration";
 import type { ProfileEntry, ProfileRequest } from "@/lib/backend/leader-profile";
@@ -33,22 +32,16 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
   kind: EditorKind; leader: LeaderProfile; entry?: ProfileEntry; busy: boolean; locked: boolean;
   notice?: ReactNode; cancel: () => void; submit: (request: ProfileRequest) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const node = dialog.current!;
-    node.showModal();
-    return () => node.close();
-  }, []);
   const [error, setError] = useState("");
   const [status, setStatus] = useState(entry?.fields?.status || (kind === "visit" ? "planned" : "open"));
   const fields = entry?.fields;
 
   function addInput(name: string, label: string, defaultValue = "", options: { required?: boolean; maxLength?: number; type?: string; inputMode?: "numeric" } = {}) {
-    return <Field name={name} label={label}><input id={`ap03-${name}`} name={name} className={profileControl} defaultValue={defaultValue} {...options} /></Field>;
+    return <Field name={name} label={label}><SpatialInput id={`ap03-${name}`} name={name} className={profileControl} defaultValue={defaultValue} {...options} /></Field>;
   }
 
   function textarea(name: string, label: string, defaultValue = "") {
-    return <Field name={name} label={label}><textarea id={`ap03-${name}`} name={name} className={profileControl} defaultValue={defaultValue} rows={3} required maxLength={5000} /></Field>;
+    return <Field name={name} label={label}><SpatialTextarea id={`ap03-${name}`} name={name} className={profileControl} defaultValue={defaultValue} rows={3} required maxLength={5000} /></Field>;
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -90,35 +83,37 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
     });
   }
 
-  return <dialog ref={dialog} aria-labelledby="leader-edit-title"
-    onCancel={event => { event.preventDefault(); if (!busy && !locked) cancel(); }}
-    className="atomic-border fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-lg bg-light-surface p-0 text-light-on-surface shadow-soft-premium backdrop:bg-light-on-background/35 backdrop:backdrop-blur-sm dark:bg-dark-surface dark:text-dark-on-surface dark:backdrop:bg-dark-background/70">
-    <header className="flex items-center gap-2.5 border-b border-light-outline-variant px-gutter-lg py-gutter-md dark:border-dark-outline-variant">
-      <span className="grid size-9 shrink-0 place-items-center rounded bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"><PencilLine size={20}/></span>
-      <div className="min-w-0 flex-1"><h2 id="leader-edit-title" className="font-headline text-title-md">{titles[kind]}</h2>
-        <p className={profileMuted + " break-words text-label-sm"}>{[leader.name,leader.municipalityNameDeclared].filter(Boolean).join(" • ")}</p></div>
-      <SpatialButton variant="outline" type="button" disabled={busy || locked} aria-label="Fechar modal" onClick={cancel} className="grid size-8 place-items-center rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><X size={18}/></SpatialButton>
-    </header>
+  const formId = "leader-profile-editor-form";
+  const busyState = busy || locked;
+  return <SpatialDialog open onClose={cancel} title={titles[kind]}
+    description={[leader.name, leader.municipalityNameDeclared].filter(Boolean).join(" • ")}
+    size="md" closeOnBackdrop={false} busy={busyState}
+    footer={<div className="flex flex-wrap justify-end gap-2">
+      <SpatialButton variant="outline" type="button" disabled={busyState} className={profileButton} onClick={cancel}>Cancelar</SpatialButton>
+      <SpatialButton variant="primary" type="submit" form={formId} disabled={locked} loading={busy} loadingText="Salvando…" className={profilePrimary}>
+        {kind === "unlink" ? "Confirmar desvinculação" : kind === "removeNote" ? "Confirmar remoção" : "Salvar"}
+      </SpatialButton>
+    </div>}>
     {notice}
-    <form onSubmit={save} autoComplete="off">
+    <form id={formId} onSubmit={save} autoComplete="off">
       <fieldset disabled={busy || locked} className="grid min-w-0 gap-3 p-gutter-lg disabled:opacity-70">
         {kind === "identity" && <>
           {addInput("name", "Nome completo", leader.name, { required: true, maxLength: 200 })}
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field name="active" label="Situação"><select className={profileControl} id="ap03-active" name="active" defaultValue={String(leader.active)}>
+            <Field name="active" label="Situação"><SpatialSelect className={profileControl} id="ap03-active" name="active" defaultValue={String(leader.active)}>
               <option value="true">Ativa</option><option value="false">Inativa</option>
-            </select></Field>
-            <Field name="office" label="Cargo declarado"><select className={profileControl} id="ap03-office" name="office" defaultValue={leader.officeDeclared ?? ""}>
+            </SpatialSelect></Field>
+            <Field name="office" label="Cargo declarado"><SpatialSelect className={profileControl} id="ap03-office" name="office" defaultValue={leader.officeDeclared ?? ""}>
               <option value="">Não declarado</option>
               {Object.entries(offices).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select></Field>
+            </SpatialSelect></Field>
             {addInput("party", "Partido declarado", leader.partyDeclared ?? "", { maxLength: 20 })}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field name="uf" label="UF"><select className={profileControl} id="ap03-uf" name="uf" defaultValue={leader.uf ?? ""}>
+            <Field name="uf" label="UF"><SpatialSelect className={profileControl} id="ap03-uf" name="uf" defaultValue={leader.uf ?? ""}>
               <option value="">Não declarada</option>
               {Object.keys(stateCodes).sort().map(uf => <option key={uf}>{uf}</option>)}
-            </select></Field>
+            </SpatialSelect></Field>
             {addInput("ibge", "Código IBGE (7 dígitos)", leader.municipalityCodeDeclared ?? "", { maxLength: 7, inputMode: "numeric" })}
             {addInput("city", "Município declarado", leader.municipalityNameDeclared ?? "", { maxLength: 120 })}
           </div>
@@ -131,9 +126,9 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
             {kind === "visit" ? addInput("date", "Data da visita", fields?.date ?? "", { type: "date", required: true })
               : addInput("dueOn", "Prazo", fields?.dueOn ?? "", { type: "date" })}
             <Field name="status" label="Situação do registro">
-              <select id="ap03-status" name="status" className={profileControl} value={status} onChange={event => setStatus(event.target.value)}>
+              <SpatialSelect id="ap03-status" name="status" className={profileControl} value={status} onChange={event => setStatus(event.target.value)}>
                 {Object.entries(kind === "visit" ? visitLabels : demandLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
+              </SpatialSelect>
             </Field>
           </div>
           {textarea("body", kind === "visit" ? "Descrição" : "Relato", fields?.body)}
@@ -143,10 +138,6 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
         {kind === "unlink" && <p className={profileMuted}>A desvinculação será registrada no histórico do perfil.</p>}
       </fieldset>
       {error && <p role="alert" className="text-body-sm">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-light-outline-variant bg-light-surface-variant/50 px-gutter-lg py-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-variant/50">
-        <SpatialButton variant="outline" type="button" disabled={busy || locked} className={profileButton} onClick={cancel}>Cancelar</SpatialButton>
-        <SpatialButton variant="primary" type="submit" disabled={busy || locked} className="rounded bg-light-primary px-4 py-2 text-label-sm font-semibold text-light-on-primary shadow-soft-btn dark:bg-dark-primary dark:text-dark-on-primary">{busy ? "Salvando…" : kind === "unlink" ? "Confirmar desvinculação" : kind === "removeNote" ? "Confirmar remoção" : "Salvar"}</SpatialButton>
-      </div>
     </form>
-  </dialog>;
+  </SpatialDialog>;
 }

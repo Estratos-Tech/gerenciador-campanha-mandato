@@ -1,5 +1,10 @@
 "use client";
-import { SpatialButton } from "@/design-system";
+import {
+  SpatialButton,
+  SpatialEmptyState,
+  SpatialSegmented,
+  SpatialSkeleton,
+} from "@/design-system";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Headset, Landmark, Moon, Sun, QrCode } from "lucide-react";
@@ -12,6 +17,7 @@ import {
   GlassPanel,
   PageHeader,
 } from "@/components/ui/SpatialPrimitives";
+import { SpatialSelectField } from "@/components/ui/FormControls";
 import {
   BackendCallableError,
   generateOperationId,
@@ -269,18 +275,16 @@ function AdvisorIntakeContent() {
               </Badge>
             </div>
             <div className="p-3 rounded-md bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 atomic-border flex flex-col gap-3">
-              <label className="flex flex-col gap-1 text-label-sm">
-                Validade do link emitido
-                <select
-                  className={control}
-                  value={validity}
-                  disabled={!canWrite || busy || !!pending}
-                  onChange={(e) => setValidity(e.target.value)}
-                >
-                  <option value="24">24 horas</option>
-                  <option value="168">7 dias</option>
-                </select>
-              </label>
+              <SpatialSelectField
+                label="Validade do link emitido"
+                value={validity}
+                disabled={!canWrite || busy || !!pending}
+                options={[
+                  { value: "24", label: "24 horas" },
+                  { value: "168", label: "7 dias" },
+                ]}
+                onChange={setValidity}
+              />
               <SpatialButton variant="primary"
                 className={primary}
                 disabled={!canWrite || busy || !!pending}
@@ -295,7 +299,10 @@ function AdvisorIntakeContent() {
             >
               <h3 className="text-label-lg">Links emitidos</h3>
               {links.isPending ? (
-                <p role="status">Carregando links…</p>
+                <div role="status" aria-label="Carregando links emitidos" className="grid gap-2">
+                  <SpatialSkeleton className="h-12 w-full rounded-md" />
+                  <SpatialSkeleton className="h-12 w-full rounded-md" />
+                </div>
               ) : links.isError ? (
                 <>
                   <OperationFeedback
@@ -312,7 +319,11 @@ function AdvisorIntakeContent() {
               ) : (
                 <>
                   {!links.data.items.length && (
-                    <p className={muted}>Nenhum link emitido nesta página.</p>
+                    <SpatialEmptyState
+                      title="Nenhum link emitido nesta página."
+                      description="Emita um link temporário para começar a receber capturas autorizadas."
+                      icon={<QrCode />}
+                    />
                   )}
                   {links.data.items.map((item) => (
                     <SpatialButton variant="primary"
@@ -476,21 +487,41 @@ function AdvisorIntakeContent() {
             <h2 className="font-headline text-title-md">
               Registros capturados
             </h2>
-            {!canWrite && <div className="grid gap-2"><label className="grid gap-1 text-label-sm">Link emitido<select className={control} value={selectedLinkId} onChange={e => selectLink(e.target.value)}><option value="">Selecione um link</option>{links.data?.items.map(item => <option key={item.linkId} value={item.linkId}>{item.linkId.slice(0,12)} · {item.received ?? '—'} recebidos</option>)}</select></label>
+            {!canWrite && <div className="grid gap-2"><SpatialSelectField
+              label="Link emitido"
+              value={selectedLinkId}
+              options={(links.data?.items ?? []).map(item => ({
+                value: item.linkId,
+                label: `${item.linkId.slice(0, 12)} · ${item.received ?? '—'} recebidos`,
+              }))}
+              placeholder="Selecione um link"
+              onChange={selectLink}
+            />
               {links.isError && <><OperationFeedback message={operationError(links.error)} error/><SpatialButton variant="outline" className={button} onClick={()=>void links.refetch()}>Tentar carregar links novamente</SpatialButton></>}
               <div className="flex gap-2"><SpatialButton variant="outline" className={button} disabled={linkCursors.length === 1} onClick={() => {selectLink(''); setLinkCursors(old => old.slice(0,-1));}}>Links anteriores</SpatialButton><SpatialButton variant="outline" className={button} disabled={!links.data?.nextAfterLinkId} onClick={() => {selectLink(''); setLinkCursors(old => [...old, links.data!.nextAfterLinkId]);}}>Mais links</SpatialButton></div></div>}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant pb-3 dark:border-dark-outline-variant">
               <span className={`text-label-sm ${muted}`}>{selectedLinkId ? `Capturas do link ${selectedLinkId.slice(0,12)}` : 'Selecione um link emitido'}</span>
               {selectedSummary && <div className="flex flex-wrap gap-1.5 tabular-nums"><Badge tone="primary">{selectedSummary.received ?? '—'} recebidos</Badge><Badge tone="secondary">{selectedSummary.accepted ?? '—'} aceitos</Badge><Badge tone="neutral">{selectedSummary.withdrawn ?? '—'} retirados</Badge></div>}
             </div>
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tipo de cadastro">
-              {([['all', 'Todos'], ['leadership', 'Lideranças'], ['voter', 'Eleitores'], ['unclassified', 'Sem classificação']] as const).map(([value, label]) =>
-                <SpatialButton variant="primary" key={value} type="button" role="tab" aria-selected={captureCategory === value}
-                  className={`${button} ${captureCategory === value ? "bg-light-primary-container dark:bg-dark-primary-container" : ""}`}
-                  onClick={() => {setCaptureCategory(value); setCursors([null]);}}>{label}</SpatialButton>)}
-            </div>
+            <SpatialSegmented
+              label="Tipo de cadastro"
+              value={captureCategory}
+              options={[
+                { value: "all", label: "Todos" },
+                { value: "leadership", label: "Lideranças" },
+                { value: "voter", label: "Eleitores" },
+                { value: "unclassified", label: "Sem classificação" },
+              ]}
+              onChange={(value) => {
+                setCaptureCategory(value);
+                setCursors([null]);
+              }}
+            />
             {!selectedLinkId ? <p className={muted}>Selecione um link para consultar seus cadastros.</p> : captures.isPending ? (
-              <p role="status">Carregando capturas…</p>
+              <div role="status" aria-label="Carregando capturas" className="grid gap-2">
+                <SpatialSkeleton className="h-24 w-full rounded-md" />
+                <SpatialSkeleton className="h-24 w-full rounded-md" />
+              </div>
             ) : captures.isError ? (
               <>
                 <OperationFeedback
@@ -507,9 +538,11 @@ function AdvisorIntakeContent() {
             ) : captures.data ? (
               <>
                 {!visibleCaptures.length && (
-                  <p className={muted}>
-                    Nenhuma captura corresponde ao link ou aos filtros desta página.
-                  </p>
+                  <SpatialEmptyState
+                    title="Nenhuma captura encontrada"
+                    description="Nenhum cadastro corresponde ao link ou aos filtros desta página."
+                    icon={<QrCode />}
+                  />
                 )}
                 {visibleCaptures.map((c) => (
                   <article

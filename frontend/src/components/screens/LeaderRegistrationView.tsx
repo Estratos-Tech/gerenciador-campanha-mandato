@@ -1,5 +1,5 @@
 "use client";
-import { SpatialButton } from "@/design-system";
+import { SpatialButton, SpatialInput, SpatialLinkButton, SpatialSelect } from "@/design-system";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,18 +18,25 @@ const subdued = "text-light-on-surface-variant dark:text-dark-on-surface-variant
 const line = "border-light-outline-variant dark:border-dark-outline-variant";
 const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-label-sm atomic-border focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 const primary = `${button} bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn`;
-const control = "w-full min-w-0 rounded-lg px-3 py-2 atomic-border text-body-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface focus-visible:outline-2 focus-visible:outline-offset-2";
 const sectionTitle = "mb-3 font-semibold text-label-sm text-light-primary dark:text-dark-primary";
 const sortedStates = Object.keys(stateCodes).sort();
-const steps = ["Preenchimento", "Revisão", "Recibo"];
+const steps = ["Identificação", "Território", "Origem"];
 
-function Stepper({ step }: { step: number }) {
+function Stepper({ step, maxStep, onChange }: { step: number; maxStep: number; onChange: (step: number) => void }) {
   return <GlassPanel className="px-3 py-2">
     <ol aria-label="Etapas do cadastro" className="flex flex-wrap gap-2">
-      {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}
-        className={`rounded-md px-3 py-1.5 text-label-sm ${index === step
-          ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
-          : subdued}`}>{index + 1}. {label}</li>)}
+      {steps.map((label, index) => <li key={label} className="rounded-md">
+        <SpatialButton
+          variant="outline"
+          size="sm"
+          type="button"
+          disabled={index > maxStep}
+          aria-current={index === step ? "step" : undefined}
+          aria-label={`Etapa ${index + 1}: ${label}`}
+          onClick={() => onChange(index)}
+          className={index === step ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container" : subdued}
+        >{index + 1}. {label}</SpatialButton>
+      </li>)}
     </ol>
   </GlassPanel>;
 }
@@ -44,18 +51,17 @@ function Summary({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 function Field({ field, label, children, wide }: { field: keyof LeaderDraft; label: string; children: ReactNode; wide?: boolean }) {
-  return <div className={`grid min-w-0 gap-1 ${wide ? "sm:col-span-2" : ""}`}>
+  return <div className={`mp-form-field min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
     <label htmlFor={`ap02-${field}`} className="text-label-sm">{label}</label>
     {children}
   </div>;
 }
 
-function PendingField({ label, description }: { label: string; description: string }) {
-  return <div className="grid min-w-0 gap-1">
-    <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{label}</span>
-    <div className="rounded-lg border border-light-outline-variant bg-light-surface-variant/60 px-3 py-2 text-body-sm text-light-outline dark:border-dark-outline-variant dark:bg-dark-surface-variant dark:text-dark-outline" aria-disabled="true">
-      Aguardando integração
-    </div>
+function PendingField({ id, label, description, select = false }: { id: string; label: string; description: string; select?: boolean }) {
+  return <div className="mp-form-field min-w-0">
+    <label htmlFor={id} className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{label}</label>
+    {select ? <SpatialSelect id={id} disabled aria-disabled="true" value=""><option value="">Aguardando integração</option></SpatialSelect> :
+      <SpatialInput id={id} disabled aria-disabled="true" value="Aguardando integração" readOnly />}
     <span className="text-label-sm text-light-outline dark:text-dark-outline">{description}</span>
   </div>;
 }
@@ -65,7 +71,8 @@ export function CadastroLiderancaView() {
   const { leaderRegistration, hasPermission } = useMandato();
   const session = leaderRegistration.current;
   const [draft, setDraft] = useState(() => session.pending ? leaderDraftFromFields(session.pending.fields) : emptyLeaderDraft);
-  const [step, setStep] = useState(session.pending ? 1 : 0);
+  const [formStep, setFormStep] = useState(session.pending ? 2 : 0);
+  const [reviewing, setReviewing] = useState(Boolean(session.pending));
   const [error, setError] = useState("");
   const [invalidField, setInvalidField] = useState<keyof LeaderDraft>();
   const [busy, setBusy] = useState(false);
@@ -81,11 +88,6 @@ export function CadastroLiderancaView() {
     return () => { mounted.current = false; };
   }, []);
 
-  function moveTo(next: number) {
-    setStep(next);
-    requestAnimationFrame(() => heading.current?.focus());
-  }
-
   function change<K extends keyof LeaderDraft>(field: K, value: LeaderDraft[K]) {
     setDraft(previous => ({ ...previous, [field]: value }));
     setError("");
@@ -97,16 +99,18 @@ export function CadastroLiderancaView() {
     if ("fields" in result) return result.fields;
     setError(result.error);
     setInvalidField(result.field);
-    setStep(0);
+    setFormStep(0);
+    setReviewing(false);
     requestAnimationFrame(() => document.getElementById(`ap02-${result.field}`)?.focus());
     return null;
   }
 
-  function review(event: FormEvent) {
-    event.preventDefault();
+  function review(event?: FormEvent) {
+    event?.preventDefault();
     if (!validation()) return;
     setError("");
-    moveTo(1);
+    setReviewing(true);
+    requestAnimationFrame(() => heading.current?.focus());
   }
 
   async function run(mode: "send" | "inspect" | "repeat") {
@@ -160,7 +164,7 @@ export function CadastroLiderancaView() {
   function textInput(field: keyof Omit<LeaderDraft, "active" | "officeDeclared" | "uf">,
     options: { maxLength: number; type?: "tel" | "email"; inputMode?: "numeric"; placeholder?: string; ariaLabel?: string }) {
     const { ariaLabel, ...inputOptions } = options;
-    return <input id={`ap02-${field}`} className={control} value={draft[field]} {...inputOptions}
+    return <SpatialInput id={`ap02-${field}`} value={draft[field]} {...inputOptions}
       aria-label={ariaLabel}
       required={field === "name"} aria-invalid={invalidField === field || undefined}
       aria-describedby={invalidField === field ? "ap02-error" : undefined}
@@ -170,7 +174,27 @@ export function CadastroLiderancaView() {
   const notice = error && <p id="ap02-error" role="alert"
     className="rounded-lg bg-light-error-container px-4 py-3 text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</p>;
 
-  return <div className="flex w-full min-w-0 max-w-[832px] flex-col gap-gutter-md">
+  function changeStep(next: number) {
+    if (next <= formStep) {
+      setError("");
+      setInvalidField(undefined);
+      setFormStep(next);
+      setReviewing(false);
+    }
+  }
+
+  function nextFormStep() {
+    if (formStep === 0 && !validation()) return;
+    if (formStep < steps.length - 1) {
+      setError("");
+      setInvalidField(undefined);
+      setFormStep(current => current + 1);
+    } else {
+      review();
+    }
+  }
+
+  return <div className="mx-auto flex w-full min-w-0 max-w-[832px] flex-col gap-gutter-md">
     <div className="flex flex-col gap-1">
       {process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.startsWith("demo-") && <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-light-tertiary-container px-2.5 py-0.5 text-label-sm text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">TEST • Dados sintéticos</span>}
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -181,8 +205,9 @@ export function CadastroLiderancaView() {
         <Link href="/diretorio-liderancas" className={button+" max-sm:hidden"}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</Link>
       </div>
     </div>
-    {step === 0 ? <form className="flex flex-col gap-gutter-md" onSubmit={review} noValidate autoComplete="off">
-      <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
+    <Stepper step={formStep} maxStep={formStep} onChange={changeStep} />
+    {!reviewing ? <form className="flex flex-col gap-gutter-md" onSubmit={event => { event.preventDefault(); nextFormStep(); }} noValidate autoComplete="off">
+      {formStep === 0 && <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
         <h2 className="mb-4 font-headline text-title-md">1. Identificação &amp; Foto (Carômetro)</h2>
         <div className="mb-4 flex flex-wrap items-center gap-gutter-md rounded bg-light-surface-variant/40 p-3 dark:bg-dark-surface-variant/40">
           <AvatarInitials name={draft.name || "Nova Liderança"} size="xl" />
@@ -195,53 +220,54 @@ export function CadastroLiderancaView() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field field="name" label="Nome completo">{textInput("name", { maxLength: 200, placeholder: "Ex.: Dra. Beatriz Almeida" })}</Field>
           <Field field="officeDeclared" label="Cargo / Papel Político">
-            <select id="ap02-officeDeclared" aria-label="Cargo declarado" className={control} value={draft.officeDeclared}
+            <SpatialSelect id="ap02-officeDeclared" aria-label="Cargo declarado" value={draft.officeDeclared}
               onChange={event => change("officeDeclared", event.target.value as LeaderDraft["officeDeclared"])}>
               <option value="">Não declarado</option>
               {Object.entries(offices).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            </SpatialSelect>
           </Field>
           <Field field="partyDeclared" label="Partido declarado">{textInput("partyDeclared", { maxLength: 20, placeholder: "Ex.: PSD" })}</Field>
           <Field field="active" label="Situação inicial">
-            <select id="ap02-active" className={control} value={String(draft.active)} onChange={event => change("active", event.target.value === "true")}>
+            <SpatialSelect id="ap02-active" value={String(draft.active)} onChange={event => change("active", event.target.value === "true")}>
               <option value="true">Ativa</option><option value="false">Inativa</option>
-            </select>
+            </SpatialSelect>
           </Field>
-          <Field field="phone" label="WhatsApp">{textInput("phone", { type: "tel", maxLength: 30, placeholder: "(19) 99999-0000", ariaLabel: "Telefone (opcional)" })}</Field>
+          <Field field="phone" label="Telefone (opcional)">{textInput("phone", { type: "tel", maxLength: 30, placeholder: "(19) 99999-0000" })}</Field>
           <Field field="email" label="E-mail (opcional)">{textInput("email", { type: "email", maxLength: 254, placeholder: "contato@entidade.org.br" })}</Field>
         </div>
-      </section>
-      <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
+      </section>}
+      {formStep === 1 && <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
         <h2 className="mb-4 font-headline text-title-md">2. Território, Organização &amp; Pautas</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field field="municipalityNameDeclared" label="Município">{textInput("municipalityNameDeclared", { maxLength: 120, placeholder: "Ex.: Campinas", ariaLabel: "Município declarado" })}</Field>
           <Field field="uf" label="UF">
-            <select id="ap02-uf" className={control} value={draft.uf} onChange={event => change("uf", event.target.value as LeaderDraft["uf"])}>
+            <SpatialSelect id="ap02-uf" value={draft.uf} onChange={event => change("uf", event.target.value as LeaderDraft["uf"])}>
               <option value="">Não declarada</option>{sortedStates.map(uf => <option key={uf}>{uf}</option>)}
-            </select>
+            </SpatialSelect>
           </Field>
           <Field field="municipalityCodeDeclared" label="Código IBGE (7 dígitos)">{textInput("municipalityCodeDeclared", { maxLength: 7, inputMode: "numeric", placeholder: "Ex.: 3509502" })}</Field>
         </div>
         <div className="mt-3 grid gap-3">
-          <PendingField label="Organização / Entidade vinculada" description="Aguardando integração com o cadastro de organizações." />
-          <PendingField label="Temas de atuação" description="Seleção de temas aguarda contrato de pautas." />
+          <PendingField id="ap02-organization" label="Organização / Entidade vinculada" description="Aguardando integração com o cadastro de organizações." />
+          <PendingField id="ap02-topics" label="Temas de atuação" description="Seleção de temas aguarda contrato de pautas." />
         </div>
-      </section>
-      <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
+      </section>}
+      {formStep === 2 && <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
         <h2 className="mb-4 font-headline text-title-md">3. Origem do Registro &amp; Consentimento</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <PendingField label="Como conheceu / Origem" description="Origem permanece apenas visual até a integração." />
-          <PendingField label="Assessor responsável" description="Atribuição de assessor aguarda contrato." />
+          <PendingField id="ap02-origin" label="Como conheceu / Origem" description="Origem permanece apenas visual até a integração." select />
+          <PendingField id="ap02-assessor" label="Assessor responsável" description="Atribuição de assessor aguarda contrato." select />
         </div>
         <label className={`mt-3 flex cursor-not-allowed items-start gap-2.5 text-body-sm ${subdued}`}>
           <input type="checkbox" disabled className="mt-0.5" aria-label="Consentimento LGPD indisponível" />
           <span>Consentimento institucional será habilitado quando o contrato de consentimento estiver conectado.</span>
         </label>
-      </section>
+      </section>}
       {notice}
       <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-        <Link href="/diretorio-liderancas" className={button}>Cancelar</Link>
-        <SpatialButton variant="primary" type="submit" aria-label="Revisar dados" className={primary}>Salvar liderança</SpatialButton>
+        <SpatialLinkButton href="/diretorio-liderancas" variant="destructive" className={button}>Cancelar</SpatialLinkButton>
+        {formStep > 0 && <SpatialButton variant="outline" type="button" className={button} onClick={() => changeStep(formStep - 1)}>Voltar</SpatialButton>}
+        <SpatialButton variant="primary" type="submit" aria-label={formStep === 2 ? "Revisar dados" : "Próxima etapa"} className={primary}>{formStep === 2 ? "Revisar cadastro" : "Próxima etapa"}</SpatialButton>
       </div>
     </form> : <GlassPanel className="grid gap-5 p-gutter-md" aria-busy={busy}>
         <div className={`border-b pb-3 ${line}`}>
@@ -263,7 +289,7 @@ export function CadastroLiderancaView() {
             <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run("inspect")}>Consultar recibo</SpatialButton>
             {retryAllowed && <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => void run("repeat")}>Reenviar o mesmo pedido</SpatialButton>}
           </> : <>
-            <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => { setError(""); moveTo(0); }}>Editar dados</SpatialButton>
+            <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => { setError(""); setReviewing(false); setFormStep(0); }}>Editar dados</SpatialButton>
             <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run("send")}>{busy ? "Confirmando…" : "Confirmar cadastro"}</SpatialButton>
           </>}
         </div>
@@ -273,7 +299,7 @@ export function CadastroLiderancaView() {
 
 export function LeaderCreationReceipt({ receipt }: { receipt: LeaderReceipt }) {
   return <div className="grid w-full gap-3">
-    <Stepper step={2} />
+    <Stepper step={2} maxStep={2} onChange={() => undefined} />
     <GlassPanel className="grid gap-3 p-gutter-md">
       <h2 className="flex items-center gap-2 font-headline text-title-md">
         <CheckCircle2 size={18} aria-hidden="true" /> Cadastro confirmado

@@ -1,5 +1,5 @@
 "use client";
-import { SpatialButton } from "@/design-system";
+import { SpatialButton, SpatialEmptyState, SpatialSkeleton } from "@/design-system";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -7,7 +7,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Camera, CheckCircle2, Download, FilePenLine, LayoutDashboard, Loader2, MapPin, Moon, Plus, QrCode, Sun } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
-import { Badge, CursorCard, GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { Badge, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
+import { SpatialLinkButton } from "@/design-system/SpatialButtons";
 import { BackendCallableError, generateOperationId } from "@/lib/backend/callables";
 import {
   eventError,
@@ -95,8 +96,9 @@ function Feedback({ children, retry }: { children: React.ReactNode; retry?: () =
 function Loading() {
   return (
     <div role="status" aria-label="Carregando eventos" className="grid gap-4">
-      <div className="h-36 rounded-lg skeleton-shimmer" />
-      <div className="h-48 rounded-lg skeleton-shimmer" />
+      <span className="sr-only">Carregando eventos</span>
+      <SpatialSkeleton className="h-36 rounded-lg" />
+      <SpatialSkeleton className="h-48 rounded-lg" />
     </div>
   );
 }
@@ -176,39 +178,42 @@ function Pagination({
     else url.searchParams.delete("trail");
     return url.pathname + url.search;
   };
+  const page = trail.length + 1;
   return (
     <nav
       aria-label={label}
       className="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-wrap items-center justify-between gap-3"
     >
-      <span className={`text-body-sm tabular-nums ${muted}`}>
-        Página {trail.length + 1}
+      <span aria-live="polite" className={`text-body-sm tabular-nums ${muted}`}>
+        Página {page}
         {after && !trail.length ? " · recorte por cursor" : ""}
       </span>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {after ? (
-          <Link
-            className={button}
+          <SpatialLinkButton
+            variant="outline"
+            size="sm"
             href={make(trail.at(-1) || null, trail.slice(0, -1))}
             aria-label="Página anterior"
           >
             Anterior
-          </Link>
+          </SpatialLinkButton>
         ) : (
-          <SpatialButton variant="outline" className={button} disabled>
+          <SpatialButton variant="outline" size="sm" disabled>
             Anterior
           </SpatialButton>
         )}
         {next ? (
-          <Link
-            className={button}
+          <SpatialLinkButton
+            variant="outline"
+            size="sm"
             href={make(next, [...trail, after || ""])}
             aria-label="Próxima página"
           >
             Próxima
-          </Link>
+          </SpatialLinkButton>
         ) : (
-          <SpatialButton variant="outline" className={button} disabled>
+          <SpatialButton variant="outline" size="sm" disabled>
             Próxima
           </SpatialButton>
         )}
@@ -235,20 +240,20 @@ export function AgendaEventosView() {
   const detail = (id: string) => `/eventos/detalhe?event=${id}${suffix.size ? `&${suffix}` : ""}`;
   return (
     <div className="flex flex-col gap-gutter-lg min-w-0">
-      <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-        <div className="max-w-prose">
-          <h1 className="font-headline text-headline-lg">Agenda de Eventos do Mandato</h1>
-          <p className={`text-body-md mt-1 ${muted}`}>
-            Gerencie os eventos, a inscrição pública, a portaria e a ata de cada encontro.
-          </p>
-        </div>
-        {access.allowed && access.hasPermission("politica.eventos.write") && (
-          <Link href="/cadastro-evento" className={primary}>
-            <Plus className="w-4 h-4" />
+      <PageHeader
+        title="Agenda de Eventos do Mandato"
+        description="Gerencie os eventos, a inscrição pública, a portaria e a ata de cada encontro."
+        actions={access.allowed && access.hasPermission("politica.eventos.write") ? (
+          <SpatialLinkButton
+            href="/cadastro-evento"
+            variant="primary"
+            icon={<Plus className="w-4 h-4" aria-hidden="true" />}
+            className="w-full sm:w-auto"
+          >
             Novo evento
-          </Link>
-        )}
-      </div>
+          </SpatialLinkButton>
+        ) : undefined}
+      />
       {!access.allowed || query.isPending || query.isError ? (
         <EventState
           allowed={access.allowed}
@@ -264,10 +269,13 @@ export function AgendaEventosView() {
               className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md"
             >
               {query.data.items.map((event) => (
-                <CursorCard key={event.id} className="p-gutter-md flex flex-col justify-between gap-4 min-w-0 h-full">
+                <article
+                  key={event.id}
+                  className="mp-panel card-surface rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md flex flex-col justify-between gap-4 min-w-0 h-full shadow-soft-premium atomic-border"
+                >
                   <div className="flex flex-col gap-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={`font-mono text-mono-sm break-all ${muted}`}>{event.id}</span>
+                      <code className={`font-mono text-mono-sm break-all ${muted}`}>{event.id}</code>
                       <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={event.active ? "secondary" : "neutral"}>
                         {event.active ? "Ativo" : "Inativo"}
@@ -290,35 +298,52 @@ export function AgendaEventosView() {
                     </div>
                   </div>
                   <div className="mt-auto pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap gap-2">
-                    <Link
-                      className={compactPrimary}
+                    <SpatialLinkButton
+                      variant="primary"
+                      size="sm"
+                      className="w-full sm:w-auto"
                       href={detail(event.id)}
                       aria-label={`Abrir evento ${event.title}`}
+                      icon={<LayoutDashboard className="w-4 h-4" aria-hidden="true" />}
                     >
-                      <LayoutDashboard className="w-4 h-4" />
                       Painel
-                    </Link>
+                    </SpatialLinkButton>
                     {access.hasPermission("politica.eventos.write") && (
-                      <Link href={`/portaria-checkin?event=${event.id}`} className={compactButton}>
-                        <QrCode className="w-4 h-4" />
+                      <SpatialLinkButton
+                        href={`/portaria-checkin?event=${event.id}`}
+                        variant="outline"
+                        size="sm"
+                        className="w-full sm:w-auto"
+                        icon={<QrCode className="w-4 h-4" aria-hidden="true" />}
+                      >
                         Portaria
-                      </Link>
+                      </SpatialLinkButton>
                     )}
                     {access.hasPermission("politica.eventos.ata.read") && (
-                      <Link href={`/anotacoes-evento?event=${event.id}`} className={compactButton}>
-                        <FilePenLine className="w-4 h-4" />
+                      <SpatialLinkButton
+                        href={`/anotacoes-evento?event=${event.id}`}
+                        variant="outline"
+                        size="sm"
+                        className="w-full sm:w-auto"
+                        icon={<FilePenLine className="w-4 h-4" aria-hidden="true" />}
+                      >
                         Ata
-                      </Link>
+                      </SpatialLinkButton>
                     )}
                   </div>
-                </CursorCard>
+                </article>
               ))}
             </section>
           ) : (
-            <GlassPanel className={`${panel} items-center text-center`}>
-              <h2 className="font-headline text-headline-md">Nenhum evento cadastrado</h2>
-              <p className={`text-body-md ${muted}`}>Ainda não há eventos neste recorte.</p>
-            </GlassPanel>
+            <SpatialEmptyState
+              title="Nenhum evento cadastrado"
+              description="Ainda não há eventos neste recorte."
+              action={access.hasPermission("politica.eventos.write") ? (
+                <SpatialLinkButton href="/cadastro-evento" variant="primary" icon={<Plus className="w-4 h-4" aria-hidden="true" />}>
+                  Criar primeiro evento
+                </SpatialLinkButton>
+              ) : undefined}
+            />
           )}
           <Pagination
             next={query.data.nextAfterId}
