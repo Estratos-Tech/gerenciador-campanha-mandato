@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -84,9 +85,9 @@ export function CadastroLiderancaView() {
             <Link href="/diretorio-liderancas" className="px-4 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm">
               Cancelar
             </Link>
-            <button type="submit" className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">
+            <SpatialButton variant="primary" type="submit" className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">
               Salvar Liderança
-            </button>
+            </SpatialButton>
           </div>
         </form>
       </GlassPanel>
@@ -153,10 +154,10 @@ export function ComunicacaoSegmentadaView() {
             />
           </div>
           <div className="flex justify-end">
-            <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">
+            <SpatialButton variant="primary" type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">
               <Send className="w-4 h-4" />
               Agendar Disparo Segmentado
-            </button>
+            </SpatialButton>
           </div>
         </form>
       </GlassPanel>
@@ -226,7 +227,7 @@ export function ResumoTerritorialDiscursoView() {
             <div className="flex justify-between"><span>Emendas:</span><strong className="tabular-nums text-light-secondary dark:text-dark-secondary">{formatBRL(info.emendasTotal)}</strong></div>
             <div className="flex justify-between"><span>Lideranças:</span><strong className="tabular-nums">{info.liderancas}</strong></div>
           </div>
-          <button
+          <SpatialButton variant="primary"
             type="button"
             onClick={generateSpeech}
             disabled={loading}
@@ -234,7 +235,7 @@ export function ResumoTerritorialDiscursoView() {
           >
             <Sparkles className="w-4 h-4" />
             {loading ? "Gerando com IA..." : "Gerar Roteiro com IA"}
-          </button>
+          </SpatialButton>
         </CursorCard>
 
         <GlassPanel className="lg:col-span-8 p-gutter-lg flex flex-col gap-3">
@@ -242,7 +243,7 @@ export function ResumoTerritorialDiscursoView() {
             <h2 className="font-headline text-title-md flex items-center gap-2">
               <Mic className="w-4 h-4 text-light-primary dark:text-dark-primary" /> Roteiro de Fala
             </h2>
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => {
                 navigator.clipboard?.writeText(speech);
@@ -251,7 +252,7 @@ export function ResumoTerritorialDiscursoView() {
               className="px-3 py-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
             >
               Copiar Texto
-            </button>
+            </SpatialButton>
           </div>
           <textarea
             rows={8}
@@ -288,14 +289,14 @@ export function RetrospectivaRelatoriosView() {
               <h2 className="font-headline text-title-md">{rep.titulo}</h2>
               <p className="text-body-sm text-light-outline mt-1">{rep.formato}</p>
             </div>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => showToast(`Download iniciado: ${rep.titulo}.`, "success")}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
             >
               <Download className="w-4 h-4" />
               Baixar Relatório
-            </button>
+            </SpatialButton>
           </CursorCard>
         ))}
       </div>

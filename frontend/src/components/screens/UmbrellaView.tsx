@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { callCallable, generateOperationId } from "@/lib/backend/callables";
@@ -108,14 +109,14 @@ function FilterChip({
   onClick: () => void;
 }) {
   return (
-    <button
+    <SpatialButton variant="primary"
       type="button"
       aria-pressed={active}
       onClick={onClick}
       className={`px-3 py-1 rounded-full text-label-sm whitespace-nowrap ${active ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container" : "bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}
     >
       {children}
-    </button>
+    </SpatialButton>
   );
 }
 function Kpi({
@@ -382,25 +383,25 @@ export function UmbrellaView() {
       <div className="flex flex-wrap justify-start lg:justify-end gap-1.5 lg:flex-nowrap">
         {member.status === "active" && (
           <>
-            <button
+            <SpatialButton variant="primary"
               className="px-3 py-1 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-60 grow w-full lg:w-auto lg:grow-0"
               disabled={busy}
               onClick={() => void enter(member)}
             >
               Administrar<span className="lg:hidden"> gabinete</span>
-            </button>
-            <button className={sheetAction} disabled={busy} onClick={() => open("payer", member)}>
+            </SpatialButton>
+            <SpatialButton variant="outline" className={sheetAction} disabled={busy} onClick={() => open("payer", member)}>
               Pagador
-            </button>
+            </SpatialButton>
           </>
         )}
         {member.status === "pending" && (
-          <button className={sheetAction} disabled={busy} onClick={() => open("reissue", member)}>
+          <SpatialButton variant="outline" className={sheetAction} disabled={busy} onClick={() => open("reissue", member)}>
             Reemitir convite
-          </button>
+          </SpatialButton>
         )}
         {member.status === "suspended" && (
-          <button
+          <SpatialButton variant="outline"
             className={sheetAction}
             disabled={busy}
             onClick={() =>
@@ -411,12 +412,12 @@ export function UmbrellaView() {
             }
           >
             Retomar
-          </button>
+          </SpatialButton>
         )}
         {member.status !== "detached" && (
-          <button className={dangerAction} disabled={busy} onClick={() => open("detach", member)}>
+          <SpatialButton variant="destructive" className={dangerAction} disabled={busy} onClick={() => open("detach", member)}>
             {member.status === "pending" ? "Revogar" : "Desvincular"}
-          </button>
+          </SpatialButton>
         )}
       </div>
     );
@@ -468,9 +469,9 @@ export function UmbrellaView() {
               Administrando{" "}
               {members.find((m) => m.tenantId === context.tenantId)?.name ?? context.tenantId}
             </strong>
-            <button className={btn} onClick={() => void leave()}>
+            <SpatialButton variant="outline" className={btn} onClick={() => void leave()}>
               Voltar ao meu gabinete
-            </button>
+            </SpatialButton>
           </header>
           <p className="text-body-sm my-3">
             Contexto delegado de equipe e perfis. As demais operações aguardam adaptação do
@@ -516,14 +517,14 @@ export function UmbrellaView() {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {tab === "Gabinetes" && (
                 <div className="hidden lg:block">
-                  <button className={btn} onClick={() => setTab("Convites")}>
+                  <SpatialButton variant="outline" className={btn} onClick={() => setTab("Convites")}>
                     <Mail size={16} />
                     Gerenciar Convites ({loading || readFailed ? "—" : pendingMembers.length})
-                  </button>
+                  </SpatialButton>
                 </div>
               )}
               {tab !== "Cobranças" && (
-                <button
+                <SpatialButton variant="primary"
                   className={`${primary} umbrella-invite-button`}
                   onClick={() => open("invite")}
                   disabled={busy || loading || readFailed}
@@ -533,26 +534,26 @@ export function UmbrellaView() {
                     {tab === "Convites" ? "Novo Convite" : "Convidar gabinete"}
                   </span>
                   <span className="lg:hidden">Convidar</span>
-                </button>
+                </SpatialButton>
               )}
               {tab === "Cobranças" && (
-                <button
+                <SpatialButton variant="primary"
                   className={primary}
                   disabled={loading || readFailed || !activeMembers.length}
                   onClick={() => open("payer")}
                 >
                   <ArrowLeftRight size={16} />
                   Alterar Responsável Pagador
-                </button>
+                </SpatialButton>
               )}
             </div>
           </header>
           {error && (
             <GlassPanel className="p-gutter-md flex flex-wrap items-center justify-between gap-3">
               <p role="alert">{error}</p>
-              <button className={btn} onClick={() => void load()}>
+              <SpatialButton variant="outline" className={btn} onClick={() => void load()}>
                 Atualizar
-              </button>
+              </SpatialButton>
             </GlassPanel>
           )}
           {loading || readFailed ? (
@@ -834,13 +835,13 @@ export function UmbrellaView() {
                           </p>
                         </div>
                         {member.status === "active" ? (
-                          <button
+                          <SpatialButton variant="primary"
                             className={primary}
                             disabled={busy}
                             onClick={() => void enter(member)}
                           >
                             Administrar
-                          </button>
+                          </SpatialButton>
                         ) : (
                           memberActions(member)
                         )}
@@ -938,13 +939,13 @@ export function UmbrellaView() {
                               </td>
                               <td className="py-3 px-3">
                                 {member?.status === "active" && (
-                                  <button
+                                  <SpatialButton variant="outline"
                                     className={sheetAction}
                                     disabled={busy}
                                     onClick={() => open("payer", member)}
                                   >
                                     Alterar pagador
-                                  </button>
+                                  </SpatialButton>
                                 )}
                               </td>
                             </tr>
@@ -1000,19 +1001,19 @@ export function UmbrellaView() {
                     onFocus={(e) => e.target.select()}
                   />
                 </label>
-                <button
+                <SpatialButton variant="outline"
                   className={btn}
                   type="button"
                   onClick={() => void navigator.clipboard.writeText(link)}
                 >
                   Copiar link
-                </button>
+                </SpatialButton>
                 <p>Validade de sete dias.</p>
               </>
             ) : mode === "invite" ? (
               <>
                 <div className="flex gap-2">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     className={kind === "existing" ? primary : btn}
                     onClick={() => {
@@ -1022,8 +1023,8 @@ export function UmbrellaView() {
                     }}
                   >
                     Gabinete existente
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="primary"
                     type="button"
                     className={kind === "new" ? primary : btn}
                     onClick={() => {
@@ -1033,7 +1034,7 @@ export function UmbrellaView() {
                     }}
                   >
                     Novo gabinete
-                  </button>
+                  </SpatialButton>
                 </div>
                 <label>
                   Casa legislativa
@@ -1054,14 +1055,14 @@ export function UmbrellaView() {
                     onChange={(e) => setCandidateQuery(e.target.value)}
                   />
                 </label>
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   className={btn}
                   disabled={candidateQuery.trim().length < 2 || busy}
                   onClick={() => void searchCandidates()}
                 >
                   Pesquisar
-                </button>
+                </SpatialButton>
                 <div className="grid gap-2">
                   {candidates.map((item) => (
                     <label
@@ -1266,11 +1267,11 @@ export function UmbrellaView() {
             )}
             {error && <p role="alert">{error}</p>}
             <div className="flex justify-end gap-2">
-              <button type="button" className={btn} onClick={() => setMode(null)}>
+              <SpatialButton variant="outline" type="button" className={btn} onClick={() => setMode(null)}>
                 {link ? "Concluir" : "Cancelar"}
-              </button>
+              </SpatialButton>
               {!link && (
-                <button
+                <SpatialButton variant="primary"
                   className={
                     mode === "detach"
                       ? "inline-flex items-center justify-center px-4 py-2 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm shadow-soft-btn disabled:opacity-60"
@@ -1286,7 +1287,7 @@ export function UmbrellaView() {
                     : mode === "detach" && selected?.status !== "pending"
                       ? "Confirmar desvinculação"
                       : "Confirmar"}
-                </button>
+                </SpatialButton>
               )}
             </div>
           </form>
@@ -1405,14 +1406,14 @@ export function UmbrellaInvitationView() {
             </span>
           </div>
         </div>
-        <button
+        <SpatialButton variant="outline"
           type="button"
           onClick={toggleDarkMode}
           aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"}
           className="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant"
         >
           {darkMode ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
+        </SpatialButton>
       </header>
       <main className="flex-1 flex items-center justify-center p-gutter-md sm:p-gutter-lg">
         <GlassPanel className="w-full max-w-2xl p-gutter-lg flex flex-col gap-gutter-md">
@@ -1549,13 +1550,13 @@ export function UmbrellaInvitationView() {
                     <a href="/entrar" className={btn}>
                       Sair sem aceitar
                     </a>
-                    <button
+                    <SpatialButton variant="primary"
                       className={primary}
                       disabled={busy || !consent}
                       onClick={() => void accept()}
                     >
                       Aceitar convite
-                    </button>
+                    </SpatialButton>
                   </div>
                 </>
               ) : (
@@ -1585,14 +1586,14 @@ export function UmbrellaInvitationView() {
                       onChange={(e) => setPassword(e.target.value)}
                     />
                   </label>
-                  <button
+                  <SpatialButton variant="primary"
                     className={primary}
                     disabled={busy || !email || !password}
                     onClick={() => void authenticate(false)}
                   >
                     Entrar
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="outline"
                     className={btn}
                     disabled={busy}
                     onClick={() =>
@@ -1602,15 +1603,15 @@ export function UmbrellaInvitationView() {
                     }
                   >
                     Entrar com Google
-                  </button>
+                  </SpatialButton>
                   {kind === "new" && (
-                    <button
+                    <SpatialButton variant="outline"
                       className={btn}
                       disabled={busy || !email || !password}
                       onClick={() => void authenticate(true)}
                     >
                       Criar conta
-                    </button>
+                    </SpatialButton>
                   )}
                 </>
               )}

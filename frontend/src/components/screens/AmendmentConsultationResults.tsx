@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { useQuery } from "@tanstack/react-query";
@@ -48,7 +49,7 @@ function TableSection({row}:{row:ListedAmendment}){
   const tenant=accessContext?.workspace?.tenantId || "";
   const detail=useQuery({...savedDetailQuery(tenant,row.year,row.code,row.revision),enabled:!!tenant&&!sessionRevoked&&!row.collective&&hasPermission("orcamento.emendas.read")});
   if(!row.collective && detail.isPending)return <LoadingIndicator>Carregando propostas da emenda {row.code}…</LoadingIndicator>;
-  if(detail.isError)return <p role="alert">{detail.error.message} <button onClick={()=>void detail.refetch()}>Tentar novamente</button></p>;
+  if(detail.isError)return <p role="alert">{detail.error.message} <SpatialButton variant="outline" onClick={()=>void detail.refetch()}>Tentar novamente</SpatialButton></p>;
         const raw = detail.data?.row || row.raw || {
           amendment: row.code,
           rows: row.collectiveRecords || [],

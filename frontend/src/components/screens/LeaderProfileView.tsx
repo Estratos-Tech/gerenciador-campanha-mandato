@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { attendanceHistoryQuery, attendanceLabels } from "@/lib/backend/political-reception";
 import { createPortal } from "react-dom";
@@ -70,7 +71,7 @@ function ReadNotice({ error, retry, profile = false }: { error?: unknown; retry:
     : "Não foi possível carregar estes registros.";
   return <GlassPanel className="p-gutter-md">
     <p role="alert">{message}</p>
-    {issue.code !== "permission-denied" && <button type="button" className={`${profileButton} mt-3`} onClick={retry}>Tentar novamente</button>}
+    {issue.code !== "permission-denied" && <SpatialButton variant="outline" type="button" className={`${profileButton} mt-3`} onClick={retry}>Tentar novamente</SpatialButton>}
   </GlassPanel>;
 }
 
@@ -112,8 +113,8 @@ function HistoryVersions({ leaderId, tab, entry }: { leaderId: string; tab: Excl
       </li>)}
     </ol>
     <div className="flex flex-wrap gap-2">
-      {cursors.length > 1 && <button type="button" className={profileButton} onClick={() => setCursors(old => old.slice(0, -1))}>Versões mais recentes</button>}
-      {value.data.next !== null && <button type="button" className={profileButton} onClick={() => setCursors(old => [...old, value.data.next])}>Versões anteriores</button>}
+      {cursors.length > 1 && <SpatialButton variant="outline" type="button" className={profileButton} onClick={() => setCursors(old => old.slice(0, -1))}>Versões mais recentes</SpatialButton>}
+      {value.data.next !== null && <SpatialButton variant="outline" type="button" className={profileButton} onClick={() => setCursors(old => [...old, value.data.next])}>Versões anteriores</SpatialButton>}
     </div>
   </div>;
 }
@@ -122,8 +123,8 @@ type EditEntry = (kind:EditorKind, entry:ProfileEntry)=>void;
 
 function NoteActions({entry, onEdit}:{entry:ProfileEntry;onEdit:EditEntry}) {
   return <div className="flex flex-wrap items-center gap-2">
-    <button type="button" className={chip} onClick={()=>onEdit("note",entry)}><PencilLine size={15}/>Editar</button>
-    <button type="button" className="inline-flex items-center gap-1 rounded bg-light-error-container/70 px-2.5 py-1.5 text-label-sm text-light-on-error-container dark:bg-dark-error-container/60 dark:text-dark-on-error-container" onClick={()=>onEdit("removeNote",entry)}><Trash2 size={15}/>Remover anotação</button>
+    <SpatialButton variant="outline" type="button" className={chip} onClick={()=>onEdit("note",entry)}><PencilLine size={15}/>Editar</SpatialButton>
+    <SpatialButton variant="destructive" type="button" className="inline-flex items-center gap-1 rounded bg-light-error-container/70 px-2.5 py-1.5 text-label-sm text-light-on-error-container dark:bg-dark-error-container/60 dark:text-dark-on-error-container" onClick={()=>onEdit("removeNote",entry)}><Trash2 size={15}/>Remover anotação</SpatialButton>
   </div>;
 }
 
@@ -134,8 +135,8 @@ function ProposalCard({ leaderId, entry, canEdit, onEdit }: {
   const proposal = entry.target?.proposal;
   const date = dateLabel(entry.updatedAt ?? entry.createdAt);
   const title = proposal ? "Proposta Orçamentária " + proposal.number : entryName(entry, "proposals");
-  const versions = <button type="button" className={chip + " px-3 py-1.5"} aria-expanded={opened}
-    onClick={() => setOpened(!opened)}><History size={16}/>{opened ? "Ocultar versões" : "Ver versões"}</button>;
+  const versions = <SpatialButton variant="outline" type="button" className={chip + " px-3 py-1.5"} aria-expanded={opened}
+    onClick={() => setOpened(!opened)}><History size={16}/>{opened ? "Ocultar versões" : "Ver versões"}</SpatialButton>;
   const unlink = canEdit && entry.active ? () => onEdit("unlink", entry) : undefined;
   return <article className={panel} aria-label={title}>
     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -166,7 +167,7 @@ function ProposalCard({ leaderId, entry, canEdit, onEdit }: {
       <LeaderProposalCardActions proposal={proposal} unlink={unlink} versions={versions}/>
     </> : <>
       <p className={profileMuted + " text-body-sm"}>Os detalhes da proposta estão indisponíveis. O histórico do vínculo permanece acessível.</p>
-      <div className="flex gap-2">{versions}{unlink && <button className={chip} onClick={unlink}>Desvincular</button>}</div>
+      <div className="flex gap-2">{versions}{unlink && <SpatialButton variant="outline" className={chip} onClick={unlink}>Desvincular</SpatialButton>}</div>
     </>}
     {opened && <HistoryVersions leaderId={leaderId} tab="proposals" entry={entry}/>}
   </article>;
@@ -195,8 +196,8 @@ function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
             {entry.fields && ` · ${statuses[entry.fields.status] ?? entry.fields.status}`}
           </p>
         </div>
-        {canEdit && !history && (entry.fields || entry.active) && <button className={profileButton} type="button"
-          onClick={() => onEdit(entry.fields ? editors[tab] : "unlink", entry)}>{entry.fields ? "Editar registro" : "Desvincular"}</button>}
+        {canEdit && !history && (entry.fields || entry.active) && <SpatialButton variant="outline" className={profileButton} type="button"
+          onClick={() => onEdit(entry.fields ? editors[tab] : "unlink", entry)}>{entry.fields ? "Editar registro" : "Desvincular"}</SpatialButton>}
       </div>
       {entry.targetState === "unavailable" && <p className={profileMuted}>Os detalhes do alvo estão indisponíveis. As versões autorizadas do vínculo permanecem no histórico.</p>}
       {(entry.createdAt || entry.fields?.date || entry.fields?.dueOn || entry.target?.startsAt) && <p className={`text-body-sm ${profileMuted}`}>
@@ -208,8 +209,8 @@ function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
       {entry.fields?.date && <p className="text-body-sm">Data da visita · {dateLabel(entry.fields.date)}</p>}
       {entry.fields?.resolution && <p className="whitespace-pre-wrap break-words text-body-sm">Resolução · {entry.fields.resolution}</p>}
       {tab !== "notes" && <>
-        <button type="button" className={`${profileButton} justify-self-start`} aria-expanded={opened === entry.id}
-          onClick={() => setOpened(opened === entry.id ? undefined : entry.id)}>{opened === entry.id ? "Ocultar versões" : "Ver versões"}</button>
+        <SpatialButton variant="outline" type="button" className={`${profileButton} justify-self-start`} aria-expanded={opened === entry.id}
+          onClick={() => setOpened(opened === entry.id ? undefined : entry.id)}>{opened === entry.id ? "Ocultar versões" : "Ver versões"}</SpatialButton>
         {opened === entry.id && <HistoryVersions leaderId={leaderId} tab={tab} entry={entry} />}
       </>}
       </GlassPanel>
@@ -287,7 +288,7 @@ function ReceptionHistory({leaderId}:{leaderId:string}) {
       <h2 className="font-headline text-title-md">Histórico da recepção</h2>
       <span className="rounded-full px-2 py-0.5 bg-light-primary-container dark:bg-dark-primary-container text-label-sm">Permissão ativa</span>
     </div>
-    {query.isError ? <p role="alert">Histórico indisponível. <button onClick={()=>void query.refetch()}>Tentar novamente</button></p>
+    {query.isError ? <p role="alert">Histórico indisponível. <SpatialButton variant="outline" onClick={()=>void query.refetch()}>Tentar novamente</SpatialButton></p>
       : query.isPending ? <p role="status">Carregando histórico…</p>
       : !query.data.items.length ? <p className="text-body-sm">Nenhuma movimentação nesta página.</p>
       : query.data.items.map(item=><article key={item.id} className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-1.5">
@@ -447,26 +448,26 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     save={items => void send({ callable: "mandatoPoliticalRelations", action: {
       action: "linkProposals", proposals: items.map(({ id, amendment }) => ({ id, amendment })),
     } })} />;
-  const proposalButton = amendments && canWrite && <button type="button" aria-expanded={picking} aria-controls="leader-proposals"
-    className={chip} disabled={locked || !leader?.active} onClick={() => setPicking(value => !value)}><Link2 size={18}/>Vincular propostas</button>;
+  const proposalButton = amendments && canWrite && <SpatialButton variant="outline" type="button" aria-expanded={picking} aria-controls="leader-proposals"
+    className={chip} disabled={locked || !leader?.active} onClick={() => setPicking(value => !value)}><Link2 size={18}/>Vincular propostas</SpatialButton>;
   const notice = issue && <GlassPanel className="grid gap-2 p-4">
         <p role="alert">{issue}</p>
         {pending && <div className="flex flex-wrap gap-2">
-          <button type="button" className={profilePrimary} disabled={busy} onClick={() => void send(undefined, "inspect")}>Consultar recibo</button>
-          {repeat && <button type="button" className={profileButton} disabled={busy} onClick={() => void send(undefined, "repeat")}>Reenviar a mesma alteração</button>}
+          <SpatialButton variant="primary" type="button" className={profilePrimary} disabled={busy} onClick={() => void send(undefined, "inspect")}>Consultar recibo</SpatialButton>
+          {repeat && <SpatialButton variant="outline" type="button" className={profileButton} disabled={busy} onClick={() => void send(undefined, "repeat")}>Reenviar a mesma alteração</SpatialButton>}
         </div>}
       </GlassPanel>;
   return <div className="flex min-w-0 flex-col gap-2 sm:gap-gutter-md">
     {slot && createPortal(<>
       <nav className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5" aria-label="Histórico de navegação">
-        <button type="button" aria-label="Voltar ao Diretório" className="inline-flex shrink-0 items-center gap-1 text-label-sm text-light-primary dark:text-dark-primary hover:underline" onClick={() => {
+        <SpatialButton variant="ghost" type="button" aria-label="Voltar ao Diretório" className="inline-flex shrink-0 items-center gap-1 text-label-sm text-light-primary dark:text-dark-primary hover:underline" onClick={() => {
           if (leaderDirectoryReturn.current?.leaderId === leaderId) router.back();
           else router.push("/diretorio-liderancas");
-        }}><ArrowLeft size={18} /><span className="hidden sm:inline">Voltar ao Diretório</span></button>
+        }}><ArrowLeft size={18} /><span className="hidden sm:inline">Voltar ao Diretório</span></SpatialButton>
         <span aria-hidden="true" className="hidden sm:inline">•</span><span className="shrink-0 text-label-sm sm:text-label-lg">Atuação Política</span>
         <span aria-hidden="true">•</span><span className={profileMuted + " truncate text-label-sm sm:text-body-sm"}>{leader?.name ?? "Perfil da Liderança"}</span>
       </nav>
-      <button type="button" className={action + " shadow-soft-btn"} disabled title="Exportação ainda indisponível"><Download size={16}/><span className="hidden sm:inline">Exportar Dossiê</span> PDF</button>
+      <SpatialButton variant="outline" type="button" className={action + " shadow-soft-btn"} disabled title="Exportação ainda indisponível"><Download size={16}/><span className="hidden sm:inline">Exportar Dossiê</span> PDF</SpatialButton>
     </>, slot)}
     {receipt?.resourceId === leaderId && canWrite && <LeaderCreationReceipt receipt={receipt} />}
     {!leader ? <ReadNotice error={profile.error ?? undefined} retry={retry} profile /> : <>
@@ -484,13 +485,13 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
               <p className={profileMuted + " text-body-md break-words"}>{[leader.officeDeclared && offices[leader.officeDeclared], leader.partyDeclared, [leader.municipalityNameDeclared, leader.uf].filter(Boolean).join(" / "), "Organização indisponível"].filter(Boolean).join(" • ")}</p>
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className={chip}>Temas indisponíveis</span>
-                {canWrite && <button type="button" className={chip} disabled={locked} onClick={() => startEditor("identity")}>Editar dados</button>}
+                {canWrite && <SpatialButton variant="outline" type="button" className={chip} disabled={locked} onClick={() => startEditor("identity")}>Editar dados</SpatialButton>}
                 <span className={profileMuted + " text-mono-sm font-mono"}>{leader.municipalityCodeDeclared && "IBGE " + leader.municipalityCodeDeclared + " · "}Rev. {leader.revision}</span>
               </div>
               {canWrite && leader.contactsAvailable && <LeaderContacts leaderId={leader.id}/>}
             </div>
           </div>
-          {canWrite && <button type="button" className={action + " justify-center py-2 shadow-soft-btn max-sm:w-full"} disabled={locked || !leader.active} onClick={() => startEditor("visit")}><PencilLine size={18}/>Registrar Atendimento</button>}
+          {canWrite && <SpatialButton variant="outline" type="button" className={action + " justify-center py-2 shadow-soft-btn max-sm:w-full"} disabled={locked || !leader.active} onClick={() => startEditor("visit")}><PencilLine size={18}/>Registrar Atendimento</SpatialButton>}
         </div>
         <div className="grid grid-cols-2 gap-2 border-t border-light-outline-variant pt-2 sm:gap-3 sm:pt-3 dark:border-dark-outline-variant md:grid-cols-4" aria-label="Métricas do perfil">
           {relationship.metrics.map(([label,value],index) => <div key={label} className="flex min-w-0 flex-col rounded bg-light-surface-variant/50 p-2.5 sm:p-3 dark:bg-dark-surface-variant/50">
@@ -500,11 +501,11 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
           </div>)}
         </div>
         <div role="tablist" aria-label="Abas do perfil" className="flex min-w-0 gap-1.5 overflow-x-auto pt-2 sm:flex-wrap">
-          {tabs.map(([key, label], index) => <button type="button" role="tab" key={key} id={`ap03-tab-${key}`}
+          {tabs.map(([key, label], index) => <SpatialButton variant="primary" type="button" role="tab" key={key} id={`ap03-tab-${key}`}
             aria-selected={tab === key} aria-controls="ap03-panel" tabIndex={tab === key ? 0 : -1}
             className={`whitespace-nowrap rounded max-sm:rounded-full px-3.5 py-1.5 text-label-sm focus-visible:outline-2 ${tab === key
               ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container" : `bg-light-surface-variant dark:bg-dark-surface-variant ${profileMuted}`}`}
-            onClick={() => selectTab(key)} onKeyDown={event => navigateTabs(event, index)} onMouseEnter={() => prefetchTab(key)} onFocus={() => prefetchTab(key)}>{label}{relationship.counts[key] != null && ` (${relationship.counts[key]})`}</button>)}
+            onClick={() => selectTab(key)} onKeyDown={event => navigateTabs(event, index)} onMouseEnter={() => prefetchTab(key)} onFocus={() => prefetchTab(key)}>{label}{relationship.counts[key] != null && ` (${relationship.counts[key]})`}</SpatialButton>)}
         </div>
       </section>
 
@@ -533,26 +534,26 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
               className="w-full rounded border border-light-outline-variant bg-light-surface-variant/60 px-3 py-2 text-body-sm focus:border-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-variant dark:focus:border-dark-primary" />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={locked || !leader.active} className={chip} onClick={()=>fileInput.current?.click()}><Camera size={18}/>{preparing?"Preparando…":"Anexar foto"}</button>
+                <SpatialButton variant="outline" type="button" disabled={locked || !leader.active} className={chip} onClick={()=>fileInput.current?.click()}><Camera size={18}/>{preparing?"Preparando…":"Anexar foto"}</SpatialButton>
                 {proposalButton}
               </div>
-              <button type="submit" className={action+" max-sm:w-full max-sm:justify-center"} disabled={locked || !leader.active || (!draft.trim() && !photo)}>Publicar no Histórico</button>
+              <SpatialButton variant="outline" type="submit" className={action+" max-sm:w-full max-sm:justify-center"} disabled={locked || !leader.active || (!draft.trim() && !photo)}>Publicar no Histórico</SpatialButton>
             </div>
             {photoError && <p role="alert">{photoError}</p>}
-            {photo && <div className="flex items-center gap-3"><img alt="Prévia da foto" className="size-24 rounded object-cover" src={"data:image/jpeg;base64,"+photo}/><button type="button" className={chip} disabled={locked} onClick={()=>setPhoto("")}>Retirar foto</button></div>}
+            {photo && <div className="flex items-center gap-3"><img alt="Prévia da foto" className="size-24 rounded object-cover" src={"data:image/jpeg;base64,"+photo}/><SpatialButton variant="outline" type="button" className={chip} disabled={locked} onClick={()=>setPhoto("")}>Retirar foto</SpatialButton></div>}
           </form>}
           {(tab === "notes" || tab === "proposals") && picker}
           {tab === "photos" ? <>
-            {canWrite && <button type="button" className={chip+" justify-self-start"} disabled={locked || !leader.active} onClick={()=>fileInput.current?.click()}><Camera size={18}/>Anexar foto</button>}
+            {canWrite && <SpatialButton variant="outline" type="button" className={chip+" justify-self-start"} disabled={locked || !leader.active} onClick={()=>fileInput.current?.click()}><Camera size={18}/>Anexar foto</SpatialButton>}
             <LeaderGallery key={epoch} leaderId={leaderId}/>
           </> : tab === "notes" && feedKind === "all" ?
             <Timeline key={epoch} leaderId={leader.id} events={events} amendments={amendments} canEdit={canWrite && !locked} onEdit={startEditor} /> :
             canSee(section) ? <>
               {(section === "events" || section === "proposals") && <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button className={chip} aria-pressed={active} onClick={() => setActive(true)}>Vínculos ativos</button>
-                  <button className={chip} aria-pressed={!active} onClick={() => setActive(false)}>Desvinculados</button>
-                  {section === "proposals" ? proposalButton : canWrite && <button className={action} disabled={locked || !leader.active} onClick={() => startEditor("event")}>Vincular evento</button>}
+                  <SpatialButton variant="outline" className={chip} aria-pressed={active} onClick={() => setActive(true)}>Vínculos ativos</SpatialButton>
+                  <SpatialButton variant="outline" className={chip} aria-pressed={!active} onClick={() => setActive(false)}>Desvinculados</SpatialButton>
+                  {section === "proposals" ? proposalButton : canWrite && <SpatialButton variant="outline" className={action} disabled={locked || !leader.active} onClick={() => startEditor("event")}>Vincular evento</SpatialButton>}
                 </div>
                 <p className={profileMuted + " text-body-sm"}>{section === "events" ? "O vínculo com um evento não comprova presença." : "O vínculo é uma declaração do gabinete e não comprova execução financeira."}</p>
               </>}
@@ -573,7 +574,7 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
             <select aria-label="Tipo de registro" className={profileControl} value={feedKind} onChange={event => setFeedKind(event.target.value as typeof feedKind)}>
               <option value="all">Todos os registros</option><option value="notes">Notas</option><option value="visits">Visitas</option><option value="demands">Demandas</option>
             </select>
-            {canWrite && <button type="button" className={chip} disabled={locked || !leader.active} onClick={() => startEditor("demand")}>Abrir demanda</button>}
+            {canWrite && <SpatialButton variant="outline" type="button" className={chip} disabled={locked || !leader.active} onClick={() => startEditor("demand")}>Abrir demanda</SpatialButton>}
           </div>
           {hasPermission("politica.recepcao.history.read") && !sessionRevoked && <ReceptionHistory key={leader.id} leaderId={leader.id}/>}
         </aside>}

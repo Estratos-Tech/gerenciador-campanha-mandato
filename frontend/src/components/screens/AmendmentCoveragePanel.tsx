@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, RefreshCw } from "lucide-react";
@@ -260,7 +261,7 @@ function CoverageContent({
           {result.isError && (
             <div role="alert" className="text-body-sm">
               {amendmentErrorMessage(result.error)}{" "}
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 className={control}
                 onClick={() => {
@@ -272,7 +273,7 @@ function CoverageContent({
                 {(result.error as { reason?: string })?.reason === "COVERAGE_REVISION_CHANGED"
                   ? "Recarregar retrato salvo"
                   : "Tentar novamente"}
-              </button>
+              </SpatialButton>
             </div>
           )}
           {exportError && (
@@ -288,7 +289,7 @@ function CoverageContent({
                   {result.data.totalAmendments} emenda(s) no retrato.
                 </p>
                 {!compact && canExport && (
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     className={`${control} inline-flex items-center gap-2`}
                     disabled={exporting || result.isFetching || query !== debounced}
@@ -300,7 +301,7 @@ function CoverageContent({
                       <Download size={15} />
                     )}{" "}
                     {exporting ? "Preparando PDF…" : "Exportar cobertura em PDF"}
-                  </button>
+                  </SpatialButton>
                 )}
               </div>
               {!compact && (

@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import {ConsultationDialog} from "../ui/ConsultationDialog";
 import {ProgramContent} from "./ProgramDetailsDialog";
@@ -175,14 +176,14 @@ export function TimelineDialog({
           className="flex flex-wrap gap-2"
         >
           {["Todas", "SIOP", "FNS", "Execução"].map((t) => (
-            <button
+            <SpatialButton variant="primary"
               key={t}
               aria-pressed={t === track}
               onClick={() => setTrack(t)}
               className={`rounded-full px-3 py-1 text-label-sm ${t === track ? "prime-gradient text-light-on-primary shadow-soft-btn" : "bg-light-surface-variant text-light-on-surface-variant hover:text-light-on-surface dark:bg-dark-surface-variant dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface"}`}
             >
               {t}
-            </button>
+            </SpatialButton>
           ))}
         </div>
       }
@@ -271,9 +272,9 @@ export function CompanyDialog({ document, year, close }: {
       {enabled && query.isError && (
         <p role="alert">
           Consulta cadastral indisponível.{" "}
-          <button className={action} onClick={() => void query.refetch()}>
+          <SpatialButton variant="outline" className={action} onClick={() => void query.refetch()}>
             Tentar novamente
-          </button>
+          </SpatialButton>
         </p>
       )}
       {company ? (

@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import {useEffect,useRef,useState} from 'react';
 import {useMandato} from '@/components/MandatoProvider';
 import {callCallable,generateOperationId,normalizeCallableError} from '@/lib/backend/callables';
@@ -53,7 +54,7 @@ export function EmailDeliveryTest({cabinets,onResult}:{cabinets:Array<{id:string
   <form onSubmit={e=>{e.preventDefault();void submit();}} className="flex flex-wrap items-end gap-3">
    <label className="min-w-0 max-w-full">Destinatário do teste<input type="email" aria-label="Destinatário do teste" required maxLength={254} value={recipient} disabled={busy||mode!=='send'} onChange={e=>setRecipient(e.target.value)} className="block max-w-full p-2 rounded bg-light-surface dark:bg-dark-surface atomic-border"/></label>
    <label className="min-w-0 max-w-full">Gabinete do teste<select aria-label="Gabinete do teste" value={tenantId} disabled={busy||mode!=='send'} onChange={e=>setTenantId(e.target.value)} className="block max-w-full p-2 rounded bg-light-surface dark:bg-dark-surface atomic-border"><option value="">Sem gabinete</option>{cabinets.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-   <button type="submit" disabled={busy||(mode==='send'&&remaining>0)} className="p-2 rounded prime-gradient text-light-on-primary disabled:opacity-50">{busy?'Aguarde...':mode==='inspect'?'Consultar resultado do teste':mode==='retry'?'Repetir teste com segurança':'Enviar e-mail de teste'}</button>
+   <SpatialButton variant="primary" type="submit" disabled={busy||(mode==='send'&&remaining>0)} className="p-2 rounded prime-gradient text-light-on-primary disabled:opacity-50">{busy?'Aguarde...':mode==='inspect'?'Consultar resultado do teste':mode==='retry'?'Repetir teste com segurança':'Enviar e-mail de teste'}</SpatialButton>
   </form>
   {mode==='send'&&remaining>0&&<p role="status">Novo teste disponível em até {remaining} s.</p>}
   {message&&<p role="status">{message}</p>}

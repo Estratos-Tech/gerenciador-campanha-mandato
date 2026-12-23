@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -208,9 +209,9 @@ export function AlertCard({
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-64 sm:justify-end">
           {open && (
-            <button type="button" className={button} onClick={open}>
+            <SpatialButton variant="outline" type="button" className={button} onClick={open}>
               Ver detalhes
-            </button>
+            </SpatialButton>
           )}
           {event.origin === "amendments" && event.code && (
             <Link
@@ -236,7 +237,7 @@ export function AlertCard({
             </a>
           )}
           {!event.read && !event.historical && read && (
-            <button
+            <SpatialButton variant="outline"
               type="button"
               className={button}
               disabled={busy}
@@ -247,7 +248,7 @@ export function AlertCard({
                 : event.origin === "deliveries"
                   ? "Marcar como revisado"
                   : "Marcar como lido"}
-            </button>
+            </SpatialButton>
           )}
           {children}
         </div>
@@ -469,12 +470,12 @@ export function AlertBell() {
                   className="px-2 py-2 text-label-sm"
                 >
                   {alertTypes[origin]} indisponível.{" "}
-                  <button
+                  <SpatialButton variant="ghost"
                     className="underline"
                     onClick={() => void data.feeds[origin].refetch()}
                   >
                     Tentar novamente
-                  </button>
+                  </SpatialButton>
                 </p>
               ))}
             {preview.partial && (
@@ -592,12 +593,12 @@ export function AlertFeed({
             <p role="alert">
               {alertTypes[origin]}: {errorMessage(data.feeds[origin].error)}
             </p>
-            <button
+            <SpatialButton variant="outline"
               className={`${button} mt-2`}
               onClick={() => void data.feeds[origin].refetch()}
             >
               Tentar novamente
-            </button>
+            </SpatialButton>
           </GlassPanel>
         ) : null,
       )}
@@ -832,11 +833,11 @@ function DeliveryTools({
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className={button} onClick={() => setFilters({})}>
+        <SpatialButton variant="outline" className={button} onClick={() => setFilters({})}>
           Limpar filtros
-        </button>
+        </SpatialButton>
         {access.deliveryTest && (
-          <button
+          <SpatialButton variant="outline"
             ref={testButton}
             className={button}
             onClick={() => {
@@ -845,7 +846,7 @@ function DeliveryTools({
             }}
           >
             Teste manual de entrega
-          </button>
+          </SpatialButton>
         )}
       </div>
       <p className="text-label-sm">
@@ -928,7 +929,7 @@ function DeliveryTools({
           )}
           <div className="flex flex-wrap gap-2">
             {!operationId && (
-              <button
+              <SpatialButton variant="outline"
                 className={button}
                 disabled={
                   !confirmed ||
@@ -940,28 +941,28 @@ function DeliveryTools({
                 onClick={() => execute.mutate(false)}
               >
                 Confirmar envio do teste
-              </button>
+              </SpatialButton>
             )}
             {uncertain && (
-              <button
+              <SpatialButton variant="outline"
                 className={button}
                 disabled={execute.isPending}
                 onClick={() => execute.mutate(true)}
               >
                 Consultar resultado
-              </button>
+              </SpatialButton>
             )}
             {outcome?.status === "not_found" && (
-              <button
+              <SpatialButton variant="outline"
                 className={button}
                 disabled={execute.isPending}
                 onClick={() => execute.mutate(false)}
               >
                 Repetir a mesma operação
-              </button>
+              </SpatialButton>
             )}
             {outcome?.status === "completed" && (
-              <button
+              <SpatialButton variant="outline"
                 className={button}
                 onClick={() => {
                   setOperationId(null);
@@ -972,15 +973,15 @@ function DeliveryTools({
                 }}
               >
                 Preparar outro teste
-              </button>
+              </SpatialButton>
             )}
-            <button
+            <SpatialButton variant="outline"
               className={button}
               disabled={execute.isPending}
               onClick={close}
             >
               Fechar
-            </button>
+            </SpatialButton>
           </div>
         </div>
       </Modal>
@@ -1028,7 +1029,7 @@ export function AlertCenter({ only }: { only?: AlertOrigin }) {
             className="flex gap-2 overflow-x-auto pb-1"
           >
             {(["all", ...summary.origins] as const).map((origin) => (
-              <button
+              <SpatialButton variant="primary"
                 key={origin}
                 type="button"
                 aria-current={tab === origin ? "page" : undefined}
@@ -1045,13 +1046,13 @@ export function AlertCenter({ only }: { only?: AlertOrigin }) {
                     ? (summary.total ?? "—")
                     : (summary.counters[origin]?.unread ?? "—")}
                 </span>
-              </button>
+              </SpatialButton>
             ))}
           </nav>
         </GlassPanel>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <button
+        <SpatialButton variant="outline"
           className={button}
           onClick={() => {
             void summary.refresh();
@@ -1059,7 +1060,7 @@ export function AlertCenter({ only }: { only?: AlertOrigin }) {
         >
           <RefreshCw size={15} />
           Atualizar contagens
-        </button>
+        </SpatialButton>
         <p className="text-label-sm">“—” indica contagem indisponível.</p>
       </div>
       {tab === "deliveries" && (

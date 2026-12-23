@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { AmendmentCoveragePanel } from "./AmendmentCoveragePanel";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
@@ -137,9 +138,9 @@ export function LegacyAmendmentCard({
       detail.isError ? (
         <p role="alert">
           {detail.error.message}{" "}
-          <button onClick={() => void detail.refetch()}>
+          <SpatialButton variant="outline" onClick={() => void detail.refetch()}>
             Tentar novamente
-          </button>
+          </SpatialButton>
         </p>
       ) : (
         <LoadingIndicator>Carregando detalhes do retrato…</LoadingIndicator>
@@ -253,24 +254,24 @@ export function LegacyAmendmentCard({
               role="group"
               aria-label={"Ações da emenda " + row.code}
             >
-              <button
+              <SpatialButton variant="outline"
                 className="amendment-legislative-trigger"
                 onClick={() => setModal("timeline")}
               >
                 <History size={16} aria-hidden="true" /> Linha do tempo
-              </button>
+              </SpatialButton>
               {authorized && !row.collective && (
-                <button
+                <SpatialButton variant="outline"
                   className="amendment-legislative-trigger"
                   aria-expanded={votes}
                   aria-haspopup="dialog"
                   onClick={() => setVotes(!votes)}
                 >
                   Votações
-                </button>
+                </SpatialButton>
               )}
               {canTrack && !row.collective && (
-                <button
+                <SpatialButton variant="outline"
                   className={
                     "amendment-legislative-trigger" +
                     (tracked ? " stitch-tracked" : "")
@@ -290,7 +291,7 @@ export function LegacyAmendmentCard({
                     : tracked
                       ? "Remover acompanhamento"
                       : "Acompanhar emenda"}
-                </button>
+                </SpatialButton>
               )}
               <Link
                 className="amendment-legislative-trigger"
@@ -303,7 +304,7 @@ export function LegacyAmendmentCard({
                 Abrir dossiê
               </Link>
               {hasCoverageIssues && (
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   className="amendment-legislative-trigger"
                   aria-expanded={coverageOpen}
@@ -311,7 +312,7 @@ export function LegacyAmendmentCard({
                   onClick={() => setCoverageOpen((value) => !value)}
                 >
                   Ver pendências
-                </button>
+                </SpatialButton>
               )}
             </div>
             {trackingError && <p role="alert" className="reference-note error-state">{trackingError}</p>}
@@ -328,19 +329,19 @@ export function LegacyAmendmentCard({
                 .filter(Boolean)
                 .join(" / ") || row.program}
             </strong>
-            <button
+            <SpatialButton variant="outline"
               type="button"
               className="amendment-legislative-trigger stitch-program-trigger"
               onClick={() => setModal("info")}
             >
               <Info size={16} aria-hidden="true" /> Info sobre programa e
               objetos
-            </button>
+            </SpatialButton>
           </aside>
           <div className="amendment-values" aria-label="Valores da emenda">
             {view.metrics.map((m) => (
               <div className={"amendment-value value-" + m.key} key={m.key}>
-                <button
+                <SpatialButton variant="outline"
                   className="metric-trigger"
                   aria-expanded={metricKey === m.key}
                   onClick={() => setMetricKey(metricKey === m.key ? "" : m.key)}
@@ -351,7 +352,7 @@ export function LegacyAmendmentCard({
                   <strong>
                     {reportMoney(m.coverage === "conflict" ? null : m.amount)}
                   </strong>
-                </button>
+                </SpatialButton>
                 <small data-coverage={m.coverage}>
                   {m.coverage === "confirmed"
                     ? "Confirmado"
@@ -368,12 +369,12 @@ export function LegacyAmendmentCard({
               role="region"
               aria-label="Explicação do indicador"
             >
-              <button
+              <SpatialButton variant="outline"
                 onClick={() => setMetricKey("")}
                 aria-label="Fechar explicação"
               >
                 ×
-              </button>
+              </SpatialButton>
               <strong>{metric.label}</strong>
               <p>{metric.purpose}</p>
               <p>{metric.formula}</p>
@@ -440,12 +441,12 @@ export function LegacyAmendmentCard({
                 <p className="reference-note" role="alert">
                   Não foi possível consultar as propostas. O retrato anterior
                   foi preservado.{" "}
-                  <button
+                  <SpatialButton variant="outline"
                     className="ghost-button"
                     onClick={() => void detail.refetch()}
                   >
                     Tentar novamente
-                  </button>
+                  </SpatialButton>
                 </p>
               )}
               {tableView && (
@@ -472,9 +473,9 @@ export function LegacyAmendmentCard({
       {metricKey && detail.isError && (
         <p role="alert">
           {detail.error.message}{" "}
-          <button onClick={() => void detail.refetch()}>
+          <SpatialButton variant="outline" onClick={() => void detail.refetch()}>
             Tentar novamente
-          </button>
+          </SpatialButton>
         </p>
       )}
       {votes && authorized && (
@@ -576,7 +577,7 @@ function LegacyVotes({
       {query.isError && (
         <p role="alert">
           Não foi possível verificar as evidências oficiais.{" "}
-          <button onClick={() => void query.refetch()}>Tentar novamente</button>
+          <SpatialButton variant="outline" onClick={() => void query.refetch()}>Tentar novamente</SpatialButton>
         </p>
       )}
       {query.isSuccess && (

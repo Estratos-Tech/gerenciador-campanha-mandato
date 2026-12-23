@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useOptimisticTrackingMoves } from "./useOptimisticTrackingMoves";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
@@ -244,7 +245,7 @@ function TrackingBoard() {
         >
           <SlidersHorizontal className="h-4 w-4" />
           {[["all", "Todas"], ...Object.entries(priorities)].map(([value, label]) => (
-            <button
+            <SpatialButton variant="primary"
               key={value}
               type="button"
               aria-pressed={priority === value}
@@ -252,17 +253,17 @@ function TrackingBoard() {
               className={`${button} ${priority === value ? "bg-light-primary-container dark:bg-dark-primary-container" : ""}`}
             >
               {label}
-            </button>
+            </SpatialButton>
           ))}
         </div>
-        <button
+        <SpatialButton variant="outline"
           type="button"
           className={button}
           disabled={busy || accessLost}
           onClick={() => void refresh()}
         >
           Atualizar quadro
-        </button>
+        </SpatialButton>
       </GlassPanel>
       {accessLost ? (
         <GlassPanel className="p-5">
@@ -283,9 +284,9 @@ function TrackingBoard() {
                 {error || movementError || amendmentErrorMessage(context.error || pages.error)}
               </p>
               {pending && (
-                <button className={`${button} mt-3`} disabled={busy} onClick={() => void inspect()}>
+                <SpatialButton variant="outline" className={`${button} mt-3`} disabled={busy} onClick={() => void inspect()}>
                   Consultar operação pendente
-                </button>
+                </SpatialButton>
               )}
             </GlassPanel>
           )}
@@ -366,7 +367,7 @@ function TrackingBoard() {
                                 {priorities[item.priority]}
                               </Badge>
                             </div>
-                            <button
+                            <SpatialButton variant="outline"
                               type="button"
                               className="flex flex-col gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-light-primary"
                               onClick={() => setSelected(item.amendment)}
@@ -393,7 +394,7 @@ function TrackingBoard() {
                                   {item.latestNote}
                                 </span>
                               )}
-                            </button>
+                            </SpatialButton>
                             {movement.moves.get(item.amendment)?.status === "saving" && (
                               <span role="status" className="text-label-sm">
                                 Salvando movimentação…
@@ -402,16 +403,16 @@ function TrackingBoard() {
                             {["uncertain", "checking"].includes(
                               movement.moves.get(item.amendment)?.status ?? "",
                             ) && (
-                              <button
+                              <SpatialButton variant="outline"
                                 className={button}
                                 disabled={movement.moves.get(item.amendment)?.status === "checking"}
                                 onClick={() => void movement.inspect(item.amendment)}
                               >
                                 Consultar operação pendente
-                              </button>
+                              </SpatialButton>
                             )}
                             <div className="flex justify-between gap-2 border-t border-light-outline-variant pt-2 dark:border-dark-outline-variant">
-                              <button
+                              <SpatialButton variant="outline"
                                 className={button}
                                 disabled={
                                   disabled ||
@@ -422,8 +423,8 @@ function TrackingBoard() {
                                 onClick={() => movement.move(item, trackingColumns[index - 1].id)}
                               >
                                 ← Recuar
-                              </button>
-                              <button
+                              </SpatialButton>
+                              <SpatialButton variant="outline"
                                 className={button}
                                 disabled={
                                   disabled ||
@@ -434,7 +435,7 @@ function TrackingBoard() {
                                 onClick={() => movement.move(item, trackingColumns[index + 1].id)}
                               >
                                 Avançar →
-                              </button>
+                              </SpatialButton>
                             </div>
                           </article>
                         ))}
@@ -448,13 +449,13 @@ function TrackingBoard() {
                 ))}
               </div>
               {pages.hasNextPage && (
-                <button
+                <SpatialButton variant="outline"
                   className={`${button} self-center`}
                   disabled={pages.isFetching}
                   onClick={() => void pages.fetchNextPage()}
                 >
                   Carregar mais emendas
-                </button>
+                </SpatialButton>
               )}
             </>
           )}
@@ -633,28 +634,28 @@ function TrackingCard({
             {item.row?.paymentStatus || "Não informada"}
           </p>
         </div>
-        <button
+        <SpatialButton variant="outline"
           className={button}
           aria-label="Fechar cartão"
           disabled={busy || !!pending || (disabled && !needsRefresh)}
           onClick={close}
         >
           <X className="h-4 w-4" />
-        </button>
+        </SpatialButton>
       </div>
       <div className="flex flex-col gap-5 p-5">
         {boardError && (
           <div role="alert">
             <p>{boardError}</p>
             {pendingOperation && (
-              <button className={button} disabled={busy} onClick={() => void inspect()}>
+              <SpatialButton variant="outline" className={button} disabled={busy} onClick={() => void inspect()}>
                 Consultar operação pendente
-              </button>
+              </SpatialButton>
             )}
             {needsRefresh && (
-              <button className={button} onClick={() => void refresh()}>
+              <SpatialButton variant="outline" className={button} onClick={() => void refresh()}>
                 Atualizar planejamento
-              </button>
+              </SpatialButton>
             )}
           </div>
         )}
@@ -718,20 +719,20 @@ function TrackingCard({
           {members.isError && (
             <p role="alert" className="text-label-sm sm:col-span-2">
               Não foi possível carregar a equipe.{" "}
-              <button type="button" className={button} onClick={() => void members.refetch()}>
+              <SpatialButton variant="outline" type="button" className={button} onClick={() => void members.refetch()}>
                 Tentar novamente
-              </button>
+              </SpatialButton>
             </p>
           )}
           {members.hasNextPage && (
-            <button
+            <SpatialButton variant="outline"
               type="button"
               className={button}
               disabled={members.isFetching}
               onClick={() => void members.fetchNextPage()}
             >
               Carregar mais membros
-            </button>
+            </SpatialButton>
           )}
           <label className="flex flex-col gap-1 text-label-sm">
             Próxima revisão
@@ -744,9 +745,9 @@ function TrackingCard({
             />
           </label>
           {canWrite && (
-            <button className={`${button} self-end`} disabled={frozen} type="submit">
+            <SpatialButton variant="outline" className={`${button} self-end`} disabled={frozen} type="submit">
               {disabled ? "Salvando ou aguardando confirmação…" : "Salvar planejamento"}
-            </button>
+            </SpatialButton>
           )}
         </form>
         <section className="flex flex-col gap-3">
@@ -755,7 +756,7 @@ function TrackingCard({
             <div role="alert" className="text-body-sm text-light-error dark:text-dark-error">
               <p>{error}</p>
               {!pending && (
-                <button
+                <SpatialButton variant="outline"
                   className={button}
                   disabled={busy}
                   onClick={() => {
@@ -766,16 +767,16 @@ function TrackingCard({
                   }}
                 >
                   Atualizar anotações antes de editar
-                </button>
+                </SpatialButton>
               )}
             </div>
           )}
           {pending && (
             <div className="text-body-sm">
               <p>Resultado incerto. Confirme a mesma solicitação para evitar duplicidade.</p>
-              <button className={button} disabled={busy} onClick={() => void noteWrite(pending)}>
+              <SpatialButton variant="outline" className={button} disabled={busy} onClick={() => void noteWrite(pending)}>
                 Confirmar gravação da anotação
-              </button>
+              </SpatialButton>
             </div>
           )}
           {canWrite && (
@@ -818,11 +819,11 @@ function TrackingCard({
               </label>
               <span className="text-label-sm tabular-nums">{text.length}/2000</span>
               <div className="flex gap-2">
-                <button type="submit" className={button} disabled={frozen || !text.trim()}>
+                <SpatialButton variant="outline" type="submit" className={button} disabled={frozen || !text.trim()}>
                   {busy ? "Salvando…" : editing ? "Salvar anotação" : "Adicionar anotação"}
-                </button>
+                </SpatialButton>
                 {editing && (
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     className={button}
                     disabled={frozen}
@@ -832,7 +833,7 @@ function TrackingCard({
                     }}
                   >
                     Cancelar edição
-                  </button>
+                  </SpatialButton>
                 )}
               </div>
             </form>
@@ -841,9 +842,9 @@ function TrackingCard({
           {notes.error && (
             <div role="alert">
               <p>{amendmentErrorMessage(notes.error)}</p>
-              <button className={button} onClick={() => void notes.refetch()}>
+              <SpatialButton variant="outline" className={button} onClick={() => void notes.refetch()}>
                 Atualizar anotações
-              </button>
+              </SpatialButton>
             </div>
           )}
           {!notes.isPending && !notes.error && !noteItems.length && (
@@ -866,7 +867,7 @@ function TrackingCard({
               <p className="mt-2 whitespace-pre-wrap break-words text-body-sm">{note.text}</p>
               {!note.deleted && canWrite && (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={frozen}
                     onClick={() => {
@@ -875,20 +876,20 @@ function TrackingCard({
                     }}
                   >
                     Editar
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={frozen}
                     onClick={() => setConfirmDelete(note)}
                   >
                     Excluir
-                  </button>
+                  </SpatialButton>
                 </div>
               )}
               {confirmDelete?.id === note.id && (
                 <div className="mt-3 text-body-sm">
                   <p>Excluir esta anotação? O histórico de auditoria será preservado.</p>
-                  <button
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={frozen}
                     onClick={() =>
@@ -903,26 +904,26 @@ function TrackingCard({
                     }
                   >
                     Confirmar exclusão
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={frozen}
                     onClick={() => setConfirmDelete(null)}
                   >
                     Cancelar
-                  </button>
+                  </SpatialButton>
                 </div>
               )}
             </article>
           ))}
           {notes.hasNextPage && (
-            <button
+            <SpatialButton variant="outline"
               className={button}
               disabled={notes.isFetching}
               onClick={() => void notes.fetchNextPage()}
             >
               Carregar mais anotações
-            </button>
+            </SpatialButton>
           )}
         </section>
       </div>

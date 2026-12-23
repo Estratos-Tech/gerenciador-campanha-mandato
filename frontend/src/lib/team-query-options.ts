@@ -3,6 +3,8 @@ import { callCallable } from "./backend/callables";
 export interface TeamMemberDto {
   uid: string;
   displayName?: string;
+  /** Optional when the backing member projection exposes a contact address. */
+  email?: string;
   name?: string;
   active: boolean;
   revision: number;

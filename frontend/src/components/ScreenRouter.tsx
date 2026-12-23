@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { AlertCenter } from "./AlertCenter";
 import { useAlertAccess } from "@/lib/backend/alerts";
@@ -27,6 +28,8 @@ import {
   OnboardingMandatoView,
   SuperadminConsoleView,
 } from "@/components/screens/CabinetAndSystemViews";
+import { ComponentLibraryView } from "@/components/screens/ComponentLibraryView";
+import { AtomsShowcaseView, ButtonsShowcaseView, CardsShowcaseView, FormsShowcaseView, ModalShowcaseView } from "@/components/screens/SpatialShowcaseViews";
 
 const DiretorioLiderancasView = React.lazy(() => import("./screens/LeaderDirectoryViews").then(m => ({ default: m.DiretorioLiderancasView })));
 const PerfilLiderancaView = React.lazy(() => import("./screens/LeaderProfileView").then(m => ({ default: m.PerfilLiderancaView })));
@@ -113,23 +116,23 @@ function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; suppor
               </Link>
             )}
             {user && (
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => void logOut()}
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm text-light-on-surface-variant hover:text-light-error"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sair</span>
-              </button>
+              </SpatialButton>
             )}
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={toggleDarkMode}
               aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"}
               className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            </SpatialButton>
           </div>
         </header>
         <main className="flex-1 max-w-5xl w-full mx-auto p-gutter-lg">
@@ -187,9 +190,9 @@ function AccessStatus() {
               </p>
             </details>
           )}
-          {!expired && <button type="button" onClick={() => void refreshSessionContext()} className="self-start rounded prime-gradient px-4 py-2 text-label-sm text-light-on-primary">
+          {!expired && <SpatialButton variant="primary" type="button" onClick={() => void refreshSessionContext()} className="self-start rounded prime-gradient px-4 py-2 text-label-sm text-light-on-primary">
             Tentar novamente
-          </button>}
+          </SpatialButton>}
           <Link href="/entrar" className="underline text-body-sm">{expired ? "Ir para o login" : "Voltar à entrada"}</Link>
         </div>
       </GlassPanel>
@@ -241,6 +244,23 @@ export function ScreenRouter({
     screen && (slug === "meu-perfil" || destinationAllowed || slug === "app-shell"));
 
   switch (slug) {
+    case "biblioteca-componentes":
+      return <ComponentLibraryView />;
+    case "biblioteca-atomos":
+    case "biblioteca-atomos-1":
+    case "biblioteca-atomos-2":
+      return <AtomsShowcaseView />;
+    case "biblioteca-botoes":
+    case "biblioteca-botoes-1":
+    case "biblioteca-botoes-2":
+      return <ButtonsShowcaseView />;
+    case "biblioteca-formularios":
+    case "biblioteca-formularios-1":
+      return <FormsShowcaseView />;
+    case "biblioteca-modais":
+      return <ModalShowcaseView />;
+    case "biblioteca-cards":
+      return <CardsShowcaseView />;
     case "entrar":
     case "login-mandato":
       return <LoginMandatoView />;

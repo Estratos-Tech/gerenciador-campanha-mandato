@@ -12,7 +12,10 @@ export type SpatialIconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement
   loading?: boolean;
 };
 
-/** A button whose accessible name must describe the icon action. */
+/**
+ * Ação sem texto visível. O rótulo acessível é obrigatório na prática: ele deve
+ * dizer o efeito da ação ("Filtrar emendas"), não apenas o nome do ícone.
+ */
 export function SpatialIconButton({ icon, label, 'aria-label': ariaLabel, size = 'icon', ...props }: SpatialIconButtonProps) {
   return (
     <SpatialButton
@@ -33,7 +36,10 @@ export type SpatialLinkButtonProps = Omit<React.ComponentProps<typeof Link>, 'cl
   icon?: ReactNode;
 };
 
-/** A navigation link with the same visual contract as SpatialButton. */
+/**
+ * Navegação interna com aparência de botão. Mantém a semântica de link para
+ * teclado, leitor de tela, abrir em nova aba e prefetch do Next.js.
+ */
 export function SpatialLinkButton({ children, className = '', variant = 'primary', size = 'md', icon, ...props }: SpatialLinkButtonProps) {
   return (
     <Link
@@ -56,7 +62,10 @@ export type SpatialToggleButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonEleme
   size?: SpatialButtonSize;
 };
 
-/** A stateful button for filters, view modes and segmented controls. */
+/**
+ * Controle binário ou filtro selecionável. `pressed` é estado de domínio e
+ * `aria-pressed` torna a seleção perceptível sem depender somente da cor.
+ */
 export function SpatialToggleButton({ pressed, onPressedChange, onClick, children, variant = 'outline', size = 'sm', ...props }: SpatialToggleButtonProps) {
   return (
     <SpatialButton

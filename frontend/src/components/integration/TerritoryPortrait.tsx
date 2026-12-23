@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { useEffect, useRef, useState } from 'react';
@@ -136,7 +137,7 @@ export function TerritoryPortrait({
         >
           {reason}
           {failed && reason === 'Falha ao carregar foto' && (
-            <button
+            <SpatialButton variant="ghost"
               type="button"
               className="font-bold text-primary underline"
               onClick={() => {
@@ -145,7 +146,7 @@ export function TerritoryPortrait({
               }}
             >
               Tentar novamente
-            </button>
+            </SpatialButton>
           )}
         </div>
       )}

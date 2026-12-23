@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { useRouter } from "next/navigation";
@@ -62,16 +63,16 @@ function Profile({ id }: { id: string }) {
     const failure = directoryError(leader.error, true);
     return <GlassPanel className="p-4">
       <p role="alert">{failure.message}</p>
-      {failure.retry && <button type="button" className={button} onClick={() => void leader.refetch()}>Tentar novamente</button>}
+      {failure.retry && <SpatialButton variant="outline" type="button" className={button} onClick={() => void leader.refetch()}>Tentar novamente</SpatialButton>}
     </GlassPanel>;
   }
   if (!leader.data) return <LoadingIndicator>Carregando perfil…</LoadingIndicator>;
   return (
     <section className="space-y-4">
-      <button type="button" className={button} onClick={() => {
+      <SpatialButton variant="outline" type="button" className={button} onClick={() => {
         if (leaderDirectoryReturn.current?.leaderId === id) router.back();
         else router.push("/diretorio-liderancas");
-      }}>Voltar ao diretório</button>
+      }}>Voltar ao diretório</SpatialButton>
       <PageHeader
         title={leader.data.name}
         description={[leader.data.municipalityNameDeclared, leader.data.uf]
@@ -91,7 +92,7 @@ function Profile({ id }: { id: string }) {
       </GlassPanel>
       {budget && (
         <div>
-          <button
+          <SpatialButton variant="outline"
             className={button}
             aria-expanded={tab}
             onClick={() => setTab(!tab)}
@@ -99,7 +100,7 @@ function Profile({ id }: { id: string }) {
             onFocus={prefetch}
           >
             Emendas
-          </button>
+          </SpatialButton>
         </div>
       )}
       {budget &&
@@ -107,9 +108,9 @@ function Profile({ id }: { id: string }) {
         (list.isError ? (
           <p role="alert">
             {list.error.message}{" "}
-            <button onClick={() => void list.refetch()}>
+            <SpatialButton variant="outline" onClick={() => void list.refetch()}>
               Tentar novamente
-            </button>
+            </SpatialButton>
           </p>
         ) : list.isPending ? (
           <LoadingIndicator>Carregando vínculos de emendas…</LoadingIndicator>
@@ -130,13 +131,13 @@ function Profile({ id }: { id: string }) {
               <p>Nenhuma emenda vinculada pelo gabinete.</p>
             )}
             {list.hasNextPage && (
-              <button
+              <SpatialButton variant="outline"
                 className={button}
                 disabled={list.isFetchingNextPage}
                 onClick={() => void list.fetchNextPage()}
               >
                 Carregar mais vínculos
-              </button>
+              </SpatialButton>
             )}
           </>
         ))}
@@ -177,7 +178,7 @@ function LinkedCard({ leaderId, link }: { leaderId: string; link: Relation }) {
         Pagamento publicado da emenda ·{" "}
         {row.paid == null ? "Sem total confirmado" : money(row.paid)}
       </p>
-      <button
+      <SpatialButton variant="outline"
         className={button}
         aria-expanded={open}
         onFocus={() => void client.prefetchQuery(options)}
@@ -185,14 +186,14 @@ function LinkedCard({ leaderId, link }: { leaderId: string; link: Relation }) {
         onClick={() => setOpen(!open)}
       >
         Ver detalhes
-      </button>
+      </SpatialButton>
       {open &&
         (detail.isError ? (
           <p role="alert">
             {detail.error.message}{" "}
-            <button onClick={() => void detail.refetch()}>
+            <SpatialButton variant="outline" onClick={() => void detail.refetch()}>
               Tentar novamente
-            </button>
+            </SpatialButton>
           </p>
         ) : detail.data ? (
           <div className="legacy-emendaments">

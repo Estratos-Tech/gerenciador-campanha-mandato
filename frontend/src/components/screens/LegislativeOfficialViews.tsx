@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -29,7 +30,7 @@ export function MonitoramentoLegislativoView() {
   const tenantId = accessContext?.workspace?.tenantId;
   if (!tenantId || !navigationContext?.effectivePermissionIds.includes('legislativo.monitores.manage'))
     return <GlassPanel className="p-gutter-lg"><p role="alert">Acesso ao monitoramento legislativo indisponível para este perfil.</p></GlassPanel>;
-  const tabs = <nav aria-label="Consultas e monitores" className={shellStyles.monitorTabs}><button type="button" aria-current={mode === 'monitors' ? 'page' : undefined} onClick={() => setMode('monitors')}>Temas acompanhados e alertas</button><button type="button" aria-current={mode === 'news' ? 'page' : undefined} onClick={() => setMode('news')}>Notícias por tema</button></nav>;
+  const tabs = <nav aria-label="Consultas e monitores" className={shellStyles.monitorTabs}><SpatialButton variant="outline" type="button" aria-current={mode === 'monitors' ? 'page' : undefined} onClick={() => setMode('monitors')}>Temas acompanhados e alertas</SpatialButton><SpatialButton variant="outline" type="button" aria-current={mode === 'news' ? 'page' : undefined} onClick={() => setMode('news')}>Notícias por tema</SpatialButton></nav>;
   return <div className={`${styles.workspace} ${styles.monitorWorkspace}`}>
     {tabHost && createPortal(tabs, tabHost)}
     <div className={shellStyles.monitorTabsMobile}>
@@ -38,7 +39,7 @@ export function MonitoramentoLegislativoView() {
         {navigationContext?.destinationIds.includes('legislative.drafts') ? <Link href="/cadastro-proposicao">Minutas</Link> : <span aria-disabled="true">Minutas</span>}
         <details>
           <summary>Monitoramento</summary>
-          <div><button type="button" onClick={(event) => {setMode('monitors'); event.currentTarget.closest('details')?.removeAttribute('open');}}>Temas acompanhados e alertas</button><button type="button" onClick={(event) => {setMode('news'); event.currentTarget.closest('details')?.removeAttribute('open');}}>Notícias por tema</button></div>
+          <div><SpatialButton variant="outline" type="button" onClick={(event) => {setMode('monitors'); event.currentTarget.closest('details')?.removeAttribute('open');}}>Temas acompanhados e alertas</SpatialButton><SpatialButton variant="outline" type="button" onClick={(event) => {setMode('news'); event.currentTarget.closest('details')?.removeAttribute('open');}}>Notícias por tema</SpatialButton></div>
         </details>
       </nav>
     </div>

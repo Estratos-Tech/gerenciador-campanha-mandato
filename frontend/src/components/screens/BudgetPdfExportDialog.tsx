@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useState } from "react";
 import { Download, FileText, LoaderCircle } from "lucide-react";
@@ -50,9 +51,9 @@ export function BudgetPdfExportDialog({
     } finally { setExporting(false); }
   };
   return <>
-    {showTrigger && <button type="button" disabled={disabled} onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md prime-gradient px-3.5 py-2 text-label-sm text-light-on-primary shadow-soft-btn disabled:cursor-not-allowed disabled:opacity-50">
+    {showTrigger && <SpatialButton variant="primary" type="button" disabled={disabled} onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md prime-gradient px-3.5 py-2 text-label-sm text-light-on-primary shadow-soft-btn disabled:cursor-not-allowed disabled:opacity-50">
       <FileText size={16} aria-hidden="true" /> Exportar relatório PDF
-    </button>}
+    </SpatialButton>}
     <Modal open={open} onClose={() => !exporting && setOpen(false)} title="Exportar relatório orçamentário" subtitle="Escolha os blocos e gráficos que devem aparecer no PDF formal.">
       <div className="flex flex-col gap-4">
         <div className="rounded-md bg-light-surface-variant/40 p-3 text-body-sm dark:bg-dark-surface-variant/40">
@@ -66,8 +67,8 @@ export function BudgetPdfExportDialog({
         </fieldset>
         {error && <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant">
-          <button type="button" disabled={exporting} onClick={() => setOpen(false)} className="rounded-md px-3 py-2 text-label-sm text-light-on-surface-variant hover:bg-light-surface-variant dark:text-dark-on-surface-variant">Cancelar</button>
-          <button type="button" disabled={exporting} onClick={exportPdf} className="inline-flex items-center gap-2 rounded-md prime-gradient px-3.5 py-2 text-label-sm text-light-on-primary shadow-soft-btn disabled:opacity-50">{exporting ? <LoaderCircle size={15} className="animate-spin" /> : <Download size={15} />} {exporting ? "Preparando PDF…" : "Baixar PDF"}</button>
+          <SpatialButton variant="outline" type="button" disabled={exporting} onClick={() => setOpen(false)} className="rounded-md px-3 py-2 text-label-sm text-light-on-surface-variant hover:bg-light-surface-variant dark:text-dark-on-surface-variant">Cancelar</SpatialButton>
+          <SpatialButton variant="primary" type="button" disabled={exporting} onClick={exportPdf} className="inline-flex items-center gap-2 rounded-md prime-gradient px-3.5 py-2 text-label-sm text-light-on-primary shadow-soft-btn disabled:opacity-50">{exporting ? <LoaderCircle size={15} className="animate-spin" /> : <Download size={15} />} {exporting ? "Preparando PDF…" : "Baixar PDF"}</SpatialButton>
         </div>
       </div>
     </Modal>

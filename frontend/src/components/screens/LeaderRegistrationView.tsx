@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -189,7 +190,7 @@ export function CadastroLiderancaView() {
             <p className="text-label-lg">Foto para identificação no Carômetro</p>
             <p className={`text-body-sm ${subdued}`}>Opcional no cadastro inicial; ajuda no reconhecimento antes de visitas e marcação no acervo.</p>
           </div>
-          <button type="button" className={button} disabled title="Upload de foto ainda não possui contrato conectado">Enviar foto · Aguardando integração</button>
+          <SpatialButton variant="outline" type="button" className={button} disabled title="Upload de foto ainda não possui contrato conectado">Enviar foto · Aguardando integração</SpatialButton>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field field="name" label="Nome completo">{textInput("name", { maxLength: 200, placeholder: "Ex.: Dra. Beatriz Almeida" })}</Field>
@@ -240,7 +241,7 @@ export function CadastroLiderancaView() {
       {notice}
       <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
         <Link href="/diretorio-liderancas" className={button}>Cancelar</Link>
-        <button type="submit" aria-label="Revisar dados" className={primary}>Salvar liderança</button>
+        <SpatialButton variant="primary" type="submit" aria-label="Revisar dados" className={primary}>Salvar liderança</SpatialButton>
       </div>
     </form> : <GlassPanel className="grid gap-5 p-gutter-md" aria-busy={busy}>
         <div className={`border-b pb-3 ${line}`}>
@@ -259,11 +260,11 @@ export function CadastroLiderancaView() {
         {notice}
         <div className="flex flex-wrap justify-end gap-2">
           {pending ? <>
-            <button type="button" disabled={busy} className={primary} onClick={() => void run("inspect")}>Consultar recibo</button>
-            {retryAllowed && <button type="button" disabled={busy} className={button} onClick={() => void run("repeat")}>Reenviar o mesmo pedido</button>}
+            <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run("inspect")}>Consultar recibo</SpatialButton>
+            {retryAllowed && <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => void run("repeat")}>Reenviar o mesmo pedido</SpatialButton>}
           </> : <>
-            <button type="button" disabled={busy} className={button} onClick={() => { setError(""); moveTo(0); }}>Editar dados</button>
-            <button type="button" disabled={busy} className={primary} onClick={() => void run("send")}>{busy ? "Confirmando…" : "Confirmar cadastro"}</button>
+            <SpatialButton variant="outline" type="button" disabled={busy} className={button} onClick={() => { setError(""); moveTo(0); }}>Editar dados</SpatialButton>
+            <SpatialButton variant="primary" type="button" disabled={busy} className={primary} onClick={() => void run("send")}>{busy ? "Confirmando…" : "Confirmar cadastro"}</SpatialButton>
           </>}
         </div>
       </GlassPanel>}

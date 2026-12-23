@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
@@ -61,20 +62,20 @@ export function LegacyAmendmentTable({ view, amendment }: { view: ReportTableVie
   const content = buildAmendmentReportLines(view, amendment, tenant, {
     document: (document, year) =>
       canOpen ? (
-        <button className="prototype-record-link" onClick={() => setCnpj(document)}>
+        <SpatialButton variant="outline" className="prototype-record-link" onClick={() => setCnpj(document)}>
           {maskBeneficiaryCnpj(document)}
-        </button>
+        </SpatialButton>
       ) : (
         maskBeneficiaryCnpj(document)
       ),
     proposal: (number, object) => (
-      <button
+      <SpatialButton variant="outline"
         type="button"
         className="prototype-details-button rt-proposal-object"
         onClick={() => setProposalObject({ number, object })}
       >
         Ver objeto
-      </button>
+      </SpatialButton>
     ),
     party: (name, municipality, document, _, year) => (
       <>

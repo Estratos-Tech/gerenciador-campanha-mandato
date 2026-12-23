@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 import { InterestButton, LegislativeInterests } from './LegislativeInterests';
 import { Pagination } from './PaginatedList';
 import { useEffect, useRef, useState } from 'react';
@@ -53,7 +54,7 @@ export function LegislativeTrackingView({ tenantId, active = true, initialTarget
       <label className="grid gap-1 text-sm font-semibold">Número (opcional)<input className={field} type="number" min={1} max={999999999} value={number} disabled={!!busy} placeholder="Ex.: 123" onChange={event => { clear(); setNumber(event.target.value); }} /></label>
       <label className="grid gap-1 text-sm font-semibold">Ano<input className={field} type="number" min={1800} max={new Date().getFullYear()} value={year} disabled={!!busy} required onChange={event => { clear(); setYear(event.target.value); }} /></label>
       <label className="grid gap-1 text-sm font-semibold legislative-keyword">Palavra-chave (opcional)<input className={field} value={query} maxLength={160} disabled={!!busy} onChange={event => { clear(); setQuery(event.target.value); }} placeholder="Buscar nas palavras-chave disponibilizadas pela casa" /></label>
-      </div><div className="legislative-filter-footer"><LegislativeInterests /><div className="flex flex-wrap items-center gap-2"><button type="submit" disabled={!!busy} className="legislative-button legislative-action"><Search size={16} aria-hidden="true" />{busy === 'list' ? 'Consultando…' : 'Consultar proposições'}</button><button type="button" className="legislative-button" onClick={clear}>Limpar</button></div></div>
+      </div><div className="legislative-filter-footer"><LegislativeInterests /><div className="flex flex-wrap items-center gap-2"><SpatialButton variant="outline" type="submit" disabled={!!busy} className="legislative-button legislative-action"><Search size={16} aria-hidden="true" />{busy === 'list' ? 'Consultando…' : 'Consultar proposições'}</SpatialButton><SpatialButton variant="outline" type="button" className="legislative-button" onClick={clear}>Limpar</SpatialButton></div></div>
       <p className="text-xs leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant sm:col-span-2 xl:col-span-4">Cada casa aplica seus próprios filtros de catálogo; esta busca não substitui a pesquisa literal por temas. No Senado, a fonte não documenta paginação ou total; listas grandes exigem filtros mais específicos. Dados e seleções ficam somente nesta sessão.</p>
     </form>
     {error && <p role="alert" className="rounded-xl border border-destructive p-4 text-sm text-light-error dark:text-dark-error">{error}</p>}
@@ -65,7 +66,7 @@ export function LegislativeTrackingView({ tenantId, active = true, initialTarget
         {!visible.length && busy !== 'list' && <p className="py-6 text-body-sm">Nenhuma proposição recuperada neste recorte. Confira a cobertura e os filtros.</p>}
         <LegislativePropositionList rows={visible.slice((currentPage - 1) * 10, currentPage * 10)} selected={selected} onSelect={target => void inspect(target)} busy={!!busy} />
         <Pagination page={currentPage} pages={pages} total={visible.length} label="Páginas de proposições carregadas" onChange={setPage} />
-        {report?.nextPage && rows.length < 2000 && <button type="button" className="legislative-button mt-4" disabled={!!busy} onClick={() => void search(report.nextPage)}>Ler próxima página da fonte</button>}
+        {report?.nextPage && rows.length < 2000 && <SpatialButton variant="outline" type="button" className="legislative-button mt-4" disabled={!!busy} onClick={() => void search(report.nextPage)}>Ler próxima página da fonte</SpatialButton>}
         {rows.length >= 2000 && <p className="legislative-notice mt-4">Limite local de 2.000 proposições atingido. Refine os filtros; a lista não certifica cobertura integral.</p>}
       </section>
       <LegislativeTrackingPanel result={detail} busy={busy === 'detail'} error={detailError} onRefresh={selected ? () => void inspect(selected) : undefined}>{selected && detail && <InterestButton key={keyOf(selected)} target={selected} />}</LegislativeTrackingPanel>

@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 
 import { ProgramDetailsDialog, programDetailKey, useProgramDetailOptions } from "./ProgramDetailsDialog";
@@ -58,9 +59,9 @@ function ErrorPanel({ error, retry }: { error: unknown; retry: () => void }) {
   return (
     <GlassPanel className="p-gutter-lg">
       <p role="alert">{amendmentErrorMessage(error)}</p>
-      <button className={`${button} mt-3`} onClick={retry}>
+      <SpatialButton variant="outline" className={`${button} mt-3`} onClick={retry}>
         Tentar novamente
-      </button>
+      </SpatialButton>
     </GlassPanel>
   );
 }
@@ -167,9 +168,9 @@ function ProgramCard({
         </div>
       </dl>
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-light-outline-variant dark:border-dark-outline-variant pt-3">
-        <button className={button} onMouseEnter={prepareDetail} onMouseLeave={cancelPrefetch} onFocus={prepareDetail} onBlur={cancelPrefetch} onClick={() => { cancelPrefetch(); open(); }}>
+        <SpatialButton variant="outline" className={button} onMouseEnter={prepareDetail} onMouseLeave={cancelPrefetch} onFocus={prepareDetail} onBlur={cancelPrefetch} onClick={() => { cancelPrefetch(); open(); }}>
           Ver detalhes
-        </button>
+        </SpatialButton>
         <SourceLink url={p.sourceUrl} />
 
       </div>
@@ -400,7 +401,7 @@ function ProgramsWorkspace({
                 </>
               )}
             </Link>
-            <button
+            <SpatialButton variant="outline"
               className={button}
               disabled={historyUnavailable || query.isFetching}
               onClick={() => {
@@ -411,10 +412,10 @@ function ProgramsWorkspace({
             >
               <RefreshCw size={16} />
               Atualizar
-            </button>
-            <button className={button} onClick={() => setRules(!rules)} aria-expanded={rules}>
+            </SpatialButton>
+            <SpatialButton variant="outline" className={button} onClick={() => setRules(!rules)} aria-expanded={rules}>
               Regras de alerta
-            </button>
+            </SpatialButton>
           </>
         }
       />
@@ -540,13 +541,13 @@ function ProgramsWorkspace({
               </div>
             </details>
             <div className="flex flex-wrap items-end gap-2">
-              <button
+              <SpatialButton variant="primary"
                 type="submit"
                 className={`${button} prime-gradient text-light-on-primary dark:text-dark-on-primary`}
               >
                 Aplicar filtros
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 type="button"
                 className={button}
                 onClick={() => {
@@ -557,7 +558,7 @@ function ProgramsWorkspace({
                 }}
               >
                 Limpar
-              </button>
+              </SpatialButton>
             </div>
           </form>
         </GlassPanel>
@@ -675,10 +676,10 @@ function ProgramsWorkspace({
               <h2 className="font-headline text-headline-sm">
                 {alertsMode ? "Baseline monitorada" : "Programas e janelas"}
               </h2>
-              <button className={button} disabled={!rows.length} onClick={download}>
+              <SpatialButton variant="outline" className={button} disabled={!rows.length} onClick={download}>
                 <Download size={16} />
                 Exportar página CSV
-              </button>
+              </SpatialButton>
             </div>
             {!rows.length && (
               <GlassPanel className="p-gutter-lg">

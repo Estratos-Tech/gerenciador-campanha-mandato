@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Headset, Landmark, Moon, Sun, QrCode } from "lucide-react";
@@ -280,13 +281,13 @@ function AdvisorIntakeContent() {
                   <option value="168">7 dias</option>
                 </select>
               </label>
-              <button
+              <SpatialButton variant="primary"
                 className={primary}
                 disabled={!canWrite || busy || !!pending}
                 onClick={() => void run("issue")}
               >
                 {busy ? "Aguardando confirmação…" : "Emitir link"}
-              </button>
+              </SpatialButton>
             </div>
             <div
               className="p-3 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 atomic-border flex flex-col gap-3"
@@ -301,12 +302,12 @@ function AdvisorIntakeContent() {
                     message={operationError(links.error)}
                     error
                   />
-                  <button
+                  <SpatialButton variant="outline"
                     className={button}
                     onClick={() => void links.refetch()}
                   >
                     Tentar carregar links novamente
-                  </button>
+                  </SpatialButton>
                 </>
               ) : (
                 <>
@@ -314,7 +315,7 @@ function AdvisorIntakeContent() {
                     <p className={muted}>Nenhum link emitido nesta página.</p>
                   )}
                   {links.data.items.map((item) => (
-                    <button
+                    <SpatialButton variant="primary"
                       key={item.linkId}
                       className={
                         button + " flex flex-col items-start text-left " + (selectedLinkId === item.linkId ? "border-light-primary bg-light-primary-container dark:border-dark-primary dark:bg-dark-primary-container" : "bg-light-surface dark:bg-dark-surface")
@@ -341,17 +342,17 @@ function AdvisorIntakeContent() {
                         {item.linkId.slice(0, 12)}
                       </span>
                       <span className="text-label-sm tabular-nums">{item.received ?? '—'} recebidos · {item.accepted ?? '—'} aceitos · {item.withdrawn ?? '—'} retirados</span>
-                    </button>
+                    </SpatialButton>
                   ))}
                   <div className="flex justify-between gap-2">
-                    <button
+                    <SpatialButton variant="outline"
                       className={button}
                       disabled={linkCursors.length === 1 || busy || !!pending}
                       onClick={() => {selectLink(''); setLinkCursors((old) => old.slice(0, -1));}}
                     >
                       Links anteriores
-                    </button>
-                    <button
+                    </SpatialButton>
+                    <SpatialButton variant="outline"
                       className={button}
                       disabled={
                         !links.data.nextAfterLinkId || busy || !!pending
@@ -364,7 +365,7 @@ function AdvisorIntakeContent() {
                       }}
                     >
                       Mais links
-                    </button>
+                    </SpatialButton>
                   </div>
                 </>
               )}
@@ -378,12 +379,12 @@ function AdvisorIntakeContent() {
                   message={operationError(recovery.error)}
                   error
                 />
-                <button
+                <SpatialButton variant="outline"
                   className={button}
                   onClick={() => void recovery.refetch()}
                 >
                   Tentar recuperar link novamente
-                </button>
+                </SpatialButton>
               </>
             )}
             {link?.tokenUnavailable && (
@@ -435,14 +436,14 @@ function AdvisorIntakeContent() {
                   />
                 </label>
                 <div className="flex gap-2 flex-wrap">
-                  <button
+                  <SpatialButton variant="outline"
                     className={button}
                     onClick={() => void copy()}
                     disabled={!active || !url}
                   >
                     Copiar
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={
                       !canWrite || link.state !== "active" || busy || !!pending
@@ -450,7 +451,7 @@ function AdvisorIntakeContent() {
                     onClick={() => void run("revoke")}
                   >
                     Revogar link atual
-                  </button>
+                  </SpatialButton>
                 </div>
                 <p className={"text-body-sm " + muted}>
                   Se a cópia automática falhar, selecione o campo e copie
@@ -461,12 +462,12 @@ function AdvisorIntakeContent() {
             <OperationFeedback message={feedback} />
             <OperationFeedback message={error} error />
             {pending && !busy && (
-              <button
+              <SpatialButton variant="primary"
                 className={primary}
                 onClick={() => void run(pending.kind)}
               >
                 Repetir mesma operação
-              </button>
+              </SpatialButton>
             )}
           </GlassPanel>
         )}
@@ -476,17 +477,17 @@ function AdvisorIntakeContent() {
               Registros capturados
             </h2>
             {!canWrite && <div className="grid gap-2"><label className="grid gap-1 text-label-sm">Link emitido<select className={control} value={selectedLinkId} onChange={e => selectLink(e.target.value)}><option value="">Selecione um link</option>{links.data?.items.map(item => <option key={item.linkId} value={item.linkId}>{item.linkId.slice(0,12)} · {item.received ?? '—'} recebidos</option>)}</select></label>
-              {links.isError && <><OperationFeedback message={operationError(links.error)} error/><button className={button} onClick={()=>void links.refetch()}>Tentar carregar links novamente</button></>}
-              <div className="flex gap-2"><button className={button} disabled={linkCursors.length === 1} onClick={() => {selectLink(''); setLinkCursors(old => old.slice(0,-1));}}>Links anteriores</button><button className={button} disabled={!links.data?.nextAfterLinkId} onClick={() => {selectLink(''); setLinkCursors(old => [...old, links.data!.nextAfterLinkId]);}}>Mais links</button></div></div>}
+              {links.isError && <><OperationFeedback message={operationError(links.error)} error/><SpatialButton variant="outline" className={button} onClick={()=>void links.refetch()}>Tentar carregar links novamente</SpatialButton></>}
+              <div className="flex gap-2"><SpatialButton variant="outline" className={button} disabled={linkCursors.length === 1} onClick={() => {selectLink(''); setLinkCursors(old => old.slice(0,-1));}}>Links anteriores</SpatialButton><SpatialButton variant="outline" className={button} disabled={!links.data?.nextAfterLinkId} onClick={() => {selectLink(''); setLinkCursors(old => [...old, links.data!.nextAfterLinkId]);}}>Mais links</SpatialButton></div></div>}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant pb-3 dark:border-dark-outline-variant">
               <span className={`text-label-sm ${muted}`}>{selectedLinkId ? `Capturas do link ${selectedLinkId.slice(0,12)}` : 'Selecione um link emitido'}</span>
               {selectedSummary && <div className="flex flex-wrap gap-1.5 tabular-nums"><Badge tone="primary">{selectedSummary.received ?? '—'} recebidos</Badge><Badge tone="secondary">{selectedSummary.accepted ?? '—'} aceitos</Badge><Badge tone="neutral">{selectedSummary.withdrawn ?? '—'} retirados</Badge></div>}
             </div>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tipo de cadastro">
               {([['all', 'Todos'], ['leadership', 'Lideranças'], ['voter', 'Eleitores'], ['unclassified', 'Sem classificação']] as const).map(([value, label]) =>
-                <button key={value} type="button" role="tab" aria-selected={captureCategory === value}
+                <SpatialButton variant="primary" key={value} type="button" role="tab" aria-selected={captureCategory === value}
                   className={`${button} ${captureCategory === value ? "bg-light-primary-container dark:bg-dark-primary-container" : ""}`}
-                  onClick={() => {setCaptureCategory(value); setCursors([null]);}}>{label}</button>)}
+                  onClick={() => {setCaptureCategory(value); setCursors([null]);}}>{label}</SpatialButton>)}
             </div>
             {!selectedLinkId ? <p className={muted}>Selecione um link para consultar seus cadastros.</p> : captures.isPending ? (
               <p role="status">Carregando capturas…</p>
@@ -496,12 +497,12 @@ function AdvisorIntakeContent() {
                   message={operationError(captures.error)}
                   error
                 />
-                <button
+                <SpatialButton variant="outline"
                   className={button}
                   onClick={() => void captures.refetch()}
                 >
                   Tentar novamente
-                </button>
+                </SpatialButton>
               </>
             ) : captures.data ? (
               <>
@@ -529,7 +530,7 @@ function AdvisorIntakeContent() {
                     <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                       <Badge tone={c.state !== 'withdrawn' && c.acceptedLeaderId ? 'secondary' : 'neutral'}>{c.state === "withdrawn" ? "Retirado" : c.acceptedLeaderId ? 'Aceito' : "Não verificado"}</Badge>
                       {c.acceptedLeaderId && <Link className={button} href={`/liderancas/${encodeURIComponent(c.acceptedLeaderId)}`}>Abrir perfil</Link>}
-                      {canWrite && c.category === 'leadership' && c.state === 'received' && !c.acceptedLeaderId && <button type="button" className={primary} onClick={() => setAccepting(c.id)}>Concluir cadastro</button>}
+                      {canWrite && c.category === 'leadership' && c.state === 'received' && !c.acceptedLeaderId && <SpatialButton variant="primary" type="button" className={primary} onClick={() => setAccepting(c.id)}>Concluir cadastro</SpatialButton>}
                       {canWrite && c.state !== "withdrawn" && !c.acceptedLeaderId && <select className={control + ' max-w-[10rem]'} value={c.category ?? ""} disabled={classifying === c.id}
                         aria-label={`Classificar ${c.name ?? "cadastro"}`} onChange={event => {
                           const value = event.target.value;
@@ -539,17 +540,17 @@ function AdvisorIntakeContent() {
                   </article>
                 ))}
                 <div className="flex justify-between gap-2">
-                  <button
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={cursors.length === 1}
                     onClick={() => setCursors((c) => c.slice(0, -1))}
                   >
                     Anterior
-                  </button>
+                  </SpatialButton>
                   <span className="text-label-sm self-center">
                     Página {cursors.length}
                   </span>
-                  <button
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={!captures.data.nextAfterId}
                     onClick={() =>
@@ -557,7 +558,7 @@ function AdvisorIntakeContent() {
                     }
                   >
                     Próxima
-                  </button>
+                  </SpatialButton>
                 </div>
               </>
             ) : null}
@@ -575,9 +576,9 @@ function AdvisorMetrics() {
   const query = useQuery({queryKey:['intake-metrics',pages.at(-1)], queryFn:()=>listAdvisorMetrics(pages.at(-1) ?? null), staleTime:15_000});
   return <GlassPanel className="grid gap-3 p-gutter-md"><h2 className="font-headline text-title-md">Captação por assessor</h2>
     <p className={`text-label-sm ${muted}`}>Recebidos e aceitos são totais históricos. Retirados identificam cadastros retirados pelo participante.</p>
-    {query.isPending ? <p role="status">Carregando indicadores…</p> : query.isError ? <div className="grid gap-2"><OperationFeedback message={operationError(query.error)} error/><button className={button} onClick={()=>void query.refetch()}>Tentar novamente</button></div> : <>
+    {query.isPending ? <p role="status">Carregando indicadores…</p> : query.isError ? <div className="grid gap-2"><OperationFeedback message={operationError(query.error)} error/><SpatialButton variant="outline" className={button} onClick={()=>void query.refetch()}>Tentar novamente</SpatialButton></div> : <>
       <div className="overflow-x-auto"><table className="w-full text-body-sm"><thead className={`text-label-sm ${muted}`}><tr><th scope="col" className="text-left p-2">Assessor</th>{['Recebidos','Aceitos','Retirados'].map(label=><th key={label} scope="col" className="text-right p-2">{label}</th>)}</tr></thead><tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">{query.data.items.map(item=><tr key={item.issuerUid}><th scope="row" className="text-left p-2 font-medium">{item.displayName || `Assessor ${item.issuerUid.slice(0,8)}`}</th>{[item.received,item.accepted,item.withdrawn].map((value,index)=><td key={index} className="text-right p-2 tabular-nums">{value}</td>)}</tr>)}</tbody></table></div>
-      <div className="flex justify-between gap-2"><button className={button} disabled={pages.length === 1} onClick={()=>setPages(old=>old.slice(0,-1))}>Anterior</button><span className="self-center text-label-sm">Página {pages.length}</span><button className={button} disabled={!query.data.nextAfterAdvisorId} onClick={()=>setPages(old=>[...old,query.data.nextAfterAdvisorId])}>Próxima</button></div>
+      <div className="flex justify-between gap-2"><SpatialButton variant="outline" className={button} disabled={pages.length === 1} onClick={()=>setPages(old=>old.slice(0,-1))}>Anterior</SpatialButton><span className="self-center text-label-sm">Página {pages.length}</span><SpatialButton variant="outline" className={button} disabled={!query.data.nextAfterAdvisorId} onClick={()=>setPages(old=>[...old,query.data.nextAfterAdvisorId])}>Próxima</SpatialButton></div>
     </>}
   </GlassPanel>;
 }
@@ -705,14 +706,14 @@ export function PublicIntakeView({ token }: { token: string }) {
             </span>
           </div>
         </div>
-        <button
+        <SpatialButton variant="outline"
           type="button"
           className={button}
           aria-label={darkMode ? "Ativar modo claro" : "Ativar modo escuro"}
           onClick={toggleDarkMode}
         >
           {darkMode ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        </SpatialButton>
       </header>
       <main className="flex-1 w-full max-w-4xl mx-auto p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg justify-center">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-start">
@@ -736,12 +737,12 @@ export function PublicIntakeView({ token }: { token: string }) {
                   Link indisponível ou revogado
                 </h2>
                 <OperationFeedback error message={loadError} />
-                <button
+                <SpatialButton variant="outline"
                   className={button}
                   onClick={() => setAttempt((a) => a + 1)}
                 >
                   Tentar novamente
-                </button>
+                </SpatialButton>
               </>
             ) : result ? (
               <>
@@ -757,20 +758,20 @@ export function PublicIntakeView({ token }: { token: string }) {
                 </p>
                 {!result.withdrawn && (
                   <div className="flex flex-wrap gap-2">
-                    <button
+                    <SpatialButton variant="outline"
                       disabled={busy}
                       className={button}
                       onClick={() => void manage(false)}
                     >
                       Revogar opcionais (WhatsApp/E-mail)
-                    </button>
-                    <button
+                    </SpatialButton>
+                    <SpatialButton variant="outline"
                       disabled={busy}
                       className={button}
                       onClick={() => void manage(true)}
                     >
                       Retirar cadastro
-                    </button>
+                    </SpatialButton>
                   </div>
                 )}
                 <p className={"text-body-sm " + muted}>
@@ -792,7 +793,7 @@ export function PublicIntakeView({ token }: { token: string }) {
                     className="flex flex-col gap-3"
                   >
                     <div className="grid gap-1"><span className="text-label-sm">Tipo de cadastro</span><div role="group" aria-label="Tipo de cadastro" className="grid grid-cols-2 gap-1 rounded atomic-border bg-light-surface-variant p-1 dark:bg-dark-surface-variant">
-                      {([['leadership','Liderança'],['voter','Eleitor']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={category===value} className={`rounded-sm py-2 text-label-lg ${category===value?'bg-light-surface text-light-primary shadow-soft-btn dark:bg-dark-surface dark:text-dark-primary':muted}`} onClick={()=>setCategory(value)}>{label}</button>)}
+                      {([['leadership','Liderança'],['voter','Eleitor']] as const).map(([value,label])=><SpatialButton variant="primary" key={value} type="button" aria-pressed={category===value} className={`rounded-sm py-2 text-label-lg ${category===value?'bg-light-surface text-light-primary shadow-soft-btn dark:bg-dark-surface dark:text-dark-primary':muted}`} onClick={()=>setCategory(value)}>{label}</SpatialButton>)}
                     </div></div>
                     <label className="text-label-sm flex flex-col gap-1">
                       Nome completo
@@ -881,7 +882,7 @@ export function PublicIntakeView({ token }: { token: string }) {
                       </label>
                     ))}
                   </fieldset>
-                  <button
+                  <SpatialButton variant="primary"
                     className={primary}
                     disabled={
                       busy ||
@@ -899,7 +900,7 @@ export function PublicIntakeView({ token }: { token: string }) {
                       : pending
                         ? "Repetir mesmo cadastro"
                         : "Registrar cadastro"}
-                  </button>
+                  </SpatialButton>
                 </form>
               )
             )}

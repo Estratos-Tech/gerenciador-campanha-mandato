@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 export function ConsultationDialog({
@@ -65,14 +66,14 @@ export function ConsultationDialog({
               {subtitle}
             </p>
           </div>
-          <button
+          <SpatialButton variant="outline"
             type="button"
             aria-label="Fechar janela"
             onClick={close}
             className="shrink-0 rounded-full p-1.5 text-light-outline transition-colors hover:bg-light-surface-variant hover:text-light-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:text-dark-outline dark:hover:bg-dark-surface-variant dark:hover:text-dark-on-surface dark:focus-visible:outline-dark-primary"
           >
             <X size={18} />
-          </button>
+          </SpatialButton>
         </header>
         {toolbar && (
           <div className="shrink-0 border-b border-light-outline-variant/60 px-gutter-md py-2.5 dark:border-dark-outline-variant/60">
@@ -84,13 +85,13 @@ export function ConsultationDialog({
         </div>
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-light-outline-variant bg-light-surface-variant/20 px-gutter-md py-3 dark:border-dark-outline-variant dark:bg-dark-surface-variant/20">
           {footer && <div className="mr-auto">{footer}</div>}
-          <button
+          <SpatialButton variant="primary"
             type="button"
             className="prime-gradient rounded px-4 py-1.5 text-label-sm text-light-on-primary shadow-soft-btn"
             onClick={close}
           >
             Fechar
-          </button>
+          </SpatialButton>
         </footer>
       </div>
     </dialog>

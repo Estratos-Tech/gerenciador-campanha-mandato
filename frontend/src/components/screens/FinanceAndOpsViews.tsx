@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { AlertCenter } from "../AlertCenter";
 
@@ -66,13 +67,13 @@ export function EmpenhosOrdensView() {
               {docs.map((d) => (
                 <tr key={d.doc} className="hover:bg-light-surface-variant/30">
                   <td className="px-4 py-3 font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                    <button
+                    <SpatialButton variant="ghost"
                       type="button"
                       onClick={() => showToast(`Espelho SIAFI ${d.doc} aberto.`, "info")}
                       className="hover:underline"
                     >
                       {d.doc}
-                    </button>
+                    </SpatialButton>
                   </td>
                   <td className="px-4 py-3">{d.tipo}</td>
                   <td className="px-4 py-3 font-mono text-mono-sm">{d.emenda}</td>
@@ -139,13 +140,13 @@ export function RegistrosManuaisView() {
               placeholder="Descreva a diligência, protocolo ou contato realizado..."
               className="sm:col-span-2 px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-body-sm" aria-label="Descreva a diligência, protocolo ou contato realizado..."
             />
-            <button
+            <SpatialButton variant="primary"
               type="submit"
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
             >
               <Plus className="w-4 h-4" />
               Registrar Nota
-            </button>
+            </SpatialButton>
           </div>
         </form>
       </GlassPanel>
@@ -256,7 +257,7 @@ export function FinanceiroView() {
               placeholder="contractId"
               className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm" aria-label="contractId"
             />
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={busy || !contractId.trim()}
               onClick={async () => {
@@ -279,7 +280,7 @@ export function FinanceiroView() {
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm self-start disabled:opacity-50"
             >
               Sincronizar Contrato
-            </button>
+            </SpatialButton>
           </GlassPanel>
 
           <GlassPanel className="p-gutter-lg flex flex-col gap-3">
@@ -308,7 +309,7 @@ export function FinanceiroView() {
               placeholder="Observação da revisão"
               className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Observação da revisão"
             />
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={busy || !duplicateId.trim()}
               onClick={async () => {
@@ -333,7 +334,7 @@ export function FinanceiroView() {
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm self-start disabled:opacity-50"
             >
               Registrar Revisão
-            </button>
+            </SpatialButton>
           </GlassPanel>
 
           {resultMsg && (
@@ -414,15 +415,15 @@ export function PagamentosView({ initialMode }: { initialMode?: string }) {
               <option value="sandbox">Ambiente Sandbox BB</option>
               <option value="production">Ambiente Produção BB</option>
             </select>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => void loadBankData()}
               disabled={busy}
               className="px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
             >
               {busy ? "Consultando..." : "Atualizar BB"}
-            </button>
-            <button
+            </SpatialButton>
+            <SpatialButton variant="outline"
               type="button"
               onClick={async () => {
                 try {
@@ -441,7 +442,7 @@ export function PagamentosView({ initialMode }: { initialMode?: string }) {
               className="px-3.5 py-2 rounded bg-light-surface-variant text-label-sm"
             >
               Testar Conexão BB
-            </button>
+            </SpatialButton>
           </div>
 
           {err && (
@@ -739,7 +740,7 @@ function PersonalSiopSettings() {
                 </option>
               ))}
             </select>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => void loadHealth()}
               disabled={loading}
@@ -747,7 +748,7 @@ function PersonalSiopSettings() {
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
               <span>Atualizar Saúde</span>
-            </button>
+            </SpatialButton>
           </div>
         }
       />
@@ -812,7 +813,7 @@ function PersonalSiopSettings() {
             <h2 className="font-headline text-title-md">Portal da Transparência · API</h2>
             <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Chave compartilhada neste gabinete. O dashboard continua usando os arquivos CSV oficiais; a API complementa detalhes de documentos consultados.</p>
           </div>
-          <button type="button" disabled={loading || portalApi.credential !== "configured" || !portalApi.revision} onClick={() => void handleTestPortal()} className="px-4 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50">Testar conexão do Portal</button>
+          <SpatialButton variant="primary" type="button" disabled={loading || portalApi.credential !== "configured" || !portalApi.revision} onClick={() => void handleTestPortal()} className="px-4 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50">Testar conexão do Portal</SpatialButton>
         </div>
         <div role="status" className="rounded-md atomic-border bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50">
           <strong>{!healthLoaded ? "Consultando a chave do gabinete…" : portalApi.credential === "configured" ? "Chave do Portal salva para este gabinete" : portalApi.credential === "not_configured" ? "Nenhuma chave do Portal cadastrada" : "Não foi possível confirmar a chave do Portal"}</strong>
@@ -825,8 +826,8 @@ function PersonalSiopSettings() {
           <label htmlFor="portal-api-key" className="text-label-sm font-semibold">Chave da API do Portal da Transparência</label>
           <input id="portal-api-key" type="password" required minLength={20} value={portalKey} disabled={loading} autoComplete="new-password" onChange={(e) => setPortalKey(e.target.value)} placeholder="Cole a chave fornecida pelo Portal" className="min-w-0 rounded-md border border-light-outline-variant bg-light-surface px-3 py-2 font-mono text-mono-sm focus-visible:outline-2 focus-visible:outline-light-primary dark:border-dark-outline-variant dark:bg-dark-surface dark:focus-visible:outline-dark-primary" />
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={loading || portalKey.trim().length < 20} className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">Salvar chave do Portal</button>
-            <button type="button" disabled={loading || portalApi.credential !== "configured"} onClick={(e) => void handleSavePortal(e, true)} className="px-4 py-2 rounded bg-light-surface-variant text-light-error text-label-sm disabled:opacity-50 dark:bg-dark-surface-variant dark:text-dark-error">Remover chave</button>
+            <SpatialButton variant="primary" type="submit" disabled={loading || portalKey.trim().length < 20} className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">Salvar chave do Portal</SpatialButton>
+            <SpatialButton variant="outline" type="button" disabled={loading || portalApi.credential !== "configured"} onClick={(e) => void handleSavePortal(e, true)} className="px-4 py-2 rounded bg-light-surface-variant text-light-error text-label-sm disabled:opacity-50 dark:bg-dark-surface-variant dark:text-dark-error">Remover chave</SpatialButton>
           </div>
         </form>
       </GlassPanel>}
@@ -846,14 +847,14 @@ function PersonalSiopSettings() {
                 Intervalo mínimo de 60 segundos entre testes de conexão.
               </p>
             </div>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={loading || !graphqlRevision}
               onClick={() => void handleTestConnection()}
               className="px-4 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50"
             >
               Testar Conexão SIOP GraphQL
-            </button>
+            </SpatialButton>
           </div>
 
           <div role="status" className="rounded-md atomic-border bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50">
@@ -930,13 +931,13 @@ function PersonalSiopSettings() {
               </div>
             )}
 
-            <button
+            <SpatialButton variant="primary"
               type="submit"
               disabled={loading || (method === "clear" && !graphqlRevision)}
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm self-start disabled:opacity-50"
             >
               Salvar Configuração Protegida
-            </button>
+            </SpatialButton>
           </form>
         </GlassPanel>
       )}

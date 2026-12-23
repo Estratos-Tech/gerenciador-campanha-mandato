@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 import { propositionFromOfficialRow } from './legislative-tracking-contract.js';
 import type { PropositionTarget } from './legislative-tracking-panels';
 
@@ -38,7 +39,7 @@ export function OfficialPublicationGroups({ rows, label, onInspect, inspectionDi
         {row.matchingRepresentation === 'previous' && <p className="mt-2 text-sm font-semibold">Correspondência encontrada em uma representação anterior. A leitura mais recente desta publicação não repetiu os termos; o trecho exibido abaixo é o anterior.</p>}
         {row.summary && <p className="mt-2 text-sm">{row.summary}</p>}
         <a className="mt-3 inline-block font-semibold text-light-primary dark:text-dark-primary underline" href={row.url} target="_blank" rel="noreferrer">Abrir publicação oficial ↗</a>
-        {onInspect && propositionFromOfficialRow(row) && <button type="button" disabled={inspectionDisabled} className="legislative-button ml-3 mt-3" onClick={() => onInspect(propositionFromOfficialRow(row) as PropositionTarget)}>Ver tramitação</button>}
+        {onInspect && propositionFromOfficialRow(row) && <SpatialButton variant="outline" type="button" disabled={inspectionDisabled} className="legislative-button ml-3 mt-3" onClick={() => onInspect(propositionFromOfficialRow(row) as PropositionTarget)}>Ver tramitação</SpatialButton>}
         <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold">Texto recuperado e evidência</summary>
           <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{row.text}</p>
           {row.textTruncated && <p className="mt-2 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">Exibição limitada a 4.000 caracteres. Consulte a fonte para a íntegra.</p>}

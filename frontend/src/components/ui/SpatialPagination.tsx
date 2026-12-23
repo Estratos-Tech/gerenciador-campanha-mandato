@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import type { ReactNode } from "react";
 
@@ -62,14 +63,14 @@ export function SpatialPagination({
         {summary ?? defaultSummary}
       </span>
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" className={buttonClass} disabled={previousIsDisabled} onClick={() => onPageChange(page - 1)}>
+        <SpatialButton variant="outline" type="button" className={buttonClass} disabled={previousIsDisabled} onClick={() => onPageChange(page - 1)}>
           {previousLabel}
-        </button>
+        </SpatialButton>
         {canShowPageNumbers && pageItems(page, totalPages).map((item) =>
           typeof item === "string" ? (
             <span key={item} aria-hidden="true" className="px-1 text-label-sm text-light-outline dark:text-dark-outline">…</span>
           ) : (
-            <button
+            <SpatialButton variant="outline"
               key={item}
               type="button"
               className={item === page ? activeClass : buttonClass}
@@ -79,12 +80,12 @@ export function SpatialPagination({
               disabled={pending}
             >
               {item}
-            </button>
+            </SpatialButton>
           ),
         )}
-        <button type="button" className={buttonClass} disabled={nextIsDisabled} onClick={() => onPageChange(page + 1)}>
+        <SpatialButton variant="outline" type="button" className={buttonClass} disabled={nextIsDisabled} onClick={() => onPageChange(page + 1)}>
           {nextLabel}
-        </button>
+        </SpatialButton>
       </div>
     </nav>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { TrackingButton } from "./TrackingDialog";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -88,13 +89,13 @@ export function OwnProduction() {
       ) : production.isError ? (
         <div>
           <p role="alert">{production.error.message}</p>
-          <button
+          <SpatialButton variant="outline"
             type="button"
             className="legislative-button"
             onClick={() => void production.refetch()}
           >
             Tentar novamente
-          </button>
+          </SpatialButton>
         </div>
       ) : (
         production.data && (

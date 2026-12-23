@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 import type { ReactNode } from 'react';
 import { PaginatedList } from './PaginatedList';
 import { ExternalLink, LoaderCircle } from 'lucide-react';
@@ -14,12 +15,12 @@ export function LegislativePropositionList({ rows, selected, onSelect, busy }: {
   return <ol aria-label="Proposições oficiais consultadas" className="space-y-3">{rows.map(row => {
     const current = selected?.house === row.house && selected?.id === row.id;
     return <li key={`${row.house}:${row.id}`}>
-      <button type="button" disabled={busy} aria-pressed={current} onClick={() => onSelect({ house: row.house, id: row.id })}
+      <SpatialButton variant="outline" type="button" disabled={busy} aria-pressed={current} onClick={() => onSelect({ house: row.house, id: row.id })}
         className={`legislative-proposition ${current ? 'is-selected' : ''}`}>
         <span className="flex flex-wrap items-center gap-2"><strong className="text-sm">{row.title}</strong><span className="legislative-tag">Fonte oficial</span></span>
         <span className="mt-2 block text-sm leading-relaxed">{row.summary || 'Ementa não informada pela fonte.'}</span>
         <span className="mt-3 block text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">{legislativeHouseLabel(row.house)}{row.organ ? ` · ${row.organ}` : ''}{row.status ? ` · ${row.status}` : ''}</span>
-      </button>
+      </SpatialButton>
     </li>;
   })}</ol>;
 }
@@ -37,14 +38,14 @@ export function LegislativeTrackingPanel({ result, busy, error, onRefresh, inter
       <div className="legislative-detail-intro"><p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">{legislativeHouseLabel(item.house)} · ID oficial {item.id}</p>
         <h2 className="mt-2 font-headline text-headline-md">{item.title}</h2><p className="mt-3 text-sm leading-relaxed">{item.summary || 'Ementa não informada pela fonte.'}</p>
         <div className="legislative-detail-actions">        <a className="legislative-button" href={item.url} target="_blank" rel="noreferrer">Abrir proposição oficial<ExternalLink size={15} aria-hidden="true" /></a>
-{onRefresh && <button type="button" disabled={busy} className="legislative-button legislative-action" onClick={onRefresh}>Atualizar tramitação</button>}</div>
+{onRefresh && <SpatialButton variant="outline" type="button" disabled={busy} className="legislative-button legislative-action" onClick={onRefresh}>Atualizar tramitação</SpatialButton>}</div>
         <dl className="legislative-metadata"><div><dt className="font-semibold">Situação publicada</dt><dd className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">{item.status || 'Situação não informada pela fonte.'}</dd></div>
           <div><dt className="font-semibold">Última etapa publicada</dt><dd className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">{item.lastMovement || 'Etapa não informada separadamente pela fonte. Confira a situação e os movimentos abaixo.'}</dd></div>
           <div><dt className="font-semibold">Autoria publicada</dt><dd className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">{item.authors.length ? item.authors.join(' · ') : 'Autoria não informada pela fonte.'}</dd></div>
           <div><dt className="font-semibold">Órgão informado</dt><dd className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">{item.organ || 'Órgão não informado pela fonte.'}</dd></div>
           {item.presentedOn && <div><dt className="font-semibold">Apresentação</dt><dd><time dateTime={item.presentedOn} title={item.presentedOn}>{sourceDateLabel(item.presentedOn)}</time></dd></div>}
         </dl>
-        {onToggleInterest && <div className="mt-2"><button type="button" className="legislative-button" aria-pressed={!!interested} onClick={onToggleInterest}>{interested ? 'Remover do interesse desta sessão' : 'Selecionar como interesse nesta sessão'}</button></div>}
+        {onToggleInterest && <div className="mt-2"><SpatialButton variant="outline" type="button" className="legislative-button" aria-pressed={!!interested} onClick={onToggleInterest}>{interested ? 'Remover do interesse desta sessão' : 'Selecionar como interesse nesta sessão'}</SpatialButton></div>}
       </div>
       {children}
       <div className="mt-3 flex flex-wrap items-center gap-2"><span className="legislative-tag">{result.status === 'partial' ? 'Cobertura parcial' : 'Registros publicados consultados'}</span><span className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">{result.movements.length} movimentações recuperadas</span></div>

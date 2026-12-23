@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton, SpatialKanbanCard, SpatialLinkButton, SpatialTabs, SpatialToggleButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
@@ -736,24 +737,15 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
         description="Gerencie assessores do gabinete, perfis por permissão e convites de equipe (distintos dos convites de implantação inicial)."
         actions={
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void loadTeamData()}
-              disabled={loading || refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
-            >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-              <span>Atualizar</span>
-            </button>
             {canInvite && (
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => setInviteModalOpen(true)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn" onFocus={prepareAssignable} onBlur={intent.cancel} onMouseEnter={prepareAssignable} onMouseLeave={intent.cancel}
               >
                 <UserPlus className="w-4 h-4" />
                 <span>Convidar Assessor</span>
-              </button>
+              </SpatialButton>
             )}
           </div>
         }
@@ -779,54 +771,44 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
         >
           <span>{errorMsg}</span>
           {pendingTeamOp && (
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => void handleInspectPendingOperation()}
               className="px-3 py-1 rounded bg-light-surface dark:bg-dark-surface text-label-sm"
             >
               Consultar recibo ({pendingTeamOp.operationId.slice(0, 8)})
-            </button>
+            </SpatialButton>
           )}
         </div>
       )}
 
       {isLegacyWorkspace && !effectiveSupportToken && !inviteTeamTokenParam && (
-        <div className="p-4 rounded-md bg-light-tertiary-container/40 atomic-border text-body-sm">
+        <div className="p-4 rounded-md bg-light-tertiary-container/40 dark:bg-dark-tertiary-container/40 atomic-border text-body-sm text-light-on-surface dark:text-dark-on-surface">
           Este gabinete ainda opera no modo legado e não possui a gestão granular de equipe e perfis habilitada.
         </div>
       )}
 
-      {/* Navigation Tabs (ocultar abas do gabinete quando visitante sem vínculo abre convite) */}
+      {/* Navigation Tabs: seleção exclusiva de uma área, não ação primária. */}
       {(isV2 || Boolean(effectiveSupportToken)) && (
-        <div className="inline-flex max-w-full flex-wrap self-start p-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant">
-          {(
-            [
-              { id: "membros", label: `Membros (${membersQuery.data && !membersQuery.isError ? members.length : "—"})` },
-              { id: "perfis", label: `Perfis (${profilesQuery.data && !profilesQuery.isError ? profiles.length : "—"})` },
-              { id: "convites", label: "Convites de Equipe" },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={
-                tab === t.id
-                  ? "px-3.5 py-1.5 rounded-sm bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary shadow-soft-btn text-label-sm"
-                  : "px-3.5 py-1.5 rounded-sm text-label-sm text-light-on-surface-variant"
-              }
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <SpatialTabs
+          label="Seções da gestão de acessos"
+          value={tab}
+          idPrefix="gestao"
+          onChange={nextTab => setTab(nextTab as "membros" | "perfis" | "convites")}
+          items={[
+            { value: "membros", label: `Membros (${membersQuery.data && !membersQuery.isError ? members.length : "—"})` },
+            { value: "perfis", label: `Perfis (${profilesQuery.data && !profilesQuery.isError ? profiles.length : "—"})` },
+            { value: "convites", label: "Convites de Equipe" },
+          ] as const}
+        />
       )}
 
       {/* TAB 1: MEMBERS */}
       {tab === "membros" && (isV2 || Boolean(effectiveSupportToken)) && (
-        <GlassPanel className="overflow-hidden flex flex-col">
+        <GlassPanel id="gestao-panel-membros" role="tabpanel" aria-labelledby="gestao-tab-membros" tabIndex={0} className="overflow-hidden flex flex-col">
           {canReadMembers && (
             <div className="p-3.5 border-b border-light-outline-variant/60 flex flex-wrap items-center justify-between gap-2">
+              {/* Filtro exclusivo: aria-pressed comunica o estado sem depender da cor. */}
               <div className="inline-flex p-0.5 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant/70">
                 {(
                   [
@@ -835,64 +817,65 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                     { id: "inactive", label: "Inativos" },
                   ] as const
                 ).map((f) => (
-                  <button
+                  <SpatialToggleButton
                     key={f.id}
                     type="button"
-                    onClick={() => setMemberActiveFilter(f.id)}
-                    className={
-                      memberActiveFilter === f.id
-                        ? "px-3 py-1 rounded-sm bg-light-surface dark:bg-dark-surface text-light-primary text-label-sm shadow-soft-btn"
-                        : "px-3 py-1 rounded-sm text-label-sm text-light-on-surface-variant"
-                    }
+                    pressed={memberActiveFilter === f.id}
+                    onPressedChange={() => setMemberActiveFilter(f.id)}
+                    variant="outline"
+                    size="sm"
                   >
                     {f.label}
-                  </button>
+                  </SpatialToggleButton>
                 ))}
               </div>
-              <span className="text-[12px] text-light-outline">
+              <span className="text-[12px] text-light-outline dark:text-dark-outline">
                 {membersQuery.data && !membersQuery.isError && `Exibindo ${members.length} membro(s)`}
               </span>
             </div>
           )}
           {!canReadMembers ? (
-            <div className="p-6 text-body-sm text-light-on-surface-variant">
+            <div className="p-6 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Seu perfil atual não possui permissão para consultar membros ou você está aceitando um convite de equipe na aba{" "}
               <strong>Convites de Equipe</strong>.
             </div>
           ) : membersQuery.isPending ? <LoadingIndicator>Carregando membros do gabinete…</LoadingIndicator> : (membersQuery.isError && (!membersQuery.data || accessDenied(membersQuery.error))) ? null : members.length === 0 ? (
-            <div className="p-6 text-body-sm text-light-outline">
+            <div className="p-6 text-body-sm text-light-outline dark:text-dark-outline">
               Nenhum membro encontrado para o filtro selecionado.
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-body-sm">
-                <thead>
+              <table className="w-full text-left border-collapse text-body-sm md:min-w-[760px]">
+                <caption className="sr-only">Membros do gabinete, perfis atribuídos, revisão, status e ações disponíveis</caption>
+                <thead className="max-md:hidden">
                   <tr className="bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border-b border-light-outline-variant dark:border-dark-outline-variant text-label-sm uppercase text-light-outline">
-                    <th className="px-4 py-3">Membro</th>
-                    <th className="px-4 py-3">Perfis Atribuídos</th>
-                    <th className="px-4 py-3">Revisão</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Ações</th>
+                    <th scope="col" className="px-4 py-3 dark:text-dark-outline">Membro</th>
+                    <th scope="col" className="px-4 py-3 dark:text-dark-outline">Perfis Atribuídos</th>
+                    <th scope="col" className="px-4 py-3 dark:text-dark-outline">Revisão</th>
+                    <th scope="col" className="px-4 py-3 dark:text-dark-outline">Status</th>
+                    <th scope="col" className="px-4 py-3 text-right dark:text-dark-outline">Ações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
                   {members.map((m) => {
                     const isSelf = m.uid === user?.uid;
                     const memberName = m.displayName || m.name || "Membro";
+                    const memberEmail = m.email || (isSelf ? user?.email : undefined);
                     return (
                       <tr key={m.uid}>
-                        <td className="px-4 py-3">
+                        <td className="w-[42%] px-3 py-3 align-top md:w-auto md:px-4 md:py-3">
                           <div className="flex items-center gap-2.5">
                             <AvatarInitials name={memberName} size="sm" />
-                            <div>
+                            <div className="min-w-0">
                               <span className="font-medium block">
                                 {memberName} {isSelf ? "(Você)" : ""}
                               </span>
-                              <span className="font-mono text-[11px] text-light-outline">{m.uid}</span>
+                              {memberEmail && <span className="block truncate text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">{memberEmail}</span>}
+                              <span className="font-mono text-[11px] text-light-outline dark:text-dark-outline">{m.uid}</span>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="hidden px-4 py-3 md:table-cell">
                           <div className="flex flex-wrap gap-1">
                             {m.profileIds.map((pid) => (
                               <Badge key={pid} tone={pid === "gestor_gabinete" ? "primary" : "neutral"}>
@@ -901,38 +884,68 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                             ))}
                           </div>
                         </td>
-                        <td className="px-4 py-3 font-mono text-mono-sm tabular-nums">rev. {m.revision}</td>
-                        <td className="px-4 py-3">
+                        <td className="hidden px-4 py-3 font-mono text-mono-sm tabular-nums md:table-cell">rev. {m.revision}</td>
+                        <td className="hidden px-4 py-3 md:table-cell">
                           <Badge tone={m.active ? "secondary" : "error"}>
                             {m.active ? "Ativo" : "Inativo"}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="inline-flex gap-1.5">
+                        <td className="hidden px-4 py-3 text-right md:table-cell">
+                          <div className="inline-flex gap-1.5 whitespace-nowrap">
                             {canAssign && (!isSelf || canManageSelf) && m.active && (
-                              <button
+                              <SpatialButton variant="secondary"
                                 type="button"
+                                size="sm"
                                 onFocus={prepareAssignable} onBlur={intent.cancel} onMouseEnter={prepareAssignable} onMouseLeave={intent.cancel}
                                 onClick={() => {
                                   intent.cancel();
                                   setEditingMember(m);
                                   setSelectedProfileIds(m.profileIds);
                                 }}
-                                className="px-2.5 py-1 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container text-label-sm"
+                                className="px-2.5 py-1 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm"
                               >
                                 Alterar Perfis
-                              </button>
+                              </SpatialButton>
                             )}
                             {canToggleActive && (!isSelf || canManageSelf) && (
-                              <button
+                              <SpatialButton variant={m.active ? "destructive" : "secondary"}
                                 type="button"
                                 disabled={loading}
                                 onClick={() => void handleToggleMemberActive(m)}
                                 className="px-2.5 py-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
                               >
                                 {m.active ? "Desativar" : "Reativar"}
-                              </button>
+                              </SpatialButton>
                             )}
+                          </div>
+                        </td>
+                        <td colSpan={4} className="px-3 py-3 align-top md:hidden">
+                          <div className="flex min-w-0 flex-col gap-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap gap-1">
+                                {m.profileIds.map((pid) => (
+                                  <Badge key={pid} tone={pid === "gestor_gabinete" ? "primary" : "neutral"}>
+                                    {profiles.find((p) => p.id === pid)?.name ?? pid}
+                                  </Badge>
+                                ))}
+                              </div>
+                              <Badge tone={m.active ? "secondary" : "error"}>{m.active ? "Ativo" : "Inativo"}</Badge>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">rev. {m.revision}</span>
+                              <div className="flex flex-wrap justify-end gap-1.5">
+                                  {canAssign && (!isSelf || canManageSelf) && m.active && (
+                                    <SpatialButton variant="secondary" type="button" size="sm" onClick={() => { setEditingMember(m); setSelectedProfileIds(m.profileIds); }} className="whitespace-nowrap rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">
+                                      Alterar perfis
+                                    </SpatialButton>
+                                  )}
+                                  {canToggleActive && (!isSelf || canManageSelf) && (
+                                    <SpatialButton variant={m.active ? "destructive" : "secondary"} type="button" size="sm" disabled={loading} onClick={() => void handleToggleMemberActive(m)} className="whitespace-nowrap rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm">
+                                      {m.active ? "Desativar" : "Reativar"}
+                                    </SpatialButton>
+                                  )}
+                              </div>
+                            </div>
                           </div>
                         </td>
                       </tr>
@@ -942,14 +955,14 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               </table>
               {membersQuery.hasNextPage && (
                 <div className="p-3 border-t border-light-outline-variant/60 flex justify-center">
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     disabled={membersQuery.isFetching}
                     onClick={() => void loadMore(membersQuery)}
                     className="px-4 py-2 rounded bg-light-surface-variant text-label-sm"
                   >
                     {membersQuery.isFetchingNextPage ? "Carregando..." : "Carregar mais membros"}
-                  </button>
+                  </SpatialButton>
                 </div>
               )}
             </div>
@@ -959,16 +972,16 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
 
       {/* TAB 2: RBAC PROFILES */}
       {tab === "perfis" && (isV2 || Boolean(effectiveSupportToken)) && (
-        <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+        <GlassPanel id="gestao-panel-perfis" role="tabpanel" aria-labelledby="gestao-tab-perfis" tabIndex={0} className="p-gutter-lg flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-headline text-title-md">Perfis do Gabinete</h2>
-              <p className="text-body-sm text-light-on-surface-variant">
+              <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Perfis de sistema são protegidos e não podem ser editados. Perfis customizados respeitam a delegação máxima do seu usuário e o plano do gabinete.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex p-0.5 rounded bg-light-surface-variant/70">
+              <div className="inline-flex p-0.5 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant/70">
                 {(
                   [
                     { id: "all", label: "Todos" },
@@ -976,22 +989,20 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                     { id: "archived", label: "Arquivados" },
                   ] as const
                 ).map((f) => (
-                  <button
+                  <SpatialToggleButton
                     key={f.id}
                     type="button"
-                    onClick={() => setProfileStatusFilter(f.id)}
-                    className={
-                      profileStatusFilter === f.id
-                        ? "px-3 py-1 rounded-sm bg-light-surface text-light-primary text-label-sm shadow-soft-btn"
-                        : "px-3 py-1 rounded-sm text-label-sm text-light-on-surface-variant"
-                    }
+                    pressed={profileStatusFilter === f.id}
+                    onPressedChange={() => setProfileStatusFilter(f.id)}
+                    variant="outline"
+                    size="sm"
                   >
                     {f.label}
-                  </button>
+                  </SpatialToggleButton>
                 ))}
               </div>
               {canManageProfiles && hasPermission("gabinete.perfis.create") && (
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   onFocus={prepareCatalog} onBlur={intent.cancel} onMouseEnter={prepareCatalog} onMouseLeave={intent.cancel}
                   onClick={() => {
@@ -1004,7 +1015,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                   className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                 >
                   Novo Perfil Customizado
-                </button>
+                </SpatialButton>
               )}
             </div>
           </div>
@@ -1012,18 +1023,12 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {profilesQuery.isLoading && <div className="col-span-full"><LoadingIndicator>Carregando perfis do gabinete…</LoadingIndicator></div>}
             {profiles.map((p) => (
-              <div
+              <SpatialKanbanCard
                 key={p.id}
-                className="p-4 rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 atomic-border flex flex-col gap-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="font-headline text-title-md block">{p.name}</span>
-                    <span className="font-mono text-[11px] text-light-outline">
-                      {p.id} · rev. {p.revision}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
+                reference={`${p.id} · rev. ${p.revision}`}
+                title={p.name}
+                status={
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone={p.kind === "system" ? "primary" : "secondary"}>
                       {p.kind === "system" ? "Sistema" : "Custom"}
                     </Badge>
@@ -1031,26 +1036,13 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       {p.status === "active" ? "Ativo" : "Arquivado"}
                     </Badge>
                   </div>
-                </div>
-                <p className="text-[12px] text-light-on-surface-variant">
-                  Permissões: {p.permissionIds ? p.permissionIds.length : p.permissionCount ?? "—"}
-                </p>
-                <button type="button" className="self-start underline text-label-sm" onMouseEnter={() => prepareProfile(p)} onMouseLeave={intent.cancel} onFocus={() => prepareProfile(p)} onBlur={intent.cancel} onClick={async () => {
-                  intent.cancel();
-                  try {
-                    const detail = await readProfile(p);
-                    setViewProfile(detail);
-                  } catch (err) {
-                    const error = err instanceof BackendCallableError ? err : new BackendCallableError("unknown", "Não foi possível consultar o perfil.");
-                    if (accessDenied(error) && !effectiveSupportToken) markSessionRevoked();
-                    setErrorMsg(mapReasonToPtBr(error.reason, error.message));
-                  }
-                }}>Ver permissões</button>
-                {p.status === "active" && canManageProfiles && (
-                  <div className="flex flex-wrap gap-2 pt-1">
+                }
+                actions={p.status === "active" && canManageProfiles ? (
+                  <div className="flex flex-wrap gap-2 pt-2">
                     {hasPermission("gabinete.perfis.update") && (
-                      <button
+                      <SpatialButton variant="outline"
                         type="button"
+                        size="sm"
                         onFocus={() => prepareProfile(p)} onBlur={intent.cancel} onMouseEnter={() => prepareProfile(p)} onMouseLeave={intent.cancel}
                         onClick={async () => {
                           intent.cancel();
@@ -1069,37 +1061,38 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                             setErrorMsg(mapReasonToPtBr(n.reason, n.message));
                           }
                         }}
-                        className="px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant text-label-sm"
+                        className="rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm"
                       >
                         Editar
-                      </button>
+                      </SpatialButton>
                     )}
                     {hasPermission("gabinete.perfis.archive") && (
-                      <button
+                      <SpatialButton variant="destructive"
                         type="button"
+                        size="sm"
                         onClick={() => { setErrorMsg(null); setProfileToArchive(p); }}
                         disabled={loading || p.id === "gestor_gabinete"}
                         title={p.id === "gestor_gabinete" ? "O perfil de gestor é necessário para manter a administração do gabinete." : undefined}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-error/30 text-light-error dark:text-dark-error text-label-sm hover:bg-light-error-container/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-error disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded border border-light-error/30 text-light-error dark:text-dark-error text-label-sm hover:bg-light-error-container/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-error disabled:opacity-50"
                       >
                         <Archive className="h-4 w-4" aria-hidden="true" /> Arquivar
-                      </button>
+                      </SpatialButton>
                     )}
                   </div>
-                )}
-              </div>
+                ) : undefined}
+              />
             ))}
           </div>
           {profilesQuery.hasNextPage && (
             <div className="flex justify-center pt-2">
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 disabled={profilesQuery.isFetching}
                 onClick={() => void loadMore(profilesQuery)}
                 className="px-4 py-2 rounded bg-light-surface-variant text-label-sm"
               >
                 {profilesQuery.isFetchingNextPage ? "Carregando..." : "Carregar mais perfis"}
-              </button>
+              </SpatialButton>
             </div>
           )}
         </GlassPanel>
@@ -1108,6 +1101,10 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
       {/* TAB 3: TEAM INVITATIONS & ACCEPTANCE */}
       {(tab === "convites" || Boolean(inviteTeamTokenParam && !isV2 && !effectiveSupportToken)) && (
         <div
+          id="gestao-panel-convites"
+          role="tabpanel"
+          aria-labelledby="gestao-tab-convites"
+          tabIndex={0}
           className={`grid grid-cols-1 ${
             isV2 || canReadMembers ? "lg:grid-cols-12" : "max-w-xl"
           } gap-gutter-lg`}
@@ -1119,7 +1116,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               <h2 className="font-headline text-title-md mt-2">
                 Aceitar Convite de Assessor / Membro
               </h2>
-              <p className="text-body-sm text-light-on-surface-variant mt-1">
+              <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
                 Este aceite vincula sua conta ao gabinete. Exige e-mail verificado idêntico ao destinatário do convite.
               </p>
             </div>
@@ -1128,7 +1125,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               className={`p-3 rounded atomic-border text-body-sm ${
                 acceptTokenInput
                   ? "bg-light-secondary-container/30 text-light-on-surface"
-                  : "bg-light-surface-variant/50 text-light-on-surface-variant"
+                  : "bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 text-light-on-surface-variant dark:text-dark-on-surface-variant"
               }`}
             >
               {acceptTokenInput
@@ -1142,11 +1139,11 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                   <CheckCircle2 className="w-5 h-5" />
                   <span>Convite aceito e vínculo ativado no gabinete!</span>
                 </div>
-                <p className="text-light-on-surface-variant">
+                <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   Suas permissões já foram carregadas. Acesse o sistema para visualizar as páginas liberadas ao seu perfil.
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     disabled={loading || !navigationContext}
                     onClick={() => router.push(navigationContext?.destinationIds.includes("budget.dashboard") ? "/dashboard" : "/app-shell")}
@@ -1154,28 +1151,24 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                   >
                     <span>Abrir Gabinete</span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => router.push("/meu-perfil")}
-                    className="px-4 py-2.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
-                  >
+                  </SpatialButton>
+                  <SpatialLinkButton href="/meu-perfil" variant="outline" size="md">
                     Meu Perfil
-                  </button>
+                  </SpatialLinkButton>
                 </div>
               </div>
             ) : !authReady ? (
               <p className="text-body-sm text-light-outline">Verificando sessão...</p>
             ) : !user ? (
               <div className="p-3.5 rounded-md bg-light-surface-variant/50 atomic-border flex flex-col gap-3">
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   onClick={() => void signInWithGoogle()}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-surface border border-light-outline-variant text-label-sm shadow-soft-btn"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>Entrar com Google</span>
-                </button>
+                </SpatialButton>
                 <div className="flex items-center gap-2 text-[11px] text-light-outline">
                   <span className="h-px flex-1 bg-light-outline-variant" />
                   <span>ou com e-mail e senha</span>
@@ -1211,7 +1204,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
+                      <SpatialButton variant="primary"
                         type="button"
                         onClick={async () => {
                           setErrorMsg(null);
@@ -1242,8 +1235,8 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                         className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
                       >
                         Criar Senha e Verificar E-mail
-                      </button>
-                      <button
+                      </SpatialButton>
+                      <SpatialButton variant="ghost"
                         type="button"
                         onClick={() => {
                           setAcceptCreatingPassword(false);
@@ -1252,7 +1245,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                         className="text-label-sm text-light-outline hover:underline"
                       >
                         Voltar para entrar com e-mail e senha
-                      </button>
+                      </SpatialButton>
                     </div>
                   </div>
                 ) : (
@@ -1272,7 +1265,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
+                      <SpatialButton variant="primary"
                         type="button"
                         onClick={async () => {
                           setErrorMsg(null);
@@ -1285,8 +1278,8 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                         className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
                       >
                         Entrar com E-mail e Senha
-                      </button>
-                      <button
+                      </SpatialButton>
+                      <SpatialButton variant="ghost"
                         type="button"
                         onClick={() => {
                           setAcceptCreatingPassword(true);
@@ -1295,7 +1288,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                         className="text-label-sm text-light-primary hover:underline"
                       >
                         Primeiro acesso? Criar senha
-                      </button>
+                      </SpatialButton>
                     </div>
                   </div>
                 )}
@@ -1307,7 +1300,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                   {verificationSent ? " Verifique sua caixa de entrada e retorne por este link." : ""}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     onClick={async () => {
                       await sendVerification();
@@ -1317,8 +1310,8 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                     className="px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                   >
                     Enviar / Reenviar Verificação
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={async () => {
                       const refreshed = await reloadCurrentUser();
@@ -1331,7 +1324,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                     className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm"
                   >
                     Já verifiquei meu e-mail (Revalidar)
-                  </button>
+                  </SpatialButton>
                   <Link href="/entrar" className="self-center px-3 py-1.5 text-label-sm underline">
                     Continuar com a conta conectada
                   </Link>
@@ -1343,22 +1336,24 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                   <span>
                     Autenticado como <strong>{user.email}</strong> (e-mail verificado ✓).
                   </span>
-                  <button
+                  <SpatialButton variant="ghost"
                     type="button"
                     onClick={() => void logOut()}
                     className="text-label-sm text-light-error hover:underline shrink-0"
                   >
                     Trocar conta
-                  </button>
+                  </SpatialButton>
                 </div>
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   disabled={loading || !acceptTokenInput.trim()}
                   onClick={() => void handleAcceptTeamInvite()}
+                  loading={loading}
+                  loadingText="Vinculando…"
                   className="px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
                 >
-                  {loading ? "Vinculando..." : "Confirmar Entrada no Gabinete"}
-                </button>
+                  Confirmar entrada no gabinete
+                </SpatialButton>
               </div>
             )}
           </GlassPanel>
@@ -1371,14 +1366,14 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                   Convites Emitidos na Sessão
                 </h2>
                 {canInvite && (
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onFocus={prepareAssignable} onBlur={intent.cancel} onMouseEnter={prepareAssignable} onMouseLeave={intent.cancel}
                 onClick={() => { intent.cancel(); setInviteModalOpen(true); }}
                     className="px-3 py-1.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
                   >
                     + Novo Convite
-                  </button>
+                  </SpatialButton>
                 )}
               </div>
 
@@ -1427,7 +1422,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                             value={inviteTeamUrl(inv.token)}
                             className="flex-1 px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant font-mono text-[11px]"
                           />
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={async () => {
                               try {
@@ -1441,25 +1436,25 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                           >
                             <Copy className="w-3.5 h-3.5" />
                             <span>Copiar</span>
-                          </button>
+                          </SpatialButton>
                         </div>
                       )}
                       {canInvite && inv.state === "pending" && (
                         <div className="flex gap-2">
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={() => void handleReissueTeamInvite(inv)}
                             className="px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                           >
                             Reemitir
-                          </button>
-                          <button
+                          </SpatialButton>
+                <SpatialButton variant="destructive"
                             type="button"
                             onClick={() => void handleRevokeTeamInvite(inv)}
                             className="px-2.5 py-1 rounded text-light-error text-label-sm"
                           >
                             Revogar
-                          </button>
+                          </SpatialButton>
                         </div>
                       )}
                     </div>
@@ -1480,7 +1475,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       placeholder="ID do convite"
                       className="flex-1 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm" aria-label="ID do convite"
                     />
-                    <button
+                    <SpatialButton variant="outline"
                       type="button"
                       onClick={async () => {
                         if (!inspectInviteId.trim()) return;
@@ -1514,7 +1509,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       className="px-3 py-1.5 rounded bg-light-surface-variant text-label-sm"
                     >
                       Consultar
-                    </button>
+                    </SpatialButton>
                   </div>
                   {inspectedInvite && (
                     <div className="p-3 rounded bg-light-surface-variant/50 text-[12px] flex flex-col gap-2">
@@ -1525,20 +1520,20 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       </div>
                       {canInvite && inspectedInvite.state === "pending" && (
                         <div className="flex gap-2">
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={() => void handleReissueTeamInvite(inspectedInvite)}
                             className="px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                           >
                             Reemitir novo link
-                          </button>
-                          <button
+                          </SpatialButton>
+                          <SpatialButton variant="destructive"
                             type="button"
                             onClick={() => void handleRevokeTeamInvite(inspectedInvite)}
                             className="px-2.5 py-1 rounded text-light-error text-label-sm"
                           >
                             Revogar
-                          </button>
+                          </SpatialButton>
                         </div>
                       )}
                     </div>
@@ -1579,13 +1574,13 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               );
             })}
           </div>
-          <button
+          <SpatialButton variant="primary"
             type="submit"
             disabled={loading || !assignments.isSuccess || selectedProfileIds.length === 0}
             className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
           >
             Salvar Atribuição
-          </button>
+          </SpatialButton>
         </form>
       </Modal>
 
@@ -1633,13 +1628,13 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               </label>
             ))}
           </div>
-          <button
+          <SpatialButton variant="primary"
             type="submit"
             disabled={loading || !assignments.isSuccess}
             className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
           >
             Emitir Convite de Equipe
-          </button>
+          </SpatialButton>
         </form>
       </Modal>
 
@@ -1649,8 +1644,8 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
           <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Remova os vínculos ativos e os convites pendentes antes de arquivar.</p>
           {errorMsg && <p role="alert" className="rounded bg-light-error-container dark:bg-dark-error-container p-3 text-body-sm text-light-on-error-container dark:text-dark-on-error-container">{errorMsg}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" disabled={loading} onClick={() => setProfileToArchive(null)} className="rounded border border-light-outline-variant px-4 py-2 text-label-sm">Cancelar</button>
-            <button type="button" disabled={loading} onClick={() => profileToArchive && void handleArchiveProfile(profileToArchive)} className="rounded bg-light-error px-4 py-2 text-white text-label-sm disabled:opacity-50">{loading ? "Arquivando..." : "Arquivar perfil"}</button>
+            <SpatialButton variant="outline" type="button" disabled={loading} onClick={() => setProfileToArchive(null)} className="rounded border border-light-outline-variant px-4 py-2 text-label-sm">Cancelar</SpatialButton>
+            <SpatialButton variant="destructive" type="button" disabled={loading} loading={loading} loadingText="Arquivando…" onClick={() => profileToArchive && void handleArchiveProfile(profileToArchive)} className="rounded bg-light-error px-4 py-2 text-white text-label-sm disabled:opacity-50">Arquivar perfil</SpatialButton>
           </div>
         </div>
       </Modal>
@@ -1677,35 +1672,37 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
             className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Nome do perfil (ex.: Assessoria de Emendas)"
           />
           {permCatalog.some(item => item.delegable) && (
-            <button
+            <SpatialToggleButton
               type="button"
               disabled={loading}
-              onClick={() => {
+              pressed={permCatalog.filter(item => item.delegable).every(item => profilePermIds.includes(item.id))}
+              onPressedChange={(pressed) => {
                 const available = permCatalog.filter(item => item.delegable).map(item => item.id);
-                const allSelected = available.every(id => profilePermIds.includes(id));
-                setProfilePermIds(prev => allSelected
-                  ? prev.filter(id => !available.includes(id))
-                  : [...new Set([...prev, ...available])]);
+                setProfilePermIds(prev => pressed
+                  ? [...new Set([...prev, ...available])]
+                  : prev.filter(id => !available.includes(id)));
               }}
-              className="self-start rounded border border-light-outline-variant px-3 py-2 text-label-sm hover:bg-light-primary-container/40 dark:hover:bg-dark-primary-container/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary disabled:opacity-50"
+              variant="outline"
+              size="sm"
+              className="self-start"
             >
               {permCatalog.filter(item => item.delegable).every(item => profilePermIds.includes(item.id))
                 ? "Desmarcar todas as permissões"
                 : "Selecionar todas as permissões"}
-            </button>
+            </SpatialToggleButton>
           )}
           <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">As ações sem delegação aparecem desabilitadas. O plano e a autoridade do gestor determinam quais podem ser selecionadas.</p>
           <div className="h-[min(28rem,50dvh)] overflow-y-auto flex flex-col gap-1.5 rounded-md border border-light-outline-variant p-2.5 dark:border-dark-outline-variant">
-            {catalog.isLoading ? <LoadingIndicator>Carregando catálogo de permissões…</LoadingIndicator> : catalog.isError ? <div role="alert" className="text-body-sm text-light-error dark:text-dark-error">Não foi possível consultar o catálogo de permissões. <button type="button" onClick={() => void catalog.refetch()} className="underline">Tentar novamente</button></div> : <PermissionGroups items={permCatalog} selected={profilePermIds}
+            {catalog.isLoading ? <LoadingIndicator>Carregando catálogo de permissões…</LoadingIndicator> : catalog.isError ? <div role="alert" className="text-body-sm text-light-error dark:text-dark-error">Não foi possível consultar o catálogo de permissões. <SpatialButton variant="ghost" type="button" onClick={() => void catalog.refetch()} className="underline">Tentar novamente</SpatialButton></div> : <PermissionGroups items={permCatalog} selected={profilePermIds}
               onChange={(id, checked) => setProfilePermIds(prev => checked ? [...prev, id] : prev.filter(value => value !== id))} />}
           </div>
-          <button
+          <SpatialButton variant="primary"
             type="submit"
             disabled={loading || (canReadProfiles && !catalog.isSuccess)}
             className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
           >
             {editingProfile ? "Salvar Alterações" : "Criar Perfil"}
-          </button>
+          </SpatialButton>
         </form>
       </Modal>
     </div>
@@ -1829,15 +1826,15 @@ export function MeuPerfilView() {
         </div>
         {!user?.emailVerified && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={verificationBusy} onClick={async () => {
+            <SpatialButton variant="primary" type="button" disabled={verificationBusy} onClick={async () => {
               setVerificationBusy(true); setVerificationError(null);
               try { await sendVerification(); showToast("Solicitação de confirmação registrada. Confira sua caixa de entrada.", "info"); }
               catch (error) { setVerificationError(mapFirebaseAuthErrorToPtBr(error)); }
               finally { setVerificationBusy(false); }
             }} className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">
               Enviar confirmação
-            </button>
-            <button type="button" disabled={verificationBusy} onClick={async () => {
+            </SpatialButton>
+            <SpatialButton variant="outline" type="button" disabled={verificationBusy} onClick={async () => {
               setVerificationBusy(true); setVerificationError(null);
               try {
                 const refreshed = await reloadCurrentUser();
@@ -1846,7 +1843,7 @@ export function MeuPerfilView() {
               finally { setVerificationBusy(false); }
             }} className="px-4 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm disabled:opacity-50">
               Já confirmei · Atualizar
-            </button>
+            </SpatialButton>
           </div>
         )}
         {verificationError && <p role="alert" className="text-body-sm text-light-error">{verificationError}</p>}
@@ -1859,7 +1856,7 @@ export function MeuPerfilView() {
         >
           <span>{errorMsg}</span>
           {pendingOpId && (
-            <button
+            <SpatialButton variant="outline"
               type="button"
               disabled={saving}
               onClick={async () => {
@@ -1890,7 +1887,7 @@ export function MeuPerfilView() {
               className="px-3 py-1 rounded bg-light-surface text-label-sm"
             >
               Verificar recibo
-            </button>
+            </SpatialButton>
           )}
         </div>
       )}
@@ -1966,21 +1963,21 @@ export function MeuPerfilView() {
             </label>
 
             <div className="flex items-center justify-between pt-2">
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => setDarkMode(!darkMode)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface atomic-border text-label-sm"
               >
                 {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                 <span>Prévia imediata</span>
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="primary"
                 type="submit"
                 disabled={saving || loading || !canUpdateSelf}
                 className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
               >
                 {saving ? "Salvando..." : "Salvar Alterações"}
-              </button>
+              </SpatialButton>
             </div>
           </form>
         </GlassPanel>
@@ -2083,14 +2080,14 @@ export function AiMandatoCoachView() {
             placeholder="Descreva o foco do briefing..."
             className="flex-1 px-3 py-2.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Descreva o foco do briefing..."
           />
-          <button
+          <SpatialButton variant="primary"
             type="submit"
             disabled={loading}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
             <span>{loading ? "Gerando..." : "Gerar Briefing"}</span>
-          </button>
+          </SpatialButton>
         </form>
       </GlassPanel>
     </div>
@@ -2136,20 +2133,20 @@ export function AppShellC02View() {
         title="Diagnóstico do App Shell e Contexto Real"
         description="Compare o estado real do servidor com as restrições de segurança e permissões ativas."
         actions={
-          <button
+          <SpatialButton variant="primary"
             type="button"
             onClick={() => void refreshSessionContext()}
             className="px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
           >
             Revalidar no Servidor
-          </button>
+          </SpatialButton>
         }
       />
 
       <GlassPanel className="p-gutter-lg flex flex-col gap-4">
         <div className="flex flex-wrap gap-2">
           {scenarios.map((sc) => (
-            <button
+            <SpatialButton variant="primary"
               key={sc.id}
               type="button"
               onClick={() => setScenario(sc.id)}
@@ -2160,7 +2157,7 @@ export function AppShellC02View() {
               }
             >
               {sc.label}
-            </button>
+            </SpatialButton>
           ))}
         </div>
 
@@ -2339,14 +2336,14 @@ export function LoginMandatoView() {
               </span>
             </div>
           </div>
-          <button
+          <SpatialButton variant="outline"
             type="button"
             onClick={toggleDarkMode}
             aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"}
             className="w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant flex items-center justify-center"
           >
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
+          </SpatialButton>
         </div>
 
         {!firebaseConfigured && (
@@ -2387,14 +2384,14 @@ export function LoginMandatoView() {
                   Gabinete: <strong className="font-mono">{accessContext.workspace.tenantId}</strong>{" "}
                   · modo: {accessContext.workspace.authorizationMode === "c02-v2" ? "Mandato" : accessContext.workspace.systemMode}
                 </p>
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   onClick={() => router.push(destinationAfterSignIn())}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                 >
                   <span>Entrar no Gabinete</span>
                   <ArrowRight className="w-4 h-4" />
-                </button>
+                </SpatialButton>
               </div>
             ) : accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter") && !accessError ? (
               <div className="p-4 rounded-md bg-light-primary-container/30 atomic-border flex flex-col gap-3">
@@ -2445,13 +2442,13 @@ export function LoginMandatoView() {
                   <p className="mt-2">Consulta: {accessError.source === "navigation" ? "permissões de navegação (mandatoTeam)" : "acesso da conta (getMandatoAccess)"}. Código: <span className="font-mono">{accessError.code}</span>.{accessError.reason && <> Motivo: <span className="font-mono">{accessError.reason}</span>.</>}</p>
                 </details>}
                 <div className="flex flex-wrap gap-2">
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     onClick={() => void refreshSessionContext()}
                     className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                   >
                     Tentar novamente
-                  </button>
+                  </SpatialButton>
                   {(accessError?.reason === "TENANT_UNAVAILABLE" || accessError?.reason === "TENANT_UNBOUND") && (
                       <Link
                         href="/ativar-mandato"
@@ -2461,14 +2458,14 @@ export function LoginMandatoView() {
                       </Link>
                     )}
                   {accessError?.reason === "TENANT_UNAVAILABLE" && (
-                    <button
+                    <SpatialButton variant="outline"
                       type="button"
                       disabled={resuming}
                       onClick={() => void handleResumeActivation()}
                       className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                     >
                       {resuming ? "Retomando..." : "Retomar Ativação"}
-                    </button>
+                    </SpatialButton>
                   )}
                 </div>
               </div>
@@ -2492,14 +2489,14 @@ export function LoginMandatoView() {
               </div>
             )}
 
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => void logOut()}
               className="inline-flex items-center justify-center gap-1.5 py-2 rounded bg-light-surface-variant text-label-sm"
             >
               <LogOut className="w-4 h-4" />
               <span>Encerrar Sessão</span>
-            </button>
+            </SpatialButton>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -2509,7 +2506,7 @@ export function LoginMandatoView() {
               </div>
             )}
 
-            <button
+            <SpatialButton variant="outline"
               type="button"
               disabled={!canSignIn}
               onClick={() => void handleGoogleLogin()}
@@ -2517,7 +2514,7 @@ export function LoginMandatoView() {
             >
               <KeyRound className="w-4 h-4" />
               <span>Entrar com Google</span>
-            </button>
+            </SpatialButton>
 
             <div className="flex items-center gap-2 text-label-sm text-light-outline">
               <span className="h-px flex-1 bg-light-outline-variant" />
@@ -2548,14 +2545,14 @@ export function LoginMandatoView() {
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                 />
               </div>
-              <button
+              <SpatialButton variant="primary"
                 type="submit"
                 disabled={signingIn || !firebaseConfigured}
                 className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded prime-gradient text-light-on-primary text-label-lg shadow-soft-btn disabled:opacity-50"
               >
                 <Lock className="w-4 h-4" />
                 <span>{signingIn ? "Entrando..." : "Entrar com E-mail e Senha"}</span>
-              </button>
+              </SpatialButton>
             </form>
           </div>
         )}
@@ -3050,24 +3047,24 @@ export function OnboardingMandatoView() {
             <span>{errorMsg}</span>
             <div className="flex flex-wrap gap-2">
               {acceptUncertain && inviteChannel === "deployment" && (
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   disabled={busy}
                   onClick={() => void handleResumeDeploymentActivation()}
                   className="px-3 py-1 rounded bg-light-surface text-label-sm disabled:opacity-50"
                 >
                   Tentar retomar ativação
-                </button>
+                </SpatialButton>
               )}
               {onboardingUncertain && (
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   disabled={busy || onboardingLoading}
                   onClick={() => void loadOnboardingStatus()}
                   className="px-3 py-1 rounded bg-light-surface text-label-sm disabled:opacity-50"
                 >
                   Consultar estado atual
-                </button>
+                </SpatialButton>
               )}
             </div>
           </div>
@@ -3123,13 +3120,13 @@ export function OnboardingMandatoView() {
             ) : (
               <div className="flex flex-col items-start gap-2 text-body-sm">
                 <p>A consulta do convite falhou. Tente validar novamente após conferir o acesso ao serviço.</p>
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   onClick={() => void inspectDeploymentInvite(inviteToken, inviteEmailHint)}
                   className="px-3 py-2 rounded bg-light-primary-container text-light-on-primary-container"
                 >
                   Validar convite novamente
-                </button>
+                </SpatialButton>
               </div>
             )}
           </GlassPanel>
@@ -3146,7 +3143,7 @@ export function OnboardingMandatoView() {
               2. Identificação do Administrador
             </h2>
 
-            <button
+            <SpatialButton variant="outline"
               type="button"
               disabled={busy || !firebaseConfigured}
               onClick={() => void handleGoogleOnboardingSignIn()}
@@ -3154,7 +3151,7 @@ export function OnboardingMandatoView() {
             >
               <KeyRound className="w-4 h-4" />
               <span>Entrar com Google</span>
-            </button>
+            </SpatialButton>
 
             <div className="flex items-center gap-2 text-label-sm text-light-outline">
               <span className="h-px flex-1 bg-light-outline-variant" />
@@ -3198,14 +3195,14 @@ export function OnboardingMandatoView() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
+                  <SpatialButton variant="primary"
                     type="submit"
                     disabled={busy || inspectState !== "available" || Boolean(inspectedRecipient && authEmail.toLowerCase() !== inspectedRecipient.toLowerCase())}
                     className="px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                   >
                     {busy ? "Criando conta..." : "Criar senha e continuar"}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="ghost"
                     type="button"
                     onClick={() => {
                       setCreatingPassword(false);
@@ -3214,7 +3211,7 @@ export function OnboardingMandatoView() {
                     className="text-label-sm text-light-outline hover:underline"
                   >
                     Já tenho senha
-                  </button>
+                  </SpatialButton>
                 </div>
               </form>
             ) : (
@@ -3237,14 +3234,14 @@ export function OnboardingMandatoView() {
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Senha"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
+                  <SpatialButton variant="primary"
                     type="submit"
                     disabled={busy}
                     className="px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                   >
                     {busy ? "Entrando..." : "Entrar com E-mail e Senha"}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="ghost"
                     type="button"
                     onClick={() => {
                       setCreatingPassword(true);
@@ -3253,7 +3250,7 @@ export function OnboardingMandatoView() {
                     className="text-label-sm text-light-primary hover:underline"
                   >
                     Primeiro acesso? Criar senha
-                  </button>
+                  </SpatialButton>
                 </div>
               </form>
             )}
@@ -3269,12 +3266,12 @@ export function OnboardingMandatoView() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-3 text-label-sm">
-                <button type="button" disabled={busy} onClick={async () => { await logOut(); await handleGoogleOnboardingSignIn(); }} className="text-light-primary hover:underline disabled:opacity-50">
+                <SpatialButton variant="ghost" type="button" disabled={busy} onClick={async () => { await logOut(); await handleGoogleOnboardingSignIn(); }} className="text-light-primary hover:underline disabled:opacity-50">
                   Entrar com Google
-                </button>
-                <button type="button" onClick={() => void logOut()} className="text-light-error hover:underline">
+                </SpatialButton>
+                <SpatialButton variant="ghost" type="button" onClick={() => void logOut()} className="text-light-error hover:underline">
                   Trocar conta
-                </button>
+                </SpatialButton>
               </div>
             </div>
 
@@ -3306,18 +3303,18 @@ export function OnboardingMandatoView() {
                       className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                     />
                     <div className="flex flex-wrap gap-2">
-                      <button type="submit" disabled={busy} className="px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">
+                      <SpatialButton variant="primary" type="submit" disabled={busy} className="px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">
                         {busy ? "Salvando senha..." : "Salvar nova senha"}
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => { setChangingPassword(false); setNewPassword(""); setConfirmNewPassword(""); }} className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm">
+                      </SpatialButton>
+                      <SpatialButton variant="outline" type="button" disabled={busy} onClick={() => { setChangingPassword(false); setNewPassword(""); setConfirmNewPassword(""); }} className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm">
                         Cancelar
-                      </button>
+                      </SpatialButton>
                     </div>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => setChangingPassword(true)} className="self-start px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm">
+                  <SpatialButton variant="outline" type="button" onClick={() => setChangingPassword(true)} className="self-start px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm">
                     Definir nova senha
-                  </button>
+                  </SpatialButton>
                 )}
               </div>
             )}
@@ -3332,7 +3329,7 @@ export function OnboardingMandatoView() {
                       <strong>{inspectedRecipient}</strong>). Troque para a conta correta antes de aceitar.
                     </div>
                   )}
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   disabled={busy || inspectState !== "available" || !inspectedRecipient || inspectedRecipient.toLowerCase() !== user.email?.toLowerCase()}
                   onClick={() => void handleAcceptDeploymentInvitation()}
@@ -3343,7 +3340,7 @@ export function OnboardingMandatoView() {
                     : pendingAcceptOpId
                       ? "Tentar novamente aceitação"
                       : "3. Aceitar Convite e Ativar Gabinete"}
-                </button>
+                </SpatialButton>
               </div>
             ) : null}
 
@@ -3416,14 +3413,14 @@ export function OnboardingMandatoView() {
                           onChange={(e) => setBaseYear(Number(e.target.value) || 2026)}
                           className="w-28 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                         />
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           disabled={busy}
                           onClick={() => void handleSaveOnboardingStep("exercise")}
                           className="px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm disabled:opacity-50"
                         >
                           Salvar Exercício
-                        </button>
+                        </SpatialButton>
                       </div>
                       <div className="flex gap-2">
                         <select
@@ -3437,18 +3434,18 @@ export function OnboardingMandatoView() {
                           <option value="authenticated">Autenticado (SIOP)</option>
                           <option value="both">Ambos (Público e Autenticado)</option>
                         </select>
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           disabled={busy}
                           onClick={() => void handleSaveOnboardingStep("integration")}
                           className="px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm disabled:opacity-50"
                         >
                           Salvar Fonte
-                        </button>
+                        </SpatialButton>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <button
+                      <SpatialButton variant="primary"
                         type="button"
                         disabled={busy || !allOnboardingReady}
                         onClick={() => void handleCompleteOnboarding()}
@@ -3459,7 +3456,7 @@ export function OnboardingMandatoView() {
                           : onboardingCompleteOpId
                             ? "Tentar concluir novamente"
                             : "Concluir Ativação do Mandato"}
-                      </button>
+                      </SpatialButton>
                       {!allOnboardingReady && (
                         <span className="text-[12px] text-light-outline">
                           Salve os requisitos pendentes acima para habilitar a conclusão.
@@ -3471,14 +3468,14 @@ export function OnboardingMandatoView() {
 
                 {currentTenantStatus === "active" && (
                   <div className="flex flex-wrap gap-2">
-                    <button
+                    <SpatialButton variant="primary"
                       type="button"
                       onClick={() => router.push("/dashboard")}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Abrir Dashboard Executivo</span>
-                    </button>
+                    </SpatialButton>
                     <Link
                       href="/gestao-acessos"
                       className="px-4 py-2.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"

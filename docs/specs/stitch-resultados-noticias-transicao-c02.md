@@ -141,3 +141,7 @@ Implementar adapters e testes por operação, revisar a matriz C02/C10 e a decis
 
 
 A integração local da Central e as extensões `summary`/`item` e `alertSummary`/`alertPage`/`alertItem` seguem o [contrato de leitura e entregas](delivery-health-contract.md). A prévia separa Falas e Comunicação de Notícias e nunca registra leitura implícita. Os contratos anteriores acima permanecem compatíveis.
+
+### Filtro por fonte em Notícias e Falas
+
+Na consulta de publicações registradas, `publicationPage` aceita `source` opcional: `camara`, `senado`, `stf` ou `news` (web). A fonte deve ser compatível com a categoria, quando informada. O cursor vincula também a fonte e a âncora é conferida no servidor. O filtro web lista registros armazenados; a pesquisa manual no RSS continua sujeita ao grant próprio e consulta apenas o período.

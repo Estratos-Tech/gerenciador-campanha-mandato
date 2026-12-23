@@ -68,7 +68,7 @@ test('cadastro, detalhe e portaria usam o slot compartilhado', async ({ page }) 
     await expect(shell).toBeVisible();
     await expect(shell.locator('> .flex > aside')).toBeVisible();
     await expect(shell.locator('> .flex > div > main')).toBeVisible();
-    await expect(shell.locator('> .flex > div > footer')).toBeVisible();
+    await expect(shell.locator('> .flex > div > footer')).toHaveCount(0);
     await expect(page.getByRole('complementary').first().getByRole('link', { name: 'Cadastro de Evento' })).toHaveCount(0);
     await expect(page.getByRole('complementary').first().getByRole('link', { name: 'Detalhe do Evento' })).toHaveCount(0);
     if (route !== '/portaria-checkin') {

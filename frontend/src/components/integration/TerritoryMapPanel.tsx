@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
@@ -125,8 +126,8 @@ export function TerritoryMapPanel() {
       description="Explore o Brasil, escolha um estado e consulte representantes e eleições até o município ou região administrativa." />
     <nav aria-label="Navegação territorial" className="flex flex-col gap-2 text-body-sm sm:flex-row sm:items-end">
       <div className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap sm:flex-1">
-        <button type="button" className={chipClass} onClick={() => setState("")}>Brasil</button>
-        {uf && <><span aria-hidden="true">›</span><button type="button" className={chipClass} onClick={() => { setCity(""); setRa(""); setOffice(""); }}>{stateName}</button></>}
+        <SpatialButton variant="outline" type="button" className={chipClass} onClick={() => setState("")}>Brasil</SpatialButton>
+        {uf && <><span aria-hidden="true">›</span><SpatialButton variant="outline" type="button" className={chipClass} onClick={() => { setCity(""); setRa(""); setOffice(""); }}>{stateName}</SpatialButton></>}
         {selectedPlace && <><span aria-hidden="true">›</span><strong>{selectedPlace}</strong></>}
       </div>
       <label className="min-w-48 flex shrink-0 flex-col gap-1 text-label-sm sm:ml-auto">Estado
@@ -155,8 +156,8 @@ export function TerritoryMapPanel() {
             <input className={fieldClass + " pl-9"} value={search} onChange={event => setSearch(event.target.value)}
               placeholder={uf === "df" ? "Buscar região administrativa" : "Buscar município"} /></label>
           <div className="mt-3 flex flex-wrap gap-2 max-h-52 overflow-auto" aria-label="Lista de territórios">
-            {municipalities.map(item => <button key={item.id} type="button" className={chipClass} aria-pressed={(city || ra) === item.id}
-              onClick={() => selectMap(item.id)}>{item.name}</button>)}
+            {municipalities.map(item => <SpatialButton variant="outline" key={item.id} type="button" className={chipClass} aria-pressed={(city || ra) === item.id}
+              onClick={() => selectMap(item.id)}>{item.name}</SpatialButton>)}
           </div>
           {!municipalities.length && !mapLoading && <p className="mt-3 text-body-sm">Nenhum território encontrado nesta lista.</p>}
         </div>}
@@ -179,8 +180,8 @@ export function TerritoryMapPanel() {
           : resultQuery.isError && !result ? <p role="alert" className="mt-6 text-body-sm text-light-error dark:text-dark-error">{resultError}</p>
           : <>
             {!!offices.length && <div className="mt-5 flex flex-wrap gap-2" aria-label="Filtrar por cargo">
-              {offices.map(name => <button key={name} type="button" className={chipClass} aria-pressed={office === name}
-                onClick={() => setOffice(current => current === name ? "" : name)}>{name} · {(result?.rows || []).filter(row => row.office === name).length}</button>)}
+              {offices.map(name => <SpatialButton variant="outline" key={name} type="button" className={chipClass} aria-pressed={office === name}
+                onClick={() => setOffice(current => current === name ? "" : name)}>{name} · {(result?.rows || []).filter(row => row.office === name).length}</SpatialButton>)}
             </div>}
             <div className="mt-5 grid gap-3 sm:grid-cols-2 max-h-[680px] overflow-auto">
               {selectedRows.map((person, index) => {

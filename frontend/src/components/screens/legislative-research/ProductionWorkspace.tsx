@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -78,8 +79,8 @@ export function ProductionWorkspace({ tenantId }: { tenantId: string }) {
   return <div className={styles.page}>
     <div className={styles.topline}>
       <nav aria-label="Consultas de produção legislativa" className={styles.tabs}>
-        <button type="button" aria-current={tab === 'general' ? 'page' : undefined} onClick={() => setTab('general')}>Consulta geral e interesses</button>
-        <button type="button" aria-current={tab === 'own' ? 'page' : undefined} onClick={() => setTab('own')}>Autoria: parlamentar e bancadas</button>
+        <SpatialButton variant="outline" type="button" aria-current={tab === 'general' ? 'page' : undefined} onClick={() => setTab('general')}>Consulta geral e interesses</SpatialButton>
+        <SpatialButton variant="outline" type="button" aria-current={tab === 'own' ? 'page' : undefined} onClick={() => setTab('own')}>Autoria: parlamentar e bancadas</SpatialButton>
       </nav>
     </div>
     <header className={styles.heading}><h1>Produção &amp; Tramitação Legislativa</h1><p>Localize proposições oficiais, confira movimentações em linha do tempo, gerencie interesses do gabinete e vincule projetos a minutas internas.</p></header>
@@ -92,7 +93,7 @@ export function ProductionWorkspace({ tenantId }: { tenantId: string }) {
           <label>Ano<input type="number" min={1800} max={new Date().getFullYear()} value={year} required disabled={!!busy} onChange={event => { clear(); setYear(event.target.value); }} /></label>
           <label className={styles.keyword}>Palavra-chave (complementar)<input value={query} maxLength={160} disabled={!!busy} onChange={event => { clear(); setQuery(event.target.value); }} placeholder="Ex.: saúde, mobilidade..." /></label>
         </div>
-        <div className={styles.filterFooter}><div className={styles.interests}><Bookmark size={16} aria-hidden="true" /><LegislativeInterests /></div><div className={styles.filterActions}><button type="button" onClick={clear} className={styles.secondary}>Limpar</button><button type="submit" disabled={!!busy} className={styles.primary}><Search size={16} aria-hidden="true" />{busy === 'search' ? 'Consultando…' : 'Consultar proposições'}</button></div></div>
+        <div className={styles.filterFooter}><div className={styles.interests}><Bookmark size={16} aria-hidden="true" /><LegislativeInterests /></div><div className={styles.filterActions}><SpatialButton variant="secondary" type="button" onClick={clear} className={styles.secondary}>Limpar</SpatialButton><SpatialButton variant="primary" type="submit" disabled={!!busy} className={styles.primary}><Search size={16} aria-hidden="true" />{busy === 'search' ? 'Consultando…' : 'Consultar proposições'}</SpatialButton></div></div>
       </form>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.columns}>
@@ -100,8 +101,8 @@ export function ProductionWorkspace({ tenantId }: { tenantId: string }) {
           {busy === 'search' && <p role="status" className={styles.notice}>Consultando o catálogo oficial…</p>}
           {report && <p className={styles.coverage}>{report.capturedAt && !Number.isNaN(Date.parse(report.capturedAt)) ? `Consulta em ${new Date(report.capturedAt).toLocaleString('pt-BR')}. ` : 'Consulta realizada. '}{report.warnings.join(' ')}</p>}
           {!rows.length && busy !== 'search' && <div className={styles.empty}><h2>Consulte proposições oficiais</h2><p>Use os filtros acima ou abra um interesse salvo para conferir a tramitação.</p></div>}
-          <ol className={styles.cards}>{rows.slice((currentPage - 1) * 10, currentPage * 10).map(row => <li key={keyOf(row)}><button type="button" aria-pressed={selected?.house === row.house && selected.id === row.id} onClick={() => inspect({ house: row.house, id: row.id })} onMouseEnter={() => prefetch.prepare({ house: row.house, id: row.id })} onMouseLeave={prefetch.cancel} onFocus={() => prefetch.prepare({ house: row.house, id: row.id })} onBlur={prefetch.cancel}><span className={styles.cardTop}><span className={styles.mono}>{row.title || `ID ${row.id}`}</span><span>{row.house === 'camara' ? 'Câmara' : 'Senado'}</span></span><strong>{row.summary || 'Ementa não informada pela fonte.'}</strong><span className={styles.cardBottom}><span>Situação: {row.status || 'Não informada'}</span><span>{row.organ || 'Órgão não informado'}</span></span></button></li>)}</ol>
-          {!!rows.length && <div className={styles.pagination}><Pagination page={currentPage} pages={pages} total={rows.length} label="Páginas de proposições carregadas" onChange={setPage} />{report?.nextPage && rows.length < 2000 && <button type="button" disabled={!!busy} onClick={() => void search(report.nextPage)} className={styles.more}>Recuperar mais</button>}</div>}
+          <ol className={styles.cards}>{rows.slice((currentPage - 1) * 10, currentPage * 10).map(row => <li key={keyOf(row)}><SpatialButton variant="outline" type="button" aria-pressed={selected?.house === row.house && selected.id === row.id} onClick={() => inspect({ house: row.house, id: row.id })} onMouseEnter={() => prefetch.prepare({ house: row.house, id: row.id })} onMouseLeave={prefetch.cancel} onFocus={() => prefetch.prepare({ house: row.house, id: row.id })} onBlur={prefetch.cancel}><span className={styles.cardTop}><span className={styles.mono}>{row.title || `ID ${row.id}`}</span><span>{row.house === 'camara' ? 'Câmara' : 'Senado'}</span></span><strong>{row.summary || 'Ementa não informada pela fonte.'}</strong><span className={styles.cardBottom}><span>Situação: {row.status || 'Não informada'}</span><span>{row.organ || 'Órgão não informado'}</span></span></SpatialButton></li>)}</ol>
+          {!!rows.length && <div className={styles.pagination}><Pagination page={currentPage} pages={pages} total={rows.length} label="Páginas de proposições carregadas" onChange={setPage} />{report?.nextPage && rows.length < 2000 && <SpatialButton variant="outline" type="button" disabled={!!busy} onClick={() => void search(report.nextPage)} className={styles.more}>Recuperar mais</SpatialButton>}</div>}
         </section>
         {selected && <TrackingDialog key={keyOf(selected)} target={selected} onClose={() => setSelected(null)} />}
       </div>

@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
@@ -185,17 +186,17 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                         message={operationError(leaders.error)}
                         error
                       />
-                      <button
+                      <SpatialButton variant="outline"
                         type="button"
                         className={button}
                         onClick={() => void leaders.refetch()}
                       >
                         Recarregar lideranças
-                      </button>
+                      </SpatialButton>
                     </>
                   )}
                   <div className="flex justify-between gap-2">
-                    <button
+                    <SpatialButton variant="outline"
                       type="button"
                       className={button}
                       disabled={leaderCursors.length === 1 || busy || !!pending}
@@ -205,8 +206,8 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                       }}
                     >
                       Lideranças anteriores
-                    </button>
-                    <button
+                    </SpatialButton>
+                    <SpatialButton variant="outline"
                       type="button"
                       className={button}
                       disabled={!leaders.data?.nextAfterId || busy || !!pending}
@@ -219,7 +220,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                       }}
                     >
                       Mais lideranças
-                    </button>
+                    </SpatialButton>
                   </div>
                   <label className="flex flex-col gap-1 text-label-sm">
                     Tipo de atendimento
@@ -236,12 +237,12 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                       <option value="delivery">Entrega</option>
                     </select>
                   </label>
-                  <button
+                  <SpatialButton variant="primary"
                     className={primary}
                     disabled={!selected || busy || !!pending}
                   >
                     {busy ? "Aguardando confirmação…" : "Registrar atendimento"}
-                  </button>
+                  </SpatialButton>
                 </>
               ) : (
                 <p className={"text-body-sm " + muted}>
@@ -252,13 +253,13 @@ function ReceptionContent({ compact }: { compact: boolean }) {
               <OperationFeedback message={feedback} />
               <OperationFeedback message={error} error />
               {pending && !busy && (
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   className={primary}
                   onClick={() => void run(pending)}
                 >
                   Repetir mesma operação
-                </button>
+                </SpatialButton>
               )}
             </form>
           </GlassPanel>
@@ -280,7 +281,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
               {(
                 ["all", "waiting", "called", "completed", "withdrawn"] as const
               ).map((state) => (
-                <button
+                <SpatialButton variant="primary"
                   key={state}
                   type="button"
                   aria-pressed={filter === state}
@@ -293,7 +294,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                   onClick={() => setFilter(state)}
                 >
                   {state === "all" ? "Todos" : attendanceLabels[state]}
-                </button>
+                </SpatialButton>
               ))}
             </div>
           </div>
@@ -302,13 +303,13 @@ function ReceptionContent({ compact }: { compact: boolean }) {
           ) : queue.isError ? (
             <>
               <OperationFeedback message={operationError(queue.error)} error />
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 className={button}
                 onClick={() => void queue.refetch()}
               >
                 Tentar novamente
-              </button>
+              </SpatialButton>
             </>
           ) : (
             <>
@@ -356,39 +357,39 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {historyAccess && (
-                      <button
+                      <SpatialButton variant="ghost"
                         type="button"
                         className="px-2 py-1.5 rounded text-label-sm underline focus-visible:outline-2 disabled:opacity-50"
                         disabled={busy || !!pending}
                         onClick={() => setSelected(item.leaderId)}
                       >
                         Ver histórico
-                      </button>
+                      </SpatialButton>
                     )}
                     {manage && (
                       <>
                         {item.state === "waiting" && (
-                          <button
+                          <SpatialButton variant="primary"
                             type="button"
                             className="px-2.5 py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-sm focus-visible:outline-2 disabled:opacity-50"
                             disabled={busy || !!pending}
                             onClick={() => transition(item, "called")}
                           >
                             Marcar como chamado
-                          </button>
+                          </SpatialButton>
                         )}
                         {item.state === "called" && (
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             className="px-2.5 py-1.5 rounded bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary text-label-sm focus-visible:outline-2 disabled:opacity-50"
                             disabled={busy || !!pending}
                             onClick={() => transition(item, "completed")}
                           >
                             Marcar como concluído
-                          </button>
+                          </SpatialButton>
                         )}
                         {["waiting", "called"].includes(item.state) && (
-                          <button
+                          <SpatialButton variant="destructive"
                             type="button"
                             className="px-2.5 py-1.5 rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm focus-visible:outline-2 disabled:opacity-50"
                             disabled={busy || !!pending}
@@ -399,17 +400,17 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                             }}
                           >
                             Marcar como retirado
-                          </button>
+                          </SpatialButton>
                         )}
                         {item.state === "withdrawn" && (
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             className="px-2.5 py-1.5 rounded bg-light-surface dark:bg-dark-surface atomic-border text-label-sm focus-visible:outline-2 disabled:opacity-50"
                             disabled={busy || !!pending}
                             onClick={() => transition(item, "waiting")}
                           >
                             Recolocar na fila
-                          </button>
+                          </SpatialButton>
                         )}
                       </>
                     )}
@@ -417,23 +418,23 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                 </article>
               ))}
               <div className="flex justify-between items-center gap-2">
-                <button
+                <SpatialButton variant="outline"
                   className={button}
                   disabled={cursors.length === 1 || busy || !!pending}
                   onClick={() => setCursors((c) => c.slice(0, -1))}
                 >
                   Anterior
-                </button>
+                </SpatialButton>
                 <span className="text-label-sm">Página {cursors.length}</span>
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   className={button}
                   disabled={queue.isFetching}
                   onClick={() => void queue.refetch()}
                 >
                   Atualizar fila
-                </button>
-                <button
+                </SpatialButton>
+                <SpatialButton variant="outline"
                   className={button}
                   disabled={!queue.data.nextAfterId || busy || !!pending}
                   onClick={() =>
@@ -441,7 +442,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                   }
                 >
                   Próxima
-                </button>
+                </SpatialButton>
               </div>
             </>
           )}
@@ -491,7 +492,7 @@ function ReceptionContent({ compact }: { compact: boolean }) {
             </label>
             <OperationFeedback message={error} error />
             <div className="flex justify-end flex-wrap gap-2">
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 className={button}
                 disabled={busy || !!pending}
@@ -501,20 +502,20 @@ function ReceptionContent({ compact }: { compact: boolean }) {
                 }}
               >
                 Cancelar
-              </button>
+              </SpatialButton>
               {pending ? (
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   className={primary}
                   disabled={busy}
                   onClick={() => void run(pending)}
                 >
                   Repetir mesma operação
-                </button>
+                </SpatialButton>
               ) : (
-                <button className={primary} disabled={busy || !reason.trim()}>
+                <SpatialButton variant="primary" className={primary} disabled={busy || !reason.trim()}>
                   Confirmar retirada
-                </button>
+                </SpatialButton>
               )}
             </div>
           </form>
@@ -537,9 +538,9 @@ export function ReceptionHistoryPanel({ leaderId }: { leaderId: string }) {
       ) : history.isError ? (
         <>
           <OperationFeedback message={operationError(history.error)} error />
-          <button className={button} onClick={() => void history.refetch()}>
+          <SpatialButton variant="outline" className={button} onClick={() => void history.refetch()}>
             Recarregar histórico
-          </button>
+          </SpatialButton>
         </>
       ) : (
         <>
@@ -574,14 +575,14 @@ export function ReceptionHistoryPanel({ leaderId }: { leaderId: string }) {
             </article>
           ))}
           <div className="flex justify-between gap-2">
-            <button
+            <SpatialButton variant="outline"
               className={button}
               disabled={cursors.length === 1}
               onClick={() => setCursors((c) => c.slice(0, -1))}
             >
               Histórico anterior
-            </button>
-            <button
+            </SpatialButton>
+            <SpatialButton variant="outline"
               className={button}
               disabled={!history.data.nextAfterId}
               onClick={() =>
@@ -589,7 +590,7 @@ export function ReceptionHistoryPanel({ leaderId }: { leaderId: string }) {
               }
             >
               Mais histórico
-            </button>
+            </SpatialButton>
           </div>
         </>
       )}

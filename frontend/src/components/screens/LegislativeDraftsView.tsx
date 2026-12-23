@@ -226,11 +226,11 @@ export function CadastroProposicaoView() {
           : list.isError ? <SpatialPanel padding="md"><p role="alert">Não foi possível carregar as minutas.</p><SpatialButton size="sm" variant="outline" onClick={() => void list.refetch()}>Tentar novamente</SpatialButton></SpatialPanel>
           : !list.data?.items.length ? <SpatialPanel padding="md"><h3>Nenhuma minuta registrada</h3><p>Use Nova minuta para preparar o primeiro texto do gabinete.</p></SpatialPanel>
           : <ul className={styles.cards}>{list.data.items.map(item => <li key={item.id}>
-              <button type="button" disabled={locked} onMouseEnter={() => prepareDraft(item.id, item.revision)} onMouseLeave={intent.cancel} onFocus={() => prepareDraft(item.id, item.revision)} onBlur={intent.cancel} onClick={() => void load(item.id, item.revision)} aria-pressed={draft.id === item.id} className={styles.card}>
+              <SpatialButton variant="outline" type="button" disabled={locked} onMouseEnter={() => prepareDraft(item.id, item.revision)} onMouseLeave={intent.cancel} onFocus={() => prepareDraft(item.id, item.revision)} onBlur={intent.cancel} onClick={() => void load(item.id, item.revision)} aria-pressed={draft.id === item.id} className={styles.card}>
                 <span className={styles.cardMeta}><code>v{item.revision}</code><SpatialBadge tone={item.status === "review" ? "tertiary" : item.status === "ready" ? "secondary" : "neutral"}>{stages[item.status]}</SpatialBadge></span>
                 <h3>{item.title}</h3>
                 <span className={styles.cardDetail}>{item.officialReference ? `${item.officialReference.house === "camara" ? "Câmara" : "Senado"} · ID ${item.officialReference.id}` : "Sem referência oficial associada"}{item.evidenceIds?.length ? ` • ${item.evidenceIds.length} referências da pesquisa` : ""}</span>
-              </button>
+              </SpatialButton>
             </li>)}</ul>}
           <ServerPagination page={list.page} hasMore={Boolean(list.data?.nextAfterId)} busy={list.isFetching} previous={list.previous} next={list.next} label="Páginas de minutas" />
         </section>

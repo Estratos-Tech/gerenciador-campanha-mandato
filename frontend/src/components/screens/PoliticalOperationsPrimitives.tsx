@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { useEffect, useRef, type ReactNode } from "react";
 import { BackendCallableError } from "@/lib/backend/callables";
 export const operationControl =
@@ -66,7 +67,7 @@ export function OperationsDialog({
     >
       <div className="flex items-center justify-between gap-3 mb-4">
         <h2 className="font-headline text-title-md">{title}</h2>
-        <button
+        <SpatialButton variant="outline"
           type="button"
           disabled={busy}
           className={operationButton}
@@ -74,7 +75,7 @@ export function OperationsDialog({
           aria-label="Fechar janela"
         >
           Fechar
-        </button>
+        </SpatialButton>
       </div>
       {children}
     </dialog>

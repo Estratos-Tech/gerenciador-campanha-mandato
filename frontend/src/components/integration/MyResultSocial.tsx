@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
@@ -283,14 +284,14 @@ export function MyResultSocial({ year, initial }: { year: number; initial?: MyRe
                 disabled={metricsBusy || busy || uncertain || !canReadInstagram}
               />
             </label>
-            <button
+            <SpatialButton variant="outline"
               type="submit"
               className={button}
               disabled={metricsBusy || busy || uncertain || !canReadInstagram}
             >
               <RefreshCw className={`h-4 w-4 ${metricsBusy ? "animate-spin" : ""}`} />
               {metricsBusy ? "Consultando..." : "Aplicar período"}
-            </button>
+            </SpatialButton>
           </form>
         </div>
         {metricsError && (
@@ -304,14 +305,14 @@ export function MyResultSocial({ year, initial }: { year: number; initial?: MyRe
               {summary}
             </p>
             {canConnect && (
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 className={`${button} mt-3`}
                 disabled={connectionBusy}
                 onClick={() => void connect()}
               >
                 {connectionBusy ? "Conectando..." : "Conectar Instagram"}
-              </button>
+              </SpatialButton>
             )}
           </div>
         )}
@@ -374,7 +375,7 @@ export function MyResultSocial({ year, initial }: { year: number; initial?: MyRe
           <section>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-headline text-title-md">Publicações com maior resultado</h3>
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 className={primary}
                 disabled={!connected || !canManage || busy || metricsBusy || uncertain}
@@ -382,7 +383,7 @@ export function MyResultSocial({ year, initial }: { year: number; initial?: MyRe
               >
                 <Sparkles className="h-4 w-4" />
                 Analisar resultados
-              </button>
+              </SpatialButton>
             </div>
             <ol className="mt-3 flex flex-col gap-2">
               {connected &&
@@ -446,10 +447,10 @@ export function MyResultSocial({ year, initial }: { year: number; initial?: MyRe
         )}
         {uncertain && (
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={button} disabled={busy} onClick={() => void recover()}>
+            <SpatialButton variant="outline" type="button" className={button} disabled={busy} onClick={() => void recover()}>
               Consultar resultado da análise
-            </button>
-            <button
+            </SpatialButton>
+            <SpatialButton variant="outline"
               type="button"
               className={button}
               disabled={busy}
@@ -460,7 +461,7 @@ export function MyResultSocial({ year, initial }: { year: number; initial?: MyRe
               }}
             >
               Encerrar consulta
-            </button>
+            </SpatialButton>
           </div>
         )}
       </GlassPanel>

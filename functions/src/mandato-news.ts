@@ -12,7 +12,7 @@ import { validPeriod } from './mandate-content';
 import { cachedWebNewsQuery, type WebNewsCacheInput, type WebNewsResult } from './mandate-web-news-cache';
 
 type Input = { version: 1; action: 'alertSummary' | 'alertPage' | 'alertItem' | 'state' | 'publicationPage' | 'read' | 'readAll' | 'runNow' | 'backfillPeriod' | 'preferences' | 'savePreferences' | 'deliveries' | 'webNews' | 'searchLogs'; start?: string; end?: string;
-  category?: 'official' | 'news'; archive?: boolean; cursor?: string; id?: string;
+  category?: 'official' | 'news'; source?: 'camara' | 'senado' | 'stf' | 'news'; archive?: boolean; cursor?: string; id?: string;
   emailOfficial?: boolean; emailNews?: boolean; expectedRevision?: number; operationId?: string };
 const invalid = (): never => { throw new HttpsError('invalid-argument', 'Consulta de notícias inválida.'); };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -21,7 +21,7 @@ export function parseMandatoNewsInput(value: unknown): Input {
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
   const q = value as Record<string, unknown>;
   if (q.version !== 1 || !['alertSummary', 'alertPage', 'alertItem', 'state', 'publicationPage', 'read', 'readAll', 'runNow', 'backfillPeriod', 'preferences', 'savePreferences', 'deliveries', 'webNews', 'searchLogs'].includes(String(q.action))) invalid();
-  const fields = q.action === 'alertPage' ? ['version','action','category','cursor'] : q.action === 'alertItem' ? ['version','action','category','id'] : q.action === 'publicationPage' ? ['version', 'action', 'start', 'end', 'category', 'archive', 'cursor'] :
+  const fields = q.action === 'alertPage' ? ['version','action','category','cursor'] : q.action === 'alertItem' ? ['version','action','category','id'] : q.action === 'publicationPage' ? ['version', 'action', 'start', 'end', 'category', 'source', 'archive', 'cursor'] :
     q.action === 'backfillPeriod' || q.action === 'webNews' ? ['version', 'action', 'start', 'end'] :
     q.action === 'read' ? ['version', 'action', 'id'] :
     q.action === 'savePreferences' ? ['version', 'action', 'emailOfficial', 'emailNews', 'expectedRevision', 'operationId'] : ['version', 'action'];
@@ -33,6 +33,8 @@ export function parseMandatoNewsInput(value: unknown): Input {
   if (q.action === 'publicationPage') {
     try { publicationRange(q.start, q.end, today()); } catch { invalid(); }
     if (q.category !== undefined && q.category !== 'official' && q.category !== 'news') invalid();
+    if (q.source !== undefined && (typeof q.source !== 'string' || !['camara','senado','stf','news'].includes(q.source))) invalid();
+    if (q.source !== undefined && q.category !== undefined && q.category !== (q.source === 'news' ? 'news' : 'official')) invalid();
     if (q.archive !== undefined && typeof q.archive !== 'boolean') invalid();
     if (q.cursor !== undefined && (typeof q.cursor !== 'string' || q.cursor.length > 216)) invalid();
   }
@@ -230,16 +232,18 @@ export async function handleMandatoNews(db: Firestore, uid: string | undefined, 
   const range = publicationRange(input.start, input.end, today());
   const archive = input.archive === true;
   const cursorScope = ['mandatoNews.publicationPage.v1', scope.tenantId, uid, scope.identityKey,
-    range.start, range.end, input.category || null, archive] as const;
+    range.start, range.end, input.category || null, archive, ...(input.source ? [input.source] : [])] as const;
   let query = events.where('identityKey', '==', scope.identityKey).orderBy('publishedAt', 'desc') as FirebaseFirestore.Query;
-  if (input.category) query = query.where('category', '==', input.category);
+  if (input.source) query = query.where('source', '==', input.source);
+  else if (input.category) query = query.where('category', '==', input.category);
   query = archive ? query.where('publishedAt', '<', range.start) :
     query.where('publishedAt', '>=', range.start).where('publishedAt', '<', range.endExclusive);
   if (input.cursor !== undefined) {
     const id = decodeScopedCursor(input.cursor, options.cursorKey, cursorScope);
     if (!id || !/^[a-f0-9]{64}$/.test(id)) throw new HttpsError('invalid-argument', 'Página inválida.');
     const anchor = await events.doc(id).get();
-    if (!publicationCursorMatches(anchor.data(), scope.identityKey, range, archive, input.category))
+    if (!publicationCursorMatches(anchor.data(), scope.identityKey, range, archive, input.category) ||
+        (input.source && anchor.get('source') !== input.source))
       throw new HttpsError('invalid-argument', 'Página inválida.');
     query = query.startAfter(anchor);
   }

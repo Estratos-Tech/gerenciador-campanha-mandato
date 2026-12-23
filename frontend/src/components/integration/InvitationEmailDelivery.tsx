@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useEffect, useState } from "react";
 import { callCallable, generateOperationId, normalizeCallableError } from "@/lib/backend/callables";
@@ -60,11 +61,11 @@ export function InvitationEmailDelivery({ delivery, available = true }: {
   const { state, message, busy, send } = delivery;
   return <div className="flex flex-col gap-2">
     <p role="status" className="text-body-sm">{available ? message : "Reemita o convite para habilitar o envio por e-mail. O link é guardado somente durante esta sessão."}</p>
-    <button type="button" disabled={!available || busy || state === "accepted"} onClick={() => void send()}
+    <SpatialButton variant="primary" type="button" disabled={!available || busy || state === "accepted"} onClick={() => void send()}
       className="self-start px-3.5 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50">
       {!available ? "Enviar convite por e-mail" : busy ? "Consultando envio..." : state === "uncertain" ? "Consultar envio do convite" :
         state === "accepted" ? "Convite aceito pelo servidor de e-mail" : "Enviar convite por e-mail"}
-    </button>
+    </SpatialButton>
     {available && typeof window !== "undefined" && ["127.0.0.1", "localhost"].includes(window.location.hostname) &&
       <p className="text-body-sm text-light-on-surface-variant">Este link local deve ser aberto no mesmo computador em que o sistema está rodando.</p>}
   </div>;

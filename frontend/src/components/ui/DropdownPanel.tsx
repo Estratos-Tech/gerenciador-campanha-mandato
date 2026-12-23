@@ -1,7 +1,6 @@
 "use client";
 
-import {
-  useEffect,
+import {useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -10,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {SpatialIcon} from "@/design-system";
+import { SpatialButton } from "@/design-system";
 
 export function DropdownPanel({
   label,
@@ -26,10 +26,12 @@ export function DropdownPanel({
   align = "start",
   fixedHeight,
   panelWidth = "26rem",
+  matchTriggerWidth = false,
 }: {
   align?: "start" | "center";
   fixedHeight?: number;
   panelWidth?: string;
+  matchTriggerWidth?: boolean;
   label: ReactNode;
   children: ReactNode | ((close: () => void) => ReactNode);
   className?: string;
@@ -43,7 +45,7 @@ export function DropdownPanel({
   onTriggerIntentEnd?: () => void;
 }) {
   const [open, setOpen] = useState(false),
-    [position, setPosition] = useState({ left: 8, top: 64, maxHeight: 500 });
+    [position, setPosition] = useState({ left: 8, top: 64, maxHeight: 500, width: 360 });
   const trigger = useRef<HTMLButtonElement>(null),
     panel = useRef<HTMLDivElement>(null),
     id = useId();
@@ -69,6 +71,7 @@ export function DropdownPanel({
         ),
         top: Math.min(rect.bottom + 8, innerHeight - 120),
         maxHeight: Math.max(40, innerHeight - rect.bottom - 16),
+        width: rect.width,
       });
     };
     place();
@@ -112,7 +115,7 @@ export function DropdownPanel({
   }, [open]);
   return (
     <>
-      <button
+      <SpatialButton
         ref={trigger}
         type="button"
         disabled={disabled}
@@ -121,7 +124,7 @@ export function DropdownPanel({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         className={`mp-button ${className || "inline-flex min-h-10 items-center justify-between gap-3"}`}
-        data-variant="outline"
+        variant="outline"
         onMouseEnter={onTriggerIntent}
         onMouseLeave={onTriggerIntentEnd}
         onFocus={onTriggerIntent}
@@ -136,7 +139,7 @@ export function DropdownPanel({
       >
         {label}
         {!icon && <SpatialIcon name="menuChevron"/>}
-      </button>
+      </SpatialButton>
       {open &&
         createPortal(
           <div
@@ -152,7 +155,7 @@ export function DropdownPanel({
             style={{
               position: "fixed",
               ...position,
-              width: `min(${panelWidth},calc(100vw - 16px))`,
+              width: matchTriggerWidth ? position.width : `min(${panelWidth},calc(100vw - 16px))`,
               ...(fixedHeight
                 ? { height: Math.min(fixedHeight, position.maxHeight) }
                 : {}),

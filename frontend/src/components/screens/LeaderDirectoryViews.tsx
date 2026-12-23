@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,8 +55,8 @@ function FailureNotice({ failure, retry, restart }: {
   return <GlassPanel className="p-gutter-md">
     <p role="alert">{failure.message}</p>
     {failure.restart && restart
-      ? <button className={`${button} mt-3`} onClick={restart}>Voltar à primeira página</button>
-      : failure.retry && <button className={`${button} mt-3`} onClick={retry}>Tentar novamente</button>}
+      ? <SpatialButton variant="outline" className={`${button} mt-3`} onClick={restart}>Voltar à primeira página</SpatialButton>
+      : failure.retry && <SpatialButton variant="outline" className={`${button} mt-3`} onClick={retry}>Tentar novamente</SpatialButton>}
   </GlassPanel>;
 }
 
@@ -187,7 +188,7 @@ export function DiretorioLiderancasView({ initialReceptionOpen = false }: { init
   function captureAction(leader: DirectoryEntry) {
     const capture = leader.capture;
     if (capture?.category === 'leadership' && capture.state === 'received' && !capture.acceptedLeaderId && showRegistration && !sessionRevoked)
-      return <button type="button" className={primaryButton} onClick={() => setAccepting(capture.id)}>Concluir cadastro</button>;
+      return <SpatialButton variant="primary" type="button" className={primaryButton} onClick={() => setAccepting(capture.id)}>Concluir cadastro</SpatialButton>;
     return <span className={`text-label-sm ${subdued}`}>{capture?.state === 'withdrawn' ? 'Cadastro retirado' : capture?.category === 'voter' ? 'Eleitor' : 'Aguardando aceite'}</span>;
   }
 
@@ -199,16 +200,16 @@ export function DiretorioLiderancasView({ initialReceptionOpen = false }: { init
         <p className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Identifique lideranças por município, entidade ou vínculos autorizados com emendas, eventos e fotos junto ao parlamentar.</p>
       </div>
       {(showReception || showRegistration) && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>a]:flex-1">
-        {showReception && <button ref={receptionTrigger} type="button" aria-expanded={receptionOpen} aria-controls="reception-sidebar" className={button} onClick={() => setReceptionOpen(true)}>Abrir fila da recepção</button>}
+        {showReception && <SpatialButton variant="outline" ref={receptionTrigger} type="button" aria-expanded={receptionOpen} aria-controls="reception-sidebar" className={button} onClick={() => setReceptionOpen(true)}>Abrir fila da recepção</SpatialButton>}
         {showRegistration && <Link href="/cadastro-lideranca" className={primaryButton}>Nova liderança</Link>}
       </div>}
     </div>
     {showReception && receptionOpen && <div className="fixed inset-0 z-[80]" role="presentation">
-      <button type="button" aria-label="Fechar fila da recepção" className="absolute inset-0 bg-light-on-surface/35 dark:bg-dark-on-surface/25" onClick={closeReception} />
+      <SpatialButton variant="outline" type="button" aria-label="Fechar fila da recepção" className="absolute inset-0 bg-light-on-surface/35 dark:bg-dark-on-surface/25" onClick={closeReception} />
       <aside id="reception-sidebar" aria-label="Fila da recepção" className="absolute inset-y-0 right-0 flex w-full max-w-[34rem] flex-col overflow-y-auto border-l border-light-outline-variant bg-light-surface p-gutter-md shadow-soft-premium dark:border-dark-outline-variant dark:bg-dark-surface">
         <div className="mb-4 flex items-center justify-between gap-3 border-b border-light-outline-variant pb-3 dark:border-dark-outline-variant">
           <h2 className="font-headline text-title-md">Fila da recepção</h2>
-          <button type="button" className={button} aria-label="Fechar painel da recepção" onClick={closeReception}><X size={18} aria-hidden="true" /></button>
+          <SpatialButton variant="outline" type="button" className={button} aria-label="Fechar painel da recepção" onClick={closeReception}><X size={18} aria-hidden="true" /></SpatialButton>
         </div>
         <ReceptionView compact />
       </aside>
@@ -222,35 +223,35 @@ export function DiretorioLiderancasView({ initialReceptionOpen = false }: { init
               placeholder="Buscar na página por nome, município, cargo ou partido" aria-describedby="directory-search-scope"
               onChange={event => setPosition(previous => ({ ...previous, query: event.target.value }))} />
           </div>
-          <button type="button" className={button} aria-expanded={expanded} aria-controls="directory-filters" onClick={()=>setExpanded(!expanded)}>
+          <SpatialButton variant="outline" type="button" className={button} aria-expanded={expanded} aria-controls="directory-filters" onClick={()=>setExpanded(!expanded)}>
             <SlidersHorizontal size={16}/>Filtros{filterCount>0&&<span className="rounded-full bg-light-primary px-1.5 text-light-on-primary">{filterCount}</span>}<ChevronDown size={16} className={expanded?"rotate-180":""}/>
-          </button>
+          </SpatialButton>
           <div role="group" aria-label="Visualização" className="inline-flex rounded p-1 bg-light-surface-variant dark:bg-dark-surface-variant atomic-border">
-            <button type="button" className={`inline-flex gap-1.5 items-center px-3 py-1.5 text-label-sm rounded-sm ${view === "grid" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "grid"}
-              onClick={() => setPosition(previous => ({ ...previous, view: "grid" }))}><LayoutGrid size={16} aria-hidden="true" /> Carômetro</button>
-            <button type="button" className={`inline-flex gap-1.5 items-center px-3 py-1.5 text-label-sm rounded-sm ${view === "list" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "list"}
-              onClick={() => setPosition(previous => ({ ...previous, view: "list" }))}><List size={16} aria-hidden="true" /> Lista</button>
+            <SpatialButton variant="outline" type="button" className={`inline-flex gap-1.5 items-center px-3 py-1.5 text-label-sm rounded-sm ${view === "grid" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "grid"}
+              onClick={() => setPosition(previous => ({ ...previous, view: "grid" }))}><LayoutGrid size={16} aria-hidden="true" /> Carômetro</SpatialButton>
+            <SpatialButton variant="outline" type="button" className={`inline-flex gap-1.5 items-center px-3 py-1.5 text-label-sm rounded-sm ${view === "list" ? "bg-light-surface dark:bg-dark-surface shadow-soft-btn" : ""}`} aria-pressed={view === "list"}
+              onClick={() => setPosition(previous => ({ ...previous, view: "list" }))}><List size={16} aria-hidden="true" /> Lista</SpatialButton>
           </div>
         </div>
         <p id="directory-search-scope" className="sr-only">
           A busca por texto se aplica aos resultados da página atual.
         </p>
         <div className="flex overflow-x-auto sm:flex-wrap items-center gap-2 border-t border-light-outline-variant pt-2 dark:border-dark-outline-variant" aria-label="Tipo de cadastro">
-          {([['leadership', 'Lideranças'], ['voter', 'Eleitores']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={directoryType === value}
+          {([['leadership', 'Lideranças'], ['voter', 'Eleitores']] as const).map(([value, label]) => <SpatialButton variant="outline" key={value} type="button" aria-pressed={directoryType === value}
             className={`shrink-0 rounded-full px-3 py-1 text-label-sm ${directoryType === value ? selected : "bg-light-surface-variant dark:bg-dark-surface-variant"}`}
-            onClick={() => { setDirectoryType(value); setPendingPages([null]); setPosition(previous => ({ ...previous, cursors: [null] })); }}>{label}</button>)}
+            onClick={() => { setDirectoryType(value); setPendingPages([null]); setPosition(previous => ({ ...previous, cursors: [null] })); }}>{label}</SpatialButton>)}
         </div>
         {directoryType === "leadership" && <div className="flex overflow-x-auto sm:flex-wrap items-center gap-2 border-t border-light-outline-variant pt-2 dark:border-dark-outline-variant" aria-label="Filtros de vínculo">
           {[
             ["Todos", true], ["Com propostas", false], ["Com Fotos Junto", false],
             ["Presentes em Eventos", false], ["Demandas Abertas", false],
-          ].map(([label, active]) => <button key={String(label)} type="button" disabled={!active}
+          ].map(([label, active]) => <SpatialButton variant="primary" key={String(label)} type="button" disabled={!active}
             title={active ? "Exibe todas as lideranças da janela atual" : "Filtro depende de projeção de vínculos autorizada"}
             className={`shrink-0 rounded-full px-3 py-1 text-label-sm tabular-nums ${active
               ? "bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"
               : "bg-light-surface-variant text-light-on-surface-variant opacity-60 dark:bg-dark-surface-variant dark:text-dark-on-surface-variant"}`}>
             {label}
-          </button>)}
+          </SpatialButton>)}
         </div>}
         <p className={`text-label-sm ${subdued}`}>Filtros de vínculo e métricas indisponíveis.</p>
         <div id="directory-filters" hidden={!expanded}>
@@ -284,8 +285,8 @@ export function DiretorioLiderancasView({ initialReceptionOpen = false }: { init
         </div>
         {filterError && <p role="alert">{filterError}</p>}
         <div className="flex flex-wrap gap-2 mt-3">
-          <button type="submit" className={primaryButton}>Aplicar filtros</button>
-          <button type="button" className={button} onClick={clearFilters}>Limpar filtros</button>
+          <SpatialButton variant="primary" type="submit" className={primaryButton}>Aplicar filtros</SpatialButton>
+          <SpatialButton variant="outline" type="button" className={button} onClick={clearFilters}>Limpar filtros</SpatialButton>
         </div>
         </div>
       </form>

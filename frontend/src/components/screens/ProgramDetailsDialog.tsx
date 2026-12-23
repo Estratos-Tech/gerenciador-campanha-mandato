@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { amendmentErrorMessage } from "@/lib/backend/amendments";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useMandato } from "../MandatoProvider";
@@ -97,9 +98,9 @@ export function ProgramContent({
             Detalhes do programa indisponíveis.{" "}
             {amendmentErrorMessage(detail.error)}
           </p>
-          <button className={action} onClick={() => void detail.refetch()}>
+          <SpatialButton variant="outline" className={action} onClick={() => void detail.refetch()}>
             Tentar novamente
-          </button>
+          </SpatialButton>
         </div>
       ) : (
         <>

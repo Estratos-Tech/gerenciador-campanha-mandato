@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -84,9 +85,9 @@ function Feedback({ children, retry }: { children: React.ReactNode; retry?: () =
     >
       <p className="text-body-sm">{children}</p>
       {retry && (
-        <button type="button" className={button} onClick={retry}>
+        <SpatialButton variant="outline" type="button" className={button} onClick={retry}>
           Recarregar
-        </button>
+        </SpatialButton>
       )}
     </div>
   );
@@ -143,12 +144,12 @@ function OperationFeedback({ operation }: { operation: ReturnType<typeof useEven
       {operation.error && <Feedback>{operation.error}</Feedback>}
       {operation.pending && !operation.busy && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button} onClick={operation.reconcile}>
+          <SpatialButton variant="outline" type="button" className={button} onClick={operation.reconcile}>
             Conferir recibo
-          </button>
-          <button type="button" className={button} onClick={operation.retry}>
+          </SpatialButton>
+          <SpatialButton variant="outline" type="button" className={button} onClick={operation.retry}>
             Repetir mesmo pedido
-          </button>
+          </SpatialButton>
         </div>
       )}
     </>
@@ -194,9 +195,9 @@ function Pagination({
             Anterior
           </Link>
         ) : (
-          <button className={button} disabled>
+          <SpatialButton variant="outline" className={button} disabled>
             Anterior
-          </button>
+          </SpatialButton>
         )}
         {next ? (
           <Link
@@ -207,9 +208,9 @@ function Pagination({
             Próxima
           </Link>
         ) : (
-          <button className={button} disabled>
+          <SpatialButton variant="outline" className={button} disabled>
             Próxima
-          </button>
+          </SpatialButton>
         )}
       </div>
     </nav>
@@ -588,7 +589,7 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
               <div className="grid gap-2">
                 <h3 className="font-headline text-title-md">Propostas das emendas</h3>
                 {!access.hasPermission("orcamento.emendas.read") && <p className={muted}>A consulta exige acesso às emendas do gabinete.</p>}
-                <button type="button" className={button} disabled={locked || !access.hasPermission("orcamento.emendas.read")} onClick={() => setProposalPickerOpen(true)}>Vincular propostas</button>
+                <SpatialButton variant="outline" type="button" className={button} disabled={locked || !access.hasPermission("orcamento.emendas.read")} onClick={() => setProposalPickerOpen(true)}>Vincular propostas</SpatialButton>
                 {!!fields.budgetProposals.length && <div className="flex flex-wrap gap-2">{fields.budgetProposals.map(item => <span key={item.id} className="rounded-full bg-light-primary-container px-3 py-1 text-label-sm dark:bg-dark-primary-container">{initial?.budgetProposalDetails?.find(detail => detail.id === item.id)?.current?.title ?? "Proposta selecionada"} · Emenda {item.amendment}</span>)}</div>}
               </div>
             </fieldset>
@@ -604,9 +605,9 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
           )}
           <OperationFeedback operation={operation} />
           {operation.error && initial && !operation.pending && (
-            <button type="button" onClick={reloadRevision} className={button}>
+            <SpatialButton variant="outline" type="button" onClick={reloadRevision} className={button}>
               Recarregar mantendo rascunho
-            </button>
+            </SpatialButton>
           )}
           <div className="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap justify-end gap-2">
             <Link
@@ -615,12 +616,12 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
             >
               Voltar
             </Link>
-            <button
+            <SpatialButton variant="primary"
               disabled={locked || operation.errorReason === "REVISION_CONFLICT"}
               className={primary}
             >
               {operation.busy ? "Salvando…" : "Salvar evento"}
-            </button>
+            </SpatialButton>
           </div>
         </form>
       </GlassPanel>
@@ -636,9 +637,9 @@ function EventForm({ initial }: { initial?: MandatoEvent }) {
             Configurar convite no painel
           </Link>
         ) : (
-          <button type="button" className={button} disabled>
+          <SpatialButton variant="outline" type="button" className={button} disabled>
             Configurar convite no painel
-          </button>
+          </SpatialButton>
         )}
       </GlassPanel>
       {proposalPickerOpen && <LeaderProposalPicker
@@ -856,10 +857,10 @@ function InviteForm({ event }: { event: MandatoEvent }) {
               />
             </label>
             <div className="md:col-span-7 flex flex-wrap gap-2">
-              <button disabled={operation.busy || !!operation.pending || expired || Date.parse(expiresAt) <= Date.now()} className={primary}>
+              <SpatialButton variant="primary" disabled={operation.busy || !!operation.pending || expired || Date.parse(expiresAt) <= Date.now()} className={primary}>
                 {operation.busy ? "Emitindo…" : "Emitir convite"}
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 type="button"
                 disabled={!link}
                 className={button}
@@ -874,7 +875,7 @@ function InviteForm({ event }: { event: MandatoEvent }) {
                 }}
               >
                 Copiar link público
-              </button>
+              </SpatialButton>
             </div>
           </div>
           {validation && <Feedback>{validation}</Feedback>}
@@ -979,10 +980,10 @@ function EventReportDownload({ eventId }: { eventId: string }) {
   }
   return (
     <>
-      <button type="button" className={button} disabled={busy} onClick={download}>
+      <SpatialButton variant="outline" type="button" className={button} disabled={busy} onClick={download}>
         <Download className="w-4 h-4" />
         Baixar relatório pós-evento
-      </button>
+      </SpatialButton>
       {busy && (
         <div role="status" className="w-full rounded bg-light-primary-container/60 dark:bg-dark-primary-container/60 px-3 py-2 flex items-center gap-2 text-body-sm text-light-on-primary-container dark:text-dark-on-primary-container">
           <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> Gerando relatório pós-evento em PDF…
@@ -991,7 +992,7 @@ function EventReportDownload({ eventId }: { eventId: string }) {
       {error && (
         <div role="alert" className="w-full rounded bg-light-error-container dark:bg-dark-error-container px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-on-error-container dark:text-dark-on-error-container">
           <span>{error}</span>
-          <button type="button" className={compactButton} onClick={download}>Tentar novamente</button>
+          <SpatialButton variant="outline" type="button" className={compactButton} onClick={download}>Tentar novamente</SpatialButton>
         </div>
       )}
       {ready && (
@@ -1145,7 +1146,7 @@ function MinutesEditor({
                 Concluído
               </label>
               {editing && (
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   disabled={locked}
                   className={button}
@@ -1157,21 +1158,21 @@ function MinutesEditor({
                   }}
                 >
                   Cancelar edição
-                </button>
+                </SpatialButton>
               )}
-              <button
+              <SpatialButton variant="primary"
                 disabled={locked || !text.trim() || operation.errorReason === "REVISION_CONFLICT"}
                 className={primary}
               >
                 {operation.busy ? "Salvando…" : editing ? "Salvar alteração" : "Inserir bloco"}
-              </button>
+              </SpatialButton>
             </div>
           </form>
           <OperationFeedback operation={operation} />
           {operation.error && !operation.pending && (
-            <button type="button" className={button} onClick={reload}>
+            <SpatialButton variant="outline" type="button" className={button} onClick={reload}>
               Recarregar mantendo rascunho
-            </button>
+            </SpatialButton>
           )}
           {message && (
             <p role="status" className={`text-body-sm ${muted}`}>
@@ -1301,7 +1302,7 @@ function MinuteRow({
             <span className="text-label-sm">Concluído</span>
           </label>
           {canWrite && (
-            <button
+            <SpatialButton variant="outline"
               type="button"
               className={button}
               disabled={disabled}
@@ -1309,15 +1310,15 @@ function MinuteRow({
               aria-label="Editar bloco"
             >
               Editar
-            </button>
+            </SpatialButton>
           )}
         </div>
       </div>
       <OperationFeedback operation={operation} />
       {operation.errorReason === "REVISION_CONFLICT" && (
-        <button type="button" className={`${button} self-start`} onClick={reload}>
+        <SpatialButton variant="outline" type="button" className={`${button} self-start`} onClick={reload}>
           Recarregar bloco
-        </button>
+        </SpatialButton>
       )}
     </GlassPanel>
   );
@@ -1350,9 +1351,9 @@ export function InscricaoPublicaView({ token: pathToken }: { token?: string } = 
               <span className={`text-label-sm leading-none mt-0.5 ${muted}`}>Canal Público de Participação</span>
             </div>
           </div>
-          <button type="button" aria-label="Alternar modo escuro" onClick={toggleDarkMode} className={`${button} w-8 h-8 !p-0 shrink-0`}>
+          <SpatialButton variant="outline" type="button" aria-label="Alternar modo escuro" onClick={toggleDarkMode} className={`${button} w-8 h-8 !p-0 shrink-0`}>
             {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
+          </SpatialButton>
         </header>
         <main className="flex-1 p-gutter-md flex flex-col gap-gutter-md min-w-0">
           {management ? (
@@ -1414,20 +1415,20 @@ function PublicManagement({ token }: { token: string }) {
       )}
       {error && <Feedback>{error}</Feedback>}
       <div className="flex flex-wrap gap-2">
-        <button
+        <SpatialButton variant="outline"
           className={button}
           disabled={busy || status === "withdrawn" || status === "revoked"}
           onClick={() => manage("revokeConsent")}
         >
           Revogar consentimentos opcionais
-        </button>
-        <button
+        </SpatialButton>
+        <SpatialButton variant="outline"
           className={button}
           disabled={busy || status === "withdrawn"}
           onClick={() => manage("withdrawRegistration")}
         >
           Cancelar inscrição
-        </button>
+        </SpatialButton>
       </div>
     </GlassPanel>
   );
@@ -1554,20 +1555,20 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
           </Link>
           {result.status !== "withdrawn" && (
             <div className="flex flex-wrap gap-2">
-              <button
+              <SpatialButton variant="outline"
                 className={button}
                 disabled={busy || revoked}
                 onClick={() => manage("revokeConsent")}
               >
                 Revogar consentimentos opcionais
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 className={button}
                 disabled={busy}
                 onClick={() => manage("withdrawRegistration")}
               >
                 Cancelar inscrição
-              </button>
+              </SpatialButton>
             </div>
           )}
           {revoked && (
@@ -1629,17 +1630,17 @@ function PublicRegistration({ token, event }: { token: string; event: PublicEven
             <p className={`text-body-sm ${muted}`}>
               A inscrição não confirma presença física nem identidade.
             </p>
-            <button className={`${primary} w-full !py-3 !text-label-lg`} disabled={locked || !consents.participation}>
+            <SpatialButton variant="primary" className={`${primary} w-full !py-3 !text-label-lg`} disabled={locked || !consents.participation}>
               {busy ? "Registrando…" : "Registrar inscrição"}
-            </button>
+            </SpatialButton>
           </form>
         </GlassPanel>
       )}
       {error && <Feedback>{error}</Feedback>}
       {pending && !busy && (
-        <button className={button} onClick={() => register(pending)}>
+        <SpatialButton variant="outline" className={button} onClick={() => register(pending)}>
           Repetir mesma inscrição
-        </button>
+        </SpatialButton>
       )}
     </>
   );

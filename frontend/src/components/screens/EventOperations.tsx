@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -96,9 +97,9 @@ function Retry({ retry }: { retry: () => void }) {
       className="flex flex-wrap items-center gap-2 p-3 text-body-sm"
     >
       Não foi possível carregar os dados.{" "}
-      <button className={secondary} onClick={retry}>
+      <SpatialButton variant="secondary" className={secondary} onClick={retry}>
         Tentar novamente
-      </button>
+      </SpatialButton>
     </div>
   );
 }
@@ -325,9 +326,9 @@ function Gate({ event }: { event: EventDetails }) {
             </p>
           </div>
         </div>
-        <button className={secondary + " opacity-60"} disabled>
+        <SpatialButton variant="secondary" className={secondary + " opacity-60"} disabled>
           Leitor QR desabilitado
-        </button>
+        </SpatialButton>
       </section>
       <section className={card + " overflow-hidden"}>
         <div
@@ -372,7 +373,7 @@ function Gate({ event }: { event: EventDetails }) {
                     : "Inscrito (Aguardando)"}
               </span>
               {r.state === "registered" && !r.checkedAt && (
-                <button
+                <SpatialButton variant="primary"
                   disabled={!event.active}
                   className={primary}
                   onClick={() => {
@@ -382,7 +383,7 @@ function Gate({ event }: { event: EventDetails }) {
                   }}
                 >
                   Confirmar entrada
-                </button>
+                </SpatialButton>
               )}
             </div>
           </article>
@@ -404,7 +405,7 @@ function Gate({ event }: { event: EventDetails }) {
           {receipt ? (
             <p role="status">Recibo de check-in · {date(receipt)}</p>
           ) : (
-            <button
+            <SpatialButton variant="primary"
               className={primary}
               disabled={
                 busy ||
@@ -419,7 +420,7 @@ function Gate({ event }: { event: EventDetails }) {
               onClick={() => void checkIn(selected)}
             >
               {busy ? "Confirmando…" : "Confirmar entrada"}
-            </button>
+            </SpatialButton>
           )}
         </ConsultationDialog>
       )}
@@ -449,7 +450,7 @@ function PhotoContent({
       <span className="flex h-full items-center justify-center text-body-sm">
         Foto indisponível ·{" "}
         {zoom ? (
-          <button
+          <SpatialButton variant="secondary"
             type="button"
             className={secondary}
             onClick={async () => {
@@ -458,7 +459,7 @@ function PhotoContent({
             }}
           >
             Tentar novamente
-          </button>
+          </SpatialButton>
         ) : (
           "Ampliar para tentar novamente"
         )}
@@ -607,7 +608,7 @@ function SendPhotos({
         {selected.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {selected.map((r) => (
-              <button
+              <SpatialButton variant="outline"
                 key={r.id}
                 className={badge}
                 onClick={() => {
@@ -616,7 +617,7 @@ function SendPhotos({
                 }}
               >
                 {r.name} · {r.id.slice(-6)} ×
-              </button>
+              </SpatialButton>
             ))}
           </div>
         )}
@@ -635,7 +636,7 @@ function SendPhotos({
       <p role="status">
         {sent} de {files.length} fotos confirmadas
       </p>
-      <button
+      <SpatialButton variant="primary"
         className={primary}
         disabled={busy || !event.active || !files.length || !declared}
         onClick={() => void send()}
@@ -645,7 +646,7 @@ function SendPhotos({
           : tasks.current.length
             ? "Tentar novamente"
             : "Enviar fotos"}
-      </button>
+      </SpatialButton>
     </ConsultationDialog>
   );
 }
@@ -688,7 +689,7 @@ function Gallery({
             Ver detalhe do evento <ArrowRight size={16} />
           </Link>
           {write && (
-            <button
+            <SpatialButton variant="primary"
               disabled={!event.active}
               className={primary}
               onClick={() => {
@@ -698,7 +699,7 @@ function Gallery({
             >
               <Upload size={16} />
               Enviar fotos
-            </button>
+            </SpatialButton>
           )}
         </div>
       </section>
@@ -713,7 +714,7 @@ function Gallery({
             key={photo.id}
             className={card + " p-3.5 flex min-w-0 flex-col gap-3"}
           >
-            <button
+            <SpatialButton variant="outline"
               type="button"
               aria-label={"Ampliar foto " + photo.id.slice(0, 8)}
               onClick={() => setZoom(photo)}
@@ -727,7 +728,7 @@ function Gallery({
                 <ZoomIn size={14} />
                 Ampliar
               </span>
-            </button>
+            </SpatialButton>
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-title-md truncate">
                 Foto {photo.id.slice(0, 8)}
@@ -747,12 +748,12 @@ function Gallery({
               <span className="font-mono tabular-nums">
                 {date(photo.createdAt)}
               </span>
-              <button
+              <SpatialButton variant="ghost"
                 className="text-light-primary dark:text-dark-primary font-semibold hover:underline"
                 onClick={() => setZoom(photo)}
               >
                 Ampliar
-              </button>
+              </SpatialButton>
             </div>
           </article>
         ))}

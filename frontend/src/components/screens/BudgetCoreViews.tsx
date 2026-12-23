@@ -2,6 +2,7 @@
 
 import { AmendmentCoveragePanel } from "./AmendmentCoveragePanel";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { SpatialButton } from "@/design-system";
 
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -127,12 +128,12 @@ export function DashboardExecutivoView() {
   if (context.isPending || (allowed && search.isPending)) return <DashboardExecutiveSkeleton />;
   const readError = context.error ?? search.error;
   const keepPortrait = Boolean(search.data && isTemporaryAmendmentError(readError));
-  if (readError && !keepPortrait) return <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(context.error ?? search.error)}</p><button type="button" className="mt-3 text-light-primary dark:text-dark-primary underline" onClick={() => { void context.refetch(); if (allowed) void search.refetch(); }}>Tentar novamente</button></GlassPanel>;
+  if (readError && !keepPortrait) return <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(context.error ?? search.error)}</p><SpatialButton variant="ghost" type="button" className="mt-3 text-light-primary dark:text-dark-primary underline" onClick={() => { void context.refetch(); if (allowed) void search.refetch(); }}>Tentar novamente</SpatialButton></GlassPanel>;
   if (!allowed) return <GlassPanel className="p-gutter-lg"><p role="status">O exercício {fiscalYear} não consta no histórico autorizado deste gabinete.</p></GlassPanel>;
   if (!search.data || search.data.cacheStatus === "miss") return <GlassPanel className="p-gutter-lg"><p role="status">{search.data?.message ?? "Ainda não há retrato materializado para este exercício."}</p><Link href="/consulta-emendas" className="mt-3 inline-block text-light-primary underline dark:text-dark-primary" onMouseEnter={() => workspaceNavigation.prepare("/consulta-emendas")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/consulta-emendas")} onBlur={workspaceNavigation.cancel}>Abrir consulta e atualizar fontes</Link></GlassPanel>;
   return <>
     {(context.isFetching || search.isFetching) && <LoadingIndicator compact>Revalidando retrato salvo…</LoadingIndicator>}
-    {readError && keepPortrait && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível revalidar o retrato. Os dados salvos continuam visíveis com sua data de atualização.</p><button className="mt-2 underline" onClick={() => { void context.refetch(); void search.refetch(); }}>Tentar novamente</button></GlassPanel>}
+    {readError && keepPortrait && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível revalidar o retrato. Os dados salvos continuam visíveis com sua data de atualização.</p><SpatialButton variant="ghost" className="mt-2 underline" onClick={() => { void context.refetch(); void search.refetch(); }}>Tentar novamente</SpatialButton></GlassPanel>}
     <DashboardExecutiveContent
       data={adaptBudgetSearch(year, search.data)}
       position={adaptHousePosition(year, position.data)}
@@ -532,7 +533,7 @@ function DashboardExecutiveContent({ data, position, snapshot, positionLoading, 
           <span className="text-label-sm uppercase text-light-outline dark:text-dark-outline mr-1">
             Órgão Orçamentário:
           </span>
-          <button
+          <SpatialButton variant="primary"
             type="button"
             onClick={() => setSelectedOrganKey("all")}
             className={
@@ -542,11 +543,11 @@ function DashboardExecutiveContent({ data, position, snapshot, positionLoading, 
             }
           >
             Todos
-          </button>
+          </SpatialButton>
           {extensions.ministerialAxes.options.map((option) => {
             const active = selectedOrganKey === option.key;
             return (
-              <button
+              <SpatialButton variant="primary"
                 key={option.key}
                 type="button"
                 onClick={() => setSelectedOrganKey(option.key)}
@@ -557,7 +558,7 @@ function DashboardExecutiveContent({ data, position, snapshot, positionLoading, 
                 }
               >
                 {option.shortName}
-              </button>
+              </SpatialButton>
             );
           })}
         </div>
@@ -1906,7 +1907,7 @@ export function ConsultaEmendasView() {
             role="group"
             aria-label="Modo de exibição"
           >
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => setViewMode("cards")}
               className={
@@ -1916,8 +1917,8 @@ export function ConsultaEmendasView() {
               }
             >
               Cards
-            </button>
-            <button
+            </SpatialButton>
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => setViewMode("table")}
               className={
@@ -1927,10 +1928,10 @@ export function ConsultaEmendasView() {
               }
             >
               Tabela (9 col.)
-            </button>
+            </SpatialButton>
           </div>
 
-          <button
+          <SpatialButton variant="primary"
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm shrink-0 cursor-pointer"
@@ -1942,16 +1943,16 @@ export function ConsultaEmendasView() {
             ) : (
               <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-          </button>
+          </SpatialButton>
 
-          <button
+          <SpatialButton variant="outline"
             type="button"
             onClick={clearAllFilters}
             className="inline-flex items-center gap-1 px-2.5 py-2 rounded text-label-sm text-light-outline dark:text-dark-outline hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Limpar</span>
-          </button>
+          </SpatialButton>
         </div>
 
         {/* Gaveta Retrátil: Multiseleção por Dimensão */}
@@ -1964,7 +1965,7 @@ export function ConsultaEmendasView() {
                   Anos / Exercícios
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedYears, setSelectedYears, "2026")}
                     className={
@@ -1974,8 +1975,8 @@ export function ConsultaEmendasView() {
                     }
                   >
                     2026 (28) {selectedYears.includes("2026") ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedYears, setSelectedYears, "2025")}
                     className={
@@ -1985,7 +1986,7 @@ export function ConsultaEmendasView() {
                     }
                   >
                     {selectedYears.includes("2025") ? "2025 ×" : "+ 2025"}
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
 
@@ -1995,7 +1996,7 @@ export function ConsultaEmendasView() {
                   Estados Inteiros
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedStates, setSelectedStates, "SP")}
                     className={
@@ -2005,8 +2006,8 @@ export function ConsultaEmendasView() {
                     }
                   >
                     SP (22) {selectedStates.includes("SP") ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedStates, setSelectedStates, "DF")}
                     className={
@@ -2016,7 +2017,7 @@ export function ConsultaEmendasView() {
                     }
                   >
                     {selectedStates.includes("DF") ? "DF (6) ×" : "+ DF (6)"}
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
 
@@ -2026,7 +2027,7 @@ export function ConsultaEmendasView() {
                   Municípios / UF
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => setOnlyCampinas((v) => !v)}
                     className={
@@ -2036,14 +2037,14 @@ export function ConsultaEmendasView() {
                     }
                   >
                     Campinas · SP {onlyCampinas ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="outline"
                     type="button"
                     onClick={() => setOnlyCampinas(false)}
                     className="px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant cursor-pointer"
                   >
                     + Todos municípios
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
 
@@ -2053,7 +2054,7 @@ export function ConsultaEmendasView() {
                   Badges &amp; Situações
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="secondary"
                     type="button"
                     onClick={() => setOnlyRastreadas((v) => !v)}
                     className={
@@ -2063,8 +2064,8 @@ export function ConsultaEmendasView() {
                     }
                   >
                     Rastreadas (14) {onlyRastreadas ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="destructive"
                     type="button"
                     onClick={() => setOnlyConflito((v) => !v)}
                     className={
@@ -2074,7 +2075,7 @@ export function ConsultaEmendasView() {
                     }
                   >
                     Com conflito (2) {onlyConflito ? "×" : ""}
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
             </div>
@@ -2083,7 +2084,7 @@ export function ConsultaEmendasView() {
               <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Combine múltiplas opções por dimensão · {activeDimensionsCount} dimensões selecionadas
               </span>
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() =>
                   showToast(`${filtered.length} emendas correspondem aos filtros aplicados.`, "info")
@@ -2091,7 +2092,7 @@ export function ConsultaEmendasView() {
                 className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Aplicar filtros
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -2111,21 +2112,21 @@ export function ConsultaEmendasView() {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => toggleAllCards(true)}
                 className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
               >
                 Expandir todas
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => toggleAllCards(false)}
                 className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
               >
                 Recolher todas
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={handleRefreshRetrato}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-primary dark:text-dark-primary cursor-pointer"
@@ -2135,7 +2136,7 @@ export function ConsultaEmendasView() {
                   aria-hidden="true"
                 />
                 <span>Atualizar retrato</span>
-              </button>
+              </SpatialButton>
             </div>
           </div>
 
@@ -2145,13 +2146,13 @@ export function ConsultaEmendasView() {
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Tente limpar os filtros ou ampliar os estados e anos selecionados.
               </p>
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={clearAllFilters}
                 className="mt-2 px-3.5 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm cursor-pointer"
               >
                 Restaurar consulta
-              </button>
+              </SpatialButton>
             </GlassPanel>
           ) : (
             filtered.map((item) => {
@@ -2248,7 +2249,7 @@ export function ConsultaEmendasView() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={() => {
                               setTimelineTrack("Todas");
@@ -2258,7 +2259,7 @@ export function ConsultaEmendasView() {
                           >
                             <History className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Linha do tempo</span>
-                          </button>
+                          </SpatialButton>
                           <Link
                             href="/acompanhamento-kanban"
                             className="px-3 py-1.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm"
@@ -2284,14 +2285,14 @@ export function ConsultaEmendasView() {
                             {item.programaNome}
                           </strong>
                         </div>
-                        <button
+                        <SpatialButton variant="primary"
                           type="button"
                           onClick={() => setProgramModalEmenda(item)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-primary dark:text-dark-primary hover:bg-light-primary-container/30 transition-colors shrink-0 cursor-pointer"
                         >
                           <Info className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Info sobre programa e objetos</span>
-                        </button>
+                        </SpatialButton>
                       </div>
 
                       {/* 5 Métricas Auditáveis */}
@@ -2382,7 +2383,7 @@ export function ConsultaEmendasView() {
 
                       {/* Sub-disclosure: Tabela de 9 colunas */}
                       <div className="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface overflow-hidden">
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           onClick={() =>
                             setOpenSubTable((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
@@ -2393,7 +2394,7 @@ export function ConsultaEmendasView() {
                           <span className="text-light-outline dark:text-dark-outline">
                             FNS + SIOP + Registro Manual
                           </span>
-                        </button>
+                        </SpatialButton>
 
                         {isSubOpen && (
                           <div className="overflow-x-auto border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
@@ -2453,13 +2454,13 @@ export function ConsultaEmendasView() {
                                     </span>
                                   </td>
                                   <td className="py-2.5 px-1 align-top">
-                                    <button
+                                    <SpatialButton variant="ghost"
                                       type="button"
                                       onClick={() => setCnpjModalEmenda(item)}
                                       className="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums hover:underline text-left whitespace-nowrap cursor-pointer"
                                     >
                                       {item.cnpj}
-                                    </button>
+                                    </SpatialButton>
                                   </td>
                                   <td className="py-2.5 px-1 align-top">
                                     <span className="block text-body-sm text-light-on-surface dark:text-dark-on-surface">
@@ -2523,20 +2524,20 @@ export function ConsultaEmendasView() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           onClick={() => setCnpjModalEmenda(item)}
                           className="px-2.5 py-1.5 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant/70 border border-light-outline-variant dark:border-dark-outline-variant font-mono text-label-sm text-light-primary dark:text-dark-primary cursor-pointer"
                         >
                           CNPJ {item.cnpj}
-                        </button>
-                        <button
+                        </SpatialButton>
+                        <SpatialButton variant="outline"
                           type="button"
                           onClick={() => setProgramModalEmenda(item)}
                           className="px-2.5 py-1.5 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant/70 border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer"
                         >
                           Programa
-                        </button>
+                        </SpatialButton>
                         {item.status === "Retida" ? (
                           <Link
                             href="/alertas-execucao"
@@ -2545,7 +2546,7 @@ export function ConsultaEmendasView() {
                             Resolver impedimento
                           </Link>
                         ) : (
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={() => {
                               setTimelineTrack("Todas");
@@ -2554,7 +2555,7 @@ export function ConsultaEmendasView() {
                             className="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface text-label-sm cursor-pointer"
                           >
                             Linha do tempo
-                          </button>
+                          </SpatialButton>
                         )}
                       </div>
                     </div>
@@ -2577,7 +2578,7 @@ export function ConsultaEmendasView() {
 
           {/* LIMITES DA CONSULTA */}
           <div className="bg-light-surface dark:bg-dark-surface rounded-lg atomic-border px-gutter-md py-3">
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => setLimitsOpen((v) => !v)}
               aria-expanded={limitsOpen}
@@ -2600,7 +2601,7 @@ export function ConsultaEmendasView() {
                 }`}
                 aria-hidden="true"
               />
-            </button>
+            </SpatialButton>
             {limitsOpen && (
               <p className="mt-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Valores coletivos (RP8) exibem dotações institucionais sem atribuição pessoal.
@@ -2714,7 +2715,7 @@ export function ConsultaEmendasView() {
                           </div>
                         </td>
                         <td className="py-3 px-1.5 align-top">
-                          <button
+                          <SpatialButton variant="ghost"
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -2723,7 +2724,7 @@ export function ConsultaEmendasView() {
                             className="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums hover:underline whitespace-nowrap cursor-pointer"
                           >
                             {item.cnpj}
-                          </button>
+                          </SpatialButton>
                         </td>
                         <td className="py-3 px-1.5 align-top">
                           <div className="flex flex-col gap-0.5">
@@ -2950,13 +2951,13 @@ export function ConsultaEmendasView() {
             </section>
 
             <div className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex justify-end">
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => setProgramModalEmenda(null)}
                 className="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Fechar
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -2977,7 +2978,7 @@ export function ConsultaEmendasView() {
               aria-label="Trilhas da linha do tempo"
             >
               {(["Todas", "SIOP", "FNS", "Execução"] as const).map((tr) => (
-                <button
+                <SpatialButton variant="primary"
                   key={tr}
                   type="button"
                   onClick={() => setTimelineTrack(tr)}
@@ -2988,7 +2989,7 @@ export function ConsultaEmendasView() {
                   }
                 >
                   {tr}
-                </button>
+                </SpatialButton>
               ))}
             </div>
 
@@ -3049,13 +3050,13 @@ export function ConsultaEmendasView() {
             </ol>
 
             <div className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex justify-end">
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => setTimelineModalEmenda(null)}
                 className="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Fechar
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -3120,13 +3121,13 @@ export function ConsultaEmendasView() {
                 <span>Ver dados completos</span>
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => setCnpjModalEmenda(null)}
                 className="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Fechar
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -3233,13 +3234,13 @@ export function DetalheEmendaView() {
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-label-sm text-light-outline">Prazo crítico: {emenda.prazo}</span>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => showToast(`Anotação da emenda ${emenda.codigo} salva com sucesso.`, "success")}
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
             >
               Salvar Acompanhamento
-            </button>
+            </SpatialButton>
           </div>
         </GlassPanel>
       </div>
@@ -3264,7 +3265,7 @@ export function RestosAPagarView() {
       />
       <div className="flex flex-wrap gap-2">
         {(["Todos", "RP6", "RP7", "RP8"] as const).map((rp) => (
-          <button
+          <SpatialButton variant="primary"
             key={rp}
             type="button"
             onClick={() => setSelectedRp(rp)}
@@ -3275,7 +3276,7 @@ export function RestosAPagarView() {
             }
           >
             {rp}
-          </button>
+          </SpatialButton>
         ))}
       </div>
 

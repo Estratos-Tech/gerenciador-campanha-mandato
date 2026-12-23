@@ -481,11 +481,18 @@ for (const width of [390,1280]) {
     await health.scrollIntoViewIfNeeded();
     await page.screenshot({path:`/tmp/saude-fontes-dark-${width}.png`});
     fail=true;
-    await page.getByRole("button",{name:"Atualizar",exact:true}).click();
+    if (width < 640) {
+      await page.getByRole("button", { name: /^Exercícios ·/ }).click();
+      await page.getByRole("group", { name: "Exercícios da consulta" }).getByRole("checkbox", { name: "2026", exact: true }).uncheck();
+      await page.keyboard.press("Escape");
+    } else {
+      await page.getByRole("button",{name:"Atualizar",exact:true}).click();
+    }
     await expect(health.getByRole("alert")).toContainText("Não foi possível ler");
     await expect(health.getByText("Consulta concluída",{exact:true})).toHaveCount(0);
     expect(fixture.calls.some(call=>call.data.action==="sync")).toBe(false);
-    await footer.getByRole("link",{name:"Meu Perfil",exact:true}).click();
+    await expect(footer.getByText(/Mandato Prime · Exercício/)).toHaveCount(0);
+    await page.goto("/meu-perfil");
     await expect(page.getByRole("region",{name:"Saúde das fontes oficiais"})).toHaveCount(0);
   });
 }

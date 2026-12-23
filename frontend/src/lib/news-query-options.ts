@@ -53,7 +53,7 @@ export function initialNewsFilters() {
   const end = newsToday();
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - 29);
-  return { start: start.toISOString().slice(0, 10), end, category: "", archive: false };
+  return { start: start.toISOString().slice(0, 10), end, category: "", source: "", archive: false };
 }
 
 type NewsRequest = <K extends keyof Responses>(action: K, params?: Params) => Promise<Responses[K]>;
@@ -64,10 +64,10 @@ export function newsPublicationOptions(
   scope: unknown[], filters: ReturnType<typeof initialNewsFilters>, cursor: string | null,
   request: NewsRequest = readNews,
 ) {
-  const { start, end, category, archive } = filters;
+  const { start, end, category, source, archive } = filters;
   return {
     queryKey: [...scope, "publicationPage", filters, cursor],
-    queryFn: () => request("publicationPage", { start, end, archive, ...(category && { category }), ...(cursor && { cursor }) }),
+    queryFn: () => request("publicationPage", { start, end, archive, ...(category && { category }), ...(source && { source }), ...(cursor && { cursor }) }),
     staleTime: 30_000,
   };
 }

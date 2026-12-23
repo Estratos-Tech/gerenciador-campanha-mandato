@@ -14,6 +14,8 @@ O projeto original Stitch é a autoridade visual conforme o [ADR 070](adr/ADR-07
 
 `components.css` implementa as variantes e os estados. `SpatialPrimitives.tsx` continua sendo uma camada de compatibilidade: os painéis e badges existentes usam os novos componentes, e cards com cursor usam o mesmo material e os mesmos tokens. Novas interfaces devem importar de `@/design-system`, sem copiar estilos do protótipo.
 
+As moléculas de composição ficam em `SpatialLibrary.tsx`: `SpatialTabs` para alternância sem mudança de URL, `SpatialAlert` para mensagens anunciadas, `SpatialEmptyState` para ausência honesta de dados e `SpatialActionGroup` para agrupamento responsivo de ações. Elas complementam as primitivas sem substituir a semântica nativa de links, formulários ou controles.
+
 As composições de formulário em `components/ui/FormControls.tsx` reutilizam os mesmos tokens e o `DropdownPanel` compartilhado: `SpatialFilterBar` fornece o card temático de filtros, `SpatialSelectField` fornece o dropdown customizado, `SpatialMultiSelect` fornece busca, seleção múltipla e chips removíveis, e `SpatialCheckboxGroup` fornece grupos de permissões/filtros com estados selecionado e desabilitado. Esses componentes preservam os elementos nativos de checkbox dentro de uma apresentação Spatial e não alteram contratos de dados ou autorização.
 
 ## Fidelidade e semântica

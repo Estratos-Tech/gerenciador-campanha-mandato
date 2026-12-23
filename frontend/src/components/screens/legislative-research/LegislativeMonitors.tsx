@@ -60,13 +60,13 @@ function MonitorEvents({ monitorId, onNews }: { monitorId: string; onNews: (topi
       ) : events.isError ? (
         <div>
           <p role="alert">{events.error.message}</p>
-          <button
+          <SpatialButton variant="outline"
             className="legislative-button"
             type="button"
             onClick={() => void events.refetch()}
           >
             Tentar novamente
-          </button>
+          </SpatialButton>
         </div>
       ) : !events.data?.items.length ? (
         <p className="mt-4">
@@ -118,9 +118,9 @@ function MonitorEvents({ monitorId, onNews }: { monitorId: string; onNews: (topi
                   </div>
                 )}
                 </div>
-                <button type="button" className={styles.mobileDetailsToggle} aria-expanded={expandedEventId === item.id} onClick={() => setExpandedEventId(expandedEventId === item.id ? null : item.id)}>Detalhes e entregas</button>
+                <SpatialButton variant="outline" type="button" className={styles.mobileDetailsToggle} aria-expanded={expandedEventId === item.id} onClick={() => setExpandedEventId(expandedEventId === item.id ? null : item.id)}>Detalhes e entregas</SpatialButton>
                 <div className={styles.eventActions}>
-                  <button type="button" onClick={() => onNews(item.topic)}>Ver notícias deste tema</button>
+                  <SpatialButton variant="outline" type="button" onClick={() => onNews(item.topic)}>Ver notícias deste tema</SpatialButton>
                   <div>{url && <a className={styles.sourceLink} href={url} target="_blank" rel="noreferrer">Link oficial ↗</a>}{productionRoute && <Link href={productionRoute}>Abrir em Produção</Link>}</div>
                 </div>
               </li>
@@ -324,7 +324,7 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
       {monitor.id && (
         <section className={styles.mobileSummary} aria-label="Resumo do tema acompanhado">
           <div>
-            <button type="button" className={styles.topicEdit} title="Editar configuração" aria-label="Editar configuração do tema" onClick={() => setMobileEditing(true)}>{monitor.topic}</button>
+            <SpatialButton variant="outline" type="button" className={styles.topicEdit} title="Editar configuração" aria-label="Editar configuração do tema" onClick={() => setMobileEditing(true)}>{monitor.topic}</SpatialButton>
             <span>{(monitor.sourceIds ?? ["camara", "senado"]).length}/{sources.data?.details.length ?? "…"} fontes</span>
           </div>
           <p>
@@ -390,13 +390,13 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
               ) : sources.isError ? (
                 <div>
                   <p role="alert">Não foi possível conferir as fontes.</p>
-                  <button
+                  <SpatialButton variant="outline"
                     className="legislative-button"
                     type="button"
                     onClick={() => void sources.refetch()}
                   >
                     Recarregar fontes
-                  </button>
+                  </SpatialButton>
                 </div>
               ) : (
                 <OfficialSourceMultiselect
@@ -408,7 +408,7 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
               )}
               <div className="flex flex-wrap items-center gap-3 text-label-sm">
                 <span>{(monitor.sourceIds ?? ["camara", "senado"]).length} selecionada(s)</span>
-                <button
+                <SpatialButton variant="ghost"
                   type="button"
                   className="underline"
                   disabled={!sources.data}
@@ -420,14 +420,14 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
                   }
                 >
                   Selecionar todas
-                </button>
-                <button
+                </SpatialButton>
+                <SpatialButton variant="ghost"
                   type="button"
                   className="underline"
                   onClick={() => setMonitor({ ...monitor, sourceIds: [] })}
                 >
                   Limpar fontes
-                </button>
+                </SpatialButton>
               </div>
             </div>}
             <div className={styles.scheduleControls}>
@@ -462,13 +462,13 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
               ) : recipients.isError ? (
                 <div>
                   <p role="alert">Não foi possível conferir os destinatários.</p>
-                  <button
+                  <SpatialButton variant="outline"
                     className="legislative-button"
                     type="button"
                     onClick={() => void recipients.refetch()}
                   >
                     Tentar novamente
-                  </button>
+                  </SpatialButton>
                 </div>
               ) : (
                 <ul className="space-y-2">
@@ -513,13 +513,13 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
               />
               <div className="flex flex-wrap gap-3 text-label-sm">
                 <span>{monitor.whatsappContactIds.length} selecionado(s)</span>
-                <button
+                <SpatialButton variant="ghost"
                   className="underline"
                   type="button"
                   onClick={() => setMonitor({ ...monitor, whatsappContactIds: [] })}
                 >
                   Limpar destinatários
-                </button>
+                </SpatialButton>
               </div>
             </div>
           </fieldset>

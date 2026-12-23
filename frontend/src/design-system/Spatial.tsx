@@ -1,5 +1,5 @@
 'use client';
-import {useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type HTMLAttributes} from 'react';
+import {forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, type ReactNode, type HTMLAttributes} from 'react';
 
 const icons = {
   sun:'e0eae8677dc51f1e.svg', moon:'083d8b9683fd6371.svg', check:'4612e85873e9b527.svg', error:'9f987bb1d5143331.svg',
@@ -12,14 +12,19 @@ const icons = {
 export type SpatialIconName = keyof typeof icons;
 export type SpatialTone = 'primary'|'secondary'|'tertiary'|'error'|'neutral';
 export type SpatialButtonVariant = 'primary'|'secondary'|'outline'|'ghost'|'destructive';
-export type SpatialButtonSize = 'sm'|'md'|'icon';
+export type SpatialButtonSize = 'sm'|'md'|'lg'|'icon';
+export type SpatialButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {variant?:SpatialButtonVariant;size?:SpatialButtonSize;loading?:boolean;loadingText?:string;icon?:ReactNode};
 export function SpatialIcon({name, className=''}: {name:SpatialIconName; className?:string}) {
   return <img className={`mp-icon ${className}`} src={'/assets/figma/design-system/'+icons[name]} alt="" aria-hidden="true" />;
 }
-export function SpatialButton({variant='primary',size='md',loading=false,loadingText,icon,children,className='',disabled,type='button',style,...props}: ButtonHTMLAttributes<HTMLButtonElement> & {variant?:SpatialButtonVariant;size?:SpatialButtonSize;loading?:boolean;loadingText?:string;icon?:ReactNode}) {
+/**
+ * Ação local: mutação, abertura de painel, seleção ou envio de formulário.
+ * Não use para mudar a URL; navegação deve permanecer em SpatialLinkButton.
+ */
+export const SpatialButton = forwardRef<HTMLButtonElement, SpatialButtonProps>(function SpatialButton({variant='primary',size='md',loading=false,loadingText,icon,children,className='',disabled,type='button',style,...props}, ref) {
   const primaryTextStyle = variant === 'primary' ? { color: '#F3F6FF', ...style } : style;
-  return <button {...props} style={primaryTextStyle} type={type} className={`mp-button ${className}`} data-variant={variant} data-size={size} data-loading={loading} disabled={disabled||loading} aria-busy={loading||undefined}>{loading?<SpatialIcon name="loading" className="mp-spinner"/>:icon}{loading&&loadingText?loadingText:children}</button>;
-}
+  return <button {...props} ref={ref} style={primaryTextStyle} type={type} className={`mp-button ${className}`} data-variant={variant} data-size={size} data-loading={loading} disabled={disabled||loading} aria-busy={loading||undefined}>{loading?<SpatialIcon name="loading" className="mp-spinner"/>:icon}{loading&&loadingText?loadingText:children}</button>;
+});
 export function SpatialInput({icon,prefix,suffix,valid=false,mono=false,className='',...props}: Omit<InputHTMLAttributes<HTMLInputElement>,'prefix'> & {icon?:ReactNode;prefix?:ReactNode;suffix?:ReactNode;valid?:boolean;mono?:boolean}) {
   return <span className="mp-field-wrap" data-leading={Boolean(icon||prefix)} data-trailing={Boolean(suffix||valid||props['aria-invalid'])}><span className="mp-field-icon">{icon||prefix}</span><input {...props} data-valid={valid||undefined} data-mono={mono||undefined} className={`mp-field ${className}`}/>{(suffix||valid||props['aria-invalid'])&&<span className="mp-field-suffix">{props['aria-invalid']===true||props['aria-invalid']==='true'?<SpatialIcon name="error"/>:valid?<SpatialIcon name="check"/>:suffix}</span>}</span>;
 }
@@ -35,11 +40,13 @@ export function SpatialField({label,help,error,children,className=''}: {label:st
   const id=useId();const description=help||error?id+'-help':undefined;
   return <div className={`mp-form-field ${className}`}><label htmlFor={id}>{label}</label>{children({id,describedBy:description,invalid:Boolean(error)})}{description&&<p id={description} role={error?'alert':undefined} className={error?'mp-field-error':'mp-field-help'}>{error||help}</p>}</div>;
 }
+/** Alterna uma preferência global da interface; aria-pressed expõe o modo ativo sem depender da cor. */
 export function SpatialThemeSwitch({dark,onChange,compact=false}: {dark:boolean;onChange:(dark:boolean)=>void;compact?:boolean}) {
   return <div role="group" aria-label="Tema da interface" className="mp-theme-switch" data-compact={compact}><button type="button" aria-label="Ativar modo claro" aria-pressed={!dark} onClick={()=>onChange(false)}><SpatialIcon name="sun"/><span>Glacial Slate</span></button><button type="button" aria-label="Alternar modo escuro" aria-pressed={dark} onClick={()=>onChange(true)}><SpatialIcon name="moon"/><span>Deep Space Navy</span></button></div>;
 }
-export function SpatialSegmented<T extends string>({label,value,onChange,options,disabled=false}: {label:string;value:T;onChange:(value:T)=>void;options:{value:T;label:ReactNode}[];disabled?:boolean}) {
-  return <div role="group" aria-label={label} className="mp-segmented">{options.map(option=>{const pressed=value===option.value;return <button type="button" key={option.value} disabled={disabled} aria-pressed={pressed} style={pressed?{background:'linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%)',color:'#F3F6FF'}:undefined} onClick={()=>onChange(option.value)}>{option.label}</button>;})}</div>;
+/** Seleção exclusiva de opções relacionadas, como exercício, densidade ou modo de visualização. */
+export function SpatialSegmented<T extends string>({label,value,onChange,options,disabled=false}: {label:string;value:T;onChange:(value:T)=>void;options:readonly {value:T;label:ReactNode}[];disabled?:boolean}) {
+  return <div role="group" aria-label={label} className="mp-segmented">{options.map(option=>{const pressed=value===option.value;return <button type="button" key={option.value} disabled={disabled} aria-pressed={pressed} onClick={()=>onChange(option.value)}>{option.label}</button>;})}</div>;
 }
 export function SpatialBadge({tone='neutral',children,className=''}: {tone?:SpatialTone;children:ReactNode;className?:string}) {return <span className={`mp-badge ${className}`} data-tone={tone}>{children}</span>;}
 export function SpatialChip({tone='primary',children,onRemove,removeLabel,className='',disabled=false}: {tone?:SpatialTone;children:ReactNode;onRemove?:()=>void;removeLabel?:string;className?:string;disabled?:boolean}) {

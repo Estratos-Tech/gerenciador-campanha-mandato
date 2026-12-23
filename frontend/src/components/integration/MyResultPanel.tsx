@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -293,12 +294,12 @@ export function MyResultPanel() {
                 pattern="[0-9]{2,5}"
               />
             </label>
-            <button
+            <SpatialButton variant="primary"
               type="submit"
               className="rounded prime-gradient px-4 py-2 text-label-sm text-light-on-primary"
             >
               {saving ? "Consultando..." : "Consultar candidatura no TSE"}
-            </button>
+            </SpatialButton>
           </fieldset>
           {selection && (
             <GlassPanel className="p-4">
@@ -313,7 +314,7 @@ export function MyResultPanel() {
             </GlassPanel>
           )}
           {(selection || uncertain) && (
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={saving}
               onClick={() => void save()}
@@ -324,7 +325,7 @@ export function MyResultPanel() {
                 : uncertain
                   ? "Consultar resultado da operação"
                   : "Confirmar vínculo da candidatura"}
-            </button>
+            </SpatialButton>
           )}
         </form>
       </Modal>

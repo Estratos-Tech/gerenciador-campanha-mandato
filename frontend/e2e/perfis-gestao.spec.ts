@@ -18,7 +18,7 @@ test("catálogo agrupa ações de Estratégias por página", async ({ page }) =>
     ], nextCursor: null } };
   });
   await p.login("/gestao-acessos");
-  await page.getByRole("button", { name: /Perfis \(/ }).click();
+  await page.getByRole("tab", { name: /Perfis \(/ }).click();
   await page.getByRole("button", { name: "Novo Perfil Customizado" }).click();
   const dialog = page.getByRole("dialog", { name: "Novo Perfil RBAC" });
   await dialog.getByText("Atuação Política", { exact: true }).click();
@@ -28,7 +28,7 @@ test("catálogo agrupa ações de Estratégias por página", async ({ page }) =>
   for (const action of strategy) await expect(group.getByLabel(action.label)).toBeVisible();
 });
 
-test("perfis exibem permissões por página e arquivamento conforme o tipo", async ({ page }) => {
+test("perfis exibem cards sem consulta separada e arquivamento conforme o tipo", async ({ page }) => {
   const profiles = [
     { id: "gestor_gabinete", name: "Gestor", kind: "system", status: "active", revision: 1 },
     { id: "assessor", name: "Assessor", kind: "system", status: "active", revision: 1 },
@@ -45,18 +45,15 @@ test("perfis exibem permissões por página e arquivamento conforme o tipo", asy
     if (data.action === "archiveProfile") return { result: { status: "completed", revision: 2, policyRevision: 2 } };
   });
   await p.login("/gestao-acessos");
-  await page.getByRole("button", { name: /Perfis \(/ }).click();
+  await page.getByRole("tab", { name: /Perfis \(/ }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await expect(page.getByText("Assessor", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Permissões:/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ver permissões" })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(390);
-  const cards = page.locator("div").filter({ has: page.getByText("Assessor", { exact: true }) }).filter({ has: page.getByRole("button", { name: "Ver permissões" }) });
-  await cards.last().getByRole("button", { name: "Ver permissões" }).click();
-  const dialog = page.getByRole("dialog", { name: "Permissões de Assessor" });
-  await dialog.getByText("Gestão do Gabinete", { exact: true }).click();
-  await dialog.getByText("Equipe", { exact: true }).click();
-  await expect(dialog.getByText("Consultar equipe")).toBeVisible();
-  await dialog.getByRole("button", { name: /fechar/i }).click();
-  await cards.last().getByRole("button", { name: "Arquivar" }).click();
+  await expect(page.getByRole("button", { name: "Arquivar" })).toHaveCount(3);
+  await page.getByRole("button", { name: "Arquivar" }).nth(1).click();
   await page.getByRole("dialog", { name: "Arquivar perfil" }).getByRole("button", { name: "Arquivar perfil" }).click();
   await expect.poll(() => p.calls.some(call => call.data.action === "archiveProfile" && call.data.profileId === "assessor")).toBe(true);
   await expect(page.getByRole("button", { name: "Arquivar" }).first()).toBeDisabled();
@@ -83,7 +80,7 @@ test("administrador vê edição para perfis de sistema e customizados", async (
     if (data.action === "getProfile") return { result: { profile: { ...profiles.find(item => item.id === data.profileId), permissionIds: [] } } };
   });
   await p.login("/gestao-acessos");
-  await page.getByRole("button", { name: /Perfis \(/ }).click();
+  await page.getByRole("tab", { name: /Perfis \(/ }).click();
   await expect(page.getByRole("button", { name: "Editar" })).toHaveCount(3);
 });
 
@@ -98,7 +95,7 @@ test("seleção em massa inclui apenas permissões disponíveis e permite desmar
     ], nextCursor: null } };
   });
   await p.login("/gestao-acessos");
-  await page.getByRole("button", { name: /Perfis \(/ }).click();
+  await page.getByRole("tab", { name: /Perfis \(/ }).click();
   await page.getByRole("button", { name: "Novo Perfil Customizado" }).click();
   const dialog = page.getByRole("dialog", { name: "Novo Perfil RBAC" });
   await dialog.getByRole("button", { name: "Selecionar todas as permissões" }).click();
@@ -149,7 +146,7 @@ test("equipe reutiliza a lista ao voltar e retira os dados após revogação", a
 
 test("menu antecipa equipe e perfis e o modal reutiliza o catálogo autorizado", async ({ page }) => {
   const profile = { id: "perfil-teste", name: "Perfil sintético", kind: "custom", status: "active", revision: 1 };
-  const p = await persona(page, ["orcamento.emendas.read", "gabinete.equipe.read", "gabinete.perfis.read", "gabinete.perfis.assign"],
+  const p = await persona(page, ["orcamento.emendas.read", "gabinete.equipe.read", "gabinete.perfis.read", "gabinete.perfis.update", "gabinete.perfis.assign"],
     ["budget.dashboard", "office.team"], false, (name, data) => {
       if (name !== "mandatoTeam") return;
       if (data.action === "listProfiles" || data.action === "listAssignableProfiles")
@@ -183,20 +180,20 @@ test("menu antecipa equipe e perfis e o modal reutiliza o catálogo autorizado",
   expect(count("listAssignableProfiles")).toBe(1);
   await assignDialog.getByRole("button", { name: /fechar/i }).click();
 
-  await page.getByRole("button", { name: /Perfis \(/ }).click();
-  const permissions = page.getByRole("button", { name: "Ver permissões" }).first();
-  await permissions.hover();
+  await page.getByRole("tab", { name: /Perfis \(/ }).click();
+  const edit = page.getByRole("button", { name: "Editar" }).first();
+  await edit.hover();
   await expect.poll(() => count("getProfile")).toBe(1);
   await expect.poll(() => count("listPermissionCatalog")).toBe(1);
-  await permissions.click();
-  const dialog = page.getByRole("dialog", { name: "Permissões de Perfil sintético" });
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Editar Perfil sintético" });
   await expect(dialog).toBeVisible();
   expect(count("getProfile")).toBe(1);
   expect(count("listPermissionCatalog")).toBe(1);
   expect(p.calls.some(call => call.name === "mandatoTeam" && ["assignProfiles", "createInvitation", "saveProfile"].includes(call.data.action))).toBe(false);
 });
 
-test("recusa do perfil antecipado bloqueia a leitura das permissões", async ({ page }) => {
+test("perfil sem permissão de edição não oferece consulta separada", async ({ page }) => {
   const profile = { id: "perfil-protegido", name: "Perfil protegido", kind: "custom", status: "active", revision: 1 };
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
@@ -210,15 +207,11 @@ test("recusa do perfil antecipado bloqueia a leitura das permissões", async ({ 
     if (data.action === "listPermissionCatalog") return { result: { policyRevision: 1, items: [], nextCursor: null } };
   });
   await p.login("/gestao-acessos");
-  await page.getByRole("button", { name: /Perfis \(/ }).click();
-  const trigger = page.getByRole("button", { name: "Ver permissões" });
-  await trigger.hover();
-  try {
-    await expect.poll(() => p.calls.filter(call => call.data.action === "getProfile")).toHaveLength(1);
-    await trigger.click();
-  } finally { release(); }
-  await expect(page.getByRole("heading", { name: "Acesso indisponível" })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Permissões de Perfil protegido" })).toHaveCount(0);
+  await page.getByRole("tab", { name: /Perfis \(/ }).click();
+  await expect(page.getByText("Perfil protegido", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver permissões" })).toHaveCount(0);
+  expect(p.calls.some(call => call.data.action === "getProfile")).toBe(false);
+  release();
 });
 
 test("benchmark da Gestão de Acessos e seus modais", async ({ browser, baseURL }) => {
@@ -269,7 +262,7 @@ test("benchmark da Gestão de Acessos e seus modais", async ({ browser, baseURL 
       const assignMs = await measure(page.getByRole("button", { name: "Alterar Perfis" }).first(),
         page.getByRole("dialog").getByText("Perfil sintético medido", { exact: false }).first(), ["listAssignableProfiles"]);
       await page.getByRole("dialog").getByRole("button", { name: /fechar/i }).click();
-      await page.getByRole("button", { name: /Perfis \(/ }).click();
+      await page.getByRole("tab", { name: /Perfis \(/ }).click();
       const profileMs = await measure(page.getByRole("button", { name: "Ver permissões" }).first(),
         page.getByRole("dialog", { name: "Permissões de Perfil sintético medido" }).getByText("Gestão do Gabinete", { exact: true }),
         ["getProfile", "listPermissionCatalog"]);

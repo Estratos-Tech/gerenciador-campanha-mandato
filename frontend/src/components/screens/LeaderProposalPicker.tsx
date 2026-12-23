@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -51,7 +52,7 @@ export function LeaderProposalPicker({ leaderId, disabled, cancel, save, loadOpt
         <header className="flex flex-wrap items-center gap-2">
           <h2 id="leader-proposals-title" className="font-headline text-title-md">Vincular propostas</h2>
           <span aria-live="polite" className="rounded-full bg-light-primary-container px-2 py-0.5 text-label-sm tabular-nums text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container">{selected.length} de 20 selecionadas</span>
-          <button type="button" className="ml-auto grid size-8 place-items-center rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface" aria-label="Fechar seleção" onClick={cancel}><X size={18}/></button>
+          <SpatialButton variant="outline" type="button" className="ml-auto grid size-8 place-items-center rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface" aria-label="Fechar seleção" onClick={cancel}><X size={18}/></SpatialButton>
         </header>
         <div className="grid gap-2.5 sm:grid-cols-12">
           <label className="grid gap-1 text-label-sm sm:col-span-2">Exercício
@@ -66,8 +67,8 @@ export function LeaderProposalPicker({ leaderId, disabled, cancel, save, loadOpt
           </label>
         </div>
         {!!selected.length && <div className="flex flex-wrap gap-1.5">{selected.map(item =>
-          <button type="button" key={item.id} onClick={() => remove(item.id)} aria-label={"Remover " + item.title}
-            className="inline-flex items-center gap-1.5 rounded-full bg-light-primary-container px-2.5 py-1 text-label-sm text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"><span className="font-mono text-mono-sm">{item.title}</span><span>· {item.amendment.slice(0, 4)}</span><X size={14}/></button>)}</div>}
+          <SpatialButton variant="primary" type="button" key={item.id} onClick={() => remove(item.id)} aria-label={"Remover " + item.title}
+            className="inline-flex items-center gap-1.5 rounded-full bg-light-primary-container px-2.5 py-1 text-label-sm text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"><span className="font-mono text-mono-sm">{item.title}</span><span>· {item.amendment.slice(0, 4)}</span><X size={14}/></SpatialButton>)}</div>}
         <div role="listbox" aria-label="Propostas disponíveis" aria-multiselectable="true" className="min-h-0 divide-y divide-light-outline-variant overflow-y-auto rounded-2xl bg-light-surface dark:divide-dark-outline-variant dark:bg-dark-surface">
           {!isError && options.map(item => {
             const checked = selected.some(selection => selection.id === item.id);
@@ -78,14 +79,14 @@ export function LeaderProposalPicker({ leaderId, disabled, cancel, save, loadOpt
             </label>;
           })}
           {isFetching ? <p role="status" className="p-4 text-body-sm">Buscando propostas…</p> : isError ?
-            <p role="alert" className="p-4 text-body-sm">Não foi possível consultar as propostas. <button type="button" className="font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => void query.refetch()}>Tentar novamente</button></p> :
+            <p role="alert" className="p-4 text-body-sm">Não foi possível consultar as propostas. <SpatialButton variant="ghost" type="button" className="font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => void query.refetch()}>Tentar novamente</SpatialButton></p> :
             !options.length && <p className="p-4 text-body-sm">Nenhuma proposta encontrada neste exercício.</p>}
         </div>
       </fieldset>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-light-outline-variant bg-light-surface-variant/40 px-4 py-3 dark:border-dark-outline-variant dark:bg-dark-surface-variant/40">
         <span className={profileMuted + " text-label-sm"}>{context === "event" ? "As propostas selecionadas serão vinculadas ao evento ao salvar." : "Propostas vinculadas aparecem no dossiê e na linha do tempo da liderança."}</span>
-        <div className="ml-auto flex items-center gap-2"><button type="button" className={profileButton} onClick={cancel}>Cancelar</button>
-          <button type="submit" className={profilePrimary} disabled={!selected.length || isError}>Vincular propostas</button></div>
+        <div className="ml-auto flex items-center gap-2"><SpatialButton variant="outline" type="button" className={profileButton} onClick={cancel}>Cancelar</SpatialButton>
+          <SpatialButton variant="primary" type="submit" className={profilePrimary} disabled={!selected.length || isError}>Vincular propostas</SpatialButton></div>
       </footer>
     </form>
   </dialog>;

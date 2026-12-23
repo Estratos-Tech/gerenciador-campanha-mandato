@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,9 +68,9 @@ export function InterestButton({ target }: { target: PropositionTarget }) {
       ) : state.isError ? (
         <div>
           <p role="alert">Não foi possível conferir o interesse do gabinete.</p>
-          <button className="legislative-button" type="button" onClick={() => void state.refetch()}>
+          <SpatialButton variant="outline" className="legislative-button" type="button" onClick={() => void state.refetch()}>
             Tentar novamente
-          </button>
+          </SpatialButton>
         </div>
       ) : (
         <>
@@ -80,7 +81,7 @@ export function InterestButton({ target }: { target: PropositionTarget }) {
             A seleção é independente da autoria.
           </p>
           {canWrite && (
-            <button
+            <SpatialButton variant="outline"
               type="button"
               disabled={busy}
               className="legislative-button"
@@ -93,7 +94,7 @@ export function InterestButton({ target }: { target: PropositionTarget }) {
                   : state.data?.interested
                     ? "Remover dos interesses"
                     : "Salvar como interesse"}
-            </button>
+            </SpatialButton>
           )}
         </>
       )}
@@ -122,9 +123,9 @@ export function LegislativeInterests() {
       ) : list.isError ? (
         <div>
           <p role="alert">Não foi possível carregar os interesses.</p>
-          <button className="legislative-button" type="button" onClick={() => void list.refetch()}>
+          <SpatialButton variant="outline" className="legislative-button" type="button" onClick={() => void list.refetch()}>
             Tentar novamente
-          </button>
+          </SpatialButton>
         </div>
       ) : (
         <>

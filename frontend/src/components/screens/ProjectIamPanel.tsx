@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useCallback, useEffect, useState } from "react";
 import { GoogleAuthProvider, reauthenticateWithPopup } from "firebase/auth";
@@ -113,9 +114,9 @@ export function ProjectIamPanel({ onUpdated }: { onUpdated: () => Promise<void> 
     <GlassPanel className="p-gutter-lg flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-headline text-title-md">Acessos do projeto Google Cloud</h3>
-        <button type="button" disabled={busy} onClick={() => void load()} className="px-3 py-2 rounded bg-light-surface-variant text-label-sm disabled:opacity-50">
+        <SpatialButton variant="outline" type="button" disabled={busy} onClick={() => void load()} className="px-3 py-2 rounded bg-light-surface-variant text-label-sm disabled:opacity-50">
           {project ? "Atualizar contas" : busy ? "Consultando contas…" : "Listar contas do projeto"}
-        </button>
+        </SpatialButton>
       </div>
       {cloudIamUrl && (
         <p className="text-body-sm">
@@ -132,14 +133,14 @@ export function ProjectIamPanel({ onUpdated }: { onUpdated: () => Promise<void> 
               <li key={role} className="flex flex-wrap items-center gap-2">
                 <span>{roleLabel(role)}</span>
                 {member.email !== project.actorEmail && (
-                  <button
+                  <SpatialButton variant="ghost"
                     type="button"
                     disabled={busy || needsRefresh}
                     onClick={() => { setError(""); setEdit({ action: "replaceProjectRole", member, fromRole: role, toRole: "" }); }}
                     className="underline disabled:opacity-50"
                   >
                     Trocar papel <span className="sr-only">{roleLabel(role)}</span>
-                  </button>
+                  </SpatialButton>
                 )}
               </li>
             ))}
@@ -148,14 +149,14 @@ export function ProjectIamPanel({ onUpdated }: { onUpdated: () => Promise<void> 
             <p className="text-light-on-surface-variant">Papéis condicionais no Google Cloud · {member.conditionalRoles.map(roleLabel).join(", ")}</p>
           )}
           {member.email !== project.actorEmail && member.roles.length > 0 && (
-            <button
+            <SpatialButton variant="destructive"
               type="button"
               disabled={busy || needsRefresh}
               onClick={() => { setError(""); setEdit({ action: "removeProjectMember", member }); }}
               className="self-start px-2.5 py-1 rounded bg-light-error-container text-light-on-error-container disabled:opacity-50"
             >
               Remover acessos diretos
-            </button>
+            </SpatialButton>
           )}
         </article>
       ))}
@@ -182,14 +183,14 @@ export function ProjectIamPanel({ onUpdated }: { onUpdated: () => Promise<void> 
               </label>
             )}
             {error && <p role="alert" className="text-light-error">{error}</p>}
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={busy || (edit.action === "replaceProjectRole" && !edit.toRole)}
               onClick={() => void confirmEdit()}
               className="self-start px-3 py-2 rounded prime-gradient text-light-on-primary disabled:opacity-50"
             >
               {busy ? "Aguardando autorização Google…" : "Autorizar no Google e confirmar"}
-            </button>
+            </SpatialButton>
           </div>
         </Modal>
       )}

@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
@@ -295,7 +296,7 @@ function OfficialAgendaContent() {
                 ["week", "Esta Semana"],
                 ["month", "Mês"],
               ].map(([value, label]) => (
-                <button
+                <SpatialButton variant="primary"
                   key={value}
                   className={
                     "px-3 py-1.5 rounded-full text-label-sm font-semibold" +
@@ -310,17 +311,17 @@ function OfficialAgendaContent() {
                   }}
                 >
                   {label}
-                </button>
+                </SpatialButton>
               ))}
             </div>
             {canWrite && (
-              <button
+              <SpatialButton variant="primary"
                 className={primary}
                 disabled={busy || !!pending}
                 onClick={newDraft}
               >
                 Novo compromisso
-              </button>
+              </SpatialButton>
             )}
           </div>
         </div>
@@ -337,7 +338,7 @@ function OfficialAgendaContent() {
           <div className="flex flex-wrap gap-2">
             {Array.from({ length: 7 }, (_, i) => addDays(selected, i - 3)).map(
               (d) => (
-                <button
+                <SpatialButton variant="primary"
                   key={d}
                   className={
                     "rounded px-2.5 py-1 text-label-sm font-semibold " +
@@ -352,12 +353,12 @@ function OfficialAgendaContent() {
                   }}
                 >
                   {d.slice(8)}/{d.slice(5, 7)}
-                </button>
+                </SpatialButton>
               ),
             )}
           </div>
           {selected !== today && (
-            <button
+            <SpatialButton variant="outline"
               className={button}
               onClick={() => {
                 selectDate(today);
@@ -365,7 +366,7 @@ function OfficialAgendaContent() {
               }}
             >
               Retornar para Hoje
-            </button>
+            </SpatialButton>
           )}
         </div>
       </GlassPanel>
@@ -426,12 +427,12 @@ function OfficialAgendaContent() {
                         message="A fonte não respondeu. A cobertura está indisponível."
                         error
                       />
-                      <button
+                      <SpatialButton variant="outline"
                         className={button}
                         onClick={() => void q.refetch()}
                       >
                         Tentar novamente · {source}
-                      </button>
+                      </SpatialButton>
                     </>
                   )}
                 </div>
@@ -464,9 +465,9 @@ function OfficialAgendaContent() {
           ) : list.isError ? (
             <>
               <OperationFeedback error message={operationError(list.error)} />
-              <button className={button} onClick={() => void list.refetch()}>
+              <SpatialButton variant="outline" className={button} onClick={() => void list.refetch()}>
                 Recarregar agenda
-              </button>
+              </SpatialButton>
             </>
           ) : (
             <>
@@ -502,24 +503,24 @@ function OfficialAgendaContent() {
                     {item.endsAt ? " até " + displayDate(item.endsAt) : ""}
                   </p>
                   <p className={"text-body-sm " + muted}>{item.address}</p>
-                  <button
+                  <SpatialButton variant="outline"
                     className={button + " self-start"}
                     disabled={busy || !!pending || loadingDetail}
                     onClick={() => void edit(item.id)}
                   >
                     {canWrite ? "Editar compromisso" : "Ver compromisso"}
-                  </button>
+                  </SpatialButton>
                 </article>
               ))}
               <div className="flex justify-between gap-2">
-                <button
+                <SpatialButton variant="outline"
                   className={button}
                   disabled={cursors.length === 1}
                   onClick={() => setCursors((c) => c.slice(0, -1))}
                 >
                   Anterior
-                </button>
-                <button
+                </SpatialButton>
+                <SpatialButton variant="outline"
                   className={button}
                   disabled={!list.data.nextCursor}
                   onClick={() =>
@@ -527,7 +528,7 @@ function OfficialAgendaContent() {
                   }
                 >
                   Próxima
-                </button>
+                </SpatialButton>
               </div>
             </>
           )}
@@ -597,14 +598,14 @@ function OfficialAgendaContent() {
                   <p className="text-body-sm">
                     Conflito de revisão detectado. Seu rascunho foi conservado.
                   </p>
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     className={button}
                     disabled={busy}
                     onClick={() => void rebase()}
                   >
                     Recarregar revisão (mantendo rascunho)
-                  </button>
+                  </SpatialButton>
                 </div>
               )}
               <fieldset
@@ -674,17 +675,17 @@ function OfficialAgendaContent() {
                 </label>
               </fieldset>
               {canWrite && editing?.revision === "" && (
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   className={button}
                   disabled={busy}
                   onClick={() => void rebase()}
                 >
                   Carregar revisão confirmada
-                </button>
+                </SpatialButton>
               )}
               {canWrite && (
-                <button
+                <SpatialButton variant="primary"
                   className={primary}
                   disabled={busy || conflict || editing?.revision === ""}
                 >
@@ -693,7 +694,7 @@ function OfficialAgendaContent() {
                     : pending
                       ? "Repetir mesma operação"
                       : "Salvar compromisso"}
-                </button>
+                </SpatialButton>
               )}
             </form>
           ) : (

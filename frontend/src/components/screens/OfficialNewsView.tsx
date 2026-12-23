@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
@@ -103,9 +104,9 @@ function QueryStatus({ query }: { query: UseQueryResult<unknown> }) {
     return (
       <div role="alert" className="space-y-2">
         <p>{message(query.error)}</p>
-        <button className={button} onClick={() => void query.refetch()}>
+        <SpatialButton variant="outline" className={button} onClick={() => void query.refetch()}>
           Tentar novamente
-        </button>
+        </SpatialButton>
       </div>
     );
   if (query.isFetching && !query.data)
@@ -158,12 +159,12 @@ function PreferenceForm({
           Notícias na imprensa
         </label>
         {writable && (
-          <button
+          <SpatialButton variant="outline"
             className={button}
             disabled={official === saved.emailOfficial && news === saved.emailNews}
           >
             Salvar assinatura
-          </button>
+          </SpatialButton>
         )}
       </fieldset>
     </form>
@@ -216,7 +217,7 @@ export default function OfficialNewsView() {
       throw error;
     }
   }
-  const { start, end, category, archive } = filters;
+  const { start, end } = filters;
   const cursor = cursors.at(-1);
   const publication = section === "Publicações";
   const webMode = resultsMode === "web" && can("web.read");
@@ -320,7 +321,7 @@ export default function OfficialNewsView() {
       />
       <nav aria-label="Seções de Comunicação" className="flex flex-wrap gap-2">
         {sections.map((name) => (
-          <button
+          <SpatialButton variant="primary"
             key={name}
             className={
               section === name
@@ -334,7 +335,7 @@ export default function OfficialNewsView() {
             }}
           >
             {name}
-          </button>
+          </SpatialButton>
         ))}
       </nav>
       <p role="status" className="empty:hidden">
@@ -384,11 +385,25 @@ export default function OfficialNewsView() {
                   <select
                     className={field}
                     value={draft.category}
-                    onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+                    onChange={(e) => setDraft({ ...draft, category: e.target.value, source: "" })}
                   >
                     <option value="">Todas</option>
                     <option value="official">Oficiais</option>
                     <option value="news">Imprensa</option>
+                  </select>
+                </label>
+                <label>
+                  Fonte
+                  <select
+                    className={field}
+                    value={draft.source}
+                    onChange={(e) => setDraft({ ...draft, source: e.target.value, category: "" })}
+                  >
+                    <option value="">Todas as fontes</option>
+                    <option value="news">Web (imprensa)</option>
+                    <option value="camara">Câmara</option>
+                    <option value="senado">Senado</option>
+                    <option value="stf">STF</option>
                   </select>
                 </label>
                 <label className="flex items-center gap-2">
@@ -399,19 +414,19 @@ export default function OfficialNewsView() {
                   />
                   Anteriores ao início
                 </label>
-                <button className={button}>Aplicar filtros</button>
+                <SpatialButton variant="outline" className={button}>Aplicar filtros</SpatialButton>
               </form>
               {can("web.read") && (
                 <div role="group" aria-label="Origem das publicações" className="flex flex-wrap items-center gap-2 border-b border-light-outline-variant pb-4 dark:border-dark-outline-variant">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     className={resultsMode === "stored" ? button + " ring-2 ring-light-primary dark:ring-dark-primary" : button}
                     aria-pressed={resultsMode === "stored"}
                     onClick={() => setResultsMode("stored")}
                   >
                     Publicações registradas
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="primary"
                     type="button"
                     className={resultsMode === "web" ? button + " ring-2 ring-light-primary dark:ring-dark-primary" : button}
                     aria-pressed={resultsMode === "web"}
@@ -423,7 +438,7 @@ export default function OfficialNewsView() {
                     }}
                   >
                     {web.isFetching ? "Pesquisando…" : "Pesquisar na web"}
-                  </button>
+                  </SpatialButton>
                   {!webRangeValid && <p className={muted}>Selecione até 32 dias para pesquisar na web.</p>}
                 </div>
               )}
@@ -451,13 +466,13 @@ export default function OfficialNewsView() {
                   <div className="flex flex-wrap items-center gap-3">
                     <SourceLink url={publicationSourceUrl(row)} />
                     {!row.read && can("mark_read") && (
-                      <button
+                      <SpatialButton variant="outline"
                         className={button}
                         disabled={busy}
                         onClick={() => void mutate("read", { id: row.id })}
                       >
                         Marcar como lida
-                      </button>
+                      </SpatialButton>
                     )}
                   </div>
                 </article>
@@ -477,7 +492,7 @@ export default function OfficialNewsView() {
                 className="border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant"
               />
               </> : <>
-                <p className={muted}>Títulos do RSS entre {date(start)} e {date(end)}. A pesquisa usa apenas o período; categoria e histórico não se aplicam. O conteúdo das notícias não é lido.</p>
+                <p className={muted}>Títulos do RSS entre {date(start)} e {date(end)}. A pesquisa usa apenas o período; fonte, categoria e histórico não se aplicam. O conteúdo das notícias não é lido.</p>
                 <QueryStatus query={web} />
                 {web.data && (
                   <>
@@ -515,13 +530,13 @@ export default function OfficialNewsView() {
                 <>
                   <p className="tabular-nums">{state.data.unread} publicações não lidas no total</p>
                   {can("mark_read") && state.data.unread > 0 && (
-                    <button
+                    <SpatialButton variant="outline"
                       className={button}
                       disabled={busy}
                       onClick={() => void mutate("readAll")}
                     >
                       Marcar todas as publicações como lidas
-                    </button>
+                    </SpatialButton>
                   )}
                   {["camara", "senado", "stf", "news"].map((id) => {
                     const source = state.data.sources.find((item) => item.source === id);
@@ -551,16 +566,16 @@ export default function OfficialNewsView() {
                   Período selecionado de {date(start)} a {date(end)}.
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button className={button} disabled={busy} onClick={() => void mutate("runNow")}>
+                  <SpatialButton variant="outline" className={button} disabled={busy} onClick={() => void mutate("runNow")}>
                     Coletar hoje
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="outline"
                     className={button}
                     disabled={busy}
                     onClick={() => void mutate("backfillPeriod", { start, end })}
                   >
                     Coletar período
-                  </button>
+                  </SpatialButton>
                 </div>
               </GlassPanel>
             )}

@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 
 import { useEffect, useState } from "react";
@@ -48,18 +49,18 @@ export function LegislativeMonitorList({ selectedId, disabled, open, prepare, on
         </label>
       </div>
       {monitors.isPending ? <p role="status">Carregando monitores…</p> : monitors.isError ? (
-        <div><p role="alert">{monitors.error.message}</p><button type="button" onClick={() => void monitors.refetch()}>Tentar novamente</button></div>
+        <div><p role="alert">{monitors.error.message}</p><SpatialButton variant="outline" type="button" onClick={() => void monitors.refetch()}>Tentar novamente</SpatialButton></div>
       ) : !monitors.data?.items.length ? (
         <p>{filter === "active" ? "Nenhum monitor ativo neste gabinete." : "Nenhum monitor configurado neste gabinete."}</p>
       ) : (
         <ul className={styles.listRows}>
           {monitors.data.items.map(item => (
             <li key={item.id}>
-              <button type="button" aria-pressed={selectedId === item.id} disabled={disabled} onMouseEnter={() => intent.prepare(() => prepare(item.id, item.revision))} onMouseLeave={intent.cancel} onFocus={() => intent.prepare(() => prepare(item.id, item.revision))} onBlur={intent.cancel} onClick={() => { intent.cancel(); void open(item.id, item.revision); }}>
+              <SpatialButton variant="outline" type="button" aria-pressed={selectedId === item.id} disabled={disabled} onMouseEnter={() => intent.prepare(() => prepare(item.id, item.revision))} onMouseLeave={intent.cancel} onFocus={() => intent.prepare(() => prepare(item.id, item.revision))} onBlur={intent.cancel} onClick={() => { intent.cancel(); void open(item.id, item.revision); }}>
                 <strong>{item.topic}</strong>
                 <span>{item.enabled ? "Ativo" : "Desativado"} · Versão {item.revision}</span>
                 {item.lastRunAt && <small>Última consulta em {new Date(item.lastRunAt).toLocaleString("pt-BR")}</small>}
-              </button>
+              </SpatialButton>
             </li>
           ))}
         </ul>
@@ -82,7 +83,7 @@ export function LegislativeAlertList() {
         <Link href="/alertas?tipo=legislative">Central de Alertas</Link>
       </div>
       {feed.isError ? (
-        <div><p role="alert">{feed.error.message}</p><button type="button" onClick={() => void feed.refetch()}>Tentar novamente</button></div>
+        <div><p role="alert">{feed.error.message}</p><SpatialButton variant="outline" type="button" onClick={() => void feed.refetch()}>Tentar novamente</SpatialButton></div>
       ) : pages.pending ? <p role="status">Carregando alertas…</p> : !pages.events.length ? (
         <p>Nenhum alerta gerado. Novidades identificadas nas próximas consultas aparecerão aqui.</p>
       ) : (

@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { layoutMapLabels, type Point } from '@/lib/territory-map-labels';
 export const UF_IDS: Record<string, string> = {
@@ -271,13 +272,13 @@ export function GeometryMap({
           ))}
       </svg>
       {!decorative && selected && (
-        <button
+        <SpatialButton variant="outline"
           type="button"
           onClick={() => setZoomedTerritory(zoom ? undefined : selected)}
           className="absolute bottom-2 right-2 rounded-full border bg-card px-3 py-2 text-xs font-bold"
         >
           {zoom ? 'Ver mapa completo' : 'Aproximar território'}
-        </button>
+        </SpatialButton>
       )}
     </div>
   );

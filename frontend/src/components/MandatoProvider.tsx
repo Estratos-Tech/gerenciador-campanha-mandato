@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, Sparkles, X } from "lucide-react";
@@ -648,14 +649,14 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
               <Info className="w-4 h-4 text-light-primary dark:text-dark-primary shrink-0" />
             )}
             <span className="flex-1">{t.message}</span>
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
               aria-label="Fechar aviso"
               className="text-light-outline hover:text-light-on-surface dark:hover:text-dark-on-surface"
             >
               <X className="w-3.5 h-3.5" />
-            </button>
+            </SpatialButton>
           </div>
         ))}
       </div>
@@ -676,14 +677,14 @@ export function MandatoProvider({ children }: { children: React.ReactNode }) {
                   </p>
                 </div>
               </div>
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => setAiDrawerOpen(false)}
                 aria-label="Fechar painel"
                 className="w-8 h-8 rounded flex items-center justify-center hover:bg-light-surface-variant"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </SpatialButton>
             </div>
 
             <div className="flex flex-col gap-3 text-body-sm">

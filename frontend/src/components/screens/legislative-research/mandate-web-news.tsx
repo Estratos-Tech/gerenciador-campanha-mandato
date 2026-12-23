@@ -1,3 +1,4 @@
+import { SpatialButton } from '@/design-system';
 import { PaginatedList } from './PaginatedList';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink } from 'lucide-react';
@@ -94,7 +95,7 @@ export function MandateWebNews({ name, tenantId, publicQuery, freshOnly = false 
       <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void search(); }}>
         <label>De<input required disabled={loading} aria-label="Notícias na web: data inicial" className="legislative-field mt-2 dark:[color-scheme:dark]" type="date" value={start} onInput={e => { setStart(e.currentTarget.value); reset(); }} onChange={e => { setStart(e.target.value); reset(); }} /></label>
         <label>Até<input required disabled={loading} aria-label="Notícias na web: data final" className="legislative-field mt-2 dark:[color-scheme:dark]" type="date" min={start} value={end} onInput={e => { setEnd(e.currentTarget.value); reset(); }} onChange={e => { setEnd(e.target.value); reset(); }} /></label>
-        <button disabled={loading || !name || !start || !end} className="rounded-full border bg-light-primary dark:bg-dark-primary px-5 py-3 font-bold text-light-on-primary dark:text-dark-on-primary disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="submit">{freshOnly ? 'Pesquisar notícias sobre o tema' : 'Buscar notícias / carregar cache'}</button>
+        <SpatialButton variant="primary" disabled={loading || !name || !start || !end} className="rounded-full border bg-light-primary dark:bg-dark-primary px-5 py-3 font-bold text-light-on-primary dark:text-dark-on-primary disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="submit">{freshOnly ? 'Pesquisar notícias sobre o tema' : 'Buscar notícias / carregar cache'}</SpatialButton>
       </form>
       <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Até 32 dias por consulta, incluindo a data final. Somente título, data e link do Google News RSS, sem acesso ao conteúdo dos artigos. Cobertura limitada e sujeita a homônimos; não confirma menções no conteúdo.</p>
       <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{freshOnly ? 'Cada solicitação consulta o RSS pelo tema escolhido, sem cache persistente. Nenhuma notícia é enviada por e-mail e o link pode ser intermediário do RSS.' : 'A mesma pesquisa usa cache por 30 minutos após o sucesso; recarregar a página não reinicia o prazo. Outro período permite nova pesquisa. A identidade é confirmada pelo cadastro do cliente no servidor; o link pode ser intermediário do RSS.'}</p>
@@ -116,12 +117,12 @@ export function MandateWebNews({ name, tenantId, publicQuery, freshOnly = false 
               {row.title}<ExternalLink aria-hidden="true" className="ml-1 inline-block size-4 align-baseline" />
             </a>
           </h3>
-          <button type="button" title={`Copiar link para compartilhar: ${row.title}`} aria-label={`Copiar link para compartilhar: ${row.title}`}
+          <SpatialButton variant="outline" type="button" title={`Copiar link para compartilhar: ${row.title}`} aria-label={`Copiar link para compartilhar: ${row.title}`}
             disabled={loading || (copyFeedback?.index === index && copyFeedback.status === 'pending')}
             className="shrink-0 rounded-full border p-2 text-light-primary dark:text-dark-primary disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onClick={() => { void copyLink(row, index); }}>
             {copyFeedback?.index === index && copyFeedback.status === 'success' ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}
-          </button>
+          </SpatialButton>
         </div>
         <p><time dateTime={row.publishedAt}>{publicationDate.format(new Date(row.publishedAt))}</time></p>
         <p role="status" className="text-sm">{copyFeedback?.index === index ? copyFeedback.message : ''}</p>

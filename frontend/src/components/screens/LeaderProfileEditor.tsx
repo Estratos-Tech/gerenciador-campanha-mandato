@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PencilLine, X } from "lucide-react";
@@ -96,7 +97,7 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
       <span className="grid size-9 shrink-0 place-items-center rounded bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"><PencilLine size={20}/></span>
       <div className="min-w-0 flex-1"><h2 id="leader-edit-title" className="font-headline text-title-md">{titles[kind]}</h2>
         <p className={profileMuted + " break-words text-label-sm"}>{[leader.name,leader.municipalityNameDeclared].filter(Boolean).join(" • ")}</p></div>
-      <button type="button" disabled={busy || locked} aria-label="Fechar modal" onClick={cancel} className="grid size-8 place-items-center rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><X size={18}/></button>
+      <SpatialButton variant="outline" type="button" disabled={busy || locked} aria-label="Fechar modal" onClick={cancel} className="grid size-8 place-items-center rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><X size={18}/></SpatialButton>
     </header>
     {notice}
     <form onSubmit={save} autoComplete="off">
@@ -143,8 +144,8 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
       </fieldset>
       {error && <p role="alert" className="text-body-sm">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2 border-t border-light-outline-variant bg-light-surface-variant/50 px-gutter-lg py-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-variant/50">
-        <button type="button" disabled={busy || locked} className={profileButton} onClick={cancel}>Cancelar</button>
-        <button type="submit" disabled={busy || locked} className="rounded bg-light-primary px-4 py-2 text-label-sm font-semibold text-light-on-primary shadow-soft-btn dark:bg-dark-primary dark:text-dark-on-primary">{busy ? "Salvando…" : kind === "unlink" ? "Confirmar desvinculação" : kind === "removeNote" ? "Confirmar remoção" : "Salvar"}</button>
+        <SpatialButton variant="outline" type="button" disabled={busy || locked} className={profileButton} onClick={cancel}>Cancelar</SpatialButton>
+        <SpatialButton variant="primary" type="submit" disabled={busy || locked} className="rounded bg-light-primary px-4 py-2 text-label-sm font-semibold text-light-on-primary shadow-soft-btn dark:bg-dark-primary dark:text-dark-on-primary">{busy ? "Salvando…" : kind === "unlink" ? "Confirmar desvinculação" : kind === "removeNote" ? "Confirmar remoção" : "Salvar"}</SpatialButton>
       </div>
     </form>
   </dialog>;

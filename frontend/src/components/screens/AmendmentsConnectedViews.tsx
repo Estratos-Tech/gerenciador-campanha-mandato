@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { budgetSummaryOptions } from "@/lib/budget-query-options";
@@ -322,7 +323,7 @@ export function ConsultaEmendasConnectedView() {
           aria-label="Modo de exibição"
         >
           {(["cards", "table"] as const).map((mode) => (
-            <button
+            <SpatialButton variant="primary"
               key={mode}
               type="button"
               aria-pressed={view === mode}
@@ -343,10 +344,10 @@ export function ConsultaEmendasConnectedView() {
                 <List aria-hidden="true" size={14} />
               )}
               {mode === "cards" ? "Cartões" : "Tabela (9 col.)"}
-            </button>
+            </SpatialButton>
           ))}
         </div>
-        <button
+        <SpatialButton variant="primary"
           type="button"
           className="inline-flex items-center gap-1.5 rounded-sm bg-light-primary-container px-3 py-2 text-label-sm text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"
           aria-expanded={advanced}
@@ -357,8 +358,8 @@ export function ConsultaEmendasConnectedView() {
           <SlidersHorizontal aria-hidden="true" size={16} />
           Avançado ({activeFilters})
           <ChevronDown aria-hidden="true" size={16} className={advanced ? "rotate-180" : ""} />
-        </button>
-        <button
+        </SpatialButton>
+        <SpatialButton variant="outline"
           type="button"
           className="inline-flex items-center gap-1 rounded-sm px-2.5 py-2 text-label-sm text-light-outline hover:text-light-on-surface dark:text-dark-outline dark:hover:text-dark-on-surface"
           aria-label="Limpar filtros"
@@ -366,7 +367,7 @@ export function ConsultaEmendasConnectedView() {
         >
           <X aria-hidden="true" size={16} />
           Limpar
-        </button>
+        </SpatialButton>
       </div>
       {advanced && (
         <div
@@ -505,7 +506,7 @@ export function ConsultaEmendasConnectedView() {
           {count} emendas no filtro
         </span>
         {hasPermission("gabinete.integracoes.manage") && (
-          <button
+          <SpatialButton variant="outline"
             type="button"
             className={buttonClass}
             disabled={collectionActive || !allowed}
@@ -516,7 +517,7 @@ export function ConsultaEmendasConnectedView() {
               className={`mr-1 inline h-4 w-4 ${collectionActive ? "motion-safe:animate-spin" : ""}`}
             />
             Atualizar fontes
-          </button>
+          </SpatialButton>
         )}
       </div>
       {refreshError && (
@@ -525,15 +526,15 @@ export function ConsultaEmendasConnectedView() {
         </p>
       )}
     </GlassPanel>
-    {tracking.isError && !onlyTracked && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível consultar o acompanhamento.</p><button className={buttonClass+" mt-2"} onClick={() => void tracking.refetch()}>Tentar consultar acompanhamento</button></GlassPanel>}
+    {tracking.isError && !onlyTracked && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível consultar o acompanhamento.</p><SpatialButton variant="outline" className={buttonClass+" mt-2"} onClick={() => void tracking.refetch()}>Tentar consultar acompanhamento</SpatialButton></GlassPanel>}
     {loading && <LoadingIndicator>Carregando retrato das emendas…</LoadingIndicator>}
     {revalidating && <LoadingIndicator compact>Revalidando retrato salvo…</LoadingIndicator>}
-    {error && <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(error)}{keepPortrait && " O retrato salvo foi preservado com sua data de atualização."}</p><button className={buttonClass+" mt-2"} onClick={() => { void context.refetch(); if(rp==="RP6")void individual.refetch();else void collective.refetch(); }}>Tentar novamente</button></GlassPanel>}
+    {error && <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(error)}{keepPortrait && " O retrato salvo foi preservado com sua data de atualização."}</p><SpatialButton variant="outline" className={buttonClass+" mt-2"} onClick={() => { void context.refetch(); if(rp==="RP6")void individual.refetch();else void collective.refetch(); }}>Tentar novamente</SpatialButton></GlassPanel>}
     {!loading && !error && !allowed && <GlassPanel className="p-gutter-lg"><p role="status">{selectedYears.length ? "Exercício não autorizado para este gabinete." : "Selecione ao menos um exercício para consultar."}</p></GlassPanel>}
     {!loading && (!error || keepPortrait) && allowed && <>
       {rp !== "RP6" && <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">RP coletivo: valores institucionais não são cota exclusiva do parlamentar. O retrato pode ter cobertura parcial.</p>}
       {filtered.length === 0 && <GlassPanel className="p-gutter-lg text-center"><p>Nenhuma emenda corresponde ao filtro carregado.</p></GlassPanel>}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-headline text-title-md">{count} emendas na consulta</h2>{selectedUfs.map(item => <Badge key={item} tone="primary">{item}</Badge>)}{selectedMunicipalities.map(item => <Badge key={item} tone="primary">{item}</Badge>)}</div>{view === "cards" && <div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => setExpandedCodes(new Set(visibleRows.map(row => row.code)))}>Expandir todas</button><button className={buttonClass} onClick={() => setExpandedCodes(new Set())}>Recolher todas</button></div>}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-headline text-title-md">{count} emendas na consulta</h2>{selectedUfs.map(item => <Badge key={item} tone="primary">{item}</Badge>)}{selectedMunicipalities.map(item => <Badge key={item} tone="primary">{item}</Badge>)}</div>{view === "cards" && <div className="flex flex-wrap gap-2"><SpatialButton variant="outline" className={buttonClass} onClick={() => setExpandedCodes(new Set(visibleRows.map(row => row.code)))}>Expandir todas</SpatialButton><SpatialButton variant="outline" className={buttonClass} onClick={() => setExpandedCodes(new Set())}>Recolher todas</SpatialButton></div>}</div>
       {view === "cards" && <section className="flex flex-col gap-3" aria-label="Emendas consultadas">{visibleRows.map(row => <AmendmentConsultationCard key={`${row.code}:${row.rp}`} row={row} expanded={expandedCodes.has(row.code)} onExpandedChange={open => setExpandedCodes(current => { const next = new Set(current); if (open) next.add(row.code); else next.delete(row.code); return next; })} tracked={trackedCodes.has(row.code)} canTrack={hasPermission("orcamento.registros.write")} trackingDisabled={tracking.isPending || tracking.isError} trackingUnavailable={tracking.isError} trackingSaving={trackingWrites.has(`${trackingScope}:${row.code}`)} trackingError={trackingErrors[`${trackingScope}:${row.code}`]} onTrack={() => void toggleTracking(row)}/>)}</section>}
       {view === "table" && filtered.length > 0 && <GlassPanel className="overflow-hidden"><AmendmentConsultationTable rows={visibleRows}/></GlassPanel>}
       {filtered.length > 0 && <SpatialPagination
@@ -644,9 +645,9 @@ export function DetalheEmendaConnectedView() {
     {valid && !context.isPending && !context.isError && !allowed && <GlassPanel className="p-gutter-lg"><p role="alert">Emenda fora dos exercícios autorizados para este gabinete.</p></GlassPanel>}
     {allowed && collective && documents.isPending && <GlassPanel className="p-gutter-lg"><LoadingIndicator>Carregando documentos coletivos…</LoadingIndicator></GlassPanel>}
     {allowed && collective && documents.isError && <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(documents.error)}</p></GlassPanel>}
-    {allowed && collective && documents.data && <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Documentos da emenda coletiva</h2><p className="mt-2 text-body-sm">Vínculo institucional; nenhum valor representa cota pessoal do parlamentar ou crédito bancário.</p><div className="mt-4 flex flex-col gap-2">{documents.data.documents.map(item => <div key={item.document} className="rounded-md bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50"><p className="font-mono">{item.document} · {item.phase || "Fase não informada"} · {item.date || "Data não informada"}</p><button type="button" className="mt-2 font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => setSelectedDocument(item.document)}>Ver detalhes do documento</button></div>)}{documents.data.documents.length === 0 && <p>Nenhum documento publicado nesta página.</p>}</div><SpatialPagination label="Paginação dos documentos" page={documents.data.page} onPageChange={nextPage => { setSelectedDocument(null); setDocumentPage(nextPage); }} previousDisabled={documentPage <= 1} nextDisabled={!documents.data.hasMore} className="mt-3" /></GlassPanel>}
+    {allowed && collective && documents.data && <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Documentos da emenda coletiva</h2><p className="mt-2 text-body-sm">Vínculo institucional; nenhum valor representa cota pessoal do parlamentar ou crédito bancário.</p><div className="mt-4 flex flex-col gap-2">{documents.data.documents.map(item => <div key={item.document} className="rounded-md bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50"><p className="font-mono">{item.document} · {item.phase || "Fase não informada"} · {item.date || "Data não informada"}</p><SpatialButton variant="ghost" type="button" className="mt-2 font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => setSelectedDocument(item.document)}>Ver detalhes do documento</SpatialButton></div>)}{documents.data.documents.length === 0 && <p>Nenhum documento publicado nesta página.</p>}</div><SpatialPagination label="Paginação dos documentos" page={documents.data.page} onPageChange={nextPage => { setSelectedDocument(null); setDocumentPage(nextPage); }} previousDisabled={documentPage <= 1} nextDisabled={!documents.data.hasMore} className="mt-3" /></GlassPanel>}
     {allowed && !collective && details.isPending && <GlassPanel className="p-gutter-lg"><LoadingIndicator>Carregando evidências da emenda…</LoadingIndicator></GlassPanel>}
-    {allowed && !collective && details.isError && <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(details.error)}</p><button type="button" className={buttonClass} onClick={() => void details.refetch()}>Tentar novamente</button></GlassPanel>}
+    {allowed && !collective && details.isError && <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(details.error)}</p><SpatialButton variant="outline" type="button" className={buttonClass} onClick={() => void details.refetch()}>Tentar novamente</SpatialButton></GlassPanel>}
     {cardRow && <section aria-label={`Card da emenda ${code}`}>
       <AmendmentConsultationCard
         row={cardRow}
@@ -660,13 +661,13 @@ export function DetalheEmendaConnectedView() {
       />
     </section>}
     {details.data && <>
-      <div className="grid gap-gutter-md lg:grid-cols-2"><GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Registros das fontes</h2><div className="mt-4 flex flex-col gap-3">{details.data?.rows.map(item => <article key={`${item.source}:${item.id}`} className="rounded-md bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50"><div className="flex flex-wrap justify-between gap-2"><strong>{item.source}</strong><span>{item.date || "Data não informada"}</span></div><p>{item.status}</p><p>{item.detail}</p><p className="tabular-nums">Valor do registro: {label(item.amount)}</p>{item.source === "transparencia" && item.documentCode && <button type="button" className="mt-2 font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => setSelectedDocument(item.documentCode!)}>Ver detalhes do documento</button>}</article>)}{details.data?.rows.length === 0 && <p>Nenhum registro individual disponível nesta consulta.</p>}</div></GlassPanel>
+      <div className="grid gap-gutter-md lg:grid-cols-2"><GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Registros das fontes</h2><div className="mt-4 flex flex-col gap-3">{details.data?.rows.map(item => <article key={`${item.source}:${item.id}`} className="rounded-md bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50"><div className="flex flex-wrap justify-between gap-2"><strong>{item.source}</strong><span>{item.date || "Data não informada"}</span></div><p>{item.status}</p><p>{item.detail}</p><p className="tabular-nums">Valor do registro: {label(item.amount)}</p>{item.source === "transparencia" && item.documentCode && <SpatialButton variant="ghost" type="button" className="mt-2 font-semibold text-light-primary underline dark:text-dark-primary" onClick={() => setSelectedDocument(item.documentCode!)}>Ver detalhes do documento</SpatialButton>}</article>)}{details.data?.rows.length === 0 && <p>Nenhum registro individual disponível nesta consulta.</p>}</div></GlassPanel>
         <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Cobertura e proveniência</h2><div className="mt-4 flex flex-col gap-3 text-body-sm">{details.data?.sources.filter(item => isDisplayedAmendmentSource(item.source)).map(item => <p key={item.source}><strong>{item.source}</strong> · {item.status}<br/>{item.message}</p>)}{details.data?.provenance?.map(item => <p key={item.payloadHash} className="break-all"><FileText className="mr-1 inline h-4 w-4"/>{item.source} · SHA-256 {item.payloadHash}</p>)}</div></GlassPanel></div>
-      {hasPermission("orcamento.registros.write") && <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Anotação interna</h2><p className="mt-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A anotação fica no acompanhamento do gabinete e não altera registros oficiais.</p><textarea className={`${inputClass} mt-3 w-full`} rows={3} value={note} onChange={event => setNote(event.target.value)} aria-label="Nova anotação"/><div className="mt-3 flex items-center gap-3"><button type="button" className="rounded-md prime-gradient px-4 py-2 text-label-sm text-light-on-primary disabled:opacity-50" disabled={saving || !note.trim() || (tracked.data?.tracking as { active?: boolean } | undefined)?.active !== true} onClick={() => void saveNote()}>{saving ? "Salvando…" : "Registrar anotação"}</button>{tracked.isPending && <LoadingIndicator compact>Carregando acompanhamento…</LoadingIndicator>}</div>{tracked.data && (tracked.data.tracking as { active?: boolean } | undefined)?.active !== true && <p className="mt-2 text-label-sm">Ative o acompanhamento da emenda na consulta antes de registrar uma anotação.</p>}{saveError && <p role="alert" className="mt-2 text-light-error dark:text-dark-error">{saveError}</p>}</GlassPanel>}
+      {hasPermission("orcamento.registros.write") && <GlassPanel className="p-gutter-lg"><h2 className="font-headline text-title-md">Anotação interna</h2><p className="mt-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A anotação fica no acompanhamento do gabinete e não altera registros oficiais.</p><textarea className={`${inputClass} mt-3 w-full`} rows={3} value={note} onChange={event => setNote(event.target.value)} aria-label="Nova anotação"/><div className="mt-3 flex items-center gap-3"><SpatialButton variant="primary" type="button" className="rounded-md prime-gradient px-4 py-2 text-label-sm text-light-on-primary disabled:opacity-50" disabled={saving || !note.trim() || (tracked.data?.tracking as { active?: boolean } | undefined)?.active !== true} onClick={() => void saveNote()}>{saving ? "Salvando…" : "Registrar anotação"}</SpatialButton>{tracked.isPending && <LoadingIndicator compact>Carregando acompanhamento…</LoadingIndicator>}</div>{tracked.data && (tracked.data.tracking as { active?: boolean } | undefined)?.active !== true && <p className="mt-2 text-label-sm">Ative o acompanhamento da emenda na consulta antes de registrar uma anotação.</p>}{saveError && <p role="alert" className="mt-2 text-light-error dark:text-dark-error">{saveError}</p>}</GlassPanel>}
     </>}
-    {selectedDocument && allowed && <GlassPanel className="p-gutter-lg" aria-live="polite"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-headline text-title-md">Documento {selectedDocument}</h2><p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Detalhe consultado sob demanda no Portal da Transparência.</p></div><button type="button" className={buttonClass} onClick={() => setSelectedDocument(null)}>Fechar</button></div>
+    {selectedDocument && allowed && <GlassPanel className="p-gutter-lg" aria-live="polite"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-headline text-title-md">Documento {selectedDocument}</h2><p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Detalhe consultado sob demanda no Portal da Transparência.</p></div><SpatialButton variant="outline" type="button" className={buttonClass} onClick={() => setSelectedDocument(null)}>Fechar</SpatialButton></div>
       {selectedDocumentDetail.isPending && <div className="mt-3"><LoadingIndicator>Consultando documento…</LoadingIndicator></div>}
-      {selectedDocumentDetail.isError && <p role="alert" className="mt-3 text-body-sm">{amendmentErrorMessage(selectedDocumentDetail.error)} <button type="button" className="underline" onClick={() => void selectedDocumentDetail.refetch()}>Tentar novamente</button></p>}
+      {selectedDocumentDetail.isError && <p role="alert" className="mt-3 text-body-sm">{amendmentErrorMessage(selectedDocumentDetail.error)} <SpatialButton variant="ghost" type="button" className="underline" onClick={() => void selectedDocumentDetail.refetch()}>Tentar novamente</SpatialButton></p>}
       {selectedDocumentDetail.data && <div className="mt-3 space-y-3 text-body-sm"><p><strong>Favorecido da execução:</strong> {selectedDocumentDetail.data.beneficiary || "Não informado"}{selectedDocumentDetail.data.beneficiaryDocument ? ` · ${selectedDocumentDetail.data.beneficiaryDocument}` : ""}</p><p><strong>Fase e data:</strong> {selectedDocumentDetail.data.phase || "Não informada"} · {selectedDocumentDetail.data.date || "Não informada"}</p><p className="tabular-nums"><strong>Valor documental:</strong> {label(selectedDocumentDetail.data.amount)}</p><p><strong>Cobertura:</strong> {selectedDocumentDetail.data.finalBeneficiariesStatus === "complete" ? "API consultada; favorecidos finais publicados abaixo." : selectedDocumentDetail.data.finalBeneficiariesStatus === "not-applicable" ? "O favorecido informado não é intermediário." : selectedDocumentDetail.data.finalBeneficiariesStatus === "not-queried" ? "Somente CSV público; chave da API não configurada." : "API parcial ou indisponível; dado público preservado."}</p>{selectedDocumentDetail.data.finalBeneficiariesMessage && <p>{selectedDocumentDetail.data.finalBeneficiariesMessage}</p>}{selectedDocumentDetail.data.sourcePublishedAt && <p>CSV publicado em {selectedDocumentDetail.data.sourcePublishedAt}</p>}{selectedDocumentDetail.data.finalBeneficiaries.length > 0 && <div><h3 className="font-semibold">Favorecidos finais</h3><ul className="mt-2 space-y-2">{selectedDocumentDetail.data.finalBeneficiaries.map(person => <li key={person.id} className="rounded-md bg-light-surface-variant/50 p-3 dark:bg-dark-surface-variant/50">{person.name || "Nome não informado"} · {person.document || "Documento não informado"} · {person.municipality || "Município não informado"}/{person.uf || "UF não informada"} · <span className="tabular-nums">{label(person.amount)}</span></li>)}</ul></div>}<p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">O valor do documento não é parcela exclusiva da emenda e não confirma crédito bancário.</p></div>}
     </GlassPanel>}
   </div>;

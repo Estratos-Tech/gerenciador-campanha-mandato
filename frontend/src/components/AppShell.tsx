@@ -155,6 +155,7 @@ import {SpatialIconButton} from '@/design-system';
 import shellStyles from './navigation/figma-shell.module.css';
 import { FigmaNavigationList } from './navigation/FigmaNavigationList';
 import {ResearchDesignIcon} from './screens/legislative-research/ResearchDesignIcon';
+import { SpatialButton } from '@/design-system';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pageRefresh = usePageRefresh();
@@ -401,23 +402,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )}
             {user && (
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => void logOut()}
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm text-light-on-surface-variant hover:text-light-error"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sair</span>
-              </button>
+              </SpatialButton>
             )}
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={toggleDarkMode}
               aria-label={darkMode ? "Ativar modo claro" : "Alternar modo escuro"}
               className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:text-light-on-surface transition-colors duration-state-change"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            </SpatialButton>
           </div>
         </header>
 
@@ -459,14 +460,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span>Entrar (/entrar)</span>
                   </Link>
                   {firebaseConfigured && (
-                    <button
+                    <SpatialButton variant="outline"
                       type="button"
                       onClick={() => void signInWithGoogle()}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
                     >
                       <KeyRound className="w-4 h-4" />
                       <span>Entrar com Google</span>
-                    </button>
+                    </SpatialButton>
                   )}
                   <Link
                     href="/ativar-mandato"
@@ -493,13 +494,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     Entrar novamente
                   </Link>
                   {scenario === "revogado" && (
-                    <button
+                    <SpatialButton variant="outline"
                       type="button"
                       onClick={() => setScenario("real")}
                       className="px-3.5 py-2.5 rounded bg-light-surface-variant border border-light-outline-variant text-label-sm"
                     >
                       Restaurar contexto real
-                    </button>
+                    </SpatialButton>
                   )}
                 </div>
               </>
@@ -520,13 +521,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span>Ativar Mandato / Retomar Convite</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     onClick={() => void refreshSessionContext()}
                     className="px-3.5 py-2.5 rounded bg-light-surface-variant border border-light-outline-variant text-label-sm"
                   >
                     Revalidar acesso
-                  </button>
+                  </SpatialButton>
                 </div>
               </>
             ) : accessContext?.platformAdmin && !workspace ? (
@@ -556,7 +557,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Você está autenticado em <strong>{workspace?.tenantId}</strong>, mas nenhum destino foi liberado para o seu perfil atual.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => {
                       setScenario("real");
@@ -565,7 +566,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
                   >
                     Atualizar permissões
-                  </button>
+                  </SpatialButton>
                 </div>
               </>
             )}
@@ -579,7 +580,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className={`flex flex-col mp-shell frosted-screen-container ${shellStyles.shell} ${leadershipView ? "leadership-stitch-shell" : ""} ${isUmbrellaRoute ? "umbrella-stitch-shell" : ""}`} data-research-design={researchLayout ? "figma-22-853" : undefined} data-monitor-layout={pathname === "/monitoramento-legislativo" ? "true" : undefined}>
       <header className="sticky top-0 z-30 h-16 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md flex items-center justify-between gap-3">
         <div className="flex items-center gap-gutter-md min-w-0">
-          <button
+          <SpatialButton variant="outline"
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Abrir navegação"
@@ -588,7 +589,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="lg:hidden shrink-0 cursor-pointer inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-variant transition-colors duration-state-change"
           >
             <Menu className="w-4 h-4" />
-          </button>
+          </SpatialButton>
 
           <Link href="/dashboard" onMouseEnter={() => workspaceNavigation.prepare("/dashboard")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/dashboard")} onBlur={workspaceNavigation.cancel} className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             <span className="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
@@ -640,7 +641,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
             </Link>
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => void logOut()}
               title="Encerrar sessão"
@@ -648,7 +649,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="ml-1 inline-flex items-center justify-center w-8 h-8 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline hover:text-light-error transition-colors"
             >
               <LogOut className="w-4 h-4" />
-            </button>
+            </SpatialButton>
           </div>
         </div>
       </header>
@@ -662,14 +663,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <ArrowLeft className="w-4 h-4" />
               {currentScreen.id === "anotacoes-evento" && eventId ? "Voltar ao evento" : "Voltar à agenda"}
             </Link>
-          ) : <button
+          ) : <SpatialButton variant="outline"
             type="button"
             onClick={() => router.back()}
             aria-label="Voltar para página anterior"
             className="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant shadow-soft-btn shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
-          </button>}
+          </SpatialButton>}
 
           <nav aria-label="Histórico de navegação" className={shellStyles.breadcrumb}>
             <i aria-hidden="true" /><span>{currentScreen.macroLabel}</span><span>/</span>
@@ -679,7 +680,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {pathname === "/monitoramento-legislativo" ? <div id="monitor-tabs-slot" /> : <button
+          {pathname === "/monitoramento-legislativo" ? <div id="monitor-tabs-slot" /> : <SpatialButton variant="outline"
             type="button"
             onClick={handleRefresh}
             disabled={refreshing || pageRefresh?.busy || pageRefresh?.disabled}
@@ -687,8 +688,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing || pageRefresh?.busy ? "motion-safe:animate-spin" : ""}`} />
             <span>{pageRefresh?.busy ? "Atualizando…" : "Atualizar"}</span>
-          </button>}
-          {budgetView && budgetPdfExport && <button
+          </SpatialButton>}
+          {budgetView && budgetPdfExport && <SpatialButton variant="primary"
             type="button"
             disabled={budgetPdfExport.disabled}
             onClick={budgetPdfExport.open}
@@ -697,7 +698,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <FileText className="w-3.5 h-3.5" />
             <span>Exportar PDF</span>
-          </button>}
+          </SpatialButton>}
         </div>
         </>}
       </div>
@@ -730,21 +731,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {activeMacro === "legislativo" ? "Área legislativa" : currentScreen.macroLabel}
                 </span>
               )}
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => setSidebarCollapsed((c) => !c)}
                 aria-label={sidebarCollapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
                 className="inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline"
               >
                 {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-              </button>
+              </SpatialButton>
             </div>
 
             <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={currentScreen.route} collapsed={sidebarCollapsed} />
           </div>
 
           <div className="pt-3 mt-3 flex flex-col gap-1">
-            <button type="button" className={shellStyles.navigationItem} title="Abrir Assistentes Oficiais" aria-label="Abrir Assistentes Oficiais" onClick={() => setAiDrawerOpen(true)}><ResearchDesignIcon name="ai" />{!sidebarCollapsed && <span>Assistentes</span>}</button>
+            <SpatialButton variant="outline" type="button" className={shellStyles.navigationItem} title="Abrir Assistentes Oficiais" aria-label="Abrir Assistentes Oficiais" onClick={() => setAiDrawerOpen(true)}><ResearchDesignIcon name="ai" />{!sidebarCollapsed && <span>Assistentes</span>}</SpatialButton>
             {activeMacro !== "gestao" && activeMacro !== "sistema" && hasDestination("office.team") && <Link href="/gestao-acessos" onMouseEnter={() => workspaceNavigation.prepare("/gestao-acessos")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/gestao-acessos")} onBlur={workspaceNavigation.cancel} className={shellStyles.navigationItem}><ResearchDesignIcon name="team" />{!sidebarCollapsed && <span>Equipe &amp; Permissões</span>}</Link>}
             {hasDestination("office.integrations") && (
               <Link
@@ -796,28 +797,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {socialProfile ? <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-light-outline-variant bg-light-surface/85 px-gutter-lg py-3 backdrop-blur-md dark:border-dark-outline-variant dark:bg-dark-surface/85">
             <span className="text-label-sm uppercase text-light-outline dark:text-dark-on-surface-variant">Saúde das Fontes Oficiais</span>
             <span className="text-body-sm">Não consultada neste perfil</span>
-          </footer> : !researchLayout && pathname !== "/cadastro-proposicao" && pathname !== "/monitoramento-legislativo" && <footer className="absolute inset-x-0 bottom-0 mt-[100px] rounded-lg bg-light-surface/85 card-surface atomic-border backdrop-blur-md px-gutter-lg py-3 text-label-sm text-light-outline dark:text-dark-outline">
+          </footer> : budgetView && <footer className="rounded-lg bg-light-surface/85 card-surface atomic-border backdrop-blur-md px-gutter-lg py-3 text-label-sm text-light-outline dark:text-dark-outline">
             {pathname==="/consulta-emendas" && !isRouteDeniedByProjection && !sessionRevoked && hasPermission("orcamento.emendas.read") && pageRefresh?.sourceHealth && (
               <div className="mb-3 border-b border-light-outline-variant pb-3 dark:border-dark-outline-variant">
                 <OfficialSourceHealth {...pageRefresh.sourceHealth}/>
               </div>
             )}
-            {budgetView && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-light-outline-variant pb-3 dark:border-dark-outline-variant">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-label-sm uppercase">Saúde das Fontes Oficiais</span>
               {!pageRefresh?.sourceHealth && <span className="text-body-sm">Saúde não consultada neste recorte</span>}
-            </div>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>Mandato Prime · {!leadershipView && <>Exercício {fiscalYear} · </>}{tenantLabel}</span>
-              <div className="flex items-center gap-4">
-                <Link href="/meu-perfil" onMouseEnter={() => workspaceNavigation.prepare("/meu-perfil")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/meu-perfil")} onBlur={workspaceNavigation.cancel} className="hover:underline">Meu Perfil</Link>
-                <Link href="/app-shell" className="hover:underline">Permissões</Link>
-              </div>
             </div>
           </footer>}
         </div>
       </div>
 
-      {leadershipView && <button
+      {leadershipView && <SpatialButton variant="primary"
         type="button"
         onClick={() => setAiDrawerOpen(true)}
         aria-label="Abrir AI Mandato Coach"
@@ -825,7 +819,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         {socialProfile ? <Sparkles size={18}/> : <ResearchDesignIcon name="ai" />}
         <span className="hidden sm:inline">AI Mandato Coach</span>
-      </button>}
+      </SpatialButton>}
 
       {/* MOBILE NAVIGATION DRAWER */}
       {mounted &&
@@ -841,17 +835,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="w-72 max-w-[85vw] h-[100dvh] bg-light-surface dialog-surface border-r border-light-outline-variant dark:border-dark-outline-variant shadow-soft-premium p-4 overflow-y-auto flex flex-col gap-3">
               <div className="flex items-center justify-between pb-2 border-b border-light-outline-variant">
                 <span className="font-headline text-title-md">Mandato Prime</span>
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Fechar menu"
                   className="inline-flex items-center justify-center w-8 h-8 rounded hover:bg-light-surface-variant"
                 >
                   <X className="w-5 h-5" />
-                </button>
+                </SpatialButton>
               </div>
               {!currentScreen.id.startsWith("meu-resultado") && !politicalScreen && <label className="flex items-center gap-2 px-2 text-label-sm"><ResearchDesignIcon name="calendar" /><select aria-label="Exercício do gabinete no menu" value={fiscalYear} disabled={pageRefresh?.busy} onChange={event => setFiscalYear(event.target.value as FiscalYear)}>{["2024", "2025", "2026"].map(year => <option key={year} value={year}>Exercício {year}</option>)}</select></label>}
-              {leadershipView && <button type="button" className={shellStyles.navigationItem} onClick={()=>{setMobileMenuOpen(false);setAiDrawerOpen(true);}}><Sparkles size={18}/>AI Mandato Coach</button>}
+              {leadershipView && <SpatialButton variant="outline" type="button" className={shellStyles.navigationItem} onClick={()=>{setMobileMenuOpen(false);setAiDrawerOpen(true);}}><Sparkles size={18}/>AI Mandato Coach</SpatialButton>}
               <div className="flex flex-col gap-1">
                 <span className="text-label-sm text-light-outline px-2">Macroáreas</span>
                 {MACRO_AREAS.map((m) => {
@@ -875,8 +869,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="text-label-sm text-light-outline px-2">{currentScreen.macroLabel}</span>
                 <FigmaNavigationList groups={sidebarGroups} label={currentScreen.macroLabel} pathname={currentScreen.route} onNavigate={() => setMobileMenuOpen(false)} />
               </div>
-              <button type="button" className={shellStyles.navigationItem} aria-label="Abrir Assistentes Oficiais" onClick={() => {setMobileMenuOpen(false); setAiDrawerOpen(true);}}><ResearchDesignIcon name="ai" /><span>Assistentes</span></button>
-              <button
+              <SpatialButton variant="outline" type="button" className={shellStyles.navigationItem} aria-label="Abrir Assistentes Oficiais" onClick={() => {setMobileMenuOpen(false); setAiDrawerOpen(true);}}><ResearchDesignIcon name="ai" /><span>Assistentes</span></SpatialButton>
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
@@ -885,8 +879,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="mt-2 px-3 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
               >
                 Navegação Completa
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
@@ -896,7 +890,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <LogOut className="w-4 h-4" />
                 <span>Encerrar Sessão</span>
-              </button>
+              </SpatialButton>
             </div>
             <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
           </div>,

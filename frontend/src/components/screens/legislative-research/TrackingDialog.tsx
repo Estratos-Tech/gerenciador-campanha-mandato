@@ -1,4 +1,5 @@
 'use client';
+import { SpatialButton } from '@/design-system';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -67,18 +68,18 @@ export function TrackingDialog({ target, onClose }: { target: TrackingTarget; on
     <div className={styles.inner}>
       <header className={styles.header}>
         <div><p>Produção legislativa</p><h2 id="tracking-dialog-title">Tramitação da proposição</h2></div>
-        <button type="button" aria-label="Fechar tramitação" onClick={onClose} autoFocus><X size={20} /></button>
+        <SpatialButton variant="outline" type="button" aria-label="Fechar tramitação" onClick={onClose} autoFocus><X size={20} /></SpatialButton>
       </header>
       <div className={styles.body} aria-busy={loading}>
         {loading && <LoadingIndicator compact>Lendo registros oficiais da proposição…</LoadingIndicator>}
-        {error && <div role="alert" className={styles.notice}>{error} {allowed && <button type="button" onClick={() => void query.refetch()}>Tentar novamente</button>}</div>}
+        {error && <div role="alert" className={styles.notice}>{error} {allowed && <SpatialButton variant="outline" type="button" onClick={() => void query.refetch()}>Tentar novamente</SpatialButton>}</div>}
         {item && result && allowed && <>
           <div className={styles.intro}>
             <p className={styles.identifier}>{item.title} · ID oficial {item.id}</p>
             <h3>{item.summary || 'Ementa não informada pela fonte.'}</h3>
             <div className={styles.actions}>
               {officialUrl(item.url) && <a href={officialUrl(item.url)!} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={16} />Abrir proposição oficial</a>}
-              <button type="button" onClick={() => void query.refetch()}><RefreshCw size={16} />Atualizar tramitação</button>
+              <SpatialButton variant="outline" type="button" onClick={() => void query.refetch()}><RefreshCw size={16} />Atualizar tramitação</SpatialButton>
               {canMonitor && <Link href={'/monitoramento-legislativo?' + new URLSearchParams({ tema: item.title.slice(0, 100), house: item.house, id: item.id })}><GitBranch size={16} />Monitorar tramitação</Link>}
               {canDraft && <Link href={'/cadastro-proposicao?' + new URLSearchParams({ house: item.house, id: item.id })}><FilePenLine size={16} />Vincular a uma minuta</Link>}
             </div>
@@ -124,7 +125,7 @@ export function TrackingButton({ target, className, children }: {
   const [open, setOpen] = useState(false);
   const prefetch = useTrackingPrefetch();
   return <>
-    <button type="button" className={className} onClick={() => setOpen(true)} onMouseEnter={() => prefetch.prepare(target)} onMouseLeave={prefetch.cancel} onFocus={() => prefetch.prepare(target)} onBlur={prefetch.cancel}>{children || 'Ver tramitação'}</button>
+    <SpatialButton variant="outline" type="button" className={className} onClick={() => setOpen(true)} onMouseEnter={() => prefetch.prepare(target)} onMouseLeave={prefetch.cancel} onFocus={() => prefetch.prepare(target)} onBlur={prefetch.cancel}>{children || 'Ver tramitação'}</SpatialButton>
     {open && <TrackingDialog target={target} onClose={() => setOpen(false)} />}
   </>;
 }

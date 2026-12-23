@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { useState } from "react";
@@ -30,7 +31,7 @@ export function LeaderAmendmentsDetail({ leaderId }: { leaderId: string }) {
     getNextPageParam: (last: Page<Relation>) => last.nextAfterId ?? undefined,
   };
   const list = useInfiniteQuery(options);
-  if (list.isError) return <p role="alert">{list.error.message} <button onClick={() => void list.refetch()}>Tentar novamente</button></p>;
+  if (list.isError) return <p role="alert">{list.error.message} <SpatialButton variant="outline" onClick={() => void list.refetch()}>Tentar novamente</SpatialButton></p>;
   if (list.isPending) return <LoadingIndicator>Carregando vínculos de emendas…</LoadingIndicator>;
   return <div className="grid gap-3">
     <p>Pagamentos publicados das emendas vinculadas, quando disponíveis. O vínculo é uma declaração do gabinete.</p>
@@ -38,8 +39,8 @@ export function LeaderAmendmentsDetail({ leaderId }: { leaderId: string }) {
       ? <LinkedCard key={link.relationId} leaderId={leaderId} link={link} />
       : <p key={link.relationId}>Referência de emenda indisponível.</p>)}
     {!list.data.pages[0].items.length && <p>Nenhuma emenda vinculada pelo gabinete.</p>}
-    {list.hasNextPage && <button className={button} disabled={list.isFetchingNextPage}
-      onClick={() => void list.fetchNextPage()}>Carregar mais vínculos</button>}
+    {list.hasNextPage && <SpatialButton variant="outline" className={button} disabled={list.isFetchingNextPage}
+      onClick={() => void list.fetchNextPage()}>Carregar mais vínculos</SpatialButton>}
   </div>;
 }
 function LinkedCard({ leaderId, link }: { leaderId: string; link: Relation }) {
@@ -76,7 +77,7 @@ function LinkedCard({ leaderId, link }: { leaderId: string; link: Relation }) {
         Pagamento publicado da emenda ·{" "}
         {row.paid == null ? "Sem total confirmado" : money(row.paid)}
       </p>
-      <button
+      <SpatialButton variant="outline"
         className={button}
         aria-expanded={open}
         onFocus={() => void client.prefetchQuery(options)}
@@ -84,14 +85,14 @@ function LinkedCard({ leaderId, link }: { leaderId: string; link: Relation }) {
         onClick={() => setOpen(!open)}
       >
         Ver detalhes
-      </button>
+      </SpatialButton>
       {open &&
         (detail.isError ? (
           <p role="alert">
             {detail.error.message}{" "}
-            <button onClick={() => void detail.refetch()}>
+            <SpatialButton variant="outline" onClick={() => void detail.refetch()}>
               Tentar novamente
-            </button>
+            </SpatialButton>
           </p>
         ) : detail.data ? (
           <div className="legacy-emendaments">

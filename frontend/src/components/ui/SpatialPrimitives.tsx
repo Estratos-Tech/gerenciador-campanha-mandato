@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import {SpatialPanel, SpatialBadge} from "@/design-system";
+import { SpatialPanel, SpatialBadge, SpatialButton, SpatialIconButton } from "@/design-system";
 
 export function CursorCard({
   children,
@@ -36,12 +36,13 @@ export function CursorCard({
 export function GlassPanel({
   children,
   className = "",
-}: {
+  ...props
+}: React.HTMLAttributes<HTMLElement> & {
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <SpatialPanel className={`card-surface ${className}`}>
+    <SpatialPanel {...props} className={`card-surface ${className}`}>
       {children}
     </SpatialPanel>
   );
@@ -167,14 +168,15 @@ export function Modal({
               </p>
             )}
           </div>
-          <button
+          <SpatialIconButton
+            icon={<X className="w-4 h-4" aria-hidden="true" />}
+            label="Fechar janela"
+            variant="outline"
+            size="icon"
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela"
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            className="rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant cursor-pointer"
+          />
         </div>
         <div className="p-5 overflow-y-auto">{children}</div>
       </div>

@@ -1,14 +1,16 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import {useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Search } from 'lucide-react';
 import { SpatialChip } from '@/design-system';
 import { DropdownPanel } from './DropdownPanel';
+import { SpatialButton } from '@/design-system';
 
 export type SpatialOption<T extends string = string> = {
   value: T;
   label: string;
   description?: string;
+  avatar?: string;
 };
 
 const normalize = (value: string) =>
@@ -27,6 +29,7 @@ export function SpatialSelectField<T extends string>({
   help,
   error,
   placeholder = 'Selecione uma opção',
+  matchTriggerWidth = true,
 }: {
   label: string;
   value: T | '';
@@ -36,6 +39,7 @@ export function SpatialSelectField<T extends string>({
   help?: ReactNode;
   error?: ReactNode;
   placeholder?: string;
+  matchTriggerWidth?: boolean;
 }) {
   const selected = options.find(option => option.value === value);
   return <div className="mp-form-field">
@@ -46,8 +50,9 @@ export function SpatialSelectField<T extends string>({
       disabled={disabled}
       className="mp-select-trigger"
       panelClassName="mp-select-menu"
+      matchTriggerWidth={matchTriggerWidth}
     >{close => <div role="listbox" aria-label={label} className="mp-select-options">
-      {options.map(option => <button
+      {options.map(option => <SpatialButton variant="outline"
         type="button"
         role="option"
         aria-selected={option.value === value}
@@ -57,7 +62,7 @@ export function SpatialSelectField<T extends string>({
       >
         <span><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
         {option.value === value && <Check size={15} aria-hidden="true" />}
-      </button>)}
+      </SpatialButton>)}
     </div>}</DropdownPanel>
     {error ? <p role="alert" className="mp-field-error">{error}</p> : help && <p className="mp-field-help">{help}</p>}
   </div>;
@@ -73,6 +78,15 @@ export function SpatialMultiSelect<T extends string>({
   placeholder = 'Pesquisar e selecionar…',
   removeLabel = 'Remover seleção',
   variant = 'default',
+  trigger = 'button',
+  triggerLabel,
+  visual = 'default',
+  showAvatar = true,
+  showFooter = true,
+  chipsPosition = 'after',
+  showLabel = true,
+  matchTriggerWidth = false,
+  triggerClassName = '',
 }: {
   label: string;
   options: SpatialOption<T>[];
@@ -84,51 +98,113 @@ export function SpatialMultiSelect<T extends string>({
   removeLabel?: string;
   /** Form variant keeps the selected values visually attached to the trigger. */
   variant?: 'default' | 'form';
+  /** Input mode uses the text field itself as the opening/search trigger. */
+  trigger?: 'button' | 'input';
+  triggerLabel?: ReactNode;
+  /** People mode adds an avatar and places the selection check at the end. */
+  visual?: 'default' | 'people';
+  /** Allows the people-style component to be reused without photos/avatars. */
+  showAvatar?: boolean;
+  /** Shows the optional selection summary and footer actions. */
+  showFooter?: boolean;
+  chipsPosition?: 'before' | 'after';
+  showLabel?: boolean;
+  matchTriggerWidth?: boolean;
+  triggerClassName?: string;
 }) {
   const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
   const filtered = useMemo(() => {
     const term = normalize(query);
     return options.filter(option => normalize(`${option.label} ${option.value} ${option.description || ''}`).includes(term));
   }, [options, query]);
   const toggle = (option: T) => onChange(value.includes(option) ? value.filter(item => item !== option) : [...value, option]);
   const selected = value.map(item => options.find(option => option.value === item) || { value: item, label: item });
-  const triggerLabel = value.length ? `${value.length} selecionada${value.length === 1 ? '' : 's'}` : 'Nenhuma selecionada';
+  const selectedLabel = value.length ? `${value.length} selecionada${value.length === 1 ? '' : 's'}` : 'Nenhuma selecionada';
+  const buttonLabel = triggerLabel ?? <span className="mp-select-value">{selectedLabel}</span>;
 
-  return <div className="mp-form-field">
-    <span className="mp-form-label">{label}</span>
-    <DropdownPanel
-      label={<span className="mp-select-value">{triggerLabel}</span>}
+  useEffect(() => {
+    if (trigger !== 'input' || !open) return;
+    const outside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open, trigger]);
+
+  const panelContent = (close: () => void) => <div className={`mp-multiselect-panel ${visual === 'people' ? 'mp-multiselect-people' : ''}`}>
+    {trigger !== 'input' && <div className="mp-multiselect-search-wrap"><Search size={15} aria-hidden="true" /><input
+      type="search"
+      autoFocus
+      value={query}
+      onChange={event => setQuery(event.target.value)}
+      placeholder={placeholder}
+      aria-label={`Buscar ${label.toLowerCase()}`}
+      className="mp-multiselect-search"
+    /></div>}
+    <div role="listbox" aria-label={`${label} disponíveis`} aria-multiselectable="true" className="mp-multiselect-options">
+      {filtered.map(option => <SpatialButton variant="outline"
+        type="button"
+        role="option"
+        aria-selected={value.includes(option.value)}
+        key={option.value}
+        className="mp-multiselect-option"
+        onClick={() => toggle(option.value)}
+      >
+        {visual === 'people' && showAvatar && <span className="mp-multiselect-avatar" aria-hidden="true">{option.avatar ? <img src={option.avatar} alt="" /> : option.label.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</span>}
+        <span><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
+        <span className="mp-checkbox-mark" aria-hidden="true">{value.includes(option.value) && <Check size={13} />}</span>
+      </SpatialButton>)}
+      {!filtered.length && <p role="status" className="mp-field-help">Nenhuma opção corresponde à busca.</p>}
+    </div>
+    {showFooter && <div className="mp-multiselect-footer"><span>{value.length} selecionada(s)</span><SpatialButton variant="outline" type="button" className="mp-link-button" onClick={() => onChange([])}>Limpar seleção</SpatialButton><SpatialButton variant="outline" type="button" className="mp-link-button" onClick={close}>Concluir</SpatialButton></div>}
+  </div>;
+
+  return <div className="mp-form-field" ref={rootRef}>
+    {showLabel && <span className="mp-form-label">{label}</span>}
+    {chipsPosition === 'before' && <div className={`mp-selection-chips ${variant === 'form' ? 'mp-selection-chips-form' : ''}`} aria-label={`${label} selecionadas`}>
+      {selected.map(option => <SpatialChip key={option.value} removeLabel={`${removeLabel}: ${option.label}`} onRemove={() => toggle(option.value)}>{option.label}</SpatialChip>)}
+    </div>}
+    {trigger === 'input' ? <div className="mp-multiselect-input-root">
+      <div className="mp-multiselect-input-wrap">
+        <Search size={15} aria-hidden="true" />
+        <input
+          type="search"
+          disabled={disabled}
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={event => { setQuery(event.target.value); setOpen(true); }}
+          placeholder={placeholder}
+          aria-label={label}
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          aria-autocomplete="list"
+          role="combobox"
+          className="mp-multiselect-search"
+        />
+      </div>
+      {open && <div id={panelId} role="dialog" aria-modal="false" aria-label={`${label} opções`} className="mp-multiselect-inline-panel">{panelContent(() => setOpen(false))}</div>}
+    </div> : <DropdownPanel
+      label={buttonLabel}
       panelLabel={label}
       disabled={disabled}
-      className={`mp-select-trigger ${variant === 'form' ? 'mp-select-trigger-form' : ''}`}
+      className={`mp-select-trigger ${variant === 'form' ? 'mp-select-trigger-form' : ''} ${triggerClassName}`}
       panelClassName="mp-select-menu"
-    >{close => <div className="mp-multiselect-panel">
-      <div className="mp-multiselect-search-wrap"><Search size={15} aria-hidden="true" /><input
-        type="search"
-        autoFocus
-        value={query}
-        onChange={event => setQuery(event.target.value)}
-        placeholder={placeholder}
-        aria-label={`Buscar ${label.toLowerCase()}`}
-        className="mp-multiselect-search"
-      /></div>
-      <div role="listbox" aria-label={`${label} disponíveis`} aria-multiselectable="true" className="mp-multiselect-options">
-        {filtered.map(option => <button
-          type="button"
-          role="option"
-          aria-selected={value.includes(option.value)}
-          key={option.value}
-          className="mp-multiselect-option"
-          onClick={() => toggle(option.value)}
-        >
-          <span className="mp-checkbox-mark" aria-hidden="true">{value.includes(option.value) && <Check size={13} />}</span>
-          <span><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
-        </button>)}
-        {!filtered.length && <p role="status" className="mp-field-help">Nenhuma opção corresponde à busca.</p>}
-      </div>
-      <div className="mp-multiselect-footer"><span>{value.length} selecionada(s)</span><button type="button" className="mp-link-button" onClick={() => onChange([])}>Limpar seleção</button><button type="button" className="mp-link-button" onClick={close}>Concluir</button></div>
-    </div>}</DropdownPanel>
-    {!!selected.length && <div className={`mp-selection-chips ${variant === 'form' ? 'mp-selection-chips-form' : ''}`} aria-label={`${label} selecionadas`}>
+      matchTriggerWidth={matchTriggerWidth}
+    >{panelContent}</DropdownPanel>}
+    {chipsPosition === 'after' && !!selected.length && <div className={`mp-selection-chips ${variant === 'form' ? 'mp-selection-chips-form' : ''}`} aria-label={`${label} selecionadas`}>
       {selected.map(option => <SpatialChip key={option.value} removeLabel={`${removeLabel}: ${option.label}`} onRemove={() => toggle(option.value)}>{option.label}</SpatialChip>)}
     </div>}
     {help && <p className="mp-field-help">{help}</p>}

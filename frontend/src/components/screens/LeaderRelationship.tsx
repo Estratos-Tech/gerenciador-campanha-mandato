@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -151,13 +152,13 @@ export function LeaderContacts({ leaderId }: { leaderId: string }) {
   });
   if (result.isError)
     return (
-      <button
+      <SpatialButton variant="ghost"
         type="button"
         className="text-label-sm underline"
         onClick={() => void result.refetch()}
       >
         Tentar consultar contatos novamente
-      </button>
+      </SpatialButton>
     );
   if (!result.data)
     return <p className="text-label-sm">Consultando contatos…</p>;
@@ -230,13 +231,13 @@ export function LeaderPhoto({
   });
   if (photo.isError)
     return (
-      <button
+      <SpatialButton variant="ghost"
         type="button"
         className="text-label-sm underline"
         onClick={() => void photo.refetch()}
       >
         Tentar carregar foto novamente
-      </button>
+      </SpatialButton>
     );
   return photo.data ? (
     <img
@@ -254,9 +255,9 @@ export function LeaderGallery({ leaderId }: { leaderId: string }) {
   const photos = useQuery(leaderPhotosQuery(leaderId, pages.at(-1) ?? null));
   if (photos.isError)
     return (
-      <button onClick={() => void photos.refetch()}>
+      <SpatialButton variant="outline" onClick={() => void photos.refetch()}>
         Tentar consultar fotos novamente
-      </button>
+      </SpatialButton>
     );
   if (!photos.data) return <p role="status">Carregando fotos…</p>;
   const { items, next } = photos.data;

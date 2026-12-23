@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
@@ -166,7 +167,7 @@ export function MyResultOverview({
                 ))}
               </select>
             </label>
-            <button
+            <SpatialButton variant="outline"
               type="button"
               className={button}
               disabled={loading || refreshing || busy}
@@ -175,7 +176,7 @@ export function MyResultOverview({
             >
               <RefreshCw className={`h-4 w-4 ${loading || refreshing ? "motion-safe:animate-spin" : ""}`} />
               Atualizar
-            </button>
+            </SpatialButton>
             <a
               className={button}
               href="https://www.tse.jus.br/eleicoes/resultados-eleicoes"
@@ -186,7 +187,7 @@ export function MyResultOverview({
               Conferir no TSE
             </a>
             {canManage && data && !data.parliamentarian && selectedYear === 2026 && (
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 className={`${button} prime-gradient text-light-on-primary`}
                 disabled={loading || busy}
@@ -194,7 +195,7 @@ export function MyResultOverview({
               >
                 <Settings2 className="h-4 w-4" />
                 Vincular candidatura
-              </button>
+              </SpatialButton>
             )}
           </div>
         }
@@ -393,7 +394,7 @@ export function MyResultOverview({
                   </p>
                 </div>
               </div>
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 className={button}
                 disabled={territoryLoading}
@@ -401,7 +402,7 @@ export function MyResultOverview({
               >
                 <RefreshCw className={`h-4 w-4 ${territoryLoading ? "animate-spin" : ""}`} />
                 {territoryLoading ? "Consultando..." : "Consultar distribuição"}
-              </button>
+              </SpatialButton>
             </div>
             {!!rows.length && (
               <>
@@ -436,13 +437,13 @@ export function MyResultOverview({
                   <p className="mt-3 text-body-sm">Nenhum local corresponde à busca.</p>
                 )}
                 {filtered.length > visibleCount && (
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     className={`${button} mt-4`}
                     onClick={() => setVisibleCount(count => count + 24)}
                   >
                     Mostrar mais locais
-                  </button>
+                  </SpatialButton>
                 )}
               </>
             )}
