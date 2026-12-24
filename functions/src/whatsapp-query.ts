@@ -1,6 +1,6 @@
 import {Module,modules} from './whatsapp-assistant-core';
 import {stateByIbgeCode} from './amendment-territory';
-export type Query={module:Module;search?:string;status?:string;year?:number;years?:number[];groupBy?:'uf'|'municipality'|'ministry';turn?:number;offset?:number;id?:string;format?:'txt';rp?:string;beneficiary?:string;minAmount?:number;maxAmount?:number;date?:string;endDate?:string;source?:'parlamentar'|'camara'|'senado'|'stf';view?:'inventory'|'records'|'votes'|'laws'|'items'|'document'|'executive';uf?:string;municipality?:string;office?:string;execution?:'paid'|'committed'|'afterCommitment'|'awaitingPayment'|'uncommitted'|'unpaid'|'partialPayment'|'fullPayment'|'incompletePayment';documentCode?:string};
+export type Query={module:Module;search?:string;status?:string;year?:number;years?:number[];groupBy?:'uf'|'municipality'|'ministry';turn?:number;offset?:number;id?:string;format?:'txt';rp?:string;beneficiary?:string;minAmount?:number;maxAmount?:number;date?:string;endDate?:string;source?:'parlamentar'|'camara'|'senado'|'stf';view?:'inventory'|'records'|'votes'|'laws'|'items'|'document'|'executive'|'bankOrders'|'orderProposal'|'savedExecution';uf?:string;municipality?:string;office?:string;execution?:'paid'|'committed'|'afterCommitment'|'awaitingPayment'|'uncommitted'|'unpaid'|'partialPayment'|'fullPayment'|'incompletePayment';documentCode?:string};
 export const validExecutiveYear=(year:unknown):year is number=>typeof year==='number'&&Number.isInteger(year)&&year>=2009&&year<=new Date().getFullYear();
 export function validExecutiveYears(q:Pick<Query,'year'|'years'>){
  if(q.year!==undefined&&q.years!==undefined)return false;
@@ -35,7 +35,8 @@ export function parseQuery(raw:string,allowed:readonly string[]):Query|null{
  for(const k of ['date','endDate'])if(q[k]!==undefined&&!validDate(q[k]))return null;
  if(q.endDate&&(!q.date||q.endDate<q.date||Date.parse(q.endDate)-Date.parse(q.date)>30*86400000))return null;
  if(q.source!==undefined&&(q.module!=='agenda'||!['parlamentar','camara','senado','stf'].includes(q.source)))return null;
- const views:Partial<Record<Module,string[]>>={emendas:['inventory','records','executive'],agenda:['records','votes','laws'],pagamentos:['records','items'],propostas:['records','document']};
+ const views:Partial<Record<Module,string[]>>={emendas:['inventory','records','executive','bankOrders','orderProposal','savedExecution'],agenda:['records','votes','laws'],pagamentos:['records','items'],propostas:['records','document']};
+ if(['bankOrders','orderProposal','savedExecution'].includes(q.view) && (!/^20\d{10}$/.test(q.id||'')||q.year!==Number(q.id.slice(0,4))||Object.keys(q).some(k=>!['module','view','id','year','format','documentCode'].includes(k))))return null;
  if(q.view!==undefined&&!views[q.module as Module]?.includes(q.view))return null;
  if(typeof q.uf==='string')q.uf=q.uf.toUpperCase();
  if(q.view==='executive'&&!validExecutiveQuery(q))return null;

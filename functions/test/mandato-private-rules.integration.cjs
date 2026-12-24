@@ -15,8 +15,10 @@ function client(authenticated){
 }
 after(async()=>{await Promise.all(apps.map(deleteApp));await db.terminate();});
 async function denyAll(firestore){
- const paths=[`mandatoPlans/${randomUUID()}/versions/1`,`mandatoBillingAgreements/${tenant}/private/fixture`,`mandatoBillingCharges/${randomUUID()}/entries/fixture`,`mandatoBillingOperations/${uid}/operations/${randomUUID()}`,`mandatoBillingAudit/${randomUUID()}`,`mandatoDeploymentTokens/${randomUUID()}`,`mandatoMembershipTokens/${randomUUID()}`,`mandatoMembershipOperators/${uid}/operations/${randomUUID()}`,`mandatoGovernance/${tenant}/v2Cutovers/${randomUUID()}/members/${uid}`,`mandatoLegislative/${tenant}/drafts/fixture`,`mandatoLegislativeJobs/${randomUUID()}`,
+ const paths=[`platformEmailTestRateLimits/${uid}`,`platformEmailDeliveries/${randomUUID()}`,`accountEmailOperations/${uid}/operations/${randomUUID()}`,`accountEmailRateLimits/${uid}`,`mandatoPlans/${randomUUID()}/versions/1`,`mandatoBillingAgreements/${tenant}/private/fixture`,`mandatoBillingCharges/${randomUUID()}/entries/fixture`,`mandatoBillingOperations/${uid}/operations/${randomUUID()}`,`mandatoBillingAudit/${randomUUID()}`,`mandatoDeploymentTokens/${randomUUID()}`,`mandatoMembershipTokens/${randomUUID()}`,`mandatoMembershipOperators/${uid}/operations/${randomUUID()}`,`mandatoGovernance/${tenant}/v2Cutovers/${randomUUID()}/members/${uid}`,`mandatoLegislative/${tenant}/drafts/fixture`,`mandatoLegislativeJobs/${randomUUID()}`,
   `mandatoPolitical/${tenant}/leaderProfiles/fixture`,`mandatoEvents/${tenant}/events/fixture`,
+  `instagramConnections/${tenant}`,`instagramOauthStates/${randomUUID()}`,`instagramAccountClaims/${randomUUID()}`,
+  `mandatoMyResultOperations/${tenant}/operators/${uid}/receipts/${randomUUID()}`,
   `mandatoEvents/${tenant}/events/fixture/registrations/fixture`,`mandatoEvents/${tenant}/events/fixture/photos/fixture`,
   `mandatoEvents/${tenant}/noticeOperators/${uid}/notices/fixture`,
   `mandatoEventInvites/${randomUUID()}`,`mandatoRegistrationCapabilities/${randomUUID()}`,

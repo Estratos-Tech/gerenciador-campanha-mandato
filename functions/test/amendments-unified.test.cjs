@@ -14,8 +14,10 @@ test('explicit zero requires payment and remaining-payable coverage; conflicting
 test('short identifiers and codes from another year are never cross-source linked',()=>{assert.equal(mergeAmendments([{...base,amendment:'0004'},{...base,source:'siop',amendment:'0004'}],2025).length,2);assert.equal(mergeAmendments([base,{...base,source:'siop'}],2024).length,2);});
 test('duplicate evidence cannot inflate a result',()=>{assert.equal(mergeAmendments([base,base],2025)[0].rows.length,1);});
 test('unified search keeps public data when credentialed sources are unavailable',async()=>{
- const old=global.fetch;global.fetch=async()=>new Response(JSON.stringify({data:[{id_plano_acao:1,numero_emenda_parlamentar_plano_acao:202543600004,nome_parlamentar_emenda_plano_acao:'Dr. Fernando Máximo',codigo_parlamentar_emenda_plano_acao:4360}],total_pages:1}));
- try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',year:2025,authorCode:'4360',enabled:false},false,1);assert.equal(r.total,1);assert.equal(r.partial,true);assert.equal(r.sources.filter(s=>s.status==='pending').length,2);assert.equal(r.rows[0].paid,null);}finally{global.fetch=old;}
+ const old=global.fetch,portal=require('../lib/amendments-public-portal'),original=portal.collectPublicPortal;
+ portal.collectPublicPortal=async()=>({rows:[]});
+ global.fetch=async()=>new Response(JSON.stringify({data:[{id_plano_acao:1,numero_emenda_parlamentar_plano_acao:202543600004,nome_parlamentar_emenda_plano_acao:'Dr. Fernando Máximo',codigo_parlamentar_emenda_plano_acao:4360}],total_pages:1}));
+ try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',year:2025,authorCode:'4360',enabled:false},false,1);assert.equal(r.total,1);assert.equal(r.partial,true);assert.equal(r.rows[0].paid,null);}finally{global.fetch=old;portal.collectPublicPortal=original;}
 });
 test('Portal catalog spelling differences preserve exact year and author isolation',()=>{
  const {portalAuthorName,portalBelongs}=require('../lib/amendments-core');
@@ -26,14 +28,11 @@ test('Portal catalog spelling differences preserve exact year and author isolati
  assert.equal(portalBelongs(c,{nomeAutor:'FERNANDO MAXIMO',codigoEmenda:'202443600004'}),false);
  assert.equal(portalBelongs(c,{nomeAutor:'FERNANDO MAXIMO',codigoEmenda:'43600004'}),false);
 });
-test('UI-scoped author retrieves Portal payment despite catalog title and accents',async()=>{
- const old=global.fetch;let queried=false;
- global.fetch=async url=>{const u=new URL(url);if(u.hostname==='api.portaldatransparencia.gov.br'){
-   if(u.pathname.includes('/emendas/documentos/'))return new Response(JSON.stringify(u.searchParams.get('pagina')==='1'?[{codigoDocumento:'170001000012025OB000001',fase:'Pagamento',data:'03/11/2026',especieTipo:'Original'}]:[]));
-   queried=true;assert.equal(u.searchParams.get('nomeAutor'),'FERNANDO MAXIMO');
-   return new Response(JSON.stringify(u.searchParams.get('pagina')==='1'?[
-     {codigoEmenda:'202543600004',nomeAutor:'FERNANDO MAXIMO',valorPago:'1.386.000,00',valorRestoPago:'0,00'},
-     {codigoEmenda:'202599990004',nomeAutor:'FERNANDO MAXIMO',valorPago:'9.000.000,00'}]:[]));
- }return new Response(JSON.stringify({data:[],total_pages:1}));};
- try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',authorCode:'4360',year:2025,portalKey:'test',enabled:false},false,1);assert.equal(queried,true);assert.equal(r.total,1);assert.equal(r.rows[0].paid,1386000);assert.match(r.rows[0].rows.find(row=>row.source==='transparencia').detail,/R\$\s*1\.386\.000,00/);assert.equal(r.rows[0].lastPaymentDate,'2026-11-03');assert.equal(r.rows[0].paymentStatus,'Pagamento registrado');}finally{global.fetch=old;}
+test('token does not replace public Portal totals or require API in unified search',async()=>{
+ const old=global.fetch,portal=require('../lib/amendments-public-portal'),original=portal.collectPublicPortal;let queried=false;
+ portal.collectPublicPortal=async()=>({rows:[
+  {id:'emenda-202543600004',source:'transparencia',amendment:'202543600004',beneficiary:'',amount:null,status:'Emenda',date:'',paid:1386000,committed:1500000,settled:1400000,remainsPaid:0,detail:'CSV oficial',payment:false},
+  {id:'public-doc-1',source:'transparencia',amendment:'202543600004',beneficiary:'',amount:null,documentCode:'170001000012025OB000001',status:'Pagamento',date:'03/11/2026',payment:true,detail:'Documento oficial'}]});
+ global.fetch=async url=>{if(new URL(url).hostname==='api.portaldatransparencia.gov.br')queried=true;return new Response(JSON.stringify({data:[],total_pages:1}));};
+ try{const r=await unifiedSearch({name:'Dr. Fernando Máximo',authorCode:'4360',year:2025,portalKey:'test',enabled:false},false,1);assert.equal(queried,false);assert.equal(r.total,1);assert.equal(r.rows[0].paid,1386000);assert.equal(r.rows[0].lastPaymentDate,'2026-11-03');assert.equal(r.rows[0].paymentStatus,'Pagamento registrado');}finally{global.fetch=old;portal.collectPublicPortal=original;}
 });

@@ -25,6 +25,7 @@ const db = getFirestore(
 after(() => db.terminate());
 const permissions = V2_PERMISSIONS.map((p) => p.id).sort();
 const cpf = "52998224725";
+const { electoralBindingKey, parliamentarianKey } = require('../lib/mandato-my-result-identity');
 const reason = (r) => (e) => e.details?.reason === r;
 async function setup() {
   const uid = randomUUID();
@@ -96,6 +97,52 @@ const accepted = async (f) => {
   return uid;
 };
 
+test("C10 salvar funcionalidades propaga teto sem alterar acordo, preço ou fatura emitida", async () => {
+  const { readMandatoPlanCeiling } = require("../lib/mandato-plan-entitlements");
+  const f = await setup();
+  await activate(f);
+  await accepted(f);
+  const tenantId = f.deployment.resourceId;
+  f.setTime("2026-02-01T12:00:00Z");
+  const invoice = await f.mut({ action: "generateInvoice", tenantId, competence: "2026-02" });
+  const agreementRef = db.doc(`mandatoBillingAgreements/${tenantId}`);
+  const chargeRef = db.doc(`mandatoBillingCharges/${invoice.resourceId}`);
+  const beforeAgreement = (await agreementRef.get()).data(), beforeCharge = (await chargeRef.get()).data();
+  const ceiling = () => db.runTransaction(async tx => readMandatoPlanCeiling(db, tx, tenantId,
+    (await tx.get(db.doc(`tenants/${tenantId}`))).data()));
+  assert.ok(!(await ceiling()).has("umbrella.manage"));
+  await f.mut({ action: "savePlan", planId: f.planId, expectedRevision: 1, status: "active",
+    plan: { ...f.plan, monthlyAmountCents: 90000, permissionIds: [...permissions, "umbrella.manage"] } });
+  assert.ok((await ceiling()).has("umbrella.manage"));
+  const targetPlanId = randomUUID();
+  await f.mut({ action: "savePlan", planId: targetPlanId, expectedRevision: null, status: "active", plan: f.plan });
+  const downgrade = { tenantId, planId: targetPlanId, planRevision: 1, effectiveCompetence: "2027-01" };
+  const preview = await f.call({ action: "previewPlanChange", ...downgrade });
+  assert.equal(preview.umbrellaLossPolicyRequired, true);
+  await assert.rejects(f.mut({ action: "changePlan", ...downgrade, expectedRevision: beforeAgreement.revision }), reason("INVALID_REQUEST"));
+  await f.mut({ action: "savePlan", planId: f.planId, expectedRevision: 2, status: "active", plan: f.plan });
+  assert.ok(!(await ceiling()).has("umbrella.manage"));
+  assert.deepEqual((await agreementRef.get()).data(), beforeAgreement);
+  assert.deepEqual((await chargeRef.get()).data(), beforeCharge);
+  assert.equal(beforeCharge.dueCents, 10000);
+});
+
+test('C10 registra candidatura e número confirmados pelo servidor na implantação', async () => {
+  const f = await setup();
+  const original = f.options.resolveIdentity;
+  f.options.resolveIdentity = async (source, id) => {
+    const identity = await original(source, id);
+    const binding = { year: 2022, office: 6, uf: 'sp', number: '1234', sequence: '1234567' };
+    return { ...identity, myResultDefault: { binding, evidence: { version: 1, identityKey: parliamentarianKey(identity), bindingKey: electoralBindingKey(binding), identitySource: 'https://dadosabertos.camara.leg.br/api/v2/deputados/' + id, registrationSource: 'https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/consulta_cand_2022.zip', registrationUpdatedAt: null, checkedAt: new Date().toISOString() } } };
+  };
+  const deployment = await f.create();
+  const tenant = (await db.doc(`tenants/${deployment.resourceId}`).get()).data();
+  assert.equal(tenant.tseCandidateNumber, '1234');
+  assert.equal(tenant.tseYear, 2022);
+  assert.equal(tenant.myResultElections['2022'].binding.sequence, '1234567');
+  assert.equal(tenant.parliamentarian.myResultDefault, undefined);
+});
+
 test("C10 recusa conta preexistente e identidade IAM; reemite ao destinatário que criou conta após o convite", async () => {
   const f = await setup();
   f.options.lookupAccountByEmail = async address => ({ uid: randomUUID(), email: address, emailVerified: false, disabled: false });
@@ -146,7 +193,7 @@ test("C10 implantação e ativação independem da verificação do e-mail", asy
   assert.equal(user.platformRole, null);
   assert.equal(user.onboardingOnly, false);
   const context = await db.runTransaction((tx) => readMandatoV2Context(db, tx, actor.uid));
-  assert.deepEqual(context.permissionIds, permissions);
+  assert.deepEqual(context.permissionIds, [...new Set([...permissions,"gabinete.entregas.read","gabinete.entregas.test"])].sort());
   const nav = await handleMandatoTeamV2(
     db,
     actor.uid,
@@ -498,6 +545,53 @@ test("C10 troca de plano prévia e teto transacional removem e restauram grants 
     Date.now = originalNow;
   }
   assert.deepEqual((await db.doc(`users/${uid}`).get()).data(), before);
+});
+
+test("C10 antecipa acesso do plano agendado sem antecipar preço ou vencimento", async () => {
+  const f = await setup();
+  await activate(f);
+  const uid = await accepted(f), tenantId = f.deployment.resourceId;
+  const restrictedPlanId = randomUUID();
+  await f.mut({ action: "savePlan", planId: restrictedPlanId, expectedRevision: null, status: "active",
+    plan: { ...f.plan, name: "Restrito", permissionIds: permissions.filter(p => !p.startsWith("orcamento.")) } });
+  await f.mut({ action: "changePlan", tenantId, expectedRevision: (await get(f)).revision,
+    planId: restrictedPlanId, planRevision: 1, effectiveCompetence: "2026-02" });
+  await assert.rejects(f.mut({ action: "advancePlanAccess", tenantId,
+    expectedRevision: (await get(f)).revision, planId: restrictedPlanId,
+    planRevision: 1, effectiveCompetence: "2026-02" }), reason("SCHEDULE_CONFLICT"));
+  const currentMonth = civilDate().slice(0, 7), future = addMonths(currentMonth, 1);
+  f.setTime(currentMonth + "-01T12:00:00Z");
+  await f.mut({ action: "changePlan", tenantId, expectedRevision: (await get(f)).revision,
+    planId: f.planId, planRevision: 1, effectiveCompetence: future });
+  const before = await get(f);
+  assert.ok(before.capabilities.includes("advancePlanAccess"));
+  const deniedBefore = await db.runTransaction(tx => readMandatoAuthorization(db, tx, uid));
+  assert.throws(() => assertMandatoOperationalAction(deniedBefore.actor, "orcamento.emendas.read", tenantId));
+  await assert.rejects(f.mut({ action: "advancePlanAccess", tenantId, expectedRevision: before.revision,
+    planId: restrictedPlanId, planRevision: 1, effectiveCompetence: future }), reason("SCHEDULE_CONFLICT"));
+  const operationId = randomUUID();
+  const request = { action: "advancePlanAccess", operationId, tenantId, expectedRevision: before.revision,
+    planId: f.planId, planRevision: 1, effectiveCompetence: future };
+  const advanced = await f.call(request);
+  assert.deepEqual(await f.call(request), advanced);
+  const after = await get(f);
+  assert.deepEqual(after.terms, before.terms);
+  assert.equal(after.dueDay, before.dueDay);
+  assert.deepEqual(after.earlyAccess, { planId: f.planId, planRevision: 1,
+    effectiveCompetence: future, activatedAt: advanced.accessActivatedAt });
+  const permitted = await db.runTransaction(tx => readMandatoAuthorization(db, tx, uid));
+  assert.doesNotThrow(() => assertMandatoOperationalAction(permitted.actor, "orcamento.emendas.read", tenantId));
+  await assert.rejects(f.mut({ ...request, operationId: randomUUID(), expectedRevision: after.revision }), reason("SCHEDULE_CONFLICT"));
+  const invoice = await f.mut({ action: "generateInvoice", tenantId, competence: currentMonth });
+  const charged = await f.call({ action: "getInvoice", invoiceId: invoice.resourceId });
+  assert.equal(charged.invoice.planId, restrictedPlanId);
+  assert.equal(charged.invoice.dueOn, dueOn(currentMonth, before.dueDay));
+  const originalNow = Date.now;
+  Date.now = () => Date.parse(future + "-01T15:00:00Z");
+  try {
+    const next = await db.runTransaction(tx => readMandatoV2Context(db, tx, uid));
+    assert.ok(next.permissionIds.includes("orcamento.emendas.read"));
+  } finally { Date.now = originalNow; }
 });
 
 test("C10 reemissão invalida token, recusa adoção de conta e não vaza destinatário", async () => {

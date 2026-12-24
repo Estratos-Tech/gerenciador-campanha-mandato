@@ -19,7 +19,7 @@ export type DossierCoverageArea = {
   criteria:{key:string;label:string;covered:boolean}[];
 };
 
-const sectorSource:Record<Exclude<Route['sector'],'general'|'undetermined'>,string>={health:'investsus-fns',social:'fnas',education:'fnde'};
+const sectorSource={health:'investsus-fns',social:'fnas'} as const;
 const agencySector=(unit:string):Route['sector']=>unit.startsWith('36')?'health':unit.startsWith('55')?'social':unit.startsWith('26')?'education':'general';
 const statusFor=(source:string,sources:readonly SourceCoverage[]):SourceCoverage|undefined=>sources.find(s=>s.source===source);
 
@@ -39,7 +39,7 @@ export function buildRoute(rows:readonly Evidence[],sources:readonly SourceCover
   if((!directOnly&&!specialOnly&&(applicationModes.length>0||actions.length>0))||rows.some(r=>r.source==='parcerias'))expected.set('parcerias','Distribuição, proposta e instrumento em gestão de parcerias');
   if(rows.some(r=>r.source==='discricionarias'))expected.set('discricionarias','Proposta vinculada pelo arquivo de emendas de Discricionárias e Legais');
   if(actions.includes('0EC2')||rows.some(r=>r.source==='transferegov'))expected.set('transferegov',actions.includes('0EC2')?'Ação 0EC2 de transferência especial no SIOP':'Plano de transferência especial identificado');
-  if(sector!=='general'&&sector!=='undetermined')expected.set(sectorSource[sector],`Unidade orçamentária ${units.join(', ')} indica rota setorial`);
+  if(sector==='health'||sector==='social')expected.set(sectorSource[sector],`Unidade orçamentária ${units.join(', ')} indica rota setorial`);
   if(rows.some(r=>r.documentCode?.includes('NE')||r.source==='obrasgov'||/obra|construc|reforma/i.test(r.object||'')))expected.set('obrasgov','Busca de projeto por UG e NE quando publicada; sem NE, o vínculo com obra permanece pendente');
   const coverage=[...expected].map(([source,reason]):RouteSource=>{
     const result=statusFor(source==='execucao-direta'?'transparencia':source,sources);

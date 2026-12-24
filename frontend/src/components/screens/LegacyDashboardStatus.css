@@ -1,0 +1,74 @@
+/* Scoped palette from the retired amendments-dashboard.css, including its light theme. */
+.legacy-dashboard {
+  --legacy-primary: #4778d0;
+  --legacy-violet: #7454bc;
+  --legacy-success: #147657;
+  --legacy-warning: #8a6300;
+  --legacy-critical: #be3d55;
+  --legacy-neutral: #5c6d83;
+  --legacy-line: #ccd8e5;
+}
+.dark .legacy-dashboard {
+  --legacy-primary: #729afa;
+  --legacy-violet: #a78bfa;
+  --legacy-success: #38d6a2;
+  --legacy-warning: #ffd817;
+  --legacy-critical: #ff7189;
+  --legacy-neutral: #aebbd3;
+  --legacy-line: #253451;
+}
+.legacy-dashboard [data-tone="primary"] {
+  --legacy-tone: var(--legacy-primary);
+}
+.legacy-dashboard [data-tone="violet"] {
+  --legacy-tone: var(--legacy-violet);
+}
+.legacy-dashboard [data-tone="success"] {
+  --legacy-tone: var(--legacy-success);
+}
+.legacy-dashboard [data-tone="warning"] {
+  --legacy-tone: var(--legacy-warning);
+}
+.legacy-dashboard [data-tone="critical"] {
+  --legacy-tone: var(--legacy-critical);
+}
+.legacy-dashboard [data-tone="neutral"] {
+  --legacy-tone: var(--legacy-neutral);
+}
+.legacy-dashboard .legacy-dashboard-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.78125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--legacy-tone);
+  background: color-mix(in srgb, var(--legacy-tone) 14%, transparent);
+}
+.legacy-dashboard .legacy-dashboard-dot {
+  background: var(--legacy-tone);
+}
+.legacy-dashboard .legacy-dashboard-dot[data-tone="neutral"] {
+  background: var(--legacy-line);
+}
+.legacy-dashboard .legacy-committed {
+  color: var(--legacy-violet);
+}
+.legacy-dashboard .legacy-paid {
+  color: var(--legacy-success);
+}
+.legacy-dashboard .legacy-committed-bar {
+  background: var(--legacy-violet);
+}
+.legacy-dashboard .legacy-paid-bar {
+  background: var(--legacy-success);
+}
+.legacy-dashboard .legacy-budget-bar {
+  background: var(--legacy-primary);
+}

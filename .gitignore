@@ -81,4 +81,5 @@ devenv.local.yaml
 
 !.env.homologacao.example
 !.env.producao.example
+!frontend/.env.hml.example
 /firebase.manual-*.json

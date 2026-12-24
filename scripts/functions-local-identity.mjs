@@ -81,7 +81,11 @@ async function testPermissions(credentialPath,{signal}){
   const {GoogleAuth}=require('google-auth-library');
   let token;
   try{token=await abortable(new GoogleAuth({keyFilename:credentialPath,scopes:['https://www.googleapis.com/auth/cloud-platform']}).getAccessToken(),signal);}
-  catch{throw new Error('Não foi possível autenticar a conta selecionada para homologação.');}
+  catch(error){
+    if(error instanceof Error&&error.message.includes('invalid_rapt'))
+      throw new Error('A sessão Google da conta selecionada expirou. Saia do Firebase CLI e entre novamente com a mesma conta antes de iniciar o Compose.');
+    throw new Error('Não foi possível autenticar a conta selecionada para homologação.');
+  }
   const response=await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${project}:testIamPermissions`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({permissions:requiredPermissions}),signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
   if(!response.ok)throw new Error(`Não foi possível verificar o acesso à homologação (HTTP ${response.status}).`);
   const result=await response.json();return result.permissions||[];

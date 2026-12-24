@@ -11,7 +11,7 @@ import {hostingerSender,sendHostingerEmail} from './hostinger-email';
 import {renderAlertEmail} from './alert-email-template';
 import { communicationQuery } from './mandate-communication';
 import { cachedWebNewsQuery } from './mandate-web-news-cache';
-import { alertHash, alertTitle, canManageMandateAlerts, historyAgainstDailyJob, historyBackfillRange, MANDATE_ALERT_SOURCES, monitorEventId, monitorIdentity, monitorPeriod, publicationRange, type MandateAlertSource } from './mandate-alert-model';
+import { alertHash, alertTitle, canManageMandateAlerts, historyAgainstDailyJob, historyBackfillRange, MANDATE_ALERT_SOURCES, monitorEventId, monitorIdentity, monitorPeriod, publicationCursorMatches, publicationRange, type MandateAlertSource } from './mandate-alert-model';
 import { queueMandateWhatsAppAlerts,queuePaymentWhatsAppAlertsForEvent } from './whatsapp-assistant';
 import {individualReadFlags,individualUnreadCount,markAllIndividualRead,markIndividualRead} from './alert-read-state';
 import {alertDeliveryRef,deliveryIntent,emailPreference,emailPreferenceRef} from './alert-delivery';
@@ -36,8 +36,9 @@ const sourceLabel: Record<MandateAlertSource, string> = { camara: 'Câmara', sen
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Falha na consulta').slice(0, 240);
 const iso = (value: unknown) => value instanceof Timestamp ? value.toDate().toISOString() : null;
 
-async function enqueueTenant(tenantId: string, identity: { name: string; id: string; source: string; key: string }, date: string) {
+export async function enqueueTenant(tenantId: string, identity: { name: string; id: string; source: string; key: string }, date: string) {
   const root = monitorRoots.doc(tenantId);
+  let queued = 0;
   for (const source of MANDATE_ALERT_SOURCES) {
     const state = (await root.collection('sources').doc(source).get()).data();
     const baselineComplete = state?.identityKey === identity.key && state?.baselineComplete === true;
@@ -47,6 +48,7 @@ async function enqueueTenant(tenantId: string, identity: { name: string; id: str
       await ref.create({ tenantId, identityKey: identity.key, source, date, period, baselineComplete,
         status: 'queued', offset: 0, snapshot: '', attempts: 0, warnings: [], unavailable: [],
         readyAt: Timestamp.now(), createdAt: Timestamp.now(), updatedAt: Timestamp.now() });
+      queued++;
       await root.collection('sources').doc(source).set({ identityKey: identity.key, baselineComplete,
         status: 'queued', lastAttemptAt: Timestamp.now(), warnings: [], unavailable: [], message: '',
         ...(state?.identityKey !== identity.key ? { lastSuccessAt: null } : {}) }, { merge: true });
@@ -56,14 +58,16 @@ async function enqueueTenant(tenantId: string, identity: { name: string; id: str
       if (existing?.status === 'error' || existing?.status === 'partial') {
         await ref.update({ status: 'queued', baselineComplete, offset: 0, snapshot: '', attempts: 0,
           readyAt: Timestamp.now(), error: '', warnings: [], unavailable: [], updatedAt: Timestamp.now() });
+        queued++;
         await root.collection('sources').doc(source).set({ status: 'queued', lastAttemptAt: Timestamp.now(),
           warnings: [], unavailable: [], message: '' }, { merge: true });
       }
     }
   }
+  return queued;
 }
 
-async function enqueueHistory(tenantId: string, identityKey: string, start: string, end: string) {
+export async function enqueueHistory(tenantId: string, identityKey: string, start: string, end: string) {
   const root = monitorRoots.doc(tenantId);
   let queued = 0;
   for (const source of MANDATE_ALERT_SOURCES) {
@@ -253,7 +257,7 @@ export const processMandateAlertJobs = onSchedule({ ...options, schedule: 'every
   await Promise.all(queued.docs.map(doc => processJob(doc.ref)));
 });
 
-async function queueEmail(tenantId: string, eventId: string, event: FirebaseFirestore.DocumentData) {
+export async function queueEmail(tenantId: string, eventId: string, event: FirebaseFirestore.DocumentData) {
   const key=event.category === 'news' ? 'emailNews' : 'emailOfficial';
   const [legacy,central]=await Promise.all([
     monitorRoots.doc(tenantId).collection('preferences').where(key,'==',true).get(),
@@ -270,8 +274,15 @@ async function queueEmail(tenantId: string, eventId: string, event: FirebaseFire
     if(!preference.enabled)continue;
     if (!startedAt || startedAt.toMillis() > event.observedAt.toMillis()) continue;
     const user = (await db.collection('users').doc(uid).get()).data();
-    if (user?.tenantId !== tenantId || user.active !== true || user.role !== 'admin' ||
-        user.accessScope === 'territory_agenda' || typeof user.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) continue;
+    if (user?.tenantId !== tenantId || user.active !== true ||
+        typeof user.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) continue;
+    let managed: boolean;
+    try { managed = !!(await requireLegacyMandatoBoundary(db, uid, tenantId, 'politica.noticias.read')); }
+    catch (error) {
+      if (error instanceof HttpsError && ['permission-denied', 'unauthenticated', 'failed-precondition'].includes(error.code)) continue;
+      throw error;
+    }
+    if (!managed && (user.role !== 'admin' || user.accessScope === 'territory_agenda')) continue;
     const ref = emailJobs.doc(alertHash([tenantId, eventId, uid]));
     try {
       const id=emailDeliveryId(`alert:${ref.path}:1`),batch=db.batch();
@@ -350,7 +361,8 @@ export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
     emailPreferenceRef(db,job.tenantId,job.userId).get(),
     getAuth().getUser(job.userId).catch(() => null),
   ]);
-  try { await requireLegacyMandatoBoundary(db,job.userId,job.tenantId); } catch(error){
+  let managed: boolean;
+  try { managed = !!(await requireLegacyMandatoBoundary(db,job.userId,job.tenantId,'politica.noticias.read')); } catch(error){
     if(error instanceof HttpsError&&['permission-denied','unauthenticated','failed-precondition'].includes(error.code))
       {await ref.update({status:'cancelled',processedAt:Timestamp.now()});await markHistory('cancelled');}
     else await ref.update({status:'queued',readyAt:Timestamp.fromMillis(Date.now()+2*60_000),leaseUntil:Timestamp.fromMillis(0),
@@ -360,7 +372,7 @@ export async function sendEmailJob(ref: FirebaseFirestore.DocumentReference) {
   const profile = user.data(), alert = event.data();
   const subscription=emailPreference(centralPreference.data(),preference.data(),job.category==='news'?'news':'official');
   if (tenant.data()?.status !== 'active' || !alert || !profile || profile.tenantId !== job.tenantId ||
-      profile.active !== true || (profile.role !== 'admin' || profile.accessScope === 'territory_agenda') ||
+      profile.active !== true || (!managed && (profile.role !== 'admin' || profile.accessScope === 'territory_agenda')) ||
       !authUser || authUser.disabled || authUser.email?.toLowerCase() !== String(profile.email || '').toLowerCase() ||
       !subscription.enabled || !subscription.enabledAt ||
       subscription.enabledAt.toMillis() > alert.observedAt.toMillis() ||
@@ -449,7 +461,7 @@ export const manageMandateAlerts = onCall({ ...options, cors: true, invoker: 'pr
       if (typeof cursorId !== 'string' || !/^[a-f0-9]{64}$/.test(cursorId))
         throw new HttpsError('invalid-argument', 'Página inválida.');
       const cursor = await root.collection('events').doc(cursorId).get();
-      if (cursor.data()?.identityKey !== identity.key)
+      if (!publicationCursorMatches(cursor.data(), identity.key, range, archive, category))
         throw new HttpsError('invalid-argument', 'Página inválida.');
       query = query.startAfter(cursor);
     }

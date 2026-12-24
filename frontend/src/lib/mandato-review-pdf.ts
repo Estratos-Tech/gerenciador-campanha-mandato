@@ -147,7 +147,7 @@ export function generateApplicationReviewPdf(): Uint8Array {
   addParagraph("Utiliza Consulta & Filtros de Emendas (/consulta-emendas) para rastrear status de emendas LOA, inspecionando tabelas de 9 colunas. Atualiza quadros no Acompanhamento Kanban (/acompanhamento-kanban) e gera relatórios ABNT.");
 
   addSubheading("Jornada de Roberto Alves (Legislativo)");
-  addParagraph("Acompanha PLs e PECs em Produção Legislativa (/producao-legislativa), cadastra proposições, monitora pautas em comissões no Monitoramento Legislativo e analisa sugestões no Banco de Propostas.");
+  addParagraph("Acompanha PLs e PECs na Pesquisa Legislativa (/pesquisa-legislativa), cadastra proposições, monitora pautas em comissões no Monitoramento Legislativo e analisa sugestões no Banco de Propostas.");
 
   addSubheading("Jornada de Juliana Mendes (Articulação Política)");
   addParagraph("Navega pelo Mapa Territorial, cadastra lideranças no Diretório (/diretorio-liderancas), organiza agendas e eventos, e opera a Portaria & Check-in (/portaria-checkin) para visitantes.");

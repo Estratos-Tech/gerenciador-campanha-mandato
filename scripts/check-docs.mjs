@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 
 const root = process.cwd();
-const ignoredDirectories = new Set(['.git', 'node_modules', 'firebase-dist']);
+const ignoredDirectories = new Set(['.git', '.local', 'work', 'node_modules', 'firebase-dist']);
 const requiredDocuments = [
   '.gitbook.yaml',
   'docs/README.md',

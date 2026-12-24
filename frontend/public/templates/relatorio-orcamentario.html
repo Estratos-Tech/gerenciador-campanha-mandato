@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Template — Relatório orçamentário | Mandato Prime</title>
+    <style>
+      :root {
+        --navy-950: #071e52;
+        --navy-800: #0a2a72;
+        --blue-600: #1d4ed8;
+        --ink: #0f172a;
+        --body: #2a3447;
+        --muted: #5a6b89;
+        --ice: #eef3fb;
+        --line: #dce4f3;
+        --amber: #f59e0b;
+        --emerald: #047857;
+      }
+      @page { size: A4 landscape; margin: 16mm 14mm 14mm; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        color: var(--body);
+        background: #f4f7fc;
+        font: 14px/1.55 Arial, Helvetica, sans-serif;
+      }
+      .page {
+        width: 297mm;
+        min-height: 210mm;
+        margin: 24px auto;
+        padding: 0 18mm 18mm;
+        background: #fff;
+        box-shadow: 0 12px 36px rgba(7, 30, 82, .12);
+      }
+      .masthead {
+        margin: 0 -18mm 20mm;
+        padding: 14mm 18mm 8mm;
+        color: #fff;
+        background: linear-gradient(125deg, var(--navy-950), var(--navy-800) 58%, var(--blue-600));
+        border-bottom: 2px solid var(--amber);
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .monogram { display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid var(--amber); border-radius: 9px; background: #fff; color: var(--navy-950); font-weight: 800; }
+      .brand strong { display: block; letter-spacing: .06em; font-size: 12px; }
+      .brand span { display: block; margin-top: 3px; color: #dbeafe; font-size: 11px; }
+      .eyebrow { margin: 28px 0 5px; color: #b9d1ff; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      h1, h2, h3 { margin: 0; color: var(--ink); }
+      .masthead h1 { color: #fff; font-family: Georgia, serif; font-size: 28px; line-height: 1.15; }
+      .masthead p { margin: 7px 0 0; color: #dbeafe; }
+      .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 20px; }
+      .meta div, .kpi { padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafd; }
+      .label { display: block; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      .value { display: block; margin-top: 4px; color: var(--navy-800); font-weight: 800; }
+      .summary { margin-bottom: 20px; padding: 14px 16px; border-left: 4px solid var(--navy-800); border-radius: 7px; background: var(--ice); }
+      .summary h2 { margin-bottom: 6px; color: var(--navy-800); font: 700 15px Georgia, serif; }
+      .summary p { margin: 0; }
+      .section { margin-top: 24px; break-inside: avoid; }
+      .section-title { display: flex; align-items: center; gap: 9px; padding-bottom: 7px; border-bottom: 1px solid var(--line); color: var(--navy-800); font: 700 16px Georgia, serif; }
+      .section-number { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: var(--navy-800); color: #fff; font: 700 11px Arial, sans-serif; }
+      .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 12px; }
+      .kpi { border-top: 3px solid var(--blue-600); }
+      .kpi:nth-child(2) { border-top-color: var(--amber); }
+      .kpi:nth-child(4) { border-top-color: var(--emerald); }
+      .kpi strong { display: block; margin-top: 7px; color: var(--ink); font-size: 15px; }
+      .kpi small { display: block; margin-top: 4px; color: var(--muted); }
+      .chart-placeholder { display: grid; place-items: center; min-height: 105px; margin-top: 12px; border: 1px dashed #a9b9d5; border-radius: 8px; background: linear-gradient(180deg, #f8fafd, #eef3fb); color: var(--muted); text-align: center; }
+      table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 11px; }
+      th { padding: 8px 7px; background: var(--ice); color: var(--navy-800); text-align: left; }
+      td { padding: 7px; border-bottom: 1px solid var(--line); }
+      tr:nth-child(even) td { background: #fafcff; }
+      .source { margin-top: 8px; color: var(--muted); font-size: 10px; font-style: italic; }
+      footer { margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+      @media print { body { background: #fff; } .page { width: auto; min-height: auto; margin: 0; padding: 0; box-shadow: none; } }
+      @media (max-width: 720px) { .page { width: auto; margin: 0; padding: 0 18px 28px; } .masthead { margin: 0 -18px 20px; padding: 34px 18px 24px; } .meta, .kpis { grid-template-columns: repeat(2, 1fr); } }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="masthead">
+        <div class="brand"><div class="monogram">MP</div><div><strong>MANDATO PRIME · GESTÃO PARLAMENTAR</strong><span>Relatório emitido a partir do retrato autorizado do gabinete</span></div></div>
+        <div class="eyebrow">Relatório técnico-orçamentário</div>
+        <h1>Dashboard e emendas</h1>
+        <p>Exercício financeiro de 2026 · Recorte selecionado pelo usuário</p>
+      </header>
+
+      <section class="meta"><div><span class="label">Exercício</span><span class="value">2026</span></div><div><span class="label">Emendas</span><span class="value">24 selecionadas</span></div><div><span class="label">Filtros</span><span class="value">RP6 · SP</span></div><div><span class="label">Retrato</span><span class="value">21/12/2026 10:30</span></div></section>
+      <section class="summary"><h2>Resumo executivo</h2><p>Este documento reúne os indicadores e os recortes escolhidos na tela orçamentária. Valores sem confirmação permanecem identificados como indisponíveis e não são convertidos em zero.</p></section>
+
+      <section class="section"><h2 class="section-title"><span class="section-number">01</span>Indicadores selecionados</h2><div class="kpis"><div class="kpi"><span class="label">Dotação LOA</span><strong>R$ 12,4 mi</strong><small>24 emendas</small></div><div class="kpi"><span class="label">Indicações</span><strong>R$ 9,7 mi</strong><small>78,2% da LOA</small></div><div class="kpi"><span class="label">Empenhado</span><strong>R$ 7,1 mi</strong><small>57,3% da LOA</small></div><div class="kpi"><span class="label">Pago</span><strong>R$ 4,8 mi</strong><small>38,7% da LOA</small></div></div></section>
+      <section class="section"><h2 class="section-title"><span class="section-number">02</span>Gráficos escolhidos</h2><div class="chart-placeholder">Funil orçamentário · gráfico vetorial do retrato selecionado</div><div class="chart-placeholder">Distribuição por órgão · gráfico vetorial do retrato selecionado</div></section>
+      <section class="section"><h2 class="section-title"><span class="section-number">03</span>Detalhamento das emendas</h2><p><strong>Emenda 202643600007 · Exercício 2026 · Saúde</strong></p><table><thead><tr><th>Proposta</th><th>Tipo</th><th>Proponente / beneficiário</th><th>CNPJ</th><th>Situação</th><th>Valor indicado</th><th>Valor cadastrado</th><th>Empenhado</th><th>Ordem bancária</th></tr></thead><tbody><tr><td>36000762206202600<br><small>INCREMENTO PAP</small></td><td>—</td><td>FUNDO MUNICIPAL DE SAUDE DE SERINGUEIRAS<br><small>Portaria 10438 · situação desde 11/05/2026</small></td><td>Não informado</td><td>Proposta paga<br><small>Pagamento publicado na proposta; não individualizado por emenda</small></td><td>R$ 800.000,00</td><td>R$ 500.000,00</td><td>R$ 500.000,00</td><td>2026OB026111<br><small>11/05/2026 · FNS<br>R$ 500.000,00</small></td></tr><tr><td>36000762109202600<br><small>INCREMENTO PAP</small></td><td>—</td><td>FUNDO MUNICIPAL DE SAUDE · VILHENA<br><small>Portaria 10948 · situação desde 17/12/2026</small></td><td>Não informado</td><td>Proposta paga<br><small>Pagamento publicado na proposta; não individualizado por emenda</small></td><td>R$ 1.750.000,00</td><td>R$ 1.750.000,00</td><td>R$ 1.750.000,00</td><td>2026OB088271<br><small>17/12/2026 · FNS<br>R$ 1.750.000,00</small></td></tr></tbody></table><p class="source">Fonte: retrato materializado e fontes oficiais indicadas na tela. A ausência de uma fonte não confirma ausência de execução.</p></section>
+      <footer>Mandato Prime · Documento formal de acompanhamento · Página 1 de 1 · Emitido conforme permissões do gabinete</footer>
+    </main>
+  </body>
+</html>

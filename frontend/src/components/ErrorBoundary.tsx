@@ -1,4 +1,5 @@
 "use client";
+import { SpatialButton } from "@/design-system";
 
 import React from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
@@ -50,14 +51,14 @@ export class ErrorBoundary extends React.Component<
             <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {friendly}
             </p>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => this.setState({ hasError: false, message: "" })}
               className="inline-flex items-center gap-2 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
             >
               <RotateCcw className="w-4 h-4" />
               Tentar novamente
-            </button>
+            </SpatialButton>
           </div>
         </div>
       );

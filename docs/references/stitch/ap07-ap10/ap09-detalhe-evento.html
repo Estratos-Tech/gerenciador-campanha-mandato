@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AP09 — Detalhe do Evento — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    [hidden] { display: none !important; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 8px;
+      min-height: calc(100vh - 16px);
+      border-radius: 18px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 243, 251, 0.48) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 12px 40px rgba(10, 42, 114, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(10, 42, 114, 0.06);
+      overflow: clip;
+    }
+    @media (min-width: 768px) {
+      .frosted-screen-container { margin: 12px; min-height: calc(100vh - 24px); border-radius: 22px; }
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow: 0 16px 48px rgba(2, 6, 21, 0.55), inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(10, 42, 114, 0.08), 0px 8px 20px rgba(10, 42, 114, 0.06), 0px 22px 42px rgba(10, 42, 114, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(2, 6, 21, 0.65), 0px 10px 24px rgba(2, 6, 21, 0.5), 0px 24px 48px rgba(10, 42, 114, 0.18), inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn { box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08); }
+    .atomic-border { border: 1px solid rgba(10, 42, 114, 0.10); }
+    .dark .atomic-border { border: 1px solid rgba(166, 197, 255, 0.16); }
+    .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); }
+    .dark .prime-gradient { background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%); }
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(10, 42, 114, 0.06) 25%, rgba(10, 42, 114, 0.14) 50%, rgba(10, 42, 114, 0.06) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .dark .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(166, 197, 255, 0.06) 25%, rgba(166, 197, 255, 0.16) 50%, rgba(166, 197, 255, 0.06) 75%);
+      background-size: 200% 100%;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open">
+
+  <div class="min-h-screen flex flex-col frosted-screen-container">
+
+    <!-- TOP GLOBAL NAVBAR (64px) -->
+    <header class="sticky top-0 z-30 h-16 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-gutter-md flex items-center justify-between gap-2">
+      <div class="flex items-center gap-gutter-sm lg:gap-gutter-md min-w-0">
+        <a href="ap07-agenda.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">Mandato Prime</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gestão Parlamentar</span>
+          </div>
+        </a>
+        <nav aria-label="Macroáreas" class="hidden lg:flex items-center gap-1 shrink-0">
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="body-sm">Gestão do Gabinete</span></button>
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="body-sm">Legislativo</span></button>
+          <button type="button" class="px-2.5 py-1.5 rounded text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="body-sm">Orçamento</span></button>
+          <button type="button" aria-current="page" class="px-2.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg"><span data-design-text-token="label-lg">Atuação Política</span></button>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="hidden xl:flex shrink-0 items-center gap-2 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-label-sm">EV</span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-none">Dep. Elena Vance</span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Gabinete 412 • PL</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SUB-TOP BAR CONTEXTUAL -->
+    <div class="sticky top-16 z-20 bg-light-surface/75 dark:bg-dark-surface/75 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <a href="ap07-agenda.html" aria-label="Voltar para Agenda" class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface shadow-soft-btn shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <nav aria-label="Histórico de navegação" class="flex flex-wrap items-center gap-1.5 text-body-sm">
+          <a href="ap07-agenda.html" class="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Agenda</a>
+          <span class="material-symbols-outlined text-[14px] text-light-outline dark:text-dark-outline" aria-hidden="true">chevron_right</span>
+          <span id="breadcrumb-id" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">ev-2026-041</span>
+        </nav>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Simular estado da tela">
+        <button type="button" onclick="setViewState('normal')" data-state-btn="normal" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Normal</button>
+        <button type="button" onclick="setViewState('empty')" data-state-btn="empty" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Vazio</button>
+        <button type="button" onclick="setViewState('loading')" data-state-btn="loading" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Carregando</button>
+        <button type="button" onclick="setViewState('error')" data-state-btn="error" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Erro</button>
+        <button type="button" onclick="setViewState('permission')" data-state-btn="permission" class="state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Permissão</button>
+      </div>
+    </div>
+
+    <main class="flex-1 w-full max-w-6xl mx-auto p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- ESTADO NORMAL -->
+      <div id="view-normal" class="flex flex-col gap-gutter-lg">
+
+        <!-- CABEÇALHO DO EVENTO COM AÇÕES QUE PRESERVAM EVENT ID -->
+        <section class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md md:p-gutter-lg shadow-soft-premium atomic-border flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="ev-id-badge" class="font-mono text-mono-sm px-2.5 py-0.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface">ev-2026-041</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm">Ativo</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">Inscrição aberta</span>
+            </div>
+            <a id="link-editar" href="ap08-cadastro-evento.html?eventId=ev-2026-041" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm shadow-soft-btn">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+              <span>Editar</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">Encontro Regional de Saúde — Campinas/SP</h1>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="inline-flex items-center gap-1.5 tabular-nums"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_today</span>03/12/2026 • 09:30–12:00</span>
+              <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">location_on</span>Teatro Municipal Castro Mendes • Campinas/SP</span>
+            </div>
+          </div>
+
+          <!-- ATALHOS QUE PRESERVAM EVENT ID -->
+          <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center gap-2">
+            <a id="link-portaria" href="portaria-checkin/PortariaCheckin.html?eventId=ev-2026-041" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code_scanner</span>
+              <span>Portaria</span>
+            </a>
+            <a id="link-ata" href="ap10-ata.html?eventId=ev-2026-041" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm shadow-soft-btn">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit_note</span>
+              <span>Ata</span>
+            </a>
+            <a id="link-acervo" href="acervo-fotos/AcervoPorEvento.html?eventId=ev-2026-041" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm shadow-soft-btn">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">photo_library</span>
+              <span>Acervo</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- INSCRIÇÕES CUMULATIVAS E CHECK-INS INTERNOS SEPARADOS -->
+        <section aria-label="Indicadores separados de inscrições e check-ins" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+          <article class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-2">
+            <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Inscrições cumulativas (público)</span>
+            <span data-design-text-token="display-lg" class="font-headline text-display-lg text-light-primary dark:text-dark-primary tabular-nums">142</span>
+            <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Total acumulado de registros públicos. Não confirma presença física nem validação de identidade.
+            </p>
+          </article>
+
+          <article class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-2">
+            <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Check-ins internos (portaria)</span>
+            <span data-design-text-token="display-lg" class="font-headline text-display-lg text-light-secondary dark:text-dark-secondary tabular-nums">118</span>
+            <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Presenças efetivamente confirmadas pela equipe de portaria do gabinete no local do evento.
+            </p>
+          </article>
+        </section>
+
+        <!-- CONVITE COM VENCIMENTO EXPLÍCITO E COPIAR LINK SÓ APÓS RECIBO -->
+        <section aria-label="Convite público com vencimento" class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md md:p-gutter-lg shadow-soft-premium atomic-border flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-col gap-0.5">
+              <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Convite público e recibo de emissão</h2>
+              <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Defina a data/hora de vencimento. O link só fica disponível para cópia após o recibo oficial de emissão.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <label class="md:col-span-5 flex flex-col gap-1.5">
+              <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Vencimento explícito do convite *</span>
+              <input id="invite-expiry" type="datetime-local" value="2026-12-03T12:00" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant tabular-nums">
+            </label>
+            <div class="md:col-span-7 flex flex-wrap items-center gap-2">
+              <button type="button" onclick="issueInvite()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary shadow-soft-btn text-label-sm">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">send</span>
+                <span>Gerar convite e obter recibo</span>
+              </button>
+              <button id="btn-copy-invite" type="button" onclick="copyInviteLink()" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-label-sm disabled:opacity-40">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+                <span>Copiar link público</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="invite-receipt" hidden class="rounded bg-light-secondary-container dark:bg-dark-secondary-container p-3 flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-on-secondary-container dark:text-dark-on-secondary-container">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined shrink-0" aria-hidden="true">receipt_long</span>
+              <span id="receipt-text" class="font-mono text-mono-sm">Recibo emitido: REC-2026-9941</span>
+            </div>
+            <a id="preview-public-link" href="ap09-inscricao-publica.html?eventId=ev-2026-041" class="underline font-semibold text-label-sm">Abrir página pública</a>
+          </div>
+          <span id="copy-toast" hidden class="text-body-sm text-light-secondary dark:text-dark-secondary">Link público copiado com sucesso após recibo.</span>
+        </section>
+
+        <!-- CAMPOS PRIVADOS DO EVENTO -->
+        <section aria-label="Campos privados do gabinete" class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md md:p-gutter-lg shadow-soft-premium atomic-border flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Campos privados do gabinete</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">Uso interno restrito</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-body-sm">
+            <div class="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
+              <span class="text-label-sm text-light-outline dark:text-dark-outline block">Solicitante</span>
+              <span class="text-light-on-surface dark:text-dark-on-surface font-medium">Pref. Ricardo Nogueira • (19) 99812-4400</span>
+            </div>
+            <div class="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
+              <span class="text-label-sm text-light-outline dark:text-dark-outline block">Responsável</span>
+              <span class="text-light-on-surface dark:text-dark-on-surface font-medium">Marina Costa (Chefia de Gabinete)</span>
+            </div>
+            <div class="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
+              <span class="text-label-sm text-light-outline dark:text-dark-outline block">Assessores escalados</span>
+              <span class="text-light-on-surface dark:text-dark-on-surface font-medium">Carlos Mendes, Marina Costa</span>
+            </div>
+            <div class="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50">
+              <span class="text-label-sm text-light-outline dark:text-dark-outline block">Referências privadas</span>
+              <span class="text-light-on-surface dark:text-dark-on-surface font-medium">EM-2026-0412 — Custeio Santa Casa de Campinas</span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ESTADO: VAZIO -->
+      <section id="view-empty" hidden class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-xl shadow-soft-premium atomic-border flex flex-col items-center text-center gap-3">
+        <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" style="font-size:36px;" aria-hidden="true">event_note</span>
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Evento sem movimentações</h2>
+        <p data-design-text-token="body-md" class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">Ainda não há inscrições, check-ins ou convites emitidos para este evento.</p>
+      </section>
+
+      <!-- ESTADO: CARREGANDO -->
+      <section id="view-loading" hidden class="flex flex-col gap-4">
+        <div class="h-36 rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-6 shadow-soft-premium atomic-border skeleton-shimmer"></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="h-28 rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 shadow-soft-premium atomic-border skeleton-shimmer"></div>
+          <div class="h-28 rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 shadow-soft-premium atomic-border skeleton-shimmer"></div>
+        </div>
+      </section>
+
+      <!-- ESTADO: ERRO -->
+      <section id="view-error" hidden class="rounded-lg bg-light-error-container dark:bg-dark-error-container p-gutter-lg atomic-border flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <span class="material-symbols-outlined text-light-on-error-container dark:text-dark-on-error-container" aria-hidden="true">error</span>
+          <div class="flex flex-col gap-1">
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-error-container dark:text-dark-on-error-container">Evento não encontrado ou falha de rede</h2>
+            <p data-design-text-token="body-sm" class="text-body-sm text-light-on-error-container dark:text-dark-on-error-container">Não foi possível carregar os detalhes do evento selecionado.</p>
+          </div>
+        </div>
+        <button type="button" onclick="setViewState('normal')" class="px-4 py-2 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm">Recarregar</button>
+      </section>
+
+      <!-- ESTADO: PERMISSÃO -->
+      <section id="view-permission" hidden class="rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container p-gutter-lg atomic-border flex items-start gap-3">
+        <span class="material-symbols-outlined text-light-on-tertiary-container dark:text-dark-on-tertiary-container" aria-hidden="true">lock</span>
+        <div class="flex flex-col gap-1">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Acesso restrito ao detalhe do evento</h2>
+          <p data-design-text-token="body-sm" class="text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Você não possui permissão para visualizar campos privados ou emitir convites para este evento.</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const eventId = params.get('eventId') || 'ev-2026-041';
+    document.getElementById('breadcrumb-id').textContent = eventId;
+    document.getElementById('ev-id-badge').textContent = eventId;
+    document.getElementById('link-editar').href = `ap08-cadastro-evento.html?eventId=${eventId}`;
+    document.getElementById('link-portaria').href = `portaria-checkin/PortariaCheckin.html?eventId=${eventId}`;
+    document.getElementById('link-ata').href = `ap10-ata.html?eventId=${eventId}`;
+    document.getElementById('link-acervo').href = `acervo-fotos/AcervoPorEvento.html?eventId=${eventId}`;
+    document.getElementById('preview-public-link').href = `ap09-inscricao-publica.html?eventId=${eventId}`;
+
+    let receiptIssued = false;
+    function issueInvite() {
+      const expiry = document.getElementById('invite-expiry').value;
+      if (!expiry) return;
+      receiptIssued = true;
+      document.getElementById('invite-receipt').hidden = false;
+      document.getElementById('receipt-text').textContent = `Recibo REC-${eventId.toUpperCase()}-9941 • Vence em ${expiry.replace('T', ' ')}`;
+      const copyBtn = document.getElementById('btn-copy-invite');
+      copyBtn.disabled = false;
+      copyBtn.classList.remove('bg-light-surface-variant', 'dark:bg-dark-surface-variant', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+      copyBtn.classList.add('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container');
+    }
+
+    function copyInviteLink() {
+      if (!receiptIssued) return;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(`${window.location.origin}/ap09-inscricao-publica.html?eventId=${eventId}`).catch(() => {});
+      }
+      document.getElementById('copy-toast').hidden = false;
+    }
+
+    function setViewState(state) {
+      ['normal', 'empty', 'loading', 'error', 'permission'].forEach(s => {
+        const el = document.getElementById(`view-${s}`);
+        if (el) el.hidden = (s !== state);
+      });
+      document.querySelectorAll('.state-btn').forEach(btn => {
+        const active = btn.dataset.stateBtn === state;
+        btn.className = active
+          ? 'state-btn px-2.5 py-1 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+          : 'state-btn px-2.5 py-1 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant';
+      });
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+  </script>
+</body>
+</html>

@@ -1,6 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import { AmendmentCoveragePanel } from "./AmendmentCoveragePanel";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { SpatialButton } from "@/design-system";
+
+import React, { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   TrendingUp,
@@ -24,39 +29,180 @@ import {
   X,
   ExternalLink,
 } from "lucide-react";
-import { EMENDAS_DATA, EmendaItem, PROGRAMAS_DATA, formatBRL } from "@/lib/mockData";
+import { EMENDAS_DATA, EmendaItem, formatBRL } from "@/lib/mockData";
 import {
-  bandColors,
-  bandLabels,
   budgetLabels,
   coverageText,
-  getBudgetSnapshot,
   money,
   percent,
   shortCode,
   type BandKey,
   type BudgetMetric,
+  type BudgetResponse,
+  type HousePosition,
 } from "@/lib/budgetDashboardData";
+import { amendmentErrorMessage, amendmentsCall, isTemporaryAmendmentError, type HousePosition as OfficialHousePosition } from "@/lib/backend/amendments";
+import { adaptBudgetSearch, adaptHousePosition } from "@/lib/budgetLiveAdapter";
+import { isDisplayedAmendmentSource } from "@/lib/amendment-consultation";
+import { legacyAttentionItems, legacyCoverageTone, legacyExecutionStages, legacyStageDefinitions } from "@/lib/legacy-dashboard";
+import { LegacyDashboardBadge } from "./LegacyDashboardBadge";
+import { budgetDashboardOptions } from "@/lib/budget-query-options";
+import { useWorkspaceNavigationPrefetch } from "@/components/useWorkspaceNavigationPrefetch";
+import { useAmendmentScope } from "@/components/useAmendmentScope";
 import { useMandato } from "@/components/MandatoProvider";
+import { useRegisterPageRefresh } from "@/components/PageRefreshProvider";
+import type { AmendmentRefreshProgress, AmendmentSearch } from "@/lib/backend/amendments";
 import { Badge, CursorCard, GlassPanel, Modal, PageHeader } from "@/components/ui/SpatialPrimitives";
+import { SpatialPagination } from "@/components/ui/SpatialPagination";
+import { SpatialSkeleton } from "@/design-system";
+import { BudgetPdfExportDialog } from "./BudgetPdfExportDialog";
 
 export function DashboardExecutivoView() {
   const {
     fiscalYear,
+    user,
+    snapshotTimestamp,
+    hasPermission,
+    showToast,
+  } = useMandato();
+  const { tenantId, dataScope, context } = useAmendmentScope();
+  const year = Number(fiscalYear);
+  const workspaceNavigation = useWorkspaceNavigationPrefetch();
+  const queryClient = useQueryClient();
+  const previousRefresh = useRef(snapshotTimestamp);
+  useEffect(() => {
+    if (previousRefresh.current === snapshotTimestamp) return;
+    previousRefresh.current = snapshotTimestamp;
+    void queryClient.invalidateQueries({ queryKey: ["amendments", user?.uid, tenantId] });
+  }, [snapshotTimestamp, queryClient, user?.uid, tenantId]);
+  const allowed = Boolean(context.data?.years.includes(year));
+  const search = useQuery({
+    ...budgetDashboardOptions(dataScope, tenantId, year), enabled: Boolean(tenantId && allowed),
+  });
+  const position = useQuery({
+    queryKey: [...dataScope, "housePosition", year], enabled: Boolean(tenantId && allowed), staleTime: 60 * 60_000,
+    queryFn: () => amendmentsCall<OfficialHousePosition>(tenantId!, "housePosition", { year }),
+  });
+  const [collecting, setCollecting] = useState(false);
+  const [collectionError, setCollectionError] = useState("");
+  const collectionLock = useRef(false);
+  const progress = useQuery({
+    queryKey: [...dataScope, "refreshProgress"], enabled: Boolean(tenantId && context.data),
+    queryFn: () => amendmentsCall<AmendmentRefreshProgress>(tenantId!, "refreshProgress"),
+    refetchInterval: query => collecting || query.state.data?.refreshing ? 1500 : false,
+  });
+  const collectionActive = collecting || progress.data?.refreshing === true;
+  const wasCollecting = useRef(false);
+  useEffect(() => {
+    if (wasCollecting.current && !collectionActive) void queryClient.invalidateQueries({ queryKey: ["amendments", user?.uid, tenantId] });
+    wasCollecting.current = collectionActive;
+  }, [collectionActive, queryClient, user?.uid, tenantId]);
+  async function refreshDashboard() {
+    if (!tenantId || !allowed || collectionLock.current || collectionActive) return;
+    collectionLock.current = true;
+    setCollecting(true);
+    setCollectionError("");
+    try {
+      if (hasPermission("gabinete.integracoes.manage")) await amendmentsCall(tenantId, "sync", { year });
+      await queryClient.invalidateQueries({ queryKey: ["amendments", user?.uid, tenantId] });
+      const latest = await progress.refetch();
+      if (latest.data?.refreshing) showToast("Coleta em andamento. Acompanhe o progresso na barra superior.", "info");
+      else showToast("Retrato relido. Confira a cobertura e as datas das fontes.", "info");
+    } catch (error) {
+      setCollectionError(amendmentErrorMessage(error));
+    } finally {
+      collectionLock.current = false;
+      setCollecting(false);
+      void progress.refetch();
+    }
+  }
+  const step = progress.data?.progress;
+  useRegisterPageRefresh({
+    refresh: refreshDashboard, busy: collectionActive,
+    disabled: !allowed || context.isPending || search.isPending,
+    detail: step?.status === "running" ? `Exercício ${step.year ?? year} · ${step.statusLabel || "Consultando fontes"} · ${step.source}` : `Preparando atualização do retrato de ${year}…`,
+    completed: step?.status === "running" ? step.completed : null,
+    total: step?.status === "running" ? step.total : null,
+    error: collectionError || (collectionActive && progress.isError ? "Não foi possível consultar o progresso. A coleta pode continuar em segundo plano." : ""),
+  });
+  if (context.isPending || (allowed && search.isPending)) return <DashboardExecutiveSkeleton />;
+  const readError = context.error ?? search.error;
+  const keepPortrait = Boolean(search.data && isTemporaryAmendmentError(readError));
+  if (readError && !keepPortrait) return <GlassPanel className="p-gutter-lg"><p role="alert">{amendmentErrorMessage(context.error ?? search.error)}</p><SpatialButton variant="ghost" type="button" className="mt-3 text-light-primary dark:text-dark-primary underline" onClick={() => { void context.refetch(); if (allowed) void search.refetch(); }}>Tentar novamente</SpatialButton></GlassPanel>;
+  if (!allowed) return <GlassPanel className="p-gutter-lg"><p role="status">O exercício {fiscalYear} não consta no histórico autorizado deste gabinete.</p></GlassPanel>;
+  if (!search.data || search.data.cacheStatus === "miss") return <GlassPanel className="p-gutter-lg"><p role="status">{search.data?.message ?? "Ainda não há retrato materializado para este exercício."}</p><Link href="/consulta-emendas" className="mt-3 inline-block text-light-primary underline dark:text-dark-primary" onMouseEnter={() => workspaceNavigation.prepare("/consulta-emendas")} onMouseLeave={workspaceNavigation.cancel} onFocus={() => workspaceNavigation.prepare("/consulta-emendas")} onBlur={workspaceNavigation.cancel}>Abrir consulta e atualizar fontes</Link></GlassPanel>;
+  return <>
+    {(context.isFetching || search.isFetching) && <LoadingIndicator compact>Revalidando retrato salvo…</LoadingIndicator>}
+    {readError && keepPortrait && <GlassPanel className="p-gutter-md"><p role="alert">Não foi possível revalidar o retrato. Os dados salvos continuam visíveis com sua data de atualização.</p><SpatialButton variant="ghost" className="mt-2 underline" onClick={() => { void context.refetch(); void search.refetch(); }}>Tentar novamente</SpatialButton></GlassPanel>}
+    <DashboardExecutiveContent
+      data={adaptBudgetSearch(year, search.data)}
+      position={adaptHousePosition(year, position.data)}
+      snapshot={search.data}
+      positionLoading={position.isPending}
+      positionError={position.isError}
+    />
+  </>;
+}
+
+function DashboardExecutiveSkeleton() {
+  const metricWidths = ["w-24", "w-20", "w-32", "w-36"];
+  return (
+    <section
+      role="status"
+      aria-label="Carregando dashboard executivo"
+      className="grid grid-cols-1 gap-gutter-md lg:grid-cols-12"
+    >
+      <CursorCard className="flex min-h-[185px] flex-col gap-4 p-gutter-lg lg:col-span-7">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <SpatialSkeleton className="h-3 w-44" />
+            <SpatialSkeleton className="h-6 w-72 max-w-full" />
+          </div>
+          <SpatialSkeleton className="h-6 w-28 shrink-0" />
+        </div>
+        <div className="grid grid-cols-2 gap-4 border-t border-light-outline-variant pt-3 dark:border-dark-outline-variant sm:grid-cols-4">
+          {metricWidths.map((width) => (
+            <div className="flex flex-col gap-2" key={width}>
+              <SpatialSkeleton className="h-3 w-20" />
+              <SpatialSkeleton className={`h-6 ${width} max-w-full`} />
+            </div>
+          ))}
+        </div>
+      </CursorCard>
+      <CursorCard className="flex min-h-[185px] flex-col gap-3 p-gutter-lg lg:col-span-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <SpatialSkeleton className="h-3 w-36" />
+            <SpatialSkeleton className="h-5 w-64 max-w-full" />
+          </div>
+          <SpatialSkeleton className="h-6 w-40 shrink-0" />
+        </div>
+        <div className="mt-2 flex flex-col gap-2">
+          <SpatialSkeleton className="h-3 w-full" />
+          <SpatialSkeleton className="h-3 w-11/12" />
+          <SpatialSkeleton className="h-3 w-4/5" />
+          <SpatialSkeleton className="h-3 w-3/5" />
+        </div>
+      </CursorCard>
+      <span className="sr-only">Carregando retrato oficial das emendas…</span>
+    </section>
+  );
+}
+
+function DashboardExecutiveContent({ data, position, snapshot, positionLoading, positionError }: { data: BudgetResponse; position: HousePosition; snapshot: AmendmentSearch; positionLoading: boolean; positionError: boolean }) {
+  const workspaceNavigation = useWorkspaceNavigationPrefetch();
+  const {
+    fiscalYear,
     selectedOrganKey,
     setSelectedOrganKey,
-    snapshotTimestamp,
+    hasPermission,
   } = useMandato();
-
-  const yearNum = Number(fiscalYear) || 2026;
-  const { response: data, position } = React.useMemo(
-    () => getBudgetSnapshot(yearNum, snapshotTimestamp),
-    [yearNum, snapshotTimestamp]
-  );
 
   const summary = data.executiveSummary;
   const metrics = summary.metrics;
   const extensions = summary.extensions;
+  const executionStages = legacyExecutionStages(snapshot.executiveSummary);
+  const attentionItems = legacyAttentionItems(extensions.attentionIndications.items);
   const metricByKey = (key: BudgetMetric["key"]) =>
     metrics.find((item) => item.key === key);
 
@@ -65,32 +211,29 @@ export function DashboardExecutivoView() {
     [summary, selectedOrganKey]
   );
 
-  const budgetAmount = metricByKey("budget")?.amount ?? 1;
-  const committedAmount = metricByKey("committed")?.amount ?? 0;
-  const paidAmount = metricByKey("paid")?.amount ?? 0;
-  const retentionPct = Math.max(
-    0,
-    (((committedAmount - paidAmount) / Math.max(1, budgetAmount)) * 100)
-  );
+  const retention = extensions.retention;
+  const retentionPct = retention?.ratePercent ?? null;
 
   const stages = [
     { key: "budget" as const, label: "Autorizado (LOA)", bar: "bg-light-outline dark:bg-dark-outline" },
     { key: "indications" as const, label: "Indicações Formalizadas", bar: "bg-light-tertiary dark:bg-dark-tertiary" },
     { key: "committed" as const, label: "Empenhado", bar: "prime-gradient" },
-    { key: "paid" as const, label: "Pago / Liquidado", bar: "bg-light-secondary dark:bg-dark-secondary" },
+    { key: "paid" as const, label: "Pago", bar: "bg-light-secondary dark:bg-dark-secondary" },
   ];
 
   // Distribuição por órgão (SIOP): filtra ao selecionar um órgão específico ou exibe os top 4
   const visibleOrgans = selectedOrg
     ? [selectedOrg]
     : summary.ministries.organs.slice(0, 4);
-  const totalOrgansPaid = Math.max(
-    1,
-    summary.ministries.organs.reduce(
-      (acc, org) => acc + (org.metrics.find((m) => m.key === "paid")?.amount ?? 0),
-      0
-    )
-  );
+  const organAmount = (org: (typeof visibleOrgans)[number], key: BudgetMetric["key"]) => {
+    const metric = org.metrics.find(item => item.key === key);
+    return metric?.coverage === "conflict" ? null : metric?.amount ?? metric?.knownAmount ?? null;
+  };
+  // Use an explicitly named, available basis instead of drawing unknown paid amounts as zero.
+  const organMetricKey = (["paid", "budget", "committed", "indications"] as const).find(key =>
+    summary.ministries.organs.some(org => (organAmount(org, key) ?? 0) > 0)) ?? "paid";
+  const totalOrgansAmount = summary.ministries.organs.reduce((sum, org) => sum + (organAmount(org, organMetricKey) ?? 0), 0);
+  const organProportionsAvailable = totalOrgansAmount > 0 && summary.ministries.organs.every(org => (organAmount(org, organMetricKey) ?? 0) >= 0);
   const organStrokeDots = [
     { stroke: "text-light-secondary dark:text-dark-secondary", dot: "bg-light-secondary dark:bg-dark-secondary" },
     { stroke: "text-light-primary dark:text-dark-primary", dot: "prime-gradient" },
@@ -104,9 +247,9 @@ export function DashboardExecutivoView() {
     const base =
       selectedOrganKey === "all"
         ? summary.bands.assignments
-        : summary.bands.assignments.filter((a) => a.organKey === selectedOrganKey);
+        : summary.bands.assignments.filter((a) => selectedOrg?.amendmentCodes?.includes(a.amendment));
     return base.slice(0, 5);
-  }, [summary.bands.assignments, selectedOrganKey]);
+  }, [summary.bands.assignments, selectedOrganKey, selectedOrg]);
 
   const comparisonScale = Math.max(
     1,
@@ -126,37 +269,70 @@ export function DashboardExecutivoView() {
 
   // Curva temporal dinâmica a partir das séries C05
   const temporalPoints = extensions.temporalExecution.series;
-  const toSvgPoints = (getter: (p: (typeof temporalPoints)[number]) => number | null) =>
-    temporalPoints
-      .map((p, idx) => {
-        const val = getter(p) ?? 0;
-        const x = Math.round((idx / Math.max(1, temporalPoints.length - 1)) * 420);
-        const y = Math.round(120 - (Math.min(100, Math.max(0, val)) / 100) * 95);
-        return `${x},${y}`;
-      })
-      .join(" ");
+  const latestObservation = temporalPoints.filter(point => point.observedAt).at(-1);
+  const temporalValues = temporalPoints.flatMap(point => [point.mandato, point.bancada, point.camara]).filter((value): value is number => value !== null && Number.isFinite(value));
+  const temporalMin = Math.min(0, ...temporalValues), temporalMax = Math.max(100, ...temporalValues);
+  const pointPosition = (value: number, index: number) => ({
+    x: Math.round(index / Math.max(1, temporalPoints.length - 1) * 420),
+    y: Math.round(120 - (value - temporalMin) / (temporalMax - temporalMin) * 95),
+  });
+  const temporalPath = (key: "mandato" | "bancada" | "camara") => {
+    let connected = false;
+    return temporalPoints.map((point, index) => {
+      const value = point[key];
+      if (value === null || !Number.isFinite(value)) { connected = false; return ""; }
+      const { x, y } = pointPosition(value, index);
+      const command = `${connected ? "L" : "M"}${x},${y}`;
+      connected = true;
+      return command;
+    }).join(" ");
+  };
 
-  const formattedPortraitTime = new Intl.DateTimeFormat("pt-BR", {
+  const formattedPortraitTime = data.generatedAt ? new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: "America/Sao_Paulo",
-  }).format(data.generatedAt);
+  }).format(data.generatedAt) : "não informado";
 
   return (
-    <div className="flex flex-col gap-gutter-lg min-w-0">
-      {/* BANNER DE COBERTURA PARCIAL / DESATUALIZADA */}
-      {(data.partial || data.stale || !summary.scopeComplete) && (
+    <div className="legacy-dashboard flex flex-col gap-gutter-lg min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="text-label-sm uppercase text-light-primary dark:text-dark-primary">Orçamento</span>
+          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Dashboard Executivo</h1>
+          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Visão consolidada do retrato autorizado e das emendas selecionadas.</p>
+        </div>
+        <BudgetPdfExportDialog
+          dashboard={data}
+          position={position}
+          year={data.year}
+          showTrigger={false}
+          disabled={!hasPermission("orcamento.relatorios.export")}
+          filterSummary={selectedOrg ? `Órgão ${selectedOrg.shortName}` : "Todos os órgãos · Dashboard"}
+          rows={summary.bands.assignments.map(item => ({
+            code: item.amendment,
+            beneficiary: item.title,
+            uf: item.uf,
+            municipality: item.municipality,
+            budget: item.budget,
+            committed: item.committed,
+            paid: item.paid,
+            status: item.band,
+          }))}
+        />
+      </div>
+      {/* Avisos que exigem atenção imediata permanecem acima dos indicadores. */}
+      {(snapshot.readMode === "historical" || data.stale) && (
         <div
           role="status"
           className="rounded-lg bg-light-surface/80 dark:bg-dark-surface/80 backdrop-blur-xl atomic-border px-gutter-md py-3 flex items-center gap-2.5 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shadow-soft-btn"
         >
           <Info className="w-4 h-4 text-light-primary dark:text-dark-primary shrink-0" />
           <span>
-            A cobertura do retrato é parcial ou desatualizada. Ausência de informação não equivale a zero.
+            {snapshot.readMode === "historical" ? `Exibindo retrato anterior de ${formattedPortraitTime}. A última coleta SIOP válida foi recuperada.` : "O retrato está desatualizado."}
           </span>
         </div>
       )}
-
       {/* SEÇÃO 1: POSIÇÃO NA CÂMARA & CENÁRIO PREDITIVO */}
       <section
         className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch"
@@ -169,21 +345,27 @@ export function DashboardExecutivoView() {
                 Benchmark Parlamentar ({fiscalYear})
               </span>
               <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
-                Posição na Câmara dos Deputados
+                {positionLoading ? "Posição parlamentar" : position.status === "partial" ? "Posição entre deputados conciliados" : "Posição na Câmara dos Deputados"}
               </h2>
             </div>
-            <Badge tone={position.status === "available" ? "tertiary" : "neutral"}>
-              {position.status === "available" ? "Posição publicada" : "Posição indisponível"}
-            </Badge>
+            <LegacyDashboardBadge tone={position.status === "available" ? "success" : "neutral"}>
+              {positionLoading ? "Confirmando…" : positionError ? "Falha na consulta" : position.status === "available" ? "Posição publicada" : position.status === "partial" ? "Universo parcial" : "Posição indisponível"}
+            </LegacyDashboardBadge>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          {positionLoading ? <div role="status" aria-label="Carregando posição parlamentar" className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            {(["w-20", "w-28", "w-32", "w-32"] as const).map((width, index) => <div key={index} className="flex flex-col gap-2">
+              <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{["Classificação", "Cota Paga", "Média dos conciliados", "Média estadual conciliada"][index]}</span>
+              <SpatialSkeleton className={`h-6 ${width} max-w-full`} />
+            </div>)}
+            <span className="sr-only">Confirmando a posição e a cota pessoal…</span>
+          </div> : <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
             <div className="flex flex-col gap-0.5">
               <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Classificação
               </span>
               <span className="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                {position.status === "available" ? (
+                {position.status !== "unavailable" ? (
                   <>
                     {position.rank}º{" "}
                     <span className="text-body-sm font-normal text-light-outline dark:text-dark-outline">
@@ -200,57 +382,61 @@ export function DashboardExecutivoView() {
                 Cota Paga
               </span>
               <span className="font-display text-headline-md text-light-secondary dark:text-dark-secondary tabular-nums">
-                {position.status === "available" ? percent(position.paidPercentage) : "Indisponível"}
+                {position.status === "unavailable" ? "Indisponível" : position.paidPercentage === null ? "Sem cota confirmada" : percent(position.paidPercentage)}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Média da Casa
+                {position.status === "partial" ? "Média dos conciliados" : "Média da Casa"}
               </span>
               <span className="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                {percent(position.houseAveragePercentage)}
+                {position.houseAveragePaid != null ? money(position.houseAveragePaid) : percent(position.houseAveragePercentage)}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Média da Bancada
+                {position.status === "partial" ? "Média estadual conciliada" : "Média da Bancada"}
               </span>
               <span className="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                {percent(position.stateAveragePercentage)}
+                {position.stateAveragePaid != null ? money(position.stateAveragePaid) : percent(position.stateAveragePercentage)}
               </span>
             </div>
-          </div>
+          </div>}
         </CursorCard>
 
         <CursorCard className="lg:col-span-5 p-gutter-lg flex flex-col justify-between gap-3">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
             <div>
               <span className="text-label-sm uppercase text-light-secondary dark:text-dark-secondary">
-                Cenário Preditivo
+                Simulação de Execução
               </span>
               <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
-                {position.status === "available" && position.scenario
-                  ? `Projeção simulada: ${position.scenario.rank}º lugar`
+                {positionLoading ? "Calculando posição simulada…" : position.status !== "unavailable" && position.scenario
+                  ? `Posição simulada: ${position.scenario.rank}º${position.status === "partial" ? " entre conciliados" : " lugar"}`
                   : "Projeção indisponível"}
               </h2>
             </div>
-            <Badge tone={position.scenario ? "secondary" : "neutral"}>
+            <LegacyDashboardBadge tone={position.scenario ? "success" : "neutral"}>
               <TrendingUp className="w-3.5 h-3.5" />
-              {position.scenario ? `Simulação • +${position.scenario.gain} pos.` : "Sem dados confirmados"}
-            </Badge>
+              {positionLoading ? "Aguardando posição" : position.scenario ? `Simulação${position.status === "partial" ? " · universo parcial" : ""}` : "Sem dados confirmados"}
+            </LegacyDashboardBadge>
           </div>
-          {position.status === "available" && position.scenario ? (
+          {positionLoading ? <div role="status" className="flex flex-col gap-2">
+            <SpatialSkeleton className="h-4 w-full" />
+            <SpatialSkeleton className="h-4 w-11/12" />
+            <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Confirmando os dados públicos e a cota pessoal.</span>
+          </div> : position.status !== "unavailable" && position.scenario ? (
             <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
               Se os{" "}
               <strong className="text-light-primary dark:text-dark-primary tabular-nums">
                 {money(position.committedAwaitingPayment)}
               </strong>{" "}
               empenhados e ainda não pagos fossem pagos, a posição simulada iria de{" "}
-              {position.rank}º para {position.scenario.rank}º lugar. O cenário não prevê pagamento nem altera a posição publicada.
+              {position.rank}º para {position.scenario.rank}º lugar{position.status === "partial" ? ` entre os ${position.totalDeputies} deputados conciliados. Não representa a Câmara completa` : ""}. O cenário não prevê pagamento nem altera a posição publicada.
             </p>
           ) : (
             <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              A simulação só é exibida quando posição, empenho pendente e universo comparável estão confirmados.
+              {position.status === "partial" ? "A simulação permanece indisponível enquanto o universo comparativo da Câmara estiver parcial." : "A simulação só é exibida quando posição, empenho pendente e universo comparável estão confirmados."}
             </p>
           )}
         </CursorCard>
@@ -265,7 +451,6 @@ export function DashboardExecutivoView() {
           {
             key: "budget" as const,
             label: "Dotação Atual (LOA)",
-            sub: `${summary.amendments} emendas • ${coverageText(metricByKey("budget")?.coverage)}`,
             tone: "neutral" as const,
             badgeText: "100%",
             amountClass: "text-light-on-surface dark:text-dark-on-surface",
@@ -275,8 +460,7 @@ export function DashboardExecutivoView() {
           {
             key: "indications" as const,
             label: "Indicações",
-            sub: `${coverageText(metricByKey("indications")?.coverage)} • Formalizadas no SIOP`,
-            tone: "tertiary" as const,
+            tone: "primary" as const,
             badgeText: percent(
               extensions.budgetStageProgress.stages.find((s) => s.key === "indications")
                 ?.ratePercent
@@ -288,31 +472,31 @@ export function DashboardExecutivoView() {
           {
             key: "committed" as const,
             label: "Empenhado",
-            sub: `${coverageText(metricByKey("committed")?.coverage)} • SIAFI / SIOP`,
             tone: "primary" as const,
             badgeText: percent(
               extensions.budgetStageProgress.stages.find((s) => s.key === "committed")
                 ?.ratePercent
             ),
-            amountClass: "text-light-primary dark:text-dark-primary",
-            labelClass: "text-light-primary dark:text-dark-primary",
+            amountClass: "legacy-committed",
+            labelClass: "legacy-committed",
             showWallet: false,
           },
           {
             key: "paid" as const,
-            label: "Pago / Liquidado",
-            sub: `${coverageText(metricByKey("paid")?.coverage)} • Pagamento publicado`,
-            tone: "secondary" as const,
+            label: "Pago",
+            tone: "success" as const,
             badgeText: percent(
               extensions.budgetStageProgress.stages.find((s) => s.key === "paid")
                 ?.ratePercent
             ),
-            amountClass: "text-light-secondary dark:text-dark-secondary",
-            labelClass: "text-light-secondary dark:text-dark-secondary",
+            amountClass: "legacy-paid",
+            labelClass: "legacy-paid",
             showWallet: false,
           },
         ].map((card) => {
           const itemMetric = metricByKey(card.key);
+          const hasCompleteAmount = itemMetric?.amount !== null && itemMetric?.amount !== undefined;
+          const hasConfirmedPart = !hasCompleteAmount && itemMetric?.knownAmount !== null && itemMetric?.knownAmount !== undefined;
           return (
             <CursorCard
               key={card.key}
@@ -325,14 +509,15 @@ export function DashboardExecutivoView() {
                 {card.showWallet ? (
                   <Wallet className="w-4 h-4 text-light-outline dark:text-dark-outline" />
                 ) : (
-                  <Badge tone={card.tone}>{card.badgeText}</Badge>
+                  <LegacyDashboardBadge tone={itemMetric?.coverage === "confirmed" ? card.tone : legacyCoverageTone(itemMetric?.coverage)}>
+                    {itemMetric?.coverage === "confirmed" ? card.badgeText : coverageText(itemMetric?.coverage)}
+                  </LegacyDashboardBadge>
                 )}
               </div>
-              <div className={`font-display text-headline-md tabular-nums ${card.amountClass}`}>
-                {money(itemMetric?.amount ?? null)}
-              </div>
-              <div className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {card.sub}
+              <div>
+                <p className={`font-display text-headline-md tabular-nums ${card.amountClass}`}>
+                  {money(hasCompleteAmount ? itemMetric.amount : hasConfirmedPart ? itemMetric.knownAmount : null)}
+                </p>
               </div>
             </CursorCard>
           );
@@ -348,7 +533,7 @@ export function DashboardExecutivoView() {
           <span className="text-label-sm uppercase text-light-outline dark:text-dark-outline mr-1">
             Órgão Orçamentário:
           </span>
-          <button
+          <SpatialButton variant="primary"
             type="button"
             onClick={() => setSelectedOrganKey("all")}
             className={
@@ -358,11 +543,11 @@ export function DashboardExecutivoView() {
             }
           >
             Todos
-          </button>
+          </SpatialButton>
           {extensions.ministerialAxes.options.map((option) => {
             const active = selectedOrganKey === option.key;
             return (
-              <button
+              <SpatialButton variant="primary"
                 key={option.key}
                 type="button"
                 onClick={() => setSelectedOrganKey(option.key)}
@@ -373,7 +558,7 @@ export function DashboardExecutivoView() {
                 }
               >
                 {option.shortName}
-              </button>
+              </SpatialButton>
             );
           })}
         </div>
@@ -384,6 +569,8 @@ export function DashboardExecutivoView() {
           </span>
           <Link
             href="/consulta-emendas"
+            onMouseEnter={() => workspaceNavigation.prepare("/consulta-emendas")} onMouseLeave={workspaceNavigation.cancel}
+            onFocus={() => workspaceNavigation.prepare("/consulta-emendas")} onBlur={workspaceNavigation.cancel}
             className="text-label-sm text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1"
           >
             <span>Abrir consulta completa ({summary.amendments} emendas)</span>
@@ -406,7 +593,7 @@ export function DashboardExecutivoView() {
                 Conversão escalonada da LOA até o pagamento
               </p>
             </div>
-            <Badge tone="error">Retenção: {percent(retentionPct)}</Badge>
+            <LegacyDashboardBadge tone={retentionPct === null ? "neutral" : "violet"}>Retenção: {percent(retentionPct)}</LegacyDashboardBadge>
           </div>
           <div className="flex flex-col gap-3">
             {stages.map((stage) => {
@@ -423,10 +610,8 @@ export function DashboardExecutivoView() {
                   <div className="flex justify-between gap-2 text-body-sm">
                     <span>{stage.label}</span>
                     <strong className="font-semibold tabular-nums">
-                      {money(value?.amount ?? null)}
-                      {progress?.ratePercent !== null && progress?.ratePercent !== undefined
-                        ? ` (${percent(progress.ratePercent)})`
-                        : ""}
+                      {money(value?.amount ?? value?.knownAmount ?? null)}
+
                     </strong>
                   </div>
                   <div className="h-3 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant overflow-hidden">
@@ -437,13 +622,18 @@ export function DashboardExecutivoView() {
                   </div>
                   <span className="text-label-sm text-light-outline dark:text-dark-outline">
                     {progress?.reason === "CALCULATED"
-                      ? `Percentual sobre a dotação • ${coverageText(progress.coverage)}`
-                      : coverageText(progress?.coverage)}
+                      ? `${percent(progress.ratePercent)} sobre a dotação${progress.partial ? " no recorte comparável" : ""}${progress.numerator != null && progress.denominator != null ? ` (${money(progress.numerator)} ÷ ${money(progress.denominator)})` : ""} • ${progress.comparableAmendments ?? summary.amendments}/${progress.totalAmendments ?? summary.amendments} emendas`
+                      : `${coverageText(progress?.coverage)} • sem base comparável para percentual`}
+                    {value?.amount == null && value?.knownAmount != null ? " • subtotal confirmado" : ""}
                   </span>
                 </div>
               );
             })}
           </div>
+          <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Retenção: saldo empenhado ainda não pago ÷ empenho, nas mesmas emendas confirmadas.
+            {retention && ` Base: ${retention.comparableAmendments}/${retention.totalAmendments} emendas${retention.partial ? " · recorte parcial" : ""}.`}
+          </p>
         </GlassPanel>
 
         {/* CARD 2: EXECUÇÃO TEMPORAL */}
@@ -452,7 +642,7 @@ export function DashboardExecutivoView() {
             <div>
               <h3 className="text-title-md font-headline">Execução Temporal ({fiscalYear})</h3>
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Curva acumulada comparativa (%) · Pago ÷ Dotação
+                {extensions.temporalExecution.observed ? "Retratos observados (%) · Pago ÷ Dotação no recorte comparável" : "Curva acumulada comparativa (%) · Pago ÷ Dotação"}
               </p>
             </div>
             <div className="flex items-center gap-3 text-label-sm shrink-0">
@@ -460,19 +650,19 @@ export function DashboardExecutivoView() {
                 <span className="w-2 h-2 rounded-full prime-gradient" />
                 Mandato
               </span>
-              <span className="inline-flex items-center gap-1">
+              {temporalPoints.some(point => point.bancada !== null) && <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary" />
                 Bancada
-              </span>
-              <span className="inline-flex items-center gap-1">
+              </span>}
+              {temporalPoints.some(point => point.camara !== null) && <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-light-outline" />
                 Câmara
-              </span>
+              </span>}
             </div>
           </div>
 
-          <svg
-            viewBox="0 0 420 150"
+          {extensions.temporalExecution.available ? <svg
+            viewBox="-5 0 430 150"
             className="w-full h-36 overflow-visible"
             role="img"
             aria-label={`Curva de execução temporal ${fiscalYear}`}
@@ -503,28 +693,18 @@ export function DashboardExecutivoView() {
               stroke="currentColor"
               className="text-light-outline-variant dark:text-dark-outline-variant"
             />
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              className="text-light-outline dark:text-dark-outline"
-              strokeWidth="2"
-              strokeDasharray="4 4"
-              points={toSvgPoints((p) => p.camara)}
-            />
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              className="text-light-secondary dark:text-dark-secondary"
-              strokeWidth="2"
-              points={toSvgPoints((p) => p.bancada)}
-            />
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              className="text-light-primary dark:text-dark-primary"
-              strokeWidth="3"
-              points={toSvgPoints((p) => p.mandato)}
-            />
+            {(["camara", "bancada", "mandato"] as const).map(key => <React.Fragment key={key}>
+              <path data-series={key} d={temporalPath(key)} fill="none" stroke="currentColor" strokeWidth={key === "mandato" ? 3 : 2}
+                className={key === "mandato" ? "text-light-primary dark:text-dark-primary" : key === "bancada" ? "text-light-secondary dark:text-dark-secondary" : "text-light-outline dark:text-dark-outline"} />
+              {temporalPoints.map((point, index) => {
+                const value = point[key];
+                if (value === null || !Number.isFinite(value)) return null;
+                const {x, y} = pointPosition(value, index);
+                const label = `${point.month}: ${percent(value)}${point.observedAt ? ` · observado em ${new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeZone:"America/Sao_Paulo"}).format(point.observedAt)}` : ""}${point.comparableAmendments ? ` · ${point.comparableAmendments} emendas comparáveis` : ""}`;
+                return <circle key={index} data-month={index + 1} cx={x} cy={y} r="3" fill="currentColor" aria-label={label}
+                  className={key === "mandato" ? "text-light-primary dark:text-dark-primary" : key === "bancada" ? "text-light-secondary dark:text-dark-secondary" : "text-light-outline dark:text-dark-outline"}><title>{label}</title></circle>;
+              })}
+            </React.Fragment>)}
             <text x="0" y="140" className="fill-current text-light-outline dark:text-dark-outline text-[10px]">
               Jan
             </text>
@@ -537,10 +717,12 @@ export function DashboardExecutivoView() {
             <text x="398" y="140" className="fill-current text-light-outline dark:text-dark-outline text-[10px]">
               Dez
             </text>
-          </svg>
+          </svg> : <div className="flex h-36 items-center justify-center rounded-md bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" role="status">Ainda não há retratos comparáveis para este exercício. As atualizações registrarão as observações disponíveis.</div>}
 
           <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Curva calculada com retratos mensais materializados do SIOP; ausências pontuais não são interpoladas.
+            {extensions.temporalExecution.observed ? "Cada ponto registra o retrato disponível na data observada; não representa o fechamento oficial do mês. Meses ausentes e recortes diferentes não são interpolados. Bancada e Câmara aguardam séries comparáveis." : "A curva usa apenas retratos mensais comparáveis; ausências não são interpoladas."}
+            {!!extensions.temporalExecution.excludedMonths?.length && " Há meses omitidos por mudança no conjunto de emendas comparáveis."}
+            {latestObservation && ` Última observação: ${new Intl.DateTimeFormat("pt-BR", {dateStyle:"short",timeZone:"America/Sao_Paulo"}).format(latestObservation.observedAt)} · ${percent(latestObservation.mandato)} · ${latestObservation.comparableAmendments} emendas comparáveis.`}
           </p>
         </GlassPanel>
 
@@ -550,11 +732,11 @@ export function DashboardExecutivoView() {
             <div>
               <h3 className="text-title-md font-headline">Distribuição por Órgão</h3>
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Participação financeira por classificação oficial SIOP
+                {budgetLabels[organMetricKey]} · parcelas conhecidas por classificação oficial SIOP
               </p>
             </div>
             {selectedOrg && (
-              <Badge tone="primary">{selectedOrg.amendmentCount} emendas no órgão</Badge>
+              <LegacyDashboardBadge tone="primary">{selectedOrg.amendmentCount} emendas no órgão</LegacyDashboardBadge>
             )}
           </div>
 
@@ -578,8 +760,8 @@ export function DashboardExecutivoView() {
                 const circumference = 276.46;
                 let offset = 0;
                 return visibleOrgans.map((group, idx) => {
-                  const paid = group.metrics.find((v) => v.key === "paid")?.amount ?? 0;
-                  const share = selectedOrg ? 1 : paid / totalOrgansPaid;
+                  const paid = organAmount(group, organMetricKey) ?? 0;
+                  const share = organProportionsAvailable ? paid / totalOrgansAmount : 0;
                   const dash = Math.max(0, share * circumference);
                   const currentOffset = offset;
                   offset += dash;
@@ -607,14 +789,15 @@ export function DashboardExecutivoView() {
                 textAnchor="middle"
                 className="fill-current text-light-on-surface dark:text-dark-on-surface font-bold text-[14px]"
               >
-                {selectedOrg ? selectedOrg.amendmentCount : summary.amendments}
+                {organProportionsAvailable ? "Recorte" : "—"}
               </text>
             </svg>
 
             <div className="flex flex-col gap-2.5 flex-1 min-w-[210px]">
               {visibleOrgans.map((group, idx) => {
-                const paid = group.metrics.find((v) => v.key === "paid");
-                const sharePct = ((paid?.amount ?? 0) / totalOrgansPaid) * 100;
+                const paid = group.metrics.find((v) => v.key === organMetricKey);
+                const amount = organAmount(group, organMetricKey);
+                const sharePct = organProportionsAvailable && amount !== null ? (amount / totalOrgansAmount) * 100 : null;
                 const tone = organStrokeDots[idx % organStrokeDots.length];
                 return (
                   <div
@@ -626,9 +809,9 @@ export function DashboardExecutivoView() {
                       <span className="truncate">{group.name}</span>
                     </span>
                     <span className="font-semibold tabular-nums shrink-0">
-                      {money(paid?.amount ?? null)}{" "}
+                      {money(amount)}{" "}
                       <span className="text-label-sm font-normal text-light-outline dark:text-dark-outline">
-                        ({percent(sharePct)})
+                        ({sharePct === null ? coverageText(paid?.coverage) : percent(sharePct)})
                       </span>
                     </span>
                   </div>
@@ -640,7 +823,7 @@ export function DashboardExecutivoView() {
           <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {selectedOrganKey !== "all"
               ? `Órgão selecionado: ${selectedOrg?.name ?? "sem contribuição no recorte"}. Totais executivos permanecem no exercício completo.`
-              : "Participação calculada sobre pagamentos publicados por classificação SIOP; parcelas sem cobertura não entram no rateio."}
+              : "Percentuais calculados sobre as parcelas conhecidas desta métrica. Subtotais parciais não representam o total do órgão. Conflitos ficam fora da proporção."}
           </p>
         </GlassPanel>
 
@@ -653,12 +836,6 @@ export function DashboardExecutivoView() {
                 Principais municípios contemplados
               </p>
             </div>
-            <Link
-              href="/mapa-territorial"
-              className="text-label-sm text-light-primary dark:text-dark-primary hover:underline"
-            >
-              Ver mapa
-            </Link>
           </div>
           <div className="flex flex-col gap-3">
             {summary.municipalTerritory.municipalities.slice(0, 3).map((group) => {
@@ -670,7 +847,7 @@ export function DashboardExecutivoView() {
                       {group.municipality} — {group.uf}
                     </span>
                     <strong className="font-semibold tabular-nums">
-                      {money(paid?.amount ?? paid?.knownAmount ?? null)}
+                      {paid?.amount == null && paid?.knownAmount == null ? "Sem pagamento municipal confirmado" : money(paid?.amount ?? paid?.knownAmount ?? null)}
                     </strong>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
@@ -687,9 +864,6 @@ export function DashboardExecutivoView() {
                       style={{ width: `${group.analysisPct}%` }}
                     />
                   </div>
-                  <span className="text-label-sm text-light-outline dark:text-dark-outline">
-                    {coverageText(paid?.coverage)} · parcelas conhecidas; não representam o total do município
-                  </span>
                 </div>
               );
             })}
@@ -702,61 +876,33 @@ export function DashboardExecutivoView() {
         className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-stretch"
         aria-label="Etapas financeiras e alertas"
       >
-        {/* CARD 5: ETAPA FINANCEIRA (5 FAIXAS COMPLETAS) */}
         <GlassPanel className="p-gutter-lg flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Retrato das Emendas
-              </span>
-              <h3 className="text-title-md font-headline mt-0.5">Etapa Financeira (5 Faixas)</h3>
+              <span className="text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Retrato das emendas</span>
+              <h3 className="text-title-md font-headline mt-0.5">Etapa financeira por emenda</h3>
             </div>
-            <Badge tone="primary">{summary.amendments} emendas</Badge>
+            <LegacyDashboardBadge tone={executionStages.classified === executionStages.total && executionStages.total > 0 ? "success" : "neutral"}>
+              {executionStages.classified}/{executionStages.total} classificadas
+            </LegacyDashboardBadge>
           </div>
-
-          <div className="h-3.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden">
-            {(Object.keys(bandLabels) as BandKey[]).map((key) => {
-              const count = summary.bands.counts[key];
-              const pct = summary.amendments > 0 ? (count / summary.amendments) * 100 : 0;
-              return (
-                <div
-                  key={key}
-                  className={bandColors[key]}
-                  style={{ width: `${pct}%` }}
-                  title={`${bandLabels[key]}: ${count}`}
-                />
-              );
-            })}
+          <div className="h-3.5 w-full rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex overflow-hidden" role="img" aria-label={legacyStageDefinitions.map(({key, label}) => `${label}: ${executionStages.counts[key]}`).join("; ")}>
+            {legacyStageDefinitions.map(({key, label, tone}) => (
+              <div key={key} data-tone={tone} className="legacy-dashboard-dot" style={{width: `${executionStages.total ? executionStages.counts[key] / executionStages.total * 100 : 0}%`}} title={`${label}: ${executionStages.counts[key]}`} />
+            ))}
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-body-sm">
-            {(Object.keys(bandLabels) as BandKey[]).map((key) => (
-              <div
-                key={key}
-                className="flex items-center justify-between p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40"
-              >
+            {legacyStageDefinitions.map(({key, label, tone}) => (
+              <div key={key} className="flex items-center justify-between gap-2 p-2 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40">
                 <span className="inline-flex items-center gap-2 min-w-0">
-                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${bandColors[key]}`} />
-                  <span className="truncate">{bandLabels[key]}</span>
+                  <span data-tone={tone} className="legacy-dashboard-dot w-2.5 h-2.5 rounded-full shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
                 </span>
-                <strong className="tabular-nums ml-2">{summary.bands.counts[key]}</strong>
+                <LegacyDashboardBadge tone={tone}>{executionStages.counts[key]}</LegacyDashboardBadge>
               </div>
             ))}
           </div>
-
-          <div className="p-3 rounded bg-light-primary-container/40 dark:bg-dark-primary-container/40 border border-light-primary/20 dark:border-dark-primary/20 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-body-sm">
-                Empenhado aguardando pagamento (incl. restos)
-              </span>
-              <span className="text-label-sm text-light-outline dark:text-dark-outline">
-                {coverageText(summary.bands.committedAwaitingPayment.coverage)} • saldo entre empenho e pagamento
-              </span>
-            </div>
-            <strong className="font-display text-title-md text-light-primary dark:text-dark-primary tabular-nums shrink-0">
-              {money(summary.bands.committedAwaitingPayment.amount)}
-            </strong>
-          </div>
+          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cada emenda entra na etapa mais avançada com valor positivo. A classificação exige dotação, empenhado e pago confirmados; pago inclui restos pagos. Valores parciais ou indisponíveis permanecem sem classificação.</p>
         </GlassPanel>
 
         {/* CARD 6: INDICAÇÕES QUE PEDEM ATENÇÃO (COM VALORES EXATOS POR BADGE) */}
@@ -768,11 +914,11 @@ export function DashboardExecutivoView() {
               </span>
               <h3 className="text-title-md font-headline mt-0.5">Indicações que Pedem Atenção</h3>
             </div>
-            <Badge tone="error">{extensions.attentionIndications.eligible} em alerta</Badge>
+            <LegacyDashboardBadge tone={attentionItems.length ? "critical" : "neutral"}>{extensions.attentionIndications.eligible} em alerta</LegacyDashboardBadge>
           </div>
 
           <div className="flex flex-col gap-2.5">
-            {extensions.attentionIndications.items.map((item) => (
+            {attentionItems.map((item) => (
               <article
                 key={item.amendment}
                 className="p-3 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 atomic-border flex flex-col gap-2"
@@ -796,20 +942,20 @@ export function DashboardExecutivoView() {
                 </p>
 
                 <div className="flex flex-wrap gap-2">
-                  {item.excessIndication.amount !== null && (
-                    <Badge tone="error">
-                      Acima da dotação: {money(item.excessIndication.amount)}
-                    </Badge>
+                  {item.aboveBudget !== null && (
+                    <LegacyDashboardBadge tone="critical">
+                      Acima da dotação: {money(item.aboveBudget)}
+                    </LegacyDashboardBadge>
                   )}
-                  {item.indicatedNotCommitted.amount !== null && (
-                    <Badge tone="tertiary">
-                      Não empenhado: {money(item.indicatedNotCommitted.amount)}
-                    </Badge>
+                  {item.notCommitted !== null && (
+                    <LegacyDashboardBadge tone="violet">
+                      Ainda não empenhado: {money(item.notCommitted)}
+                    </LegacyDashboardBadge>
                   )}
                 </div>
               </article>
             ))}
-            {extensions.attentionIndications.items.length === 0 && (
+            {attentionItems.length === 0 && (
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Nenhuma indicação com saldo confirmado positivo nesta consulta.
               </p>
@@ -830,15 +976,15 @@ export function DashboardExecutivoView() {
             </div>
             <div className="flex flex-wrap items-center gap-4 text-label-sm">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-light-outline dark:bg-dark-outline" />
+                <span className="w-2.5 h-2.5 rounded-full legacy-budget-bar" />
                 Dot.
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full prime-gradient" />
+                <span className="w-2.5 h-2.5 rounded-full legacy-committed-bar" />
                 Emp.
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary" />
+                <span className="w-2.5 h-2.5 rounded-full legacy-paid-bar" />
                 Pago
               </span>
             </div>
@@ -891,10 +1037,10 @@ export function DashboardExecutivoView() {
                         <div
                           className={`h-full rounded-full ${
                             key === "budget"
-                              ? "bg-light-outline dark:bg-dark-outline"
+                              ? "legacy-budget-bar"
                               : key === "committed"
-                              ? "prime-gradient"
-                              : "bg-light-secondary dark:bg-dark-secondary"
+                              ? "legacy-committed-bar"
+                              : "legacy-paid-bar"
                           }`}
                           style={{ width: widthPct }}
                         />
@@ -907,7 +1053,7 @@ export function DashboardExecutivoView() {
           </div>
 
           <p className="text-label-sm text-light-outline dark:text-dark-outline">
-            Valores confirmados por emenda; — indica indisponibilidade, não valor zero.
+            Valores integrais confirmados por emenda. O filtro de órgão indica vínculo e não distribui a emenda entre órgãos; — indica indisponibilidade.
           </p>
         </GlassPanel>
       </section>
@@ -932,8 +1078,11 @@ export function DashboardExecutivoView() {
               <strong className="text-light-on-surface dark:text-dark-on-surface">
                 Cobertura parcial:
               </strong>{" "}
-              Ausência de confirmação não equivale a zero; parcelas municipais não representam o total do município.
+              Os valores dos cards com cobertura parcial são subtotais confirmados, não o total das emendas. Ausência de confirmação não equivale a zero; parcelas municipais não representam o total do município.
             </p>
+            {position.message && <p className="md:col-span-2"><strong className="text-light-on-surface dark:text-dark-on-surface">Posição na Câmara:</strong>{" "}{position.message}</p>}
+            {position.status !== "unavailable" && position.paidPercentage === null && <p className="md:col-span-2"><strong className="text-light-on-surface dark:text-dark-on-surface">Cota paga:</strong>{" "}O percentual pessoal depende da cota RP6 completa e confirmada no retrato do gabinete. Valores conhecidos com cobertura parcial não fornecem um denominador confirmado.</p>}
+            <p className="md:col-span-2">Municípios indicados sem repasse FNAS com OB vinculada e valor atribuível permanecem sem pagamento municipal confirmado; documentos globais do Portal da Transparência não são rateados entre municípios.</p>
             <p>
               <strong className="text-light-on-surface dark:text-dark-on-surface">
                 Execução temporal:
@@ -947,11 +1096,17 @@ export function DashboardExecutivoView() {
               A seleção usa classificações oficiais SIOP; não transforma órgãos em eixos temáticos sem taxonomia.
             </p>
           </div>
+          <details className="mt-4 border-t border-light-outline-variant pt-3 text-body-sm dark:border-dark-outline-variant">
+            <summary className="cursor-pointer font-semibold">Fontes e atualização · Retrato: {formattedPortraitTime}</summary>
+            <p className="mt-2 text-light-on-surface-variant dark:text-dark-on-surface-variant">A data do retrato indica a atualização no sistema. Cada fonte mantém sua própria posição publicada e cobertura.</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">{snapshot.sources.filter(source => isDisplayedAmendmentSource(source.source)).map(source => <div key={source.source} className="rounded-md bg-light-surface-variant/50 p-3 dark:bg-dark-surface-variant/50"><strong>{source.source} · {source.status}</strong><p>{source.message}</p>{source.sourcePublishedAt && <p className="mt-1 text-label-sm">Posição publicada: {source.sourcePublishedAt}</p>}</div>)}</div>
+            {snapshot.readMode === "historical" ? <p className="mt-3">{snapshot.message}</p> : <AmendmentCoveragePanel year={data.year} revision={snapshot.revision}/>}
+          </details>
         </details>
       </section>
 
       <p className="text-label-sm text-light-outline dark:text-dark-outline">
-        Prévia com dados ilustrativos. Nenhuma consulta de produção foi executada.
+        Fonte: retrato materializado do gabinete. Valores indisponíveis não equivalem a zero.
       </p>
     </div>
   );
@@ -1717,7 +1872,7 @@ export function ConsultaEmendasView() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Emenda, programa, proponente, CNPJ ou destinação..."
-              className="w-full pl-9 pr-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary dark:focus:border-dark-primary focus:outline-none transition-colors duration-state-change"
+              className="w-full pl-9 pr-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline border border-light-outline-variant dark:border-dark-outline-variant focus:border-light-primary dark:focus:border-dark-primary focus:outline-none transition-colors duration-state-change" aria-label="Emenda, programa, proponente, CNPJ ou destinação..."
             />
           </div>
 
@@ -1752,7 +1907,7 @@ export function ConsultaEmendasView() {
             role="group"
             aria-label="Modo de exibição"
           >
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => setViewMode("cards")}
               className={
@@ -1762,8 +1917,8 @@ export function ConsultaEmendasView() {
               }
             >
               Cards
-            </button>
-            <button
+            </SpatialButton>
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => setViewMode("table")}
               className={
@@ -1773,10 +1928,10 @@ export function ConsultaEmendasView() {
               }
             >
               Tabela (9 col.)
-            </button>
+            </SpatialButton>
           </div>
 
-          <button
+          <SpatialButton variant="primary"
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm shrink-0 cursor-pointer"
@@ -1788,16 +1943,16 @@ export function ConsultaEmendasView() {
             ) : (
               <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-          </button>
+          </SpatialButton>
 
-          <button
+          <SpatialButton variant="outline"
             type="button"
             onClick={clearAllFilters}
             className="inline-flex items-center gap-1 px-2.5 py-2 rounded text-label-sm text-light-outline dark:text-dark-outline hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Limpar</span>
-          </button>
+          </SpatialButton>
         </div>
 
         {/* Gaveta Retrátil: Multiseleção por Dimensão */}
@@ -1810,7 +1965,7 @@ export function ConsultaEmendasView() {
                   Anos / Exercícios
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedYears, setSelectedYears, "2026")}
                     className={
@@ -1820,8 +1975,8 @@ export function ConsultaEmendasView() {
                     }
                   >
                     2026 (28) {selectedYears.includes("2026") ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedYears, setSelectedYears, "2025")}
                     className={
@@ -1831,7 +1986,7 @@ export function ConsultaEmendasView() {
                     }
                   >
                     {selectedYears.includes("2025") ? "2025 ×" : "+ 2025"}
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
 
@@ -1841,7 +1996,7 @@ export function ConsultaEmendasView() {
                   Estados Inteiros
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedStates, setSelectedStates, "SP")}
                     className={
@@ -1851,8 +2006,8 @@ export function ConsultaEmendasView() {
                     }
                   >
                     SP (22) {selectedStates.includes("SP") ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => toggleChip(selectedStates, setSelectedStates, "DF")}
                     className={
@@ -1862,7 +2017,7 @@ export function ConsultaEmendasView() {
                     }
                   >
                     {selectedStates.includes("DF") ? "DF (6) ×" : "+ DF (6)"}
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
 
@@ -1872,7 +2027,7 @@ export function ConsultaEmendasView() {
                   Municípios / UF
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="primary"
                     type="button"
                     onClick={() => setOnlyCampinas((v) => !v)}
                     className={
@@ -1882,14 +2037,14 @@ export function ConsultaEmendasView() {
                     }
                   >
                     Campinas · SP {onlyCampinas ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="outline"
                     type="button"
                     onClick={() => setOnlyCampinas(false)}
                     className="px-2 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant cursor-pointer"
                   >
                     + Todos municípios
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
 
@@ -1899,7 +2054,7 @@ export function ConsultaEmendasView() {
                   Badges &amp; Situações
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <SpatialButton variant="secondary"
                     type="button"
                     onClick={() => setOnlyRastreadas((v) => !v)}
                     className={
@@ -1909,8 +2064,8 @@ export function ConsultaEmendasView() {
                     }
                   >
                     Rastreadas (14) {onlyRastreadas ? "×" : ""}
-                  </button>
-                  <button
+                  </SpatialButton>
+                  <SpatialButton variant="destructive"
                     type="button"
                     onClick={() => setOnlyConflito((v) => !v)}
                     className={
@@ -1920,7 +2075,7 @@ export function ConsultaEmendasView() {
                     }
                   >
                     Com conflito (2) {onlyConflito ? "×" : ""}
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
             </div>
@@ -1929,7 +2084,7 @@ export function ConsultaEmendasView() {
               <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Combine múltiplas opções por dimensão · {activeDimensionsCount} dimensões selecionadas
               </span>
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() =>
                   showToast(`${filtered.length} emendas correspondem aos filtros aplicados.`, "info")
@@ -1937,7 +2092,7 @@ export function ConsultaEmendasView() {
                 className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Aplicar filtros
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -1957,21 +2112,21 @@ export function ConsultaEmendasView() {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => toggleAllCards(true)}
                 className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
               >
                 Expandir todas
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => toggleAllCards(false)}
                 className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
               >
                 Recolher todas
-              </button>
-              <button
+              </SpatialButton>
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={handleRefreshRetrato}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-primary dark:text-dark-primary cursor-pointer"
@@ -1981,7 +2136,7 @@ export function ConsultaEmendasView() {
                   aria-hidden="true"
                 />
                 <span>Atualizar retrato</span>
-              </button>
+              </SpatialButton>
             </div>
           </div>
 
@@ -1991,13 +2146,13 @@ export function ConsultaEmendasView() {
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Tente limpar os filtros ou ampliar os estados e anos selecionados.
               </p>
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={clearAllFilters}
                 className="mt-2 px-3.5 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm cursor-pointer"
               >
                 Restaurar consulta
-              </button>
+              </SpatialButton>
             </GlassPanel>
           ) : (
             filtered.map((item) => {
@@ -2094,7 +2249,7 @@ export function ConsultaEmendasView() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={() => {
                               setTimelineTrack("Todas");
@@ -2104,7 +2259,7 @@ export function ConsultaEmendasView() {
                           >
                             <History className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Linha do tempo</span>
-                          </button>
+                          </SpatialButton>
                           <Link
                             href="/acompanhamento-kanban"
                             className="px-3 py-1.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-sm"
@@ -2130,14 +2285,14 @@ export function ConsultaEmendasView() {
                             {item.programaNome}
                           </strong>
                         </div>
-                        <button
+                        <SpatialButton variant="primary"
                           type="button"
                           onClick={() => setProgramModalEmenda(item)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-primary dark:text-dark-primary hover:bg-light-primary-container/30 transition-colors shrink-0 cursor-pointer"
                         >
                           <Info className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Info sobre programa e objetos</span>
-                        </button>
+                        </SpatialButton>
                       </div>
 
                       {/* 5 Métricas Auditáveis */}
@@ -2228,7 +2383,7 @@ export function ConsultaEmendasView() {
 
                       {/* Sub-disclosure: Tabela de 9 colunas */}
                       <div className="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface overflow-hidden">
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           onClick={() =>
                             setOpenSubTable((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
@@ -2239,7 +2394,7 @@ export function ConsultaEmendasView() {
                           <span className="text-light-outline dark:text-dark-outline">
                             FNS + SIOP + Registro Manual
                           </span>
-                        </button>
+                        </SpatialButton>
 
                         {isSubOpen && (
                           <div className="overflow-x-auto border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
@@ -2299,13 +2454,13 @@ export function ConsultaEmendasView() {
                                     </span>
                                   </td>
                                   <td className="py-2.5 px-1 align-top">
-                                    <button
+                                    <SpatialButton variant="ghost"
                                       type="button"
                                       onClick={() => setCnpjModalEmenda(item)}
                                       className="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums hover:underline text-left whitespace-nowrap cursor-pointer"
                                     >
                                       {item.cnpj}
-                                    </button>
+                                    </SpatialButton>
                                   </td>
                                   <td className="py-2.5 px-1 align-top">
                                     <span className="block text-body-sm text-light-on-surface dark:text-dark-on-surface">
@@ -2369,20 +2524,20 @@ export function ConsultaEmendasView() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           onClick={() => setCnpjModalEmenda(item)}
                           className="px-2.5 py-1.5 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant/70 border border-light-outline-variant dark:border-dark-outline-variant font-mono text-label-sm text-light-primary dark:text-dark-primary cursor-pointer"
                         >
                           CNPJ {item.cnpj}
-                        </button>
-                        <button
+                        </SpatialButton>
+                        <SpatialButton variant="outline"
                           type="button"
                           onClick={() => setProgramModalEmenda(item)}
                           className="px-2.5 py-1.5 rounded bg-light-surface-variant/70 dark:bg-dark-surface-variant/70 border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer"
                         >
                           Programa
-                        </button>
+                        </SpatialButton>
                         {item.status === "Retida" ? (
                           <Link
                             href="/alertas-execucao"
@@ -2391,7 +2546,7 @@ export function ConsultaEmendasView() {
                             Resolver impedimento
                           </Link>
                         ) : (
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={() => {
                               setTimelineTrack("Todas");
@@ -2400,7 +2555,7 @@ export function ConsultaEmendasView() {
                             className="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface text-label-sm cursor-pointer"
                           >
                             Linha do tempo
-                          </button>
+                          </SpatialButton>
                         )}
                       </div>
                     </div>
@@ -2411,45 +2566,19 @@ export function ConsultaEmendasView() {
           )}
 
           {/* RODAPÉ DE PAGINAÇÃO */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              Exibindo 1–{filtered.length} de 28 emendas sincronizadas
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-outline dark:text-dark-outline cursor-pointer"
-              >
-                Anterior
-              </button>
-              {[1, 2, 3].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setCurrentPage(p)}
-                  className={
-                    currentPage === p
-                      ? "px-2.5 py-1 rounded prime-gradient text-light-on-primary text-label-sm tabular-nums cursor-pointer"
-                      : "px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums cursor-pointer"
-                  }
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(3, p + 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer"
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+          <SpatialPagination
+            label="Paginação das emendas"
+            page={currentPage}
+            pages={3}
+            total={28}
+            onPageChange={setCurrentPage}
+            summary={`Exibindo 1–${filtered.length} de 28 emendas sincronizadas`}
+            className="pt-2"
+          />
 
           {/* LIMITES DA CONSULTA */}
           <div className="bg-light-surface dark:bg-dark-surface rounded-lg atomic-border px-gutter-md py-3">
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => setLimitsOpen((v) => !v)}
               aria-expanded={limitsOpen}
@@ -2472,7 +2601,7 @@ export function ConsultaEmendasView() {
                 }`}
                 aria-hidden="true"
               />
-            </button>
+            </SpatialButton>
             {limitsOpen && (
               <p className="mt-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Valores coletivos (RP8) exibem dotações institucionais sem atribuição pessoal.
@@ -2586,7 +2715,7 @@ export function ConsultaEmendasView() {
                           </div>
                         </td>
                         <td className="py-3 px-1.5 align-top">
-                          <button
+                          <SpatialButton variant="ghost"
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -2595,7 +2724,7 @@ export function ConsultaEmendasView() {
                             className="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums hover:underline whitespace-nowrap cursor-pointer"
                           >
                             {item.cnpj}
-                          </button>
+                          </SpatialButton>
                         </td>
                         <td className="py-3 px-1.5 align-top">
                           <div className="flex flex-col gap-0.5">
@@ -2762,41 +2891,15 @@ export function ConsultaEmendasView() {
           </div>
 
           {/* RODAPÉ DE PAGINAÇÃO DA TABELA */}
-          <div className="px-gutter-md py-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3 bg-light-surface-variant/30 dark:bg-dark-surface-variant/30">
-            <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              Exibindo 1–{filtered.length} de 28 emendas sincronizadas
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-outline dark:text-dark-outline cursor-pointer"
-              >
-                Anterior
-              </button>
-              {[1, 2, 3].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setCurrentPage(p)}
-                  className={
-                    currentPage === p
-                      ? "px-2.5 py-1 rounded prime-gradient text-light-on-primary text-label-sm tabular-nums cursor-pointer"
-                      : "px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums cursor-pointer"
-                  }
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(3, p + 1))}
-                className="px-2.5 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer"
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+          <SpatialPagination
+            label="Paginação da tabela de emendas"
+            page={currentPage}
+            pages={3}
+            total={28}
+            onPageChange={setCurrentPage}
+            summary={`Exibindo 1–${filtered.length} de 28 emendas sincronizadas`}
+            className="border-t border-light-outline-variant bg-light-surface-variant/30 px-gutter-md py-3 dark:border-dark-outline-variant dark:bg-dark-surface-variant/30"
+          />
         </section>
       )}
 
@@ -2848,13 +2951,13 @@ export function ConsultaEmendasView() {
             </section>
 
             <div className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex justify-end">
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => setProgramModalEmenda(null)}
                 className="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Fechar
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -2875,7 +2978,7 @@ export function ConsultaEmendasView() {
               aria-label="Trilhas da linha do tempo"
             >
               {(["Todas", "SIOP", "FNS", "Execução"] as const).map((tr) => (
-                <button
+                <SpatialButton variant="primary"
                   key={tr}
                   type="button"
                   onClick={() => setTimelineTrack(tr)}
@@ -2886,7 +2989,7 @@ export function ConsultaEmendasView() {
                   }
                 >
                   {tr}
-                </button>
+                </SpatialButton>
               ))}
             </div>
 
@@ -2947,13 +3050,13 @@ export function ConsultaEmendasView() {
             </ol>
 
             <div className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex justify-end">
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => setTimelineModalEmenda(null)}
                 className="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Fechar
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -3018,13 +3121,13 @@ export function ConsultaEmendasView() {
                 <span>Ver dados completos</span>
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={() => setCnpjModalEmenda(null)}
                 className="px-4 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn cursor-pointer"
               >
                 Fechar
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -3131,92 +3234,15 @@ export function DetalheEmendaView() {
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-label-sm text-light-outline">Prazo crítico: {emenda.prazo}</span>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => showToast(`Anotação da emenda ${emenda.codigo} salva com sucesso.`, "success")}
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
             >
               Salvar Acompanhamento
-            </button>
+            </SpatialButton>
           </div>
         </GlassPanel>
-      </div>
-    </div>
-  );
-}
-
-export function ConsultaProgramasView() {
-  const { showToast } = useMandato();
-  const [search, setSearch] = useState("");
-  const list = PROGRAMAS_DATA.filter(
-    (p) =>
-      p.titulo.toLowerCase().includes(search.toLowerCase()) ||
-      p.orgao.toLowerCase().includes(search.toLowerCase()) ||
-      p.codigo.includes(search)
-  );
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Janelas de Captação • Transferegov"
-        title="Consulta de Programas Ministeriais"
-        description="Editais abertos, tetos orçamentários e municípios da base eleitoral aptos a receber indicações."
-      />
-      <GlassPanel className="p-gutter-md">
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-light-outline" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filtrar por código do programa, ministério ou objeto..."
-            className="w-full pl-9 pr-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-body-sm"
-          />
-        </div>
-      </GlassPanel>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-        {list.map((prog) => (
-          <CursorCard key={prog.codigo} className="p-gutter-lg flex flex-col justify-between gap-4">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                  {prog.codigo}
-                </span>
-                <Badge
-                  tone={
-                    prog.status.includes("crítico")
-                      ? "error"
-                      : prog.status.includes("Encerrando")
-                        ? "tertiary"
-                        : "secondary"
-                  }
-                >
-                  {prog.status}
-                </Badge>
-              </div>
-              <span className="text-label-sm text-light-outline">{prog.orgao}</span>
-              <h2 className="font-headline text-title-md">{prog.titulo}</h2>
-            </div>
-            <div className="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-2 text-body-sm">
-              <div>
-                <span className="text-light-outline block text-[11px]">Teto / Encerramento</span>
-                <strong className="tabular-nums">
-                  {prog.teto} • {prog.prazoFim}
-                </strong>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  showToast(`Programa ${prog.codigo} vinculado à fila de indicações (${prog.elegiveis} municípios elegíveis).`, "success")
-                }
-                className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
-              >
-                Indicar ({prog.elegiveis} aptos)
-              </button>
-            </div>
-          </CursorCard>
-        ))}
       </div>
     </div>
   );
@@ -3239,7 +3265,7 @@ export function RestosAPagarView() {
       />
       <div className="flex flex-wrap gap-2">
         {(["Todos", "RP6", "RP7", "RP8"] as const).map((rp) => (
-          <button
+          <SpatialButton variant="primary"
             key={rp}
             type="button"
             onClick={() => setSelectedRp(rp)}
@@ -3250,7 +3276,7 @@ export function RestosAPagarView() {
             }
           >
             {rp}
-          </button>
+          </SpatialButton>
         ))}
       </div>
 
@@ -3289,168 +3315,4 @@ export function RestosAPagarView() {
   );
 }
 
-export function AcompanhamentoKanbanView() {
-  const { showToast } = useMandato();
-  const [items, setItems] = useState<EmendaItem[]>(EMENDAS_DATA);
-  const [priorityFilter, setPriorityFilter] = useState<"Todas" | "Crítica" | "Alta" | "Média">("Todas");
-
-  const columns: { id: EmendaItem["kanbanCol"]; title: string; tone: "neutral" | "tertiary" | "primary" | "secondary" }[] = [
-    { id: "indicacao", title: "Indicação SIOP", tone: "neutral" },
-    { id: "analise", title: "Análise Técnica", tone: "tertiary" },
-    { id: "empenho", title: "Empenho Emitido", tone: "primary" },
-    { id: "liquidacao", title: "Liquidação", tone: "primary" },
-    { id: "pago", title: "Pago / Efetivado", tone: "secondary" },
-  ];
-
-  function moveStage(id: string, dir: 1 | -1) {
-    const order: EmendaItem["kanbanCol"][] = ["indicacao", "analise", "empenho", "liquidacao", "pago"];
-    setItems((prev) =>
-      prev.map((it) => {
-        if (it.id !== id) return it;
-        const idx = order.indexOf(it.kanbanCol);
-        const nextIdx = Math.min(order.length - 1, Math.max(0, idx + dir));
-        const nextCol = order[nextIdx];
-        showToast(`${it.codigo} movida para "${columns[nextIdx].title}".`, "success");
-        return { ...it, kanbanCol: nextCol };
-      })
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Fluxo Operacional • Destravamento"
-        title="Acompanhamento de Emendas (Kanban)"
-        description="Gerencie gargalos técnicos entre indicação, análise ministerial, empenho e liquidação financeira."
-        actions={
-          <div className="flex items-center gap-1.5">
-            <SlidersHorizontal className="w-4 h-4 text-light-outline mr-1" />
-            {(["Todas", "Crítica", "Alta", "Média"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPriorityFilter(p)}
-                className={
-                  priorityFilter === p
-                    ? "px-3 py-1 rounded-full prime-gradient text-light-on-primary text-label-sm"
-                    : "px-3 py-1 rounded-full bg-light-surface dark:bg-dark-surface atomic-border text-label-sm"
-                }
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-gutter-md items-start">
-        {columns.map((col) => {
-          const cards = items.filter(
-            (i) => i.kanbanCol === col.id && (priorityFilter === "Todas" || i.prioridade === priorityFilter)
-          );
-          return (
-            <GlassPanel key={col.id} className="p-3 flex flex-col gap-3 min-h-[380px]">
-              <div className="flex items-center justify-between pb-2 border-b border-light-outline-variant dark:border-dark-outline-variant">
-                <span className="font-headline text-label-lg">{col.title}</span>
-                <Badge tone={col.tone}>{cards.length}</Badge>
-              </div>
-              <div className="flex flex-col gap-2.5">
-                {cards.map((card) => (
-                  <div
-                    key={card.id}
-                    className="p-3 rounded-md bg-light-surface dark:bg-dark-surface-variant atomic-border shadow-soft-btn flex flex-col gap-2"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono text-[11px] font-semibold text-light-primary dark:text-dark-primary">
-                        {card.codigo}
-                      </span>
-                      <Badge tone={card.prioridade === "Crítica" ? "error" : card.prioridade === "Alta" ? "tertiary" : "neutral"}>
-                        {card.prioridade}
-                      </Badge>
-                    </div>
-                    <p className="text-body-sm font-medium line-clamp-2">{card.objeto}</p>
-                    <div className="text-[12px] text-light-on-surface-variant flex justify-between tabular-nums">
-                      <span>{card.municipio}</span>
-                      <strong>{formatBRL(card.dotacao)}</strong>
-                    </div>
-                    <div className="flex items-center justify-between pt-1.5 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
-                      <button
-                        type="button"
-                        onClick={() => moveStage(card.id, -1)}
-                        disabled={col.id === "indicacao"}
-                        className="text-[11px] px-2 py-0.5 rounded bg-light-surface-variant dark:bg-dark-surface disabled:opacity-30"
-                      >
-                        ← Recuar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveStage(card.id, 1)}
-                        disabled={col.id === "pago"}
-                        className="text-[11px] px-2 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container disabled:opacity-30"
-                      >
-                        Avançar →
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </GlassPanel>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-export function BeneficiariosEntidadesView() {
-  const [search, setSearch] = useState("");
-  const entities = [
-    { nome: "Irmandade Santa Casa de Campinas", cnpj: "46.040.008/0001-12", tipo: "Entidade Filantrópica", cidade: "Campinas — SP", cauc: "Regular", total: 1800000 },
-    { nome: "Prefeitura Municipal de Sorocaba", cnpj: "46.634.044/0001-74", tipo: "Administração Pública", cidade: "Sorocaba — SP", cauc: "Regular", total: 1900000 },
-    { nome: "Consórcio Intermunicipal Alto Mogiana", cnpj: "19.845.220/0001-08", tipo: "Consórcio Público", cidade: "Franca — SP", cauc: "Pendência vence em 9d", total: 1650000 },
-    { nome: "Fundo Municipal de Saúde de Ribeirão Preto", cnpj: "56.024.581/0001-56", tipo: "Fundo Público", cidade: "Ribeirão Preto — SP", cauc: "Regular", total: 2800000 },
-    { nome: "Prefeitura Municipal de Guarulhos", cnpj: "46.319.000/0001-50", tipo: "Administração Pública", cidade: "Guarulhos — SP", cauc: "Regular", total: 2450000 },
-  ].filter((e) => e.nome.toLowerCase().includes(search.toLowerCase()) || e.cidade.toLowerCase().includes(search.toLowerCase()));
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Regularidade Fiscal • CAUC / CNPJ"
-        title="Beneficiários e Entidades"
-        description="Monitoramento da adimplência fiscal (CAUC/FGTS/Receita Federal) de prefeituras e entidades receptoras."
-      />
-      <GlassPanel className="p-gutter-md flex items-center gap-3">
-        <Search className="w-4 h-4 text-light-outline" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por entidade, CNPJ ou município..."
-          className="flex-1 bg-transparent text-body-sm focus:outline-none"
-        />
-      </GlassPanel>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-        {entities.map((ent) => (
-          <CursorCard key={ent.cnpj} className="p-gutter-lg flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
-                  <Building2 className="w-4 h-4" />
-                </span>
-                <div>
-                  <h2 className="font-headline text-title-md">{ent.nome}</h2>
-                  <p className="font-mono text-mono-sm text-light-outline">{ent.cnpj}</p>
-                </div>
-              </div>
-              <Badge tone={ent.cauc === "Regular" ? "secondary" : "tertiary"}>{ent.cauc}</Badge>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant text-body-sm">
-              <span>{ent.cidade} • {ent.tipo}</span>
-              <strong className="tabular-nums">{formatBRL(ent.total)}</strong>
-            </div>
-          </CursorCard>
-        ))}
-      </div>
-    </div>
-  );
-}
+export { BeneficiariosEntidadesView } from "./BeneficiariesView";

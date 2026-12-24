@@ -1,0 +1,373 @@
+/* Consultation cards follow the supplied Stitch reference and use the application tokens. */
+.legacy-emendaments
+  .amendment-card.report-fidelity.stitch-card[data-amendment-card] {
+  --report-card: var(--color-light-surface);
+  --report-elevated: var(--color-light-surface-variant);
+  --report-border: var(--color-light-outline-variant);
+  --report-text: var(--color-light-on-surface);
+  --report-muted: var(--color-light-on-surface-variant);
+  --report-brand: var(--color-light-primary);
+  --report-ministry: var(--color-light-primary);
+  --report-success: var(--color-light-secondary);
+  --report-financial: var(--color-light-secondary);
+  --report-critical: var(--color-light-error);
+  --report-attention: var(--color-light-tertiary);
+  --card-neutral: var(--color-light-surface-variant);
+  --card-primary: var(--color-light-primary-container);
+  --card-secondary: var(--color-light-secondary-container);
+  --card-tertiary: var(--color-light-tertiary-container);
+  --card-error: var(--color-light-error-container);
+  width: 100%;
+  margin-inline: auto;
+  border: revert-layer;
+  border-left: 4px solid var(--report-brand);
+  border-radius: var(--radius-lg);
+  /* Keep the outer card opaque across its full height, including expanded details. */
+  background: var(--report-card);
+  box-shadow: revert-layer;
+  backdrop-filter: blur(24px);
+  font-family: var(--font-body);
+  color: var(--report-text);
+  background-image: none !important;
+}
+html.dark
+  .legacy-emendaments
+  .amendment-card.report-fidelity.stitch-card[data-amendment-card] {
+  --report-card: var(--color-dark-surface);
+  --report-elevated: var(--color-dark-surface-variant);
+  --report-border: var(--color-dark-outline-variant);
+  --report-text: var(--color-dark-on-surface);
+  --report-muted: var(--color-dark-on-surface-variant);
+  --report-brand: var(--color-dark-primary);
+  --report-ministry: var(--color-dark-primary);
+  --report-success: var(--color-dark-secondary);
+  --report-financial: var(--color-dark-secondary);
+  --report-critical: var(--color-dark-error);
+  --report-attention: var(--color-dark-tertiary);
+  --card-neutral: var(--color-dark-surface-variant);
+  --card-primary: var(--color-dark-primary-container);
+  --card-secondary: var(--color-dark-secondary-container);
+  --card-tertiary: var(--color-dark-tertiary-container);
+  --card-error: var(--color-dark-error-container);
+}
+.legacy-emendaments
+  .amendment-card.report-fidelity.stitch-card[data-amendment-card] {
+  &.k-alerta {
+    border-left-color: var(--report-critical);
+  }
+  &.k-ok {
+    border-left-color: var(--report-success);
+  }
+  &.k-acao {
+    border-left-color: var(--report-attention);
+  }
+  > .amendment-card-disclosure-summary {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    gap: 12px;
+    background: color-mix(in srgb, var(--card-neutral) 35%, transparent);
+    &:hover {
+      background: color-mix(in srgb, var(--card-neutral) 60%, transparent);
+    }
+    > span:first-child {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    strong {
+      font: 600 var(--text-body-md)/1.5 var(--font-headline);
+    }
+  }
+  &:not([open]) {
+    box-shadow: revert-layer;
+    > .amendment-card-disclosure-summary {
+      background: transparent;
+      &:hover {
+        background: transparent;
+      }
+    }
+  }
+  .stitch-card-header-value {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    font: 600 var(--text-mono-sm)/1.5 var(--font-mono);
+  }
+  .amendment-card-disclosure-chevron {
+    color: var(--report-muted);
+  }
+  .amendment-card-summary-badges {
+    margin: 0;
+    gap: 6px;
+  }
+  .detail-badge {
+    border: 0;
+    padding: 2px 8px;
+    font: 600 var(--text-label-sm)/1.5 var(--font-body);
+    background: var(--card-neutral);
+    color: var(--report-muted);
+  }
+  .detail-badge:is(.ministry, .financial) {
+    background: var(--card-primary);
+    color: var(--report-brand);
+  }
+  .detail-badge.success {
+    background: var(--card-secondary);
+    color: var(--report-success);
+  }
+  .detail-badge:is(.attention, .partial) {
+    background: var(--card-tertiary);
+    color: var(--report-muted);
+  }
+  .detail-badge.critical {
+    background: var(--card-error);
+    color: var(--report-critical);
+  }
+  .amendment-main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+  .amendment-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .amendment-identity {
+    flex: 1 1 420px;
+    min-width: 0;
+  }
+  .amendment-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .stitch-card-classification {
+    font: 600 var(--text-mono-sm)/1.5 var(--font-mono);
+    color: var(--report-brand);
+  }
+  .deadline {
+    margin: 0;
+    background: var(--card-tertiary);
+    color: var(--report-muted);
+    font-size: var(--text-label-sm);
+  }
+  .amendment-title {
+    margin: 4px 0;
+    font: 600 var(--text-title-md)/1.4 var(--font-headline);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .amendment-title code {
+    font: 400 var(--text-body-sm)/1.5 var(--font-mono);
+    color: var(--report-muted);
+  }
+  .amendment-meta {
+    margin: 4px 0 0;
+    font-size: var(--text-body-sm);
+    line-height: 1.5;
+  }
+  .amendment-meta code {
+    font-weight: 400;
+  }
+  .amendment-context-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0;
+  }
+  .amendment-legislative-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin: 0;
+    min-height: 32px;
+    max-width: 100%;
+    padding: 6px 12px;
+    border: 1px solid var(--report-border);
+    border-radius: var(--radius-sm);
+    background: var(--card-neutral);
+    color: var(--report-text);
+    font: 600 var(--text-label-sm)/1.5 var(--font-body) !important;
+    text-decoration: none;
+    &:hover {
+      border-color: var(--report-brand);
+    }
+    &.stitch-tracked {
+      background: var(--card-secondary);
+      color: var(--report-success);
+    }
+  }
+  .amendment-program-description {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--report-border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--card-neutral) 45%, transparent);
+    > span:first-child {
+      font-size: var(--text-label-sm);
+      color: var(--report-muted);
+    }
+    strong {
+      flex: 1 1 260px;
+      display: block;
+      margin: 0;
+      overflow: visible;
+      white-space: normal;
+      font-size: var(--text-body-sm);
+      color: var(--report-text);
+    }
+    .stitch-program-trigger {
+      background: var(--report-card);
+      color: var(--report-brand);
+    }
+  }
+  .amendment-values {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    min-width: 0;
+    width: 100%;
+    gap: 10px;
+    flex: none;
+  }
+  .amendment-value {
+    margin: 0;
+    padding: 10px;
+    border: 1px solid color-mix(in srgb, var(--report-border) 60%, transparent);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--card-neutral) 40%, transparent);
+    min-width: 0;
+    span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font: 400 var(--text-label-sm)/1.5 var(--font-body);
+      text-transform: none;
+      letter-spacing: normal;
+    }
+    strong {
+      font: 600 var(--text-body-md)/1.5 var(--font-mono);
+      margin-top: 3px;
+      color: var(--report-text);
+      overflow-wrap: anywhere;
+    }
+    small {
+      font-size: var(--text-label-sm);
+      color: var(--report-muted);
+    }
+    small[data-coverage="confirmed"] {
+      color: var(--report-success);
+    }
+    .metric-trigger {
+      width: 100%;
+      color: inherit;
+      text-align: left;
+    }
+  }
+  .value-committed {
+    background: color-mix(in srgb, var(--card-primary) 30%, transparent);
+    border-color: color-mix(in srgb, var(--report-brand) 20%, transparent);
+    span {
+      color: var(--report-brand);
+    }
+  }
+  .value-paid {
+    background: color-mix(in srgb, var(--card-secondary) 35%, transparent);
+    border-color: color-mix(in srgb, var(--report-success) 20%, transparent);
+    span,
+    strong {
+      color: var(--report-success);
+    }
+  }
+  .amendment-narrative {
+    border: 0;
+    margin: 0;
+    padding: 4px 0 0;
+    color: var(--report-muted);
+    font: 400 var(--text-body-sm)/1.6 var(--font-body);
+  }
+  .amendment-details {
+    margin: 0 16px 16px;
+    border: 1px solid var(--report-border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--report-card) 65%, transparent);
+    > summary {
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      gap: 8px;
+      background: color-mix(in srgb, var(--card-neutral) 35%, transparent);
+      font: 600 var(--text-label-sm)/1.5 var(--font-body);
+      color: var(--report-brand);
+    }
+  }
+  .rt-table {
+    font-family: var(--font-body);
+  }
+  .rt-table th {
+    background: color-mix(in srgb, var(--card-neutral) 50%, transparent);
+    font: 600 var(--text-label-sm)/1.5 var(--font-body);
+  }
+  .rt-table td {
+    font-size: var(--text-body-sm);
+  }
+  .rt-table .rt-proposal-object {
+    display: flex;
+    width: max-content;
+    margin-top: 6px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-label-sm);
+  }
+  .rt-table .prototype-record-link {
+    color: var(--report-brand);
+    text-decoration-color: currentColor;
+  }
+  .rt-table .prototype-record-link:hover {
+    text-decoration-thickness: 2px;
+  }
+  .rt-table .prototype-record-link:focus-visible {
+    outline-color: var(--report-brand);
+  }
+}
+@media (max-width: 1100px) {
+  .legacy-emendaments
+    .amendment-card.report-fidelity.stitch-card[data-amendment-card]
+    .amendment-values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .legacy-emendaments
+    .amendment-card.report-fidelity.stitch-card[data-amendment-card]
+    .amendment-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 840px) {
+  .legacy-emendaments
+    .amendment-card.report-fidelity.stitch-card[data-amendment-card] {
+    width: 100%;
+  }
+}
+
+.legacy-emendaments
+  .amendment-card.report-fidelity.stitch-card[data-amendment-card]
+  .reference-note.error-state {
+  color: var(--report-critical);
+}

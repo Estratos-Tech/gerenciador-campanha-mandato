@@ -1,0 +1,46 @@
+{
+  "hosting": [
+    {
+      "site": "campanha-ulissis-lima-hml",
+      "public": "frontend/hosting-hml",
+      "ignore": ["**/.*", "**/node_modules/**"],
+      "rewrites": [
+        {
+          "source": "/integrations/contracts-finance",
+          "function": {
+            "functionId": "syncCompletedContractToFinance",
+            "region": "southamerica-east1"
+          }
+        },
+        {
+          "source": "**",
+          "run": {
+            "serviceId": "mandato-prime-frontend-hml",
+            "region": "southamerica-east1"
+          }
+        }
+      ]
+    },
+    {
+      "site": "gerenciador-campanha-hml",
+      "public": "frontend/hosting-hml",
+      "ignore": ["**/.*", "**/node_modules/**"],
+      "rewrites": [
+        {
+          "source": "/integrations/contracts-finance",
+          "function": {
+            "functionId": "syncCompletedContractToFinance",
+            "region": "southamerica-east1"
+          }
+        },
+        {
+          "source": "**",
+          "run": {
+            "serviceId": "mandato-prime-frontend-hml",
+            "region": "southamerica-east1"
+          }
+        }
+      ]
+    }
+  ]
+}

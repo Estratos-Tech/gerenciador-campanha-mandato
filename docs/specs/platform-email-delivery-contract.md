@@ -45,3 +45,6 @@ Antes do SMTP, a transação registra recibo, auditoria mínima e destinatário 
 O formulário confirma somente aceite SMTP. O destinatário deve conferir caixa de entrada e spam para comprovar recebimento. Essa ação é distinta de `manageAlertDeliveryTest`, que permanece restrita ao emulador. A nova ação integra `mandatoPlatformBilling`, já incluída no corte de publicação da central, sem criar outra Function ou novos índices.
 
 Após resultado definitivo ou recusa por limite, a interface bloqueia novos testes por até 60 segundos e mostra a contagem regressiva. Ao terminar, remove o aviso e libera o botão sem realizar envio automático. A espera local é conservadora; a autorização de uma nova tentativa continua sendo verificada no servidor. Consultar recibos de resultados incertos permanece disponível.
+
+
+A projeção administrativa conjunta de e-mail e WhatsApp, com revisão por versão e testes explícitos, segue o [ADR 063](../adr/ADR-063-central-alertas-saude-entregas.md) e seu [contrato](delivery-health-contract.md). Não altera a evidência exigida para confirmação SMTP nem os contratos de publicações existentes.

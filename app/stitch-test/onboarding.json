@@ -1,5 +1,0 @@
-{
-  "tenantId": "gabinete-test",
-  "identity": { "source": "camara", "id": "999999", "name": "Parlamentar Exemplo", "uf": "sp" },
-  "revision": 2
-}

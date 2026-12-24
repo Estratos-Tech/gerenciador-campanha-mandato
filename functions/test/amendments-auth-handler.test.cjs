@@ -34,8 +34,12 @@ test('benchmark C05 revalida identidade e acesso e usa somente cota RP6 confirma
   position.housePosition=async()=>{throw Error('Fonte simulada indisponível');};
   assert.equal((await handleAmendments(request)).status,'unavailable');
   await scope.update({sourceStatuses:{siop:'partial'}});
-  position.housePosition=async()=>{calls++;throw Error('Não deve consultar comparação com cota parcial');};
-  assert.equal((await handleAmendments(request)).rank,null);assert.equal(calls,1);
+  await scope.collection('sources').doc('siop').update({status:'partial'});
+  position.housePosition=async(_year,_current,_author,quota)=>{
+   calls++;assert.equal(quota,0);return {status:'available',rank:1,paidPercentage:null};
+  };
+  const withoutQuota=await handleAmendments(request);
+  assert.equal(withoutQuota.rank,1);assert.equal(withoutQuota.paidPercentage,null);assert.equal(calls,2);
  }finally{position.housePosition=original;}
 });
 test('resumo territorial C05 cobre todo o recorte antes da paginação e respeita filtros e tenant',async()=>{
@@ -100,7 +104,7 @@ test('alertas paginados contam todo o escopo e isolam tenant, autoria e cursores
  const parent=db.collection('amendmentMonitors').doc(pageTenant);
  await parent.set({sourceMode:'public',lockUntil:Timestamp.fromMillis(Date.now()+60_000),refreshProgress:{status:'running',year:2026,source:'transparencia',statusLabel:'Consultando fontes',completed:3,total:12,updatedAt:Timestamp.fromMillis(1000)},activeScopes:[{scope:'current',authorCode:'9999',year:2026},{scope:'history',authorCode:'9999',year:2025},{scope:'retired',authorCode:'8888',year:2026}],programScope:'program-current'});
  const id=i=>i.toString(16).padStart(64,'0'),batch=db.batch();
- for(let i=0;i<125;i++)batch.set(parent.collection('notifications').doc(id(i)),{scope:i%2?'current':'history',read:i%3===0,createdAt:Timestamp.fromMillis(1000),title:'Alerta',row:{amendment:'202699990001',source:'fixture',detail:'Teste'}});
+ for(let i=0;i<125;i++)batch.set(parent.collection('notifications').doc(id(i)),{scope:i%2?'current':'history',reason:{type:'paid_changed',changes:[{field:'paid',previous:'0',current:'10'}]},read:i%3===0,createdAt:Timestamp.fromMillis(1000),title:'Alerta',row:{amendment:'202699990001',source:'fixture',detail:'Teste'}});
  for(let i=200;i<320;i++)batch.set(parent.collection('notifications').doc(id(i)),{scope:'retired',read:false,createdAt:Timestamp.fromMillis(2000)});
  for(let i=0;i<32;i++)batch.set(parent.collection('programNotifications').doc(id(i)),{scope:'program-current',read:false,createdAt:Timestamp.fromMillis(1000),title:'Programa',program:{code:'12345678',sourceId:'1',eligibilities:[],name:'Teste',ministry:'',executor:'',budgetAction:'',instrument:'',qualification:'',rpEvidence:''}});
  batch.set(db.collection('amendmentMonitors').doc(b).collection('notifications').doc(id(999)),{scope:'current',read:false,createdAt:Timestamp.fromMillis(3000)});
@@ -186,12 +190,36 @@ test('payment notifications preserve read state on repeated events and carry the
   const whileRefreshing=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(whileRefreshing.cacheStatus,'refreshing');assert.equal(whileRefreshing.total,1);
   await root.update({lockUntil:Timestamp.fromMillis(Date.now()-1)});
   await call({action:'sync'});assert.equal((await amendmentRef.collection('versions').get()).size,1);
-  row={...row,date:'04/11/2026'};await expireTransparency();const next=await call({action:'sync'});assert.equal(next.notifications.length,1);assert.equal(next.notifications[0].row.date,'04/11/2026');const id=next.notifications[0].id;
+  row={...row,date:'04/11/2026'};await expireTransparency();const dateOnly=await call({action:'sync'});assert.equal(dateOnly.notifications.length,0,'data isolada não vira alerta financeiro');row={...row,amount:20};await expireTransparency();const next=await call({action:'sync'});assert.equal(next.notifications.length,1);assert.equal(next.notifications[0].row.date,'04/11/2026');const id=next.notifications[0].id;
   await call({action:'read',id});const createdAt=(await root.collection('notifications').doc(id).get()).data().createdAt.toMillis();
-  row={...row,date:'03/11/2026'};await expireTransparency();await call({action:'sync'});row={...row,date:'04/11/2026'};await expireTransparency();await call({action:'sync'});
+  row={...row,amount:10,date:'03/11/2026'};await expireTransparency();await call({action:'sync'});row={...row,amount:20,date:'04/11/2026'};await expireTransparency();await call({action:'sync'});
   const event=(await root.collection('notifications').doc(id).get()).data();assert.equal(event.read,false);assert.equal(event.createdAt.toMillis(),createdAt);
   assert.equal((await call({action:'state'})).notifications.find(notification=>notification.id===id)?.read,true);
   publicPortal.collectPublicPortal=async()=>{throw new Error('Fonte indisponível');};await expireTransparency();await call({action:'sync'});
   const preserved=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(preserved.total,1);assert.equal(preserved.cacheStatus,'partial');assert.equal(preserved.rows[0].amendment,row.amendment);
  }finally{Object.assign(core,{json:saved.json,transferPages:saved.transferPages,siop:saved.siop,transferegov:saved.transferegov});publicPortal.collectPublicPortal=saved.collectPublicPortal;publicTransfers.publicPlanHistory=saved.publicPlanHistory;collective.collectiveMonitor=saved.collective;parcerias.operationalParcerias=saved.parcerias;discricionarias.collectDiscretionaryProposals=saved.discricionarias;impedimentos.publicImpediments=saved.impedimentos;Object.assign(programs,{transferPrograms:saved.transferPrograms,addExplicitProgramMatches:saved.addExplicitProgramMatches});await db.collection('users').doc(uid).update({tenantId:a});}
+});
+
+test('catálogo recebe UF legada na projeção autorizada e descarta resposta após revogação', async t => {
+  const programs = require('../lib/transfer-programs');
+  const tenant = prefix+'catalog', operator = prefix+'reader';
+  const user = db.collection('users').doc(operator);
+  await user.set({active:true, role:'admin', tenantId:tenant});
+  await db.collection('tenants').doc(tenant).set({
+    status:'active', tseUf:'ro', parliamentarian:{name:'AUTORIA SINTÉTICA', budgetAuthorCode:'9999'},
+  });
+  const call = () => handleAmendments({auth:{uid:operator, token:{}}, data:{
+    tenantId:tenant, action:'programs', filter:{year:2026, geographicScope:'own', states:['SP']},
+  }});
+  let revoke = false;
+  t.mock.method(programs, 'searchTransferPrograms', async (_, states) => {
+    assert.deepEqual(states, ['RO']);
+    if (revoke) await user.update({active:false});
+    return {rows:[], total:0, page:1};
+  });
+  t.mock.method(programs, 'addExplicitProgramMatches', async rows => rows);
+  t.mock.method(require('../lib/amendments-core'), 'siop', async () => []);
+  assert.equal((await call()).scopeLabel, 'RO');
+  revoke = true;
+  await assert.rejects(call(), {code:'permission-denied'});
 });

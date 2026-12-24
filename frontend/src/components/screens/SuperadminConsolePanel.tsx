@@ -1,4 +1,7 @@
 "use client";
+import { SpatialButton } from "@/design-system";
+
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -22,6 +25,7 @@ import {EmailDeliveryPanel} from '@/components/integration/EmailDeliveryPanel';
 import { useMandato } from "@/components/MandatoProvider";
 import { InvitationEmailDelivery, useInvitationEmailDelivery } from "@/components/integration/InvitationEmailDelivery";
 import { firebaseEnvironment } from "@/lib/firebase";
+import { permissionPages } from "@/lib/permission-pages";
 import {
   BackendCallableError,
   callCallable,
@@ -115,8 +119,11 @@ interface DeploymentDetailDto {
     permissionIds: string[];
     priceChangeReason?: string;
   }>;
+  earlyAccess?: { planId: string; planRevision: number; effectiveCompetence: string; activatedAt: string } | null;
+  capabilities?: string[];
   activatedAt: string | null;
   administratorUid: string | null;
+  umbrella?: { headTenantId: string; status: string; revision: number; newDeployment?: boolean };
   negotiationReason: string | null;
   cancellationReason: string | null;
   invitation: {
@@ -180,6 +187,7 @@ interface InvoiceDetailDto {
 interface PlanChangePreviewDto {
   version: 1;
   effectiveCompetence: string;
+  umbrellaLossPolicyRequired?: boolean;
   removedPermissionIds: string[];
   affectedProfiles: Array<{ id: string; removedPermissionIds: string[] }>;
   affectedUsers: Array<{ uid: string; removedPermissionIds: string[] }>;
@@ -250,8 +258,10 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     accessContext,
     accessError,
     setSupportToken,
+    supportToken,
     signInWithGoogle,
     refreshSessionContext,
+    markSessionRevoked,
     logOut,
   } = useMandato();
 
@@ -267,7 +277,12 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
             : "implantacoes";
 
   const [tab, setTab] = useState<SuperadminTab>(resolvedInitialTab);
-  const [loading, setLoading] = useState(false);
+  const [operationLoading, setLoading] = useState(false);
+  const [coreCatalogLoading, setCoreCatalogLoading] = useState(false);
+  const [deploymentListLoading, setDeploymentListLoading] = useState(false);
+  const loading = operationLoading || coreCatalogLoading || deploymentListLoading;
+  const coreCatalogGeneration = useRef(0);
+  const deploymentListGeneration = useRef(0);
   const [catalogError, setCatalogError] = useState("");
   const catalogGeneration = useRef(0);
   const mutationInFlight = useRef(false);
@@ -309,6 +324,8 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
   // Deployments
   const [deployments, setDeployments] = useState<DeploymentSummaryDto[]>([]);
   const [deploymentFilter, setDeploymentFilter] = useState<string>("all");
+  const deploymentFilterRef = useRef(deploymentFilter);
+  deploymentFilterRef.current = deploymentFilter;
   const [selectedTenantId, setSelectedTenantId] = useState<string>("");
   const [manageModalOpen, setManageModalOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -346,11 +363,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
   const [cfgDueDay, setCfgDueDay] = useState(10);
   const [reissueRecipient, setReissueRecipient] = useState("");
   const [cancelReason, setCancelReason] = useState("");
+  const [umbrellaDetachReason,setUmbrellaDetachReason]=useState("");
+  const [umbrellaDetachConfirm,setUmbrellaDetachConfirm]=useState<string|null>(null);
   const [confirmCancelTenantId, setConfirmCancelTenantId] = useState<string | null>(null);
 
   // Plan change preview & apply
   const [changePlanId, setChangePlanId] = useState("");
   const [changeCompetence, setChangeCompetence] = useState("");
+  const [umbrellaLossPolicy, setUmbrellaLossPolicy] = useState<"suspend" | "detach">("suspend");
   const [planChangePreview, setPlanChangePreview] = useState<{
     impact: PlanChangePreviewDto;
     tenantId: string;
@@ -360,6 +380,8 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
   } | null>(null);
   const [planChangeError, setPlanChangeError] = useState("");
   const [planChangeLoading, setPlanChangeLoading] = useState(false);
+  const [advancePlanConfirm, setAdvancePlanConfirm] = useState(false);
+  const [advancePlanError, setAdvancePlanError] = useState("");
 
   // Plan editor
   const [editPlanId, setEditPlanId] = useState("");
@@ -402,8 +424,6 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
   const [selectedSupportPerms, setSelectedSupportPerms] = useState<string[]>([]);
   const [supportJustification, setSupportJustification] = useState("");
   const [supportExpiresMinutes, setSupportExpiresMinutes] = useState<15 | 30 | 60>(30);
-  const [issuedSupportToken, setIssuedSupportToken] = useState<string | null>(null);
-  const [issuedSupportExpiry, setIssuedSupportExpiry] = useState<string | null>(null);
 
   // IAM ADR-041
   const [iamCandidates, setIamCandidates] = useState<IamCandidate[]>([]);
@@ -540,52 +560,80 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     [pendingRecovery],
   );
 
-  const loadCoreData = useCallback(async () => {
+  const reportCoreReadError = useCallback((err: unknown) => {
+    const normalized = err instanceof BackendCallableError
+      ? err
+      : new BackendCallableError("unknown", "Erro ao carregar dados do console Superadmin.");
+    setStatusError(mapReasonToPtBr(normalized.reason, normalized.message));
+    if (normalized.code === "permission-denied" || normalized.code === "unauthenticated") {
+      coreCatalogGeneration.current += 1;
+      deploymentListGeneration.current += 1;
+      setPermissions([]);
+      setPlans([]);
+      setDeployments([]);
+      setCoreCatalogLoading(false);
+      setDeploymentListLoading(false);
+      markSessionRevoked();
+    }
+  }, [markSessionRevoked]);
+
+  const loadCoreCatalog = useCallback(async () => {
     if (!isPlatformAuthorized) return;
-    setLoading(true);
+    const generation = ++coreCatalogGeneration.current;
+    setCoreCatalogLoading(true);
+    setStatusError(null);
+    const permitted = () => generation === coreCatalogGeneration.current;
+    const onError = (err: unknown) => { if (permitted()) reportCoreReadError(err); };
+    await Promise.all([
+      callCallable<{ version: 1; action: "listPermissionCatalog" }, { items: PermissionCatalogItem[] }>(
+        "mandatoPlatformBilling", { version: 1, action: "listPermissionCatalog" },
+      ).then(res => { if (permitted()) setPermissions(res.items || []); }).catch(onError),
+      callCallable<{ version: 1; action: "listPlans" }, { items: BillingPlanDto[] }>(
+        "mandatoPlatformBilling", { version: 1, action: "listPlans" },
+      ).then(res => {
+        if (!permitted()) return;
+        const items = res.items || [];
+        setPlans(items);
+        setCreatePlanId(previous => previous || items.find(plan => plan.status === "active")?.id || "");
+      }).catch(onError),
+    ]);
+    if (permitted()) setCoreCatalogLoading(false);
+  }, [isPlatformAuthorized, reportCoreReadError]);
+
+  const loadDeploymentList = useCallback(async () => {
+    if (!isPlatformAuthorized) return;
+    const generation = ++deploymentListGeneration.current;
+    const filter = deploymentFilterRef.current;
+    setDeploymentListLoading(true);
     setStatusError(null);
     try {
-      const [permRes, planRes, depRes] = await Promise.all([
-        callCallable<{ version: 1; action: "listPermissionCatalog" }, { items: PermissionCatalogItem[] }>(
-          "mandatoPlatformBilling",
-          { version: 1, action: "listPermissionCatalog" },
-        ),
-        callCallable<{ version: 1; action: "listPlans" }, { items: BillingPlanDto[] }>(
-          "mandatoPlatformBilling",
-          { version: 1, action: "listPlans" },
-        ),
-        callCallable<Record<string, unknown>, { items: DeploymentSummaryDto[] }>(
-          "mandatoPlatformBilling",
-          {
-            version: 1,
-            action: "listDeployments",
-            ...(deploymentFilter !== "all" ? { status: deploymentFilter } : {}),
-          },
-        ),
-      ]);
-      setPermissions(permRes.items || []);
-      setPlans(planRes.items || []);
-      setDeployments(depRes.items || []);
-      const firstActivePlan = (planRes.items || []).find((p) => p.status === "active");
-      if (firstActivePlan && !createPlanId) {
-        setCreatePlanId(firstActivePlan.id);
-      }
+      const res = await callCallable<Record<string, unknown>, { items: DeploymentSummaryDto[] }>(
+        "mandatoPlatformBilling", {
+          version: 1, action: "listDeployments",
+          ...(filter !== "all" ? { status: filter } : {}),
+        },
+      );
+      if (generation === deploymentListGeneration.current && filter === deploymentFilterRef.current) setDeployments(res.items || []);
     } catch (err) {
-      const normalized =
-        err instanceof BackendCallableError
-          ? err
-          : new BackendCallableError("unknown", "Erro ao carregar dados do console Superadmin.");
-      setStatusError(mapReasonToPtBr(normalized.reason, normalized.message));
+      if (generation === deploymentListGeneration.current) reportCoreReadError(err);
     } finally {
-      setLoading(false);
+      if (generation === deploymentListGeneration.current) setDeploymentListLoading(false);
     }
-  }, [createPlanId, deploymentFilter, isPlatformAuthorized]);
+  }, [isPlatformAuthorized, reportCoreReadError]);
+
+  const loadCoreData = useCallback(async () => {
+    await Promise.all([loadCoreCatalog(), loadDeploymentList()]);
+  }, [loadCoreCatalog, loadDeploymentList]);
 
   useEffect(() => {
-    if (isPlatformAuthorized) {
-      void loadCoreData();
-    }
-  }, [isPlatformAuthorized, loadCoreData]);
+    if (isPlatformAuthorized) void loadCoreCatalog();
+    return () => { coreCatalogGeneration.current += 1; };
+  }, [isPlatformAuthorized, loadCoreCatalog]);
+
+  useEffect(() => {
+    if (isPlatformAuthorized) void loadDeploymentList();
+    return () => { deploymentListGeneration.current += 1; };
+  }, [deploymentFilter, isPlatformAuthorized, loadDeploymentList]);
 
   const loadOfficialCatalog = useCallback(
     async (source: "camara" | "senado") => {
@@ -654,7 +702,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
   );
 
   useEffect(() => {
-    if (isPlatformAuthorized && (tab === "suporte" || tab === "emails") && legacyTenants.length === 0) {
+    if (isPlatformAuthorized && tab === "suporte" && legacyTenants.length === 0) {
       void loadLegacyTenants();
     }
   }, [isPlatformAuthorized, legacyTenants.length, loadLegacyTenants, tab]);
@@ -667,6 +715,8 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     setDeploymentDetail((prev) => (prev?.tenantId === tenantId ? prev : null));
     setPlanChangePreview(null);
     setPlanChangeError("");
+    setAdvancePlanConfirm(false);
+    setAdvancePlanError("");
     setChangePlanId("");
     setChangeCompetence("");
     setShowCpf(false);
@@ -704,6 +754,15 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
 
   const latestTerm = deploymentDetail ? lastAgreementTerm(deploymentDetail) : undefined;
   const currentCompetence = billingMonthStr();
+  const currentTerm = deploymentDetail?.terms.filter(term => term.effectiveCompetence <= currentCompetence)
+    .sort((left, right) => right.effectiveCompetence.localeCompare(left.effectiveCompetence))[0];
+  const nextTerm = deploymentDetail?.terms.filter(term => term.effectiveCompetence > currentCompetence)
+    .sort((left, right) => left.effectiveCompetence.localeCompare(right.effectiveCompetence))[0];
+  const advanceAdded = nextTerm?.permissionIds.filter(permission => !currentTerm?.permissionIds.includes(permission)) ?? [];
+  const advanceSupported = deploymentDetail?.capabilities?.includes("advancePlanAccess") === true;
+  const advanceAvailable = Boolean(advanceSupported && currentTerm && nextTerm && advanceAdded.length &&
+    currentTerm.permissionIds.every(permission => nextTerm.permissionIds.includes(permission)) &&
+    deploymentDetail?.earlyAccess?.effectiveCompetence !== nextTerm.effectiveCompetence);
   const lastCompetence = latestTerm?.effectiveCompetence ?? "";
   const minPlanCompetence = nextMonthStr(lastCompetence > currentCompetence ? lastCompetence : currentCompetence);
   const eligiblePlans = plans.filter(plan => plan.status === "active" && plan.id !== latestTerm?.planId);
@@ -925,8 +984,10 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     const params = new URLSearchParams();
     params.set("convite", issuedInvite.token);
     if (issuedInvite.recipient) params.set("email", issuedInvite.recipient);
-    return `${origin}/ativar-mandato#${params.toString()}`;
-  }, [issuedInvite]);
+    const umbrella = deploymentDetail?.tenantId === issuedInvite.tenantId && deploymentDetail.umbrella?.newDeployment;
+    if (umbrella) params.set("tipo","new");
+    return `${origin}/${umbrella ? "ativar-guarda-chuva" : "ativar-mandato"}#${params.toString()}`;
+  }, [issuedInvite,deploymentDetail]);
 
   const [deploymentReview, setDeploymentReview] = useState<{
     name: string;
@@ -947,15 +1008,6 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     };
   } | null>(null);
 
-  useEffect(() => {
-    if (!issuedSupportExpiry) return;
-    const timer = setTimeout(() => {
-      setIssuedSupportToken(null);
-      setIssuedSupportExpiry(null);
-      setSupportToken(null);
-    }, Math.max(0, Date.parse(issuedSupportExpiry) - Date.now()));
-    return () => clearTimeout(timer);
-  }, [issuedSupportExpiry, setSupportToken]);
 
   function handleCreateDeployment(e: React.FormEvent) {
     e.preventDefault();
@@ -1151,28 +1203,32 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
     }
   }
 
-  const permissionsByArea = useMemo(() => {
-    const map = new Map<string, PermissionCatalogItem[]>();
+  const permissionsByPage = useMemo(() => {
+    const areas = new Map<string, Map<string, PermissionCatalogItem[]>>();
     for (const item of permissions) {
-      const list = map.get(item.areaId) || [];
-      list.push(item);
-      map.set(item.areaId, list);
+      const destination = permissionPages.find(([prefix]) => item.id.startsWith(prefix))?.[1]
+        ?? `Outras permissões · ${item.areaId}`;
+      const [macro, page] = destination.split(" · ");
+      const pages = areas.get(macro) ?? new Map<string, PermissionCatalogItem[]>();
+      pages.set(page, [...(pages.get(page) ?? []), item]);
+      areas.set(macro, pages);
     }
-    return Array.from(map.entries());
+    return [...areas];
   }, [permissions]);
+
+  function togglePlanPermissions(items: PermissionCatalogItem[]) {
+    const ids = new Set(items.map(item => item.id));
+    setEditPlanPerms(previous => items.every(item => previous.includes(item.id))
+      ? previous.filter(id => !ids.has(id))
+      : [...new Set([...previous, ...ids])]);
+  }
 
   // Access gate views
   if (!authReady || accessLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <GlassPanel className="max-w-md w-full p-8 flex flex-col items-center text-center gap-3">
-          <RefreshCw className="w-6 h-6 animate-spin text-light-primary dark:text-dark-primary" />
-          <h1 className="font-headline text-headline-md">
-            Validando acesso Superadmin...
-          </h1>
-          <p className="text-body-sm text-light-on-surface-variant">
-            Consultando <code>getMandatoAccess</code> no servidor antes de liberar o Console da Plataforma.
-          </p>
+          <LoadingIndicator>Validando acesso ao Console da Plataforma…</LoadingIndicator>
         </GlassPanel>
       </div>
     );
@@ -1207,14 +1263,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               <span>Entrar com E-mail e Senha (/entrar)</span>
             </Link>
             {firebaseConfigured && (
-              <button
+              <SpatialButton variant="outline"
                 type="button"
                 onClick={() => void signInWithGoogle()}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-light-surface-variant border border-light-outline-variant text-label-sm"
               >
                 <KeyRound className="w-4 h-4" />
                 <span>Entrar com Google</span>
-              </button>
+              </SpatialButton>
             )}
           </div>
         </GlassPanel>
@@ -1251,13 +1307,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
             </p>
           )}
           <div className="flex flex-wrap gap-2 pt-2">
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => void refreshSessionContext()}
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
             >
               Revalidar acesso
-            </button>
+            </SpatialButton>
             {accessContext?.capabilities.includes("workspace.enter") && (
               <Link
                 href="/dashboard"
@@ -1272,13 +1328,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
             >
               Trocar conta (/entrar)
             </Link>
-            <button
+            <SpatialButton variant="outline"
               type="button"
               onClick={() => void logOut()}
               className="px-4 py-2 rounded text-light-error text-label-sm"
             >
               Sair
-            </button>
+            </SpatialButton>
           </div>
         </GlassPanel>
       </div>
@@ -1310,29 +1366,29 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               Abrir Gabinete
             </Link>
           )}
-          <button
+          <SpatialButton variant="outline"
             type="button"
             onClick={() => void refreshSessionContext()}
             className="px-3 py-1.5 rounded border border-light-outline-variant text-label-sm whitespace-nowrap"
           >
             Revalidar acesso
-          </button>
-          <button
+          </SpatialButton>
+          <SpatialButton variant="outline"
             type="button"
             onClick={toggleDarkMode}
             aria-label="Alternar tema"
             className="w-9 h-9 rounded border border-light-outline-variant flex items-center justify-center"
           >
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
+          </SpatialButton>
+          <SpatialButton variant="outline"
             type="button"
             onClick={() => void logOut()}
             aria-label="Encerrar sessão"
             className="w-9 h-9 rounded border border-light-outline-variant flex items-center justify-center text-light-error"
           >
             <LogOut className="w-4 h-4" />
-          </button>
+          </SpatialButton>
         </div>
       </header>
 
@@ -1355,7 +1411,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     : []),
                 ] as const
               ).map((t) => (
-                <button
+                <SpatialButton variant="primary"
                   key={t.id}
                   type="button"
                   aria-pressed={tab === t.id}
@@ -1372,13 +1428,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   }
                 >
                   {t.label}
-                </button>
+                </SpatialButton>
               ))}
             </div>
           }
         />
 
-        {statusError && (
+        {statusError && !manageModalOpen && (
           <div
             role="alert"
             className="p-4 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-body-sm flex items-start gap-3"
@@ -1402,32 +1458,32 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 disabled={loading}
                 onClick={() => void handleInspectRecovery()}
                 className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn whitespace-nowrap"
               >
                 Consultar recibo (inspectOperation)
-              </button>
+              </SpatialButton>
               {pendingRecovery.lastInspectUnknown && pendingRecovery.retryPayload && (
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   disabled={loading}
                   onClick={() => void handleRetryPendingOperation()}
                   className="px-3.5 py-2 rounded bg-light-surface border border-light-outline-variant text-label-sm whitespace-nowrap"
                 >
                   Repetir operação com segurança
-                </button>
+                </SpatialButton>
               )}
-              <button
+              <SpatialButton variant="ghost"
                 type="button"
                 disabled={loading}
                 onClick={() => setPendingRecovery(null)}
                 className="px-2.5 py-2 rounded text-label-sm text-light-outline hover:underline"
               >
                 Dispensar
-              </button>
+              </SpatialButton>
             </div>
           </div>
         )}
@@ -1441,13 +1497,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   Convite único de implantação emitido para {issuedInvite.tenantId}
                 </span>
               </div>
-              <button
+              <SpatialButton variant="ghost"
                 type="button"
                 onClick={() => setIssuedInvite(null)}
                 className="text-label-sm text-light-outline hover:underline"
               >
                 Ocultar da tela
-              </button>
+              </SpatialButton>
             </div>
             <p className="text-body-sm text-light-on-surface-variant">
               Destinatário: <strong>{issuedInvite.recipient}</strong> · Validade:{" "}
@@ -1466,7 +1522,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                 aria-label="Link exclusivo de ativação"
                 className="flex-1 min-w-0 px-3 py-2 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant font-mono text-[12px]"
               />
-              <button
+              <SpatialButton variant="primary"
                 type="button"
                 onClick={async () => {
                   try {
@@ -1480,7 +1536,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               >
                 <Copy className="w-4 h-4" />
                 <span>Copiar link de ativação</span>
-              </button>
+              </SpatialButton>
               <a
                 href={inviteActivationUrl}
                 className="inline-flex items-center px-3.5 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
@@ -1501,12 +1557,12 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               <p>Exercício {deploymentReview.payload.baseYear} · Vencimento no dia {deploymentReview.payload.dueDay}</p>
               <p>Fontes públicas e autenticadas</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="rounded prime-gradient text-light-on-primary px-4 py-2" onClick={() => void confirmDeployment()}>
+                <SpatialButton variant="primary" type="button" className="rounded prime-gradient text-light-on-primary px-4 py-2" onClick={() => void confirmDeployment()}>
                   Confirmar implantação e emitir convite
-                </button>
-                <button type="button" className="rounded bg-light-surface-variant px-4 py-2" onClick={() => setDeploymentReview(null)}>
+                </SpatialButton>
+                <SpatialButton variant="outline" type="button" className="rounded bg-light-surface-variant px-4 py-2" onClick={() => setDeploymentReview(null)}>
                   Voltar aos dados
-                </button>
+                </SpatialButton>
               </div>
             </div>
           </Modal>
@@ -1529,7 +1585,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               <form onSubmit={handleCreateDeployment} className="flex flex-col gap-3">
                 <div className="flex gap-2">
                   {(["camara", "senado"] as const).map((src) => (
-                    <button
+                    <SpatialButton variant="primary"
                       key={src}
                       type="button"
                       onClick={() => {
@@ -1545,7 +1601,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       }`}
                     >
                       {src === "camara" ? "Câmara dos Deputados" : "Senado Federal"}
-                    </button>
+                    </SpatialButton>
                   ))}
                 </div>
 
@@ -1556,7 +1612,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     value={catalogSearch}
                     onChange={(e) => setCatalogSearch(e.target.value)}
                     placeholder="Filtrar parlamentar por nome, UF, partido ou ID..."
-                    className="w-full pl-9 pr-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                    className="w-full pl-9 pr-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Filtrar parlamentar por nome, UF, partido ou ID..."
                   />
                 </div>
 
@@ -1583,7 +1639,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                 {catalogError && (
                   <div role="alert">
                     <p>{catalogError}</p>
-                    <button type="button" onClick={() => void loadOfficialCatalog(identitySource)} className="underline">Recarregar catálogo</button>
+                    <SpatialButton variant="ghost" type="button" onClick={() => void loadOfficialCatalog(identitySource)} className="underline">Recarregar catálogo</SpatialButton>
                   </div>
                 )}
                 <div className="flex flex-col gap-1">
@@ -1645,13 +1701,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   {plans.filter((p) => p.status === "active").length === 0 && (
                     <div className="flex items-center justify-between gap-2 p-2 rounded bg-light-tertiary-container/40 text-[12px]">
                       <span>Nenhum plano ativo cadastrado para implantação.</span>
-                      <button
+                      <SpatialButton variant="ghost"
                         type="button"
                         onClick={() => setTab("planos")}
                         className="text-light-primary font-semibold hover:underline shrink-0"
                       >
                         Criar plano na aba Planos →
-                      </button>
+                      </SpatialButton>
                     </div>
                   )}
                 </div>
@@ -1665,7 +1721,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       max={2100}
                       value={createBaseYear}
                       onChange={(e) => setCreateBaseYear(Number(e.target.value))}
-                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm tabular-nums"
+                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm tabular-nums" aria-label="Ano Base"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1676,7 +1732,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       max={31}
                       value={createDueDay}
                       onChange={(e) => setCreateDueDay(Number(e.target.value))}
-                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm tabular-nums"
+                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm tabular-nums" aria-label="Vencimento"
                     />
                   </div>
                 </div>
@@ -1699,25 +1755,25 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       value={negotiatedReais}
                       onChange={(e) => setNegotiatedReais(e.target.value)}
                       placeholder="Ex.: 1900,00"
-                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm font-mono tabular-nums"
+                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm font-mono tabular-nums" aria-label="Ex.: 1900,00"
                     />
                     <input
                       type="text"
                       value={negotiationReason}
                       onChange={(e) => setNegotiationReason(e.target.value)}
                       placeholder="Justificativa do acordo"
-                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
+                      className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Justificativa do acordo"
                     />
                   </div>
                 )}
 
-                <button
+                <SpatialButton variant="primary"
                   type="submit"
                   disabled={loading || Boolean(pendingRecovery) || catalogLoading || !selectedPlanObj || !selectedOfficialId}
                   className="px-4 py-2.5 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn disabled:opacity-50"
                 >
                   {loading ? "Processando..." : "Revisar implantação"}
-                </button>
+                </SpatialButton>
               </form>
             </GlassPanel>
 
@@ -1729,7 +1785,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   <div className="flex items-center gap-2">
                     <select
                       value={deploymentFilter}
-                      onChange={(e) => setDeploymentFilter(e.target.value)}
+                      onChange={(e) => { setDeployments([]); setDeploymentFilter(e.target.value); }}
                       className="px-2.5 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant text-label-sm"
                     >
                       <option value="all">Todos os status</option>
@@ -1738,17 +1794,19 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       <option value="paused">Pausado</option>
                       <option value="cancelled">Cancelado</option>
                     </select>
-                    <button
+                    <SpatialButton variant="outline"
                       type="button"
                       onClick={() => void loadCoreData()}
                       className="px-3 py-1.5 rounded bg-light-surface-variant text-label-sm"
                     >
                       Atualizar
-                    </button>
+                    </SpatialButton>
                   </div>
                 </div>
 
-                {deployments.length === 0 ? (
+                {deploymentListLoading && deployments.length === 0 ? (
+                  <LoadingIndicator>Carregando implantações…</LoadingIndicator>
+                ) : deployments.length === 0 ? (
                   <p className="text-body-sm text-light-outline py-4">
                     Nenhuma implantação encontrada para este filtro.
                   </p>
@@ -1805,13 +1863,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               {d.invitation?.state ?? "Indisponível"}
                             </td>
                             <td className="py-2.5 text-right">
-                              <button
+                              <SpatialButton variant="primary"
                                 type="button"
                                 onClick={() => void loadDeploymentDetail(d.tenantId, true)}
                                 className="px-2.5 py-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm hover:bg-light-primary-container hover:text-light-on-primary-container transition-colors"
                               >
                                 Gerenciar
-                              </button>
+                              </SpatialButton>
                             </td>
                           </tr>
                         ))}
@@ -1839,11 +1897,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                 }
                 maxWidth="max-w-3xl"
               >
+                {statusError && <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">{statusError}</p>}
+                {pendingRecovery && <div role="status" className="flex flex-wrap items-center gap-3 text-body-sm">
+                  <p>Resultado incerto. Consulte o recibo antes de repetir a operação.</p>
+                  <SpatialButton variant="outline" type="button" disabled={loading} onClick={() => { setManageModalOpen(false); void handleInspectRecovery(); }}>Consultar recibo (inspectOperation)</SpatialButton>
+                </div>}
+                {manageModalOpen && selectedTenantId && <DeploymentAccounts key={selectedTenantId} tenantId={selectedTenantId} />}
                 {detailLoading && !deploymentDetail ? (
-                  <div className="py-10 flex items-center justify-center gap-2 text-body-sm text-light-outline">
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Carregando configurações do gabinete...</span>
-                  </div>
+                  <LoadingIndicator>Carregando configurações do gabinete…</LoadingIndicator>
                 ) : deploymentDetail ? (
                   <div className="flex flex-col gap-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant pb-3">
@@ -1857,13 +1918,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               ? deploymentDetail?.identity?.cpf || "Indisponível"
                               : "•••.•••.•••-••"}
                           </span>{" "}
-                          <button
+                          <SpatialButton variant="ghost"
                             type="button"
                             onClick={() => setShowCpf((v) => !v)}
                             className="text-light-primary hover:underline text-label-sm ml-1"
                           >
                             {showCpf ? "Ocultar CPF" : "Revelar CPF"}
-                          </button>
+                          </SpatialButton>
                         </p>
                       </div>
                       <Badge
@@ -1880,7 +1941,6 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     </div>
 
                     <p className="text-body-sm break-all">E-mail do parlamentar: {deploymentDetail.identity.email || "Não informado nesta implantação"}</p>
-                    <DeploymentAccounts key={deploymentDetail.tenantId} tenantId={deploymentDetail.tenantId} />
 
                     {/* Checklist requisitos */}
                     <div className="flex flex-wrap gap-3 text-body-sm">
@@ -1913,7 +1973,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               type="number"
                               value={cfgBaseYear}
                               onChange={(e) => setCfgBaseYear(Number(e.target.value))}
-                              className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums"
+                              className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums" aria-label="Ano Base"
                             />
                           </div>
                           <div className="flex flex-col gap-1">
@@ -1924,12 +1984,12 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               max={31}
                               value={cfgDueDay}
                               onChange={(e) => setCfgDueDay(Number(e.target.value))}
-                              className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums"
+                              className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums" aria-label="Dia de Vencimento"
                             />
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             disabled={loading}
                             onClick={async () => {
@@ -1956,8 +2016,8 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                             className="px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                           >
                             Salvar configuração
-                          </button>
-                          <button
+                          </SpatialButton>
+                          <SpatialButton variant="primary"
                             type="button"
                             disabled={loading}
                             onClick={async () => {
@@ -1983,7 +2043,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                             className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm"
                           >
                             Ativar gabinete agora
-                          </button>
+                          </SpatialButton>
                         </div>
                       </div>
                     )}
@@ -2000,9 +2060,9 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               value={reissueRecipient}
                               onChange={(e) => setReissueRecipient(e.target.value)}
                               placeholder="E-mail para reemissão do convite"
-                              className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                              className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="E-mail para reemissão do convite"
                             />
-                            <button
+                            <SpatialButton variant="primary"
                               type="button"
                               disabled={loading}
                               onClick={async () => {
@@ -2048,7 +2108,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               className="px-3 py-1.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
                             >
                               Reemitir convite
-                            </button>
+                            </SpatialButton>
                           </div>
                           <InvitationEmailDelivery delivery={inviteEmailDelivery}
                             available={issuedInvite?.tenantId === deploymentDetail.tenantId} />
@@ -2061,7 +2121,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                 aria-label="Novo link de ativação emitido"
                                 className="flex-1 min-w-[180px] px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant font-mono text-[11px]"
                               />
-                              <button
+                              <SpatialButton variant="primary"
                                 type="button"
                                 onClick={async () => {
                                   await navigator.clipboard.writeText(inviteActivationUrl);
@@ -2071,7 +2131,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               >
                                 <Copy className="w-3.5 h-3.5" />
                                 <span>Copiar link</span>
-                              </button>
+                              </SpatialButton>
                             </div>
                           )}
                         </div>
@@ -2121,14 +2181,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                             }}
                             className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums"
                           />
-                          <button
+                          <SpatialButton variant="outline"
                             type="button"
                             disabled={!targetPlan || !validPlanCompetence || loading || planChangeLoading || Boolean(pendingRecovery)}
                             onClick={() => void previewPlanChange()}
                             className="px-3 py-1.5 rounded bg-light-surface-variant text-label-sm disabled:opacity-50"
                           >
                             {planChangeLoading ? "Consultando impacto…" : "Pré-visualizar impacto"}
-                          </button>
+                          </SpatialButton>
                         </div>
                         {!eligiblePlans.length && <p className="text-body-sm">Cadastre ou ative outro plano para agendar a troca.</p>}
                         {changeCompetence && !validPlanCompetence && (
@@ -2137,14 +2197,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                         {planChangeError && (
                           <div role="alert" className="text-body-sm">
                             <p>{planChangeError}</p>
-                            <button
+                            <SpatialButton variant="ghost"
                               type="button"
                               className="underline"
                               disabled={loading || planChangeLoading}
                               onClick={() => void loadDeploymentDetail(deploymentDetail.tenantId)}
                             >
                               Atualizar dados da implantação
-                            </button>
+                            </SpatialButton>
                           </div>
                         )}
                         {planChangePreview && targetPlan && validPlanCompetence &&
@@ -2160,11 +2220,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               Perfis afetados: <strong>{planChangePreview.impact.affectedProfiles.length}</strong> ·
                               Usuários afetados: <strong>{planChangePreview.impact.affectedUsers.length}</strong>
                             </p>
-                            <button
+                            {planChangePreview.impact.umbrellaLossPolicyRequired && <fieldset className="rounded border border-light-outline-variant dark:border-dark-outline-variant p-3 grid gap-3"><legend className="font-semibold px-1">Perda da funcionalidade Guarda-Chuva</legend><label className="flex gap-2 items-start"><input type="radio" name="umbrellaLossPolicy" checked={umbrellaLossPolicy === "suspend"} onChange={() => setUmbrellaLossPolicy("suspend")}/><span><strong>Suspender mantendo vínculos</strong><small className="block">O acesso delegado é suspenso. Os vínculos permanecem para eventual retomada.</small></span></label><label className="flex gap-2 items-start"><input type="radio" name="umbrellaLossPolicy" checked={umbrellaLossPolicy === "detach"} onChange={() => setUmbrellaLossPolicy("detach")}/><span><strong>Desvincular automaticamente</strong><small className="block">Encerra vínculos na competência selecionada. Um novo aceite será necessário.</small></span></label></fieldset>}
+                            <SpatialButton variant="primary"
                               type="button"
                               disabled={loading || Boolean(pendingRecovery)}
                               onClick={async () => {
                                 const effectiveCompetence = planChangePreview.impact.effectiveCompetence;
+                                const lossPolicy = planChangePreview.impact.umbrellaLossPolicyRequired ? umbrellaLossPolicy : undefined;
                                 setPlanChangePreview(null);
                                 setPlanChangeError("");
                                 const res = await runMutation<{ revision: number }>(
@@ -2179,6 +2241,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                     planId: targetPlan.id,
                                     planRevision: targetPlan.revision,
                                     effectiveCompetence,
+                                    ...(lossPolicy ? { umbrellaLossPolicy: lossPolicy } : {}),
                                   }),
                                   undefined,
                                   { reportError: error => setPlanChangeError(error.reason === "SCHEDULE_CONFLICT"
@@ -2193,11 +2256,51 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               className="self-start px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm"
                             >
                               Confirmar alteração de plano
-                            </button>
+                            </SpatialButton>
                           </div>
                         )}
                       </section>
                     )}
+
+                    {deploymentDetail.status === "active" && nextTerm && (
+                      <section aria-labelledby="plan-access-heading" className="pt-3 border-t border-light-outline-variant flex flex-col gap-3">
+                        <h3 id="plan-access-heading" className="text-label-sm font-semibold">Acesso antecipado ao plano agendado</h3>
+                        <div className="rounded-lg bg-light-surface-variant/60 p-4 text-body-sm dark:bg-dark-surface-variant/60">
+                          <p><strong>{nextTerm.planName}</strong> está agendado para a competência {nextTerm.effectiveCompetence}.</p>
+                          <p className="mt-1">Antecipar libera o teto de permissões agora. O valor, a competência da cobrança e o vencimento no dia {deploymentDetail.dueDay} permanecem como estão.</p>
+                          <p className="mt-1">As novas ações só ficam disponíveis para membros com um perfil ativo que as contenha.</p>
+                          {deploymentDetail.earlyAccess?.effectiveCompetence === nextTerm.effectiveCompetence ?
+                            <p className="mt-2 font-semibold text-light-secondary dark:text-dark-secondary">Acesso antecipado ativado em {new Date(deploymentDetail.earlyAccess.activatedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}.</p> :
+                            <p className="mt-2 tabular-nums">{advanceAdded.length} {advanceAdded.length === 1 ? "ação adicional" : "ações adicionais"} no teto do plano.</p>}
+                        </div>
+                        {!advanceSupported && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A antecipação estará disponível após a atualização do serviço de planos.</p>}
+                        {advanceSupported && !advanceAvailable && deploymentDetail.earlyAccess?.effectiveCompetence !== nextTerm.effectiveCompetence &&
+                          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A antecipação está disponível somente quando o plano futuro acrescenta ações sem retirar as atuais.</p>}
+                        {advanceAvailable && !advancePlanConfirm && <SpatialButton variant="outline" type="button" disabled={loading || Boolean(pendingRecovery)}
+                          onClick={() => { setAdvancePlanError(""); setAdvancePlanConfirm(true); }}
+                          className="self-start rounded bg-light-surface-variant px-3 py-2 text-label-sm disabled:opacity-50 dark:bg-dark-surface-variant">Antecipar acesso</SpatialButton>}
+                        {advanceAvailable && advancePlanConfirm && <div className="flex flex-col gap-2 rounded-lg border border-light-tertiary/40 bg-light-tertiary-container/30 p-4 text-body-sm dark:border-dark-tertiary/40 dark:bg-dark-tertiary-container/20">
+                          <p>Confirme a liberação antecipada de {advanceAdded.length} {advanceAdded.length === 1 ? "ação" : "ações"} do plano <strong>{nextTerm.planName}</strong>. A cobrança continuará no cronograma já registrado.</p>
+                          <div className="flex flex-wrap gap-2"><SpatialButton variant="primary" type="button" disabled={loading || Boolean(pendingRecovery)}
+                            onClick={async () => {
+                              setAdvancePlanConfirm(false);
+                              setAdvancePlanError("");
+                              const res = await runMutation<{ revision: number }>("mandatoPlatformBilling", "Antecipar acesso ao plano",
+                                operationId => ({ version: 1, action: "advancePlanAccess", operationId,
+                                  tenantId: deploymentDetail.tenantId, expectedRevision: deploymentDetail.revision,
+                                  planId: nextTerm.planId, planRevision: nextTerm.planRevision,
+                                  effectiveCompetence: nextTerm.effectiveCompetence }), undefined,
+                                { reportError: error => setAdvancePlanError(mapReasonToPtBr(error.reason, error.message)) });
+                              if (res) { showToast("Acesso antecipado ativado. A cobrança segue o cronograma original.", "success");
+                                await loadDeploymentDetail(deploymentDetail.tenantId); }
+                            }} className="rounded prime-gradient px-3 py-2 text-label-sm text-light-on-primary disabled:opacity-50">Confirmar antecipação</SpatialButton>
+                            <SpatialButton variant="outline" type="button" disabled={loading} onClick={() => setAdvancePlanConfirm(false)}
+                              className="rounded bg-light-surface px-3 py-2 text-label-sm dark:bg-dark-surface">Cancelar</SpatialButton></div>
+                        </div>}
+                        {advancePlanError && <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">{advancePlanError}</p>}
+                      </section>
+                    )}
+                    {deploymentDetail.umbrella && deploymentDetail.umbrella.status !== "detached" && <section className="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant grid gap-2"><strong>Guarda-Chuva Parlamentar</strong><p className="text-body-sm">Gabinete administrador: {deploymentDetail.umbrella.headTenantId} · vínculo {deploymentDetail.umbrella.status}</p><label className="text-body-sm">Motivo da desvinculação<input value={umbrellaDetachReason} maxLength={500} onChange={e=>{setUmbrellaDetachReason(e.target.value);setUmbrellaDetachConfirm(null);}} className="w-full px-3 py-2 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant"/></label><p className="text-body-sm">A desvinculação revoga a administração delegada. Cobranças futuras retornam ao gabinete membro.</p><div className="flex gap-2"><SpatialButton variant="destructive" type="button" disabled={!umbrellaDetachReason.trim()||loading} className="px-3 py-2 rounded bg-light-error-container text-light-on-error-container" onClick={async()=>{if(umbrellaDetachConfirm!==deploymentDetail.tenantId){setUmbrellaDetachConfirm(deploymentDetail.tenantId);return;}const result=await runMutation<{revision:number}>("mandatoPlatformBilling","Desvincular gabinete",operationId=>({version:1,action:"detachUmbrellaMember",operationId,tenantId:deploymentDetail.tenantId,expectedLinkRevision:deploymentDetail.umbrella!.revision,reason:umbrellaDetachReason.trim()}));if(result){setUmbrellaDetachReason("");setUmbrellaDetachConfirm(null);await loadCoreData();await loadDeploymentDetail(deploymentDetail.tenantId);}}}>{umbrellaDetachConfirm===deploymentDetail.tenantId?"Confirmar desvinculação":"Desvincular gabinete"}</SpatialButton>{umbrellaDetachConfirm===deploymentDetail.tenantId&&<SpatialButton variant="outline" type="button" onClick={()=>setUmbrellaDetachConfirm(null)}>Voltar</SpatialButton>}</div></section>}
 
                     {/* Cancelar implantação */}
                     {deploymentDetail.status !== "cancelled" && (
@@ -2214,20 +2317,20 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               setConfirmCancelTenantId(null);
                             }}
                             placeholder="Motivo do cancelamento da implantação..."
-                            className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                            className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Motivo do cancelamento da implantação..."
                           />
                           {confirmCancelTenantId !== deploymentDetail.tenantId ? (
-                            <button
+                            <SpatialButton variant="destructive"
                               type="button"
                               disabled={!cancelReason.trim() || loading}
                               onClick={() => setConfirmCancelTenantId(deploymentDetail.tenantId)}
                               className="px-3 py-1.5 rounded bg-light-error-container text-light-on-error-container text-label-sm disabled:opacity-50"
                             >
                               Solicitar cancelamento
-                            </button>
+                            </SpatialButton>
                           ) : (
                             <div className="flex items-center gap-2">
-                              <button
+                              <SpatialButton variant="destructive"
                                 type="button"
                                 disabled={!cancelReason.trim() || loading}
                                 onClick={async () => {
@@ -2256,14 +2359,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                 className="px-3 py-1.5 rounded bg-light-error text-light-on-error text-label-sm disabled:opacity-50"
                               >
                                 Confirmar cancelamento definitivo
-                              </button>
-                              <button
+                              </SpatialButton>
+                              <SpatialButton variant="outline"
                                 type="button"
                                 onClick={() => setConfirmCancelTenantId(null)}
                                 className="px-2.5 py-1.5 rounded border border-light-outline-variant text-label-sm"
                               >
                                 Voltar
-                              </button>
+                              </SpatialButton>
                             </div>
                           )}
                         </div>
@@ -2286,7 +2389,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
             <GlassPanel className="lg:col-span-5 p-gutter-lg flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline text-title-md">Planos Cadastrados</h2>
-                <button
+                <SpatialButton variant="primary"
                   type="button"
                   onClick={() => {
                     setEditPlanId("");
@@ -2300,14 +2403,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   className="px-2.5 py-1 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
                 >
                   + Novo Plano
-                </button>
+                </SpatialButton>
               </div>
               <div className="flex flex-col gap-2">
                 {plans.map((p) => {
                   const selected = editPlanRevision !== null && editPlanId === p.id;
 
                   return (
-                    <button
+                    <SpatialButton variant="primary"
                       key={p.id}
                       type="button"
                       aria-pressed={selected}
@@ -2341,7 +2444,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                           {p.status}
                         </Badge>
                       </div>
-                    </button>
+                    </SpatialButton>
                   );
                 })}
               </div>
@@ -2412,9 +2515,9 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   value={repriceReason}
                   onChange={(e) => setRepriceReason(e.target.value)}
                   placeholder="Motivo do reajuste (obrigatório)"
-                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm opacity-60 cursor-not-allowed"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm opacity-60 cursor-not-allowed" aria-label="Motivo do reajuste (obrigatório)"
                 />
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   disabled={true}
                   onClick={async () => {
@@ -2448,7 +2551,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   className="px-3 py-2 rounded bg-light-surface-variant text-light-on-surface-variant text-label-sm opacity-50 cursor-not-allowed"
                 >
                   Aplicar preço atual ({repriceTenantIds.length} selecionados)
-                </button>
+                </SpatialButton>
               </div>
             </GlassPanel>
 
@@ -2465,7 +2568,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     value={editPlanId}
                     onChange={(e) => setEditPlanId(e.target.value)}
                     placeholder="ID do plano (ex.: prime)"
-                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm font-mono"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm font-mono" aria-label="ID do plano (ex.: prime)"
                   />
                   <input
                     type="text"
@@ -2473,7 +2576,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     value={editPlanName}
                     onChange={(e) => setEditPlanName(e.target.value)}
                     placeholder="Nome comercial"
-                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Nome comercial"
                   />
                   <input
                     type="text"
@@ -2481,7 +2584,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     value={editPlanReais}
                     onChange={(e) => setEditPlanReais(e.target.value)}
                     placeholder="Valor R$/mês (ex.: 2900,00)"
-                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm font-mono tabular-nums"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm font-mono tabular-nums" aria-label="Valor R$/mês (ex.: 2900,00)"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -2490,7 +2593,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     value={editPlanDesc}
                     onChange={(e) => setEditPlanDesc(e.target.value)}
                     placeholder="Descrição do plano"
-                    className="flex-1 px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    className="flex-1 px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Descrição do plano"
                   />
                   <select
                     value={editPlanStatus}
@@ -2506,59 +2609,61 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   <span className="text-label-sm font-semibold">
                     Permissões incluídas no plano ({editPlanPerms.length} selecionadas)
                   </span>
-                  {permissionsByArea.map(([areaId, items]) => {
-                    const allSelected = items.every((i) => editPlanPerms.includes(i.id));
-                    return (
-                      <div key={areaId} className="pb-2 border-b border-light-outline-variant/50">
-                        <div className="flex items-center justify-between mb-1">
-                          <strong className="text-body-sm uppercase">{areaId}</strong>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (allSelected) {
-                                const removeSet = new Set(items.map((i) => i.id));
-                                setEditPlanPerms((prev) => prev.filter((id) => !removeSet.has(id)));
-                              } else {
-                                setEditPlanPerms((prev) =>
-                                  Array.from(new Set([...prev, ...items.map((i) => i.id)])),
-                                );
-                              }
-                            }}
-                            className="text-label-sm text-light-primary hover:underline"
-                          >
-                            {allSelected ? "Desmarcar módulo" : "Marcar módulo"}
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                          {items.map((perm) => (
-                            <label key={perm.id} className="flex items-center gap-2 text-[12px] cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={editPlanPerms.includes(perm.id)}
-                                onChange={(e) => {
-                                  setEditPlanPerms((prev) =>
-                                    e.target.checked
-                                      ? [...prev, perm.id]
-                                      : prev.filter((x) => x !== perm.id),
-                                  );
-                                }}
-                              />
+                  {permissionsByPage.map(([macro, pages]) => {
+                    const areaItems = [...pages.values()].flat();
+                    return <details key={macro} className="group border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 font-semibold text-body-sm focus-visible:outline-2 focus-visible:outline-light-primary">
+                        <span>{macro}</span>
+                        <span className="flex items-center gap-3 tabular-nums">
+                          {areaItems.filter(item => editPlanPerms.includes(item.id)).length}/{areaItems.length}
+                          <input type="checkbox" aria-label={`Selecionar permissões de ${macro}`}
+                            className="h-4 w-4 accent-light-primary"
+                            checked={areaItems.every(item => editPlanPerms.includes(item.id))}
+                            ref={input => { if (input) input.indeterminate = areaItems.some(item => editPlanPerms.includes(item.id)) && !areaItems.every(item => editPlanPerms.includes(item.id)); }}
+                            onClick={event => event.stopPropagation()}
+                            onKeyDown={event => event.stopPropagation()}
+                            onChange={() => togglePlanPermissions(areaItems)} />
+                          <span aria-hidden="true" className="text-light-outline group-open:rotate-180">⌄</span>
+                        </span>
+                      </summary>
+                      <div className="divide-y divide-light-outline-variant/60 pl-3 dark:divide-dark-outline-variant/60">
+                        {[...pages].map(([page, items]) => <details key={page} className="group/page">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-body-sm hover:bg-light-primary-container/30 focus-visible:outline-2 focus-visible:outline-light-primary dark:hover:bg-dark-primary-container/30">
+                            <span>{page}</span>
+                            <span className="flex items-center gap-3 tabular-nums">
+                              {items.filter(item => editPlanPerms.includes(item.id)).length}/{items.length}
+                              <input type="checkbox" aria-label={`Selecionar permissões de ${macro} · ${page}`}
+                                className="h-4 w-4 accent-light-primary"
+                                checked={items.every(item => editPlanPerms.includes(item.id))}
+                                ref={input => { if (input) input.indeterminate = items.some(item => editPlanPerms.includes(item.id)) && !items.every(item => editPlanPerms.includes(item.id)); }}
+                                onClick={event => event.stopPropagation()}
+                                onKeyDown={event => event.stopPropagation()}
+                                onChange={() => togglePlanPermissions(items)} />
+                              <span aria-hidden="true" className="text-light-outline group-open/page:rotate-180">⌄</span>
+                            </span>
+                          </summary>
+                          <div className="space-y-2 pb-3 pl-2">
+                            {items.map(perm => <label key={perm.id} className="flex items-start gap-2 text-body-sm">
+                              <input type="checkbox" className="mt-0.5 accent-light-primary" checked={editPlanPerms.includes(perm.id)}
+                                onChange={event => setEditPlanPerms(previous => event.target.checked
+                                  ? [...new Set([...previous, perm.id])]
+                                  : previous.filter(id => id !== perm.id))} />
                               <span>{perm.label}</span>
-                            </label>
-                          ))}
-                        </div>
+                            </label>)}
+                          </div>
+                        </details>)}
                       </div>
-                    );
+                    </details>;
                   })}
                 </div>
 
-                <button
+                <SpatialButton variant="primary"
                   type="submit"
                   disabled={loading}
                   className="self-end px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
                 >
                   Salvar Plano (savePlan)
-                </button>
+                </SpatialButton>
               </form>
             </GlassPanel>
           </div>
@@ -2636,13 +2741,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     placeholder="tenantId (opcional)"
                     className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                   />
-                  <button
+                  <SpatialButton variant="primary"
                     type="submit"
                     disabled={invoiceSearch.status === "loading"}
                     className="px-3.5 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50"
                   >
                     {invoiceSearch.status === "loading" ? "Buscando faturas…" : "Buscar faturas"}
-                  </button>
+                  </SpatialButton>
                 </form>
 
                 <section aria-label="Emissão de fatura" className="flex min-w-0 flex-col gap-2">
@@ -2677,14 +2782,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       }}
                       className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums disabled:opacity-50"
                     />
-                    <button
+                    <SpatialButton variant="primary"
                       type="button"
                       disabled={!invoiceCompetenceAllowed || loading || Boolean(pendingRecovery)}
                       onClick={() => void generateInvoice()}
                       className="px-3.5 py-1.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50"
                     >
                       Gerar fatura
-                    </button>
+                    </SpatialButton>
                   </div>
                   {invoiceDeployment && (
                     <div className="text-body-sm text-light-on-surface-variant">
@@ -2704,7 +2809,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   {genInvoiceError && (
                     <div role="alert" className="text-body-sm">
                       <p>{genInvoiceError}</p>
-                      <button
+                      <SpatialButton variant="ghost"
                         type="button"
                         className="underline"
                         disabled={loading}
@@ -2714,17 +2819,16 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                         }}
                       >
                         Atualizar gabinetes
-                      </button>
+                      </SpatialButton>
                     </div>
                   )}
                 </section>
               </div>
 
               <div
-                role="status"
                 className={invoiceResult || invoiceSearch.status === "loading" ? "text-body-sm text-light-on-surface-variant" : "sr-only"}
               >
-                {invoiceSearch.status === "loading" && "Consultando faturas…"}
+                {invoiceSearch.status === "loading" && <LoadingIndicator>Consultando faturas…</LoadingIndicator>}
                 {invoiceResult && (invoiceResult.items.length === 0
                   ? "Nenhuma fatura encontrada para o período e os filtros selecionados."
                   : invoiceResult.items.length === 1
@@ -2769,7 +2873,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                               </Badge>
                             </td>
                             <td className="py-2 text-right">
-                              <button
+                              <SpatialButton variant="outline"
                                 type="button"
                                 onClick={async () => {
                                   try {
@@ -2791,7 +2895,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                 className="px-2.5 py-1 rounded bg-light-surface-variant text-label-sm"
                               >
                                 Abrir fatura
-                              </button>
+                              </SpatialButton>
                             </td>
                           </tr>
                         ))}
@@ -2814,7 +2918,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       value={paymentReais}
                       onChange={(e) => setPaymentReais(e.target.value)}
                       placeholder="Valor R$"
-                      className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums"
+                      className="px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm tabular-nums" aria-label="Valor R$"
                     />
                     <input
                       type="date"
@@ -2827,9 +2931,9 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       value={paymentObs}
                       onChange={(e) => setPaymentObs(e.target.value)}
                       placeholder="Observação do pagamento manual"
-                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Observação do pagamento manual"
                     />
-                    <button
+                    <SpatialButton variant="primary"
                       type="button"
                       disabled={loading}
                       onClick={async () => {
@@ -2869,7 +2973,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       className="px-3.5 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm"
                     >
                       Registrar pagamento manual
-                    </button>
+                    </SpatialButton>
                   </div>
                 )}
 
@@ -2902,9 +3006,9 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                   }))
                                 }
                                 placeholder="Motivo do estorno"
-                                className="px-2 py-1 rounded bg-light-surface border border-light-outline-variant text-[12px]"
+                                className="px-2 py-1 rounded bg-light-surface border border-light-outline-variant text-[12px]" aria-label="Motivo do estorno"
                               />
-                              <button
+                              <SpatialButton variant="destructive"
                                 type="button"
                                 disabled={!rowReason.trim() || loading}
                                 onClick={async () => {
@@ -2944,7 +3048,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                 className="px-2.5 py-1 rounded bg-light-error text-light-on-error text-[12px] disabled:opacity-50"
                               >
                                 Estornar
-                              </button>
+                              </SpatialButton>
                             </div>
                           )
                         )}
@@ -2965,21 +3069,21 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                 <h2 className="font-headline text-title-md">Gabinetes na Plataforma (mandatoPlatform)</h2>
                 <div className="flex items-center gap-2">
                   {legacyCursor && (
-                    <button
+                    <SpatialButton variant="primary"
                       type="button"
                       onClick={() => void loadLegacyTenants(legacyCursor)}
                       className="px-3 py-1.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
                     >
                       Próxima página
-                    </button>
+                    </SpatialButton>
                   )}
-                  <button
+                  <SpatialButton variant="outline"
                     type="button"
                     onClick={() => void loadLegacyTenants(null)}
                     className="px-3 py-1.5 rounded bg-light-surface-variant text-label-sm"
                   >
                     Atualizar início
-                  </button>
+                  </SpatialButton>
                 </div>
               </div>
               <div className="flex flex-col gap-2">
@@ -2996,16 +3100,16 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     </div>
                     <div className="flex items-center gap-1.5">
                       {t.status === "active" && (
-                        <button
+                        <SpatialButton variant="primary"
                           type="button"
                           onClick={() => void loadSupportPermissionsForTenant(t.id)}
                           className="px-2.5 py-1 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
                         >
                           Suporte Técnico
-                        </button>
+                        </SpatialButton>
                       )}
                       {(t.status === "active" || t.status === "paused") && (
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           disabled={loading}
                           onClick={async () => {
@@ -3030,7 +3134,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                           className="px-2.5 py-1 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                         >
                           {t.status === "active" ? "Pausar" : "Reativar"}
-                        </button>
+                        </SpatialButton>
                       )}
                     </div>
                   </div>
@@ -3076,7 +3180,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                     onChange={(e) => setSupportJustification(e.target.value)}
                     placeholder="Justificativa do atendimento (mínimo 20 caracteres)..."
                     rows={3}
-                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Justificativa do atendimento (mínimo 20 caracteres)..."
                   />
                   <div className="flex items-center gap-2">
                     <select
@@ -3090,7 +3194,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       <option value={30}>30 minutos</option>
                       <option value={60}>60 minutos</option>
                     </select>
-                    <button
+                    <SpatialButton variant="primary"
                       type="button"
                       disabled={
                         supportJustification.trim().length < 20 ||
@@ -3111,8 +3215,6 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                           expiresInMinutes: supportExpiresMinutes,
                         }));
                         if (res) {
-                          setIssuedSupportToken(res.supportToken);
-                          setIssuedSupportExpiry(res.expiresAt);
                           setSupportToken(res.supportToken, res.expiresAt);
                           showToast("Sessão de suporte temporária criada.", "success");
                         }
@@ -3120,17 +3222,13 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                       className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50"
                     >
                       Abrir sessão de suporte
-                    </button>
+                    </SpatialButton>
                   </div>
 
-                  {issuedSupportToken && (
+                  {supportToken && (
                     <div className="p-3 rounded bg-light-secondary-container/40 text-body-sm flex flex-col gap-2">
                       <p>
-                        Token de suporte emitido em memória (expira em{" "}
-                        {issuedSupportExpiry
-                          ? new Date(issuedSupportExpiry).toLocaleTimeString("pt-BR")
-                          : ""}
-                        ).
+                        Sessão de suporte ativa em memória. O acesso termina ao expirar ou revogar a sessão.
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <Link
@@ -3139,18 +3237,18 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                         >
                           Consultar equipe em modo suporte
                         </Link>
-                        <button
+                        <SpatialButton variant="outline"
                           type="button"
                           onClick={async () => {
-                            await navigator.clipboard.writeText(issuedSupportToken);
+                            await navigator.clipboard.writeText(supportToken);
                             showToast("Token de suporte copiado em memória.", "info");
                           }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-label-sm"
                         >
                           <Copy className="w-3.5 h-3.5" />
                           <span>Copiar token</span>
-                        </button>
-                        <button
+                        </SpatialButton>
+                        <SpatialButton variant="destructive"
                           type="button"
                           onClick={async () => {
                             const res = await runMutation<{ state: string }>(
@@ -3160,20 +3258,18 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                                 version: 1,
                                 action: "revokeSupportSession",
                                 operationId,
-                                supportToken: issuedSupportToken,
+                                supportToken,
                               }),
                             );
                             if (res) {
                               setSupportToken(null);
-                              setIssuedSupportToken(null);
-                              setIssuedSupportExpiry(null);
                               showToast("Sessão de suporte revogada.", "info");
                             }
                           }}
                           className="px-3 py-1.5 rounded bg-light-error text-light-on-error text-label-sm"
                         >
                           Revogar sessão agora
-                        </button>
+                        </SpatialButton>
                       </div>
                     </div>
                   )}
@@ -3207,7 +3303,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
+                <SpatialButton variant="outline"
                   type="button"
                   disabled={loading}
                   onClick={async () => {
@@ -3231,8 +3327,8 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   className="px-3.5 py-2 rounded bg-light-surface-variant text-label-sm"
                 >
                   Confirmar Bootstrap Owner
-                </button>
-                <button
+                </SpatialButton>
+                <SpatialButton variant="primary"
                   type="button"
                   disabled={loading || iamDirectoryStatus === "loading"}
                   onClick={async () => {
@@ -3245,7 +3341,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                   className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
                 >
                   Listar candidatos IAM
-                </button>
+                </SpatialButton>
               </div>
             </div>
 
@@ -3267,7 +3363,7 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                           <span className="text-[12px] text-light-on-surface-variant">
                             Confirmar grant global?
                           </span>
-                          <button
+                          <SpatialButton variant="primary"
                             type="button"
                             onClick={async () => {
                               setIamMsg(null);
@@ -3288,34 +3384,34 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
                             className="px-3 py-1 rounded prime-gradient text-light-on-primary text-label-sm"
                           >
                             Confirmar ativação
-                          </button>
-                          <button
+                          </SpatialButton>
+                          <SpatialButton variant="outline"
                             type="button"
                             onClick={() => setConfirmActivateUid(null)}
                             className="px-2.5 py-1 rounded border border-light-outline-variant text-label-sm"
                           >
                             Cancelar
-                          </button>
+                          </SpatialButton>
                         </div>
                       ) : (
-                        <button
+                        <SpatialButton variant="primary"
                           type="button"
                           onClick={() => setConfirmActivateUid(c.uid!)}
                           className="px-3 py-1 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
                         >
                           Ativar grant IAM
-                        </button>
+                        </SpatialButton>
                       )
                     )}
                     {canManageProjectIam && c.revocationRevision && (
-                      <button
+                      <SpatialButton variant="destructive"
                         type="button"
                         onClick={() => setCandidateToRevoke(c)}
                         disabled={revokingAdmin}
                         className="px-3 py-1 rounded bg-light-error-container text-light-on-error-container text-label-sm"
                       >
                         Revogar acesso ao Mandato
-                      </button>
+                      </SpatialButton>
                     )}
                   </div>
                 ))}
@@ -3326,14 +3422,14 @@ export function SuperadminConsolePanel({ initialTab }: { initialTab?: string }) 
               <Modal open title="Revogar acesso global ao Mandato" onClose={() => { if (!revokingAdmin) setCandidateToRevoke(null); }}>
                 <div className="flex flex-col gap-3 text-body-sm">
                   <p>A conta <strong>{candidateToRevoke.email}</strong> perderá a administração global do Mandato. Os papéis do Google Cloud continuam sob a política do projeto.</p>
-                  <button
+                  <SpatialButton variant="destructive"
                     type="button"
                     disabled={revokingAdmin}
                     onClick={() => void revokeIamAdmin()}
                     className="self-start px-3 py-2 rounded bg-light-error-container text-light-on-error-container"
                   >
                     Confirmar revogação
-                  </button>
+                  </SpatialButton>
                 </div>
               </Modal>
             )}

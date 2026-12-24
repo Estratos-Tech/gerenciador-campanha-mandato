@@ -13,18 +13,23 @@ test('execution values retain negative adjustments and missing values',()=>{
  assert.equal(executionFields({documento:code},code,'202643600007').amount,null);
  assert.throws(()=>executionFields({documento:'outro'},code,'202643600007'),/outro documento/);
 });
-test('document details require all pages and official membership, isolated by credential and author',async()=>{
- const original=global.fetch;const code='257001000012026NE460816';const calls=[];
- global.fetch=async url=>{calls.push(String(url));return {ok:true,json:async()=>String(url).includes('/despesas/')?{documento:code,valor:'750.000,00'}:String(url).endsWith('pagina=1')?[{codigoDocumento:'257001000012026NE460805'}]:String(url).endsWith('pagina=2')?[{codigoDocumento:code}]:[]};};
+test('document detail checks CSV membership, uses API only for detail and preserves public evidence on API failure',async()=>{
+ const old=global.fetch,portal=require('../lib/amendments-public-portal'),original=portal.collectPublicPortal;
+ const code='257001000012026NE460816', amendment='202643600007', calls=[];
+ portal.collectPublicPortal=async()=>({rows:[{source:'transparencia',year:2026,amendment,documentCode:code,beneficiary:'Fundo público',beneficiaryDocument:'00000000000000',status:'Empenho',date:'01/12/2026',sourcePublishedAt:'2026-12-17T00:00:00Z'}]});
+ global.fetch=async url=>{calls.push(String(url));return new Response(JSON.stringify({documento:code,valor:'750.000,00',nomeFavorecido:'Fundo público'}));};
  try{
   const c={year:2026,authorCode:'4360',portalKey:'test-1'};
-  const d=await executionDocument(c,'202643600007',code);assert.equal(d.amount,750000);assert.ok(calls.some(u=>u.endsWith('pagina=3')));
-  const count=calls.length;
-  await assert.rejects(()=>executionDocument(c,'202643600007','257001000012026NE999999'),/não vinculado/);assert.equal(calls.length,count);
-  await assert.rejects(()=>executionDocument(c,'202699990007',code),/fora/);assert.equal(calls.length,count);
-  await portalDocuments({...c,portalKey:'test-2'},'202643600007');assert.ok(calls.length>count);
-  await assert.rejects(()=>executionDocument(c,'202643600007','../../config'),/inválido/);
- }finally{global.fetch=original;}
+  const detail=await executionDocument(c,amendment,code);assert.equal(detail.amount,750000);assert.equal(detail.finalBeneficiariesStatus,'not-applicable');assert.equal(calls.length,1);assert.ok(calls[0].includes('/despesas/documentos/'));
+  await assert.rejects(()=>executionDocument(c,amendment,'257001000012026NE999999'),/não vinculado/);assert.equal(calls.length,1);
+  await assert.rejects(()=>executionDocument(c,'202699990007',code),/fora/);assert.equal(calls.length,1);
+  const publicOnly=await executionDocument({...c,portalKey:''},amendment,code);assert.equal(publicOnly.finalBeneficiariesStatus,'not-queried');assert.equal(publicOnly.beneficiary,'Fundo público');
+  global.fetch=async()=>new Response('limit',{status:429});
+  const failed=await executionDocument(c,amendment,code);assert.equal(failed.finalBeneficiariesStatus,'partial');assert.equal(failed.beneficiary,'Fundo público');assert.equal(failed.sourcePublishedAt,'2026-12-17T00:00:00Z');
+  const saved=(await portal.collectPublicPortal()).rows;
+  portal.collectPublicPortal=async()=>{throw Error('CSV temporariamente indisponível');};
+  const retained=await executionDocument(c,amendment,code,saved);assert.equal(retained.finalBeneficiariesStatus,'partial');assert.equal(retained.beneficiary,'Fundo público');
+ }finally{global.fetch=old;portal.collectPublicPortal=original;}
 });
 test('repeated pages are rejected instead of reporting complete coverage',async()=>{
  const original=global.fetch;global.fetch=async()=>({ok:true,json:async()=>[{codigoDocumento:'257001000012026NE000001'}]});

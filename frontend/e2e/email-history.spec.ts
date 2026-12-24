@@ -6,6 +6,8 @@ test('aba E-mails combina filtros, pagina e atualiza sem repetir linhas',async({
  await fixture.login('/superadmin-console?tab=emails');
  await expect(page.getByRole('heading',{name:'Histórico de e-mails'})).toBeVisible();
  await expect(page.getByText('first@example.invalid')).toBeVisible();
+ await expect(page.getByLabel('Gabinete dos e-mails',{exact:true}).locator('option').filter({hasText:'Parlamentar de teste'})).toHaveCount(1);
+ expect(fixture.calls.filter(c=>c.name==='mandatoPlatform'&&c.data.action==='listTenants')).toHaveLength(1);
  await page.getByLabel('Tipo de e-mail',{exact:true}).selectOption('invitation');
  await page.getByLabel('Gabinete dos e-mails',{exact:true}).selectOption('demo-office');
  await page.getByLabel('Status do e-mail',{exact:true}).selectOption('accepted');

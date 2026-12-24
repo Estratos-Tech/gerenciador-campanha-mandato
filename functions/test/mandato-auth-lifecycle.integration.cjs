@@ -1,7 +1,6 @@
 const { test, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID, randomBytes } = require("node:crypto");
-const { readFileSync } = require("node:fs");
 // Never initialize Admin or the client before proving both services are local.
 if (
   process.env.GCLOUD_PROJECT !== "demo-campanha-bb" ||
@@ -12,8 +11,8 @@ if (
 require("firebase-admin/app").initializeApp({ projectId: "demo-campanha-bb" });
 const db = require("firebase-admin/firestore").getFirestore(),
   adminAuth = require("firebase-admin/auth").getAuth();
-const { initializeApp, deleteApp } = require("../../node_modules/firebase/app");
-const client = require("../../node_modules/firebase/auth");
+const { initializeApp, deleteApp } = require("firebase/app");
+const client = require("firebase/auth");
 const { resolveMandatoAccess } = require("../lib/mandato-access");
 const { handleMandatoActivation } = require("../lib/mandato-activation");
 const { initializeMandatoGovernance } = require("../lib/mandato-initial-governance");
@@ -23,11 +22,8 @@ const { handleMandatoV2Cutover } = require("../lib/mandato-cutover-v2");
 const { handleMandatoMembershipV2 } = require("../lib/mandato-membership-v2");
 const { handleMandatoTeamV2 } = require("../lib/mandato-team-v2");
 const { V2_ADMIN_ACTIONS, V2_PERMISSIONS } = require("../lib/mandato-policy-v2");
-const ts = require("typescript"),
-  apps = [],
-  sessions = [];
+const apps = [];
 after(async () => {
-  sessions.forEach((s) => s.stop());
   await Promise.all(apps.map(deleteApp));
   await db.terminate();
 });
@@ -55,43 +51,6 @@ async function access(auth) {
     governance: async (id) => (await tx.get(db.doc(`mandatoGovernance/${id}`))).data(),
   }), { readOnly: true });
 }
-async function sessionFor(auth) {
-  const source = readFileSync(
-    require("node:path").join(__dirname, "../../lib/mandato-session.ts"),
-    "utf8",
-  );
-  const code = ts.transpileModule(source, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-  }).outputText;
-  const { createMandatoSession } = await import(
-    `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`
-  );
-  const session = createMandatoSession({
-    observe: (listener, error) => client.onAuthStateChanged(auth, listener, error),
-    authenticate: (email, password) => client.signInWithEmailAndPassword(auth, email, password),
-    resolve: () => access(auth),
-    signOut: () => client.signOut(auth),
-  });
-  sessions.push(session);
-  session.start();
-  return session;
-}
-async function phase(session, expected) {
-  if (session.getSnapshot().phase === expected) return;
-  await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      stop();
-      reject(Error(`Estado local esperado: ${expected}; atual: ${session.getSnapshot().phase}.`));
-    }, 5000);
-    const stop = session.subscribe(() => {
-      if (session.getSnapshot().phase === expected) {
-        clearTimeout(timeout);
-        stop();
-        resolve();
-      }
-    });
-  });
-}
 async function verifyEmail(auth) {
   await adminAuth.updateUser(auth.currentUser.uid, { emailVerified: true });
   await client.reload(auth.currentUser);
@@ -100,13 +59,11 @@ async function verifyEmail(auth) {
 }
 test("Auth local → convite → onboarding → C02 v2 → revogação exclusiva do perfil temporário do assessor", async () => {
   const managerAuth = browser(),
-    managerSession = await sessionFor(managerAuth),
     password = randomBytes(24).toString("base64url"),
     email = `manager-${randomUUID()}@example.test`;
-  await phase(managerSession, "signed-out");
+  assert.equal(managerAuth.currentUser, null);
   await client.createUserWithEmailAndPassword(managerAuth, email, password);
   const managerUid = managerAuth.currentUser.uid;
-  await phase(managerSession, "blocked");
   // A Firebase account without a cabinet invitation never gains application access.
   await assert.rejects(access(managerAuth), reason("PROFILE_UNAVAILABLE"));
   const operator = await adminAuth.createUser({
@@ -248,13 +205,11 @@ test("Auth local → convite → onboarding → C02 v2 → revogação exclusiva
     if (done.state === "completed") break;
   }
   assert.equal(done.state, "completed");
-  await managerSession.signOut();
-  await phase(managerSession, "signed-out");
+  await client.signOut(managerAuth);
   assert.equal(managerAuth.currentUser, null);
-  await managerSession.signIn(email, password);
-  await phase(managerSession, "ready-workspace");
-  assert.equal(managerSession.getSnapshot().uid, managerUid);
-  assert.equal(managerSession.getSnapshot().access.workspace.authorizationMode, "c02-v2");
+  await client.signInWithEmailAndPassword(managerAuth, email, password);
+  assert.equal((await identity(managerAuth)).uid, managerUid);
+  assert.equal((await access(managerAuth)).workspace.authorizationMode, "c02-v2");
   // Inviting assessors is optional: the manager already enters the workspace here.
   const teamOptions = {
     enabled: true,
@@ -303,9 +258,8 @@ test("Auth local → convite → onboarding → C02 v2 → revogação exclusiva
   );
   await verifyEmail(memberAuth);
   await handleMandatoMembershipV2(db, await identity(memberAuth), acceptMember, membershipOptions);
-  const memberUid = memberAuth.currentUser.uid,
-    memberSession = await sessionFor(memberAuth);
-  await phase(memberSession, "ready-workspace");
+  const memberUid = memberAuth.currentUser.uid;
+  assert.equal((await access(memberAuth)).workspace.authorizationMode, "c02-v2");
   assert.equal(
     (await team(memberAuth, { action: "getNavigationContext" })).destinationIds.includes(
       "office.team",
@@ -367,8 +321,7 @@ test("Auth local → convite → onboarding → C02 v2 → revogação exclusiva
     (await root.collection("profiles").doc("gestor_gabinete").get()).data(),
     systemBefore,
   );
-  await memberSession.signOut();
-  await phase(memberSession, "signed-out");
+  await client.signOut(memberAuth);
   assert.equal(memberAuth.currentUser, null);
   await assert.rejects(access(memberAuth), reason("AUTH_REQUIRED"));
 });
@@ -419,4 +372,15 @@ test("C10 cadastro de senha pelo convidado, aceite antes da confirmação com ac
   await mutate({action:'cancelDeployment',tenantId:deployment.resourceId,expectedRevision:detail.revision,reason:'Teste local de reutilização'});
   await assert.rejects(mutate({action:'createDeployment',identity:{source:'camara',id:String(Math.floor(Math.random()*80000000)+10000000),cpf:'52998224725',email:'parliamentarian@example.invalid'},planId,planRevision:1,baseYear:2026,sourceMode:'public',recipient:email}),reason('INVITED_ACCOUNT_EXISTS'));
   assert.equal((await db.doc(`tenants/${deployment.resourceId}`).get()).get('status'),'cancelled');
+});
+
+
+test("Auth impede duas contas para o mesmo email mesmo em cadastros simultâneos",async()=>{
+  const address=`unique-${randomUUID()}@example.invalid`,password=randomBytes(24).toString('base64url');
+  const results=await Promise.allSettled([client.createUserWithEmailAndPassword(browser(),address,password),client.createUserWithEmailAndPassword(browser(),address.toUpperCase(),password)]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(results.filter(r=>r.status==='rejected'&&r.reason.code==='auth/email-already-in-use').length,1);
+  const existing=await adminAuth.getUserByEmail(address);
+  assert.equal(existing.uid,results.find(r=>r.status==='fulfilled').value.user.uid);
+  await assert.rejects(client.createUserWithEmailAndPassword(browser(),address,password),error=>error.code==='auth/email-already-in-use');
 });

@@ -165,9 +165,10 @@ export async function requireLegacyMandatoBoundary(
   db: Firestore,
   uid: string | undefined,
   tenantId?: string,
+  permission?: string | readonly string[],
 ) {
   try {
-    return await db.runTransaction((tx) => authorizeMandatoLegacyBoundary(db, tx, uid, tenantId), {
+    return await db.runTransaction((tx) => authorizeMandatoLegacyBoundary(db, tx, uid, tenantId, permission), {
       readOnly: true,
     });
   } catch (error) {

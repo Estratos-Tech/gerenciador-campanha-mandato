@@ -1,6 +1,6 @@
 import {collectPublicPortal,withPublicPortalCollection} from './amendments-public-portal';
 import {createHash} from 'node:crypto';
-import {json,money,MonitorConfig,isCapturingSourcePayloads} from './amendments-core';
+import {json,money,MonitorConfig,isCapturingSourcePayloads,type AmendmentRow} from './amendments-core';
 
 type PortalDocument={id?:number;codigoDocumento:string;fase?:string;data?:string;especieTipo?:string};
 const base='https://api.portaldatransparencia.gov.br/api-de-dados';
@@ -78,20 +78,18 @@ async function executionDetails(c:MonitorConfig,amendment:string,code:string){
   }throw new Error('Consulta de favorecidos finais excedeu o limite de páginas.');}
   catch(e){return {...fields,finalBeneficiaries,finalBeneficiariesStatus:'partial',finalBeneficiariesMessage:e instanceof Error?e.message:'Fonte indisponível.'};}
 }
-export async function executionDocument(c:MonitorConfig,amendment:string,code:string){
-  if(!c.portalKey)return withPublicPortalCollection(async()=>{
+export async function executionDocument(c:MonitorConfig,amendment:string,code:string,savedPublicRows?:readonly AmendmentRow[]){
+  return withPublicPortalCollection(async()=>{
     if(!new RegExp(`^${c.year}${c.authorCode}\\d{4}$`).test(amendment)||!/^\d{15}[A-Z]{2}\d{6}$/.test(code))throw new Error('Documento fora do escopo autorizado.');
-    const found=(await collectPublicPortal(c)).rows.filter(r=>r.amendment===amendment&&r.documentCode===code);
+    const publicRows=savedPublicRows||(await collectPublicPortal(c)).rows;
+    const found=publicRows.filter(r=>r.source==='transparencia'&&(r.year===undefined||r.year===c.year)&&r.amendment===amendment&&r.documentCode===code);
     if(!found.length)throw new Error('Documento não vinculado a esta emenda na fonte pública.');
     const unique=(values:string[])=>{const list=[...new Set(values.filter(Boolean))];return list.length===1?list[0]:'';};
-    return {amendment,year:c.year,document:code,commitment:code.includes('NE')?code:'',paymentDocument:code.includes('OB')?code:'',beneficiary:unique(found.map(r=>r.beneficiary)),beneficiaryDocument:unique(found.map(r=>r.beneficiaryDocument||'')),budgetUnit:unique(found.map(r=>r.budgetUnit||'')),phase:unique(found.map(r=>r.status)),date:unique(found.map(r=>r.date)),amount:null,species:'CSV público por documento',intermediary:false,checkedAt:new Date().toISOString(),finalBeneficiaries:[],finalBeneficiariesStatus:'not-queried',finalBeneficiariesMessage:'O arquivo público confirma o vínculo do documento; não confirma favorecidos finais nem crédito bancário.'};
+    const publicDetail={amendment,year:c.year,document:code,commitment:code.includes('NE')?code:'',paymentDocument:code.includes('OB')?code:'',beneficiary:unique(found.map(r=>r.beneficiary)),beneficiaryDocument:unique(found.map(r=>r.beneficiaryDocument||'')),budgetUnit:unique(found.map(r=>r.budgetUnit||'')),phase:unique(found.map(r=>r.status)),date:unique(found.map(r=>r.date)),amount:null,species:'CSV público por documento',intermediary:false,checkedAt:new Date().toISOString(),sourcePublishedAt:unique(found.map(r=>r.sourcePublishedAt||'')),finalBeneficiaries:[] as {id:string;name:string;document:string;amount:number|null;municipality:string;uf:string}[],finalBeneficiariesStatus:'not-queried',finalBeneficiariesMessage:'O arquivo público confirma o vínculo do documento; não confirma favorecidos finais nem crédito bancário.'};
+    if(!c.portalKey)return publicDetail;
+    try{return {...publicDetail,...await executionDetails(c,amendment,code),sourcePublishedAt:publicDetail.sourcePublishedAt};}
+    catch{return {...publicDetail,finalBeneficiariesStatus:'partial',finalBeneficiariesMessage:'A API do Portal não respondeu. Os dados do CSV público foram preservados.'};}
   });
-  if(!/^\d{15}[A-Z]{2}\d{6}$/.test(code))throw new Error('Código completo do documento inválido.');
-  // Membership is established by the official amendment endpoint, never by a
-  // document supplied by the browser or a matching beneficiary/name alone.
-  const documents=await portalDocuments(c,amendment);
-  if(!documents.some(d=>d.codigoDocumento===code))throw new Error('Documento não vinculado a esta emenda na fonte oficial.');
-  return executionDetails(c,amendment,code);
 }
 export async function collectiveExecutionDocument(c:MonitorConfig,amendment:string,code:string,allowedCodes:readonly string[],page?:number){
   if(!/^\d{15}[A-Z]{2}\d{6}$/.test(code))throw new Error('Código completo do documento inválido.');

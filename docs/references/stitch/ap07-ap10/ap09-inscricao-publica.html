@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AP09 — Inscrição Pública — Mandato Prime</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    [hidden] { display: none !important; }
+    .surface-texture {
+      background-color: #EDF3F8;
+      background-image:
+        radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
+        radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
+        linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .dark .surface-texture {
+      background-color: #070B16;
+      background-image:
+        radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
+        radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
+        linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    .frosted-screen-container {
+      margin: 8px auto;
+      min-height: calc(100vh - 16px);
+      border-radius: 18px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.68) 0%, rgba(238, 243, 251, 0.54) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 12px 40px rgba(10, 42, 114, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      overflow: clip;
+    }
+    .dark .frosted-screen-container {
+      background: linear-gradient(150deg, rgba(13, 23, 43, 0.72) 0%, rgba(7, 11, 22, 0.62) 100%);
+      border: 1px solid rgba(166, 197, 255, 0.16);
+      box-shadow: 0 16px 48px rgba(2, 6, 21, 0.55), inset 0 1px 0 rgba(166, 197, 255, 0.22);
+    }
+    .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(10, 42, 114, 0.08), 0px 8px 20px rgba(10, 42, 114, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+    .dark .shadow-soft-premium {
+      box-shadow: 0px 1px 2px rgba(2, 6, 21, 0.65), 0px 10px 24px rgba(2, 6, 21, 0.5), inset 0 1px 0 rgba(166, 197, 255, 0.18);
+    }
+    .shadow-soft-btn { box-shadow: 0px 2px 6px rgba(10, 42, 114, 0.14), 0px 6px 14px rgba(10, 42, 114, 0.08); }
+    .atomic-border { border: 1px solid rgba(10, 42, 114, 0.10); }
+    .dark .atomic-border { border: 1px solid rgba(166, 197, 255, 0.16); }
+    .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); }
+    .dark .prime-gradient { background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%); }
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(10, 42, 114, 0.06) 25%, rgba(10, 42, 114, 0.14) 50%, rgba(10, 42, 114, 0.06) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  </style>
+</head>
+<body class="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased px-2 md:px-4">
+
+  <!-- LAYOUT PÚBLICO SEM SHELL PRIVADO -->
+  <div class="min-h-screen w-full max-w-2xl flex flex-col frosted-screen-container">
+
+    <!-- HEADER PÚBLICO SIMPLES -->
+    <header class="sticky top-0 z-30 h-14 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-8 h-8 rounded prime-gradient text-light-on-primary flex items-center justify-center shadow-soft-btn shrink-0">
+          <span class="material-symbols-outlined" aria-hidden="true">event_available</span>
+        </span>
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none truncate">Inscrição em Evento Público</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-outline dark:text-dark-outline leading-none mt-0.5">Canal Público de Participação</span>
+        </div>
+      </div>
+      <button id="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar modo escuro" class="inline-flex shrink-0 items-center justify-center w-8 h-8 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant">
+        <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <!-- BARRA DE ESTADOS -->
+    <div class="px-gutter-md py-2 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 flex flex-wrap items-center gap-1.5" role="group" aria-label="Simular estado da tela">
+      <button type="button" onclick="setViewState('normal')" data-state-btn="normal" class="state-btn px-2 py-0.5 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Normal</button>
+      <button type="button" onclick="setViewState('empty')" data-state-btn="empty" class="state-btn px-2 py-0.5 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Vazio</button>
+      <button type="button" onclick="setViewState('loading')" data-state-btn="loading" class="state-btn px-2 py-0.5 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Carregando</button>
+      <button type="button" onclick="setViewState('error')" data-state-btn="error" class="state-btn px-2 py-0.5 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Erro</button>
+      <button type="button" onclick="setViewState('permission')" data-state-btn="permission" class="state-btn px-2 py-0.5 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Permissão</button>
+    </div>
+
+    <main class="flex-1 p-gutter-md flex flex-col gap-gutter-md">
+
+      <!-- ESTADO NORMAL -->
+      <div id="view-normal" class="flex flex-col gap-gutter-md">
+
+        <!-- CARD DO EVENTO: TÍTULO, DATA, LOCAL, POLÍTICA -->
+        <section aria-label="Informações do evento" class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm">Inscrição aberta</span>
+            <span class="font-mono text-mono-sm text-light-outline dark:text-dark-outline tabular-nums">03/12/2026 • 09:30–12:00</span>
+          </div>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">Encontro Regional de Saúde — Campinas/SP</h1>
+          <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">location_on</span>
+            <span>Teatro Municipal Castro Mendes • Centro, Campinas/SP</span>
+          </p>
+          <div class="mt-1 p-2.5 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <strong class="text-light-on-surface dark:text-dark-on-surface">Política de inscrição e privacidade:</strong> O registro prévio organiza a recepção do encontro e não garante assento nem confirma presença antecipada. Seus dados são tratados exclusivamente conforme os consentimentos marcados abaixo.
+          </div>
+        </section>
+
+        <!-- FORMULÁRIO DE INSCRIÇÃO -->
+        <form id="public-form" onsubmit="submitPublicForm(event)" class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Dados da inscrição</h2>
+
+          <label class="flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nome *</span>
+            <input id="pub-name" type="text" required value="Fernanda Oliveira" placeholder="Seu nome completo" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          </label>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1">
+              <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Telefone (opcional)</span>
+              <input id="pub-phone" type="tel" placeholder="(00) 00000-0000" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant tabular-nums">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">E-mail (opcional)</span>
+              <input id="pub-email" type="email" placeholder="voce@exemplo.org" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1">
+              <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Município</span>
+              <input id="pub-city" type="text" value="Campinas/SP" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Organização</span>
+              <input id="pub-org" type="text" value="Conselho Municipal de Saúde" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+            </label>
+          </div>
+
+          <label class="flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Pauta de interesse</span>
+            <input id="pub-agenda" type="text" value="Ampliação de leitos pediátricos e atenção básica" class="w-full px-3 py-2 rounded bg-light-surface-variant/60 dark:bg-dark-surface-variant text-body-sm text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          </label>
+
+          <!-- QUATRO CONSENTIMENTOS SEPARADOS -->
+          <fieldset class="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <legend data-design-text-token="label-sm" class="text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1">Consentimentos (LGPD)</legend>
+
+            <label class="flex items-start gap-2.5 p-2.5 rounded bg-light-primary-container/40 dark:bg-dark-primary-container/40 border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+              <input id="consent-participation" type="checkbox" required checked class="mt-0.5 rounded border-light-outline-variant text-light-primary">
+              <span class="text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                <strong>1. Participação no evento (obrigatório):</strong> Autorizo o uso dos dados informados para registro desta inscrição e atendimento na portaria.
+              </span>
+            </label>
+
+            <label class="flex items-start gap-2.5 p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+              <input id="consent-updates" type="checkbox" class="mt-0.5 rounded border-light-outline-variant text-light-primary">
+              <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <strong>2. Avisos sobre este evento (opcional):</strong> Desejo receber atualizações de horário ou local pelos contatos informados.
+              </span>
+            </label>
+
+            <label class="flex items-start gap-2.5 p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+              <input id="consent-media" type="checkbox" class="mt-0.5 rounded border-light-outline-variant text-light-primary">
+              <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <strong>3. Uso de imagem do evento (opcional):</strong> Autorizo o recebimento e publicação de registros fotográficos do encontro.
+              </span>
+            </label>
+
+            <label class="flex items-start gap-2.5 p-2.5 rounded bg-light-surface-variant/40 dark:bg-dark-surface-variant/40 border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+              <input id="consent-newsletter" type="checkbox" class="mt-0.5 rounded border-light-outline-variant text-light-primary">
+              <span class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <strong>4. Informativos futuros (opcional):</strong> Desejo receber comunicados sobre futuras pautas e audiências públicas.
+              </span>
+            </label>
+          </fieldset>
+
+          <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded prime-gradient text-light-on-primary shadow-soft-btn text-label-lg">
+            <span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span>
+            <span>Registrar inscrição</span>
+          </button>
+        </form>
+
+        <!-- ETAPA 2: INSCRIÇÃO REGISTRADA (SEM QR FALSO, CÓDIGO TEXTUAL REAL, CANCELAR E REVOGAR) -->
+        <section id="public-registered" hidden aria-label="Comprovante de inscrição registrada" class="rounded-lg bg-light-surface/90 dark:bg-dark-surface/90 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-10 h-10 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined" aria-hidden="true">assignment_turned_in</span>
+            </span>
+            <div class="flex flex-col">
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Inscrição registrada</h2>
+              <span id="reg-summary" data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fernanda Oliveira • Campinas/SP</span>
+            </div>
+          </div>
+
+          <!-- AVISO EXPLÍCITO -->
+          <div class="p-3 rounded bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-body-sm">
+            <strong>Importante:</strong> Esta inscrição registrada <strong>não confirma presença nem identidade</strong>. A confirmação de presença ocorre somente no check-in presencial da portaria.
+          </div>
+
+          <!-- CÓDIGO TEXTUAL REAL SEM QR FALSO -->
+          <div class="p-4 rounded bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-1.5 text-center">
+            <span data-design-text-token="label-sm" class="text-label-sm uppercase text-light-outline dark:text-dark-outline">Código textual da inscrição</span>
+            <span id="real-code" class="font-mono text-headline-md text-light-primary dark:text-dark-primary tabular-nums select-all">INS-EV041-8F3K92</span>
+          </div>
+
+          <div id="revoked-banner" hidden class="p-3 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-body-sm">
+            Consentimentos opcionais revogados com sucesso.
+          </div>
+
+          <div id="cancelled-banner" hidden class="p-3 rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-body-sm">
+            Inscrição cancelada pelo participante. O código acima foi invalidado.
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <button type="button" onclick="revokeConsents()" class="flex-1 px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm">
+              Revogar consentimentos
+            </button>
+            <button type="button" onclick="cancelRegistration()" class="flex-1 px-3 py-2 rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-label-sm">
+              Cancelar inscrição
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ESTADO: VAZIO -->
+      <section id="view-empty" hidden class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-lg shadow-soft-premium atomic-border text-center flex flex-col items-center gap-2">
+        <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" style="font-size:32px;" aria-hidden="true">event_busy</span>
+        <h2 data-design-text-token="title-md" class="font-headline text-title-md">Nenhum evento público ativo</h2>
+        <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Este link não possui evento disponível para inscrição no momento.</p>
+      </section>
+
+      <!-- ESTADO: CARREGANDO -->
+      <section id="view-loading" hidden class="rounded-lg bg-light-surface/85 dark:bg-dark-surface/85 p-gutter-md shadow-soft-premium atomic-border flex flex-col gap-3">
+        <div class="h-6 w-3/4 rounded skeleton-shimmer"></div>
+        <div class="h-4 w-1/2 rounded skeleton-shimmer"></div>
+        <div class="h-10 w-full rounded skeleton-shimmer mt-2"></div>
+        <div class="h-10 w-full rounded skeleton-shimmer"></div>
+      </section>
+
+      <!-- ESTADO: ERRO -->
+      <section id="view-error" hidden class="rounded-lg bg-light-error-container dark:bg-dark-error-container p-gutter-md atomic-border flex flex-col gap-2">
+        <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-error-container dark:text-dark-on-error-container">Não foi possível registrar sua inscrição</h2>
+        <p data-design-text-token="body-sm" class="text-body-sm text-light-on-error-container dark:text-dark-on-error-container">Ocorreu uma instabilidade temporária. Tente novamente em instantes.</p>
+        <button type="button" onclick="setViewState('normal')" class="self-start px-3 py-1.5 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm">Tentar novamente</button>
+      </section>
+
+      <!-- ESTADO: PERMISSÃO / CONVITE EXPIRADO -->
+      <section id="view-permission" hidden class="rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container p-gutter-md atomic-border flex items-start gap-2.5">
+        <span class="material-symbols-outlined text-light-on-tertiary-container dark:text-dark-on-tertiary-container shrink-0" aria-hidden="true">lock_clock</span>
+        <div class="flex flex-col gap-1">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Inscrições encerradas ou convite expirado</h2>
+          <p data-design-text-token="body-sm" class="text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container">O prazo deste convite público expirou ou as inscrições foram fechadas pela organização.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="px-gutter-md py-3 text-center border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/85 dark:bg-dark-surface/85">
+      <span data-design-text-token="label-sm" class="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Canal Público de Inscrição • Proteção LGPD</span>
+    </footer>
+  </div>
+
+  <script>
+    function submitPublicForm(e) {
+      e.preventDefault();
+      const name = document.getElementById('pub-name').value.trim() || 'Participante';
+      const city = document.getElementById('pub-city').value.trim() || 'Município não informado';
+      document.getElementById('reg-summary').textContent = `${name} • ${city}`;
+      document.getElementById('public-form').hidden = true;
+      document.getElementById('public-registered').hidden = false;
+    }
+
+    function revokeConsents() {
+      document.getElementById('consent-updates').checked = false;
+      document.getElementById('consent-media').checked = false;
+      document.getElementById('consent-newsletter').checked = false;
+      document.getElementById('revoked-banner').hidden = false;
+    }
+
+    function cancelRegistration() {
+      document.getElementById('cancelled-banner').hidden = false;
+    }
+
+    function setViewState(state) {
+      ['normal', 'empty', 'loading', 'error', 'permission'].forEach(s => {
+        const el = document.getElementById(`view-${s}`);
+        if (el) el.hidden = (s !== state);
+      });
+      document.querySelectorAll('.state-btn').forEach(btn => {
+        const active = btn.dataset.stateBtn === state;
+        btn.className = active
+          ? 'state-btn px-2 py-0.5 rounded text-label-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+          : 'state-btn px-2 py-0.5 rounded text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant';
+      });
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+  </script>
+</body>
+</html>

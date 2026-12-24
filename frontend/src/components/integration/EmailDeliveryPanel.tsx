@@ -1,4 +1,7 @@
 "use client";
+import { SpatialButton } from "@/design-system";
+
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {EmailDeliveryTest} from './EmailDeliveryTest';
 import {callCallable} from '@/lib/backend/callables';
@@ -54,14 +57,14 @@ export function EmailDeliveryPanel({cabinets}:{cabinets:Array<{id:string;name:st
    <label className="min-w-0 max-w-full">Status<select aria-label="Status do e-mail" value={filters.status} onChange={e=>field('status',e.target.value)} className="block max-w-full p-2 rounded bg-light-surface dark:bg-dark-surface atomic-border"><option value="">Todos os status</option>{Object.entries(EMAIL_STATES).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
    <label className="min-w-0 max-w-full">De<input aria-label="Data inicial dos e-mails" type="date" required value={filters.from} onChange={e=>field('from',e.target.value)} className="block max-w-full p-2 rounded bg-light-surface dark:bg-dark-surface atomic-border"/></label>
    <label className="min-w-0 max-w-full">Até<input aria-label="Data final dos e-mails" type="date" required value={filters.to} onChange={e=>field('to',e.target.value)} className="block max-w-full p-2 rounded bg-light-surface dark:bg-dark-surface atomic-border"/></label>
-   <button disabled={busy} type="submit" className="self-end p-2 rounded prime-gradient text-light-on-primary disabled:opacity-50">Atualizar e-mails</button>
+   <SpatialButton variant="primary" disabled={busy} type="submit" className="self-end p-2 rounded prime-gradient text-light-on-primary disabled:opacity-50">Atualizar e-mails</SpatialButton>
   </form>
-  {cabinetError&&<p role="alert">{cabinetError} <button type="button" disabled={cabinetBusy} onClick={()=>void loadCabinets()}>Tentar carregar gabinetes novamente</button></p>}
-  {cabinetCursor&&<button type="button" disabled={cabinetBusy} onClick={()=>void loadCabinets(cabinetCursor)} className="self-start p-2 rounded atomic-border">Carregar mais gabinetes</button>}
-  {busy&&<p role="status">Consultando e-mails...</p>}
+  {cabinetError&&<p role="alert">{cabinetError} <SpatialButton variant="outline" type="button" disabled={cabinetBusy} onClick={()=>void loadCabinets()}>Tentar carregar gabinetes novamente</SpatialButton></p>}
+  {cabinetCursor&&<SpatialButton variant="outline" type="button" disabled={cabinetBusy} onClick={()=>void loadCabinets(cabinetCursor)} className="self-start p-2 rounded atomic-border">Carregar mais gabinetes</SpatialButton>}
+  {busy&&<LoadingIndicator>Consultando e-mails...</LoadingIndicator>}
   {error&&<p role="alert">{error}</p>}
   {!busy&&!error&&rows.length===0&&<p role="status">Nenhum e-mail encontrado neste período e filtros.</p>}
   {rows.length>0&&<div className="overflow-x-auto"><table className="w-full text-body-sm"><thead><tr>{['Destinatário','Tipo','Gabinete','Data','Status'].map(s=><th key={s} className="text-left p-2">{s}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t border-light-outline-variant"><td className="p-2 break-all">{r.recipient}</td><td className="p-2">{EMAIL_TYPES[r.type]??r.type}</td><td className="p-2">{r.tenantId ? names.get(r.tenantId)??r.tenantId : 'Sem gabinete'}</td><td className="p-2 whitespace-nowrap">{new Date(r.createdAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</td><td className="p-2">{EMAIL_STATES[r.status]??r.status}{r.errorCode&&<span className="block text-light-outline">{r.errorCode==='SMTP_AUTH_REJECTED'?'Remetente recusado':r.errorCode==='SMTP_RECIPIENT_REJECTED'?'Destinatário recusado':r.errorCode==='EMAIL_CONFIGURATION_UNAVAILABLE'?'Confira a configuração de envio':r.errorCode==='SMTP_RESULT_UNKNOWN'?'Confira o resultado antes de reenviar':'Envio não iniciado'}</span>}</td></tr>)}</tbody></table></div>}
-  {cursor&&<button disabled={busy} type="button" onClick={()=>void load(applied.current,cursor)} className="self-start p-2 rounded atomic-border">Carregar mais e-mails</button>}
+  {cursor&&<SpatialButton variant="outline" disabled={busy} type="button" onClick={()=>void load(applied.current,cursor)} className="self-start p-2 rounded atomic-border">Carregar mais e-mails</SpatialButton>}
  </section>;
 }

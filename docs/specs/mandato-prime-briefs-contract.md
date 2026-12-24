@@ -84,6 +84,18 @@ Job tem validade de processamento/download de 24 horas. URL V4 dura no máximo 6
 
 ## Coach com priorização assistida por IA
 
+### Integração futura da conversa sobre o parlamentar
+
+Por decisão do responsável em 14/12/2026, a conversa com IA exibida na referência de Meu Resultado pertence ao **AI Mandato Coach**, rota `/ai-mandato-coach`. Implementação pendente: a retirada de Meu Resultado não ativa essa capacidade no Coach. O contrato atual de `mandatoCoach` descrito abaixo continua restrito à priorização estruturada C09 e não aceita perguntas livres; a nova conversa exige evolução explícita do contrato e testes próprios.
+
+Na futura integração, reutilizar os leitores autorizados de [Meu Resultado](mandato-prime-my-result-contract.md) para identidade parlamentar, eleição selecionada, distribuição territorial e, somente com os grants correspondentes, custos e métricas do Instagram. Funcionar com Instagram desconectado, declarando sua indisponibilidade. O servidor deve resolver gabinete, parlamentar, exercício e permissões; não aceitar contexto ou identidade arbitrários do cliente.
+
+A apresentação atual de `AiMandatoCoachView` não comprova chat integrado: seu campo livre não é aceito pelo enum `focus` do contrato vigente. Corrigir esse encaixe na etapa do Coach, sem encaminhar perguntas livres para `generate` como se fossem focos válidos.
+
+Encomenda funcional: leitura do histórico, envio da pergunta, par pergunta/resposta consistente, limpeza somente da conversa selecionada, estados de carregamento/falha e recuperação por recibo sem duplicar solicitação ao modelo. Definir antes da implementação retenção, escopo por usuário/exercício, revalidação após revogação e proteção contra exposição de mensagens com dados que o leitor deixou de poder consultar. Não importar automaticamente o histórico compartilhado legado `candidateAiChats`, nem ampliar grants ou habilitar o Coach por este registro. A análise pontual do Instagram continua em Meu Resultado.
+
+### Contrato vigente de priorização
+
 `mandatoCoach` é uma Callable C09 aditiva sob o mesmo gate desativado, com [implementação](../../functions/src/mandato-coach.ts) e [testes emulados](../../functions/test/mandato-coach.integration.cjs). `generate` aceita `{version:1,action,operationId,years,uf?,municipality?,focus?}`; `inspect` aceita versão, ação e operação própria. `focus` é `all|coverage|execution`, padrão `all`. Exercícios/filtros seguem C05/C09 e município exige UF. Não aceita tenant, prompt, instrução, texto de pergunta ou contexto arbitrário do cliente. Exige `orcamento.emendas.read`, identidade ativa e governança pronta.
 
 O servidor constrói candidatos de conferência a partir do briefing autorizado: exercício sem retrato, indicador parcial/indisponível/em conflito, limites territoriais, comparação multiexercício e separação de etapas financeiras. Perguntas/referências são textos e IDs controlados pelo backend. O modelo recebe somente foco, exercícios e candidatos `{id,kind,citationIds}`; não recebe valores monetários, registros brutos, notas, contatos, nomes de pessoas ou identificação do parlamentar.
@@ -110,4 +122,4 @@ A versão de autorização pode ser C02 v1 ou v2 sem mudar o envelope funcional 
 
 ## Adoção no Stitch TEST
 
-A [passagem da Atuação Política](mandato-prime-political-stitch-progress.md) registra as superfícies, rotas, testes e fronteiras desta adoção local com fixtures fiéis às ações v1. Não amplia o contrato nem ativa gates, transporte ou Storage. Homologação integrada e aceite visual permanecem separados.
+A passagem da Atuação Política registra as superfícies, rotas, testes e fronteiras desta adoção local com fixtures fiéis às ações v1. Não amplia o contrato nem ativa gates, transporte ou Storage. Homologação integrada e aceite visual permanecem separados.

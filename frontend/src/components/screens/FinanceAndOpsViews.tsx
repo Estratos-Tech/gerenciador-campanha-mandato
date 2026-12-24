@@ -1,6 +1,12 @@
 "use client";
+import { SpatialButton } from "@/design-system";
+
+import { AlertCenter } from "../AlertCenter";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useInitialRead } from "@/components/useInitialRead";
+import { integrationHealthOptions, type IntegrationHealthItemDto } from "@/lib/cabinet-query-options";
 import Link from "next/link";
 import {
   Receipt,
@@ -61,13 +67,13 @@ export function EmpenhosOrdensView() {
               {docs.map((d) => (
                 <tr key={d.doc} className="hover:bg-light-surface-variant/30">
                   <td className="px-4 py-3 font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                    <button
+                    <SpatialButton variant="ghost"
                       type="button"
                       onClick={() => showToast(`Espelho SIAFI ${d.doc} aberto.`, "info")}
                       className="hover:underline"
                     >
                       {d.doc}
-                    </button>
+                    </SpatialButton>
                   </td>
                   <td className="px-4 py-3">{d.tipo}</td>
                   <td className="px-4 py-3 font-mono text-mono-sm">{d.emenda}</td>
@@ -132,15 +138,15 @@ export function RegistrosManuaisView() {
               value={nota}
               onChange={(e) => setNota(e.target.value)}
               placeholder="Descreva a diligência, protocolo ou contato realizado..."
-              className="sm:col-span-2 px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-body-sm"
+              className="sm:col-span-2 px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-body-sm" aria-label="Descreva a diligência, protocolo ou contato realizado..."
             />
-            <button
+            <SpatialButton variant="primary"
               type="submit"
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
             >
               <Plus className="w-4 h-4" />
               Registrar Nota
-            </button>
+            </SpatialButton>
           </div>
         </form>
       </GlassPanel>
@@ -168,125 +174,7 @@ export function RegistrosManuaisView() {
 }
 
 export function AlertasExecucaoView() {
-  const { showToast } = useMandato();
-  const [alerts, setAlerts] = useState([
-    { id: 1, sev: "Crítico", emenda: "EM-2026-0419", titulo: "Indicação supera dotação LOA em R$ 180.000,00", prazo: "48 horas", resolvido: false },
-    { id: 2, sev: "Crítico", emenda: "EM-2026-0327", titulo: "CAUC do Consórcio Alto Mogiana vence em 9 dias", prazo: "16/12/2026", resolvido: false },
-    { id: 3, sev: "Alto", emenda: "EM-2026-0412", titulo: "Saldo de R$ 600.000,00 ainda sem emissão de NE", prazo: "15/12/2026", resolvido: false },
-    { id: 4, sev: "Alto", emenda: "EM-2026-0299", titulo: "Parecer FNS pendente de complementação documental", prazo: "18/12/2026", resolvido: false },
-  ]);
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Radar de Risco Orçamentário"
-        title="Alertas de Execução"
-        description="Ocorrências de impedimento técnico, vencimento de certidões CAUC e prazos críticos no SIOP."
-      />
-      <div className="flex flex-col gap-3">
-        {alerts.map((al) => (
-          <CursorCard key={al.id} className="p-gutter-md flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <AlertTriangle
-                className={`w-5 h-5 shrink-0 mt-0.5 ${
-                  al.resolvido
-                    ? "text-light-secondary"
-                    : al.sev === "Crítico"
-                      ? "text-light-error dark:text-dark-error"
-                      : "text-light-tertiary dark:text-dark-tertiary"
-                }`}
-              />
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                    {al.emenda}
-                  </span>
-                  <Badge tone={al.resolvido ? "secondary" : al.sev === "Crítico" ? "error" : "tertiary"}>
-                    {al.resolvido ? "Tratado" : al.sev}
-                  </Badge>
-                  <span className="text-label-sm text-light-outline">Prazo: {al.prazo}</span>
-                </div>
-                <p className="font-medium text-body-md mt-0.5">{al.titulo}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/detalhe-emenda?codigo=${al.emenda}`}
-                className="px-3 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
-              >
-                Abrir Emenda
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setAlerts((prev) => prev.map((x) => (x.id === al.id ? { ...x, resolvido: true } : x)));
-                  showToast(`Alerta da emenda ${al.emenda} marcado como tratado.`, "success");
-                }}
-                disabled={al.resolvido}
-                className="px-3 py-1.5 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-40"
-              >
-                {al.resolvido ? "Resolvido" : "Marcar Tratado"}
-              </button>
-            </div>
-          </CursorCard>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function AlertasProgramasView() {
-  const { showToast } = useMandato();
-  const [subscribed, setSubscribed] = useState<string[]>(["P-01", "P-02"]);
-  const editais = [
-    { id: "P-01", orgao: "Ministério da Saúde", msg: "Abertura de janela extraordinária para equipamentos hospitalares de média complexidade.", prazo: "19/12/2026" },
-    { id: "P-02", orgao: "Ministério das Cidades", msg: "Últimos 7 dias para envio de projetos de engenharia no programa de pavimentação urbana.", prazo: "14/12/2026" },
-    { id: "P-03", orgao: "FNDE / Educação", msg: "Atualização dos valores de referência para ônibus escolares rurais (Caminho da Escola).", prazo: "28/12/2026" },
-  ];
-
-  return (
-    <div className="flex flex-col gap-gutter-lg">
-      <PageHeader
-        eyebrow="Monitoramento Transferegov"
-        title="Alertas de Programas e Editais"
-        description="Avisos automáticos sobre abertura de programas federais compatíveis com os municípios da base."
-      />
-      <div className="flex flex-col gap-3">
-        {editais.map((ed) => {
-          const active = subscribed.includes(ed.id);
-          return (
-            <CursorCard key={ed.id} className="p-gutter-lg flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <BellRing className="w-5 h-5 text-light-primary dark:text-dark-primary shrink-0 mt-0.5" />
-                <div>
-                  <span className="text-label-sm uppercase text-light-primary dark:text-dark-primary">
-                    {ed.orgao} • Prazo {ed.prazo}
-                  </span>
-                  <p className="text-body-md font-medium mt-0.5">{ed.msg}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSubscribed((prev) =>
-                    active ? prev.filter((i) => i !== ed.id) : [...prev, ed.id]
-                  );
-                  showToast(active ? "Monitoramento pausado." : "Alerta ativado para o gabinete.", "info");
-                }}
-                className={
-                  active
-                    ? "px-3.5 py-1.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container text-label-sm"
-                    : "px-3.5 py-1.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-label-sm"
-                }
-              >
-                {active ? "Monitorando ✓" : "Ativar Alerta"}
-              </button>
-            </CursorCard>
-          );
-        })}
-      </div>
-    </div>
-  );
+  return <AlertCenter only="amendments" />;
 }
 
 function FinanceC02GateCard({ title, route }: { title: string; route: string }) {
@@ -367,9 +255,9 @@ export function FinanceiroView() {
               value={contractId}
               onChange={(e) => setContractId(e.target.value)}
               placeholder="contractId"
-              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm" aria-label="contractId"
             />
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={busy || !contractId.trim()}
               onClick={async () => {
@@ -392,7 +280,7 @@ export function FinanceiroView() {
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm self-start disabled:opacity-50"
             >
               Sincronizar Contrato
-            </button>
+            </SpatialButton>
           </GlassPanel>
 
           <GlassPanel className="p-gutter-lg flex flex-col gap-3">
@@ -404,7 +292,7 @@ export function FinanceiroView() {
               value={duplicateId}
               onChange={(e) => setDuplicateId(e.target.value)}
               placeholder="expenseId / duplicateId"
-              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm" aria-label="expenseId / duplicateId"
             />
             <select
               value={decision}
@@ -419,9 +307,9 @@ export function FinanceiroView() {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Observação da revisão"
-              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Observação da revisão"
             />
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={busy || !duplicateId.trim()}
               onClick={async () => {
@@ -446,7 +334,7 @@ export function FinanceiroView() {
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm self-start disabled:opacity-50"
             >
               Registrar Revisão
-            </button>
+            </SpatialButton>
           </GlassPanel>
 
           {resultMsg && (
@@ -527,15 +415,15 @@ export function PagamentosView({ initialMode }: { initialMode?: string }) {
               <option value="sandbox">Ambiente Sandbox BB</option>
               <option value="production">Ambiente Produção BB</option>
             </select>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => void loadBankData()}
               disabled={busy}
               className="px-3.5 py-2 rounded prime-gradient text-light-on-primary text-label-sm"
             >
               {busy ? "Consultando..." : "Atualizar BB"}
-            </button>
-            <button
+            </SpatialButton>
+            <SpatialButton variant="outline"
               type="button"
               onClick={async () => {
                 try {
@@ -554,7 +442,7 @@ export function PagamentosView({ initialMode }: { initialMode?: string }) {
               className="px-3.5 py-2 rounded bg-light-surface-variant text-label-sm"
             >
               Testar Conexão BB
-            </button>
+            </SpatialButton>
           </div>
 
           {err && (
@@ -615,13 +503,6 @@ export function ReembolsosView() {
   );
 }
 
-interface IntegrationHealthItemDto {
-  source: "transparencia" | "transferegov" | "parcerias" | "siop_graphql" | "siop_soap";
-  credential: string;
-  lastAttempt: { status: string; checkedAt: string } | null;
-  lastGoodSnapshot: { successAt: string; sourcePublishedAt: string | null } | null;
-}
-
 const SOURCE_LABELS: Record<IntegrationHealthItemDto["source"], string> = {
   transparencia: "Portal da Transparência (CGU)",
   transferegov: "Transferegov",
@@ -646,20 +527,32 @@ const ATTEMPT_STATUS_LABELS: Record<string, string> = {
   unavailable: "Fonte indisponível",
   not_linked: "Sem vínculo oficial",
   provider_error: "Erro no provedor",
+  credential_unavailable: "Credencial indisponível",
   provider_rejected: "Credencial recusada",
+  rate_limited: "Limite de consultas da API atingido",
+  provider_unavailable: "API indisponível",
+  not_configured: "Sem acesso nesta execução",
 };
 
 export function CertificadoApisView() {
-  const { fiscalYear, hasPermission, showToast } = useMandato();
+  const { user, accessContext, navigationContext } = useMandato();
+  return <PersonalSiopSettings key={`${user?.uid}:${accessContext?.workspace?.tenantId}:${navigationContext?.policyRevision}:${navigationContext?.memberRevision}`} />;
+}
+
+function PersonalSiopSettings() {
+  const { fiscalYear, hasPermission, showToast, markSessionRevoked } = useMandato();
   const [year, setYear] = useState<number>(Number(fiscalYear) || 2026);
-  const [loading, setLoading] = useState(false);
-  const [sources, setSources] = useState<IntegrationHealthItemDto[]>([]);
-  const [graphqlRevision, setGraphqlRevision] = useState<string | null>(null);
+  const client = useQueryClient();
+  const health = useInitialRead(integrationHealthOptions(year));
+  const [operationLoading, setLoading] = useState(false);
+  const loading = operationLoading || health.isFetching;
+  const [sources, setSources] = useState<IntegrationHealthItemDto[]>(health.data?.sources ?? []);
+  const [graphqlRevision, setGraphqlRevision] = useState<string | null>(health.data?.graphqlRevision ?? null);
+  const [healthLoaded, setHealthLoaded] = useState(Boolean(health.data));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // SIOP GraphQL credentials form
   const [method, setMethod] = useState<"token" | "login" | "clear">("token");
-  const [activateEnriched, setActivateEnriched] = useState(true);
   const [siopToken, setSiopToken] = useState("");
   const [siopCpf, setSiopCpf] = useState("");
   const [siopPassword, setSiopPassword] = useState("");
@@ -667,42 +560,39 @@ export function CertificadoApisView() {
     status: string;
     checkedAt: string;
   } | null>(null);
+  const [portalKey, setPortalKey] = useState("");
+  const [portalApi, setPortalApi] = useState<{ credential: string; revision: string | null }>(health.data?.portalApi ?? { credential: "unknown", revision: null });
+  const [portalTest, setPortalTest] = useState<{ status: string; checkedAt: string } | null>(null);
 
   const canManage = hasPermission("gabinete.integracoes.manage");
 
-  const loadHealth = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await callCallable<
-        { version: 1; action: "getHealth"; year: number },
-        {
-          version: 1;
-          year: number;
-          sources: IntegrationHealthItemDto[];
-          graphqlRevision: string | null;
-        }
-      >("mandatoIntegrations", { version: 1, action: "getHealth", year });
-      setSources(res.sources || []);
-      const rev = res.graphqlRevision ?? null;
-      setGraphqlRevision(rev);
-      if (!rev) {
-        setMethod((prev) => (prev === "clear" ? "token" : prev));
-      }
-    } catch (err) {
-      const n =
-        err instanceof BackendCallableError
-          ? err
-          : new BackendCallableError("unknown", "Falha ao consultar saúde das integrações.");
-      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
-    } finally {
-      setLoading(false);
-    }
-  }, [year]);
-
   useEffect(() => {
-    void loadHealth();
-  }, [loadHealth]);
+    if (health.error) {
+      const error = health.error instanceof BackendCallableError ? health.error : new BackendCallableError("unknown", "Falha ao consultar saúde das integrações.");
+      setErrorMsg(mapReasonToPtBr(error.reason, error.message));
+      if (["permission-denied", "unauthenticated"].includes(error.code) || error.reason === "ACTION_FORBIDDEN") markSessionRevoked();
+      return;
+    }
+    const res = health.data;
+    if (!res) {
+      setSources([]);
+      setHealthLoaded(false);
+      setGraphqlRevision(null);
+      setPortalApi({ credential: "unknown", revision: null });
+      return;
+    }
+    setErrorMsg(null);
+    setSources(res.sources || []);
+    setHealthLoaded(true);
+    setGraphqlRevision(res.graphqlRevision ?? null);
+    setPortalApi(res.portalApi || { credential: "unknown", revision: null });
+    if (!res.graphqlRevision) setMethod(prev => prev === "clear" ? "token" : prev);
+  }, [health.data, health.error, year, markSessionRevoked]);
+
+  async function loadHealth() {
+    await client.invalidateQueries({ queryKey: ["integration-health"], refetchType: "none" });
+    await health.refetch();
+  }
 
   async function handleSaveCredentials(e: React.FormEvent) {
     e.preventDefault();
@@ -733,14 +623,17 @@ export function CertificadoApisView() {
         source: "siop_graphql",
         year,
         revision: graphqlRevision,
-        activateEnriched: method === "clear" ? false : activateEnriched,
+        activateEnriched: method !== "clear",
         credential,
       });
+      if (!res?.revision || !["configured", "not_configured"].includes(res.credential)) throw new BackendCallableError("unknown", "Não foi possível confirmar a gravação da credencial.");
       setGraphqlRevision(res.revision);
+      setTestResult(null);
+      setSiopCpf("");
       setSiopToken("");
       setSiopPassword("");
       showToast(
-        `Credencial SIOP GraphQL atualizada (${CREDENTIAL_LABELS[res.credential] || res.credential}).`,
+        res.credential === "configured" ? "Credencial SIOP salva para sua conta. Atualize o retrato no Dashboard para consultar as emendas com seu acesso." : "Credencial SIOP removida da sua conta.",
         "success",
       );
       await loadHealth();
@@ -790,17 +683,55 @@ export function CertificadoApisView() {
     }
   }
 
+  async function handleSavePortal(e: React.FormEvent, clear = false) {
+    e.preventDefault();
+    if (!clear && portalKey.trim().length < 20) { setErrorMsg("Informe a chave da API do Portal da Transparência."); return; }
+    setLoading(true); setErrorMsg(null);
+    try {
+      const res = await callCallable<Record<string, unknown>, { revision: string; credential: string }>("mandatoIntegrations", {
+        version: 1, action: "savePortalKey", source: "transparencia_api", year,
+        revision: portalApi.revision,
+        credential: clear ? { method: "clear" } : { method: "token", token: portalKey.trim() },
+      });
+      if (!res.revision || !["configured", "not_configured"].includes(res.credential)) throw new BackendCallableError("unknown", "Não foi possível confirmar a chave do Portal.");
+      setPortalKey(""); setPortalTest(null);
+      setPortalApi({ credential: res.credential, revision: res.revision });
+      showToast(clear ? "Chave do Portal removida do gabinete." : "Chave do Portal salva para o gabinete. Teste a conexão para conferir o acesso.", "success");
+      await loadHealth();
+    } catch (err) {
+      const n = err instanceof BackendCallableError ? err : new BackendCallableError("unknown", "Falha ao salvar a chave do Portal.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally { setLoading(false); }
+  }
+
+  async function handleTestPortal() {
+    if (!portalApi.revision || portalApi.credential !== "configured") return;
+    setLoading(true); setErrorMsg(null);
+    try {
+      const res = await callCallable<Record<string, unknown>, { status: string; checkedAt: string }>("mandatoIntegrations", {
+        version: 1, action: "testPortalConnection", source: "transparencia_api", year, revision: portalApi.revision,
+      });
+      setPortalTest({ status: res.status, checkedAt: res.checkedAt });
+      showToast(`Teste do Portal da Transparência: ${ATTEMPT_STATUS_LABELS[res.status] || res.status}.`, res.status === "ok" ? "success" : "warning");
+    } catch (err) {
+      const n = err instanceof BackendCallableError ? err : new BackendCallableError("unknown", "Falha ao testar o Portal.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally { setLoading(false); }
+  }
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       <PageHeader
         eyebrow="Integrações Oficiais"
-        title="Saúde das Fontes Oficiais e SIOP GraphQL"
+        title="Saúde das Fontes Oficiais e APIs"
         description="Consulte a situação da credencial, última tentativa de coleta e último snapshot íntegro por fonte oficial."
         actions={
           <div className="flex items-center gap-2">
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
+              disabled={loading}
+              aria-label="Exercício da saúde das fontes"
               className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
             >
               {[2026, 2025, 2024, 2023].map((y) => (
@@ -809,7 +740,7 @@ export function CertificadoApisView() {
                 </option>
               ))}
             </select>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               onClick={() => void loadHealth()}
               disabled={loading}
@@ -817,7 +748,7 @@ export function CertificadoApisView() {
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
               <span>Atualizar Saúde</span>
-            </button>
+            </SpatialButton>
           </div>
         }
       />
@@ -852,7 +783,7 @@ export function CertificadoApisView() {
               <div>
                 <strong>Última tentativa:</strong>{" "}
                 {item.lastAttempt
-                  ? `${ATTEMPT_STATUS_LABELS[item.lastAttempt.status] || item.lastAttempt.status} em ${new Date(
+                  ? `${item.source === "siop_graphql" && item.lastAttempt.status === "not_linked" ? "Sem coleta autenticada nesta execução" : ATTEMPT_STATUS_LABELS[item.lastAttempt.status] || item.lastAttempt.status} em ${new Date(
                       item.lastAttempt.checkedAt,
                     ).toLocaleString("pt-BR")}`
                   : "Sem registro para este exercício"}
@@ -873,8 +804,33 @@ export function CertificadoApisView() {
       </div>
 
       <GlassPanel className="p-gutter-md bg-light-surface-variant/30 text-[12px] text-light-on-surface-variant">
-        <strong>Escopo de verificação:</strong> este painel monitora a saúde da coleta oficial e do complemento autenticado SIOP GraphQL. Ele não substitui nem atesta a validade de Certificado Digital A1 no navegador.
+        <strong>Escopo de verificação:</strong> este painel monitora a saúde da coleta oficial e os acessos autenticados do SIOP GraphQL e da API do Portal. Ele não substitui nem atesta a validade de Certificado Digital A1 no navegador.
       </GlassPanel>
+
+      {canManage && <GlassPanel className="p-gutter-lg flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-headline text-title-md">Portal da Transparência · API</h2>
+            <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Chave compartilhada neste gabinete. O dashboard continua usando os arquivos CSV oficiais; a API complementa detalhes de documentos consultados.</p>
+          </div>
+          <SpatialButton variant="primary" type="button" disabled={loading || portalApi.credential !== "configured" || !portalApi.revision} onClick={() => void handleTestPortal()} className="px-4 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50">Testar conexão do Portal</SpatialButton>
+        </div>
+        <div role="status" className="rounded-md atomic-border bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50">
+          <strong>{!healthLoaded ? "Consultando a chave do gabinete…" : portalApi.credential === "configured" ? "Chave do Portal salva para este gabinete" : portalApi.credential === "not_configured" ? "Nenhuma chave do Portal cadastrada" : "Não foi possível confirmar a chave do Portal"}</strong>
+          <p className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">A chave salva não é exibida novamente. O campo vazio serve para substituí-la.</p>
+          {portalTest && <p className="mt-2">Último teste nesta sessão: <strong>{ATTEMPT_STATUS_LABELS[portalTest.status] || portalTest.status}</strong> em {new Date(portalTest.checkedAt).toLocaleString("pt-BR")}</p>}
+          {portalTest?.status === "provider_rejected" && <p className="mt-2 text-light-error dark:text-dark-error">A API recusou esta chave. Confira se ela está ativa ou solicite uma nova no <a className="underline" href="https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email" target="_blank" rel="noopener noreferrer">cadastro oficial do Portal</a>; depois substitua a chave aqui.</p>}
+          {portalTest?.status === "rate_limited" && <p className="mt-2">Aguarde a liberação da chave pelo Portal antes de testar novamente. O dashboard continua usando os CSVs públicos.</p>}
+        </div>
+        <form onSubmit={(e) => void handleSavePortal(e)} className="flex flex-col gap-3">
+          <label htmlFor="portal-api-key" className="text-label-sm font-semibold">Chave da API do Portal da Transparência</label>
+          <input id="portal-api-key" type="password" required minLength={20} value={portalKey} disabled={loading} autoComplete="new-password" onChange={(e) => setPortalKey(e.target.value)} placeholder="Cole a chave fornecida pelo Portal" className="min-w-0 rounded-md border border-light-outline-variant bg-light-surface px-3 py-2 font-mono text-mono-sm focus-visible:outline-2 focus-visible:outline-light-primary dark:border-dark-outline-variant dark:bg-dark-surface dark:focus-visible:outline-dark-primary" />
+          <div className="flex flex-wrap gap-2">
+            <SpatialButton variant="primary" type="submit" disabled={loading || portalKey.trim().length < 20} className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm disabled:opacity-50">Salvar chave do Portal</SpatialButton>
+            <SpatialButton variant="outline" type="button" disabled={loading || portalApi.credential !== "configured"} onClick={(e) => void handleSavePortal(e, true)} className="px-4 py-2 rounded bg-light-surface-variant text-light-error text-label-sm disabled:opacity-50 dark:bg-dark-surface-variant dark:text-dark-error">Remover chave</SpatialButton>
+          </div>
+        </form>
+      </GlassPanel>}
 
       {/* SIOP GraphQL Credentials & Connection Test */}
       {canManage && (
@@ -882,20 +838,30 @@ export function CertificadoApisView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-headline text-title-md">
-                Configurar Credencial SIOP GraphQL
+                Minha credencial SIOP GraphQL
               </h2>
               <p className="text-body-sm text-light-on-surface-variant">
-                Revisão ativa: <code>{graphqlRevision ?? "modo público"}</code> · Intervalo mínimo de 60 segundos entre testes de conexão.
+                O acesso SIOP fica vinculado à sua conta neste gabinete. Cada membro com permissão de integração cadastra o próprio acesso.
+              </p>
+              <p className="text-body-sm text-light-on-surface-variant">
+                Intervalo mínimo de 60 segundos entre testes de conexão.
               </p>
             </div>
-            <button
+            <SpatialButton variant="primary"
               type="button"
               disabled={loading || !graphqlRevision}
               onClick={() => void handleTestConnection()}
               className="px-4 py-2 rounded bg-light-primary-container text-light-on-primary-container text-label-sm disabled:opacity-50"
             >
               Testar Conexão SIOP GraphQL
-            </button>
+            </SpatialButton>
+          </div>
+
+          <div role="status" className="rounded-md atomic-border bg-light-surface-variant/50 p-3 text-body-sm dark:bg-dark-surface-variant/50">
+            <strong>{!healthLoaded ? "Consultando a credencial desta conta…" : sources.find(item => item.source === "siop_graphql")?.credential === "configured" ? "Credencial SIOP salva nesta conta" : sources.find(item => item.source === "siop_graphql")?.credential === "not_configured" ? "Esta conta ainda não possui credencial SIOP configurada" : "Não foi possível confirmar a credencial desta conta"}</strong>
+            <p className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">Senha e token salvos não são exibidos novamente. Os campos vazios servem para substituir a credencial; não indicam perda do cadastro.</p>
+            <p className="mt-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">A coleta agendada usa fontes públicas. A atualização manual das emendas usa o acesso SIOP da conta logada.</p>
+            {hasPermission("orcamento.emendas.read") && <Link href="/dashboard" className="mt-2 inline-block font-semibold text-light-primary underline dark:text-dark-primary">Atualizar emendas no Dashboard</Link>}
           </div>
 
           {testResult && (
@@ -910,8 +876,10 @@ export function CertificadoApisView() {
             <div className="flex flex-wrap gap-3 items-center">
               <select
                 value={method}
+                disabled={loading}
+                aria-label="Método de acesso SIOP"
                 onChange={(e) => setMethod(e.target.value as "token" | "login" | "clear")}
-                className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
+                className="w-full min-w-0 max-w-full sm:w-auto px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
               >
                 <option value="token">Informar Token SIOP</option>
                 <option value="login">Informar CPF + Senha SIOP</option>
@@ -919,16 +887,6 @@ export function CertificadoApisView() {
                   Limpar credencial protegida {!graphqlRevision ? "(requer modo autenticado)" : ""}
                 </option>
               </select>
-              {method !== "clear" && (
-                <label className="flex items-center gap-2 text-body-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={activateEnriched}
-                    onChange={(e) => setActivateEnriched(e.target.checked)}
-                  />
-                  <span>Ativar complemento autenticado (SIOP)</span>
-                </label>
-              )}
             </div>
 
             {method === "token" && (
@@ -937,6 +895,9 @@ export function CertificadoApisView() {
                 required
                 minLength={20}
                 value={siopToken}
+                disabled={loading}
+                aria-label="Novo token SIOP"
+                autoComplete="new-password"
                 onChange={(e) => setSiopToken(e.target.value)}
                 placeholder="Cole o token SIOP GraphQL (mínimo 20 caracteres)"
                 className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
@@ -949,6 +910,9 @@ export function CertificadoApisView() {
                   type="text"
                   required
                   value={siopCpf}
+                  disabled={loading}
+                  aria-label="CPF do SIOP"
+                  autoComplete="off"
                   onChange={(e) => setSiopCpf(e.target.value)}
                   placeholder="CPF (apenas dígitos ou formatado)"
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-body-sm"
@@ -957,6 +921,9 @@ export function CertificadoApisView() {
                   type="password"
                   required
                   value={siopPassword}
+                  disabled={loading}
+                  aria-label="Nova senha SIOP"
+                  autoComplete="new-password"
                   onChange={(e) => setSiopPassword(e.target.value)}
                   placeholder="Senha SIOP"
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
@@ -964,13 +931,13 @@ export function CertificadoApisView() {
               </div>
             )}
 
-            <button
+            <SpatialButton variant="primary"
               type="submit"
               disabled={loading || (method === "clear" && !graphqlRevision)}
               className="px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm self-start disabled:opacity-50"
             >
               Salvar Configuração Protegida
-            </button>
+            </SpatialButton>
           </form>
         </GlassPanel>
       )}

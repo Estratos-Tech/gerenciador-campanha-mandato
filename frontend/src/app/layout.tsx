@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans, Source_Code_Pro } from "next/font/google";
 import "./globals.css";
 import { MandatoProvider } from "@/components/MandatoProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ScopedQueryProvider } from "@/components/ScopedQueryProvider";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -48,9 +49,9 @@ export default function RootLayout({
       className={`${jakarta.variable} ${inter.variable} ${sourceCode.variable}`}
       suppressHydrationWarning
     >
-      <body className="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open min-h-screen">
+      <body data-design-system="figma-spatial-ui" className="surface-texture text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-menu-open ease-menu-open min-h-screen">
         <ErrorBoundary>
-          <MandatoProvider>{children}</MandatoProvider>
+          <MandatoProvider><ScopedQueryProvider>{children}</ScopedQueryProvider></MandatoProvider>
         </ErrorBoundary>
       </body>
     </html>

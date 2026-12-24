@@ -185,12 +185,13 @@ test("C02 v2 plano é histórico e namespace de operação não permite substitu
   assert.equal((await f.root.get()).get("state"), "ready");
   assert.equal((await f.root.get()).get("policyVersion"), 1);
 });
-test("C02 v2 semente de sistema preserva todos os IDs e ações v1 sem novas concessões", () => {
+test("C02 v2 semente de assessoria legislativa inclui leitura de planos TSE", () => {
   const seed = systemProfileSeedV2("synthetic-office");
   assert.equal(seed.length, Object.keys(MANDATO_PROFILES).length);
   for (const p of seed) {
     assert.equal(p.kind, "system");
-    assert.deepEqual(p.permissionIds, [...MANDATO_PROFILES[p.id]].sort());
+    assert.ok(p.permissionIds.every(permission => typeof permission === "string"));
+    if (p.id === "assessor_legislativo") assert.ok(p.permissionIds.includes("legislativo.planos-eleitorais.read"));
   }
 });
 

@@ -63,3 +63,54 @@ test('sem programa, ano inválido e tenant alheio preservam o contrato e a autor
  reads.length=0;await assert.rejects(handleAmendments(req({}, {tenantId:'tenant-b'})),{code:'permission-denied'});
  assert.deepEqual(reads,['users/admin','users/admin','mandatoGovernance/tenant-a','mandatoGovernance/tenant-b']);
 });
+
+test('detalhes revalidam a conta antes de devolver o programa',async()=>{
+ const programs=require('../lib/transfer-programs'),original=programs.transferProgramDetails,user=docs.get('users/admin');
+ programs.transferProgramDetails=async()=>{docs.set('users/admin',{...user,active:false});return {sourceId:'12',code:'360002026001',year:2026,name:'Não deve ser devolvido'};};
+ try{await assert.rejects(handleAmendments(req({},{action:'programDetails',sourceId:'12',code:'360002026001'})),{code:'permission-denied'});}
+ finally{programs.transferProgramDetails=original;docs.set('users/admin',user);}
+});
+test('detalhes não devolvem conteúdo se o vínculo mudar durante a consulta',async()=>{
+ const programs=require('../lib/transfer-programs'),original=programs.transferProgramDetails,source=docs.get(catalogue);
+ programs.transferProgramDetails=async()=>{docs.set(catalogue,{...source,scope:'retired'});return {sourceId:'12',code:'360002026001',year:2026,name:'Não deve ser devolvido'};};
+ try{await assert.rejects(handleAmendments(req({},{action:'programDetails',sourceId:'12',code:'360002026001'})),{code:'permission-denied'});}
+ finally{programs.transferProgramDetails=original;docs.set(catalogue,source);}
+});
+test('programNotificationId mantém a consulta autorizada fora da baseline atual',async()=>{
+ const programs=require('../lib/transfer-programs'),original=programs.transferProgramDetails,source=docs.get(catalogue),id='a'.repeat(64),notice=`${root}/programNotifications/${id}`;
+ docs.set(catalogue,{...source,rows:[]});docs.set(notice,{scope:'trusted-program-scope',program:source.rows[0]});
+ programs.transferProgramDetails=async()=>({sourceId:'12',code:'360002026001',year:2026,name:'Programa autorizado pelo alerta'});
+ try{const result=await handleAmendments(req({},{action:'programDetails',sourceId:'12',code:'360002026001',programNotificationId:id}));assert.equal(result.name,'Programa autorizado pelo alerta');}
+ finally{programs.transferProgramDetails=original;docs.set(catalogue,source);docs.delete(notice);}
+});
+
+test('catálogo reutiliza o gabinete autorizado, sobrepõe configuração e busca e rejeita troca de UF', async t => {
+  const programs = require('../lib/transfer-programs');
+  const scope = require('../lib/amendment-scope');
+  const tenantPath = 'tenants/tenant-a', initial = docs.get(tenantPath);
+  let changeState = false, concurrent = false;
+  t.mock.method(programs, 'searchTransferPrograms', async (year, states) => {
+    assert.equal(year, 2026);
+    assert.deepEqual(states, ['RO']);
+    await new Promise(resolve => setImmediate(resolve));
+    concurrent = reads.includes(root);
+    if (changeState) docs.set(tenantPath, {...initial, parliamentarian: {...initial.parliamentarian, uf: 'SP'}});
+    return {rows: [], total: 0, page: 1};
+  });
+  t.mock.method(programs, 'addExplicitProgramMatches', async (rows, year, name) => {
+    assert.equal(name, initial.parliamentarian.name);
+    return rows;
+  });
+  t.mock.method(scope, 'clientAuthor', async () => { throw new Error('Fonte opcional ausente'); });
+  try {
+    reads.length = 0;
+    const result = await handleAmendments(req({uf:'SP'}, {action:'programs'}));
+    assert.equal(result.uf, 'RO');
+    assert.equal(concurrent, true);
+    assert.equal(reads.filter(path => path === tenantPath).length, 2, 'autorização inicial e final');
+    changeState = true;
+    await assert.rejects(handleAmendments(req({}, {action:'programs'})), {code:'aborted'});
+  } finally {
+    docs.set(tenantPath, initial);
+  }
+});

@@ -13,13 +13,15 @@ COPY --chown=node:node frontend/next.config.ts frontend/tsconfig.json frontend/p
 # Transport-only type imported by Session; no backend runtime or credentials.
 COPY --chown=node:node functions/src/mandato-access-contract.ts /workspace/functions/src/mandato-access-contract.ts
 
+COPY --chown=node:node functions/src/amendment-card /workspace/functions/src/amendment-card
+
 FROM source AS development
 ENV NODE_ENV=development
 RUN mkdir -p .next
-EXPOSE 3000
+EXPOSE 5173
 HEALTHCHECK --interval=10s --timeout=5s --start-period=45s --retries=6 \
-  CMD node -e "fetch('http://127.0.0.1:3000/entrar',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
+  CMD node -e "fetch('http://127.0.0.1:5173/entrar',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "5173"]
 
 FROM source AS builder
 ARG NEXT_PUBLIC_FIREBASE_API_KEY
@@ -42,9 +44,9 @@ RUN node -e "for(const k of ['NEXT_PUBLIC_FIREBASE_API_KEY','NEXT_PUBLIC_FIREBAS
 RUN npm run build
 
 FROM docker.io/library/node:22-bookworm-slim AS production
-WORKDIR /app
+WORKDIR /app/frontend
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
-COPY --from=builder --chown=node:node /workspace/frontend/.next/standalone ./
+COPY --from=builder --chown=node:node /workspace/frontend/.next/standalone /app/
 COPY --from=builder --chown=node:node /workspace/frontend/.next/static ./.next/static
 COPY --from=builder --chown=node:node /workspace/frontend/public ./public
 USER node

@@ -46,9 +46,10 @@ export async function persona(
       let result: any = { version: 1, items: [], nextAfterId: null };
       if (name === "manageAmendments" && data.action === "trackedPage")
         result = {
-          version: 1,
+          version: 1, year: 2026, next: null,
           items: [
             {
+              year: 2026, ownerLabel: "", nextReviewDate: null, noteCount: 0, latestNote: null,
               amendment: "202641200018",
               stage: trackedStage,
               revision: trackedRevision,
@@ -95,16 +96,30 @@ export async function persona(
         result = { marked: 1 };
       }
       if (name === "manageAmendments" && data.action === "addTrackedNote")
-        result = { noteId: data.noteId, revision: 2 };
-      if (name === "manageAmendments" && data.action === "unifiedSearch")
+        result = { id: data.noteId };
+      if (name === "manageAmendments" && data.action === "trackedNotes")
+        result = {notes: [], next: null};
+      if (name === "manageAmendments" && data.action === "context")
+        result = { name: "Parlamentar de teste", years: [2026], identityKey: "e2e" };
+      if (name === "manageAmendments" && data.action === "housePosition")
+        result = { year: 2026, status: "unavailable", coverage: "unavailable", rank: null,
+          totalDeputies: null, paidPercentage: null, houseAveragePercentage: null,
+          stateAveragePercentage: null, committedAwaitingPayment: null, scenario: null,
+          message: "Comparação sem cobertura confirmada.", sourcePublishedAt: null };
+      if (name === "manageAmendments" && data.action === "searchSummaries")result={rows:[],page:1,total:0,matched:0,organs:[],municipalities:[],ufs:[],budget:null,snapshots:[]};
+      if (name === "manageAmendments" && (data.action === "unifiedSearch" || data.action === "savedDashboard"))
         result = {
-          rows: [],
-          generatedAt: "2026-12-12T10:00:00.000Z",
+          rows: [], page: 1, total: 0, hasMore: false, cacheStatus: "partial", stale: false,
+          generatedAt: Date.parse("2026-12-12T10:00:00.000Z"), sources: [],
           partial: true,
           executiveSummary: {
             amendments: 0,
             scopeComplete: false,
             metrics: [],
+            ministries: { organs: [] },
+            municipalTerritory: { municipalities: [] },
+            extensions: { ministerialAxes: { options: [] }, budgetStageProgress: { stages: [] },
+              temporalExecution: { series: [] }, attentionIndications: { eligible: 0, items: [] } },
             bands: {
               counts: {
                 conflict: 0,
@@ -117,6 +132,14 @@ export async function persona(
             },
           },
         };
+      if (name === "manageAmendments" && data.action === "unifiedDetails")
+        result = { rows: [], financial: { metrics: {} }, sources: [], provenance: [] };
+      if (name === "manageAmendments" && data.action === "dossierTracking")
+        result = { tracking: { active: true, revision: 1 } };
+      if (name === "manageAmendments" && data.action === "collectiveSnapshot")
+        result = { year: data.filter.year, cacheStatus: "miss", partial: true, checkedAt: null, rows: [], sources: [] };
+      if (name === "manageAmendments" && data.action === "collectiveDocuments")
+        result = { year: data.filter.year, amendment: data.amendment, page: data.filter.page, hasMore: false, checkedAt: "2026-12-12T10:00:00.000Z", documents: [] };
       if (name === "mandatoTeam" && data.action === "listMembers")
         result = {
           version: 2,
@@ -200,6 +223,8 @@ export async function persona(
         result = {
           version: 2,
           tenantId: "demo-office",
+          policyRevision: 1,
+          memberRevision: 1,
           destinationIds: destinations,
           effectivePermissionIds: permissions,
         };
@@ -243,7 +268,20 @@ export async function persona(
         ].includes(data.action)
       )
         result = { version: 1, status: "completed", revision: 1 };
+      if (name === "mandatoAlertCenter" || name === "mandatoNews" && ["alertSummary", "alertPage", "alertItem"].includes(data.action)) result = data.action === "summary" ? {version:1,unread:0,scopeStatus:"ready"} : data.action === "alertSummary" ? {version:1,unread:{official:0,news:0},scopeStatus:"ready"} : {version:1,events:[],nextCursor:null};
+      if (name === "mandatoDeliveryHealth") result = data.action === "summary" ? {version:1,unread:0,coverage:{}} : {version:1,events:[],nextCursor:null,coverage:{},historicalCount:0};
+      if (name === "mandatoLegislative" && data.action === "listMonitorSources")
+        result = {details: []};
+      if (name === "mandatoLegislative" && data.action === "getInterest")
+        result = {interested: false, revision: 0};
+      if (name === "mandatoLegislativeResearch" && data.researchAction === "officialSources")
+        result = {details: []};
+      if (name === "mandatoLegislativeResearch" && data.action === "history")
+        result = {history: []};
       const custom = respond ? await respond(name, data) : undefined;
+      if(custom===undefined && name==="manageAmendments" && data.action==="savedDetail"){
+        return route.fulfill({json:{error:{status:"NOT_FOUND",message:"Emenda indisponível neste retrato."}}});
+      }
       return route.fulfill({
         json: custom === undefined ? { result } : custom,
       });

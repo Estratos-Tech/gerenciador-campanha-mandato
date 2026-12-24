@@ -146,7 +146,7 @@ export async function collectiveDocumentDetail(c:MonitorConfig,amendment:string,
   const result=await collectiveSearch(c),allowed=[...new Set(result.rows.map(r=>r.amendment))];
   return collectiveExecutionDocument(c,amendment,document,allowed,page);
 }
-export async function collectiveMonitor(c:MonitorConfig):Promise<import('./amendments-core').AmendmentRow[]> {
+export async function collectiveMonitorSnapshot(c:MonitorConfig) {
   const result=await collectiveSearch(c);
   if(result.partial&&!result.rows.length)throw new Error('Monitoramento das coletivas incompleto: uma ou mais APIs oficiais não responderam. O histórico anterior foi preservado; nenhum pagamento foi inferido.');
   const rows:import('./amendments-core').AmendmentRow[]=result.rows.map(r=>({id:r.id,source:'coletivas',amendment:r.amendment,beneficiary:r.beneficiary,status:r.paid===null?'Sem informação de pagamento':r.paid>0?'Pagamento registrado na emenda coletiva':'Sem pagamento registrado',date:r.date,amount:r.paid??r.indicated,payment:false,year:c.year,rp:r.type,budgetUnit:r.budgetUnit||'',detail:`${r.relationship}: ${r.reference}. Tipo ${r.type}; autor formal ${r.author}; vínculo ${r.supporter}. ${r.source}. Valores coletivos não são uma cota exclusiva do parlamentar e não confirmam crédito em conta.`}));
@@ -155,7 +155,14 @@ export async function collectiveMonitor(c:MonitorConfig):Promise<import('./amend
   for(let i=0;i<rows.length;i++){
     const link=result.rows[i];
     if(link.paid!==null){rows[i].amount=link.paid+(link.remainsPaid||0);rows[i].payment=rows[i].amount!>0;rows[i].detail+=` Pago no exercício: ${formatMoney(link.paid)}; restos pagos: ${formatMoney(link.remainsPaid)}.`;}
-    if(result.partial){rows[i].coverageStatus='partial';rows[i].coverageMessage=result.sources.filter(s=>s.status!=='ok').map(s=>`${s.source}: ${s.message}`).join(' ');}
+    rows[i].coverageProvider=link.source;
+    const ownSources=result.sources.filter(s=>s.source===link.source);
+    const pending=ownSources.filter(s=>s.status!=='ok');
+    if(link.paymentDateStatus==='unavailable')pending.push({source:'Datas dos pagamentos - Portal da Transparência',status:'pending',message:'Datas não individualizadas para esta emenda.'});
+    rows[i].coverageDetails=pending.map(s=>({source:s.source,status:s.status}));
+    if(pending.length){rows[i].coverageStatus='partial';rows[i].coverageMessage='Consulta incompleta da fonte responsável por este vínculo coletivo.';}
   }
-  return rows;
+  return {rows,sources:result.sources,partial:result.partial};
 }
+
+export async function collectiveMonitor(c:MonitorConfig):Promise<import('./amendments-core').AmendmentRow[]> {return (await collectiveMonitorSnapshot(c)).rows;}

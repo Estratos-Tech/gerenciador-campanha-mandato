@@ -31,12 +31,17 @@ test('history from another deputy or incomplete pagination still fails closed',a
   await assert.rejects(scope.clientMandates({source:'camara',id:'991002',name:'Cliente'}),/divergente|incompleto/);
  }}finally{global.fetch=old;}
 });
-test('materialized context is a bounded fallback for a previously confirmed deputy',()=>{
- const identity={source:'camara',id:'991001',name:'Nome oficial',budgetAuthorCode:'4360'};
- const scopes=[{year:2026,authorCode:'4360'},{year:2025,authorCode:'4360'},{year:2024,authorCode:'9999'},{year:2030,authorCode:'4360'}];
- const byAuthor=scope.materializedMandateContext(identity,scopes,false,'4360',2026);
- assert.deepEqual(byAuthor.years,[2026,2025]);
- const byIdentity=scope.materializedMandateContext(identity,[{year:2026,authorCode:'9999'}],true,'',2026);
- assert.deepEqual(byIdentity.years,[2026]);
- assert.throws(()=>scope.materializedMandateContext({...identity,id:'invalid'},scopes,true,'4360',2026),/indisponível/);
+test('materialized context only accepts uniquely verified scopes for the confirmed deputy and author', () => {
+ const identity = { source: 'camara', id: '991001', name: 'Nome oficial', budgetAuthorCode: '4360' };
+ const verified = (year, overrides = {}) => ({
+  year, authorCode: '4360', scope: 'a'.repeat(64), verified: true, ...overrides,
+ });
+ const scopes = [
+  verified(2026), verified(2025), verified(2024, { authorCode: '9999' }),
+  verified(2023, { verified: false }), verified(2022), verified(2022), verified(2030),
+ ];
+ assert.deepEqual(scope.materializedMandateContext(identity, scopes, true, '4360', 2026).years, [2026, 2025]);
+ assert.throws(() => scope.materializedMandateContext(identity, scopes, false, '4360', 2026), /indisponível/);
+ assert.throws(() => scope.materializedMandateContext({ ...identity, id: 'invalid' }, scopes, true, '4360', 2026), /indisponível/);
+ assert.throws(() => scope.materializedMandateContext(identity, [verified(2026, { scope: '' })], true, '4360', 2026), /indisponível/);
 });

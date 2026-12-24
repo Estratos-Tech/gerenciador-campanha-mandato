@@ -15,6 +15,7 @@ const invalid = () => {throw new HttpsError('invalid-argument','Filtros de e-mai
 export function emailHistoryRecord(id: string, meta: EmailMetadata, key: string, state: EmailState, at = Date.now()) {
   const stamp = Timestamp.fromMillis(at);
   return {type:meta.type,tenantId:meta.tenantId,templateId:meta.templateId,templateVersion:1,
+    healthVersion:1,recipientHint:meta.recipient.replace(/^(.).*(@.*)$/,"$1•••$2"),
     recipientEncrypted:sealProtectedConfiguration({email:meta.recipient},key,`platform-email:${id}`),
     createdAt:stamp,updatedAt:stamp,status:state,errorCode:null,providerId:null,
     leaseUntil:state==='sending'?Timestamp.fromMillis(at+5*60_000):null};
@@ -30,7 +31,12 @@ export function emailFailure(error: unknown): {status: EmailState; errorCode: st
   return {status:'delivery_unknown',errorCode:'SMTP_RESULT_UNKNOWN'};
 }
 export async function updateEmailHistory(db: Firestore, id: string, status: EmailState, extra: {errorCode?:string|null;providerId?:string|null}={}) {
-  await emailHistoryRef(db,id).update({status,updatedAt:Timestamp.now(),leaseUntil:null,...extra});
+  await db.runTransaction(async tx=>{
+    const ref=emailHistoryRef(db,id),old=(await tx.get(ref)).data();
+    if(!old)throw new HttpsError('not-found','Histórico de envio indisponível.');
+    const changed=old.status!==status||extra.providerId!==undefined&&old.providerId!==extra.providerId||extra.errorCode!==undefined&&old.errorCode!==extra.errorCode;
+    tx.update(ref,{status,...(old.healthVersion===1||changed?{healthVersion:1}:{}),updatedAt:Timestamp.now(),leaseUntil:null,...extra});
+  });
 }
 export async function ensureEmailHistory(db: Firestore,id: string,meta: EmailMetadata,key: string,state: EmailState) {
   await db.runTransaction(async tx=>{

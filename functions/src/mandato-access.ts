@@ -1,7 +1,20 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { MandatoAccessContext, MandatoAccessReason } from './mandato-access-contract';
+import {runtimeReauthenticationRequired} from './callable-audit';
+
+export function rethrowMandatoAccessRuntimeFailure(cause:unknown):never {
+  if(runtimeReauthenticationRequired(cause))
+    throw new HttpsError('failed-precondition','A sessão Google das Functions locais expirou. Reautentique a mesma conta CLI e reinicie o ambiente.',{reason:'RUNTIME_REAUTH_REQUIRED'});
+  throw cause;
+}
 
 type RecordData = Record<string, unknown>;
+export function isMandatoPlatformAdmin(profile: RecordData | undefined) {
+  return profile?.active === true && profile.role === 'admin' &&
+    profile.platformRole === 'platform_admin' &&
+    (profile.accessScope === undefined || profile.accessScope === 'full');
+}
+
 export interface MandatoAccessReader {
   user(uid: string): Promise<RecordData | undefined>;
   tenant(tenantId: string): Promise<RecordData | undefined>;
@@ -39,7 +52,7 @@ export async function resolveMandatoAccess(
   }
   const role = profile.role;
   const accessScope = profile.accessScope === 'territory_agenda' ? 'territory_agenda' : 'full';
-  const platformAdmin = role === 'admin' && accessScope === 'full' && profile.platformRole === 'platform_admin';
+  const platformAdmin = isMandatoPlatformAdmin(profile);
   const linkedTenantId = validTenant(profile.tenantId) ? profile.tenantId : null;
   const requestedTenantId = data.tenantId as string | undefined;
   // Check the boundary before even reading the selected tenant.

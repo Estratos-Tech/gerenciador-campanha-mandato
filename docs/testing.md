@@ -8,7 +8,7 @@ Os testes são parte da fonte de verdade porque protegem regras que não podem d
 
 | Camada                         | Local                        | Finalidade                                                |
 | ------------------------------ | ---------------------------- | --------------------------------------------------------- |
-| Unidade frontend/compartilhada | `tests/`                     | períodos, estados, históricos, exportações e regras puras |
+| Ferramentas do backend        | `tests/` e `scripts/`        | configuração, provisionamento e validação de deploy |
 | Unidade backend                | `functions/test/`            | autorização, integrações, consolidação e transições       |
 | Integração com Firestore       | `functions/test/` + emulador | regras, handlers e isolamento por tenant                  |
 | Build/TypeScript               | scripts npm                  | compatibilidade e empacotamento                           |
@@ -27,17 +27,9 @@ npm run test:integration
 npm run test:ci-config
 ```
 
-`test:unit` inclui os testes de configuração Firebase do frontend; usa o mesmo preload de bloqueio de rede externa, concorrência de dois arquivos e limite de cinco minutos por arquivo para impedir espera indefinida, acomodando os cenários que mantêm o throttling de fonte oficial. `test:integration` compila o backend e usa [integration-suite.mjs](../scripts/integration-suite.mjs): mantém os dez arquivos legados, incluindo a cota RP6 que exige Firestore emulado, e descobre todos os arquivos `*.integration.cjs`, incluindo C02–C09. Executa Auth (9099) e Firestore (8180) emulados em `demo-campanha-bb`, e Firestore de governança em `demo-mandato-governance`/8288. Todos os serviços escutam em loopback. Cada arquivo de governança começa com banco sintético limpo para não contaminar catálogos/migrações globais. A limpeza recusa qualquer outro projeto, porta ou destino; o preload impede rede externa nos testes. Não apontar esse comando para emulador já em uso. `test:ci-config` testa geração de configuração de publicação, preservação estrita dos gates implantados e rejeição de destinos inconsistentes, sem autenticar ou publicar.
+`test:unit` inclui os testes do backend e das ferramentas operacionais; usa o mesmo preload de bloqueio de rede externa, concorrência de dois arquivos e limite de cinco minutos por arquivo para impedir espera indefinida, acomodando os cenários que mantêm o throttling de fonte oficial. `test:integration` compila o backend e usa [integration-suite.mjs](../scripts/integration-suite.mjs): mantém os nove arquivos legados e descobre todos os arquivos `*.integration.cjs`, incluindo C02–C09. Executa Auth (9099) e Firestore (8180) emulados em `demo-campanha-bb`, e Firestore de governança em `demo-mandato-governance`/8288. Todos os serviços escutam em loopback. Cada arquivo de governança começa com banco sintético limpo. A suíte C10 do catálogo de faturamento também começa em banco limpo, no emulador principal, para isolar as fixtures de contratos parciais dos testes financeiros. A limpeza recusa qualquer outro projeto, porta ou destino; o preload impede rede externa nos testes. Não apontar esse comando para emulador já em uso. `test:ci-config` testa geração de configuração de publicação e rejeição de destinos inconsistentes, sem autenticar ou publicar.
 
-`tests/dev-page-snapshot.test.mjs` protege a presença exclusiva em DEV, a omissão de senhas, o arquivamento inerte do JavaScript, a incorporação de CSS e mídias, a expansão da captura completa, a navegação entre tela e diálogos forçados sem callback e o bloqueio do download acima de 5 MB no HTML único. A inspeção manual deve confirmar que o arquivo tem no máximo 5.000.000 bytes, abre sem servidor e preserva a aparência da rota e de seus diálogos capturados. Quando a página excede o orçamento, os avisos informam os módulos e recursos pesados omitidos; o artefato é deliberadamente estático e não comprova integrações ou autorização remotas.
-
-`tests/amendments-ui.test.mjs` também protege o consumo da ação leve `refreshProgress`, o indicador acessível e o cálculo exibido durante **Atualizar todas as fontes**. Os testes unitários do monitor verificam que os registros adicionais de progresso não alteram preservação de snapshot, retentativas FNS nem baseline de programas.
-
-`functions/test/alert-delivery-test.test.cjs` cobre autorização, registro da notificação de teste, aceite simulado por e-mail, leitura individual e repetição idempotente. `functions/test/whatsapp-assistant-handler.test.cjs` cobre os quatro templates de teste com resposta simulada da Meta. Nenhum desses testes envia mensagem real.
-
-`node scripts/validate-local.mjs` continua disponível como validação agregada legada, mas repete parte dos testes/builds acima. Não é necessário executá-lo adicionalmente no workflow.
-
-Testes específicos podem ser executados com `node --test`, depois da compilação do backend quando importarem `functions/lib`. O build Vite não substitui uma checagem TypeScript independente do frontend.
+`functions/test/alert-delivery-test.test.cjs` e `functions/test/whatsapp-assistant-handler.test.cjs` verificam autorização e entrega simulada por e-mail e WhatsApp. Execute testes individuais com `node --test` após compilar as Functions quando os testes importarem `functions/lib`.
 
 Consulte [CI/CD](ci-cd.md) para o fluxo de branches e ambientes e [Registro de validações](validation-log.md) para o resultado efetivamente obtido. A validação local de 2026-11-09 encontrou bloqueios nos testes de certificado legado e sincronização de emendas; eles não foram ignorados pelo workflow.
 
@@ -110,25 +102,9 @@ A correção da revisão de credenciais acrescenta `functions/test/credentials-r
 
 `functions/test/credential-panel-contract.test.cjs` exercita gravação/leitura reais dos handlers de Emendas e Assistente com Firestore em memória, verificando caminhos existentes, máscaras sem plaintext, campos vazios que preservam valores e distinção de erros de chave/descriptografia/leitura. Os dados e as chaves são sintéticos, e qualquer HTTP externo é proibido nesse ensaio.
 
-## Inicialização Compose FNS
+## Inicialização Compose
 
-`node --test tests/functions-compose-local.test.mjs` verifica falha fechada antes de adquirir identidade e limpeza da credencial temporária após erro do Compose. O smoke operacional exige frontend HTTP 200, preflight Functions 204, UI HTTP 200 e containers saudáveis; não executa negócio nem comprova consulta autenticada. Veja [Operação](operations.md#desenvolvimento-com-docker-compose).
-
-## Hierarquia e filtros das emendas públicas
-
-`tests/amendment-report-hierarchy.test.mjs` protege identidade antes do beneficiário, variantes, documentos separados, ausência/zero e labels do autocomplete. `tests/amendments-ui.test.mjs` verifica o botão nativo de detalhes e o modal/navegação existentes. Os testes de `amendment-program` e do handler protegem a compatibilidade do contrato existente. Os testes de hierarquia cobrem a derivação de opções da página, a combinação dos filtros locais e o descarte de localidades indevidas. O middleware Vite desses testes desativa watchers e WebSocket; não requer porta de aplicação.
-
-A verificação visual usa bundle de fixture com a tela real e Callables em memória, servido ao navegador por interceptação de arquivos locais, sem iniciar serviços. Verifica teclado, modal/cache, variantes, filtros/vazios/limpeza, respostas atrasadas e temas claro/escuro em desktop/mobile. O registro datado aponta para os artefatos executados; esse ensaio não certifica Auth/Firebase remotos nem coleta pública live.
-
-`node tests/amendment-report-dialog.browser.mjs` valida o `AmendmentsView` real com dados fictícios. Cobre fechamento durante carga, resposta tardia, retorno de foco, cache, descarte por tenant/ano/página e controles nativos e ARIA. Cobre também os quatro autocompletes em página mista e posterior, o estado sem correspondências, a limpeza local com pagamentos registrados já selecionados e o intervalo de datas. Para coletivas, testa separadamente os limites inicial e final com datas nulas ou ausentes. Confere a contagem exata de chamadas e os campos da Callable no HEAD. Confere a expansão de uma proposta FNS já recebida, sem nova consulta, em desktop e celular nos dois temas. As fixtures ficam em `tests/fixtures/amendment-report-dialog*.ts*`. Use `CHROME_BIN` e `PLAYWRIGHT_MODULE` para indicar instalações locais. O roteiro compila um bundle isolado, intercepta somente arquivos locais e grava o resultado em `.local/fns-visual-review-final/browser/`.
-
-### Aceitação dos cards operacionais
-
-`functions/test/amendments-materialized-read.test.cjs` verifica leitura do snapshot legado sem rede/escrita e isolamento de tenant/autor. `functions/test/amendment-financial-projection.test.cjs` protege custeio/investimento da emenda 012, ausência de indicação adicional na 006 e cancelamento de proposta com distribuição antiga. Os testes de Parcerias verificam paginação e identidades.
-
-Após compilar as funções, execute `node tests/amendments-acceptance.browser.mjs` com Node 22 e Playwright disponível em `PLAYWRIGHT_MODULE`. Por padrão usa cenários fictícios identificados. `AMENDMENTS_REVIEW_SNAPSHOT` permite apontar um retrato local gerado pela ferramenta de reconciliação, sem gravar no Firebase. Capturas e resultado ficam em `.local/emendas-acceptance/visual/`. Verifica 1440/1024/390 px, ambos os temas, indicadores independentes de expansão, foco de limitações e overflow; capturas de situações fictícias permanecem identificadas, sem serem apresentadas como fatos do parlamentar.
-
-O roteiro `tests/amendments-prototype.browser.mjs` valida também paginação, retorno à área e reutilização do cache. A navegação adicional para uma aplicação real é opcional, por `AMENDMENTS_LIVE_URL`; sem essa variável, todas as chamadas ficam isoladas na fixture.
+`node --test tests/functions-compose-local.test.mjs` cobre a validação do destino e a limpeza da credencial temporária. O smoke operacional confere Functions e Emulator UI em loopback. [Operação](operations.md#desenvolvimento-com-docker-compose)
 
 ## Contrato de entrada Mandato Prime
 
@@ -299,7 +275,7 @@ O teste de PDF inclui background com mais de 80 páginas, marcador final preserv
 
 `mandato-closure.integration.cjs` verifica cadastro C07 sem Auth, raiz e idempotência; marcação C04 individual/em lote com revogação antes do commit; proteção do provisionamento legado antes de Auth; e recusa de conexão Instagram migrada antes de chamar o provedor. O build completo usa `npm run check:build` com configuração pública de compilação, sem credencial real.
 
-A configuração pública do App Check é coberta por `tests/firebase-app-check-config.test.mjs`, `scripts/prepare-deploy.test.mjs` e `tests/functions-compose-local.test.mjs`: ausência/formato/injeção, exportação `GITHUB_ENV`, wiring do workflow e encaminhamento opcional do Compose. `npm run check:build` usa configuração/chave públicas sintéticas; build real sem `VITE_APP_CHECK_SITE_KEY` deve falhar antes de gerar o bundle. Esses checks não validam o provedor nem substituem o [E2E autenticado C02](specs/mandato-prime-backend-readiness.md#e2e-autenticado-de-equipe-em-homologação).
+O [ADR 048](adr/ADR-048-desativacao-app-check.md) retira App Check do transporte. `functions/test/mandato-no-app-check.test.cjs` inspeciona as opções de todas as Callables exportadas; o build Next.js e os cenários Playwright de IAM e ativação verificam que o navegador não precisa de atestação. Essas verificações locais não substituem o E2E autenticado com Functions publicadas.
 
 ## Login, convite e onboarding com Auth local
 
@@ -314,7 +290,7 @@ npm --prefix functions run build
 ./node_modules/.bin/firebase emulators:exec --only firestore,auth --config firebase.test.json --project demo-campanha-bb 'GCLOUD_PROJECT=demo-campanha-bb node --require ./functions/test/helpers/integration-network.cjs --test functions/test/mandato-auth-lifecycle.integration.cjs'
 ```
 
-Isso não executa uma tela no navegador, transporte Callable HTTP, App Check ou o provedor Auth remoto. As verificações de navegação visual continuam nos testes locais do frontend; a homologação autenticada segue por último no [fluxo de demonstração](specs/mandato-prime-stitch-migration.md#sequência-do-fluxo-de-demonstração).
+Isso não executa uma tela no navegador, transporte Callable HTTP, App Check ou o provedor Auth remoto. As verificações de navegação visual continuam nos testes locais do frontend; a homologação autenticada segue por último no fluxo de demonstração.
 
 ## Plataforma, planos e faturamento C10
 
@@ -326,3 +302,21 @@ npm --prefix functions run build
 ```
 
 Contrato e limites no [C10 v1](specs/mandato-prime-platform-billing-contract.md). A geração mensal é uma operação administrativa explícita, idempotente por gabinete/competência; não há agendador financeiro automático, gateway ou transporte de convite nesta versão.
+
+## Frontend Next.js recebido
+
+`npm --prefix frontend run lint` verifica os tipos; `npm run build:frontend` gera a aplicação; `npm run test:e2e` executa as personas no Chromium usando as telas originais. A suíte usa sessão e transporte HTTP sintéticos, sem credenciais reais e sem contato com Firebase remoto. Não comprova gates, regras, App Check ou fontes oficiais implantadas. O servidor dos testes usa a porta 3217 e `.next-e2e`, sem reutilizar o servidor de desenvolvimento do usuário. [Recorte, cobertura e bloqueios da integração](specs/mandato-prime-frontend-integration.md).
+
+
+A jornada de superadmin em `frontend/e2e/superadmin.spec.ts` cobre a negação à persona de gabinete, plano/teto/revisões, implantação pelo catálogo oficial sintético, ativação e ciclo do tenant, convites C10 e C02 anteriores, prévia/troca de plano, reajuste selecionado, emissão e lançamentos manuais/estorno, suporte somente leitura/revogação/expiração e conciliação de resultado incerto. O contrato respondido por `frontend/e2e/support/platform.ts` é uma fixture HTTP do navegador; não executa o serviço de faturamento, o catálogo oficial ou o calendário real do servidor. Os testes existentes do backend continuam sendo a evidência desses serviços. Para executar apenas essa jornada: `npm --prefix frontend run test:e2e -- e2e/superadmin.spec.ts --workers=2`. A opção `PRIME_CAPTURE_SUPERADMIN=/tmp/prime-superadmin` captura os temas claro/escuro durante o cenário de planos, somente com dados sintéticos.
+
+
+Para executar as mesmas personas contra uma imagem Docker previamente construída com configuração **sintética** (`fake-key`, projeto `demo-prime-e2e`), definir `PRIME_E2E_BASE_URL=http://127.0.0.1:PORTA npm run test:e2e`. Essa opção aceita somente URL HTTP loopback com porta e desliga o servidor Playwright próprio. As respostas Auth/Callable continuam interceptadas; Functions no emulador local 5011 também são interceptadas. Não usar essa execução como homologação de serviços remotos. O teste existente `node --test tests/functions-compose-local.test.mjs` cobre recusa de projeto de frontend divergente ou de arquivo com configuração privada antes da aquisição da credencial do backend, além dos limites anteriores do launcher.
+
+
+Em 12/12/2026, as imagens Docker foram construídas e iniciadas em projetos Compose isolados, com configuração pública sintética. Healthchecks passaram nos dois runtimes, executados como `node`; a imagem standalone continha `server.js`, assets estáticos e `public`, sem o runtime backend/arquivo de ambiente do host. A suíte de personas passou em **36/36 contra o container de produção** e **36/36 contra o container de desenvolvimento (Turbopack)**. O hot reload foi verificado no navegador por um marcador CSS temporário, removido ao fim. Uma tentativa anterior com Webpack encerrou durante a regressão; a implementação final usa o bundler padrão instalado. Não foi iniciada a stack HML com credenciais reais, nem executada homologação de Firebase ou publicação remota. Os containers de validação são descartáveis e separados dos serviços do usuário.
+
+
+A jornada local `npm run test:e2e:iam` usa Firestore emulado isolado no projeto demo `demo-prime-iam`, com identidades e políticas IAM sintéticas injetadas. Cobre bootstrap concorrente, autorização de proprietário/admin, preservação de perfil/vínculo, restrições Firestore, ativação, faturamento, suporte e limpeza transacional, negação após remoção IAM/grant e fallback de gabinete durante falha IAM. A execução não consulta IAM/Auth reais nem comprova transporte Callable/App Check implantado. O console é exercitado com `NEXT_PUBLIC_ENABLE_IAM_ADMIN=true npm --prefix frontend run test:e2e -- e2e/superadmin.spec.ts --workers=2`; as respostas são sintéticas.
+
+Em 12/12/2026, a jornada IAM passou no Firestore emulado com usuários e política sintéticos; a regressão do frontend passou em 39/39 cenários com o painel IAM habilitado e respostas HTTP sintéticas. Compilações do frontend e Functions, checagem documental e sete verificações de CI também passaram. Esses resultados não são homologação IAM/Auth/App Check remota nem comprovação de configuração das identidades de execução.

@@ -1,7 +1,12 @@
-import {requireLegacyMandatoBoundary,readMandatoAuthorization} from './mandato-authorization';
+import {mandatoLegislativeEnabled} from './mandato-legislative-config';
+import {isAmendmentChangeAlert} from './amendment-alert-change';
+import {trackedWhatsAppSend,maskDeliveryRecipient,recordWhatsAppDeliveryStatus} from "./delivery-health";
+import {savedQuestion,savedAnswer} from './whatsapp-saved-amendment';
+import {requireLegacyMandatoBoundary,readMandatoAuthorization,assertMandatoOperationalAction} from './mandato-authorization';
+import {isMandatoPlatformAdmin} from './mandato-access';
 import {MandatoPolicyError} from './mandato-policy';
 import { integrationSecretBindings, configurationEncryptionKey, assertCredentialFirestoreProject, openProtectedConfiguration } from './integration-credentials';
-import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport,enrichExecutionDocument,enrichBudgetExecution} from './whatsapp-amendment-execution';
+import {amendmentExecutionData,renderAmendmentExecution,renderAmendmentExecutionReport} from './whatsapp-amendment-execution';
 import {amendmentOverview,amendmentQuestion} from './whatsapp-amendments';
 import {budgetTerritoryClarification} from './whatsapp-budget-territory';
 import {executiveBudgetContinuation,executiveBudgetQuestion,readAssistantBudgetExecutive,renderBudgetExecutive,renderBudgetExecutivePage} from './whatsapp-budget-executive';
@@ -40,7 +45,7 @@ function encrypt(){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',Buffe
 function seal(v:Config){const e=encrypt();const ciphertext=Buffer.concat([e.cipher.update(JSON.stringify(v)),e.cipher.final()]).toString('base64');return {iv:e.iv,ciphertext,tag:e.cipher.getAuthTag().toString('base64')};}
 function unseal(e:any):Config{if(!e)return {};return openProtectedConfiguration<Config>(e,configurationEncryptionKey(master),'whatsapp-assistant-v1');}
 async function config(){assertCredentialFirestoreProject(db);const d=(await integration.get()).data();const c=unseal(d?.encrypted);return {...c,version:d?.version||'',enabled:d?.enabled===true&&/^\d{10,15}$/.test(c.businessPhone||'')&&!/^1555/.test(c.businessPhone||'')};}
-async function linkedContact(c:Contact|undefined){
+async function linkedContact(c:Contact|undefined,purpose?:'mandate-alert'|'delivery-test'|'legislative-alert'){
  if(!c?.userId)return null;
  const [snap,authUser,tenant]=await Promise.all([db.collection('users').doc(c.userId).get(),getAuth().getUser(c.userId).catch(()=>null),db.collection('tenants').doc(c.tenantId).get()]);
  const profile=snap.data(),guard=(await db.doc(`mandatoGovernance/${c.tenantId}`).get()).data();
@@ -50,11 +55,12 @@ async function linkedContact(c:Contact|undefined){
    try{
      const current=await db.runTransaction(tx=>readMandatoAuthorization(db,tx,c.userId),{readOnly:true});
      if(current.tenantId!==c.tenantId||current.actor.policyVersion!==2)return null;
-     const grants:Partial<Record<Module,string>>={emendas:'orcamento.emendas.read',configuracoes:'gabinete.perfil.self.read'};
+     const grants:Partial<Record<Module,string>>={emendas:'orcamento.emendas.read',configuracoes:'gabinete.perfil.self.read',
+       ...(purpose==='mandate-alert'?{comunicacao:'politica.noticias.read'}:purpose==='legislative-alert'?{comunicacao:'legislativo.proposicoes.read'}:{})};
      allowed=modules.filter(module=>Array.isArray(c.modules)&&c.modules.includes(module)&&!!grants[module]&&current.actor.permissions.some(p=>p===grants[module]));
    }catch(error){if(error instanceof MandatoPolicyError)return null;throw error;}
  }
- if(!authUser||authUser.disabled||tenant.data()?.status!=='active'||!allowed.length)return null;
+ if(!authUser||authUser.disabled||tenant.data()?.status!=='active'||(!allowed.length&&purpose!=='delivery-test')||purpose==='delivery-test'&&(profile?.active!==true||profile?.tenantId!==c.tenantId))return null;
  return {...c,modules:allowed,linkedRole:profile?.role,leaderId:String(profile?.leaderId||''),accessScope:profile?.accessScope,canCreateAgenda:!managed&&agendaWriteAllowed(c,profile,tenant.data()?.systemMode)};
 }
 export async function assistantAdmin(req:CallableRequest){
@@ -62,7 +68,7 @@ export async function assistantAdmin(req:CallableRequest){
  assertCredentialFirestoreProject(db);
  const p=(await db.collection('users').doc(req.auth.uid).get()).data(),tenantId=String(req.data.tenantId||'');
  await requireLegacyMandatoBoundary(db,req.auth.uid,tenantId);
- const platform=p?.platformRole==='platform_admin'||req.auth.token.email==='gabrielols381@gmail.com';
+ const platform=isMandatoPlatformAdmin(p);
  if(!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda'||!/^[-\w]{1,100}$/.test(tenantId)||(!platform&&p.tenantId!==tenantId))throw new HttpsError('permission-denied','Cliente não autorizado.');
  if((await db.collection('tenants').doc(tenantId).get()).data()?.status!=='active')throw new HttpsError('failed-precondition','Cliente inativo.');
  return {tenantId,platform,uid:req.auth.uid};
@@ -100,7 +106,7 @@ export async function handleWhatsAppAssistant(req:CallableRequest){
     if(!lookup.ok)throw new HttpsError('failed-precondition','Não foi possível verificar o número conectado na Meta. Confira o ID e o token.');
     const phone=await lookup.json() as any;if(String(phone.display_phone_number||'').replace(/\D/g,'')!==c.businessPhone||phone.code_verification_status!=='VERIFIED')throw new HttpsError('failed-precondition','O número da Meta não corresponde ao número real informado ou ainda não foi verificado. Conclua o cadastro e a verificação do número na Meta.');
    }
-   tx.set(integration,{encrypted:seal(c),enabled:v.enabled===true,version:randomUUID(),updatedAt:Timestamp.now(),updatedBy:uid});});
+   tx.set(integration,{encrypted:seal(c),enabled:v.enabled===true||v.enabled===undefined&&old?.enabled===true,version:randomUUID(),updatedAt:Timestamp.now(),updatedBy:uid});});
  }else if(action!=='state')throw new HttpsError('invalid-argument','Ação inválida.');
  const [cs,root,log]=await Promise.all([contacts.where('tenantId','==',tenantId).get(),integration.get(),jobs.where('tenantId','==',tenantId).limit(100).get()]);
  const r=root.data(),c=unseal(r?.encrypted);
@@ -135,6 +141,7 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
  }
  if(module==='resultados')return clientElectionResults(tenant);
  if(module==='emendas'){
+  if(query && ['savedExecution','bankOrders','orderProposal'].includes(query.view||''))return {records:[],savedText:await savedAnswer(db,c.tenantId,query)};
   if(query?.view==='executive')return readAssistantBudgetExecutive(db,c.tenantId,query);
   const snapshots=await db.collection('amendmentMonitors').doc(c.tenantId).collection('sources').get();
   // Do not expose old snapshots after changing the client's parliamentarian.
@@ -153,7 +160,7 @@ export async function assistantData(c:Contact,module:Module,query?:Query){
     return row;
    })};
   }),notice:'Dados da última consulta salva de SIOP, Portal da Transparência e Transferegov, incluindo vínculos coletivos disponíveis. Confira data e cobertura de cada fonte. Valores de fontes diferentes e de etapas diferentes não são somados. Emenda coletiva não comprova parcela individual do parlamentar. Pagamento registrado não confirma crédito bancário.'};
-  if(query){await enrichExecutionDocument(result,query,cfg);await enrichBudgetExecution(result,query,cfg);}return result;
+  return result;
  }
  const def=definitions[module];
  let q=module==='reembolsos'?db.collection('reimbursementClients').doc(c.tenantId).collection('invoices'):def?db.collection(def.collection).where('tenantId','==',c.tenantId):null;
@@ -211,19 +218,19 @@ export const assistantWhatsAppWebhook=onRequest({...opts,invoker:'private'},asyn
  if(!verifySignature(req.rawBody,req.get('x-hub-signature-256')||'',cfg.appSecret||'')){res.sendStatus(403);return;}
  if(!cfg.enabled){res.sendStatus(200);return;}
  for(const entry of req.body?.entry||[])for(const change of entry.changes||[]){const v=change.value;if(change.field!=='messages'||v?.metadata?.phone_number_id!==cfg.phoneNumberId)continue;
-  for(const s of v.statuses||[]){if(!['sent','delivered','read','failed'].includes(s.status))continue;const matches=await jobs.where('messageId','==',String(s.id)).limit(1).get();for(const job of matches.docs){const order=['sending','accepted','sent','delivered','read'];await db.runTransaction(async tx=>{const old=(await tx.get(job.ref)).data();if(old&&(s.status==='failed'||order.indexOf(s.status)>order.indexOf(old.status)))tx.update(job.ref,{status:s.status,deliveryAt:Timestamp.now()});});}}
+  for(const s of v.statuses||[])await recordWhatsAppDeliveryStatus(db,String(s.id),s.status);
   for(const m of v.messages||[]){const content=incomingContent(m);if(!content||typeof m.from!=='string'||!/^\d{10,15}$/.test(m.from)||!m.id)continue;
    const age=Date.now()-Number(m.timestamp)*1000;if(!Number.isFinite(age)||age< -60000||age>10*60*1000)continue;
    const candidates=(await Promise.all(phoneAliases(m.from).map(p=>contacts.doc(hash(p)).get()))).filter(d=>d.exists);if(candidates.length!==1)continue;const ref=candidates[0].ref,c=await linkedContact(candidates[0].data() as Contact|undefined);
    if(!c||!authorized(c,c.tenantId))continue;
    const job=jobs.doc(hash(String(m.id))),rate=db.collection('whatsappAssistantRates').doc(ref.id);
    await db.runTransaction(async tx=>{const existing=await tx.get(job),r=(await tx.get(rate)).data();if(existing.exists)return;const window=Math.floor(Date.now()/60000),day=Math.floor(Date.now()/86400000),count=r?.window===window?r.count:0,daily=r?.day===day?r.daily:0;if(count>=5||daily>=100)return;
-    tx.set(rate,{window,day,daily:daily+1,count:count+1});tx.create(job,{tenantId:c.tenantId,contactId:ref.id,contactVersion:c.version,sourceMessageId:String(m.id),kind:'reply',...content,status:'queued',createdAt:Timestamp.now()});});
+    tx.set(rate,{window,day,daily:daily+1,count:count+1});tx.create(job,{tenantId:c.tenantId,contactId:ref.id,contactVersion:c.version,sourceMessageId:String(m.id),kind:'reply',...content,status:'queued',healthVersion:1,recipientHint:maskDeliveryRecipient(c.phone),createdAt:Timestamp.now()});});
   }
  }
  res.sendStatus(200);
 });
-async function validContact(job:any){const c=await linkedContact((await contacts.doc(job.contactId).get()).data() as Contact|undefined);return c&&authorized(c,job.tenantId)&&c.version===job.contactVersion&&(await db.collection('tenants').doc(job.tenantId).get()).data()?.status==='active'?c:null;}
+async function validContact(job:any){const c=await linkedContact((await contacts.doc(job.contactId).get()).data() as Contact|undefined,job.kind==='mandate-alert'?'mandate-alert':job.kind==='legislative-alert'?'legislative-alert':undefined);return c&&authorized(c,job.tenantId)&&c.version===job.contactVersion&&(await db.collection('tenants').doc(job.tenantId).get()).data()?.status==='active'?c:null;}
 const conversations=db.collection('whatsappAssistantConversations');
 async function conversationFor(c:Contact,contactId:string){
  const d=(await conversations.doc(contactId).get()).data();
@@ -248,11 +255,22 @@ async function createParliamentAgenda(job:any,c:Contact,draft:any){
   return true;
  });
 }
+async function legislativeJobAllowed(job:any) {
+ if(!mandatoLegislativeEnabled.value())return false;
+ const monitor=(await db.doc(`mandatoLegislative/${job.tenantId}/monitors/${job.monitorId}`).get()).data();
+ if(!monitor?.enabled||monitor.revision!==job.monitorRevision||!monitor.whatsappContactIds?.includes(job.contactId))return false;
+ try {
+  const actor=await db.runTransaction(tx=>readMandatoAuthorization(db,tx,job.operatorUid),{readOnly:true});
+  if(actor.tenantId!==job.tenantId)return false;
+  assertMandatoOperationalAction(actor.actor,'legislativo.monitores.manage',actor.tenantId);
+  return true;
+ } catch(error) { if(error instanceof MandatoPolicyError)return false; throw error; }
+}
 export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whatsappAssistantJobs/{jobId}',retry:false},async event=>{
  if(!event.data)return;const ref=event.data.ref;
- const job=await db.runTransaction(async tx=>{const d=(await tx.get(ref)).data();if(d?.status!=='queued')return null;tx.update(ref,{status:'processing'});return d;});if(!job)return;
+ const job=await db.runTransaction(async tx=>{const d=(await tx.get(ref)).data();if(d?.status!=='queued')return null;tx.update(ref,{status:'processing',healthVersion:1,updatedAt:Timestamp.now()});return d;});if(!job)return;
  try{
-  const cfg=await config();let c=await validContact(job);if(!cfg.enabled||!c){await ref.update({status:'cancelled'});return;}
+  const cfg=await config();let c=await validContact(job);if(!cfg.enabled||!c){await ref.update({status:job.kind==='legislative-alert'&&!cfg.enabled&&c?'blocked_configuration':'cancelled',healthVersion:1,updatedAt:Timestamp.now()});return;}
   let payload:any;let requiredModule:Module|undefined;
   if(job.kind==='alert'){
    requiredModule='emendas';
@@ -261,6 +279,11 @@ export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whats
    const eventAt=Number(job.eventObservedAt||0);
    if(!cfg.alertTemplate||!subscription.enabled||eventAt>0&&subscription.enabledAt>eventAt||!c.modules.includes('emendas')){await ref.update({status:'cancelled'});return;}
    payload={type:'template',template:{name:cfg.alertTemplate,language:{code:'pt_BR'},components:[{type:'body',parameters:[job.clientName,job.amendment,job.source,job.sourceStatus,job.date].map(text=>({type:'text',text:String(text||'Não informado').slice(0,200)}))}]}};
+  }else if(job.kind==='legislative-alert'){
+   requiredModule='comunicacao';
+   if(!await legislativeJobAllowed(job)){await ref.update({status:'cancelled'});return;}
+   if(!cfg.mandateAlertTemplate){await ref.update({status:'blocked_configuration',healthVersion:1,updatedAt:Timestamp.now()});return;}
+   payload={type:'template',template:{name:cfg.mandateAlertTemplate,language:{code:'pt_BR'},components:[{type:'body',parameters:[job.clientName,'Alerta legislativo · '+job.topic,job.title,job.source+' · '+job.date,job.url].map(text=>({type:'text',text:String(text||'Não informado').slice(0,200)}))}]}};
   }else if(job.kind==='mandate-alert'){
    requiredModule='comunicacao';
    const saved=(await whatsappPreferenceRef(db,job.tenantId,job.contactId).get()).data();
@@ -353,7 +376,7 @@ export const processAssistantWhatsApp=onDocumentCreated({...opts,document:'whats
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
    const priorQuery=context?.action==='consult'?context.query:null;
    const territorialClarification=c.modules.includes('emendas')?budgetTerritoryClarification(question,priorQuery):undefined;
-   const amendmentIntent=executiveBudgetContinuation(question,priorQuery,context?.nextOffset??0)??executiveBudgetQuestion(question,priorQuery)??reportContinuation(question,priorQuery)??amendmentQuestion(question,priorQuery);
+   const amendmentIntent=savedQuestion(question,priorQuery)??executiveBudgetContinuation(question,priorQuery,context?.nextOffset??0)??executiveBudgetQuestion(question,priorQuery)??reportContinuation(question,priorQuery)??amendmentQuestion(question,priorQuery);
    const personalIntent=subject==='personal'?{module:'resultados',...(period.year?{year:period.year}:{}),...(period.turn?{turn:period.turn}:{})}:undefined;
    const directQuery=personalIntent??amendmentIntent;
    const choice=territorialClarification?JSON.stringify({kind:'clarify',reply:territorialClarification}):directQuery&&c.modules.includes(directQuery.module as Module)?JSON.stringify({action:'consult',query:directQuery}):await infer(cfg,[{role:'system',content:`Você interpreta pedidos para O Assessor; o backend autoriza e executa. Nunca responda fatos nem gere SQL, URL, credenciais, cliente ou login. Ferramentas autorizadas e sua cobertura:
@@ -383,6 +406,12 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
     await rememberConversation(c,job,intent!);
     await contextRef.delete();
     const data=await assistantData(c,module,query!);
+    if ("savedText" in data && typeof data.savedText === "string") {
+      reportData=data;
+      answer=data.savedText;
+      await rememberConversation(c,job,intent!);
+      await ref.update({module});
+    } else {
     reportData=amendmentExecutionData(data,query!);
      const execution=module==='emendas'&&reportData?renderAmendmentExecution(reportData):undefined;
      reportData=reportData??filterConsultation(data,query!);
@@ -392,8 +421,9 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
     const plan=overview||query?.format==='txt'||query?.view==='inventory'?undefined:await planConsultationAnswer(question,module,reportData,(messages,maxTokens)=>infer(cfg,messages,maxTokens));
     const page=executivePage??renderConsultationPage(module,applyConsultationAnswerPlan(reportData,plan));answer=overview??(module==='emendas'&&query?.view==='inventory'?amendmentInventory(data,query.rp):page.body);
     await rememberConversation(c,job,query?.view==='executive'?{action:'consult',query:(data as Awaited<ReturnType<typeof readAssistantBudgetExecutive>>).query}:intent!,page.nextOffset);await ref.update({module});
+    }
    }
-   if(query?.format==='txt'&&applyDeliveryPreference(query,question).format==='txt'&&module&&reportData){c=await validContact(job);if(!c||!authorized(c,job.tenantId,module)){await ref.update({status:'cancelled'});return;}const form=new FormData();form.set('messaging_product','whatsapp');form.set('file',new Blob([query?.view==='executive'?renderBudgetExecutive(reportData):module==='emendas'&&(query?.execution||query?.id||query?.documentCode)?renderAmendmentExecutionReport(reportData):renderReport(module,reportData)],{type:'text/plain'}),`relatorio-${module}.txt`);const upload=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/media`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`},body:form,signal:AbortSignal.timeout(30000)});if(!upload.ok)throw Error(`WhatsApp mídia HTTP ${upload.status}`);const media=await upload.json() as any;if(typeof media.id!=='string'||!/^\d+$/.test(media.id))throw Error('Relatório sem identificador de mídia.');payload={type:'document',document:{id:media.id,filename:`relatorio-${module}.txt`,caption:'Relatório do cliente vinculado ao seu telefone. Confira os limites e filtros no arquivo.'}};}else payload={type:'text',text:{body:answer.slice(0,4000)}};
+   if(query?.format==='txt'&&applyDeliveryPreference(query,question).format==='txt'&&module&&reportData){c=await validContact(job);if(!c||!authorized(c,job.tenantId,module)){await ref.update({status:'cancelled'});return;}const form=new FormData();form.set('messaging_product','whatsapp');form.set('file',new Blob([typeof reportData.savedText==='string'?reportData.savedText:query?.view==='executive'?renderBudgetExecutive(reportData):module==='emendas'&&(query?.execution||query?.id||query?.documentCode)?renderAmendmentExecutionReport(reportData):renderReport(module,reportData)],{type:'text/plain'}),`relatorio-${module}.txt`);const upload=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/media`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`},body:form,signal:AbortSignal.timeout(30000)});if(!upload.ok)throw Error(`WhatsApp mídia HTTP ${upload.status}`);const media=await upload.json() as any;if(typeof media.id!=='string'||!/^\d+$/.test(media.id))throw Error('Relatório sem identificador de mídia.');payload={type:'document',document:{id:media.id,filename:`relatorio-${module}.txt`,caption:'Relatório do cliente vinculado ao seu telefone. Confira os limites e filtros no arquivo.'}};}else payload={type:'text',text:{body:answer.slice(0,4000)}};
    }
    }
   }
@@ -409,20 +439,28 @@ Somente pode escrever na agenda do parlamentar, por pedido explícito. Nunca alt
    let current='';try{current=monitorIdentity(tenant?.parliamentarian).key;}catch{/* cancelled below */}
    if(current!==job.identityKey){await ref.update({status:'cancelled'});return;}
   }
-  await ref.update({status:'sending'});
+  if(job.kind==='legislative-alert'&&!await legislativeJobAllowed(job)){await ref.update({status:'cancelled'});return;}
+  await ref.update({status:'sending',healthVersion:1,recipientHint:maskDeliveryRecipient(c.phone)});
+  const providerId=await trackedWhatsAppSend(db,{key:'whatsapp-job:'+ref.id,tenantId:job.tenantId||null,source:job.kind||'assistant',recipient:c.phone},async()=>{
   const r=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:c.phone,...payload}),signal:AbortSignal.timeout(20000)});
-  if(!r.ok)throw Error(`WhatsApp HTTP ${r.status}`);const result=await r.json() as any;if(!result.messages?.[0]?.id)throw Error('WhatsApp sem identificador.');
-  await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();tx.update(ref,{status:['sent','delivered','read','failed'].includes(old?.status)?old!.status:'accepted',messageId:result.messages[0].id,processedAt:Timestamp.now(),text:'',audioId:'',audioSha256:''});});
- }catch(e){const current=(await ref.get()).data();await ref.update({status:current?.status==='sending'?'delivery_unknown':'failed',error:(e instanceof Error?e.message:'Falha na integração').slice(0,150),text:'',audioId:'',audioSha256:''});}
+  if(!r.ok)throw Object.assign(Error(`WhatsApp HTTP ${r.status}`),{sendRejected:true});const result=await r.json() as any;if(!result.messages?.[0]?.id)throw Error('WhatsApp sem identificador.');
+  return result.messages[0].id as string;
+  });
+  await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();tx.update(ref,{status:['sent','delivered','read','failed'].includes(old?.status)?old!.status:'accepted',messageId:providerId,processedAt:Timestamp.now(),text:'',audioId:'',audioSha256:''});});
+ }catch(e){const current=(await ref.get()).data();await ref.update({status:current?.status==='sending'&&!(e as any)?.sendRejected?'delivery_unknown':'failed',healthVersion:1,updatedAt:Timestamp.now(),error:(e instanceof Error?e.message:'Falha na integração').slice(0,150),text:'',audioId:'',audioSha256:''});}
 });
-export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,alert:any){
+export async function selectMandateWhatsAppRecipients(tenantId:string,alert:any){
  const cs=await contacts.where('tenantId','==',tenantId).get();
  const observedAt=alert.observedAt?.toMillis?.()||0;
- const eligible=(await Promise.all(cs.docs.map(async doc=>({doc,contact:await linkedContact(doc.data() as Contact),
+ return (await Promise.all(cs.docs.map(async doc=>({doc,contact:await linkedContact(doc.data() as Contact,'mandate-alert'),
   preference:whatsappPreference((await whatsappPreferenceRef(db,tenantId,doc.id).get()).data(),doc.data(),alert.category==='news'?'news':'official')}))))
   .filter(({contact,preference})=>!!contact&&authorized(contact,tenantId,'comunicacao')&&
    preference.enabled&&preference.enabledAt>0&&preference.enabledAt<=observedAt);
+}
+export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,alert:any){
+ const eligible=await selectMandateWhatsAppRecipients(tenantId,alert);
  if(!eligible.length)return 0;
+ const observedAt=alert.observedAt?.toMillis?.()||0;
  const cfg=await config();
  if(!cfg.enabled||!cfg.mandateAlertTemplate)throw Error('Template WhatsApp de Comunicação não configurado.');
  const tenant=(await db.collection('tenants').doc(tenantId).get()).data();
@@ -431,12 +469,28 @@ export async function queueMandateWhatsAppAlerts(tenantId:string,eventId:string,
  for(const {doc,contact:c} of eligible){
   if(!c)continue;
   const ref=jobs.doc(hash(`${tenantId}:${eventId}:${doc.id}:mandate-alert`));
-  try{const sourceUrl=String(alert.url||'');await ref.create({tenantId,identityKey:alert.identityKey,contactId:doc.id,contactVersion:c.version,kind:'mandate-alert',status:'queued',createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:String(tenant?.clientName||tenant?.name||'Cliente'),category:alert.category,title:String(alert.title||'').slice(0,200),source:alertSource,date:String(alert.publishedAt||'').slice(0,10),url:sourceUrl.length<=200?sourceUrl:'Abra o alerta na seção Comunicação do painel'});queued++;}
+  try{const sourceUrl=String(alert.url||'');await ref.create({tenantId,identityKey:alert.identityKey,eventId,userId:c.userId,contactId:doc.id,contactVersion:c.version,kind:'mandate-alert',status:'queued',healthVersion:1,recipientHint:maskDeliveryRecipient(c.phone),createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:String(tenant?.clientName||tenant?.name||'Cliente'),category:alert.category,title:String(alert.title||'').slice(0,200),source:alertSource,date:String(alert.publishedAt||'').slice(0,10),url:sourceUrl.length<=200?sourceUrl:'Abra o alerta na seção Comunicação do painel'});queued++;}
   catch(error:any){if(error.code!==6&&error.code!=='already-exists')throw error;}
  }
  return queued;
 }
-export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contactId:string,kind:'amendments'|'programs'|'official'|'news',clientName:string,scenarioLabel?:string,detail?:string){
+/** Explicit administrative channel test; it contains no domain event or subscription change. */
+export async function sendDeliveryHealthWhatsAppTest(tenantId:string,userId:string,contactId:string){
+ const stored=(await contacts.doc(contactId).get()).data() as Contact|undefined;
+ const fail=(message:string,deliveryState='failed'):never=>{throw Object.assign(new HttpsError('failed-precondition',message),{beforeSend:true,deliveryState});};
+ if(!stored||stored.tenantId!==tenantId||stored.userId!==userId)fail('Contato indisponível neste gabinete.');
+ const contact=await linkedContact(stored,'delivery-test');
+ if(!contact||!contact.enabled||!contact.consent)fail('Contato sem consentimento ou acesso ativo.');
+ const cfg=await config(),template=cfg.mandateAlertTemplate||cfg.alertTemplate;
+ if(!cfg.enabled||!cfg.phoneNumberId||!cfg.metaToken||!template)fail('Configure o canal e o template de teste do WhatsApp.','blocked_configuration');
+ const parameters=['Mandato Prime','Teste de entrega','Teste administrativo solicitado','Saúde de entregas','Nenhuma ocorrência ou assinatura foi alterada'];
+ const response=await fetch(`https://graph.facebook.com/v23.0/${cfg.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${cfg.metaToken}`,'Content-Type':'application/json'},
+  body:JSON.stringify({messaging_product:'whatsapp',to:contact!.phone,type:'template',template:{name:template,language:{code:'pt_BR'},components:[{type:'body',parameters:parameters.map(text=>({type:'text',text}))}]}}),signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw Object.assign(Error(`WhatsApp HTTP ${response.status}`),{sendRejected:true});
+ const result=await response.json() as {messages?:{id?:string}[]};if(!result.messages?.[0]?.id)throw Error('Aceite do WhatsApp não confirmado.');return result.messages[0].id;
+}
+
+export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contactId:string,kind:'amendments'|'programs'|'official'|'news',clientName:string,scenarioLabel?:string,detail?:string,deliveryKey?:string){
  const snapshot=await contacts.doc(contactId).get();
  const stored=snapshot.data() as Contact|undefined;
  if(!stored||stored.tenantId!==tenantId||stored.userId!==userId)throw Error('Selecione um WhatsApp vinculado ao seu login.');
@@ -458,20 +512,22 @@ export async function sendAlertTestWhatsApp(tenantId:string,userId:string,contac
  const parameters=isMandate
   ?[clientName,label,`Alerta de teste · ${scenarioLabel||label}`,`Painel de alertas · ${today}`,'Abra o painel para conferir o teste']
   :[clientName,`${label} de teste`,detail||'Painel de alertas',scenarioLabel||'Envio de teste',today];
+ return trackedWhatsAppSend(db,{key:deliveryKey,tenantId,source:'legacy_delivery_test',recipient:contact.phone,test:true},async()=>{
  const response=await fetch(`https://graph.facebook.com/v23.0/${configNow.phoneNumberId}/messages`,{
   method:'POST',headers:{Authorization:`Bearer ${configNow.metaToken}`,'Content-Type':'application/json'},
   body:JSON.stringify({messaging_product:'whatsapp',to:contact.phone,type:'template',template:{name:template,language:{code:'pt_BR'},components:[{type:'body',parameters:parameters.map(value=>({type:'text',text:value}))}]}}),
   signal:AbortSignal.timeout(20000),
  });
- if(!response.ok)throw Error(`WhatsApp HTTP ${response.status}`);
+ if(!response.ok)throw Object.assign(Error(`WhatsApp HTTP ${response.status}`),{sendRejected:true});
  const result=await response.json() as {messages?:{id?:string}[]};
  if(!result.messages?.[0]?.id)throw Error('WhatsApp não confirmou a aceitação.');
  return result.messages[0].id;
+ });
 }
 export async function queuePaymentWhatsAppAlertsForEvent(tenantId:string,eventId:string,scope:string){
  const noticeSnapshot=await db.collection('amendmentMonitors').doc(tenantId).collection('notifications').doc(eventId).get();
  const notice=noticeSnapshot.data(),row=notice?.row,tenant=(await db.collection('tenants').doc(tenantId).get()).data();
- if(tenant?.status!=='active'||!notice||notice.scope!==scope||!paymentAlert(row))return 0;
+ if(tenant?.status!=='active'||!notice||notice.scope!==scope||!isAmendmentChangeAlert(notice)||!paymentAlert(row))return 0;
  const cfg=await config();
  if(!cfg.enabled||!cfg.alertTemplate)throw Error('Template WhatsApp de Emendas não configurado.');
  const observedAt=notice.createdAt?.toMillis?.()||0;
@@ -485,7 +541,7 @@ export async function queuePaymentWhatsAppAlertsForEvent(tenantId:string,eventId
   const currentData=await assistantData(c,'emendas');
   if(!('scopes' in currentData)||!currentData.scopes.includes(scope))continue;
   const ref=jobs.doc(hash(`${doc.id}:${notice.scope}:${row.source}:${row.id}`));
-  try{await ref.create({tenantId,contactId:doc.id,contactVersion:c.version,kind:'alert',status:'queued',createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:tenant.clientName||tenant.name||'Cliente',amendment:row.amendment,source:'Portal da Transparência',sourceStatus:row.status,date:row.date});queued++;}
+  try{await ref.create({tenantId,contactId:doc.id,contactVersion:c.version,kind:'alert',status:'queued',healthVersion:1,recipientHint:maskDeliveryRecipient(c.phone),createdAt:Timestamp.now(),eventObservedAt:observedAt,clientName:tenant.clientName||tenant.name||'Cliente',amendment:row.amendment,source:'Portal da Transparência',sourceStatus:row.status,date:row.date});queued++;}
   catch(error:any){if(error.code!==6&&error.code!=='already-exists')throw error;}
  }
  return queued;
@@ -501,7 +557,7 @@ export const queueAssistantPaymentAlerts=onSchedule({...opts,schedule:'every 10 
   const cutoff=Math.max(preference.enabledAt,Date.now()-24*3600000),root=db.collection('amendmentMonitors').doc(c.tenantId);
   const scopes=new Set('scopes' in currentData?currentData.scopes:[]);
   const notices=await root.collection('notifications').where('createdAt','>=',Timestamp.fromMillis(cutoff)).get();
-  for(const n of notices.docs){const notice=n.data(),row=notice.row;if(!scopes.has(notice.scope)||!paymentAlert(row))continue;
+  for(const n of notices.docs){const notice=n.data(),row=notice.row;if(!scopes.has(notice.scope)||!isAmendmentChangeAlert(notice)||!paymentAlert(row))continue;
    const ref=alertDeliveryRef(db,c.tenantId,'amendment_payment',n.id);
    try{await ref.create(deliveryIntent(c.tenantId,'amendment_payment',n.id,{scope:notice.scope}));}
    catch(error:any){if(error.code!==6&&error.code!=='already-exists')throw error;}

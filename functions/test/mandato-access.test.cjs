@@ -1,6 +1,18 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { resolveMandatoAccess } = require('../lib/mandato-access');
+const { resolveMandatoAccess, rethrowMandatoAccessRuntimeFailure } = require('../lib/mandato-access');
+
+test('falha OAuth local exige reautenticação sem expor diagnóstico bruto', () => {
+  const cause = {code: 2, message: 'Getting metadata from plugin failed with error: {"error":"invalid_grant","error_subtype":"invalid_rapt"}'};
+  assert.throws(() => rethrowMandatoAccessRuntimeFailure(cause), error => {
+    assert.equal(error.code, 'failed-precondition');
+    assert.deepEqual(error.details, {reason:'RUNTIME_REAUTH_REQUIRED'});
+    assert.doesNotMatch(error.message, /invalid_grant|invalid_rapt/);
+    return true;
+  });
+  const unrelated = Error('outra falha');
+  assert.throws(() => rethrowMandatoAccessRuntimeFailure(unrelated), error => error === unrelated);
+});
 
 function fixture(profile = { active: true, role: 'admin', tenantId: 'gabinete-a' }, tenant = { status: 'active', systemMode: 'mandate' }, guard) {
   const reads = [];

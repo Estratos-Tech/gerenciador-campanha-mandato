@@ -17,7 +17,7 @@ function load(filename,overrides={}){
 }
 function createStore(){
  const records=new Map(),writes=[],failures=[];
- function snapshot(ref){return {id:ref.id,ref,exists:records.has(ref.path),data:()=>records.get(ref.path)};}
+ function snapshot(ref){return {id:ref.id,ref,exists:records.has(ref.path),data:()=>records.get(ref.path),get:field=>field.split(".").reduce((value,key)=>value?.[key],records.get(ref.path))};}
  function write(p,data,update=false,create=false){
   validateUserInput('data',data,'Firestore document',false);
   const fail=failures.find(f=>f.remaining&&f.match(p));if(fail){fail.remaining--;throw Error(fail.message||'Injected persistence failure');}
@@ -30,9 +30,10 @@ function createStore(){
  const db={collection,doc,runTransaction:async task=>{const b=batch(),result=await task({...b,get:ref=>ref.get(),getAll:async(...refs)=>Promise.all(refs.filter(r=>!Object.hasOwn(r,'fieldMask')).map(r=>r.get()))});await b.commit();return result;},batch};
  return {db,records,writes,failures};
 }
-function instance(store,tenant='review-a'){
+function instance(store,tenant='review-a',options={}){
  const key=Buffer.alloc(32,1),root='amendmentMonitors/'+tenant,source=root+'/sources/2026-investsus-fns',scope=digest(['TEST AUTHOR',2026,'4360']);
- const fns=load('amendments-fns'),sector=load('amendments-sector',{'./amendments-fns':fns});
+ const fns=load('amendments-fns');
+ const sector=load('amendments-sector',{'./amendments-fns':options.disableFns?{...fns,fnsForAmendment:async()=>[]}:fns});
  const fnas=nativeRequire('./amendments-fnas');
  const row=fns.normalizeFnsProposal(fixture,code,2026,cnpj)[0];
  const siopRow={id:'siop-a',source:'siop',amendment:code,beneficiary:cnpj,budgetUnit:'36901',date:'',status:'Indicação',amount:100,payment:false,detail:''};
@@ -45,17 +46,17 @@ function instance(store,tenant='review-a'){
   'firebase-functions/v2/https':{HttpsError,onCall:(_o,h)=>h},'firebase-functions/v2/scheduler':{onSchedule:(_o,h)=>h},
   './observability':{runObservedOperation:async(_meta,task)=>task(),currentOperation:()=>({operationId:'operation-fixture'}),recordIntegrationFailure:async failure=>{control.observedFailures=(control.observedFailures||[]).concat(failure);},recordIntegrationDeferral:async deferral=>{control.observedDeferrals=(control.observedDeferrals||[]).concat(deferral);},recordLineageStep:async()=>{},recordCacheObservation:()=>{}},
   './amendment-scope':{clientMandates:async()=>({years:[2026]}),clientAuthor:async()=>({name:'TEST AUTHOR',authorCode:'4360',year:2026})},
-  './amendments-core':{...core,json:async()=>({data_ultima_atualizacao:'2026-01-01T00:00:00'}),siop:async()=>control.siopRows,transparencia:async()=>[],transferegov:async()=>[],transferPages:async()=>[]},
+  './amendments-core':{...core,json:async()=>({data_ultima_atualizacao:'2026-01-01T00:00:00'}),siop:async()=>{if(control.siopError)throw control.siopError;return control.siopRows;},transparencia:async()=>[],transferegov:async()=>[],transferPages:async()=>[]},
   './amendments-public-portal':{PUBLIC_PORTAL_VERSION:'portal-public-csv-v2-action-unit-names',collectPublicPortal:async()=>{if(control.publicFailure)throw Error('Synthetic public source failure');return {rows:control.publicRows||[],sourceVersions:{summary:'fixture',documents:'fixture'},sourcePublishedAt:'2026-01-01T00:00:00Z'};}},
   './amendments-parcerias':{PARCERIAS_OPERATIONAL_VERSION:'parcerias-operational-v2',operationalParcerias:async()=>control.publicBeneficiaries||[]},
   './amendments-discricionarias':{collectDiscretionaryProposals:async()=>[]},
   './amendments-public-transfers':{PUBLIC_TRANSFER_VERSION:'public-transfers-v1',publicBeneficiaries:async()=>control.publicBeneficiaries||[],publicPlanHistory:async()=>[]},
   './amendments-public-impediments':{PUBLIC_IMPEDIMENT_VERSION:'public-impediments-dated-v1',publicImpediments:async()=>({rows:[],sourcePublishedAt:'2026-05-20T00:00:00Z',reportUrl:'https://www.gov.br/planejamento/fixture'})},
-  './amendments-collective':{collectiveMonitor:async()=>[]},
+  './amendments-collective':{collectiveMonitor:async()=>[],collectiveMonitorSnapshot:async()=>({rows:[],sources:[],partial:false})},
   './amendments-fns':fns,
   './amendments-fnas':fnasAdapter,
   './amendments-sector':{...sector,collectSectorMonitor:async(...args)=>{control.sectorCalls++;return control.loader(...args);}},
-  './transfer-programs':{transferPrograms:async()=>control.programRows,addExplicitProgramMatches:async rows=>{if(control.programLinkFailure)throw Error('Synthetic program-link failure');return rows;},failedProgramSnapshot:transferProgramsModule.failedProgramSnapshot,matchTransferPrograms:rows=>rows,openProgramBaselineChanges:transferProgramsModule.openProgramBaselineChanges,previousProgramBaseline:transferProgramsModule.previousProgramBaseline}
+  './transfer-programs':{repairTransferProgramText:transferProgramsModule.repairTransferProgramText,transferPrograms:async()=>control.programRows,addExplicitProgramMatches:async rows=>{if(control.programLinkFailure)throw Error('Synthetic program-link failure');return rows;},failedProgramSnapshot:transferProgramsModule.failedProgramSnapshot,matchTransferPrograms:rows=>rows,openProgramBaselineChanges:transferProgramsModule.openProgramBaselineChanges,previousProgramBaseline:transferProgramsModule.previousProgramBaseline}
  };
  const module=load('amendments',overrides);
  if(!store.records.has(root)){

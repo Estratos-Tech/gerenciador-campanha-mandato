@@ -6,6 +6,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { bankConfig, environment, saveBankConfig, settingsSummary } from './bb-bank-settings';
 import { object } from './bb-pix-core';
+import { isMandatoPlatformAdmin } from './mandato-access';
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 const master = defineSecret('BB_BANK_CONFIG_KEY');
@@ -30,9 +31,7 @@ async function authorize(request: CallableRequest) {
   await requireLegacyMandatoBoundary(db,request.auth.uid,tenantId);
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(tenantId))
     throw new HttpsError('invalid-argument', 'Informe a campanha.');
-  const platformAdmin =
-    profile.platformRole === 'platform_admin';
-  if (!platformAdmin && profile.tenantId !== tenantId)
+  if (!isMandatoPlatformAdmin(profile) && profile.tenantId !== tenantId)
     throw new HttpsError(
       'permission-denied',
       'Esta campanha não pertence ao seu acesso.',

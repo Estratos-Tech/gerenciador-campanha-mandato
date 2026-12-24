@@ -1,5 +1,5 @@
-import { ScreenRouter } from "@/components/ScreenRouter";
+import { redirect } from "next/navigation";
 
 export default function HomePage() {
-  return <ScreenRouter slug="dashboard-executivo" />;
+  redirect("/meu-perfil");
 }

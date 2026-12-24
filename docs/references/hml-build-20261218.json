@@ -1,0 +1,343 @@
+{
+  "cacheId": "qlhmcbmcc6ryjt7a0hbchlrdu",
+  "buildId": "KRwxMPp1dojMj9eBQrMIv",
+  "staticFilesMatched": 47,
+  "hashes": [
+    {
+      "file": "/KRwxMPp1dojMj9eBQrMIv/_buildManifest.js",
+      "sha256": "9476e0afd3f9da68a64e6ec58631191fd3eaca62c9f5a377e7517fe9a89e59ea"
+    },
+    {
+      "file": "/KRwxMPp1dojMj9eBQrMIv/_clientMiddlewareManifest.js",
+      "sha256": "5483e3295dc35dfe29ea932efc85341c916f10ff78ff5b0e965e003710893a4a"
+    },
+    {
+      "file": "/KRwxMPp1dojMj9eBQrMIv/_ssgManifest.js",
+      "sha256": "678f6ce2cb80b1fe72fc67e7412be6e2ab6ada083111b64f7c40d35e3cba5e00"
+    },
+    {
+      "file": "/chunks/0cz1d0mv5g_q7.js",
+      "sha256": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683"
+    },
+    {
+      "file": "/chunks/0iav4n6chi-ja.css",
+      "sha256": "9cefeadf8dd1dae5fcc7a45ad2e938ea6c38d19f1bc5c343db8fd8a8677b80ac"
+    },
+    {
+      "file": "/chunks/0n-374s-ohxuc.js",
+      "sha256": "58463bb6f225cbb716d13f86dac4720a1a98a6e6084cd8db8d4b5fbba706234f"
+    },
+    {
+      "file": "/chunks/0sftkbpbum_4r.js",
+      "sha256": "e89e2d93fe26e50edf686a2ec678c97aad99c30396827c4c62a619d2b72a09fb"
+    },
+    {
+      "file": "/chunks/0u2mh2zetmmsk.js",
+      "sha256": "0ba6edd67f3af3007d5bba21f8faba98cb9a591bf005b0a9c31e1fb5cd660a10"
+    },
+    {
+      "file": "/chunks/0w850m_86bagh.js",
+      "sha256": "28b8d573e02f10bce56b666b0185d89dccfd61715c1327a267dbbdf2ff524435"
+    },
+    {
+      "file": "/chunks/0y_pb-xzk4oiz.js",
+      "sha256": "1b25ca9baad3d4a10b7db4e88ae86022f28f600207a285e58099ddf2c03cc6c2"
+    },
+    {
+      "file": "/chunks/16zitrma7tiz0.js",
+      "sha256": "e035dbf3d3eb3dde0a5f10c06e8e2e73fa6261cd5bed8b964c4413fae968df7c"
+    },
+    {
+      "file": "/chunks/1fz_ev3j0c-a0.css",
+      "sha256": "70516aa4a175197a65054d6e9a85957d7ddf4b51b973c51a47516f15e722e854"
+    },
+    {
+      "file": "/chunks/1kfydxc0x08si.js",
+      "sha256": "50ff266c931b35ca592092b8012392e0ba3c681a2cd1d6bc9eac49ce97c8f242"
+    },
+    {
+      "file": "/chunks/1nopgqryc60x6.js",
+      "sha256": "124efa96ae1b7bbf136124b844b8574846d8ac8240b289f37db48cb125178dec"
+    },
+    {
+      "file": "/chunks/1w2sv-9r_refp.css",
+      "sha256": "7daf981fd66a678e8b3d79ec96bdf88ad744eae6d1e34be23cf496d89005429c"
+    },
+    {
+      "file": "/chunks/1w9n81h70ue-5.css",
+      "sha256": "0e9b37c53e072b72c8f2779749c14e73ad3f470a4c2302a802d48e36e677db95"
+    },
+    {
+      "file": "/chunks/258s1l28bk-bf.js",
+      "sha256": "a9c890b76d8c47f6733767865bdeb5c884dfe40676d24e29486cb3a14a7a78a2"
+    },
+    {
+      "file": "/chunks/28kvvvqrr8tmq.js",
+      "sha256": "93872d0d0d2d835b2d3d821fc7431e0090ae3f9ee973cae701d74e4f5237a0ab"
+    },
+    {
+      "file": "/chunks/2dnkf_zaqd1xa.css",
+      "sha256": "5acfb61ca0371c9a7a070f86e9332744b207bf70b8deb2bc8b77635f970f0a23"
+    },
+    {
+      "file": "/chunks/2rcdl_b5kjdxx.js",
+      "sha256": "028b86396ebd54b588a9f8c1bbadf4806ce30d714ddd4d241b5bc03a26354f2b"
+    },
+    {
+      "file": "/chunks/34p_bt683ztea.js",
+      "sha256": "433f1bc1c714f61c297da8c9dbe95e2fae9ccfcce79952b46cab3f96885849c4"
+    },
+    {
+      "file": "/chunks/3bw_4bw6y9f3d.css",
+      "sha256": "4eddd30ad756e992758fd4b08b10b8676eafb61fb18eaa98ce852facffe46088"
+    },
+    {
+      "file": "/chunks/3cw4sif8d92mb.js",
+      "sha256": "a585a6e89c64b99127b9901535ad775db6d8786d6b8092df84af5ca7633e2e02"
+    },
+    {
+      "file": "/chunks/3d47z98hrqi74.js",
+      "sha256": "f1639e3f4b4b53a3de451eeb5ed4d4d39d9ed1e6f5a27da93352e2049e21a605"
+    },
+    {
+      "file": "/chunks/3dbzg4unaemut.js",
+      "sha256": "41ab553d70907911a8be94909b639c715aa6c538b83084d883c415eb7af02796"
+    },
+    {
+      "file": "/chunks/3iqjm4cbg7q85.js",
+      "sha256": "6aae504fe9fd50555408345f1d12659fabb553e2d87a46e74e79b7aadd0de17e"
+    },
+    {
+      "file": "/chunks/442aw7_uursu1.js",
+      "sha256": "22707839363adf58b91a1a35ca1c70e80589bbb45e36b715cb57970caa3e169f"
+    },
+    {
+      "file": "/chunks/451b42mtvv_wg.css",
+      "sha256": "6a320db8ee5abd186dfdca91f93b1c3c85247e6ae1ecf313e0ba8ad084312416"
+    },
+    {
+      "file": "/chunks/turbopack-2lihmh2pdnr2x.js",
+      "sha256": "8425ce667e25694132262149b9a5bee7399eba67843103caf91300c383bf20d1"
+    },
+    {
+      "file": "/media/12d4e8c1f08b4a66-s.0e__wj8580tc5.woff2",
+      "sha256": "a16f29d7d2a21a4f9b3249a82eb2725ed5bdb91500dfb5c4758977de27477f20"
+    },
+    {
+      "file": "/media/2cf64c6f76ce7c1a-s.1vqi-k1w20m2i.woff2",
+      "sha256": "f72e6bfa20177f128b7d70aa587540ebcb6e73a388a4e6f146d877721af0680b"
+    },
+    {
+      "file": "/media/2eabde602c2ea8bd-s.016_c6f56w-54.woff2",
+      "sha256": "7628e30c5954b97d34fc8086868ac9aa8ccb36b01135ef84217506755682efaa"
+    },
+    {
+      "file": "/media/3d3978563ae3a09d-s.0l8w208wxq0b6.woff2",
+      "sha256": "1932849ebef7791733ea0d5c776682404405972ca981bb307652585224b8d3c0"
+    },
+    {
+      "file": "/media/449ca871b3feda0d-s.40cuxcnm0oaf2.woff2",
+      "sha256": "b79dfca183e19e3577c90b4add05baa6a75716d5e58bf61af6630a7412f57602"
+    },
+    {
+      "file": "/media/50045f7d80f7381d-s.0vbhejztomta0.woff2",
+      "sha256": "988c861cdcf9e94e466878631c72c27397b589f848aa6cc35a8d529238a3ca26"
+    },
+    {
+      "file": "/media/55c1635ac04d2af7-s.0o146vuhj0hlr.woff2",
+      "sha256": "3d4fe0b00fe09b7b14c45e9e9624bbdb9d5d4e8762c92439ae2922b689736c45"
+    },
+    {
+      "file": "/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "sha256": "b7d69bafd0704aab5f420a560e89d7d1d9794670d298c0f9c643313cc15fbe38"
+    },
+    {
+      "file": "/media/7c52e903be9475d0-s.374pt361uf0i1.woff2",
+      "sha256": "5c1368cd7e58bef125af1148b03939442a276e2d030c1482bd4515bd85f09e00"
+    },
+    {
+      "file": "/media/9f5a2b9f13a4ecbb-s.35a5cae5tspm2.woff2",
+      "sha256": "0303e02b53b0298fb26a0193941a2e8754f0f9a9fce50d90b178d8da3424873f"
+    },
+    {
+      "file": "/media/b421b8e2d365b903-s.43u5tn_wmp7tb.woff2",
+      "sha256": "feba30dcf7c8f227a19255909161c02f159a6f637754babf6d1718d695f543a9"
+    },
+    {
+      "file": "/media/c40ab104e8736d09-s.40nt-n84502dc.woff2",
+      "sha256": "aa031584c23259a29684cd3a10827d44864fbcf3e1d60752e967ae296752a0dc"
+    },
+    {
+      "file": "/media/cabb10e1d7cbc7c1-s.10u7vx61f1ie7.woff2",
+      "sha256": "5c913fc1b1f86f4b475e5df45a796aa480d1f7f0891ed6f1a5991d6d1be887c3"
+    },
+    {
+      "file": "/media/cbd71410ee45994d-s.19n67_thuu7m9.woff2",
+      "sha256": "1954e099c19e7e8eb50d644339b34552351d8851da8d6830158be848990a3290"
+    },
+    {
+      "file": "/media/cfe9c2fe62ba3ef4-s.32x6y39z_3rlw.woff2",
+      "sha256": "5f0b6a188c6e7e0be0dae66440ebf35e9d2bb44975c087ca94031d43a97dbdbc"
+    },
+    {
+      "file": "/media/d8aeca813a9ab546-s.p.18rizl4rsrl42.woff2",
+      "sha256": "cd8db90cd950e26bc8761f65d323588bd5cd112d326d6d322bc7c8ea86771215"
+    },
+    {
+      "file": "/media/de6e71f3e1b49215-s.p.2s-4kwv_nqb0b.woff2",
+      "sha256": "2c935ccea0efa74f1d034628790a2aebfe2ccb6f5d60e8f5b224366066e10188"
+    },
+    {
+      "file": "/media/ec33ee2db8337cf3-s.3fktc8x8zr9e8.woff2",
+      "sha256": "67278d9f80ca49fbd23c1be15a0e541eb8fd4480ef4b48a4594ee48cf181039b"
+    }
+  ],
+  "imageDigest": "sha256:c73a22b0abbcc429add2f86940f44c6ba9ac48da30d71adae7553838e518bb1d",
+  "revision": "mandato-prime-frontend-hml-00001-q59",
+  "originalSourceFiles": 143,
+  "sourceHashes": {
+    "src/lib/firebaseSchemas.ts": "c2442b9e0cbd724f30b1af95eda32e90b0c448d71c0f803d2361b19da9efa302",
+    "src/lib/firestoreErrors.ts": "10d4a393e7eb670d05a76757f1091af3555465536bf9fc01ba71af20f9d6fd4e",
+    "src/lib/tse-results.ts": "9046b492b16254ee893e802979b61a62cdca90cd8275cac580ef08fbefd9cc2a",
+    "src/lib/mockData.ts": "d9e562d0bbbb678bebf9ce16d435f675f2455f16daa08cfaf3295a6511b6e9f1",
+    "src/lib/propostasData.ts": "850678fd8d9994e36387b9f57ab759b3a308488149d73590b35ecfe5f62ccbe8",
+    "src/lib/navigation.ts": "59c492fa801f111ebea6a94221e5ae6dc80390be6a7d943a7d458a85f731237c",
+    "src/lib/legacy-dashboard.ts": "24612bfdd78864c40b512f0dcdd672fba7591e4eb376b4d260ba03f70d560db1",
+    "src/lib/territory-map-labels.ts": "bd31a3019c02137edec918fe8b44fd3b9b360437b1cf084b0e7de108f841bd02",
+    "src/lib/df-administrative-regions.json": "bcc19cc29b07916c550729e3249af1dee3414be5da476877f137f6d58bb39012",
+    "src/lib/permission-pages.ts": "7ce89d00715d1581f44eabc25e2fdd12aaab5cc4feb63462831f26e1d75b1e4b",
+    "src/lib/mandato-budget-pdf.ts": "ef13d423f71d36d398e26b3c2cdafdeae5c05d06a079a1cac8db655b89fd02b5",
+    "src/lib/amendment-consultation.ts": "2024fd0b63e9401ee073fceef46439a0562f7028302a521732285e32398df2f2",
+    "src/lib/budgetLiveAdapter.ts": "5f9d815703bbf7432aea28949a6ab4b84404b72b7f34685842fd46f9e15b0042",
+    "src/lib/budgetDashboardData.ts": "4181416dbdba6879109a887b5a8f19f292f17841fdcc9a5e5803393fc012fe09",
+    "src/lib/firebase.ts": "cfda0e72d214979cf5457ea5c423d4e48b41301520e127daf6f76479603b92a4",
+    "src/lib/territory-data.ts": "af91367726f35c792d0b8533f8e9863c4dbf28a6b3d6478ff27f7b50768d2e51",
+    "src/lib/mandato-review-pdf.ts": "2c22c79aaa1d219a2d914884ef76fee84f0cf5afd736c62a62469c2014d557e5",
+    "src/lib/beneficiaries.ts": "c2dd22dd57c3ab0993ffe7dfc9d8802f0237a93d9786a9e9213c468769e3a0b2",
+    "src/lib/backend/programs.ts": "20c534705446d2dba3ff2f48165cf5f6efc8ead1a029aa24a706ae80e8eead40",
+    "src/lib/backend/tracking.ts": "a0820d94902ee5f299ad4bb7c4db4c5a0fcb65018fbaa1c89dfc9d583ab38ce8",
+    "src/lib/backend/leader-registration.ts": "358b7426ff5a04462e53c044d195619aef2a9e2c9043d104f5549d6c3c02c9f7",
+    "src/lib/backend/amendment-coverage.ts": "a1f6a5f76c9bc9533f91183c5da9992f85c248b85ec8ce81c17e61ca669f94b7",
+    "src/lib/backend/leader-profile.ts": "557e923b1ad5a621252055d3ccc3a6fb4bfab0dd47b8db0fc5f89ef2f80593ac",
+    "src/lib/backend/alerts.ts": "c46968b77aedc03e4e480698a0bd66762d046864d24a24a1099b326da7e853d8",
+    "src/lib/backend/political-directory.ts": "d55e815bb189ad4f26e30d7a496cf9394adb1433f1c8c576bb6030758305627a",
+    "src/lib/backend/amendments.ts": "df0c5f817ce73e8387d448740fc92e3347d8d538c1a8243288e43f89da5fd37f",
+    "src/lib/backend/callables.ts": "dc1679bb970fa2dc93c0b1cdc640fa369190f6b7717c2929e1d3b688adb00c43",
+    "src/lib/legacy-amendments/amendment-financial-summary.ts": "ed4c514a768c4e4cbb848990cd19757f55df0f29360d0522bcbfc5a2e59559f2",
+    "src/lib/legacy-amendments/amendments-types.ts": "eacce6bf6822f29b039f16b61c2700fda268a8c76ed643c44c68f3bbc91034bb",
+    "src/lib/legacy-amendments/amendment-prototype-model.ts": "6b6d13238f80453d9ad14646808032a2b21f789122bc76f1ad161e2928430a72",
+    "src/lib/legacy-amendments/amendment-program.ts": "300403672574d6a79d6e1a3bc5443f5a1eabe04bccd06417129b07fd319abb1e",
+    "src/lib/legacy-amendments/adapter.ts": "e579510cf7dab4b2cf77e02a2b98b0cad6ca13133cf00f3341dfd984b92a9e8c",
+    "src/lib/legacy-amendments/amendment-report-projection.ts": "35313cb2618444c0fd0eeafd6eb36913a15d4e25de815327c08f1927c1ca4848",
+    "src/lib/legacy-amendments/amendment-display-text.ts": "9074ab511d2021e03c6332e031d4006016f4995c049d0b677f38d527239591e8",
+    "src/lib/legacy-amendments/amendment-report-table-model.tsx": "454bed4d224abae2336114b9601ea63050f482f91a97c380a973cce346a7b73f",
+    "src/app/layout.tsx": "c5ee6bc63245f36127b762a445d486e6efd9e62659cc9f56d72a2c516ef6db10",
+    "src/app/page.tsx": "d22d1cce7e2415fcc9c00cf8c6a22a86062074c6d6f91fdddc83452aa4bd3586",
+    "src/app/globals.css": "bd16eed8799364abe6d8c30fe40c36d1203e91d16ea9c368953ebd5709e323e2",
+    "src/app/[...slug]/page.tsx": "41a5d32fdc5c9064c15c99f71361cb699db7deefe36518caf61ae5df5e8469ab",
+    "src/app/api/tse-2026/route.ts": "ebda20d89aef090314d362a36f91e1d3df1f84b8b8b778a217b91445adbbbcb6",
+    "src/data/tse-df-ra-2026.json": "1d6a4e5eb40a192616bc2ccaf54baa872124b2bb20d596421daf308787e5d835",
+    "src/components/ErrorBoundary.tsx": "6efbbb26ea45bd2cade2413b5d168771c6d77d17a024266535cc71c4f302619e",
+    "src/components/ScreenRouter.tsx": "e4c7cf0fed8e7cca45641cad7223f8065581bfb798551d843a0067c6a94de4fb",
+    "src/components/PageRefreshProvider.tsx": "8fe8161fb158a698599cdff16bad753e4eee6a37f6701bcacb0a8a6da1ed321f",
+    "src/components/ScopedQueryProvider.tsx": "7c0a74015aa3bb7ba8f17f2095584d30c7b44c7ca713f80bc9322a66b759ef85",
+    "src/components/AlertCenter.tsx": "185afa531b94db4e2e685869b161c8bb5d8fe70676003c5d35840a99b6549173",
+    "src/components/useAmendmentScope.ts": "822c556f2aa2de1d62efb854ec2d0b04b54eb13d3111362f882c306da16790f2",
+    "src/components/AppShell.tsx": "2a6c76cada48629c7607f2e1ed2c5acb685288ac16aae1e2314b5637f8d1d128",
+    "src/components/MandatoProvider.tsx": "cbaf015c68a137d2274f2f4d891f25f454f085a772ad1b3d83f12a956e60e45f",
+    "src/components/OfficialSourceHealth.tsx": "58bc15caded386251546836a97808285274589425def8450fa063708c8f0da7d",
+    "src/components/integration/MyResultPanel.tsx": "937491722444168e9da1450638823fd45d9c44633691e57135ca3fde6c7e5783",
+    "src/components/integration/DeploymentAccounts.tsx": "a8059c74770f936c1f8676f9c010f809ea38659d96f177f7faa619dd3753c989",
+    "src/components/integration/ElectoralPlansPanel.tsx": "661da34c21119ea3736cd353e501cf4eb2107816a062e9de48e132435deb671c",
+    "src/components/integration/EmailDeliveryPanel.tsx": "2b07ffcbc7ac4e36bdc92e549b36c0764365095358783cdff491c65a42f22fb9",
+    "src/components/integration/MyResultOverview.tsx": "a65aa0de3e334062f94e9c3a503585aca28f1ca33d3d7e3bc572a0a30c856c91",
+    "src/components/integration/EmailDeliveryTest.tsx": "dac3f3cad4b9887bab0430222d04f82d114d923bb6e6799d48b876e4304f8bd0",
+    "src/components/integration/InvitationEmailDelivery.tsx": "61c94dc45921db5c1239e54a16410e2ccbd8407c89fae3d3b1f69d47fc7f8d44",
+    "src/components/integration/MyResultOverview.module.css": "e70db7904c8a1706c49cb7b4ed5c61233eef3a299eb74e8fcccea35d263ddf71",
+    "src/components/integration/TerritoryGeography.tsx": "973422bea6ce1bef89ad60ca73954d0e7701e6347cf74d106aad497935ba1150",
+    "src/components/integration/territory-map.css": "3dc02cfb0394d457e5dcce1b4fb0d528ccdcb5046e94566e25a3e08a273dafd1",
+    "src/components/integration/MyResultSocial.tsx": "c1a0e4f0082eca5ba28606c31a7d0ae9112cb9181ec0cb7dbd070788831336b2",
+    "src/components/integration/TerritoryMapPanel.tsx": "4daf22f81ba735e5940e1117a0e00e26892075dea3c8d791eda841fdffdb76c7",
+    "src/components/integration/TerritoryPortrait.tsx": "f005f6320dbd978255f57c916d6ac6da577803a2a314bb65adaf74c6c7b4d526",
+    "src/components/screens/LeadershipDossier.tsx": "5db6a31a131ba1b6f74155d0be89be18c937ddaa17cf85bebe9bf70f4fa30bd5",
+    "src/components/screens/FinanceLegacyPreview.tsx": "2746cc33043cba3e8494e2e0e2a6c36b9bcec190721dc48c1b5042f361cc76a1",
+    "src/components/screens/AmendmentCoveragePanel.tsx": "f98b8c99baf8bd85d036d997adc17aa88fae190efc1e8f0c5a1cfd3bb9be2a2f",
+    "src/components/screens/LegacyCardSkeleton.tsx": "3b79e2ac7c36b997edb2d940e1aafe5d3dc4261a0513a1e86939ec7f8473557e",
+    "src/components/screens/LeaderDirectoryViews.tsx": "963c18388c21f040f77feb174b82e19284021ce4936b45701920ef9b3f88e6c7",
+    "src/components/screens/LeaderAmendmentsDetail.tsx": "c8c6946dc145d865764376680d1f97b7e332c24e57d172807fdcea1c40c29426",
+    "src/components/screens/AmendmentTrackingView.tsx": "e0225e659f1bcc80c573d30c7482ff3e044283bcca13b95c6b1ea877d2553b02",
+    "src/components/screens/BudgetCoreViews.tsx": "67b43fe4f558c03fb14d89a28812e45f288ee9916135e237025aa44d5faad336",
+    "src/components/screens/LegacyAmendmentTable.tsx": "ef12a2c5d75f2a74468a85b208404871f3f9aba3a1ed6937bc82c755d7edf761",
+    "src/components/screens/CabinetAndSystemViews.tsx": "fb66428b47288402540f845b9a29fa4fb52bd12a6d531da6369817ee0a0301af",
+    "src/components/screens/BeneficiariesView.tsx": "899d70796efb57f5a3448ca66e1fe816770b5d68ac481775d49ef61a7e985ada",
+    "src/components/screens/LegacyDashboardStatus.css": "108f4b3f45db5f2987d057adf4ba73231e4bf8203b65929849e4dd11e8f3082c",
+    "src/components/screens/LegislativeWorkspace.tsx": "b442567700994e96bdf3a2fa500f56729465316b050bdd88818d8f49b7fd36fa",
+    "src/components/screens/ResultsAndMapViews.tsx": "cf230b666f2b02db310fa6dac1564301c74930e8c8c3bdb712d944e8fa2efe93",
+    "src/components/screens/LegislativeResearchView.tsx": "5c3c39e8ed31666dbef984385d018eff554abd691891341f45f644860c4522ac",
+    "src/components/screens/AmendmentLegacyCard.css": "c96a38d1b0f93b2f0a27378b3f77c0dd37cb59b4e793a8bc6a629216f73b3385",
+    "src/components/screens/ProgramDetailsDialog.tsx": "58475965f7537cbee936ca986acd452e3663c7ea1b29691704e1c6e060424b0e",
+    "src/components/screens/OfficialNewsView.tsx": "7dcb6206af93d0732b43da5c2610aceb089cf5e27909dbab0488dc465207dab0",
+    "src/components/screens/FinanceAndOpsViews.tsx": "287a61f4eea0a290210731791a87f9ea6ce16264900824637b9af1e121bb8857",
+    "src/components/screens/AmendmentsConnectedViews.tsx": "a7fa8702a437c2a0b40711aafea3e58599b194683e0588b4c17e6dbf56e411d2",
+    "src/components/screens/LeaderRegistrationView.tsx": "bf30e154f829d98d701580e894b405794dff1fd311660e92a1d22945e4c0b10e",
+    "src/components/screens/LegislativeDraftsView.tsx": "7dd8b348214f0fa04e37affc30b36bf89052e1663a5823d58dc45d73a5ad8d42",
+    "src/components/screens/LegacyAmendmentCard.tsx": "d537816d78c8bdfdcec4f1e3b40044aa868650c1cfda653e411a3757b814d311",
+    "src/components/screens/ProjectIamPanel.tsx": "de3eda56751d7ff05f2f58010697d2c88d30eddbe269c6e4148645e23e405577",
+    "src/components/screens/LegislativeViews.tsx": "b7f195cc0b19be8e3b7784afc5a281d09b796e265bba1d6691c948019adfab21",
+    "src/components/screens/OutreachAndCommsViews.tsx": "43394963f2faa3c6a7fbf4a2cea6b5424ac64db108555274126a3000a2045657",
+    "src/components/screens/AmendmentConsultationResults.tsx": "d5b4ee0d3584795111d4662b1d62740903f9f6609dbbf19eba92f7bf599e023c",
+    "src/components/screens/SuperadminConsolePanel.tsx": "ab10500a119c1bcb207cebed453ae4b45c10e16925a6fcecb0ddaa7cd8f6a226",
+    "src/components/screens/LeaderProfileView.tsx": "c7f783faa405ce46d28796162e51abead9839c1d6e7f7b5cb52e38d8d85ec961",
+    "src/components/screens/ProgramsViews.tsx": "d5bf3265a70578b2ed64c40e73fa728512bbaf0205e99388fc7bfac958990a33",
+    "src/components/screens/AmendmentStitchCard.css": "0a187b605c46a40850e72ac0b69b270b0873b0ab99649c449287ab811e178106",
+    "src/components/screens/StrategyView.tsx": "82a39ac21c26d110859ec13aa8345f67e3e6aca99403710b802b681308f5aa30",
+    "src/components/screens/LegacyDashboardBadge.tsx": "d9e3e22afc0caa21969412247e7f61f8bb45ca2493ce8c940fc2cafa36a2a1ae",
+    "src/components/screens/AmendmentConsultationDialogs.tsx": "1e4c77e39b52fb2032be2ef5485fbae5efae6e223f4eaaa754adba659af350f2",
+    "src/components/screens/EventsAndAgendaViews.tsx": "845a9d65641702f6073196e24dbe04903c130d38572f534bdababa4139ea3bbc",
+    "src/components/screens/LegislativeOfficialViews.tsx": "56b3f761b7473ea56ec60c4919905511e0f3d0dbc471b50a10e07e713a52e3d6",
+    "src/components/screens/LeaderProfileEditor.tsx": "45f213ddb7c43a25cbfcfa2546db5fb9fd716c66db9aeb5d0f2aaa72ada8dd5b",
+    "src/components/screens/useOptimisticTrackingMoves.ts": "a277f685541633891012551565f09f5955bc0bec7cd55c79fbe63d787d3ed65e",
+    "src/components/screens/SavedLegislativeResearchView.tsx": "96f0da9a21b2e2cda547b2e1a3d28f2a57960edb79643d4e384e067488548494",
+    "src/components/screens/legislative-research/LegislativeInterests.tsx": "45c30bb86f6d0a413df5154147bcbcd74a2652d58b4131a77980a97be7779e08",
+    "src/components/screens/legislative-research/PaginatedList.tsx": "4dc607664ebac23479550142b01520ec2b2a10f0ff52785fcd2de215928ad373",
+    "src/components/screens/legislative-research/OwnProduction.tsx": "ba5c955a4cdf12fc446e5aeea0323688643ff42d378964c4619c7ee9c79d9a55",
+    "src/components/screens/legislative-research/legislative-tracking-view.tsx": "ba6581ad95cb2b4d2124689eabf51bdb5e1a319254020f721c85ce9667424931",
+    "src/components/screens/legislative-research/topic-news-search.tsx": "da7c79d9552c3f3649bf11688de3b1d4f7bdcc35bb03d93fd60e587dd21ad013",
+    "src/components/screens/legislative-research/OfficialSourceMultiselect.tsx": "e1bc05fd80abade8f8a558beb960c7f976554b9f3a95a6d8a6a8a603596baf6e",
+    "src/components/screens/legislative-research/official-source-search.tsx": "cae4ff77d89e2d446510c1becde383bc95f61e1826820e199efc82e6aafffe4f",
+    "src/components/screens/legislative-research/legislative-tracking-panels.tsx": "db22ea6f394c40962f443ed69606f7ffd9cd32319a77fff60d187b9e7ef48093",
+    "src/components/screens/legislative-research/official-source-contract.js": "54238b2e62ef2ab3fd535a576e7b990b09393446a585154678b5b92073a9b510",
+    "src/components/screens/legislative-research/monitor.module.css": "30cdd01e751651d68c7ea7f52869c187b419393df4007dd02a843361c6ef9776",
+    "src/components/screens/legislative-research/legislative-tracking-types.ts": "1cdf1bd432af268bdff85307625693bd8422e905333a913ff04a0fcf49f36d21",
+    "src/components/screens/legislative-research/research-draft.ts": "16ca40e2c2f077aac233124f0fe58a04556fefd7e4f2eda561d803bd069bad35",
+    "src/components/screens/legislative-research/legislative-tracking-contract.js": "d1325547adea4dadc02901f9850e14b9f8e115f9e6c763f240cf77f4c285eef0",
+    "src/components/screens/legislative-research/ResearchDesignIcon.tsx": "8cc6aca494a4df7c9f1f185ab86a657b4b9edc5dfbe6e4d9ba3d2e753d7092c4",
+    "src/components/screens/legislative-research/workspace.module.css": "49287d2385d6706353a232a8f5a730ea7b541128424b523a90256fdd82cf89ca",
+    "src/components/screens/legislative-research/official-source-results.tsx": "cd91387e030110c98c673de35860346cea7995138544c5c3dc97ad3337a41e73",
+    "src/components/screens/legislative-research/research-api.ts": "a52f44101f58b699f17bb6db69952abaa04ea08b0ef21fe5407f1312482c31e7",
+    "src/components/screens/legislative-research/research-copy.module.css": "ccd59e4d97b9ada32385ed89e6b5c22c0aa96ee55df679892990a1cf33ae5103",
+    "src/components/screens/legislative-research/legislative-research-view.tsx": "a346ac67a8e0760f000b40b32002c90cf415ccd5e8e04233d133708eba52fc9f",
+    "src/components/screens/legislative-research/ProductionWorkspace.tsx": "a9656a5eaa3cdc5a756b444048009ecc743d079709abfd23a71ea2bebb9e62db",
+    "src/components/screens/legislative-research/official-query-runner.mjs": "c419efbcba63f7248f93e052d99f1a2c6782396e396ae726b63c0765b07b9894",
+    "src/components/screens/legislative-research/TrackingDialog.tsx": "bbb51b9d0c17446057ea8a9f1bd5fdc22b1699cecfbd0f17f73a5d2072d61e8a",
+    "src/components/screens/legislative-research/LegislativeMonitors.tsx": "3a6a053d999000c5c37e45552071757136561ae126e155f4c318f7f7d68f958d",
+    "src/components/screens/legislative-research/mandate-web-news.tsx": "f6f531650a6b9522b90359b0b79354e82e2762238d503940e325df5bcdf070d6",
+    "src/components/screens/legislative-research/LegislativeMonitorLists.tsx": "e85df6360edd518e8e959068d3015fe638001e2fa27f2fa5049e03bda75c32fe",
+    "src/components/screens/legislative-research/use-legislative-page.ts": "0c9bc5b6f82b2567933b562a183c92638356c754dbec1bbfd83ff6289941ff34",
+    "src/components/screens/legislative-research/drafts.module.css": "39573f31a8a2a242c3dd94e792d530f6f4bd3a01f05f060d7490fabd1d525b09",
+    "src/components/screens/legislative-research/production.module.css": "6cce0c0519b2b3effce1cc847a39ce6acf2570aafd703762de270b3bedc3f7fd",
+    "src/components/screens/legislative-research/tracking-dialog.module.css": "212044e7c6e43916bf0a2f953760107cf2b775642b581aabe0e88250b365dcb9",
+    "src/components/screens/legislative-research/legislative-client.ts": "1687bdd9e603fc82de8b38e5d296e055fc87c7d7fb7c0efa86eadea7565596bb",
+    "src/components/screens/legislative-research/ServerPagination.tsx": "1639de36b90356df7ad3767003731cdebe8241543e792c2fb81dc4a0793c1bd4",
+    "src/components/navigation/figma-shell.module.css": "a615c0036936fa8718f87b73f3fde827860556320552e0560c2174d930b33f38",
+    "src/components/navigation/FigmaNavigationList.tsx": "2a4f19045ae1894190d0ccdb3f8dfbe07f6f9ca45f45f4bb846c3f45d64d0ddb",
+    "src/components/ui/ConsultationDialog.tsx": "689e7933d9968ed208a262182484f38b3bfad19a6beaf7443cf5845a96750a01",
+    "src/components/ui/LoadingIndicator.tsx": "dd4d397052803cb3c2c4d468cf7b7310c4902551922532a8486d78065891b819",
+    "src/components/ui/DropdownPanel.tsx": "1774082de7cb72b57efca01f69f6d0ed05765ba6d2159dc04a7e5eeaf6ea903e",
+    "src/components/ui/SpatialPrimitives.tsx": "e57201c111cdcbe2f71580909ca4dbf3f7583ff4d80daed974538b6fc807093d",
+    "src/design-system/tokens.css": "1fe19f5c48f962c2c20df7a4f1dc12b8b71c5a348948d633fbb69c799338bb4c",
+    "src/design-system/Spatial.tsx": "8ab4f5523776b18877673193f9afcb012bf9af751a8a5b99a3b1f28c629f6f06",
+    "src/design-system/index.ts": "2507375f6d688147534ed83b99fc419ed772feedb59baf4f7dbf00286637803b",
+    "src/design-system/components.css": "6d7151a4dd5418fc05060912b1e6fdcd5bebbc11781c2c92f01a5fee600b753c"
+  }
+}

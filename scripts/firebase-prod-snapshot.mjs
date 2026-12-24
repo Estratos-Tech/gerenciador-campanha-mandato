@@ -21,6 +21,7 @@ const DEFAULT_LOCAL_PROJECT='demo-campanha-local';
 const DEFAULT_OUTPUT='.local/firebase-prod-sanitized';
 const DEFAULT_LEAN_OUTPUT='.local/firebase-prod-lean';
 const DEFAULT_PASSWORD='Demo@123456';
+const AGENDA_ROOT_COLLECTIONS=['events','people','sources'];
 const TARGET_ROOT_COLLECTIONS=new Set(['tenants','users','sources','people','groups','engagements','events','communityNotes','campaignExpenses','fuelEntries','campaignVehicles','financeContractors','financeDuplicateReviews','financeSettings','music_event_candidates','music_venues','sunday_mass_schedules','sunday_mobilizations','weekday_mass_schedules','assistant_notifications','communication_campaigns','amendmentMonitors','legislativeResearchClients','reimbursementClients','campaignAiProfiles','campaignStrategies','candidateAiChats','strategyOverviewAiChats','complianceCnpjQueries','complianceCnpjLatest','whatsappAssistantContacts','instagramFollowerSnapshots','instagramStoryMedia','tseRaResults2026']);
 const TENANT_KEYED_ROOTS=new Set(['amendmentMonitors','legislativeResearchClients','reimbursementClients','campaignAiProfiles','candidateAiChats','strategyOverviewAiChats']);
 const EXCLUDED_CHILD_COLLECTIONS=new Set(['rawPayloads','connectorRuns','attachment']);
@@ -47,6 +48,7 @@ function help(){
   console.log(`Uso:
   node scripts/firebase-prod-snapshot.mjs export --project=${DEFAULT_PROJECT} --out=${DEFAULT_OUTPUT}
   node scripts/firebase-prod-snapshot.mjs export --project=${DEFAULT_PROJECT} --parliamentarian="Dr. Fernando Máximo" --out=.local/firebase-dr-fernando-sanitized
+  node scripts/firebase-prod-snapshot.mjs agenda-export --project=PROJETO_FIREBASE --out=.local/stitch-agenda-sanitized
   node scripts/firebase-prod-snapshot.mjs lean --snapshot=${DEFAULT_OUTPUT} --out=${DEFAULT_LEAN_OUTPUT} --year=2026
   node scripts/firebase-prod-snapshot.mjs lean --snapshot=.local/firebase-dr-fernando-sanitized --out=.local/firebase-dr-fernando-lean --year=2026 --programs-from-emulator
   node scripts/firebase-prod-snapshot.mjs import --snapshot=${DEFAULT_OUTPUT}
@@ -55,6 +57,7 @@ Variáveis locais:
   DEV_SNAPSHOT_PASSWORD  senha comum criada somente no Auth Emulator
 
 O export preserva UID e e-mail de login, mas nunca copia senha ou hash de senha.
+O agenda-export lê apenas Firestore e grava indicadores mínimos de events, people e sources, sem Auth ou IDs reais.
 O modo lean só aceita um snapshot já sanitizado e pode ler a baseline de programas do emulador local.`);
 }
 
@@ -342,6 +345,63 @@ async function exportSnapshot(options){
   finally{await deleteApp(app);}
 }
 
+/** Minimal audit row: no document IDs, names, addresses, coordinates or free text leave this process. */
+export function agendaAuditRow(collectionId,data,index,secret){
+  const path=`${collectionId}/${index}`;
+  if(collectionId!=='events')return {path,data:{}};
+  const address=value=>typeof value==='string'&&value.trim()?stableToken(secret,value,'LOC-',24):null;
+  const latitude=data.latitude,longitude=data.longitude,hasLatitude=latitude!=null,hasLongitude=longitude!=null;
+  const validPoint=hasLatitude&&hasLongitude&&typeof latitude==='number'&&Number.isFinite(latitude)&&latitude>=-90&&latitude<=90&&
+    typeof longitude==='number'&&Number.isFinite(longitude)&&longitude>=-180&&longitude<=180;
+  return {path,data:{
+    tenantId:typeof data.tenantId==='string'&&data.tenantId.trim()?'present':null,
+    startsAt:data.startsAt?.__snapshotType==='timestamp'&&Number.isFinite(Date.parse(data.startsAt.value))
+      ?{__snapshotType:'timestamp',value:'2026-01-01T00:00:00.000Z'}:null,
+    address:address(data.address),churchAddress:address(data.churchAddress),
+    churchCommunityId:data.churchCommunityId?'present':null,
+    latitude:hasLatitude?(validPoint||!hasLongitude?0:999):null,
+    longitude:hasLongitude?(validPoint||!hasLatitude?0:999):null,
+  }};
+}
+
+/** Read-only root collection export for the legacy Agenda audit, including rows without tenantId. */
+async function exportAgendaSnapshot(options){
+  const project=String(options.project||''),output=assertSafeOutput(String(options.out||'.local/stitch-agenda-sanitized'));
+  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)||project===DEFAULT_LOCAL_PROJECT||project.startsWith('demo-'))
+    throw new Error('Informe um ID de projeto Firebase válido em --project.');
+  if(existsSync(output))throw new Error(`Snapshot já existe em ${output}. Escolha outra pasta de saída.`);
+  await mkdir(output,{recursive:true});
+  let app,stream;
+  try{
+    const clients=await productionClients(project,'firebase-cli');app=clients.app;
+    const source=clients.db;
+    if(source.kind!=='rest')throw new Error('O recorte da Agenda exige autenticação pelo Firebase CLI.');
+    stream=createWriteStream(resolve(output,'firestore.ndjson'),{encoding:'utf8'});
+    const secret=randomBytes(32),root=`projects/${project}/databases/(default)/documents`,collectionCounts={};
+    for(const collectionId of AGENDA_ROOT_COLLECTIONS){
+      let count=0,pageToken;
+      do{
+        const url=new URL(`https://firestore.googleapis.com/v1/${root}/${collectionId}`);
+        url.searchParams.set('pageSize','1000');if(pageToken)url.searchParams.set('pageToken',pageToken);
+        const body=await firestoreRestRequest(source,url);
+        for(const document of body.documents||[]){
+          await writeLine(stream,agendaAuditRow(collectionId,restDocumentData(document),count+1,secret));count++;
+        }
+        pageToken=body.nextPageToken;
+      }while(pageToken);
+      collectionCounts[collectionId]=count;
+    }
+    stream.end();await once(stream,'finish');
+    const documents=Object.values(collectionCounts).reduce((sum,count)=>sum+count,0);
+    const manifest={version:SNAPSHOT_VERSION,createdAt:new Date().toISOString(),sourceProject:project,documents,authUsers:0,
+      collectionCounts,policy:{sanitized:true,agendaOnly:true,preserveAuthUid:false,preserveLoginEmail:false,preservePasswords:false}};
+    await writeFile(resolve(output,'manifest.json'),`${JSON.stringify(manifest,null,2)}\n`,'utf8');
+    console.log(`Recorte sanitizado da Agenda criado em ${output}.`);
+    console.log(JSON.stringify({sourceProject:project,collectionCounts}));
+  }catch(error){stream?.destroy();await rm(output,{recursive:true,force:true});throw error;}
+  finally{if(app)await deleteApp(app);}
+}
+
 function decodeValue(value,db){
   if(Array.isArray(value))return value.map(item=>decodeValue(item,db));
   if(value&&typeof value==='object'){
@@ -470,7 +530,7 @@ async function createLeanSnapshot(options){
   const source=assertSafeOutput(String(options.snapshot||DEFAULT_OUTPUT)),output=assertSafeOutput(String(options.out||DEFAULT_LEAN_OUTPUT));
   if(source===output)throw new Error('O seed lean deve usar um diretório diferente do snapshot de origem.');
   const manifest=JSON.parse(await readFile(resolve(source,'manifest.json'),'utf8'));
-  if(manifest.version!==SNAPSHOT_VERSION||manifest.policy?.sanitized!==true)throw new Error('A origem do seed lean deve ser um snapshot sanitizado compatível.');
+  if(manifest.version!==SNAPSHOT_VERSION||manifest.policy?.sanitized!==true||manifest.policy?.agendaOnly===true)throw new Error('A origem do seed lean deve ser um snapshot sanitizado completo e compatível.');
   const tenantId=String(options.tenant||manifest.target?.tenantId||'');
   if(!tenantId)throw new Error('O snapshot não informa o tenant; use --tenant=<id>.');
   const force=options.force===true||options.force==='true';
@@ -513,7 +573,7 @@ async function clearAuthEmulator(authHost,project){
 
 async function importSnapshot(options){
   const snapshot=assertSafeOutput(String(options.snapshot||DEFAULT_OUTPUT)),manifest=JSON.parse(await readFile(resolve(snapshot,'manifest.json'),'utf8'));
-  if(manifest.version!==SNAPSHOT_VERSION||manifest.policy?.sanitized!==true)throw new Error('Snapshot ausente, incompatível ou não sanitizado.');
+  if(manifest.version!==SNAPSHOT_VERSION||manifest.policy?.sanitized!==true||manifest.policy?.agendaOnly===true)throw new Error('Snapshot ausente, incompatível, somente de auditoria ou não sanitizado.');
   const firestoreHost=process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8080',authHost=process.env.FIREBASE_AUTH_EMULATOR_HOST||'127.0.0.1:9099';
   assertLocalHost(firestoreHost,'Firestore');assertLocalHost(authHost,'Auth');
   process.env.FIRESTORE_EMULATOR_HOST=firestoreHost;process.env.FIREBASE_AUTH_EMULATOR_HOST=authHost;
@@ -537,6 +597,7 @@ async function importSnapshot(options){
 async function main(){
   const {mode,options}=parseArgs(process.argv.slice(2));
   if(mode==='export')return exportSnapshot(options);
+  if(mode==='agenda-export')return exportAgendaSnapshot(options);
   if(mode==='lean')return createLeanSnapshot(options);
   if(mode==='import')return importSnapshot(options);
   help();if(mode!=='help')process.exitCode=2;

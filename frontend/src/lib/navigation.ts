@@ -33,7 +33,7 @@ export const MACRO_AREAS: {
   defaultRoute: string;
 }[] = [
   { id: "gestao", label: "Gestão do Gabinete", defaultRoute: "/gestao-acessos" },
-  { id: "legislativo", label: "Legislativo", defaultRoute: "/producao-legislativa" },
+  { id: "legislativo", label: "Legislativo", defaultRoute: "/pesquisa-legislativa" },
   { id: "orcamento", label: "Orçamento", defaultRoute: "/dashboard" },
   { id: "politica", label: "Atuação Política", defaultRoute: "/diretorio-liderancas" },
 ];
@@ -153,6 +153,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Notificações e acompanhamento de alertas da execução orçamentária.",
     shellType: "app",
     destinationId: "budget.executionAlerts",
+    menuHidden: true,
   },
   {
     id: "alertas-programas",
@@ -164,6 +165,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Notificações de abertura e encerramento de editais ministeriais.",
     shellType: "app",
     destinationId: "budget.programs",
+    menuHidden: true,
   },
   {
     id: "emendas-assistente",
@@ -231,17 +233,6 @@ export const ALL_SCREENS: ScreenEntry[] = [
 
   // Legislativo
   {
-    id: "producao-legislativa",
-    number: "3.42",
-    title: "Produção Legislativa",
-    route: "/producao-legislativa",
-    macro: "legislativo",
-    macroLabel: "Legislativo",
-    description: "PLs, PECs, requerimentos e relatorias em tramitação.",
-    shellType: "app",
-    destinationId: "legislative.production",
-  },
-  {
     id: "cadastro-proposicao",
     number: "3.13",
     title: "Minutas de Proposição",
@@ -259,14 +250,14 @@ export const ALL_SCREENS: ScreenEntry[] = [
     route: "/monitoramento-legislativo",
     macro: "legislativo",
     macroLabel: "Legislativo",
-    description: "Monitores de proposições e eventos de tramitação.",
+    description: "Notícias por tema em consulta sob demanda.",
     shellType: "app",
     destinationId: "legislative.monitors",
   },
   {
     id: "propostas",
     number: "3.43",
-    title: "Planos Eleitorais & Propostas",
+    title: "Comparar Propostas",
     route: "/propostas",
     macro: "legislativo",
     macroLabel: "Legislativo",
@@ -283,7 +274,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     macroLabel: "Legislativo",
     description: "Pesquisa semântica e análises temáticas na Câmara e Senado.",
     shellType: "app",
-    destinationId: "legislative.production",
+    destinationId: "legislative.research",
   },
 
   // Atuação Política, Agenda, Acervo & Comunicação
@@ -294,9 +285,9 @@ export const ALL_SCREENS: ScreenEntry[] = [
     route: "/meu-resultado",
     macro: "politica",
     macroLabel: "Atuação Política",
-    description: "Análise eleitoral TSE (em preparação para o modo mandato).",
+    description: "Resultado eleitoral da candidatura vinculada, despesas registradas e métricas digitais.",
     shellType: "app",
-    destinationId: "political.territory",
+    destinationId: "political.myResult",
   },
   {
     id: "meu-resultado-dark",
@@ -308,6 +299,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Visualização analítica de resultado eleitoral em alto contraste escuro.",
     shellType: "app",
     menuHidden: true,
+    destinationId: "political.myResult",
   },
   {
     id: "meu-resultado-mobile",
@@ -319,6 +311,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Pré-visualização responsiva mobile 390px do painel eleitoral.",
     shellType: "app",
     menuHidden: true,
+    destinationId: "political.myResult",
   },
   {
     id: "meu-resultado-estados",
@@ -330,6 +323,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Estados de carregamento, vazio e indisponibilidade de métricas TSE.",
     shellType: "app",
     menuHidden: true,
+    destinationId: "political.myResult",
   },
   {
     id: "resultados-2026",
@@ -431,7 +425,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "diretorio-liderancas",
     number: "3.21",
-    title: "Diretório de Lideranças",
+    title: "Recepção e Carômetro",
     route: "/diretorio-liderancas",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -486,7 +480,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "comunicacao-noticias",
     number: "3.55",
-    title: "Notícias e Assinatura",
+    title: "Notícias e Falas",
     route: "/comunicacao",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -501,9 +495,9 @@ export const ALL_SCREENS: ScreenEntry[] = [
     route: "/alertas",
     macro: "orcamento",
     macroLabel: "Orçamento",
-    description: "Alertas agregados de emendas, programas e publicações oficiais (mandatoAlertCenter).",
+    description: "Alertas agregados de emendas, programas, publicações oficiais e monitoramento legislativo.",
     shellType: "app",
-    destinationId: "budget.executionAlerts",
+    menuHidden: true,
   },
   {
     id: "resumo-territorial-discurso",
@@ -552,7 +546,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "modo-recepcao",
     number: "3.35",
-    title: "Modo Recepção",
+    title: "Recepção e Carômetro",
     route: "/modo-recepcao",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -578,7 +572,8 @@ export const ALL_SCREENS: ScreenEntry[] = [
     macro: "politica",
     macroLabel: "Atuação Política",
     description: "Links de captação por QR Code, cadastros recebidos e autoatendimento.",
-    shellType: "public",
+    shellType: "app",
+    destinationId: "political.leaders",
   },
 
   // Rede Legada (Jornada 9)
@@ -617,6 +612,8 @@ export const ALL_SCREENS: ScreenEntry[] = [
   },
 
   // Gestão do Gabinete & Sistema
+  { id: "guarda-chuva", number: "C12", title: "Guarda-Chuva Parlamentar", route: "/guarda-chuva", macro: "gestao", macroLabel: "Gestão do Gabinete", description: "Gabinetes parlamentares vinculados, convites e cobranças.", shellType: "app", destinationId: "office.umbrella" },
+  { id: "ativar-guarda-chuva", number: "C12", title: "Convite Guarda-Chuva", route: "/ativar-guarda-chuva", macro: "sistema", macroLabel: "Sistema", description: "Aceite de vínculo parlamentar", shellType: "public", menuHidden: true },
   {
     id: "gestao-acessos",
     number: "3.26",
@@ -627,6 +624,127 @@ export const ALL_SCREENS: ScreenEntry[] = [
     description: "Equipe, perfis de acesso, convites e ativação de membros.",
     shellType: "app",
     destinationId: "office.team",
+  },
+  {
+    id: "biblioteca-componentes",
+    number: "DS",
+    title: "Biblioteca de Componentes",
+    route: "/biblioteca-componentes",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Catálogo visual das primitivas e moléculas Spatial UI do Mandato Prime.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-atomos",
+    number: "DS-01",
+    title: "Biblioteca · Átomos & Moléculas",
+    route: "/biblioteca-componentes/atomos",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Tipografia, ações, badges, campos, skeletons, KPIs, cards e telemetria.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-botoes",
+    number: "DS-02",
+    title: "Biblioteca · Botões & Interações",
+    route: "/biblioteca-componentes/botoes",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Ações, seletores segmentados, chips, menus, switches, checkboxes e rádio.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-formularios",
+    number: "DS-03",
+    title: "Biblioteca · Formulários & Inputs",
+    route: "/biblioteca-componentes/formularios",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Campos de texto, valores monetários, validação, busca, datas, notas, slider e upload.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-modais",
+    number: "DS-04",
+    title: "Biblioteca · Modais",
+    route: "/biblioteca-componentes/modais",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Shell visual para consulta, detalhe, confirmação e formulário em sobreposição.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-cards",
+    number: "DS-05",
+    title: "Biblioteca · Cards & Containers",
+    route: "/biblioteca-componentes/cards",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Cards de KPI, preditivos, Kanban, detalhes expansíveis, histórico e assistência.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-atomos-1",
+    number: "DS-01A",
+    title: "Biblioteca · Átomos & Moléculas · PNG 1",
+    route: "/biblioteca-componentes/atomos-1",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Referência visual de átomos e moléculas, primeira captura.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-atomos-2",
+    number: "DS-01B",
+    title: "Biblioteca · Átomos & Moléculas · PNG 2",
+    route: "/biblioteca-componentes/atomos-2",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Referência visual de átomos e moléculas, segunda captura equivalente.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-botoes-1",
+    number: "DS-02A",
+    title: "Biblioteca · Botões & Interações · PNG 3",
+    route: "/biblioteca-componentes/botoes-1",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Referência visual de controles interativos, primeira captura.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-botoes-2",
+    number: "DS-02B",
+    title: "Biblioteca · Botões & Interações · PNG 4",
+    route: "/biblioteca-componentes/botoes-2",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Referência visual de controles interativos, segunda captura equivalente.",
+    shellType: "public",
+    menuHidden: true,
+  },
+  {
+    id: "biblioteca-formularios-1",
+    number: "DS-03A",
+    title: "Biblioteca · Formulários & Inputs · PNG 5",
+    route: "/biblioteca-componentes/formularios-1",
+    macro: "sistema",
+    macroLabel: "Design System",
+    description: "Referência visual de formulários e entradas.",
+    shellType: "public",
+    menuHidden: true,
   },
   {
     id: "meu-perfil",
@@ -710,6 +828,8 @@ const SINGLE_SEGMENT_ALIASES: Record<string, string> = {
   eventos: "agenda-eventos",
   coach: "ai-mandato-coach",
   relatorios: "retrospectiva-relatorios",
+  programas: "consulta-programas",
+  "producao-legislativa": "pesquisa-legislativa",
 };
 
 export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
@@ -776,6 +896,11 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
   }
 
   if (head === "liderancas") {
+    if (third) return null;
+    if (!second) {
+      const screen = ALL_SCREENS.find((s) => s.id === "diretorio-liderancas")!;
+      return { viewKey: "diretorio-liderancas", params: {}, canonicalRoute: screen.route, screen };
+    }
     if (second === "nova") {
       const screen = ALL_SCREENS.find((s) => s.id === "cadastro-lideranca")!;
       return { viewKey: "cadastro-lideranca", params: {}, canonicalRoute: screen.route, screen };
@@ -792,6 +917,8 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
   if (head === "eventos") {
     const subMap: Record<string, string> = {
       detalhe: "detalhe-evento",
+      novo: "cadastro-evento",
+      anotacoes: "anotacoes-evento",
       portaria: "portaria-checkin",
       acervo: "acervo-fotos",
       comunicacao: "comunicacao-segmentada",
@@ -817,6 +944,7 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
       assistente: "emendas-assistente",
       consulta: "consulta-emendas",
       programas: "consulta-programas",
+      "alertas-programas": "alertas-programas",
       acompanhamento: "acompanhamento-kanban",
       beneficiarios: "beneficiarios-entidades",
       alertas: "alertas-execucao",
@@ -832,7 +960,7 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
 
   if (head === "legislativo") {
     const subMap: Record<string, string> = {
-      producao: "producao-legislativa",
+      producao: "pesquisa-legislativa",
       minutas: "cadastro-proposicao",
       monitores: "monitoramento-legislativo",
       planos: "propostas",

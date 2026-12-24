@@ -1,3 +1,12 @@
+import { handleMandatoUmbrella, reconcileUmbrellaHead, authorizeUmbrellaHead } from "./mandato-umbrella";
+import {mandatoLegislativeEnabled} from './mandato-legislative-config';
+import {emailHistoryRecord,emailHistoryRef,updateEmailHistory,emailFailure} from "./platform-email-history";
+import {handleDeliveryHealth,trackedWhatsAppSend} from "./delivery-health";
+import {queueLegislativeWhatsApp} from './mandato-legislative-whatsapp';
+import {sendDeliveryHealthWhatsAppTest} from "./whatsapp-assistant";
+import {renderDeliveryTestEmail} from "./account-email-templates";
+import {handleMandatoMyResult} from './mandato-my-result';
+import {resolveMandateDefault} from './mandato-my-result-identity';
 import { readPlatformIamPrincipals } from './mandato-platform-iam';
 import { resolveIamOrCabinetAccess } from './mandato-platform-iam-entry';
 import { handleIamPlatformAdministration, createIamPlatformProof, type IamActor } from './mandato-platform-iam-admin';
@@ -12,7 +21,7 @@ import {initializeMandatoGovernance} from './mandato-initial-governance';
 import {handleMandatoMembershipV2} from './mandato-membership-v2';
 import {requireLegacyMandatoBoundary,requireLegacyMandatoTenant,requireLegacyMandatoGlobal} from './mandato-authorization';
 import {auditCallable,callableAuditStage,callableAuditScope} from './callable-audit';
-import { resolveMandatoAccess } from './mandato-access';
+import { resolveMandatoAccess, rethrowMandatoAccessRuntimeFailure } from './mandato-access';
 import {handleMandatoSelf} from './mandato-self';
 import {handleMandatoTeamV2} from './mandato-team-v2';
 import {V2_PERMISSIONS} from './mandato-policy-v2';
@@ -32,6 +41,12 @@ import {handleMandatoEventNotices} from './mandato-event-notices';
 import {handleMandatoEventSurveys} from './mandato-event-surveys';
 import {handleMandatoFeedback} from './mandato-feedback';
 import {handleMandatoLegislative} from './mandato-legislative';
+import {handleMandatoElectoralPlans} from './mandato-electoral-plans';
+import {handleMandatoLegislativeResearch} from './mandato-legislative-research';
+import {handleMandatoNews} from './mandato-news';
+import {handleMandatoOfficialAgenda} from './mandato-official-agenda';
+import {handleMandatoAgendaMobilization} from './mandato-agenda-mobilization';
+import {handleMandatoAlertCenter} from './mandato-alert-center';
 import { handleMandatoIntegrations } from './mandato-integrations';
 import { resolveLegacyStaffTenant, assertLegacyStaffSource, assertLegacyStaffInviteTarget } from './legacy-staff-access';
 import { deleteLegacyStaffLeader } from './legacy-staff-delete';
@@ -43,6 +58,7 @@ import { platformInvitationPassword, invitationEmailOrigins, deliverPlatformInvi
 import { handleLegislativeResearch } from './legislative-research';
 import {handleWhatsAppAssistant} from './whatsapp-assistant';
 export {assistantWhatsAppWebhook, processAssistantWhatsApp, queueAssistantPaymentAlerts} from './whatsapp-assistant';
+export {mandatoAiChat} from './mandato-ai-chat';
 export {manageAlertDeliveryTest} from './alert-delivery-test';
 import { handleReimbursements } from './reimbursements';
 import { parliamentarianCatalog } from './parliamentarians';
@@ -131,12 +147,14 @@ function iamActor(auth: {uid:string;token:Record<string,any>} | undefined): IamA
 }
 /** New platform entry checks IAM and a separate grant; normal cabinet access retains C02 policy. */
 export const getMandatoAccess = onCall(callableOptions, async request => {
- if (mandatoPlatformIamEnabled.value()) return resolveIamOrCabinetAccess(db, request.auth ? iamActor(request.auth) : undefined, request.data, iamDependencies());
- return db.runTransaction(tx => resolveMandatoAccess(request.auth?.uid, request.data, {
-    user: async uid => (await tx.get(db.collection('users').doc(uid))).data(),
-    tenant: async tenantId => (await tx.get(db.collection('tenants').doc(tenantId))).data(),
-    governance: async tenantId => (await tx.get(db.collection('mandatoGovernance').doc(tenantId))).data(),
-  }), { readOnly: true });
+ try {
+   if (mandatoPlatformIamEnabled.value()) return await resolveIamOrCabinetAccess(db, request.auth ? iamActor(request.auth) : undefined, request.data, iamDependencies());
+   return await db.runTransaction(tx => resolveMandatoAccess(request.auth?.uid, request.data, {
+      user: async uid => (await tx.get(db.collection('users').doc(uid))).data(),
+      tenant: async tenantId => (await tx.get(db.collection('tenants').doc(tenantId))).data(),
+      governance: async tenantId => (await tx.get(db.collection('mandatoGovernance').doc(tenantId))).data(),
+    }), { readOnly: true });
+ } catch (cause) { rethrowMandatoAccessRuntimeFailure(cause); }
 });
 export const mandatoPlatformIam = onCall(callableOptions, async request => {
  if (!mandatoPlatformIamEnabled.value()) throw new HttpsError('failed-precondition','Administração IAM indisponível.');
@@ -147,6 +165,50 @@ export const mandatoPlatformIam = onCall(callableOptions, async request => {
 });
 const mandatoPlatformEnabled=defineBoolean('MANDATO_PLATFORM_ENABLED',{default:false});
 const mandatoPlatformKey=integrationCredentialParam('MANDATO_PLATFORM_KEY');
+const mandatoUmbrellaEnabled=defineBoolean('MANDATO_UMBRELLA_ENABLED',{default:false});
+export const reconcileMandatoUmbrellas=onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 60 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:540},async()=>{
+  if (!mandatoUmbrellaEnabled.value()) return;
+  const query=db.collection('mandatoUmbrellaHeads').where('memberCount','>',0).orderBy('memberCount').limit(100);
+  let page=await query.get();
+  while (!page.empty) {
+    for (const root of page.docs) await reconcileUmbrellaHead(db,root.id);
+    if (page.size<100) break;
+    page=await query.startAfter(page.docs.at(-1)!).get();
+  }
+});
+export const mandatoUmbrella=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoPlatformKey])},async request=>{
+  if (!mandatoUmbrellaEnabled.value()) throw new HttpsError('unavailable','Guarda-Chuva indisponível.');
+  const data=request.data, actor=request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined;
+  if (data?.action==='listOfficialCandidates') {
+    if (!actor) throw new HttpsError('unauthenticated','Entre na sua conta.');
+    if(data.version!==1 || Object.keys(data).some(key=>!['version','action','source','query'].includes(key)) || !['camara','senado'].includes(data.source) || typeof data.query!=='string' || data.query.trim().length<2 || data.query.length>100) throw new HttpsError('invalid-argument','Busca inválida.');
+    await db.runTransaction(tx=>authorizeUmbrellaHead(db,tx,actor.uid));
+    const query=data.query.toLocaleLowerCase('pt-BR').trim(), result=await parliamentarianCatalog(data.source);
+    const items=result.rows.filter(row=>row.name.toLocaleLowerCase('pt-BR').includes(query)).slice(0,100).map(row=>({officialId:String(row.id),name:row.name,uf:row.uf,source:data.source}));
+    await db.runTransaction(tx=>authorizeUmbrellaHead(db,tx,actor.uid));
+    return {version:1,items,nextCursor:null};
+  }
+  if (data?.action==='inviteNew') {
+    if (!actor) throw new HttpsError('unauthenticated','Entre na sua conta.');
+    const allowed=['version','action','operationId','identity','recipient','planId','planRevision','baseYear','payer'];
+    if (data.version!==1 || Object.keys(data).some(key=>!allowed.includes(key)) || !['head','member'].includes(data.payer)) throw new HttpsError('invalid-argument','Convite inválido.');
+    const {payer,...rest}=data;
+    const result=await handleMandatoPlatformBilling(db,actor.uid,{...rest,action:'createDeployment',sourceMode:'both'},{...await billingOptions(),umbrellaCreate:{payer},lookupAccountByEmail:async email=>{try{return await getAuth().getUserByEmail(email);}catch(error){if((error as {code?:string}).code==='auth/user-not-found')return null;throw error;}}});
+    return {...result,tenantId:result.resourceId,...(result.token?{invitationToken:result.token}:{})};
+  }
+  if (data?.action==='reissueInvitation' && data.kind==='new') {
+    if (!actor) throw new HttpsError('unauthenticated','Entre na sua conta.');
+    const allowed=['version','action','operationId','kind','memberTenantId','expectedRevision','expectedAgreementRevision','recipient'];
+    if(data.version!==1 || Object.keys(data).some(key=>!allowed.includes(key))) throw new HttpsError('invalid-argument','Convite inválido.');
+    const result=await handleMandatoPlatformBilling(db,actor.uid,{version:1,action:'reissueAdministratorInvitation',operationId:data.operationId,tenantId:data.memberTenantId,expectedRevision:data.expectedAgreementRevision,recipient:data.recipient},{...await billingOptions(),umbrellaReissue:{expectedLinkRevision:data.expectedRevision},lookupAccountByEmail:async email=>{try{return await getAuth().getUserByEmail(email);}catch(error){if((error as {code?:string}).code==='auth/user-not-found')return null;throw error;}}});
+    return {...result,tenantId:result.resourceId,...(result.token?{invitationToken:result.token}:{})};
+  }
+  if ((data?.action==='inspectInvitation'||data?.action==='acceptInvitation') && data.kind==='new') {
+    const {kind,...rest}=data;
+    return handleMandatoDeploymentActivation(db,actor,{...rest,action:data.action==='inspectInvitation'?'inspect':'accept'},{...await billingOptions(),umbrellaInvitation:true});
+  }
+  return handleMandatoUmbrella(db,actor,data,{enabled:true});
+});
 const mandatoSupportPermissionIds=new Set(['gabinete.equipe.read','gabinete.perfis.read']);
 async function platformKey(purpose:string){
  const value=await integrationSecretValue(mandatoPlatformKey);
@@ -155,7 +217,12 @@ async function platformKey(purpose:string){
 }
 const billingOptions=async()=>({enabled:mandatoPlatformEnabled.value(),recipientKey:await platformKey('platform.deployment.v1'),resolveIdentity:async(source:'camara'|'senado',id:string)=>{
  const row=(await parliamentarianCatalog(source)).rows.find(row=>String(row.id)===id);
- return row?{source,id,name:row.name,uf:row.uf,party:row.party??''}:null;
+ if(!row)return null;
+ const identity={source,id,name:row.name,uf:row.uf,party:row.party??''};
+ try {
+  const myResultDefault=await resolveMandateDefault(identity);
+  return myResultDefault?{...identity,myResultDefault}:identity;
+ }catch{return identity;}
 },isProjectAdminEmail:async (email:string)=>{
  const principals=await iamDependencies().principals();
  return principals.some(principal=>principal.email===email);
@@ -211,13 +278,21 @@ const mandatoSelfEnabled=defineBoolean('MANDATO_SELF_ENABLED',{default:false});
 const mandatoTeamV2Enabled=defineBoolean('MANDATO_TEAM_V2_ENABLED',{default:false});
 const mandatoGovernanceCursorKey=integrationCredentialParam('MANDATO_GOVERNANCE_CURSOR_KEY');
 export const mandatoTeam=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>
-  handleMandatoTeamV2(db,request.auth?.uid,request.data,{iamProof:mandatoPlatformIamEnabled.value() && request.data?.supportToken ? await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()) : undefined,enabled:mandatoTeamV2Enabled.value(),availableDestinationIds:[
+  handleMandatoTeamV2(db,request.auth?.uid,request.data,{umbrellaEnabled:mandatoUmbrellaEnabled.value(),iamProof:mandatoPlatformIamEnabled.value() && request.data?.supportToken ? await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()) : undefined,enabled:mandatoTeamV2Enabled.value(),availableDestinationIds:[
+    ...(mandatoMyResultEnabled.value()?['political.myResult']:[]),
     'office.team','budget.dashboard','budget.housePosition','budget.amendments','budget.tracking','budget.beneficiaries','budget.programs','budget.executionAlerts',
+    ...(mandatoAiChatEnabled.value()?['budget.assistant']:[]),
     ...(mandatoSelfEnabled.value()?['office.self']:[]),...(mandatoIntegrationsEnabled.value()?['office.integrations']:[]),
     ...(mandatoLegislativeEnabled.value()?['legislative.production','legislative.drafts','legislative.monitors']:[]),
+    ...(mandatoLegislativeResearchEnabled.value()?['legislative.research']:[]),
+    ...(mandatoNewsEnabled.value()?['political.officialNews']:[]),
+    ...(mandatoElectoralPlansEnabled.value()?['legislative.electoralPlans']:[]),
     ...(mandatoPoliticalEnabled.value()?['political.leaders','political.reception']:[]),
-    ...(mandatoEventsEnabled.value()?['political.events','political.eventCheckIn','political.communications']:[]),
+    'political.territory',
+    ...(mandatoOfficialAgendaEnabled.value()?['political.officialAgenda']:[]),
+    ...(mandatoEventsEnabled.value()?['political.events','political.eventCheckIn']:[]),
     ...(mandatoBriefsEnabled.value()?['budget.coach','political.reports']:[]),
+    'political.strategies',
   ],loadCursorKey:async()=>{
     const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
@@ -226,7 +301,7 @@ export const mandatoTeam=onCall({...callableOptions,secrets:integrationSecretBin
 const mandatoMembershipKey=integrationCredentialParam('MANDATO_MEMBERSHIP_KEY');
 export const mandatoMembership=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoMembershipKey])},request=>
  handleMandatoMembershipV2(db,request.auth?{uid:request.auth.uid,email:request.auth.token.email,emailVerified:request.auth.token.email_verified===true}:undefined,request.data,
- {enabled:mandatoTeamV2Enabled.value(),loadTokenKey:async()=>{
+ {enabled:mandatoTeamV2Enabled.value(),umbrellaEnabled:mandatoUmbrellaEnabled.value(),loadTokenKey:async()=>{
   const configured=await integrationSecretValue(mandatoMembershipKey);
   if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de convite indisponível.');
   return Buffer.from(configured,'base64url');
@@ -239,16 +314,78 @@ export const mandatoIntegrations = onCall({
 }, request => handleMandatoIntegrations(db, request.auth?.uid, request.data, {
   enabled: mandatoIntegrationsEnabled.value(),
 }));
-const mandatoLegislativeEnabled = defineBoolean('MANDATO_LEGISLATIVE_ENABLED', { default: false });
-export const mandatoLegislative = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',concurrency:4}, request =>
+
+const mandatoMyResultEnabled = defineBoolean('MANDATO_MY_RESULT_ENABLED', { default: false });
+export const mandatoMyResult = onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',secrets:integrationSecretBindings(instagramAnalyticsSecrets)}, request =>
+  handleMandatoMyResult(db, request.auth?.uid, request.data, {enabled:mandatoMyResultEnabled.value()}));
+const mandatoElectoralPlansEnabled = defineBoolean('MANDATO_ELECTORAL_PLANS_ENABLED', { default: false });
+export const mandatoElectoralPlans = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB'},request=>
+  handleMandatoElectoralPlans(db,request.auth?.uid,request.data,mandatoElectoralPlansEnabled.value()));
+const mandatoLegislativeResearchEnabled = defineBoolean('MANDATO_LEGISLATIVE_RESEARCH_ENABLED', { default: false });
+export const mandatoLegislativeResearch = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',secrets:integrationSecretBindings([defineSecret('BB_BANK_CONFIG_KEY')])},request=>
+  handleMandatoLegislativeResearch(db,request.auth?.uid,request.data,mandatoLegislativeResearchEnabled.value()));
+const mandatoNewsEnabled = defineBoolean('MANDATO_NEWS_ENABLED', { default: false });
+const mandatoOfficialAgendaEnabled = defineBoolean('MANDATO_OFFICIAL_AGENDA_ENABLED', { default: false });
+const mandatoAgendaMobilizationEnabled = defineBoolean('MANDATO_AGENDA_MOBILIZATION_ENABLED', { default: false });
+export const mandatoOfficialAgendaMobilization = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoAgendaMobilizationEnabled.value())throw new HttpsError('failed-precondition','Mobilização indisponível.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoAgendaMobilization(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+});
+export const mandatoOfficialAgenda = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoOfficialAgendaEnabled.value())throw new HttpsError('failed-precondition','Agenda Oficial indisponível.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoOfficialAgenda(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+});
+export const mandatoNews = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoNewsEnabled.value())throw new HttpsError('failed-precondition','Notícias indisponíveis.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoNews(db,request.auth?.uid,request.data,{enabled:true,cursorKey:Buffer.from(configured,'base64url')});
+});
+const mandatoAlertCenterEnabled = defineBoolean('MANDATO_ALERT_CENTER_ENABLED', { default: true });
+export const mandatoDeliveryHealth = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey,platformInvitationPassword,defineSecret('BB_BANK_CONFIG_KEY')])},async request=>{
+  const key=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(key))throw new HttpsError('failed-precondition','Paginação indisponível.');
+  return handleDeliveryHealth(db,request.auth?.uid,request.data,{
+    cursorKey:Buffer.from(key,'base64url'),
+    iamProof:request.data?.scope==='platform'&&mandatoPlatformIamEnabled.value()?await createIamPlatformProof(db,iamActor(request.auth),iamDependencies()):undefined,
+    account:uid=>getAuth().getUser(uid),
+    sendEmail:async (email,context)=>{
+      const id=context.id;
+      await emailHistoryRef(db,id).create({...emailHistoryRecord(id,{type:'delivery_test',tenantId:context.tenantId,recipient:email,templateId:'delivery-test'},configurationEncryptionKey(),'sending'),healthEntryId:id});
+      try{const providerId=await deliverPlatformEmail(email,'Teste de entrega · Mandato Prime',renderDeliveryTestEmail());await updateEmailHistory(db,id,'accepted',{providerId});return providerId;}
+      catch(error){const failure=emailFailure(error);await updateEmailHistory(db,id,failure.status,{errorCode:failure.errorCode});throw error;}
+    },
+    sendWhatsApp:(tenant,user,contact)=>sendDeliveryHealthWhatsAppTest(tenant,user,contact),
+  });
+});
+export const mandatoAlertCenter = onCall({...callableOptions,timeoutSeconds:120,memory:'512MiB',
+  secrets:integrationSecretBindings([mandatoGovernanceCursorKey])},async request=>{
+  if(!mandatoAlertCenterEnabled.value())throw new HttpsError('failed-precondition','Central indisponível.',{reason:'POLICY_UNAVAILABLE'});
+  const configured=await integrationSecretValue(mandatoGovernanceCursorKey);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de paginação indisponível.');
+  return handleMandatoAlertCenter(db,request.auth?.uid,request.data,{enabled:true,legislativeEnabled:mandatoLegislativeEnabled.value(),cursorKey:Buffer.from(configured,'base64url')});
+});
+export const mandatoLegislative = onCall({...callableOptions,timeoutSeconds:540,memory:'512MiB',concurrency:1}, request =>
   handleMandatoLegislative(db, request.auth?.uid, request.data, mandatoLegislativeEnabled.value()));
 export const scheduleLegislativeMonitors = onSchedule({region,serviceAccount:runtimeServiceAccount,schedule:'every 15 minutes',timeZone:'America/Sao_Paulo',timeoutSeconds:120},
   () => queueLegislativeMonitors(db,mandatoLegislativeEnabled.value()).then(()=>undefined));
-export const processLegislativeMonitor = onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoLegislativeJobs/{jobId}',timeoutSeconds:540,memory:'512MiB',concurrency:4,maxInstances:4,retry:true},
+export const processLegislativeMonitor = onDocumentCreated({region,serviceAccount:runtimeServiceAccount,document:'mandatoLegislativeJobs/{jobId}',timeoutSeconds:540,memory:'512MiB',concurrency:1,maxInstances:4,retry:true},
   event => processLegislativeMonitorJob(db,event.params.jobId,mandatoLegislativeEnabled.value()).then(()=>undefined));
+export const queueLegislativeWhatsAppAlerts = onDocumentCreated({
+  region,serviceAccount:runtimeServiceAccount,
+  document:'mandatoLegislative/{tenantId}/monitors/{monitorId}/events/{eventId}',retry:true,
+}, event => queueLegislativeWhatsApp(db,event.params.tenantId,event.params.monitorId,event.params.eventId,mandatoLegislativeEnabled.value()).then(()=>undefined));
 const mandatoPoliticalEnabled = defineBoolean('MANDATO_POLITICAL_ENABLED', { default: false });
 const mandatoIntakeTokenKey=integrationCredentialParam('MANDATO_INTAKE_TOKEN_KEY');
-export const mandatoIntake=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoIntakeTokenKey])},request=>
+export const mandatoIntake=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoIntakeTokenKey])},request=>
   handleMandatoIntake(db,request.auth?.uid,request.data,{enabled:mandatoPoliticalEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoIntakeTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de captação indisponível.');
@@ -260,7 +397,7 @@ export const mandatoPoliticalRelations=onCall(callableOptions,request=>
   handleMandatoPoliticalRelations(db,request.auth?.uid,request.data,mandatoPoliticalEnabled.value()));
 const mandatoEventsEnabled=defineBoolean('MANDATO_EVENTS_ENABLED',{default:false});
 const mandatoEventTokenKey=integrationCredentialParam('MANDATO_EVENT_TOKEN_KEY');
-export const mandatoEvents=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+export const mandatoEvents=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
   handleMandatoEvents(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoEventTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de inscrição pública indisponível.');
@@ -270,19 +407,20 @@ export const mandatoEventMedia=onCall({...callableOptions,timeoutSeconds:120,mem
   handleMandatoEventMedia(db,request.auth?.uid,request.data,mandatoEventsEnabled.value()));
 export const mandatoEventNotices=onCall(callableOptions,request=>
   handleMandatoEventNotices(db,request.auth?.uid,request.data,mandatoEventsEnabled.value()));
-export const mandatoEventSurveys=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+export const mandatoEventSurveys=onCall({...callableOptions,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
   handleMandatoEventSurveys(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoEventTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de pesquisa indisponível.');
     return Buffer.from(configured,'base64url');
   }}));
-export const mandatoFeedback=onCall({...callableOptions,enforceAppCheck:true,secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
+export const mandatoFeedback=onCall({...callableOptions,invoker:'private',secrets:integrationSecretBindings([mandatoEventTokenKey])},request=>
   handleMandatoFeedback(db,request.auth?.uid,request.data,{enabled:mandatoEventsEnabled.value(),loadTokenKey:async()=>{
     const configured=await integrationSecretValue(mandatoEventTokenKey);
     if(!/^[A-Za-z0-9_-]{43}$/.test(configured))throw new HttpsError('failed-precondition','Credencial de formulário indisponível.');
     return Buffer.from(configured,'base64url');
   }}));
 const mandatoBriefsEnabled=defineBoolean('MANDATO_BRIEFS_ENABLED',{default:false});
+const mandatoAiChatEnabled=defineBoolean('MANDATO_AI_CHAT_ENABLED',{default:false});
 export const mandatoBriefs=onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',concurrency:4},request=>
   handleMandatoBriefs(db,request.auth?.uid,request.data,{enabled:mandatoBriefsEnabled.value()}));
 export const mandatoCoach=onCall({...callableOptions,timeoutSeconds:180,memory:'512MiB',concurrency:2,secrets:[defineSecret('BB_BANK_CONFIG_KEY')]},request=>
@@ -482,14 +620,20 @@ async function markProfileCompletionNotification(
     );
 }
 
-async function sendWhatsappTemplate(phone: string) {
+async function sendWhatsappTemplate(phone:string, context?:{id:string;tenantId?:string}) {
+  return trackedWhatsAppSend(db,{key:context?.id?'classic:'+context.id:undefined,tenantId:context?.tenantId||null,source:'profile_completion',recipient:phone},()=>rawSendWhatsappTemplate(phone));
+}
+async function sendWhatsappText(phone:string,body:string,context?:{id:string;tenantId?:string}) {
+  return trackedWhatsAppSend(db,{key:context?.id?'classic:'+context.id:undefined,tenantId:context?.tenantId||null,source:'music_communication',recipient:phone},()=>rawSendWhatsappText(phone,body));
+}
+async function rawSendWhatsappTemplate(phone: string) {
   const token = (await integrationSecretValue(metaToken)).trim();
   const phoneNumberId = (await integrationSecretValue(whatsappPhoneNumberId)).trim();
   if (!token || !phoneNumberId)
-    throw new HttpsError(
+    throw Object.assign(new HttpsError(
       'failed-precondition',
       'A integração do WhatsApp não está configurada.',
-    );
+    ),{beforeSend:true});
   const response = await fetch(
     `https://graph.facebook.com/v26.0/${encodeURIComponent(phoneNumberId)}/messages`,
     {
@@ -519,19 +663,19 @@ async function sendWhatsappTemplate(phone: string) {
         `Erro ${response.status}`,
       500,
     );
-    throw new Error(detail || 'A Meta recusou o envio.');
+    throw Object.assign(new Error(detail || 'A Meta recusou o envio.'),{sendRejected:true});
   }
   return cleanText(payload?.messages?.[0]?.id, 300);
 }
 
-async function sendWhatsappText(phone: string, body: string) {
+async function rawSendWhatsappText(phone: string, body: string) {
   const token = (await integrationSecretValue(metaToken)).trim();
   const phoneNumberId = (await integrationSecretValue(whatsappPhoneNumberId)).trim();
   if (!token || !phoneNumberId)
-    throw new HttpsError(
+    throw Object.assign(new HttpsError(
       'failed-precondition',
       'A integração do WhatsApp não está configurada.',
-    );
+    ),{beforeSend:true});
   const response = await fetch(
     `https://graph.facebook.com/v26.0/${encodeURIComponent(phoneNumberId)}/messages`,
     {
@@ -566,7 +710,7 @@ async function sendWhatsappText(phone: string, body: string) {
     ]
       .filter(Boolean)
       .join(' · ');
-    throw new Error(diagnostic);
+    throw Object.assign(new Error(diagnostic),{sendRejected:true});
   }
   return cleanText(payload?.messages?.[0]?.id, 300);
 }
@@ -612,6 +756,7 @@ async function sendManualMusicCommunication(
     .map((person: any) => ({
       id: person.id,
       name: cleanText(person.name, 180),
+      tenantId: typeof person.tenantId === "string" ? person.tenantId : undefined,
       phone: whatsappRecipient(person.phone),
     }));
   if (!recipients.length)
@@ -658,7 +803,7 @@ async function sendManualMusicCommunication(
           createdAt: FieldValue.serverTimestamp(),
         });
         try {
-          const messageId = await sendWhatsappText(person.phone, body);
+          const messageId = await sendWhatsappText(person.phone, body,{id:notificationRef.id,tenantId:person.tenantId});
           accepted += 1;
           await notificationRef.set(
             {
@@ -731,6 +876,7 @@ async function sendMissingChurchCompletionCampaign(profile: {
     .map((record) => ({
       id: record.id,
       name: cleanText(record.data().name, 180),
+      tenantId: typeof record.data().tenantId === "string" ? record.data().tenantId : undefined,
       phone: whatsappRecipient(record.data().phone),
     }));
   if (!recipients.length)
@@ -776,7 +922,7 @@ async function sendMissingChurchCompletionCampaign(profile: {
           createdAt: FieldValue.serverTimestamp(),
         });
         try {
-          const messageId = await sendWhatsappTemplate(person.phone);
+          const messageId = await sendWhatsappTemplate(person.phone,{id:notificationRef.id,tenantId:person.tenantId});
           accepted += 1;
           await notificationRef.set(
             {

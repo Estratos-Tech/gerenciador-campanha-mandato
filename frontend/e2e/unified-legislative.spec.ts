@@ -1,0 +1,32 @@
+import {expect,test} from '@playwright/test';
+import {persona} from './support/persona';
+const permissions=['legislativo.pesquisa.read','legislativo.proposicoes.read','legislativo.monitores.manage'];
+const destinations=['legislative.research','legislative.production','legislative.monitors'];
+for (const width of [390,1280]) test(`pesquisa, autoria e monitor de tramitação em ${width}px`,async({page})=>{
+  test.setTimeout(120000);
+  await page.setViewportSize({width,height:1000});
+  const p=await persona(page,permissions,destinations,false,(_name,data)=>{
+    if(data.action==='getProduction')return {result:{source:'camara',rows:[],notice:'Recorte sintético',checkedAt:'2026-12-18T00:00:00Z',hasMore:false,stale:false}};
+    if(data.action==='listMonitors'||data.action==='listMonitorRecipients')return {result:{items:[]}};
+    if(data.action==='listMonitorSources')return {result:{details:[{id:'camara',label:'Câmara'},{id:'senado',label:'Senado'}]}};
+    if(data.researchAction==='officialSources')return {result:{details:[{id:'camara',label:'Câmara'},{id:'senado',label:'Senado'}]}};
+    if(data.action==='history')return {result:{history:[]}};
+  });
+  await p.login('/pesquisa-legislativa');
+  await expect(page.getByRole('heading',{name:'Pesquisa Legislativa',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Pesquisa e tramitação'})).toHaveCount(0);
+  await page.goto('/producao-legislativa');
+  await page.getByRole('button',{name:'Autoria: parlamentar e bancadas',exact:true}).click();
+  await page.getByRole('combobox',{name:'Autoria',exact:true}).selectOption('party');
+  await expect.poll(()=>p.calls.some(call=>call.data.action==='getProduction'&&call.data.scope==='party')).toBe(true);
+  await page.getByRole('combobox',{name:'Autoria',exact:true}).selectOption('state');
+  await expect.poll(()=>p.calls.some(call=>call.data.action==='getProduction'&&call.data.scope==='state')).toBe(true);
+  await page.goto('/pesquisa-legislativa');
+  await expect(page.getByLabel('Tema ou palavra-chave')).toBeVisible();
+  await page.goto('/monitoramento-legislativo?tema=PL%201%2F2026&house=camara&id=123');
+  await expect(page.getByRole('combobox',{name:'Tipo de acompanhamento',exact:true})).toHaveValue('proposition');
+  await expect(page.getByLabel('ID oficial da proposição')).toHaveValue('123');
+  await expect(page.getByLabel('Tema do monitor',{exact:true})).toHaveValue('PL 1/2026');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`/tmp/unified-monitor-${width}.png`,fullPage:true});
+});

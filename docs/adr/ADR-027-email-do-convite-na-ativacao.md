@@ -25,3 +25,5 @@ A página preenche e bloqueia o endereço retornado e usa esse valor no SDK Auth
 O link é uma credencial bearer: seu portador pode visualizar o endereço convidado enquanto válido. Não registrar token/endereço em logs, recibos ou listagens. Link compartilhado continua sem e-mail na URL. O retorno do endereço não verifica a identidade: o aceite ainda exige sessão com e-mail verificado correspondente ao HMAC. A página evita solicitar verificação para outra conta já autenticada. Não há aceite automático nem alteração de senha de conta existente.
 
 O [ADR 028](ADR-028-email-no-fragmento-do-convite.md) substitui a restrição de endereço na URL e define o parâmetro no fragmento, validado pelo HMAC na inspeção.
+
+O [ADR 043](ADR-043-inspecao-convite-sem-app-check.md) libera a ação de inspeção da exigência de App Check.

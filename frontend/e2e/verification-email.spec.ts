@@ -13,7 +13,7 @@ async function invitationFixture(page: Page) {
           workspace: { tenantId: "demo-office", systemMode: "mandate", authorizationMode: "c02-v2" } } }
       : { error: { status: "FAILED_PRECONDITION", details: { reason: "PROFILE_UNAVAILABLE" } } };
     if (name === "mandatoTeam" && q.action === "getNavigationContext")
-      return { result: { version: 2, tenantId: "demo-office", destinationIds: ["budget.dashboard"], effectivePermissionIds: [] } };
+      return { result: { version: 2, tenantId: "demo-office", policyRevision: 1, memberRevision: 1, destinationIds: ["budget.dashboard"], effectivePermissionIds: [] } };
     if (name === "mandatoDeploymentActivation" && q.action === "inspect")
       return { result: { version: 1, state: "available", recipient } };
     if (name === "mandatoDeploymentActivation" && q.action === "accept") {
@@ -147,10 +147,12 @@ test("Meu Perfil oferece confirmação mesmo sem permissão de editar preferênc
 });
 
 test("login por senha com e-mail pendente abre gabinete já autorizado", async ({ page }) => {
-  await persona(page, [], ["budget.dashboard"], false, undefined, { emailVerified: false });
+  await persona(page, ["orcamento.emendas.read"], ["budget.dashboard"], false, undefined, { emailVerified: false });
   await page.goto("/entrar");
   await page.getByPlaceholder("nome@gabinete.leg.br").fill("persona@example.invalid");
   await page.getByPlaceholder("••••••••").fill("senha-sintetica");
   await page.getByRole("button", { name: "Entrar com E-mail e Senha" }).click();
+  await expect(page.getByText("E-mail com confirmação pendente",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"Entrar no Gabinete"}).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });

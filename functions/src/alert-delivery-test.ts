@@ -159,7 +159,7 @@ export const manageAlertDeliveryTest=onCall({region:'southamerica-east1',cors:tr
  catch(error:any){if(error.code===6||error.code==='already-exists')return {id:ref.id,duplicate:true};throw error;}
  const results=await Promise.allSettled([
   input.email?sendEmail(input.from,input.to,input.kind,input.scenario?.label,detail,input.amendmentCode,input.previousValue,input.currentValue):Promise.resolve(null),
-  input.whatsapp?sendAlertTestWhatsApp(tenantId,uid,input.contactId,input.kind,String(tenant.clientName||tenant.name||'Cliente'),input.scenario?.label,detail):Promise.resolve(null),
+  input.whatsapp?sendAlertTestWhatsApp(tenantId,uid,input.contactId,input.kind,String(tenant.clientName||tenant.name||'Cliente'),input.scenario?.label,detail,`legacy-test:${ref.path}`):Promise.resolve(null),
  ]);
  const email=!input.email?{status:'skipped'}:results[0].status==='fulfilled'?{status:'accepted',providerId:results[0].value}:{status:uncertainDelivery(results[0].reason)?'unknown':'failed',message:text(results[0].reason)};
  if(input.email){

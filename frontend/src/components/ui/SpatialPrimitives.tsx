@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { SpatialPanel, SpatialBadge, SpatialButton, SpatialIconButton } from "@/design-system";
 
 export function CursorCard({
   children,
@@ -25,7 +26,7 @@ export function CursorCard({
     <article
       ref={ref}
       onMouseMove={handleMouseMove}
-      className={`cursor-card bg-light-surface/75 card-surface rounded-lg shadow-soft-premium atomic-border backdrop-blur-xl ${className}`}
+      className={`mp-panel cursor-card bg-light-surface/75 card-surface rounded-lg shadow-soft-premium atomic-border backdrop-blur-xl ${className}`}
     >
       {children}
     </article>
@@ -35,16 +36,15 @@ export function CursorCard({
 export function GlassPanel({
   children,
   className = "",
-}: {
+  ...props
+}: React.HTMLAttributes<HTMLElement> & {
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <section
-      className={`bg-light-surface/75 card-surface rounded-lg shadow-soft-premium atomic-border backdrop-blur-xl ${className}`}
-    >
+    <SpatialPanel {...props} className={`card-surface ${className}`}>
       {children}
-    </section>
+    </SpatialPanel>
   );
 }
 
@@ -73,11 +73,7 @@ export function Badge({
   className?: string;
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label-sm tabular-nums ${TONE_MAP[tone]} ${className}`}
-    >
-      {children}
-    </span>
+    <SpatialBadge tone={tone} className={className}>{children}</SpatialBadge>
   );
 }
 
@@ -172,14 +168,15 @@ export function Modal({
               </p>
             )}
           </div>
-          <button
+          <SpatialIconButton
+            icon={<X className="w-4 h-4" aria-hidden="true" />}
+            label="Fechar janela"
+            variant="outline"
+            size="icon"
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela"
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-outline hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            className="rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant cursor-pointer"
+          />
         </div>
         <div className="p-5 overflow-y-auto">{children}</div>
       </div>

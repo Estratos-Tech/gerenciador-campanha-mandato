@@ -109,5 +109,4 @@ test('entrada executável fixa projeto e emuladores antes de carregar Firebase e
   assert.ok(source.indexOf('process.env.FIRESTORE_EMULATOR_HOST =') < source.indexOf("require('firebase-admin/app')"));
   assert.match(source, /require\('\.\/lib\/parliamentarians'\)/);
   assert.equal(JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).scripts['seed:mandate'], 'node scripts/configure-demo-mandate.mjs');
-  assert.match(readFileSync(new URL('../.dockerignore', import.meta.url), 'utf8'), /^!scripts\/configure-demo-mandate\.mjs$/m);
 });

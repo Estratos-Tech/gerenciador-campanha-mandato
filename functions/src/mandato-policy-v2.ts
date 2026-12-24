@@ -5,8 +5,19 @@ import { MANDATO_PROFILES } from "./mandato-policy";
 import { isCursorDocumentId } from "./mandato-page-cursor";
 import { readMandatoPlanCeiling } from "./mandato-plan-entitlements";
 import { readMandatoSupportSession } from "./mandato-platform-support";
+import { readUmbrellaContext, readUmbrellaBindingGrant, type UmbrellaBinding } from "./mandato-umbrella";
 
 export type V2Data = Record<string, any>;
+/** The C10 agreement, not a client role or profile name alone, identifies its plan administrator. */
+export async function isMandatoPlanAdministrator(
+  db: Firestore,
+  tx: Transaction,
+  context: { uid: string; tenantId: string; member: V2Data },
+): Promise<boolean> {
+  if (!context.member.profileIds.includes("plan_administrator")) return false;
+  const agreement = (await tx.get(db.doc(`mandatoBillingAgreements/${context.tenantId}`))).data();
+  return agreement?.tenantId === context.tenantId && agreement.administratorUid === context.uid;
+}
 export const v2Revision = (v: unknown): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v < Number.MAX_SAFE_INTEGER;
 export function v2Fail(
@@ -17,7 +28,7 @@ export function v2Fail(
 }
 export const v2Invalid = (): never => v2Fail("INVALID_REQUEST", "invalid-argument");
 export { V2_ADMIN_ACTIONS, V2_PERMISSIONS } from "./mandato-permission-catalog";
-import { V2_PERMISSIONS } from "./mandato-permission-catalog";
+import { V2_ADMIN_ACTIONS, V2_PERMISSIONS, V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
 const registered = new Set<string>(V2_PERMISSIONS.map((p) => p.id));
 export function v2PermissionIds(value: unknown): string[] {
   if (
@@ -57,6 +68,19 @@ export function v2Name(value: unknown): string {
 }
 export const v2NameKey = (name: string) =>
   name.normalize("NFC").toLocaleLowerCase("pt-BR").normalize("NFC");
+/** C02 entitlement for the legislative system profile, including existing persisted seeds. */
+export function v2SystemProfilePermissions(id: keyof typeof MANDATO_PROFILES): string[] {
+  return [...new Set([
+    ...MANDATO_PROFILES[id],
+    ...(id === "gestor_gabinete" ? V2_DELIVERY_ACTIONS : []),
+    ...(id === "assessor_legislativo" ? ["legislativo.planos-eleitorais.read"] : []),
+    ...(id === "assessor_legislativo" ? [
+      "politica.estrategias.read",
+      "politica.estrategias.write",
+      "politica.estrategias.analyze",
+    ] : []),
+  ])].sort();
+}
 export function v2ReadProfile(id: string, data: V2Data | undefined, tenantId: string) {
   if (
     !data ||
@@ -79,13 +103,22 @@ export function v2ReadProfile(id: string, data: V2Data | undefined, tenantId: st
     v2Fail("POLICY_UNAVAILABLE");
   }
   const system = Object.hasOwn(MANDATO_PROFILES, id);
-  if (
-    system !== (data.kind === "system") ||
-    (system &&
-      JSON.stringify(data.permissionIds) !==
-        JSON.stringify([...MANDATO_PROFILES[id as keyof typeof MANDATO_PROFILES]].sort()))
-  )
+  if (system !== (data.kind === "system"))
     v2Fail("POLICY_UNAVAILABLE");
+  if (system) {
+    const current = v2SystemProfilePermissions(id as keyof typeof MANDATO_PROFILES);
+    const legacy = [...MANDATO_PROFILES[id as keyof typeof MANDATO_PROFILES]].sort();
+    const previous = id === "assessor_legislativo"
+      ? [...new Set([...legacy, "legislativo.planos-eleitorais.read"])].sort()
+      : legacy;
+    if (JSON.stringify(data.permissionIds) !== JSON.stringify(current) &&
+        JSON.stringify(data.permissionIds) !== JSON.stringify(previous) &&
+        JSON.stringify(data.permissionIds) !== JSON.stringify(legacy))
+      v2Fail("POLICY_UNAVAILABLE");
+    // Old system rows remain readable; the explicit C02 profile entitlement is applied
+    // by the server and still intersected with the C10 plan ceiling at authorization.
+    return { ...data, permissionIds: current };
+  }
   return data;
 }
 export function v2ReadMember(uid: string, data: V2Data | undefined, tenantId: string) {
@@ -129,12 +162,16 @@ export async function readMandatoV2Context(
   db: Firestore,
   tx: Transaction,
   uid: string | undefined,
-  support?: { token: unknown; operation: string; iamProof?: IamPlatformProof },
+  support?: { token: unknown; operation: string; iamProof?: IamPlatformProof; umbrella?: boolean; umbrellaBinding?: UmbrellaBinding },
 ) {
   if (!isCursorDocumentId(uid)) v2Fail("AUTH_REQUIRED", "unauthenticated");
   const user = (await tx.get(db.doc(`users/${uid}`))).data();
   const supportAccess = support
-    ? await readMandatoSupportSession(db, tx, uid, support.token, undefined, support.operation, support.iamProof)
+    ? support.umbrellaBinding
+      ? await readUmbrellaBindingGrant(db, tx, uid, support.umbrellaBinding, support.operation)
+      : support.umbrella
+      ? await readUmbrellaContext(db, tx, uid, support.token, support.operation)
+      : await readMandatoSupportSession(db, tx, uid, support.token, undefined, support.operation, support.iamProof)
     : null;
   const tenantId = supportAccess?.tenantId ?? user?.tenantId;
   if (!isCursorDocumentId(tenantId) || (!supportAccess && (!user || user.active !== true)))
@@ -170,6 +207,7 @@ export async function readMandatoV2Context(
     return {
       uid: uid!,
       tenantId,
+      umbrellaBinding: "umbrellaBinding" in supportAccess ? supportAccess.umbrellaBinding as UmbrellaBinding : undefined,
       member: {
         tenantId,
         governanceTenantId: tenantId,
@@ -178,7 +216,7 @@ export async function readMandatoV2Context(
         revision: guard.policyRevision,
         profileIds: [],
         name: typeof user?.name === "string" ? user.name : "Suporte da plataforma",
-      },
+      } as V2Data,
       guard,
       root: db.doc(`mandatoGovernance/${tenantId}`),
       profiles: db.doc(`mandatoGovernance/${tenantId}`).collection("profiles"),
@@ -210,17 +248,32 @@ export async function readMandatoV2Context(
       }),
     ),
   ].sort();
-  const permissionIds = assignedPermissionIds.filter((id) => !ceiling || ceiling.has(id));
+  const cabinetAdministrator = member.profileIds.includes("gestor_gabinete");
+  const permissionIds = [...new Set([
+    ...assignedPermissionIds,
+    ...(cabinetAdministrator ? V2_ADMIN_ACTIONS : []),
+  ])].filter((id) => !ceiling || ceiling.has(id)).sort();
   let delegable: string[];
   try {
-    delegable = v2PermissionIds(guard.delegablePermissionIds);
+    // ADR 059 extends the effective delegation ceiling for historical guards
+    // without rewriting their persisted policy snapshot.
+    delegable = v2PermissionIds([...new Set([...guard.delegablePermissionIds, ...V2_STRATEGY_ACTIONS, ...V2_DELIVERY_ACTIONS])]);
   } catch {
     v2Fail("POLICY_UNAVAILABLE");
   }
   const allowed = new Set(permissionIds);
+  const planAdministrator = ceiling !== null &&
+    await isMandatoPlanAdministrator(db, tx, { uid: uid!, tenantId, member });
+  const mayDelegate = (id: string) => delegable.includes(id) &&
+    (planAdministrator
+      ? ceiling!.has(id)
+      : cabinetAdministrator
+        ? !ceiling || ceiling.has(id)
+        : allowed.has(id));
   return {
     uid: uid!,
     tenantId,
+    umbrellaBinding: undefined,
     member,
     guard,
     root,
@@ -232,10 +285,10 @@ export async function readMandatoV2Context(
     canRemove(ids: readonly string[]) {
       return ids
         .filter((id) => !ceiling || ceiling.has(id))
-        .every((id) => delegable.includes(id) && allowed.has(id));
+        .every(mayDelegate);
     },
     canDelegate(ids: readonly string[]) {
-      return ids.every((id) => delegable.includes(id) && allowed.has(id));
+      return ids.every(mayDelegate);
     },
   };
 }

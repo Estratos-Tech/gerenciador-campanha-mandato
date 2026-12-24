@@ -2,6 +2,8 @@
 
 ## Objetivo e estado
 
+A conversa sobre o parlamentar retirada de Meu Resultado foi destinada ao **AI Mandato Coach** por decisão do responsável em 14/12/2026. A integração ainda é futura e segue a [encomenda e os limites do C09](specs/mandato-prime-briefs-contract.md#integração-futura-da-conversa-sobre-o-parlamentar). Isso não amplia as ferramentas do C11 nem transforma a atual priorização estruturada do Coach em chat livre. Meu Resultado mantém indicadores, fontes e análise pontual do Instagram.
+
 Este é um inventário do código local para orientar um chat autenticado dentro do produto. A primeira fatia local está descrita no [contrato C11 v1](specs/mandato-ai-chat-contract.md); os demais nomes de ferramentas continuam sendo propostas. Este mapa não comprova implantação. O escopo inicial responde perguntas sobre dados já autorizados do gabinete, com fonte, data e limites da resposta.
 
 O produto usa React/Vite, Firebase Auth, Firestore, Storage e Cloud Functions em `southamerica-east1`. O navegador faz leituras simples permitidas pelas regras; operações privilegiadas passam por Firebase Callable. Para a arquitetura vigente, ver [Arquitetura](architecture.md) e [ADR 005](adr/ADR-005-monolito-modular-e-api-callable.md).

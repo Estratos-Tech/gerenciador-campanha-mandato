@@ -2,22 +2,6 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {sourceError,stfCommunication,communicationQuery,hasMention}=require('../lib/mandate-communication');
 
-test('página de Comunicação mostra somente Alertas e não dispara busca manual', () => {
- const fs=require('node:fs'), vm=require('node:vm'), ts=require('typescript');
- const source=fs.readFileSync(require.resolve('../../app/mandate-content.tsx'),'utf8');
- const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const exports={}, jsx=(type,props)=>({type,props});
- vm.runInNewContext(code,{exports,require:id=> {
-  if(id === 'react/jsx-runtime') return {jsx,jsxs:jsx};
-  if(id === './mandate-alerts') return {MandateAlerts:'Alertas'};
-  return {};
- }});
- const tree=exports.MandateCommunication({name:'Parlamentar Teste',tenantId:'tenant-teste',publicQuery:()=>assert.fail('busca manual removida')});
- assert.equal(tree.type,'section');
- assert.equal(tree.props.children.type,'Alertas');
- assert.equal(tree.props.children.props.tenantId,'tenant-teste');
-});
-
 for (const sourceFilter of ['Câmara', 'Senado', 'STF', 'Todas as fontes', undefined]) {
  test(`filtro ${sourceFilter ?? 'omitido'} restringe chamadas e preserva continuidade`, async () => {
   // Each case starts without cached responses, so forbidden calls cannot be hidden by cache hits.

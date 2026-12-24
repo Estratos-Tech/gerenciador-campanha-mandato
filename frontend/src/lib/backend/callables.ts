@@ -67,7 +67,8 @@ export async function callCallable<TReq, TRes>(name: string, payload: TReq): Pro
     }
   }
   try {
-    return (await httpsCallable<TReq, TRes>(functions, name)(payload)).data;
+    const timeout = name === "mandatoLegislativeResearch" || name === "manageAmendments" ? 540_000 : name === "mandatoMyResult" ? 180_000 : undefined;
+    return (await httpsCallable<TReq, TRes>(functions, name, timeout ? { timeout } : undefined)(payload)).data;
   } catch (error) {
     const normalized = normalizeCallableError(error);
     if (name === "mandatoAccountEmail" && normalized.code === "unauthenticated" && !normalized.reason) {
@@ -84,6 +85,8 @@ export function mapReasonToPtBr(reason: string | null | undefined, fallback?: st
   switch (reason) {
     case "AUTH_REQUIRED":
       return "Autenticação obrigatória. Faça login para continuar.";
+    case "RUNTIME_REAUTH_REQUIRED":
+      return "A credencial Google das Functions locais expirou. Reautentique a conta CLI e reinicie o ambiente de desenvolvimento.";
     case "ACTION_FORBIDDEN":
       return "Seu usuário não possui permissão para esta operação.";
     case "PROFILE_UNAVAILABLE":
@@ -127,7 +130,7 @@ export function mapReasonToPtBr(reason: string | null | undefined, fallback?: st
     case "RATE_LIMITED":
       return "Aguarde alguns segundos antes de repetir o teste de conexão.";
     case "SELF_ESCALATION":
-      return "Não é permitido alterar os próprios perfis ou desativar o próprio acesso.";
+      return "Somente o administrador vinculado ao plano pode alterar os próprios perfis ou desativar o próprio acesso.";
     case "LAST_MANAGER":
       return "O gabinete deve manter ao menos um gestor ativo.";
     case "PROFILE_PROTECTED":

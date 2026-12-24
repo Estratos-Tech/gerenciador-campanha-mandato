@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR" class="theme-light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inventário visual · Mandato Prime</title>
+  <style>
+    :root {
+      --primary: #0A2A72; --primary-soft: #E4EDFF; --on-primary-soft: #0A2A72;
+      --secondary: #047857; --secondary-soft: #D1FAE5; --on-secondary-soft: #064E3B;
+      --tertiary: #F59E0B; --tertiary-soft: #FEF3C7; --on-tertiary-soft: #78350F;
+      --danger: #DC2626; --danger-soft: #FEE2E2; --on-danger-soft: #7F1D1D;
+      --canvas: #EDF3F8; --ink: #0B1529; --muted: #3E4E6C;
+      --surface: #FFFFFF; --surface-variant: #EEF3FB; --outline: #DCE4F3;
+      --panel: color-mix(in srgb, var(--surface) 75%, transparent);
+      --overlay: color-mix(in srgb, var(--surface) 85%, transparent);
+      --atomic: rgba(10,42,114,.10); --highlight: rgba(255,255,255,.78);
+      --shadow: 0 1px 2px rgba(10,42,114,.08), 0 8px 20px rgba(10,42,114,.06), 0 22px 42px rgba(10,42,114,.04), inset 0 1px 0 var(--highlight);
+      --control-shadow: 0 2px 6px rgba(10,42,114,.14), 0 6px 14px rgba(10,42,114,.08);
+      --shell: linear-gradient(150deg, rgba(255,255,255,.62), rgba(238,243,251,.48));
+      --shell-border: rgba(255,255,255,.78);
+      --radius: 10px; --radius-sm: 6px; --radius-md: 14px; --radius-lg: 18px;
+      --sans: Inter, ui-sans-serif, system-ui, sans-serif; --display: "Plus Jakarta Sans", var(--sans); --mono: "Source Code Pro", ui-monospace, monospace;
+    }
+    .theme-dark {
+      --primary: #A6C5FF; --primary-soft: #1E355B; --on-primary-soft: #E4EEFF;
+      --secondary: #38D6A2; --secondary-soft: #0D3B2E; --on-secondary-soft: #A7F3D0;
+      --tertiary: #FFD817; --tertiary-soft: #524100; --on-tertiary-soft: #FEF3C7;
+      --danger: #FF7189; --danger-soft: #7F1D1D; --on-danger-soft: #FECACA;
+      --canvas: #070B16; --ink: #F3F6FF; --muted: #AEBBD3;
+      --surface: #0D172B; --surface-variant: #15233D; --outline: #253451;
+      --panel: color-mix(in srgb, var(--surface) 85%, transparent); --overlay: color-mix(in srgb, var(--surface) 92%, transparent);
+      --atomic: rgba(166,197,255,.16); --highlight: rgba(166,197,255,.12);
+      --shadow: 0 1px 2px rgba(2,6,21,.65), 0 10px 24px rgba(2,6,21,.5), 0 24px 48px rgba(10,42,114,.18), inset 0 1px 0 var(--highlight);
+      --control-shadow: 0 2px 6px rgba(2,6,21,.35), 0 6px 14px rgba(2,6,21,.22);
+      --shell: linear-gradient(150deg, rgba(13,23,43,.68), rgba(7,11,22,.56)); --shell-border: rgba(166,197,255,.16);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); font-family: var(--sans); background-color: var(--canvas); background-image: radial-gradient(circle at 86% 6%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 36rem), radial-gradient(circle at 12% 78%, rgba(114,154,250,.18), transparent 30rem), linear-gradient(to right, color-mix(in srgb, var(--primary) 4%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--primary) 4%, transparent) 1px, transparent 1px); background-size: auto, auto, 48px 48px, 48px 48px; min-height: 100vh; }
+    .theme-dark body, .theme-dark { background-color: #070B16; }
+    .page { width: min(1500px, calc(100% - 24px)); margin: 12px auto; padding: 28px; border: 1px solid var(--shell-border); border-radius: 22px; background: var(--shell); box-shadow: 0 12px 40px rgba(10,42,114,.08), inset 0 1px 0 var(--highlight); backdrop-filter: blur(22px) saturate(135%); }
+    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+    h1, h2, h3 { font-family: var(--display); letter-spacing: -.03em; }
+    h1 { margin: 4px 0 8px; font-size: clamp(28px, 4vw, 44px); line-height: 1.05; }
+    h2 { margin: 0 0 16px; font-size: 22px; } h3 { margin: 0 0 8px; font-size: 16px; }
+    p { color: var(--muted); line-height: 1.5; } .eyebrow { color: var(--primary); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .background-picker { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--atomic); border-radius: var(--radius); background: var(--panel); }
+    .background-picker button { padding: 7px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; }
+    .background-picker button.active { color: var(--on-primary-soft); background: var(--primary-soft); }
+    button, select, input, textarea { font: inherit; color: inherit; } button { cursor: pointer; }
+    .btn { min-height: 38px; padding: 8px 13px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--panel); box-shadow: var(--control-shadow); font-weight: 700; }
+    .btn.primary { border-color: transparent; color: #fff; background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); }
+    .btn.secondary { border-color: transparent; color: #fff; background: var(--secondary); } .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+    .btn[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; }
+    .section { margin-top: 28px; } .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .section-head p { margin: 0 0 16px; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+    .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+    .panel { min-width: 0; padding: 20px; border: 1px solid var(--atomic); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow); backdrop-filter: blur(24px); }
+    .solid { background: var(--surface); backdrop-filter: none; } .overlay { background: var(--overlay); }
+    .label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .value { font-family: var(--display); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; } .muted { color: var(--muted); font-size: 13px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--surface-variant); color: var(--muted); font-size: 11px; font-weight: 700; }
+    .badge.primary { background: var(--primary-soft); color: var(--on-primary-soft); } .badge.secondary { background: var(--secondary-soft); color: var(--on-secondary-soft); } .badge.tertiary { background: var(--tertiary-soft); color: var(--on-tertiary-soft); } .badge.danger { background: var(--danger-soft); color: var(--on-danger-soft); }
+    .metric { display: grid; gap: 10px; min-height: 150px; } .metric-head, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .cursor { position: relative; overflow: hidden; } .cursor::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(260px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--primary) 36%, transparent), transparent 62%); opacity: 0; transition: opacity 200ms; } .cursor:hover::after { opacity: 1; }
+    .kanban { display: grid; gap: 12px; padding: 18px; } .kanban code, .mono { font-family: var(--mono); font-size: 12px; } .note { padding: 10px; border-radius: var(--radius); background: var(--surface-variant); color: var(--muted); font-size: 13px; }
+    .history ul { display: grid; gap: 10px; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--outline); list-style: none; } .assistant { display: grid; gap: 14px; } .assistant .answer { padding: 12px; border-radius: var(--radius); background: var(--surface-variant); font-size: 13px; }
+    .assistant-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; background: var(--primary); }
+    .shell-demo { display: grid; grid-template-columns: 220px 1fr; gap: 16px; min-height: 260px; padding: 16px; border-radius: 18px; background: color-mix(in srgb, var(--surface) 35%, transparent); }
+    .sidebar { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow); backdrop-filter: blur(24px); } .nav-item { padding: 9px 10px; border-radius: var(--radius); color: var(--muted); font-size: 13px; } .nav-item.active { color: var(--on-primary-soft); background: var(--primary-soft); font-weight: 700; }
+    .content-demo { display: grid; gap: 12px; align-content: start; } .topbar { padding: 12px 16px; border-radius: var(--radius-lg); background: var(--overlay); box-shadow: var(--shadow); }
+    .field { display: grid; gap: 6px; } .field label { font-size: 13px; font-weight: 700; } .field input, .field select, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--panel); box-shadow: var(--control-shadow); } .field textarea { min-height: 74px; resize: vertical; } .field small { color: var(--muted); font-size: 12px; } .field.error input { border-color: var(--danger); }
+    .segmented { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--surface-variant); } .segmented button { padding: 7px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; font-size: 12px; font-weight: 700; } .segmented button.active { color: #fff; background: var(--primary); }
+    .radio { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--outline); border-radius: var(--radius-md); background: var(--panel); } .radio.selected { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: color-mix(in srgb, var(--primary-soft) 45%, var(--panel)); }
+    .upload { display: grid; place-items: center; gap: 8px; min-height: 150px; padding: 20px; border: 2px dashed var(--outline); border-radius: var(--radius-lg); background: var(--panel); text-align: center; } .upload-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--on-primary-soft); background: var(--primary-soft); }
+    .table { overflow: auto; border: 1px solid var(--outline); border-radius: var(--radius-lg); background: var(--surface); } table { width: 100%; border-collapse: collapse; min-width: 580px; } th, td { padding: 12px 14px; border-bottom: 1px solid var(--outline); text-align: left; font-size: 13px; } th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; } tr:last-child td { border-bottom: 0; }
+    .skeleton { height: 12px; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 6%, transparent) 25%, color-mix(in srgb, var(--primary) 16%, transparent) 50%, color-mix(in srgb, var(--primary) 6%, transparent) 75%); background-size: 200% 100%; animation: shimmer 1.6s infinite; } @keyframes shimmer { to { background-position: -200% 0; } }
+    .texture-swatch { min-height: 125px; border-radius: var(--radius-lg); border: 1px solid var(--atomic); background-color: var(--canvas); background-image: radial-gradient(circle at 86% 6%, rgba(10,42,114,.16), transparent 36rem), radial-gradient(circle at 12% 78%, rgba(114,154,250,.18), transparent 30rem), linear-gradient(to right, rgba(10,42,114,.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(10,42,114,.04) 1px, transparent 1px); background-size: auto, auto, 48px 48px, 48px 48px; }
+    .texture-swatch.dark { background: linear-gradient(135deg, #070b16 0%, #101d3c 55%, #0d172b 100%); } .texture-swatch.gradient { background: linear-gradient(125deg, #071E52, #0A2A72 58%, #1D4ED8); }
+    body.preview-bg-dark { background-color: #070B16; background-image: radial-gradient(circle at 72% 12%, rgba(39,72,148,.36), transparent 34rem), radial-gradient(circle at 18% 78%, rgba(91,65,168,.20), transparent 30rem), linear-gradient(135deg, #070B16 0%, #101D3C 55%, #0D172B 100%); background-size: auto, auto, auto; }
+    body.preview-bg-light { background-color: #EDF3F8; background-image: radial-gradient(circle at 86% 6%, rgba(10,42,114,.16), transparent 36rem), radial-gradient(circle at 12% 78%, rgba(114,154,250,.18), transparent 30rem), linear-gradient(to right, rgba(10,42,114,.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(10,42,114,.04) 1px, transparent 1px); background-size: auto, auto, 48px 48px, 48px 48px; }
+    body.preview-bg-neutral { background-color: #D9E0EA; background-image: linear-gradient(135deg, #D9E0EA 0%, #EEF2F7 52%, #C8D3E2 100%); }
+    .modal-preview { position: relative; min-height: 200px; padding: 30px; border-radius: var(--radius-lg); background: rgba(7,19,42,.38); display: grid; place-items: center; } .dialog { width: min(100%, 410px); padding: 18px; border: 1px solid var(--atomic); border-radius: var(--radius-lg); background: var(--overlay); box-shadow: var(--shadow); backdrop-filter: blur(24px); }
+    .inventory { display: grid; gap: 8px; margin-top: 28px; padding: 16px 18px; border: 1px dashed var(--atomic); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--surface) 35%, transparent); } .inventory code { font-family: var(--mono); font-size: 12px; color: var(--primary); }
+    footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--outline); color: var(--muted); font-size: 12px; }
+    @media (max-width: 900px) { .span-3, .span-4, .span-6, .span-8 { grid-column: span 6; } .shell-demo { grid-template-columns: 1fr; } .sidebar { flex-direction: row; overflow: auto; } .nav-item { white-space: nowrap; } }
+    @media (max-width: 620px) { .page { width: calc(100% - 12px); margin: 6px auto; padding: 16px; border-radius: 16px; } header { display: block; } .toolbar { justify-content: flex-start; margin-top: 16px; } .span-3, .span-4, .span-6, .span-8, .span-12 { grid-column: span 12; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <div class="eyebrow">Prévia · Inventário de componentização</div>
+        <h1>Mandato Prime · Spatial UI</h1>
+        <p>Catálogo visual dos cards, containers, superfícies, texturas, controles, overlays e estados que serão transformados em componentes reutilizáveis. Dados abaixo são apenas ilustrativos.</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn" id="themeButton" type="button">Alternar tema</button>
+        <button class="btn" id="textureButton" type="button">Alternar textura</button>
+        <div class="background-picker" aria-label="Escolher fundo da prévia">
+          <button type="button" data-background="dark" class="active">Deep Space</button>
+          <button type="button" data-background="light">Glacial Slate</button>
+          <button type="button" data-background="neutral">Neutro</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head"><h2>App Shell e containers</h2><p>Plano 1 · superfícies estruturais</p></div>
+      <div class="shell-demo">
+        <aside class="sidebar"><div class="label">Área legislativa</div><div class="nav-item active">Dashboard</div><div class="nav-item">Emendas</div><div class="nav-item">Agenda oficial</div><div class="nav-item">Alertas</div><div class="nav-item">Assistentes</div></aside>
+        <div class="content-demo"><div class="topbar"><div class="row"><strong>Mandato Prime</strong><span class="badge primary">2026</span></div></div><div class="panel solid"><div class="eyebrow">Shell content slot</div><h3>Área de trabalho</h3><p class="muted">O shell preserva top bar, navegação lateral, breadcrumb e área de conteúdo.</p></div></div>
+      </div>
+      <div class="inventory"><strong>Componentes previstos</strong><code>SpatialShell · SpatialTopBar · SpatialSidebar · SpatialContextBar · SpatialPageContainer · SpatialBreadcrumb</code></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Cards de informação</h2><p>Plano 2 · dados, status e ações</p></div>
+      <div class="grid">
+        <article class="panel metric cursor span-3"><div class="metric-head"><span class="label">Gabinetes ativos</span><span class="badge secondary">+12%</span></div><div class="value">24</div><span class="muted">Atualização oficial mais recente</span></article>
+        <article class="panel metric cursor span-3"><div class="metric-head"><span class="label">Saldo em aberto</span><span class="badge tertiary">Revisar</span></div><div class="value">R$ 84,2 mil</div><span class="muted">Valores tabulares e fonte explícita</span></article>
+        <article class="panel kanban cursor span-3"><div class="row"><code>EMD-2026-0148</code><span class="badge danger">Alta</span></div><h3>Reforma de unidade de saúde</h3><div class="row"><span class="muted">Em execução</span><strong>R$ 1,2 mi</strong></div><div class="note">Nota operacional do gabinete</div></article>
+        <article class="panel assistant span-3"><div class="row"><h3><span class="assistant-mark">✦</span> AI Mandato Coach</h3></div><div class="answer">Resumo de evidências oficiais e próximos passos autorizados.</div><input aria-label="Pergunta" placeholder="Perguntar ao assistente…" /></article>
+        <article class="panel span-4"><div class="row"><div><span class="label">Cenário</span><h3>Execução prevista</h3></div><span class="badge primary">Projeção</span></div><p class="muted">Composição para análises, alertas e decisões que ainda não representam confirmação financeira.</p><div class="row"><button class="btn primary">Ver detalhes</button><button class="btn ghost">Dispensar</button></div></article>
+        <article class="panel history span-4"><h3>Histórico de fontes</h3><ul><li class="row"><span>Portal oficial</span><time class="mono">21/12 14:42</time></li><li class="row"><span>SIOP</span><time class="mono">21/12 14:38</time></li><li class="row"><span>Transferegov</span><time class="mono">Indisponível</time></li></ul></article>
+        <article class="panel solid span-4"><div class="row"><h3>Card de conteúdo opaco</h3><span class="badge">Liderança</span></div><p class="muted">Variante usada no conteúdo de perfil e relacionamento, conforme exportações do Stitch.</p><button class="btn secondary">Registrar atendimento</button></article>
+      </div>
+      <div class="inventory"><strong>Componentes previstos</strong><code>SpatialMetricCard · SpatialKanbanCard · SpatialPredictionCard · SpatialHistoryPanel · SpatialAssistantPanel · SpatialContentCard · SpatialCursorSheen</code></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Superfícies e texturas</h2><p>Plano 0 → Plano 3 · profundidade óptica</p></div>
+      <div class="grid">
+        <div class="panel span-3"><div class="label">Canvas claro</div><div class="texture-swatch" style="margin-top:10px"></div><p class="muted">Radiais azuis + grade técnica 48px</p></div>
+        <div class="panel span-3"><div class="label">Canvas escuro</div><div class="texture-swatch dark" style="margin-top:10px"></div><p class="muted">Deep Space Navy + gradiente atmosférico</p></div>
+        <div class="panel span-3"><div class="label">Shell glass</div><div class="texture-swatch" style="margin-top:10px; background:var(--shell)"></div><p class="muted">Blur 22px + saturação 135%</p></div>
+        <div class="panel span-3"><div class="label">CTA gradient</div><div class="texture-swatch gradient" style="margin-top:10px"></div><p class="muted">Plano elevado para ações primárias</p></div>
+      </div>
+      <div class="inventory"><strong>Componentes previstos</strong><code>SpatialCanvas · SpatialTexture · SpatialShellSurface · SpatialPanelSurface · SpatialOverlaySurface · SpatialGradientAction · SpatialCursorHighlight</code></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Controles e filtros</h2><p>Estados normal, seleção, erro, carregamento e desabilitado</p></div>
+      <div class="grid">
+        <div class="panel span-4"><div class="field"><label for="search">Busca com ícone</label><input id="search" placeholder="Buscar por nome ou identificador" /><small>Ajuda contextual abaixo do campo</small></div><div class="field error" style="margin-top:14px"><label for="cnpj">CNPJ com erro</label><input id="cnpj" value="00.000.000/0000-00" aria-invalid="true" /><small style="color:var(--danger)">Informe um CNPJ válido.</small></div></div>
+        <div class="panel span-4"><div class="label">Segmentação</div><div class="segmented" style="margin:12px 0 20px"><button class="active">Todos</button><button>Ativos</button><button>Arquivados</button></div><div class="row"><span class="badge primary">Orçamento</span><span class="badge secondary">Fonte oficial</span><span class="badge tertiary">Revisão</span></div><p class="muted">Chips removíveis e estados semânticos sempre com texto.</p></div>
+        <div class="panel span-4"><div class="label">Ações</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><button class="btn primary">Aplicar filtros</button><button class="btn secondary">Atualizar</button><button class="btn">Outline</button><button class="btn ghost">Ghost</button><button class="btn" disabled>Desabilitado</button></div><p class="muted">Carregamento e desabilitado não afirmam conclusão.</p></div>
+        <div class="panel span-4"><div class="field"><label for="select">Select</label><select id="select"><option>Exercício 2026</option><option>Exercício 2025</option></select></div><div class="field" style="margin-top:14px"><label for="note">Textarea</label><textarea id="note" placeholder="Nota interna do gabinete"></textarea></div></div>
+        <div class="panel span-4"><div class="label">Radio cards</div><div style="display:grid;gap:8px;margin-top:12px"><div class="radio selected"><strong>Fonte oficial</strong><span class="muted">Dados consultados e preservados</span></div><div class="radio"><strong>Registro manual</strong><span class="muted">Anotação interna do gabinete</span></div></div></div>
+        <div class="panel span-4"><div class="label">Upload</div><div class="upload" style="margin-top:12px"><div class="upload-icon">↑</div><strong>Selecionar arquivo</strong><span class="muted">PDF ou XLSX até 10 MB</span></div></div>
+      </div>
+      <div class="inventory"><strong>Componentes previstos</strong><code>SpatialButton · SpatialIconButton · SpatialInput · SpatialSelect · SpatialTextarea · SpatialField · SpatialSegmented · SpatialChip · SpatialBadge · SpatialRadioCard · SpatialFileUpload · SpatialSwitch · SpatialCheckbox · SpatialSlider</code></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Listas, tabelas e estados</h2><p>Conteúdo denso sem perder hierarquia visual</p></div>
+      <div class="grid">
+        <div class="panel span-8"><div class="row"><h3>Lista de gabinetes</h3><span class="badge">24 registros</span></div><div class="table"><table><thead><tr><th>Gabinete</th><th>Status</th><th>Responsável</th><th>Atualização</th></tr></thead><tbody><tr><td><strong>Gabinete administrador</strong><br><span class="mono">GAB-2026-001</span></td><td><span class="badge secondary">Ativo</span></td><td>Equipe central</td><td class="mono">21/12/2026</td></tr><tr><td><strong>Gabinete regional</strong><br><span class="mono">GAB-2026-014</span></td><td><span class="badge tertiary">Convite pendente</span></td><td>Não definido</td><td class="mono">20/12/2026</td></tr></tbody></table></div></div>
+        <div class="panel span-4"><h3>Estados de carregamento</h3><div style="display:grid;gap:12px;margin-top:16px"><div class="skeleton" style="width:72%"></div><div class="skeleton" style="width:94%"></div><div class="skeleton" style="width:58%"></div><div class="skeleton" style="height:72px;border-radius:14px"></div></div><p class="muted">Skeleton shimmer respeita movimento reduzido.</p></div>
+        <div class="panel span-4"><h3>Estado vazio</h3><p class="muted">Nenhum registro encontrado neste recorte.</p><button class="btn">Limpar filtros</button></div>
+        <div class="panel span-4"><h3>Estado de erro</h3><p style="color:var(--danger)">Não foi possível consultar a fonte oficial.</p><button class="btn primary">Tentar novamente</button></div>
+        <div class="panel span-4"><h3>Estado sem permissão</h3><p class="muted">Seu perfil não possui acesso a esta área.</p><button class="btn" disabled>Indisponível</button></div>
+      </div>
+      <div class="inventory"><strong>Componentes previstos</strong><code>SpatialTable · SpatialList · SpatialPagination · SpatialSkeleton · SpatialEmptyState · SpatialErrorState · SpatialPermissionState · SpatialTelemetry</code></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Overlays e diálogos</h2><p>Plano 3 · superfícies mais opacas e foco preservado</p></div>
+      <div class="grid">
+        <div class="modal-preview span-6"><div class="dialog"><div class="row"><div><div class="label">Confirmação</div><h3>Desvincular gabinete?</h3></div><button class="btn ghost" aria-label="Fechar">×</button></div><p class="muted">Esta ação preserva o histórico, mas altera o contexto de acesso.</p><div class="row"><button class="btn ghost">Cancelar</button><button class="btn primary">Confirmar ação</button></div></div></div>
+        <div class="panel overlay span-6"><h3>Dropdown / drawer</h3><div class="note" style="margin:12px 0">Menu elevado com ações autorizadas, foco visível e fechamento por Escape.</div><div style="display:grid;gap:4px"><button class="btn ghost" style="text-align:left">Abrir detalhes</button><button class="btn ghost" style="text-align:left">Exportar relatório</button><button class="btn ghost" style="text-align:left;color:var(--danger)">Desvincular</button></div></div>
+      </div>
+      <div class="inventory"><strong>Componentes previstos</strong><code>SpatialModal · SpatialDialogHeader · SpatialDrawer · SpatialDropdown · SpatialToast · SpatialFocusBoundary</code></div>
+    </section>
+
+    <footer>Prévia de inventário — Mandato Prime / Stitch DESIGN_V2. A composição usa dados sintéticos e serve para validação visual antes da implementação compartilhada.</footer>
+  </main>
+  <script>
+    const root = document.documentElement;
+    document.getElementById('themeButton').addEventListener('click', () => root.classList.toggle('theme-dark'));
+    document.getElementById('textureButton').addEventListener('click', () => document.body.classList.toggle('no-texture'));
+    document.body.classList.add('preview-bg-dark');
+    document.querySelectorAll('[data-background]').forEach(button => button.addEventListener('click', () => {
+      document.body.classList.remove('preview-bg-dark', 'preview-bg-light', 'preview-bg-neutral');
+      document.body.classList.add(`preview-bg-${button.dataset.background}`);
+      document.querySelectorAll('[data-background]').forEach(item => item.classList.toggle('active', item === button));
+    }));
+    document.body.addEventListener('mousemove', event => { document.querySelectorAll('.cursor').forEach(card => { const r = card.getBoundingClientRect(); card.style.setProperty('--x', `${event.clientX - r.left}px`); card.style.setProperty('--y', `${event.clientY - r.top}px`); }); });
+    const style = document.createElement('style'); style.textContent = '.no-texture { background-image: none !important; }'; document.head.appendChild(style);
+  </script>
+</body>
+</html>

@@ -43,6 +43,7 @@ export type IntegrationFailureObservation={
   source:string;targetId:string;failureId:string;failureCode:string;
   reason:'not_linked'|'unauthorized'|'unavailable'|'contract'|'deferred';
   connectorRunId:string;retryAfterAt?:number|null;
+  apiCallId?:string;stage?:'response-validation';
 };
 
 type OperationContext=OperationMetadata&{
@@ -155,6 +156,8 @@ export function integrationFailureFields(input:IntegrationFailureObservation){
     reason:['not_linked','unauthorized','unavailable','contract','deferred'].includes(input.reason)?input.reason:'contract',
     connectorRunId:identifier(input.connectorRunId,180,/^[a-zA-Z0-9:._-]{1,180}$/),
     retryAfterAt:input.retryAfterAt&&Number.isFinite(input.retryAfterAt)?Math.floor(input.retryAfterAt):null,
+    ...(input.apiCallId?{apiCallId:identifier(input.apiCallId,36,/^[a-f0-9-]{36}$/)}:{}),
+    ...(input.stage?{stage:input.stage==='response-validation'?'response-validation':'invalid'}:{}),
   };
 }
 

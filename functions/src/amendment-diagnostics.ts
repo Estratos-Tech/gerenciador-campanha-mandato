@@ -1,4 +1,5 @@
 import {requireLegacyMandatoBoundary} from './mandato-authorization';
+import {isMandatoPlatformAdmin} from './mandato-access';
 import {projectStateFinancials} from './amendment-state-financials';
 import {projectMunicipalityFinancials} from './amendment-municipality-financials';
 import {reconstructPortalDocuments,withReconstructedDocuments,documentReconstructionStatus} from './amendment-document-reconstruction';
@@ -21,7 +22,7 @@ const connector=(value:unknown)=>typeof value==='string'&&/^[a-f0-9-]{36}(?:-\d{
 const timestamp=(value:any)=>{const time=value?.toMillis?.()??(typeof value==='string'?Date.parse(value):null);return typeof time==='number'&&Number.isFinite(time)&&Math.abs(time)<=8640000000000000?new Date(time).toISOString():null;};
 export function diagnosticAccess(env:NodeJS.ProcessEnv,profile:any,tenantId:string,tenant:any){
   return env.FUNCTIONS_EMULATOR==='true'&&profile?.active===true&&profile.role==='admin'&&profile.accessScope!=='territory_agenda'&&
-    (profile.tenantId===tenantId||profile.platformRole==='platform_admin')&&tenant?.status==='active';
+    (isMandatoPlatformAdmin(profile)||profile.tenantId===tenantId)&&tenant?.status==='active';
 }
 export function diagnosticEndpoint(value:unknown){
   if(typeof value!=='string')return null;
@@ -162,5 +163,5 @@ export async function handleAmendmentDiagnostics(req:CallableRequest){
   let query=operations.where('tenantId','==',tenantId).orderBy(FieldPath.documentId()).limit(51);
   if(after){const c=await operations.doc(after).get();if(c.data()?.tenantId!==tenantId)throw new HttpsError('invalid-argument','Cursor não pertence ao cliente.');query=query.startAfter(c);}
   const docs=opId?[await operations.doc(opId).get()]:(await query.get()).docs,page=docs.slice(0,50);
-  return {kind,operations:page.filter(doc=>doc.data()?.tenantId===tenantId&&doc.data()?.module==='amendments').map(doc=>{const data=doc.data()!;return {id:doc.id,status:enumValue(data.status,['running','succeeded','partial','failed']),action:enumValue(data.action,['sync','unifiedSearch','unifiedDetails','context','state','rawPayload','collectiveSearch','executionDocument','programAlerts','programDetails']),timestamp:timestamp(data.startedAt),finishedAt:timestamp(data.finishedAt),durationMs:finite(data.durationMs),origin:'recorded'};}),hasMore:docs.length>50,nextCursor:docs.length>50?page.at(-1)?.id:null,scope:'Até 50 operações do tenant por página, ordenadas por identificador; páginas de outros módulos podem ser atravessadas, mas somente o módulo Emendas é exibido. Filtros de período e status aplicam-se à página. O exercício não é registrado em operações antigas.'};
+  return {kind,operations:page.filter(doc=>doc.data()?.tenantId===tenantId&&doc.data()?.module==='amendments').map(doc=>{const data=doc.data()!;return {id:doc.id,status:enumValue(data.status,['running','succeeded','partial','failed']),action:enumValue(data.action,['sync','savedDashboard','unifiedSearch','unifiedDetails','context','state','rawPayload','collectiveSearch','executionDocument','programAlerts','programDetails']),timestamp:timestamp(data.startedAt),finishedAt:timestamp(data.finishedAt),durationMs:finite(data.durationMs),origin:'recorded'};}),hasMore:docs.length>50,nextCursor:docs.length>50?page.at(-1)?.id:null,scope:'Até 50 operações do tenant por página, ordenadas por identificador; páginas de outros módulos podem ser atravessadas, mas somente o módulo Emendas é exibido. Filtros de período e status aplicam-se à página. O exercício não é registrado em operações antigas.'};
 }

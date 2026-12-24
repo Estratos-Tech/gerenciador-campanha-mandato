@@ -8,6 +8,8 @@ Reunir contexto do candidato, estratégias de campanha, publicações selecionad
 
 As operações são administrativas e limitadas ao tenant resolvido pelo backend. IDs de estratégia, conta social ou candidato enviados pelo navegador não podem alterar o escopo autorizado.
 
+No C02 v2, o perfil de sistema `assessor_legislativo` recebe leitura, escrita e análise de Estratégias. O teto efetivo dos planos C10 inclui essas ações conforme [ADR 059](../adr/ADR-059-estrategias-assessoria-legislativa.md); o membro ainda precisa ter o perfil atribuído e o backend revalida o tenant e a operação.
+
 ## Dados principais
 
 - `campaignAiProfiles`: contexto persistido do candidato e conversas gerais.
@@ -46,8 +48,7 @@ As operações são administrativas e limitadas ao tenant resolvido pelo backend
 
 ## Implementação e testes
 
-- Interface: `app/strategy-view.tsx`, `app/instagram-analytics-settings.tsx`.
-- A tela `/estrategias` e seus detalhes usam controles e superfícies Stitch em `components/stitch/strategy.css`, com cores semânticas em `components/stitch/tokens.css`. A navegação entre lista, criação e detalhe usa React Router, inclusive links diretos e histórico do navegador. O destino C02 v2 e as ações de leitura, escrita e análise estão descritos no [contrato da estratégia](../specs/estrategia-e-instagram.md#6-contrato-de-api); o fluxo legado continua administrativo. A conexão OAuth do Instagram permanece em Configurações para a política legada, e suas métricas em Meu Resultado seguem seu fluxo atual.
+- Interface ativa: `frontend/src/components/screens/StrategyView.tsx`, sob `/estrategias`, `/estrategias/nova` e `/estrategias/:id` no App Router do Next.js. A leitura usa `bootstrapAdmin` com `namespace: 'strategy'`; lista, perfil, detalhe, posts e conversas exibem dados do tenant autorizado. A navegação usa `Link` e o roteador do Next.js. O `ScopedQueryProvider` separa cache por conta, gabinete e revisão de permissões. O [contrato da estratégia](../specs/estrategia-e-instagram.md#6-contrato-de-api) define as ações e grants; o backend revalida cada operação. A conexão OAuth do Instagram permanece restrita à política legada.
 - Backend: `functions/src/instagram-analytics.ts` e roteamento administrativo em `functions/src/index.ts`.
 - Agendamento: `snapshotInstagramAnalytics`.
 
