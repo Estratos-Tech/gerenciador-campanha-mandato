@@ -5,7 +5,6 @@ import { MANDATO_PROFILES } from "./mandato-policy";
 import { isCursorDocumentId } from "./mandato-page-cursor";
 import { readMandatoPlanCeiling } from "./mandato-plan-entitlements";
 import { readMandatoSupportSession } from "./mandato-platform-support";
-import { readUmbrellaContext, readUmbrellaBindingGrant, type UmbrellaBinding } from "./mandato-umbrella";
 
 export type V2Data = Record<string, any>;
 /** The C10 agreement, not a client role or profile name alone, identifies its plan administrator. */
@@ -28,7 +27,7 @@ export function v2Fail(
 }
 export const v2Invalid = (): never => v2Fail("INVALID_REQUEST", "invalid-argument");
 export { V2_ADMIN_ACTIONS, V2_PERMISSIONS } from "./mandato-permission-catalog";
-import { V2_ADMIN_ACTIONS, V2_PERMISSIONS, V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
+import { V2_PERMISSIONS, V2_STRATEGY_ACTIONS, V2_DELIVERY_ACTIONS } from "./mandato-permission-catalog";
 const registered = new Set<string>(V2_PERMISSIONS.map((p) => p.id));
 export function v2PermissionIds(value: unknown): string[] {
   if (
@@ -162,16 +161,12 @@ export async function readMandatoV2Context(
   db: Firestore,
   tx: Transaction,
   uid: string | undefined,
-  support?: { token: unknown; operation: string; iamProof?: IamPlatformProof; umbrella?: boolean; umbrellaBinding?: UmbrellaBinding },
+  support?: { token: unknown; operation: string; iamProof?: IamPlatformProof },
 ) {
   if (!isCursorDocumentId(uid)) v2Fail("AUTH_REQUIRED", "unauthenticated");
   const user = (await tx.get(db.doc(`users/${uid}`))).data();
   const supportAccess = support
-    ? support.umbrellaBinding
-      ? await readUmbrellaBindingGrant(db, tx, uid, support.umbrellaBinding, support.operation)
-      : support.umbrella
-      ? await readUmbrellaContext(db, tx, uid, support.token, support.operation)
-      : await readMandatoSupportSession(db, tx, uid, support.token, undefined, support.operation, support.iamProof)
+    ? await readMandatoSupportSession(db, tx, uid, support.token, undefined, support.operation, support.iamProof)
     : null;
   const tenantId = supportAccess?.tenantId ?? user?.tenantId;
   if (!isCursorDocumentId(tenantId) || (!supportAccess && (!user || user.active !== true)))
@@ -207,7 +202,6 @@ export async function readMandatoV2Context(
     return {
       uid: uid!,
       tenantId,
-      umbrellaBinding: "umbrellaBinding" in supportAccess ? supportAccess.umbrellaBinding as UmbrellaBinding : undefined,
       member: {
         tenantId,
         governanceTenantId: tenantId,
@@ -216,7 +210,7 @@ export async function readMandatoV2Context(
         revision: guard.policyRevision,
         profileIds: [],
         name: typeof user?.name === "string" ? user.name : "Suporte da plataforma",
-      } as V2Data,
+      },
       guard,
       root: db.doc(`mandatoGovernance/${tenantId}`),
       profiles: db.doc(`mandatoGovernance/${tenantId}`).collection("profiles"),
@@ -248,11 +242,7 @@ export async function readMandatoV2Context(
       }),
     ),
   ].sort();
-  const cabinetAdministrator = member.profileIds.includes("gestor_gabinete");
-  const permissionIds = [...new Set([
-    ...assignedPermissionIds,
-    ...(cabinetAdministrator ? V2_ADMIN_ACTIONS : []),
-  ])].filter((id) => !ceiling || ceiling.has(id)).sort();
+  const permissionIds = assignedPermissionIds.filter((id) => !ceiling || ceiling.has(id));
   let delegable: string[];
   try {
     // ADR 059 extends the effective delegation ceiling for historical guards
@@ -265,15 +255,10 @@ export async function readMandatoV2Context(
   const planAdministrator = ceiling !== null &&
     await isMandatoPlanAdministrator(db, tx, { uid: uid!, tenantId, member });
   const mayDelegate = (id: string) => delegable.includes(id) &&
-    (planAdministrator
-      ? ceiling!.has(id)
-      : cabinetAdministrator
-        ? !ceiling || ceiling.has(id)
-        : allowed.has(id));
+    (planAdministrator ? ceiling!.has(id) : allowed.has(id));
   return {
     uid: uid!,
     tenantId,
-    umbrellaBinding: undefined,
     member,
     guard,
     root,

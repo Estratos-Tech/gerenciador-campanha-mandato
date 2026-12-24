@@ -27,7 +27,7 @@ export async function launchCompose(env=process.env,dependencies={}){
     const childEnv={...env,...(selected.FRONTEND_DEV_PORT?{FRONTEND_DEV_PORT:selected.FRONTEND_DEV_PORT}:{}),...(selected.FRONTEND_DEV_ENV_FILE?{FRONTEND_DEV_ENV_FILE:selected.FRONTEND_DEV_ENV_FILE}:{}),FUNCTIONS_LOCAL_ENV_FILE:backendFile,FUNCTIONS_LOCAL_CREDENTIAL_DIR:dirname(identity.path)};
     delete childEnv.FIREBASE_TOKEN;
     console.log('Frontend em http://127.0.0.1:'+(selected.FRONTEND_DEV_PORT||'5173')+'. Functions em 127.0.0.1:5011 e Emulator UI em http://127.0.0.1:4011. Auth, Firestore e Storage remotos em HML.');
-    const child=(dependencies.spawn||spawn)('docker',['compose','--env-file','.env.homologacao','up','--build'],{cwd:root,env:childEnv,stdio:'inherit'});
+    const child=(dependencies.spawn||spawn)('docker',['compose','--env-file','.env.homologacao','up','--build','--abort-on-container-exit'],{cwd:root,env:childEnv,stdio:'inherit'});
     lifetime.register(()=>new Promise(accept=>{
       if(child.exitCode!==null||child.signalCode!==null)return accept();
       child.once('exit',accept);child.kill('SIGTERM');

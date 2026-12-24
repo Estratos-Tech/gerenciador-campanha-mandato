@@ -33,16 +33,11 @@ test('perfil legislativo C02 recebe as três ações e aceita snapshots anterior
 });
 
 test('teto efetivo C10 inclui Estratégias sem reescrever o termo histórico', async () => {
-  const terms = [{ effectiveCompetence: '2000-01', planId: 'current', permissionIds: ['legislativo.proposicoes.read'] }];
+  const terms = [{ effectiveCompetence: '2000-01', permissionIds: ['legislativo.proposicoes.read'] }];
   const db = { doc: path => path };
-  const plan = { status: 'active', revision: 2, permissionIds: ['politica.recepcao.manage'] };
-  const tx = { get: async path => ({ data: () => path === 'mandatoPlans/current' ? plan : { terms } }) };
+  const tx = { get: async () => ({ data: () => ({ terms }) }) };
   const ceiling = await readMandatoPlanCeiling(db, tx, 'tenant-strategy-v2', { platformBillingVersion: 1 });
   for (const action of [read, write, analyze]) assert.ok(ceiling.has(action));
-  assert.ok(ceiling.has('politica.recepcao.manage'));
-  assert.equal(ceiling.has('politica.recepcao.history.read'), false);
-  assert.equal(ceiling.has('politica.eventos.ata.read'), false);
-  assert.equal(ceiling.has('politica.eventos.ata.write'), false);
   assert.deepEqual(terms[0].permissionIds, ['legislativo.proposicoes.read']);
 });
 

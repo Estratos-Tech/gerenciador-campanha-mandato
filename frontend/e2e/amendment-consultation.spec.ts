@@ -2,9 +2,6 @@ import { expect, test } from "@playwright/test";
 import {summaryFixture} from "./support/amendment-snapshot";
 import { persona } from "./support/persona";
 
-// Multi-step journeys include full-page captures in both themes. Individual assertions retain their normal deadlines.
-test.describe.configure({timeout:60_000});
-
 async function openConsultation(page: import("@playwright/test").Page, options: {
   beneficiary?: boolean; manage?: boolean; budget?: () => number; respond?: (name: string, data: any) => any;
 } = {}) {
@@ -30,7 +27,7 @@ async function openConsultation(page: import("@playwright/test").Page, options: 
     return {...summary,result:{...summary.result,snapshots:response?.result?.snapshots??summary.result.snapshots}};
   });
   await fixture.login("/consulta-emendas");
-  await expect(page.getByRole("heading", { name: "2 emendas na consulta" })).toBeVisible({timeout:15_000});
+  await expect(page.getByRole("heading", { name: "2 emendas na consulta" })).toBeVisible();
   return fixture;
 }
 
@@ -272,12 +269,8 @@ for (const width of [390,1280]) {
     await expect(proposalObject).toBeFocused();
 
     const quick=table.getByRole("button",{name:"12.345.678/0001-90"});
-    await quick.hover();
-    await expect.poll(()=>fixture.calls.filter(c=>c.data.action==="beneficiaryProfile")).toHaveLength(1);
-    await expect(dialog).toHaveCount(0);
     await quick.click();
     await expect(dialog.getByRole("heading",{name:"Hospital de teste"})).toBeVisible();
-    expect(fixture.calls.filter(c=>c.data.action==="beneficiaryProfile")).toHaveLength(1);
     await expect(dialog.getByRole("link",{name:"Abrir consulta completa do beneficiário"})).toHaveAttribute("href",/cnpj=12345678000190&exercicio=2026$/);
     await page.keyboard.press("Escape");
     await expect(quick).toBeFocused();
@@ -291,7 +284,7 @@ test("legado carrega detalhes sob demanda, preserva o retrato na falha e reutili
   let calls=0;
   let release!:()=>void;
   const pending=new Promise<void>(resolve=>{release=resolve;});
-  const fixture=await openConsultation(page,{respond:async(name,data)=>{
+  await openConsultation(page,{respond:async(name,data)=>{
     if(name!=="manageAmendments")return;
     if(data.action==="votes")return {result:{status:"unavailable",message:"Sem vínculo documental revisado.",votings:[]}};
     if(data.action!=="savedDetail")return;
@@ -315,14 +308,9 @@ test("legado carrega detalhes sob demanda, preserva o retrato na falha e reutili
   await expect(card.locator(".value-budget strong")).toHaveText("R$ 1.000,00");
   await summary.click();await summary.click();
   expect(calls).toBe(2);
-  const voteTrigger=card.getByRole("button",{name:"Votações",exact:true});
-  expect(fixture.calls.filter(c=>c.data.action==="votes")).toHaveLength(0);
-  await voteTrigger.hover();
-  await expect.poll(()=>fixture.calls.filter(c=>c.data.action==="votes")).toHaveLength(1);
-  await voteTrigger.click();
+  await card.getByRole("button",{name:"Votações",exact:true}).click();
   const votes=page.getByRole("dialog",{name:/Votações · emenda/});
   await expect(votes).toContainText("Sem vínculo documental revisado.");
-  expect(fixture.calls.filter(c=>c.data.action==="votes")).toHaveLength(1);
   await page.keyboard.press("Escape");
   await expect(votes).toHaveCount(0);
   await expect(card.getByRole("button",{name:"Votações",exact:true})).toBeFocused();
@@ -402,27 +390,6 @@ for (const width of [390,1280]) {
     await expect(trigger).toBeFocused();
   });
 }
-
-test("economia de dados adia votações até a abertura do modal", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true, effectiveType: "4g" } });
-  });
-  const fixture = await openConsultation(page, { respond: (name, data) => {
-    if (name === "manageAmendments" && data.action === "votes") {
-      return { result: { status: "unavailable", message: "Sem vínculo revisado.", votings: [] } };
-    }
-  } });
-  await page.getByRole("button", { name: "Expandir todas" }).click();
-  const trigger = page.getByRole("button", { name: "Votações", exact: true }).first();
-  await trigger.hover();
-  await trigger.focus();
-  // Wait longer than the intent timer to ensure it really was suppressed.
-  await page.waitForTimeout(300);
-  expect(fixture.calls.filter(c => c.data.action === "votes")).toHaveLength(0);
-  await trigger.click();
-  await expect(page.getByRole("dialog")).toContainText("Sem vínculo revisado.");
-  expect(fixture.calls.filter(c => c.data.action === "votes")).toHaveLength(1);
-});
 
 test("linha do tempo recupera os acentos da justificativa histórica do próprio registro",async({page})=>{
   const phrase="não apresentação de proposta ou plano de trabalho ou apresentação fora dos prazos previstos";
@@ -523,81 +490,4 @@ test('pendências do cartão são lidas sob demanda sem substituir os modais exi
  const request=fixture.calls.find(call=>call.data.action==='coveragePage')!;
  expect(request.data.filter.query).toBe('202641200010');
  expect(request.data.filter.type).toBe('individual');
-});
-
-test("benchmark dos modais de votações e CNPJ com e sem prefetch", async ({ browser, baseURL }) => {
-  test.skip(!process.env.BENCH_AMENDMENT_MODALS, "Medição optativa em build local de produção.");
-  test.setTimeout(120_000);
-  const cnpj = "12345678000190";
-  const rows = ["202643600009", "202643600010"].map(amendment => ({
-    amendment, essential: { year: 2026, rp: "RP6", beneficiaries: [] },
-    paymentStatus: "Empenhada", conflicts: [],
-    rows: [{ id: "proposal", source: "discricionarias", proposalNumber: "1/2026", operationKind: "proposal",
-      objectStage: "proposal", beneficiary: "Entidade de teste", beneficiaryDocument: cnpj, date: "2026-08-15",
-      status: "Em análise", object: "Objeto de teste", detail: "Registro sintético de proposta", amount: null }],
-  }));
-  const delayMs = 400;
-  const samples: { mode: string; votesMs: number; companyMs: number }[] = [];
-  for (const mode of ["cold", "prefetch"]) {
-    const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 850 } });
-    try {
-      await page.addInitScript(saveData => {
-        Object.defineProperty(navigator, "connection", {
-          configurable: true, value: { effectiveType: "4g", saveData },
-        });
-      }, mode === "cold");
-      const fixture = await openConsultation(page, { beneficiary: true, respond: async (name, data) => {
-        if (name !== "manageAmendments") return;
-        if (data.action === "searchSummaries") return { result: { rows } };
-        if (data.action === "votes" || data.action === "beneficiaryProfile") {
-          await new Promise(resolve => setTimeout(resolve, delayMs));
-          if (data.action === "votes") return { result: {
-            status: "unavailable", message: "Sem vínculo documental revisado.", votings: [],
-          } };
-          return { result: { cnpj, year: 2026, company: { cnpj, legalName: "Empresa sintética medida", sourceName: "Fixture" },
-            scopeStatus: "materialized", scopePartial: true, amendments: [] } };
-        }
-      } });
-      await page.getByRole("button", { name: "Expandir todas" }).click();
-      async function measure(trigger: import("@playwright/test").Locator, text: string, action: string) {
-        expect(fixture.calls.filter(c => c.data.action === action)).toHaveLength(0);
-        await trigger.hover();
-        // Equal dwell before both clicks. In the control, saveData suppresses the read.
-        await page.waitForTimeout(800);
-        expect(fixture.calls.filter(c => c.data.action === action)).toHaveLength(mode === "prefetch" ? 1 : 0);
-        await trigger.evaluate((element, expected) => {
-          const target = element as HTMLElement;
-          (window as any).modalTiming = undefined;
-          target.addEventListener("click", () => {
-            const start = performance.now();
-            function check() {
-              const dialog = document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]');
-              if (dialog instanceof HTMLElement && dialog.innerText.includes(expected) &&
-                  dialog.getClientRects().length && getComputedStyle(dialog).visibility === "visible") {
-                requestAnimationFrame(() => { (window as any).modalTiming = performance.now() - start; });
-              } else requestAnimationFrame(check);
-            }
-            requestAnimationFrame(check);
-          }, { once: true, capture: true });
-        }, text);
-        await trigger.click();
-        await expect(page.getByRole("dialog")).toContainText(text);
-        await page.waitForFunction(() => typeof (window as any).modalTiming === "number", null, { timeout: 10_000 });
-        const elapsed = await page.evaluate(() => (window as any).modalTiming as number);
-        expect(fixture.calls.filter(c => c.data.action === action)).toHaveLength(1);
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("dialog")).toHaveCount(0);
-        return Math.round(elapsed);
-      }
-      const votesMs = await measure(page.getByRole("button", { name: "Votações", exact: true }).first(),
-        "Sem vínculo documental revisado.", "votes");
-      await page.locator(".amendment-details > summary").first().click();
-      const companyMs = await measure(page.getByRole("button", { name: "12.345.678/0001-90" }).first(),
-        "Empresa sintética medida", "beneficiaryProfile");
-      samples.push({ mode, votesMs, companyMs });
-    } finally {
-      await page.close();
-    }
-  }
-  console.log("BENCH_AMENDMENT_MODALS", JSON.stringify({ delayMs, samples }));
 });

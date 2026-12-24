@@ -223,34 +223,45 @@ export function TimelineDialog({
   );
 }
 
-export function companyQuickQuery(tenant: string, document: string, year: number) {
-  return {
-    queryKey: ["amendments", "beneficiary-quick", tenant, document, year],
-    staleTime: 300_000,
-    retry: false,
-    queryFn: async () => {
-      const profile = await amendmentsCall<BeneficiaryProfile>(tenant, "beneficiaryProfile", {
-        cnpj: document,
-        year,
-      });
-      if (!validBeneficiaryProfile(profile, document, year) ||
-          (profile.company && profile.company.cnpj !== document))
-        throw Error("Perfil divergente.");
-      return profile;
-    },
-  };
-}
-
-export function CompanyDialog({ document, year, close }: {
+export function CompanyDialog({
+  document,
+  year,
+  close,
+}: {
   document: string;
   year: number;
   close: () => void;
 }) {
-  const { accessContext, sessionRevoked, hasPermission, hasDestination } = useMandato();
+  const { accessContext, sessionRevoked, hasPermission, hasDestination } =
+    useMandato();
   const tenant = accessContext?.workspace?.tenantId || "";
-  const enabled = !!tenant && !sessionRevoked &&
-    hasPermission("orcamento.emendas.read") && hasDestination("budget.beneficiaries");
-  const query = useQuery({ ...companyQuickQuery(tenant, document, year), enabled });
+  const enabled =
+    !!tenant &&
+    !sessionRevoked &&
+    hasPermission("orcamento.emendas.read") &&
+    hasDestination("budget.beneficiaries");
+  const query = useQuery({
+    queryKey: ["beneficiaries", "quick", tenant, document, year],
+    enabled,
+    staleTime: 300_000,
+    retry: false,
+    queryFn: async () => {
+      const profile = await amendmentsCall<BeneficiaryProfile>(
+        tenant,
+        "beneficiaryProfile",
+        {
+          cnpj: document,
+          year,
+        },
+      );
+      if (
+        !validBeneficiaryProfile(profile, document, year) ||
+        (profile.company && profile.company.cnpj !== document)
+      )
+        throw Error("Perfil divergente.");
+      return profile;
+    },
+  });
   const profile = enabled && !query.isError ? query.data : null;
   const company = profile?.company;
   return (

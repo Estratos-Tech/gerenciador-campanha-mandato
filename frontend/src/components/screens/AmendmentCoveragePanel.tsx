@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { Badge } from "@/components/ui/SpatialPrimitives";
-import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { amendmentErrorMessage } from "@/lib/backend/amendments";
 import {
   coverageLabels,
@@ -16,7 +15,6 @@ import {
 } from "@/lib/backend/amendment-coverage";
 import { isDisplayedAmendmentSource, sourceName } from "@/lib/amendment-consultation";
 import { money } from "@/lib/budgetDashboardData";
-import { useIntentPrefetch } from "@/components/useIntentPrefetch";
 const control =
   "min-w-0 rounded-md atomic-border bg-light-surface px-3 py-2 text-body-sm text-light-on-surface focus-visible:outline-2 focus-visible:outline-light-primary disabled:opacity-50 dark:bg-dark-surface dark:text-dark-on-surface dark:focus-visible:outline-dark-primary";
 const labelSource = (source: string) => coverageSourceLabel(source) || sourceName(source);
@@ -129,19 +127,12 @@ function CoverageContent({
   }, []);
   const showing = expanded ?? open;
   const filter: CoverageFilter = { query: debounced, source, kind, type: selectedType };
-  const client = useQueryClient();
-  const intent = useIntentPrefetch(allowed && !blocked && !showing && expanded === undefined);
-  const options = {
+  const result = useQuery({
     queryKey: ["amendments", tenant, "coverage", year, revision ?? "latest", filter, page],
+    enabled: showing && allowed && !blocked,
     staleTime: 60_000,
     queryFn: () => readCoveragePage(tenant, year, filter, page, readRevision.current),
-  };
-  const result = useQuery({ ...options, enabled: showing && allowed && !blocked });
-  function prepareCoverage() {
-    intent.prepare(() => {
-      void client.fetchQuery(options).catch(() => undefined);
-    });
-  }
+  });
   if (result.data && !readRevision.current) readRevision.current = result.data.revision;
   const inaccessible = !allowed || blocked || denied(result.error);
   async function download() {
@@ -183,7 +174,7 @@ function CoverageContent({
         if (expanded === undefined) setOpen(event.currentTarget.open);
       }}
     >
-      <summary onMouseEnter={prepareCoverage} onMouseLeave={intent.cancel} onFocus={prepareCoverage} onBlur={intent.cancel} className={`${expanded !== undefined ? "hidden " : ""}cursor-pointer rounded text-body-sm font-semibold focus-visible:outline-2 focus-visible:outline-light-primary`}>
+      <summary className={`${expanded !== undefined ? "hidden " : ""}cursor-pointer rounded text-body-sm font-semibold focus-visible:outline-2 focus-visible:outline-light-primary`}>
         {compact ? "Ver pendências" : "Cobertura por emenda"}
         {result.data ? ` · ${result.data.total} emenda(s) afetada(s)` : ""}
       </summary>
@@ -376,14 +367,32 @@ function CoverageContent({
                   limitações gerais.
                 </p>
               )}
-              {(page > 1 || result.data.hasMore) && <SpatialPagination
-                label="Paginação da cobertura"
-                page={page}
-                pages={Math.max(1, Math.ceil(result.data.total / 20))}
-                onPageChange={setPage}
-                nextDisabled={!result.data.hasMore}
-                pending={result.isFetching}
-              />}
+              {(page > 1 || result.data.hasMore) && (
+                <nav
+                  aria-label="Paginação da cobertura"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <button
+                    type="button"
+                    className={control}
+                    disabled={page === 1 || result.isFetching}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Anterior
+                  </button>
+                  <span className="text-label-sm">
+                    Página {page} de {Math.max(1, Math.ceil(result.data.total / 20))}
+                  </span>
+                  <button
+                    type="button"
+                    className={control}
+                    disabled={!result.data.hasMore || result.isFetching}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Próxima
+                  </button>
+                </nav>
+              )}
               {result.data.general.some(notice => isDisplayedAmendmentSource(notice.source)) && (
                 <section
                   className="space-y-2 text-body-sm"

@@ -1,12 +1,16 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { SpatialPagination } from '@/components/ui/SpatialPagination';
 
 export function Pagination({ page, pages, total, label, onChange }: {
   page: number; pages: number; total: number; label: string; onChange: (page: number) => void;
 }) {
   if (pages <= 1) return null;
-  return <SpatialPagination label={label} page={page} pages={pages} total={total} onPageChange={onChange} className="legislative-pagination mt-4" />;
+  const button = 'legislative-button min-h-11 rounded-md border border-light-outline-variant bg-light-surface px-4 py-2 text-label-sm text-light-on-surface transition-colors hover:bg-light-surface-variant focus-visible:outline-2 focus-visible:outline-light-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:hover:bg-dark-surface-variant dark:focus-visible:outline-dark-primary motion-reduce:transition-none';
+  return <nav aria-label={label} className="legislative-pagination mt-4 flex flex-wrap items-center justify-between gap-3">
+    <button type="button" className={button} disabled={page <= 1} onClick={() => onChange(page - 1)}>Anterior</button>
+    <span aria-live="polite" className="order-first w-full text-center text-label-sm tabular-nums sm:order-none sm:w-auto">Página {page} de {pages} · {total} registros</span>
+    <button type="button" className={button} disabled={page >= pages} onClick={() => onChange(page + 1)}>Próxima</button>
+  </nav>;
 }
 
 export function PaginatedList<T>({ items, label, children, pageSize = 10 }: {

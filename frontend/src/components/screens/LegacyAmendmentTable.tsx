@@ -13,7 +13,6 @@ import {
 } from "@/lib/legacy-amendments/amendment-report-table-model";
 import { CompanyDialog, beneficiaryUrl } from "./AmendmentConsultationDialogs";
 import { ConsultationDialog } from "../ui/ConsultationDialog";
-import { SpatialPagination } from "../ui/SpatialPagination";
 
 function PartyName({ name, document, year }: { name: string; document: string; year: number }) {
   const { accessContext, hasDestination, hasPermission, sessionRevoked } = useMandato();
@@ -118,14 +117,24 @@ export function LegacyAmendmentTable({ view, amendment }: { view: ReportTableVie
           </table>
         </div>
       )}
-      {count > 1 && <SpatialPagination
-        label={"Paginação dos registros da emenda " + amendment}
-        page={page}
-        pages={count}
-        onPageChange={setRequested}
-        summary={`${(page - 1) * 12 + 1}–${Math.min(page * 12, content.length)} de ${content.length} registros · Página ${page} de ${count}`}
-        className="rt-pagination"
-      />}
+      {count > 1 && (
+        <nav className="rt-pagination" aria-label={"Paginação dos registros da emenda " + amendment}>
+          <span>
+            {(page - 1) * 12 + 1}–{Math.min(page * 12, content.length)} de {content.length} registros
+          </span>
+          <div>
+            <button disabled={page === 1} onClick={() => setRequested(page - 1)}>
+              Anterior
+            </button>
+            <span>
+              Página {page} de {count}
+            </span>
+            <button disabled={page === count} onClick={() => setRequested(page + 1)}>
+              Próxima
+            </button>
+          </div>
+        </nav>
+      )}
       {cnpj && canOpen && (
         <CompanyDialog document={cnpj} year={Number(amendment.slice(0, 4))} close={() => setCnpj("")} />
       )}

@@ -115,7 +115,7 @@ test("alertas legados não promovem parcial, zero ou negativo e ordenam pelo mai
 });
 
 for (const width of [390, 1280]) {
-  test(`Dashboard usa badges e cores Soft Premium em ambos os temas (${width}px)`, async ({
+  test(`Dashboard usa badges e cores legados em ambos os temas (${width}px)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 950 });
@@ -153,7 +153,7 @@ for (const width of [390, 1280]) {
     await expect(
       alerts.getByText("Acima da dotação:", { exact: false }),
     ).toHaveCount(0);
-    const badge = alerts.locator(".legacy-dashboard-badge[data-legacy-tone=warning]");
+    const badge = alerts.locator(".legacy-dashboard-badge[data-tone=violet]");
     await expect(badge).toHaveText("Ainda não empenhado: R$ 47.573,00");
     for (const dark of [false, true]) {
       if (dark)
@@ -162,14 +162,14 @@ for (const width of [390, 1280]) {
           .click();
       await expect(badge).toHaveCSS(
         "color",
-        dark ? "rgb(255, 216, 23)" : "rgb(120, 53, 15)",
+        dark ? "rgb(167, 139, 250)" : "rgb(116, 84, 188)",
       );
       const paid = stages
         .locator(".legacy-dashboard-dot[data-tone=success]")
         .last();
       await expect(paid).toHaveCSS(
         "background-color",
-        dark ? "rgb(56, 214, 162)" : "rgb(4, 120, 87)",
+        dark ? "rgb(56, 214, 162)" : "rgb(20, 118, 87)",
       );
       await panels.first().scrollIntoViewIfNeeded();
       expect(

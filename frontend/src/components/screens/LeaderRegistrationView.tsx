@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
-import { AvatarInitials, GlassPanel } from "@/components/ui/SpatialPrimitives";
+import { GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
 import { generateOperationId, normalizeCallableError } from "@/lib/backend/callables";
 import { offices, stateCodes } from "@/lib/backend/political-directory";
 import {
@@ -16,7 +16,7 @@ import {
 const subdued = "text-light-on-surface-variant dark:text-dark-on-surface-variant";
 const line = "border-light-outline-variant dark:border-dark-outline-variant";
 const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-label-sm atomic-border focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
-const primary = `${button} bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-soft-btn`;
+const primary = `${button} prime-gradient text-light-on-primary dark:text-dark-on-primary`;
 const control = "w-full min-w-0 rounded-lg px-3 py-2 atomic-border text-body-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface focus-visible:outline-2 focus-visible:outline-offset-2";
 const sectionTitle = "mb-3 font-semibold text-label-sm text-light-primary dark:text-dark-primary";
 const sortedStates = Object.keys(stateCodes).sort();
@@ -46,16 +46,6 @@ function Field({ field, label, children, wide }: { field: keyof LeaderDraft; lab
   return <div className={`grid min-w-0 gap-1 ${wide ? "sm:col-span-2" : ""}`}>
     <label htmlFor={`ap02-${field}`} className="text-label-sm">{label}</label>
     {children}
-  </div>;
-}
-
-function PendingField({ label, description }: { label: string; description: string }) {
-  return <div className="grid min-w-0 gap-1">
-    <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{label}</span>
-    <div className="rounded-lg border border-light-outline-variant bg-light-surface-variant/60 px-3 py-2 text-body-sm text-light-outline dark:border-dark-outline-variant dark:bg-dark-surface-variant dark:text-dark-outline" aria-disabled="true">
-      Aguardando integração
-    </div>
-    <span className="text-label-sm text-light-outline dark:text-dark-outline">{description}</span>
   </div>;
 }
 
@@ -157,10 +147,8 @@ export function CadastroLiderancaView() {
   }
 
   function textInput(field: keyof Omit<LeaderDraft, "active" | "officeDeclared" | "uf">,
-    options: { maxLength: number; type?: "tel" | "email"; inputMode?: "numeric"; placeholder?: string; ariaLabel?: string }) {
-    const { ariaLabel, ...inputOptions } = options;
-    return <input id={`ap02-${field}`} className={control} value={draft[field]} {...inputOptions}
-      aria-label={ariaLabel}
+    options: { maxLength: number; type?: "tel" | "email"; inputMode?: "numeric"; placeholder?: string }) {
+    return <input id={`ap02-${field}`} className={control} value={draft[field]} {...options}
       required={field === "name"} aria-invalid={invalidField === field || undefined}
       aria-describedby={invalidField === field ? "ap02-error" : undefined}
       onChange={event => change(field, event.target.value)} />;
@@ -169,84 +157,73 @@ export function CadastroLiderancaView() {
   const notice = error && <p id="ap02-error" role="alert"
     className="rounded-lg bg-light-error-container px-4 py-3 text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</p>;
 
-  return <div className="flex w-full min-w-0 max-w-[832px] flex-col gap-gutter-md">
-    <div className="flex flex-col gap-1">
-      {process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.startsWith("demo-") && <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-light-tertiary-container px-2.5 py-0.5 text-label-sm text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">TEST • Dados sintéticos</span>}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-prose">
-          <h1 className="font-headline text-title-lg leading-tight sm:text-headline-lg text-light-on-surface dark:text-dark-on-surface">Cadastro de Nova Liderança</h1>
-          <p className="mt-1 text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Registre os dados da liderança, vincule ao município e organização e defina a origem do contato para compor o histórico do mandato.</p>
-        </div>
-        <Link href="/diretorio-liderancas" className={button+" max-sm:hidden"}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</Link>
+  return <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-gutter-lg">
+    <PageHeader title="Cadastro de Liderança" description="Preencha os dados declarados pelo gabinete e revise antes de confirmar."
+      actions={<Link href="/diretorio-liderancas" className={button}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</Link>} />
+    <Stepper step={step} />
+    <GlassPanel className="p-gutter-md">
+      <div className={`mb-5 border-b pb-3 ${line}`}>
+        <h2 ref={heading} tabIndex={-1} className="font-headline text-title-md">
+          {step === 0 ? "Preenchimento dos dados declarados" : "Revisão antes de confirmar"}
+        </h2>
+        <p className={`mt-1 text-body-sm ${subdued}`}>{step === 0
+          ? "Nome completo e situação são obrigatórios." : "Confira os dados. Você pode voltar e editar o rascunho antes de confirmar."}</p>
       </div>
-    </div>
-    {step === 0 ? <form className="flex flex-col gap-gutter-md" onSubmit={review} noValidate autoComplete="off">
-      <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
-        <h2 className="mb-4 font-headline text-title-md">1. Identificação &amp; Foto (Carômetro)</h2>
-        <div className="mb-4 flex flex-wrap items-center gap-gutter-md rounded bg-light-surface-variant/40 p-3 dark:bg-dark-surface-variant/40">
-          <AvatarInitials name={draft.name || "Nova Liderança"} size="xl" />
-          <div className="min-w-[200px] flex-1">
-            <p className="text-label-lg">Foto para identificação no Carômetro</p>
-            <p className={`text-body-sm ${subdued}`}>Opcional no cadastro inicial; ajuda no reconhecimento antes de visitas e marcação no acervo.</p>
+      {step === 0 ? <form className="flex flex-col gap-5" onSubmit={review} noValidate autoComplete="off">
+        <fieldset>
+          <legend className={sectionTitle}>Identificação e situação</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field field="name" label="Nome completo" wide>{textInput("name", { maxLength: 200 })}</Field>
+            <Field field="active" label="Situação inicial">
+              <select id="ap02-active" className={control} value={String(draft.active)} onChange={event => change("active", event.target.value === "true")}>
+                <option value="true">Ativa</option><option value="false">Inativa</option>
+              </select>
+            </Field>
           </div>
-          <button type="button" className={button} disabled title="Upload de foto ainda não possui contrato conectado">Enviar foto · Aguardando integração</button>
+        </fieldset>
+        <div className={`border-t pt-4 ${line}`}>
+          <fieldset>
+            <legend className={sectionTitle}>Cargo declarado e território</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field field="officeDeclared" label="Cargo declarado">
+                <select id="ap02-officeDeclared" className={control} value={draft.officeDeclared}
+                  onChange={event => change("officeDeclared", event.target.value as LeaderDraft["officeDeclared"])}>
+                  <option value="">Não declarado</option>
+                  {Object.entries(offices).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </Field>
+              <Field field="partyDeclared" label="Partido declarado">{textInput("partyDeclared", { maxLength: 20, placeholder: "Ex.: PSD" })}</Field>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <Field field="uf" label="UF">
+                <select id="ap02-uf" className={control} value={draft.uf} onChange={event => change("uf", event.target.value as LeaderDraft["uf"])}>
+                  <option value="">Não declarada</option>
+                  {sortedStates.map(uf => <option key={uf}>{uf}</option>)}
+                </select>
+              </Field>
+              <Field field="municipalityCodeDeclared" label="Código IBGE (7 dígitos)">
+                {textInput("municipalityCodeDeclared", { maxLength: 7, inputMode: "numeric", placeholder: "Ex.: 3509502" })}
+              </Field>
+              <Field field="municipalityNameDeclared" label="Município declarado">{textInput("municipalityNameDeclared", { maxLength: 120 })}</Field>
+            </div>
+          </fieldset>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field field="name" label="Nome completo">{textInput("name", { maxLength: 200, placeholder: "Ex.: Dra. Beatriz Almeida" })}</Field>
-          <Field field="officeDeclared" label="Cargo / Papel Político">
-            <select id="ap02-officeDeclared" aria-label="Cargo declarado" className={control} value={draft.officeDeclared}
-              onChange={event => change("officeDeclared", event.target.value as LeaderDraft["officeDeclared"])}>
-              <option value="">Não declarado</option>
-              {Object.entries(offices).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </Field>
-          <Field field="partyDeclared" label="Partido declarado">{textInput("partyDeclared", { maxLength: 20, placeholder: "Ex.: PSD" })}</Field>
-          <Field field="active" label="Situação inicial">
-            <select id="ap02-active" className={control} value={String(draft.active)} onChange={event => change("active", event.target.value === "true")}>
-              <option value="true">Ativa</option><option value="false">Inativa</option>
-            </select>
-          </Field>
-          <Field field="phone" label="WhatsApp">{textInput("phone", { type: "tel", maxLength: 30, placeholder: "(19) 99999-0000", ariaLabel: "Telefone (opcional)" })}</Field>
-          <Field field="email" label="E-mail (opcional)">{textInput("email", { type: "email", maxLength: 254, placeholder: "contato@entidade.org.br" })}</Field>
+        <div className={`border-t pt-4 ${line}`}>
+          <fieldset>
+            <legend className={sectionTitle}>Contatos opcionais declarados</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field field="phone" label="Telefone (opcional)">{textInput("phone", { type: "tel", maxLength: 30 })}</Field>
+              <Field field="email" label="E-mail (opcional)">{textInput("email", { type: "email", maxLength: 254 })}</Field>
+            </div>
+            <p className={`mt-3 text-body-sm ${subdued}`}>Os contatos ficam no gabinete. O cadastro não cria uma conta de acesso.</p>
+          </fieldset>
         </div>
-      </section>
-      <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
-        <h2 className="mb-4 font-headline text-title-md">2. Território, Organização &amp; Pautas</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field field="municipalityNameDeclared" label="Município">{textInput("municipalityNameDeclared", { maxLength: 120, placeholder: "Ex.: Campinas", ariaLabel: "Município declarado" })}</Field>
-          <Field field="uf" label="UF">
-            <select id="ap02-uf" className={control} value={draft.uf} onChange={event => change("uf", event.target.value as LeaderDraft["uf"])}>
-              <option value="">Não declarada</option>{sortedStates.map(uf => <option key={uf}>{uf}</option>)}
-            </select>
-          </Field>
-          <Field field="municipalityCodeDeclared" label="Código IBGE (7 dígitos)">{textInput("municipalityCodeDeclared", { maxLength: 7, inputMode: "numeric", placeholder: "Ex.: 3509502" })}</Field>
+        {notice}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={button} onClick={() => { setDraft(emptyLeaderDraft); setError(""); setInvalidField(undefined); }}>Limpar rascunho</button>
+          <button type="submit" className={primary}>Revisar dados</button>
         </div>
-        <div className="mt-3 grid gap-3">
-          <PendingField label="Organização / Entidade vinculada" description="Aguardando integração com o cadastro de organizações." />
-          <PendingField label="Temas de atuação" description="Seleção de temas aguarda contrato de pautas." />
-        </div>
-      </section>
-      <section className="rounded-lg bg-light-surface p-gutter-md shadow-soft-premium atomic-border dark:bg-dark-surface">
-        <h2 className="mb-4 font-headline text-title-md">3. Origem do Registro &amp; Consentimento</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <PendingField label="Como conheceu / Origem" description="Origem permanece apenas visual até a integração." />
-          <PendingField label="Assessor responsável" description="Atribuição de assessor aguarda contrato." />
-        </div>
-        <label className={`mt-3 flex cursor-not-allowed items-start gap-2.5 text-body-sm ${subdued}`}>
-          <input type="checkbox" disabled className="mt-0.5" aria-label="Consentimento LGPD indisponível" />
-          <span>Consentimento institucional será habilitado quando o contrato de consentimento estiver conectado.</span>
-        </label>
-      </section>
-      {notice}
-      <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-        <Link href="/diretorio-liderancas" className={button}>Cancelar</Link>
-        <button type="submit" aria-label="Revisar dados" className={primary}>Salvar liderança</button>
-      </div>
-    </form> : <GlassPanel className="grid gap-5 p-gutter-md" aria-busy={busy}>
-        <div className={`border-b pb-3 ${line}`}>
-          <h2 ref={heading} tabIndex={-1} className="font-headline text-title-md">Revisão antes de confirmar</h2>
-          <p className={`mt-1 text-body-sm ${subdued}`}>Confira os dados. Você pode voltar e editar o rascunho antes de confirmar.</p>
-        </div>
+      </form> : <div className="flex flex-col gap-5" aria-busy={busy}>
         <Summary rows={[
           ["Nome completo", draft.name], ["Situação inicial", draft.active ? "Ativa" : "Inativa"],
           ["Cargo declarado", draft.officeDeclared && offices[draft.officeDeclared]], ["Partido declarado", draft.partyDeclared.trim().toUpperCase()],
@@ -266,7 +243,8 @@ export function CadastroLiderancaView() {
             <button type="button" disabled={busy} className={primary} onClick={() => void run("send")}>{busy ? "Confirmando…" : "Confirmar cadastro"}</button>
           </>}
         </div>
-      </GlassPanel>}
+      </div>}
+    </GlassPanel>
   </div>;
 }
 

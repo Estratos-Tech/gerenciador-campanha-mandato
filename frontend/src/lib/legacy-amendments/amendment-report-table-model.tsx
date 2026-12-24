@@ -1,14 +1,14 @@
-import {publishedOrders,displayDate,sourceName,type Observation} from '../amendment-consultation';
+import {publishedOrders,displayDate,sourceName} from '../amendment-consultation';
 import {isValidElement,type ReactNode} from 'react';
 import {formatPublishedDate,type AmendmentStatusPresentation,type prototypeAmendment} from './amendment-prototype-model';
-import {reportMoney, reportCnpj} from './amendment-report-projection';
+import {reportMoney} from './amendment-report-projection';
 import {maskBeneficiaryCnpj as formatCnpj} from '../beneficiaries';
 export type ReportTableView = ReturnType<typeof prototypeAmendment>;
 type Entry = ReportTableView["table"][number];
 type Proposal = ReportTableView["proposalRegister"][number];
 export const amendmentReportHeadings = ["Proposta", "Tipo da proposta", "Proponente/beneficiário", "CNPJ", "Situação", "Valor indicado", "Valor cadastrado", "Empenhado", "Ordem bancária"];
 const unknown = <span className="rt-muted" title="Informação indisponível para esta operação">—</span>;
-export type ReportTableLine = { proposal?: Proposal; node: ReactNode; groupKey?: string; groupCaption?: ReactNode };
+export type ReportTableLine = { node: ReactNode; groupKey?: string; groupCaption?: ReactNode };
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string) {
   const groups = new Map<string, T[]>();
@@ -131,7 +131,7 @@ export function buildAmendmentReportLines(view:ReportTableView,amendment:string,
     </tr> : undefined;
     let previousCents:number|null=0;
     for (const p of items) {
-      content.push({proposal:p,node:proposalRow(p,p.conflict?null:indicated,previousCents,document ? (documents.get(document)||[]).map(record=>({record} as unknown as Entry)) : [],tenantId,year,renderers),groupKey:key,groupCaption});
+      content.push({node:proposalRow(p,p.conflict?null:indicated,previousCents,document ? (documents.get(document)||[]).map(record=>({record} as unknown as Entry)) : [],tenantId,year,renderers),groupKey:key,groupCaption});
       if (p.conflict || (p.current && p.attributedAmount==null)) previousCents=null;
       else if (p.current && previousCents!=null) previousCents+=Math.round((p.attributedAmount??0)*100);
     }
@@ -201,33 +201,6 @@ function cellNotes(node:ReactNode):string[]{
  return [...(typeof props.title==='string'&&props.title!=='Informação indisponível para esta operação'?[props.title]:[]),...cellNotes(props.children)];
 }
 const cleanCell=(node:ReactNode)=>cellText(node).replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim()||'—';
-/** A source can reference a proposal outside the register. Only display its own published facts. */
-export function proposalReferenceCells(records: Observation[], number: string) {
-  if (records.length !== 1) return [number];
-  const [record] = records;
-  const document = reportCnpj(record.beneficiaryDocument || "");
-  const orders = publishedOrders(record).map(order =>
-    [order.number, order.date && displayDate(order.date), order.amount != null && reportMoney(order.amount)]
-      .filter(Boolean).join(" · "));
-  return [number, record.source === "investsus-fns" && record.object, record.beneficiary,
-    document && formatCnpj(document), record.status,
-    record.beneficiaryAmount != null && reportMoney(record.beneficiaryAmount),
-    record.amendmentAttributedAmount != null && reportMoney(record.amendmentAttributedAmount),
-    record.proposalPublishedCommitted != null && reportMoney(record.proposalPublishedCommitted),
-    [...new Set(orders)].join("\n")];
-}
-
-/** Resolve the same published cells as the amendment, never a neighbouring proposal. */
-export function linkedProposalCells(view: ReportTableView, amendment: string, source: string, number: string) {
-  const matches = buildAmendmentReportLines(view, amendment).filter(({proposal}) => {
-    const record = proposal?.record;
-    return record?.source === source && (record.proposalNumber || record.proposalId)?.trim() === number;
-  });
-  if (matches.length !== 1 || !isValidElement(matches[0].node)) return null;
-  const {cells, proposalType} = matches[0].node.props as {cells: ReactNode[]; proposalType?: ReactNode};
-  return [cells[0], proposalType, ...cells.slice(1)].map(cleanCell);
-}
-
 /** The same unpaginated lines used by the site, as printable cells. Never calculates another financial rule. */
 export function projectAmendmentReportTable(view:ReportTableView,amendment:string){
  const lines=buildAmendmentReportLines(view,amendment),rows:AmendmentReportTableRow[]=[],notes=new Set<string>();let previousGroup:string|undefined;

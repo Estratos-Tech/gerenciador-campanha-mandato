@@ -1,6 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {createStore,instance,core}=require('./helpers/fns-monitor-memory.cjs');
+const {amendmentScopeHash}=require('../lib/amendment-cache');
 
 test('falha semântica do SIOP gera evento ligado à tentativa sem texto livre',async()=>{
   const store=createStore(),run=instance(store,'review-a',{disableFns:true});
@@ -27,10 +28,22 @@ for(const actor of ['scheduler','member-without-credential'])test(`SIOP ausente 
  store.records.set(run.root,{...store.records.get(run.root),siopCredentialScope:'user'});
  await run.module.syncAmendments(run.tenant,2026,{forceSourceRefresh:true,...(actor==='scheduler'?{}:{actorUid:run.tenant})});
  const after=store.records.get(path);
- assert.equal(after.status,'not_configured');
+ assert.equal(after.status,'ok');
  assert.deepEqual(after.rows,before.rows);
  assert.equal(after.successAt.toMillis(),before.successAt.toMillis());
+ assert.equal(after.checkedAt.toMillis(),before.checkedAt.toMillis());
+ assert.equal(after.attemptedStatus,'not_configured');
+ assert.ok(after.attemptedAt.toMillis()>=before.checkedAt.toMillis());
  assert.equal(after.sourcePublishedAt,position);
- assert.match(after.message,/última coleta autenticada preservados/);
+ assert.match(after.message,/Última coleta SIOP autenticada preservada/);
  assert.equal(after.mandatoHealth.lastGoodSnapshot.successAt.toMillis(),before.mandatoHealth.lastGoodSnapshot.successAt.toMillis());
+ // An older revision already demoted to not_configured can recover only when
+ // its saved success matches the health record and the same scoped rows remain.
+ store.records.set(path,{...after,status:'not_configured'});
+ const scopePath=`${run.root}/scopes/${amendmentScopeHash(2026,'4360')}`;
+ const priorScope=store.records.get(scopePath);
+ store.records.set(scopePath,{...priorScope,sourceStatuses:{...priorScope.sourceStatuses,siop:'not_configured'}});
+ await run.module.syncAmendments(run.tenant,2026,{forceSourceRefresh:true,...(actor==='scheduler'?{}:{actorUid:run.tenant})});
+ assert.equal(store.records.get(path).status,'ok');
+ assert.equal(store.records.get(scopePath).sourceStatuses.siop,'ok');
 });

@@ -78,6 +78,7 @@ async function confirmedIndividualQuota(tenant:string,year:number,authorCode:str
     throw new Error('A cota individual exige retrato compatível com autoria e exercício.');
   const [documents,sources]=await Promise.all([scope.collection('amendments').get(),scope.collection('sources').get()]);
   const coverage=sources.docs.map(doc=>({source:doc.id,status:String(doc.data().status||'unavailable')}));
+  const siopSuccessAt=sources.docs.find(doc=>doc.id==='siop')?.data().successAt?.toDate?.().toISOString();
   let quotaCents=0,covered=0,total=0;
   const seen=new Set<string>();
   for(const document of documents.docs){
@@ -98,7 +99,7 @@ async function confirmedIndividualQuota(tenant:string,year:number,authorCode:str
     }
   }
   if(!total||covered!==total||quotaCents<=0)throw new Error(`A cota individual tem cobertura parcial (${covered}/${total} emendas confirmadas).`);
-  return {amount:quotaCents/100,generatedAt:metadata.generatedAt.toDate().toISOString()};
+  return {amount:quotaCents/100,generatedAt:siopSuccessAt||metadata.generatedAt.toDate().toISOString()};
 }
 async function acquireSourceRefreshLock(parent:FirebaseFirestore.DocumentReference,year:number,authorCode:string,source:string,owner:string,sourceConfigVersion:string){
   const ref=parent.collection('refreshLocks').doc(digest([year,authorCode,source]));
@@ -121,11 +122,14 @@ export async function materializeAmendments(tenant:string,config:MonitorConfig,s
   const current=snapshots.docs.map(doc=>doc.data()).filter(data=>data.scope===sourceScope&&data.year===config.year&&materializedSources.has(data.source));
   const priorScope=(await scope.get()).data();
   const priorGeneratedAt=priorScope?.generatedAt?.toMillis?.()??0;
+  const restoredSiop=priorScope?.sourceStatuses?.siop!=='ok'&&current.some(source=>source.source==='siop'&&source.status==='ok'&&
+    Array.isArray(source.rows)&&source.rows.length>0&&source.successAt?.toMillis?.()>0&&
+    source.mandatoHealth?.lastGoodSnapshot?.successAt?.toMillis?.()===source.successAt.toMillis());
   // An attempted refresh must not replace a usable portrait with a new revision
   // assembled solely from old successes and failed or skipped source attempts.
   // Success may belong to a previous run whose materialization did not finish.
   // Its original observation can still be published if it is newer than the portrait.
-  if(priorGeneratedAt && successfulRunId && !current.some(source=>['ok','empty','partial'].includes(source.status)&&
+  if(priorGeneratedAt && successfulRunId && !restoredSiop && !current.some(source=>['ok','empty','partial'].includes(source.status)&&
     (source.status!=='partial'||source.rows?.length)&&source.successAt?.toMillis?.()>priorGeneratedAt)){
     const sourceStatuses=Object.fromEntries(current.map(source=>[String(source.source),String(source.status||'unavailable')]));
     await scope.set({lastAttemptAt:Timestamp.now(),sourceStatuses,consultationSources:current.map(source=>({source:String(source.source),status:String(source.status||'unavailable'),message:String(source.message||''),checkedAt:source.checkedAt?.toDate?.().toISOString()||null,successAt:source.successAt?.toDate?.().toISOString()||null,sourcePublishedAt:source.sourcePublishedAt?.toDate?.().toISOString?.()||source.sourcePublishedAt||null}))},{merge:true});
@@ -301,10 +305,7 @@ function paymentDateCache(tenant:string,config:MonitorConfig,sourceConfigVersion
 }
 async function programUf(tenant:string) {
   const data=(await db.collection('tenants').doc(tenant).get()).data();
-  return validatedProgramUf(data?.parliamentarian?.uf || data?.tseUf);
-}
-function validatedProgramUf(value:unknown) {
-  const uf=String(value||'').toUpperCase();
+  const uf=String(data?.parliamentarian?.uf||data?.tseUf||'').toUpperCase();
   if(!/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/.test(uf))throw new Error('UF do parlamentar não está configurada no cliente.');
   return uf;
 }
@@ -332,7 +333,7 @@ function amendmentPermissions(action:unknown):readonly string[]|undefined {
   if(action==='sync')return ['orcamento.emendas.read','gabinete.integracoes.manage'];
   return budgetReads.has(action)?['orcamento.emendas.read']:undefined;
 }
-async function authorize(req:CallableRequest,tx?:FirebaseFirestore.Transaction):Promise<{tenant:string;owner:any;programState?:unknown;policyVersion:1|2}> {
+async function authorize(req:CallableRequest,tx?:FirebaseFirestore.Transaction):Promise<{tenant:string;owner:any;policyVersion:1|2}> {
   if(!tx)return db.runTransaction(transaction=>authorize(req,transaction),{readOnly:true});
   if (!req.auth) throw new HttpsError('unauthenticated','Entre no sistema.');
   assertCredentialFirestoreProject(db);
@@ -342,19 +343,16 @@ async function authorize(req:CallableRequest,tx?:FirebaseFirestore.Transaction):
   if(!/^[\w-]{1,100}$/.test(tenant))throw new HttpsError('permission-denied','Cliente não autorizado.');
   try{
     const managed=await authorizeMandatoLegacyBoundary(db,tx,req.auth.uid,tenant,amendmentPermissions(req.data?.action));
-    if(managed)return {tenant,owner:managed.tenant.parliamentarian,policyVersion:2,
-      programState:managed.tenant.parliamentarian?.uf || managed.tenant.tseUf};
+    if(managed)return {tenant,owner:managed.tenant.parliamentarian,policyVersion:2};
   }catch(error){mandatoAuthorizationError(error);}
   if(!/^[\w-]{1,100}$/.test(tenant)||!p?.active||p.role!=='admin'||p.accessScope==='territory_agenda')throw new HttpsError('permission-denied','Acesso restrito ao administrador do mandato.');
   if(p.tenantId!==tenant)throw new HttpsError('permission-denied','Cliente não autorizado.');
   const tenantRef=db.collection('tenants').doc(tenant);
-  const fieldMask=['status','parliamentarian.source','parliamentarian.id','parliamentarian.name','parliamentarian.budgetAuthorCode'];
-  if(req.data?.action==='programs')fieldMask.push('parliamentarian.uf','tseUf');
-  const t=(await tx.getAll(tenantRef,{fieldMask}))[0].data();
+  const t=(tx?(await tx.getAll(tenantRef,{fieldMask:['status','parliamentarian.source','parliamentarian.id','parliamentarian.name','parliamentarian.budgetAuthorCode']}))[0]:await tenantRef.get()).data();
   if(t?.status!=='active')throw new HttpsError('failed-precondition','Disponível para clientes ativos.');
-  return {tenant,owner:t.parliamentarian,policyVersion:1,programState:t.parliamentarian?.uf || t.tseUf};
+  return {tenant,owner:t.parliamentarian,policyVersion:1};
 }
-async function monitorConfig(tenant:string,raw:any,uid?:string,withPortalKey=false,authorizedOwner?:Identity):Promise<MonitorConfig>{
+async function monitorConfig(tenant:string,raw:any,uid?:string,withPortalKey=false):Promise<MonitorConfig>{
   if(raw?.sourceMode==='enriched'){
     if(!raw.encrypted)throw new HttpsError('failed-precondition','Configure o complemento autenticado antes de ativá-lo.');
     const shared=unseal(raw.encrypted,tenant);
@@ -364,7 +362,7 @@ async function monitorConfig(tenant:string,raw:any,uid?:string,withPortalKey=fal
     const {siopCpf:_cpf,siopPassword:_password,siopToken:_token,...withoutSiop}=shared;
     return {...withoutSiop,...(uid?await readSiopUserCredentials(db,tenant,uid):{})};
   }
-  const owner=authorizedOwner ?? await identity(tenant);
+  const owner=await identity(tenant);
   const portalKey=withPortalKey&&raw?.encrypted
     ? unseal(raw.encrypted,tenant).portalKey||'' : '';
   return {name:owner.name,year:new Date().getFullYear(),authorCode:owner.budgetAuthorCode||'',enabled:true,monitorAllYears:true,portalKey};
@@ -599,7 +597,16 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
             const now=Timestamp.now();
             const mandatoHealth=recordMandatoSourceObservation(scope,identityFingerprint,'not_linked',now,before);
             const retainedRows = source === 'siop' && before?.scope === scope && Array.isArray(before.rows) ? before.rows : [];
-            tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,status:'not_configured',message:retainedRows.length?'O acesso SIOP não foi usado nesta execução; credenciais pessoais permanecem salvas. Registros da última coleta autenticada preservados, com sua data e cobertura parcial. Atualize manualmente com uma conta que tenha acesso configurado.':'Complemento autenticado não disponível nesta execução. A configuração pertence à conta logada; a coleta agendada usa fontes públicas.',checkedAt:now,rows:retainedRows,connectorVersion,mandatoHealth});
+            const priorSuccess=before?.successAt?.toMillis?.();
+            const lastGood=before?.mandatoHealth?.lastGoodSnapshot?.successAt?.toMillis?.();
+            const preserveSiopSuccess=source==='siop'&&raw.sourceMode==='enriched'&&retainedRows.length>0&&Number.isFinite(priorSuccess)&&priorSuccess>0&&
+              (before?.status==='ok'||before?.status==='not_configured'&&lastGood===priorSuccess);
+            const attemptedMessage='O SIOP não foi consultado nesta execução: a credencial é pessoal. Atualize manualmente com uma conta que tenha acesso configurado.';
+            tx.set(ref,{...(before?.scope===scope?before:{}),scope,source,year:config.year,
+              status:preserveSiopSuccess?'ok':'not_configured',
+              message:preserveSiopSuccess?'Última coleta SIOP autenticada preservada; esta execução não consultou a fonte.':retainedRows.length?'Registros da última coleta SIOP preservados, com cobertura parcial. Atualize manualmente com uma conta que tenha acesso configurado.':'Complemento autenticado não disponível nesta execução. A configuração pertence à conta logada; a coleta agendada usa fontes públicas.',
+              checkedAt:preserveSiopSuccess?(before.checkedAt||before.successAt):now,rows:retainedRows,connectorVersion,mandatoHealth,
+              attemptedStatus:'not_configured',attemptedAt:now,attemptedMessage});
           });
           continue;
         }
@@ -871,7 +878,7 @@ export async function syncAmendments(tenant:string,requestedYear?:number,options
 export async function handleAmendments(req:CallableRequest) {
   if(req.data?.action==='collectiveSnapshot')return handleCollectiveSnapshot(req);
   if(req.data?.action==='diagnostics')return handleAmendmentDiagnostics(req);
-  const {tenant,owner:authorizedOwner,programState,policyVersion:authorizationVersion}=await authorize(req), action=req.data?.action;
+  const {tenant,owner:authorizedOwner,policyVersion:authorizationVersion}=await authorize(req), action=req.data?.action;
   const clientRequestId=typeof req.data?.clientRequestId==='string'&&/^[a-z0-9-]{8,80}$/i.test(req.data.clientRequestId)?req.data.clientRequestId:undefined;
   const result=await runObservedOperation({tenantId:tenant,module:'amendments',action:String(action||'unknown'),trigger:'callable',actorId:req.auth!.uid,clientRequestId,year:Number.isInteger(Number(req.data?.year||req.data?.filter?.year))?Number(req.data?.year||req.data?.filter?.year):undefined},async()=>{
   if(action==='markNotificationRead'||action==='markAllNotificationsRead'){
@@ -1104,23 +1111,18 @@ export async function handleAmendments(req:CallableRequest) {
     const filter=req.data.filter||{},year=Number(filter.year||new Date().getFullYear());
     if(!Number.isInteger(year)||year<2009||year>new Date().getFullYear()+1)throw new HttpsError('invalid-argument','Ano inválido.');
     try{
-      const ownUf=validatedProgramUf(programState),geographicScope=String(filter.geographicScope||'own');
+      const ownUf=await programUf(tenant),geographicScope=String(filter.geographicScope||'own');
       if(!['own','selected','all'].includes(geographicScope))throw new Error('Abrangência geográfica inválida.');
       const requestedStates:string[]=[...new Set<string>((Array.isArray(filter.states)?filter.states:[]).map((value:unknown)=>String(value).toUpperCase()))];
       if(requestedStates.some(value=>!/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/.test(value)))throw new Error('UF inválida.');
       if(geographicScope==='selected'&&!requestedStates.length)throw new Error('Selecione ao menos uma UF.');
       const queryUf=geographicScope==='own'?[ownUf]:geographicScope==='selected'?requestedStates:programStates;
       const effectiveFilter={...filter,states:geographicScope==='selected'?requestedStates:[]};
-      if(!authorizedOwner)throw new Error('Selecione o parlamentar no cadastro do cliente.');
-      const [result,saved]=await Promise.all([
-        searchTransferPrograms(year,queryUf,effectiveFilter),
-        root(tenant).get().then(doc=>monitorConfig(tenant,doc.data(),req.auth!.uid,false,authorizedOwner)),
-      ]);
-      let rows=await addExplicitProgramMatches(result.rows,year,authorizedOwner.name||String(saved.name||''));
-      try{
-        const own=await clientAuthor(authorizedOwner,year);
-        rows=matchTransferPrograms(rows,await siop({...saved,...own,enabled:false} as MonitorConfig));
-      }catch{ /* Mantém os vínculos explícitos quando o cruzamento opcional não está disponível. */ }
+      const result=await searchTransferPrograms(year,queryUf,effectiveFilter);
+      const stored=(await root(tenant).get()).data(),saved=await monitorConfig(tenant,stored,req.auth!.uid);
+      let rows=result.rows;
+      const owner=await identity(tenant);rows=await addExplicitProgramMatches(rows,year,owner.name||String(saved.name||''));
+      try{const own=await scopedAuthor(tenant,year);rows=matchTransferPrograms(rows,await siop({...saved,...own,enabled:false} as MonitorConfig));}catch{}
       const response={...result,rows,uf:ownUf,geographicScope,scopeLabel:geographicScope==='own'?ownUf:geographicScope==='all'?'Brasil':requestedStates.join(', ')};
       await recordLineageStep({name:'amendments.programs.returned',sourceSystems:['transferegov','siop'],transformation:'filter-and-match-transfer-programs',transformationVersion:'v1',outputRefs:['callable-response'],recordsRead:rows.length,status:'ok'});
       return response;
@@ -1295,8 +1297,7 @@ export async function handleAmendments(req:CallableRequest) {
   // Read responses must not outlive revocation or a cabinet policy transition. Writes authorize at their commit.
   if(!trackingWrites.has(String(action))&&!['save','sync','readAll','readProgram','read'].includes(String(action))){
     const current=await authorize(req);
-    if(current.tenant!==tenant||(action==='programs' && current.programState!==programState)||
-       amendmentIdentityFingerprint(current.owner||{})!==amendmentIdentityFingerprint(authorizedOwner||{}))
+    if(current.tenant!==tenant||amendmentIdentityFingerprint(current.owner||{})!==amendmentIdentityFingerprint(authorizedOwner||{}))
       throw new HttpsError('aborted','A identidade do gabinete mudou. Atualize antes de continuar.',{reason:'SCOPE_UNAVAILABLE'});
   }
   return result;

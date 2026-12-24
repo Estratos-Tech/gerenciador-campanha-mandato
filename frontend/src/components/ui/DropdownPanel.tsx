@@ -21,15 +21,11 @@ export function DropdownPanel({
   icon,
   onOpen,
   onClose,
-  onTriggerIntent,
-  onTriggerIntentEnd,
   align = "start",
   fixedHeight,
-  panelWidth = "26rem",
 }: {
   align?: "start" | "center";
   fixedHeight?: number;
-  panelWidth?: string;
   label: ReactNode;
   children: ReactNode | ((close: () => void) => ReactNode);
   className?: string;
@@ -39,8 +35,6 @@ export function DropdownPanel({
   panelLabel?: string;
   onOpen?: () => void;
   onClose?: () => void;
-  onTriggerIntent?: () => void;
-  onTriggerIntentEnd?: () => void;
 }) {
   const [open, setOpen] = useState(false),
     [position, setPosition] = useState({ left: 8, top: 64, maxHeight: 500 });
@@ -122,10 +116,6 @@ export function DropdownPanel({
         aria-controls={open ? id : undefined}
         className={`mp-button ${className || "inline-flex min-h-10 items-center justify-between gap-3"}`}
         data-variant="outline"
-        onMouseEnter={onTriggerIntent}
-        onMouseLeave={onTriggerIntentEnd}
-        onFocus={onTriggerIntent}
-        onBlur={onTriggerIntentEnd}
         onClick={() => {
           if (open) close();
           else {
@@ -152,11 +142,11 @@ export function DropdownPanel({
             style={{
               position: "fixed",
               ...position,
-              width: `min(${panelWidth},calc(100vw - 16px))`,
+              width: "min(26rem,calc(100vw - 16px))",
               ...(fixedHeight
                 ? { height: Math.min(fixedHeight, position.maxHeight) }
                 : {}),
-              zIndex: "var(--mp-z-dropdown, 60)",
+              zIndex: 1000,
             }}
             className={`mp-panel overflow-y-auto overscroll-contain rounded-lg atomic-border bg-light-surface/95 dialog-surface p-3 text-light-on-surface shadow-soft-premium backdrop-blur-xl dark:text-dark-on-surface ${panelClassName}`}
             onKeyDown={(event) => {

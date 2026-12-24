@@ -58,7 +58,7 @@ Use o [guia de integração](docs/specs/stitch-mapa-de-rotas.md), a [matriz de p
 
 ## Design da interface
 
-O projeto original Stitch DESIGN_V2 é a fonte única de verdade visual. Siga [DESIGN.md](DESIGN.md) e [ADR 070](docs/adr/ADR-070-stitch-fonte-visual.md). Reutilize os componentes compatíveis em `frontend/src/design-system/`. Exija exportação rastreável e comparação visual antes de declarar fidelidade. As referências Figma anteriores documentam a origem histórica da implementação.
+O padrão vigente é o design system selecionado no Figma, implementado em `frontend/src/design-system/`. Reutilize seus tokens e componentes; `SpatialPrimitives` mantém compatibilidade com consumidores existentes. Consulte `docs/frontend-design-system.md` para as famílias, variantes e a correspondência com os nós do Figma.
 
 Ao criar qualquer página do Mandato Prime, inclusive uma tela atendida pela rota dinâmica existente, aplique sempre [$mandato-prime-nextjs-performance](.codex/skills/mandato-prime-nextjs-performance/SKILL.md) junto com a skill de design. Use a skill de desempenho também ao investigar lentidão em páginas existentes.
 

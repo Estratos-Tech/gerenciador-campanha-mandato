@@ -4,8 +4,6 @@ Este diretório é o índice oficial da documentação do sistema. A fonte únic
 
 A documentação pode ser visualizada e editada no GitBook por meio do Git Sync. `.gitbook.yaml` define esta pasta como raiz e [SUMMARY.md](SUMMARY.md) controla a navegação publicada. O repositório continua sendo a fonte oficial; alterações visuais devem voltar por branch e revisão.
 
-A autoridade exclusiva da apresentação é o projeto original Stitch DESIGN_V2, conforme [DESIGN.md](../DESIGN.md) e [ADR 070](adr/ADR-070-stitch-fonte-visual.md). A precedência abaixo descreve o sistema executado e suas regras; divergências visuais devem ser corrigidas conforme a exportação rastreável do Stitch.
-
 ## Desenvolvimento
 
 O Compose de desenvolvimento inicia Next.js e Functions locais com Auth, Firestore e Storage remotos de HML. `npm run dev:backend` usa os emuladores do projeto demo. [Operação](operations.md) · [ADR 040](adr/ADR-040-nextjs-docker-dev-prod.md)
@@ -28,8 +26,7 @@ Uma divergência não deve ser mantida silenciosamente. Corrija o código ou a d
 | Assunto | Documento canônico |
 | --- | --- |
 | Visão dos componentes e fluxos | [Arquitetura](architecture.md) |
-| Fluxo visual canônico | [DESIGN.md](../DESIGN.md) |
-| Implementação de tokens e componentes do frontend | [Implementação do design system](frontend-design-system.md) |
+| Padrão visual, tokens e componentes do frontend | [Design system do Figma](frontend-design-system.md) |
 | Seletor de módulos, menus e rotas | [Navegação por módulos](frontend-navigation.md) |
 | Rotas, Callables e endereços públicos para o Next.js | [Guia de integração](specs/stitch-mapa-de-rotas.md) |
 | Transição financeira para C02: mapa proposto de ações, compatibilidade e bloqueios | [Mapa financeiro v1](specs/stitch-financeiro-transicao-c02.md) |

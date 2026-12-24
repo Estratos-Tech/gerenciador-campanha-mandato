@@ -2,13 +2,10 @@
 
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
-import { SpatialPagination } from "@/components/ui/SpatialPagination";
-import { initialNewsFilters, newsPublicationOptions, newsStateOptions, newsToday,
-  type Params, type Publication, type Responses, type Preferences } from "@/lib/news-query-options";
 import {
   callCallable,
   generateOperationId,
@@ -16,6 +13,46 @@ import {
   normalizeCallableError,
 } from "@/lib/backend/callables";
 
+type Publication = {
+  id: string;
+  title: string;
+  source: string;
+  publisher: string;
+  publishedAt: string;
+  summary: string;
+  evidence: string;
+  url: string;
+  read: boolean;
+};
+type Source = {
+  source: string;
+  status: string;
+  baselineComplete: boolean;
+  lastSuccessAt: string | null;
+};
+type Preferences = { emailOfficial: boolean; emailNews: boolean; revision: number };
+type Delivery = {
+  id: string;
+  channel: string;
+  outcome: string;
+  createdAt: string;
+  deliveryConfirmed: boolean;
+};
+type WebRow = Pick<Publication, "title" | "url" | "publisher" | "publishedAt">;
+type Responses = {
+  publicationPage: { events: Publication[]; nextCursor: string | null };
+  state: { unread: number; sources: Source[] };
+  preferences: { preferences: Preferences };
+  deliveries: { channels: Record<string, string>; items: Delivery[] };
+  searchLogs: { logs: { source: string; createdAt: string; status: string; attempts: number }[] };
+  webNews: { rows: WebRow[]; checkedAt: string; scope: string };
+  savePreferences: { preferences: Preferences };
+  runNow: { queued: number };
+  backfillPeriod: { queued: number };
+  read: { read: boolean };
+  readAll: { marked: number };
+};
+type Params = Record<string, string | number | boolean>;
 const panel = "space-y-4 p-gutter-md sm:p-gutter-lg";
 const button =
   "rounded-md border border-light-outline-variant bg-light-surface px-3 py-2 text-label-sm font-semibold hover:bg-light-surface-variant focus-visible:outline-2 disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface dark:hover:bg-dark-surface-variant";
@@ -43,6 +80,18 @@ const labels: Record<string, string> = {
   whatsapp: "WhatsApp",
 };
 const label = (value: string) => labels[value] ?? value;
+const calendar = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+function initialFilters() {
+  const end = calendar.format(new Date());
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 29);
+  return { start: start.toISOString().slice(0, 10), end, category: "", archive: false };
+}
 function date(value: string | null) {
   if (!value || Number.isNaN(Date.parse(value))) return "Data indisponível";
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split("-").reverse().join("/");
@@ -170,20 +219,13 @@ function PreferenceForm({
   );
 }
 
-function newsAccessDenied(error: unknown) {
-  if (!error) return false;
-  const failure = normalizeCallableError(error);
-  return failure.code === "permission-denied" || failure.code === "unauthenticated" || failure.reason === "POLICY_UNAVAILABLE";
-}
-
 export default function OfficialNewsView() {
   const { navigationContext, user, refreshSessionContext } = useMandato();
   const client = useQueryClient();
   const [blocked, setBlocked] = useState(false);
-  const denialHandled = useRef(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [filters, setFilters] = useState(initialNewsFilters);
+  const [filters, setFilters] = useState(initialFilters);
   const [draft, setDraft] = useState(filters);
   const [cursors, setCursors] = useState<string[]>([]);
   const [section, setSection] = useState("Publicações");
@@ -196,15 +238,6 @@ export default function OfficialNewsView() {
     !blocked &&
     can("read") &&
     Boolean(navigationContext?.destinationIds.includes("political.officialNews"));
-  const blockOnError = useCallback((error: unknown) => {
-    if (!newsAccessDenied(error) || denialHandled.current) return;
-    denialHandled.current = true;
-    setBlocked(true);
-    const queryKey = ["official-news", user?.uid, navigationContext?.tenantId];
-    void client.cancelQueries({ queryKey });
-    client.removeQueries({ queryKey });
-    void refreshSessionContext();
-  }, [client, user?.uid, navigationContext?.tenantId, refreshSessionContext]);
   async function request<K extends keyof Responses>(
     action: K,
     params: Params = {},
@@ -212,7 +245,17 @@ export default function OfficialNewsView() {
     try {
       return await callCallable("mandatoNews", { version: 1, action, ...params });
     } catch (error) {
-      blockOnError(error);
+      const e = normalizeCallableError(error);
+      if (
+        e.code === "permission-denied" ||
+        e.code === "unauthenticated" ||
+        e.reason === "POLICY_UNAVAILABLE"
+      ) {
+        setBlocked(true);
+        void client.cancelQueries({ queryKey: scope });
+        client.removeQueries({ queryKey: scope });
+        void refreshSessionContext();
+      }
       throw error;
     }
   }
@@ -221,20 +264,24 @@ export default function OfficialNewsView() {
   const publication = section === "Publicações";
   const webMode = resultsMode === "web" && can("web.read");
   const page = useQuery({
-    ...newsPublicationOptions(scope, filters, cursor ?? null, request),
+    queryKey: [...scope, "publicationPage", filters, cursor ?? null],
+    queryFn: () =>
+      request("publicationPage", {
+        start,
+        end,
+        archive,
+        ...(category && { category }),
+        ...(cursor && { cursor }),
+      }),
     enabled: authorized && publication && !webMode,
+    staleTime: 30_000,
   });
   const state = useQuery({
-    ...newsStateOptions(scope, request),
+    queryKey: [...scope, "state"],
+    queryFn: () => request("state"),
     enabled: authorized && publication,
+    staleTime: 30_000,
   });
-  // A query may have started in the navigation menu before the screen mounted.
-  // Apply the same access handling even when its own request callback was not used.
-  useEffect(() => {
-    blockOnError(page.error);
-    blockOnError(state.error);
-  }, [page.error, state.error, blockOnError]);
-  const initialReadDenied = newsAccessDenied(page.error) || newsAccessDenied(state.error);
   const prefs = useQuery({
     queryKey: [...scope, "preferences"],
     queryFn: () => request("preferences"),
@@ -295,7 +342,7 @@ export default function OfficialNewsView() {
     }
   }
 
-  if (!authorized || initialReadDenied)
+  if (!authorized)
     return (
       <GlassPanel className={panel}>
         <p role="alert">Acesso às notícias indisponível.</p>
@@ -374,7 +421,7 @@ export default function OfficialNewsView() {
                     className={field}
                     required
                     min={draft.start}
-                    max={newsToday()}
+                    max={calendar.format(new Date())}
                     value={draft.end}
                     onChange={(e) => setDraft({ ...draft, end: e.target.value })}
                   />
@@ -462,20 +509,31 @@ export default function OfficialNewsView() {
                   </div>
                 </article>
               ))}
-              <SpatialPagination
-                label="Paginação das publicações"
-                page={cursors.length + 1}
-                onPageChange={nextPage => {
-                  if (nextPage < cursors.length + 1) setCursors(current => current.slice(0, -1));
-                  else if (nextCursor) setCursors(current => [...current, nextCursor]);
-                }}
-                previousDisabled={cursors.length === 0}
-                nextDisabled={!nextCursor || page.isError}
-                pending={page.isFetching}
-                summary={`Página ${cursors.length + 1} · até 20 publicações por página`}
-                nextLabel="Próxima página"
-                className="border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant"
-              />
+              <nav aria-label="Paginação das publicações" className="flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant">
+                <p className={`${muted} tabular-nums`} aria-live="polite">
+                  Página {cursors.length + 1} · até 20 publicações por página
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={cursors.length === 0 || page.isFetching}
+                    onClick={() => setCursors((current) => current.slice(0, -1))}
+                  >
+                    Anterior
+                  </button>
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={!nextCursor || page.isFetching || page.isError}
+                    onClick={() => {
+                      if (nextCursor) setCursors((current) => [...current, nextCursor]);
+                    }}
+                  >
+                    Próxima página
+                  </button>
+                </div>
+              </nav>
               </> : <>
                 <p className={muted}>Títulos do RSS entre {date(start)} e {date(end)}. A pesquisa usa apenas o período; categoria e histórico não se aplicam. O conteúdo das notícias não é lido.</p>
                 <QueryStatus query={web} />
@@ -491,16 +549,13 @@ export default function OfficialNewsView() {
                       </article>
                     ))}
                     {webRows.length > 10 && (
-                      <SpatialPagination
-                        label="Paginação da pesquisa web"
-                        page={webPage + 1}
-                        pages={webPageCount}
-                        onPageChange={nextPage => setWebPage(nextPage - 1)}
-                        pending={web.isFetching}
-                        summary={`Página ${webPage + 1} de ${webPageCount} · até 10 títulos por página`}
-                        nextLabel="Próxima página"
-                        className="border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant"
-                      />
+                      <nav aria-label="Paginação da pesquisa web" className="flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant">
+                        <p className={`${muted} tabular-nums`} aria-live="polite">Página {webPage + 1} de {webPageCount} · até 10 títulos por página</p>
+                        <div className="flex items-center gap-2">
+                          <button type="button" className={button} disabled={webPage === 0 || web.isFetching} onClick={() => setWebPage((current) => current - 1)}>Anterior</button>
+                          <button type="button" className={button} disabled={webPage + 1 >= webPageCount || web.isFetching} onClick={() => setWebPage((current) => current + 1)}>Próxima página</button>
+                        </div>
+                      </nav>
                     )}
                   </>
                 )}

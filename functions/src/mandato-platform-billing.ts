@@ -15,18 +15,13 @@ import {
   v2Revision,
 } from "./mandato-policy-v2";
 import { isCursorDocumentId, encodeScopedCursor, decodeScopedCursor } from "./mandato-page-cursor";
-import { addMonths, civilDate, dueOn, effectiveTerms, readCurrentPlanPermissions } from "./mandato-plan-entitlements";
-import { UMBRELLA_FEATURE, UMBRELLA_PLAN_FEATURE, authorizeUmbrellaHead, prepareNewUmbrellaDeployment, prepareUmbrellaReissue, readNewUmbrellaInvitation, detachUmbrellaMemberAsPlatform } from "./mandato-umbrella";
-import { resolveUmbrellaInvoicePayer, scheduleUmbrellaPayer } from "./mandato-umbrella-billing";
+import { addMonths, civilDate, dueOn, effectiveTerms } from "./mandato-plan-entitlements";
 import type { ActivationIdentity } from "./mandato-activation";
 import { mandateDefaultFields } from "./mandato-my-result-identity";
 type Data = Record<string, any>;
 export type DeploymentAccount = {uid:string;email?:string;displayName?:string;emailVerified:boolean;disabled:boolean};
 export interface BillingOptions {
   enabled?: boolean;
-  umbrellaCreate?: { payer: "head" | "member" };
-  umbrellaReissue?: { expectedLinkRevision: number };
-  umbrellaInvitation?: boolean;
   iamProof?: IamPlatformProof;
   recipientKey?: Uint8Array;
   now?: () => number;
@@ -122,10 +117,7 @@ function planInput(value: unknown) {
     "monthlyAmountCents",
     "permissionIds",
   ]);
-  if (!Array.isArray(p.permissionIds) || new Set(p.permissionIds).size !== p.permissionIds.length || p.permissionIds.length > 500) invalid();
-  const permissionIds = v2PermissionIds(p.permissionIds.filter((permission: unknown) => permission !== UMBRELLA_FEATURE));
-  if (p.permissionIds.includes(UMBRELLA_FEATURE)) permissionIds.push(UMBRELLA_FEATURE);
-  permissionIds.sort();
+  const permissionIds = v2PermissionIds(p.permissionIds);
   return {
     name: v2Name(p.name),
     description: text(p.description, 1000, true),
@@ -235,7 +227,6 @@ function invoiceDto(id: string, row: Data, today: string) {
   return {
     id,
     tenantId: row.tenantId,
-    payerTenantId: row.payerTenantId ?? row.tenantId,
     competence: row.competence,
     revision: row.revision,
     dueOn: row.dueOn,
@@ -281,7 +272,6 @@ export const billingActions = new Set([
   "sendAdministratorInvitation",
   "sendEmailDeliveryTest",
   "cancelDeployment",
-  "detachUmbrellaMember",
   "previewPlanChange",
   "changePlan",
   "advancePlanAccess",
@@ -327,7 +317,6 @@ const specs: Record<string, string[]> = {
   sendEmailDeliveryTest: ["operationId","recipient","tenantId"],
   sendAdministratorInvitation: ["operationId", "tenantId", "token", "origin"],
   cancelDeployment: ["operationId", "tenantId", "expectedRevision", "reason"],
-  detachUmbrellaMember: ["operationId", "tenantId", "expectedLinkRevision", "reason"],
   previewPlanChange: ["tenantId", "planId", "planRevision", "effectiveCompetence"],
   changePlan: [
     "operationId",
@@ -336,7 +325,6 @@ const specs: Record<string, string[]> = {
     "planId",
     "planRevision",
     "effectiveCompetence",
-    "umbrellaLossPolicy",
   ],
   advancePlanAccess: ["operationId", "tenantId", "expectedRevision", "planId", "planRevision", "effectiveCompetence"],
   repriceCabinets: [
@@ -397,7 +385,6 @@ async function sendAdministratorInvitation(db: Firestore, uid: string, q: Data, 
     if (!a || !t || t.status === "cancelled" || a.administratorUid ||
         a.invitation?.tokenHash !== tokenHash || a.invitation.state !== "pending" || a.invitation.expiresAt <= at)
       fail("INVITATION_UNAVAILABLE");
-    if (a.umbrellaDeployment === true) await readNewUmbrellaInvitation(db, tx, tenantId, tokenHash, at);
     const address = readRecipient(options.recipientKey!, tenantId, a.invitation);
     if (!address) fail("EMAIL_RECIPIENT_UNAVAILABLE");
     if (attempt.data()?.attemptedAt?.toMillis() > at - 60_000) fail("EMAIL_RATE_LIMIT", "resource-exhausted");
@@ -411,11 +398,11 @@ async function sendAdministratorInvitation(db: Firestore, uid: string, q: Data, 
     tx.create(db.doc(`mandatoBillingAudit/${hash([uid, operationId])}`), {
       action: "sendAdministratorInvitation", resourceId: tenantId, revision: a.revision, actorHash: hash(uid), at: stamp,
     });
-    return { result, address, cabinet: String(t.parliamentarian?.name || t.clientName || tenantId), umbrella: a.umbrellaDeployment === true };
+    return { result, address, cabinet: String(t.parliamentarian?.name || t.clientName || tenantId) };
   });
   if (!claimed.address) return claimed.result;
-  const url = new URL(claimed.umbrella ? "/ativar-guarda-chuva" : "/ativar-mandato", q.origin);
-  url.hash = new URLSearchParams({ convite: q.token, email: claimed.address, ...(claimed.umbrella ? { tipo: "new" } : {}) }).toString();
+  const url = new URL("/ativar-mandato", q.origin);
+  url.hash = new URLSearchParams({ convite: q.token, email: claimed.address }).toString();
   let deliveryState = "accepted",historyState: import('./platform-email-history').EmailState='accepted',errorCode: string|null=null,providerId: string|null=null;
   try { providerId=(await options.deliverInvitation!(claimed.address, url.href, claimed.cabinet))||null; }
   catch (error) {
@@ -520,9 +507,6 @@ export async function handleMandatoPlatformBilling(
     invalid();
   const q = fields(raw, ["version", "action", ...specs[raw.action]]),
     action = q.action as string;
-  if (options.umbrellaCreate && (action !== "createDeployment" || q.negotiatedAmountCents !== undefined || q.negotiationReason !== undefined || !["head", "member"].includes(options.umbrellaCreate.payer))) fail("ACTION_FORBIDDEN", "permission-denied");
-  if (options.umbrellaReissue && (action !== "reissueAdministratorInvitation" || !v2Revision(options.umbrellaReissue.expectedLinkRevision))) fail("ACTION_FORBIDDEN", "permission-denied");
-  const authorizeRequest = (tx: Transaction) => options.umbrellaCreate || options.umbrellaReissue ? authorizeUmbrellaHead(db, tx, uid!) : authorize(db, tx, uid!, options.iamProof);
   const now = options.now ?? Date.now,
     at = now(),
     today = civilDate(at),
@@ -543,7 +527,8 @@ export async function handleMandatoPlatformBilling(
     await db.runTransaction(tx=>authorize(db,tx,uid!,options.iamProof));
     return result;
   }
-  const requestParts = Object.keys(q)
+  const requestHash = hash(
+    Object.keys(q)
       .sort()
       .map((k) => {
         if (k === "operationId") return [k, operationId];
@@ -553,15 +538,14 @@ export async function handleMandatoPlatformBilling(
           return [k, { ...identity, cpf: cpfFingerprint(options.recipientKey!, cpf), email: recipient(options.recipientKey!, email(identity.email)) }];
         }
         return [k, q[k]];
-      });
-  const delegatedOperation = options.umbrellaCreate ?? options.umbrellaReissue;
-  const requestHash = hash(delegatedOperation ? [delegatedOperation, requestParts] : requestParts);
+      }),
+  );
   let official: ActivationIdentity | null = null;
   let invitedAccount: DeploymentAccount | null = null;
   if (action === "createDeployment" || action === "reissueAdministratorInvitation") {
     // Complete retries must not be rejected after the invited person creates an Auth account.
     const saved = await db.runTransaction(async tx => {
-      await authorizeRequest(tx);
+      await authorize(db, tx, uid!, options.iamProof);
       return (await tx.get(db.doc(`mandatoBillingOperations/${uid}/operations/${operationId}`))).data();
     });
     if (saved) {
@@ -608,7 +592,7 @@ export async function handleMandatoPlatformBilling(
   }
   try {
     return await db.runTransaction(async (tx) => {
-      await authorizeRequest(tx);
+      await authorize(db, tx, uid!, options.iamProof);
       const op = operationId
         ? db.doc(`mandatoBillingOperations/${uid}/operations/${operationId}`)
         : null;
@@ -662,7 +646,7 @@ export async function handleMandatoPlatformBilling(
         if (!v2Revision(a.revision + 1)) fail("POLICY_UNAVAILABLE");
         return a.revision + 1;
       };
-      if (action === "listPermissionCatalog") return { version: 1, items: [...V2_PERMISSIONS, UMBRELLA_PLAN_FEATURE] };
+      if (action === "listPermissionCatalog") return { version: 1, items: V2_PERMISSIONS };
       if (action === "listDeployments") {
         if (
           q.status !== undefined &&
@@ -780,12 +764,11 @@ export async function handleMandatoPlatformBilling(
         const token = randomBytes(32).toString("base64url"),
           tokenHash = hash(token),
           expiresAt = at + 7 * 86400000;
-        const reserveUmbrella = options.umbrellaCreate ? await prepareNewUmbrellaDeployment(db, tx, uid!, tenantId, official!.name, options.umbrellaCreate.payer, tokenHash, expiresAt, at) : null;
         const initialProfiles = [
           {
             id: "plan_administrator",
             name: "Administração do plano",
-            permissionIds: [...new Set([...p.permissionIds.filter((permission: string) => permission !== UMBRELLA_FEATURE), ...V2_DELIVERY_ACTIONS])].sort(),
+            permissionIds: [...new Set([...p.permissionIds,...V2_DELIVERY_ACTIONS])].sort(),
           },
         ];
         const systemNames = new Set(systemProfileSeedV2(tenantId).map((v) => v.nameKey));
@@ -818,7 +801,6 @@ export async function handleMandatoPlatformBilling(
         tx.create(db.doc(`mandatoBillingAgreements/${tenantId}`), {
           tenantId,
           revision: 1,
-          ...(reserveUmbrella ? { umbrellaDeployment: true } : {}),
           ...cfg,
           terms: [snapshot(planId, p, currentMonth, amount)],
           initialProfiles,
@@ -861,7 +843,6 @@ export async function handleMandatoPlatformBilling(
             profileId: profile.id,
           });
         }
-        if (reserveUmbrella) reserveUmbrella();
         return finish(
           tenantId,
           1,
@@ -1016,12 +997,7 @@ export async function handleMandatoPlatformBilling(
         });
       }
       const { tenantId, ref, tenantRef, a, t } = await agreement();
-      if (action === "detachUmbrellaMember") {
-        const next = await detachUmbrellaMemberAsPlatform(db, tx, tenantId, uid!, q.expectedLinkRevision, q.reason, at);
-        return finish(tenantId, next);
-      }
-      if (action === "getDeployment") {
-        const link = (await tx.get(db.doc(`mandatoUmbrellaMemberships/${tenantId}`))).data();
+      if (action === "getDeployment")
         return {
           version: 1,
           tenantId,
@@ -1036,7 +1012,6 @@ export async function handleMandatoPlatformBilling(
           capabilities: ["advancePlanAccess"],
           activatedAt: a.activatedAt,
           administratorUid: a.administratorUid,
-          ...(link ? { umbrella: { headTenantId: link.headTenantId, status: link.status, revision: link.revision, newDeployment: link.newDeployment === true } } : {}),
           initialProfiles: a.initialProfiles,
           negotiationReason: a.negotiationReason ?? null,
           cancellationReason: a.cancellationReason ?? null,
@@ -1055,7 +1030,6 @@ export async function handleMandatoPlatformBilling(
             },
           ],
         };
-      }
       if (action === "generateInvoice") {
         const competence = month(q.competence);
         if (
@@ -1071,10 +1045,8 @@ export async function handleMandatoPlatformBilling(
         if (existing) return finish(invoiceId, existing.revision);
         const term = effectiveTerms(a.terms, competence);
         if (!term) fail("POLICY_UNAVAILABLE");
-        const payerTenantId = await resolveUmbrellaInvoicePayer(db, tx, a.umbrellaPayerTerms, tenantId, competence);
         tx.create(invoiceRef, {
           tenantId,
-          payerTenantId,
           competence,
           revision: 1,
           dueOn: dueOn(competence, a.dueDay),
@@ -1092,15 +1064,12 @@ export async function handleMandatoPlatformBilling(
         const { planId, p } = await readPlan(),
           competence = month(q.effectiveCompetence);
         if (competence <= currentMonth || t.status === "cancelled") fail("SCHEDULE_CONFLICT");
-        const old = effectiveTerms(a.terms, competence),
-          oldPermissions = old ? await readCurrentPlanPermissions(db, tx, old.planId) : new Set<string>(),
-          removedPermissionIds = [...oldPermissions].filter(
+        const terms = appendTerms(a, snapshot(planId, p, competence)),
+          old = effectiveTerms(a.terms, competence),
+          removedPermissionIds = (old?.permissionIds ?? []).filter(
             (x: string) => !p.permissionIds.includes(x),
           );
         if (old?.planId === planId) fail("SCHEDULE_CONFLICT");
-        const losesUmbrella = removedPermissionIds.includes(UMBRELLA_FEATURE);
-        if (action === "changePlan" && (losesUmbrella ? !["suspend", "detach"].includes(q.umbrellaLossPolicy) : q.umbrellaLossPolicy !== undefined)) invalid();
-        const terms = appendTerms(a, { ...snapshot(planId, p, competence), ...(losesUmbrella && action === "changePlan" ? { umbrellaLossPolicy: q.umbrellaLossPolicy } : {}) });
         const [profiles, members, emitted] = await Promise.all([
           tx.get(db.collection(`mandatoGovernance/${tenantId}/profiles`).limit(201)),
           tx.get(db.collection("users").where("tenantId", "==", tenantId).limit(201)),
@@ -1139,7 +1108,6 @@ export async function handleMandatoPlatformBilling(
             version: 1,
             effectiveCompetence: competence,
             removedPermissionIds,
-            ...(losesUmbrella ? { umbrellaLossPolicyRequired: true } : {}),
             affectedProfiles,
             affectedUsers,
           };
@@ -1218,8 +1186,6 @@ export async function handleMandatoPlatformBilling(
           token = randomBytes(32).toString("base64url"),
           tokenHash = hash(token),
           expiresAt = at + 7 * 86400000;
-        if (options.umbrellaReissue && a.umbrellaDeployment !== true) fail("ACTION_FORBIDDEN", "permission-denied");
-        const reissueUmbrella = a.umbrellaDeployment === true ? await prepareUmbrellaReissue(db, tx, uid!, tenantId, a.invitation.tokenHash, options.umbrellaReissue?.expectedLinkRevision, tokenHash, expiresAt, at) : null;
         if (invitedAccount && a.invitation.recipientHash !== recipientHash)
           fail("INVITED_ACCOUNT_EXISTS", "already-exists");
         tx.update(ref, {
@@ -1237,7 +1203,6 @@ export async function handleMandatoPlatformBilling(
           tenantId,
           revision: a.invitation.revision + 1,
         });
-        if (reissueUmbrella) reissueUmbrella();
         return finish(
           tenantId,
           rev,
@@ -1405,33 +1370,10 @@ export async function handleMandatoDeploymentActivation(
         a.invitation.state === "pending" &&
         a.invitation.expiresAt > at &&
         !a.administratorUid &&
-        (a.umbrellaDeployment === true) === (options.umbrellaInvitation === true) &&
         (suppliedRecipient === null || a.invitation.recipientHash === recipient(options.recipientKey!, suppliedRecipient));
-      let umbrella: Awaited<ReturnType<typeof readNewUmbrellaInvitation>> | undefined;
-      if (valid && a!.umbrellaDeployment === true) {
-        try { umbrella = await readNewUmbrellaInvitation(db, tx, index!.tenantId, tokenHash, at); }
-        catch (error) {
-          if (q.action === "inspect" && error instanceof HttpsError && ["permission-denied", "failed-precondition"].includes(error.code)) return { version: 1, state: "unavailable" };
-          throw error;
-        }
-      }
-      if (q.action === "inspect") {
-        if (!valid) return { version: 1, state: "unavailable" };
-        const term = umbrella ? effectiveTerms(a!.terms, civilDate(at).slice(0, 7)) : null;
-        return {
-          version: 1,
-          state: "available",
-          recipient: readRecipient(options.recipientKey!, index!.tenantId, a!.invitation) ?? suppliedRecipient,
-          ...(umbrella ? {
-            headName: umbrella.headName,
-            memberName: t!.clientName,
-            payer: umbrella.row.payer,
-            expiresAt: new Date(a!.invitation.expiresAt).toISOString(),
-            planName: term?.planName ?? null,
-            monthlyAmountCents: term?.monthlyAmountCents ?? null,
-          } : {}),
-        };
-      }
+      if (q.action === "inspect") return valid
+        ? { version: 1, state: "available", recipient: readRecipient(options.recipientKey!, index!.tenantId, a!.invitation) ?? suppliedRecipient }
+        : { version: 1, state: "unavailable" };
       if (
         !actor!.email ||
         !a ||
@@ -1484,7 +1426,6 @@ export async function handleMandatoDeploymentActivation(
         revision = a!.revision + 1;
       const autoActivate = deploymentReady(a!, t!, guard.data(), at);
       const tenantStatus = autoActivate ? "active" : t!.status;
-      if (umbrella && tenantStatus !== "active") fail("ONBOARDING_INCOMPLETE");
       if (previousTenantId && previousGuard && previousUser) {
         tx.create(db.doc(`mandatoBillingAgreements/${previousTenantId}/formerAdministrators/${hash(actor!.uid)}`), {
           uid: actor!.uid, tenantId: previousTenantId, nextTenantId: tenantId,
@@ -1511,7 +1452,6 @@ export async function handleMandatoDeploymentActivation(
       tx.update(ref!, {
         administratorUid: actor!.uid,
         revision,
-        ...(umbrella ? { umbrellaPayerTerms: scheduleUmbrellaPayer(a!.umbrellaPayerTerms, umbrella.row.payer === "head" ? umbrella.row.headTenantId : tenantId, at).terms } : {}),
         ...(autoActivate ? { activatedAt: new Date(at).toISOString() } : {}),
         invitation: { ...a!.invitation, state: "accepted" },
       });
@@ -1522,10 +1462,6 @@ export async function handleMandatoDeploymentActivation(
         updatedAt: stamp,
       });
       tx.update(guard.ref, { managerCount: 1, policyRevision: guard.get("policyRevision") + 1 });
-      if (umbrella) {
-        tx.update(umbrella.ref, { status: "active", revision: umbrella.row.revision + 1, acceptedAt: at, acceptedBy: actor!.uid, recipientUid: actor!.uid });
-        tx.create(umbrella.ref.collection("audit").doc(operationId), { action: "acceptInvitation", actorUid: actor!.uid, headTenantId: umbrella.row.headTenantId, memberTenantId: tenantId, at });
-      }
       const result = {
         version: 1,
         operationId,

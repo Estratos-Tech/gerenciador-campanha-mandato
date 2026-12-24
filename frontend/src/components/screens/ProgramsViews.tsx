@@ -1,7 +1,6 @@
 "use client";
 
-
-import { ProgramDetailsDialog, programDetailKey, useProgramDetailOptions } from "./ProgramDetailsDialog";
+import {ProgramDetailsDialog} from "./ProgramDetailsDialog";
 import {repairProgramPayload} from "@/lib/backend/programs";
 import { AlertCard } from "../AlertCenter";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
@@ -12,7 +11,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Download, ExternalLink, RefreshCw, Search, X } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, CursorCard, GlassPanel, PageHeader } from "@/components/ui/SpatialPrimitives";
-import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import {
   amendmentsCall,
   amendmentErrorMessage,
@@ -21,6 +19,7 @@ import {
 import {
   officialProgramUrl,
   programCsv,
+  programDetails,
   programStatuses,
   type ProgramAlerts,
   type ProgramCatalog,
@@ -99,26 +98,6 @@ function ProgramCard({
   busy?: boolean;
 }) {
   const p=repairProgramPayload(original);
-  const client = useQueryClient();
-  const { allowed, options, snapshotTimestamp } = useProgramDetailOptions(p);
-  const timer = useRef<number | undefined>(undefined);
-  function cancelPrefetch() {
-    window.clearTimeout(timer.current);
-  }
-  useEffect(() => cancelPrefetch, [client, allowed, p.sourceId, p.code, p.year, snapshotTimestamp]);
-  function prepareDetail() {
-    cancelPrefetch();
-    const connection = (navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }).connection;
-    if (!allowed || !p.sourceId || connection?.saveData ||
-        ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
-    timer.current = window.setTimeout(() => {
-      if (!document.hidden && !client.isFetching({ queryKey: programDetailKey })) {
-        void client.prefetchQuery(options);
-      }
-    }, 150);
-  }
   if (notice) return <AlertCard event={{id:notice.id,origin:"programs",title:repairProgramPayload(notice.title),description:repairProgramPayload(notice.note)+"\n"+p.name,at:notice.createdAt,read:notice.read,program:p}} read={read} busy={busy} open={open}><SourceLink url={p.sourceUrl}/></AlertCard>;
   return (
     <CursorCard className="p-gutter-md min-w-0 flex flex-col gap-4">
@@ -167,7 +146,7 @@ function ProgramCard({
         </div>
       </dl>
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-light-outline-variant dark:border-dark-outline-variant pt-3">
-        <button className={button} onMouseEnter={prepareDetail} onMouseLeave={cancelPrefetch} onFocus={prepareDetail} onBlur={cancelPrefetch} onClick={() => { cancelPrefetch(); open(); }}>
+        <button className={button} onClick={open}>
           Ver detalhes
         </button>
         <SourceLink url={p.sourceUrl} />
@@ -405,7 +384,6 @@ function ProgramsWorkspace({
               disabled={historyUnavailable || query.isFetching}
               onClick={() => {
                 setBlocked(null);
-                client.removeQueries({ queryKey: programDetailKey });
                 void query.refetch();
               }}
             >
@@ -704,15 +682,37 @@ function ProgramsWorkspace({
             )}
           </section>
           {!alertsMode && (
-            <SpatialPagination
-              label="Paginação de programas"
-              page={page}
-              onPageChange={nextPage => { setPage(nextPage); setSelection(null); }}
-              previousDisabled={page <= 1}
-              nextDisabled={!catalog.data?.hasMore || page >= 10000}
-              pending={query.isFetching}
-              summary={`Página ${page} · ${rows.length} de até 20 janelas carregadas${filters.window ? " · filtro de janela aplicado nesta página" : ""}`}
-            />
+            <nav
+              aria-label="Paginação de programas"
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
+              <p className="text-body-sm tabular-nums">
+                Página {page} · {rows.length} de até 20 janelas carregadas
+                {filters.window ? " · filtro de janela aplicado nesta página" : ""}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  className={button}
+                  disabled={page <= 1 || query.isFetching}
+                  onClick={() => {
+                    setPage(page - 1);
+                    setSelection(null);
+                  }}
+                >
+                  Anterior
+                </button>
+                <button
+                  className={button}
+                  disabled={!catalog.data?.hasMore || page >= 10000 || query.isFetching}
+                  onClick={() => {
+                    setPage(page + 1);
+                    setSelection(null);
+                  }}
+                >
+                  Próxima
+                </button>
+              </div>
+            </nav>
           )}
           {selection && (
             <DetailDialog
@@ -741,12 +741,21 @@ function LocalPages({
 }) {
   if (count <= 20) return null;
   return (
-    <SpatialPagination
-      label={`Paginação de ${label}`}
-      page={page}
-      pages={Math.ceil(count / 20)}
-      total={count}
-      onPageChange={change}
-    />
+    <nav
+      aria-label={`Paginação de ${label}`}
+      className="flex flex-wrap items-center justify-between gap-3"
+    >
+      <p className="text-body-sm tabular-nums">
+        Página {page} de {Math.ceil(count / 20)} · {count} janelas carregadas
+      </p>
+      <div className="flex gap-2">
+        <button className={button} disabled={page <= 1} onClick={() => change(page - 1)}>
+          Anterior
+        </button>
+        <button className={button} disabled={page * 20 >= count} onClick={() => change(page + 1)}>
+          Próxima
+        </button>
+      </div>
+    </nav>
   );
 }

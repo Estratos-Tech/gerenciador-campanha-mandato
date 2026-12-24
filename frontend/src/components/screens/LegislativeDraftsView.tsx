@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { prepareResearchDraft, type ResearchDraftSource } from "./legislative-research/research-draft";
 import { callCallable } from "@/lib/backend/callables";
@@ -10,8 +10,6 @@ import { SpatialPanel, SpatialBadge, SpatialButton, SpatialInput, SpatialSelect,
 import { ResearchDesignIcon } from "./legislative-research/ResearchDesignIcon";
 import { generateOperationId, normalizeCallableError } from "@/lib/backend/callables";
 import { legislative, stages, type Draft } from "./legislative-research/legislative-client";
-import { useIntentPrefetch } from "@/components/useIntentPrefetch";
-import { draftDetailOptions, legislativeAccessDenied } from "./legislative-research/legislative-query-options";
 import { useLegislativePage } from "./legislative-research/use-legislative-page";
 import { ServerPagination } from "./legislative-research/ServerPagination";
 import styles from "./legislative-research/drafts.module.css";
@@ -28,7 +26,7 @@ type SaveCommand = {
   officialReference?: { house: "camara" | "senado"; id: string; confirmed: true } | null;
 };
 export function CadastroProposicaoView() {
-  const { user, accessContext, navigationContext, refreshSessionContext } = useMandato();
+  const { user, accessContext, navigationContext } = useMandato();
   const tenantId = accessContext?.workspace?.tenantId;
   const canRead = navigationContext?.effectivePermissionIds.includes(
     "legislativo.proposicoes.read",
@@ -43,18 +41,7 @@ export function CadastroProposicaoView() {
   const canReadResearch = Boolean(navigationContext?.effectivePermissionIds.includes('legislativo.pesquisa.read'));
   const [importing, setImporting] = useState(Boolean(researchId));
   const client = useQueryClient();
-  const [blocked, setBlocked] = useState(false);
-  const list = useLegislativePage<Draft>("listDrafts", {}, !blocked && Boolean(canRead), 3);
-  const denyAccess = useCallback(() => {
-    setBlocked(true);
-    const queryKey = ["legislative", user?.uid, tenantId];
-    void client.cancelQueries({ queryKey });
-    client.removeQueries({ queryKey });
-    void refreshSessionContext();
-  }, [client, user?.uid, tenantId, refreshSessionContext]);
-  useEffect(() => {
-    if (!blocked && legislativeAccessDenied(list.error)) denyAccess();
-  }, [list.error, blocked, denyAccess]);
+  const list = useLegislativePage<Draft>("listDrafts", {}, Boolean(canRead), 3);
   const [draft, setDraft] = useState<Draft>({
     id: "",
     title: "",
@@ -69,7 +56,6 @@ export function CadastroProposicaoView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const intent = useIntentPrefetch(!blocked && Boolean(canRead) && !busy && !importing && !pending);
 
   useEffect(() => {
     if (!linkedReference || researchId || !canWrite) return;
@@ -120,32 +106,19 @@ export function CadastroProposicaoView() {
     setReferences([]); setReferenceConfirmed(false); setNotice(""); setError("");
   }
 
-  function prepareDraft(id: string, revision: number) {
-    const options = draftDetailOptions(user?.uid, tenantId, id);
-    intent.prepare(() => {
-      const cached = client.getQueryData<Draft>(options.queryKey);
-      void client.fetchQuery({ ...options, staleTime: cached && cached.revision !== revision ? 0 : options.staleTime })
-        .catch(cause => { if (legislativeAccessDenied(cause)) denyAccess(); });
-    });
-  }
-
-  async function load(id: string, revision: number) {
-    if (blocked || busy || importing || pending || !canRead) return;
-    intent.cancel();
+  async function load(id: string) {
+    if (busy || importing || pending) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const options = draftDetailOptions(user?.uid, tenantId, id);
-      const cached = client.getQueryData<Draft>(options.queryKey);
-      const loaded = await client.fetchQuery({ ...options, staleTime: cached && cached.revision !== revision ? 0 : options.staleTime });
+      const loaded = await legislative<Draft>("getDraft", { draftId: id });
       setDraft(linkedReference && !loaded.officialReference ? { ...loaded, officialReference: linkedReference } : loaded);
       setReferences([]);
       setReferenceConfirmed(Boolean(loaded.officialReference));
       setPending(null);
     } catch (cause) {
-      if (legislativeAccessDenied(cause)) denyAccess();
-      else setError(normalizeCallableError(cause).message);
+      setError(normalizeCallableError(cause).message);
     } finally {
       setBusy(false);
     }
@@ -183,18 +156,13 @@ export function CadastroProposicaoView() {
       }
       // The timestamp belongs to the server; re-read the confirmed version.
       setDraft((current) => ({ ...current, id: receipt.resourceId, revision: receipt.revision }));
-      const options = draftDetailOptions(user?.uid, tenantId, receipt.resourceId);
-      await client.cancelQueries({ queryKey: options.queryKey });
-      await client.invalidateQueries({ queryKey: ["legislative", user?.uid, tenantId] });
       try {
-        const saved = await client.fetchQuery({ ...options, staleTime: 0 });
+        const saved = await legislative<Draft>("getDraft", {draftId: receipt.resourceId});
         if (saved?.id === receipt.resourceId) setDraft(saved);
-      } catch (cause) {
-        if (legislativeAccessDenied(cause)) denyAccess();
-        // The save receipt remains confirmed even if the subsequent read is unavailable.
-      }
+      } catch { /* Save is confirmed even if the subsequent read is temporarily unavailable. */ }
       setPending(null);
       setNotice("Minuta interna salva. Versão " + receipt.revision + ".");
+      await client.invalidateQueries({ queryKey: ["legislative", user?.uid, tenantId] });
     } catch (cause) {
       const normalized = normalizeCallableError(cause);
       if (!normalized.isUncertain) setPending(null);
@@ -226,7 +194,7 @@ export function CadastroProposicaoView() {
           : list.isError ? <SpatialPanel padding="md"><p role="alert">Não foi possível carregar as minutas.</p><SpatialButton size="sm" variant="outline" onClick={() => void list.refetch()}>Tentar novamente</SpatialButton></SpatialPanel>
           : !list.data?.items.length ? <SpatialPanel padding="md"><h3>Nenhuma minuta registrada</h3><p>Use Nova minuta para preparar o primeiro texto do gabinete.</p></SpatialPanel>
           : <ul className={styles.cards}>{list.data.items.map(item => <li key={item.id}>
-              <button type="button" disabled={locked} onMouseEnter={() => prepareDraft(item.id, item.revision)} onMouseLeave={intent.cancel} onFocus={() => prepareDraft(item.id, item.revision)} onBlur={intent.cancel} onClick={() => void load(item.id, item.revision)} aria-pressed={draft.id === item.id} className={styles.card}>
+              <button type="button" disabled={locked} onClick={() => void load(item.id)} aria-pressed={draft.id === item.id} className={styles.card}>
                 <span className={styles.cardMeta}><code>v{item.revision}</code><SpatialBadge tone={item.status === "review" ? "tertiary" : item.status === "ready" ? "secondary" : "neutral"}>{stages[item.status]}</SpatialBadge></span>
                 <h3>{item.title}</h3>
                 <span className={styles.cardDetail}>{item.officialReference ? `${item.officialReference.house === "camara" ? "Câmara" : "Senado"} · ID ${item.officialReference.id}` : "Sem referência oficial associada"}{item.evidenceIds?.length ? ` • ${item.evidenceIds.length} referências da pesquisa` : ""}</span>

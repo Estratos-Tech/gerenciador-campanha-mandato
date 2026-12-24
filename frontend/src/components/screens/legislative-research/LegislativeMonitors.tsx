@@ -9,13 +9,26 @@ import { SpatialButton, SpatialField, SpatialInput, SpatialSelect, SpatialSwitch
 import { generateOperationId, mapReasonToPtBr, normalizeCallableError } from "@/lib/backend/callables";
 import { legislative } from "./legislative-client";
 import { useLegislativePage } from "./use-legislative-page";
-import { legislativeAccessDenied, legislativePageOptions, monitorDetailOptions, monitorSourcesOptions, type Monitor } from "./legislative-query-options";
 import { ServerPagination } from "./ServerPagination";
 import { PaginatedList } from "./PaginatedList";
 import { LegislativeMonitorList, LegislativeAlertList } from "./LegislativeMonitorLists";
 import { OfficialSourceMultiselect } from "./OfficialSourceMultiselect";
 import styles from "./monitor.module.css";
 
+type Monitor = {
+  proposition?: { house: 'camara' | 'senado'; id: string } | null;
+  id: string;
+  topic: string;
+  enabled: boolean;
+  revision: number;
+  whatsappContactIds: string[];
+  sourceIds?: string[] | null;
+  terms?: string[] | null;
+  lookbackDays?: number | null;
+  lastRunAt?: string;
+  lastSources?: Array<{ source: string; status: string; message?: string }>;
+  schedule?: { state: string; nextRunAt: string | null; jobStatus: string | null };
+};
 type Recipient = { id: string; name: string; phoneHint: string };
 type MonitorEvent = {
   id: string;
@@ -93,7 +106,7 @@ function MonitorEvents({ monitorId, onNews }: { monitorId: string; onNews: (topi
             const officialId = item.record.id?.match(/^(?:camara|senado)-(\d{1,18})$/)?.[1] ?? camaraUrlId;
             const officialHouse = item.record.source === "camara" || item.record.source === "senado" ? item.record.source : camaraUrlId ? "camara" : null;
             const productionRoute = officialId && officialHouse
-              ? `/pesquisa-legislativa?${new URLSearchParams({ house: officialHouse, id: officialId })}` : null;
+              ? `/producao-legislativa?${new URLSearchParams({ house: officialHouse, id: officialId })}` : null;
             return (
               <li key={item.id} className={styles.eventCard}>
                 <div className={styles.eventMeta}>
@@ -144,23 +157,19 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
   const params = useSearchParams();
   const house = params.get('house'), propositionId = params.get('id');
   const initialProposition: Monitor['proposition'] = (house === 'camara' || house === 'senado') && /^[1-9]\d{0,17}$/.test(propositionId || '') ? { house, id: propositionId! } : null;
-  const { user, accessContext, refreshSessionContext } = useMandato();
+  const { user, accessContext } = useMandato();
   const tenantId = accessContext?.workspace?.tenantId;
   const client = useQueryClient();
-  const [blocked, setBlocked] = useState(false);
-  const recipients = useLegislativePage<Recipient>("listMonitorRecipients", {}, !blocked);
-  const sources = useQuery({ ...monitorSourcesOptions(user?.uid, tenantId), enabled: !blocked && Boolean(tenantId) });
-  const blockAccess = useCallback(() => {
-    setBlocked(true);
-    const queryKey = ["legislative", user?.uid, tenantId];
-    void client.cancelQueries({ queryKey });
-    client.removeQueries({ queryKey });
-    void refreshSessionContext();
-  }, [client, user?.uid, tenantId, refreshSessionContext]);
-  const accessDenied = legislativeAccessDenied(sources.error) || legislativeAccessDenied(recipients.error);
-  useEffect(() => {
-    if (accessDenied && !blocked) blockAccess();
-  }, [accessDenied, blocked, blockAccess]);
+  const recipients = useLegislativePage<Recipient>("listMonitorRecipients");
+  const sources = useQuery({
+    queryKey: ["legislative", user?.uid, tenantId, "sources"],
+    queryFn: () =>
+      legislative<{ details: Array<{ id: string; label: string; uf?: string }> }>(
+        "listMonitorSources",
+      ),
+    enabled: Boolean(tenantId),
+    staleTime: 300000,
+  });
   const [monitor, setMonitor] = useState<Monitor>(() => ({
     ...empty(),
     topic: initialTopic,
@@ -174,39 +183,22 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
   const [refreshId, setRefreshId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [mobileEditing, setMobileEditing] = useState(true);
-  function prepareMonitor(id: string, revision: number) {
-    if (blocked || busy || pending || !tenantId) return;
-    const options = monitorDetailOptions(user?.uid, tenantId, id);
-    const cached = client.getQueryData<Monitor>(options.queryKey);
-    void client.fetchQuery({ ...options, staleTime: cached && cached.revision !== revision ? 0 : options.staleTime })
-      .catch(cause => { if (legislativeAccessDenied(cause)) blockAccess(); });
-  }
-
-  const open = useCallback(async (id: string, revision?: number, force = false) => {
-    if (blocked || !tenantId) return;
+  const open = useCallback(async (id: string) => {
     setBusy(true);
     setError("");
     setRefreshId(null);
     setNotice("");
-    const options = monitorDetailOptions(user?.uid, tenantId, id);
-    const cached = client.getQueryData<Monitor>(options.queryKey);
-    // Events are authorized separately and start only after the user selects a monitor.
-    void client.prefetchQuery(legislativePageOptions<MonitorEvent>(user?.uid, tenantId, "listMonitorEvents", { monitorId: id }));
     try {
-      const refresh = force || (cached && revision !== undefined && cached.revision !== revision);
-      setMonitor(await client.fetchQuery({ ...options, staleTime: refresh ? 0 : options.staleTime }));
+      setMonitor(await legislative<Monitor>("getMonitor", { monitorId: id }));
       setSelectedId(id);
       setMobileEditing(false);
     } catch (cause) {
-      if (legislativeAccessDenied(cause)) blockAccess();
-      else {
-        setRefreshId(id);
-        setError(normalizeCallableError(cause).message);
-      }
+      setRefreshId(id);
+      setError(normalizeCallableError(cause).message);
     } finally {
       setBusy(false);
     }
-  }, [blocked, client, user?.uid, tenantId, blockAccess]);
+  }, []);
   const requestedMonitor = params.get("monitor");
   useEffect(() => {
     if (tenantId && requestedMonitor && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestedMonitor)) {
@@ -285,17 +277,14 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
             ? "Consulta encerrada com cobertura parcial. Confira as fontes."
             : "Consulta concluída. " + (receipt.events ?? 0) + " novidade(s) registrada(s).",
       );
-      const detailOptions = monitorDetailOptions(user?.uid, tenantId, receipt.resourceId);
-      await client.cancelQueries({ queryKey: detailOptions.queryKey });
       await Promise.all([
         client.invalidateQueries({ queryKey: ["legislative", user?.uid, tenantId] }),
         client.invalidateQueries({ queryKey: ["alerts", user?.uid] }),
       ]);
       try {
-        const saved = await client.fetchQuery({ ...detailOptions, staleTime: 0 });
+        const saved = await legislative<Monitor>("getMonitor", { monitorId: receipt.resourceId });
         setMonitor(saved);
-      } catch (cause) {
-        if (legislativeAccessDenied(cause)) { blockAccess(); return; }
+      } catch {
         setRefreshId(receipt.resourceId);
         setError("A operação foi confirmada, mas não foi possível atualizar os detalhes. Abra o tema salvo para recarregá-los.");
       }
@@ -531,7 +520,7 @@ export function LegislativeMonitors({initialTopic = "", onNews}: {initialTopic?:
         </form>
       </GlassPanel>
       <div className={styles.right}>
-        <LegislativeMonitorList selectedId={selectedId} disabled={busy || Boolean(pending)} open={open} prepare={prepareMonitor} onAccessDenied={blockAccess} />
+        <LegislativeMonitorList selectedId={selectedId} disabled={busy || Boolean(pending)} open={open} />
         <LegislativeAlertList />
         <div className={styles.agenda}>
           <strong>SITUAÇÃO DA AGENDA</strong>

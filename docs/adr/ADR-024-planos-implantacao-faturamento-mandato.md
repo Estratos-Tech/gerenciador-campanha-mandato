@@ -44,5 +44,3 @@ O [ADR 031](ADR-031-reutilizacao-conta-gabinete-cancelado.md) permite substituir
 A autoridade global de plataforma foi revista pelo [ADR 041](ADR-041-superadmin-iam.md); os demais limites deste ADR permanecem. O corte remoto ocorre separadamente.
 
 O [ADR 061](ADR-061-antecipacao-acesso-plano.md) substitui parcialmente a simultaneidade entre competência comercial e teto de acesso quando o próximo plano agendado amplia permissões. Preço, faturas e calendário deste ADR permanecem vigentes.
-
-O [ADR 068](ADR-068-permissoes-atuais-do-plano.md) substitui o teto funcional baseado na revisão contratada pelas permissões atuais do plano. Os snapshots comerciais e o calendário de cobrança deste ADR permanecem vigentes.

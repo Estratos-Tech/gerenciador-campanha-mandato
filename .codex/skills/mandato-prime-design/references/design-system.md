@@ -1,7 +1,5 @@
 # Biblioteca visual Stitch: Mandato Prime Spatial UI
 
-Autoridade visual: siga `DESIGN.md` e o projeto original Stitch DESIGN_V2. Esta referência documenta a implementação herdada; não define uma alternativa visual independente.
-
 Resumo curado de `mandato_prime_design_system.md` e das cinco páginas `code.html` do ZIP fornecido pelo usuário. O arquivo `design_700a3a.md` é um guia conceitual geral; sua paleta verde/mint de exemplo não substitui a paleta azul específica do Mandato Prime. As referências a `components/*.html` no Markdown do pacote não correspondem a arquivos incluídos no ZIP.
 
 ## Linguagem visual

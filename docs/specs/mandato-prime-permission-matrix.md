@@ -61,12 +61,6 @@ Na conferência histórica, `mandatoTeam` anunciou os destinos de Equipe e Orça
 | Destino `political.leaders` | `politica.liderancas.read` ou `politica.liderancas.write` | O destino apenas permite chegar à área. Cada rota e operação revalida seu grant; escrita isolada abre o cadastro e o recibo da operação corrente, sem consultar o Diretório ou o Perfil. |
 | Mapa territorial e eleitos | `politica.territorio.read` | Abre `/mapa-territorial` no C02 v2; dados atuais usam consulta pública autenticada, arquivo histórico TSE e malhas IBGE. Não libera diretório C07, resultados financeiros nem resumo C09. |
 | Criar/editar liderança, contatos, notas, visitas, demandas e captação pelo próprio assessor | `politica.liderancas.write` | Contatos são separados da leitura básica. Vínculos de evento/emenda requerem também `politica.eventos.read` ou `orcamento.emendas.read`. |
-| Aceitar captura de liderança | `politica.liderancas.write` | Exige emissor e raiz próprios, com criação idempotente e origem preservada. |
-| Consultar capturas, resumos de links e métricas de captação | `politica.liderancas.read` | Capturas e links próprios; comparativo por assessor agregado no mesmo gabinete, sem contatos ou tokens. |
-| Movimentar fila de recepção | `politica.recepcao.manage` | Chamada, conclusão, retirada justificada e recolocação. A leitura da fila e o registro de atendimentos mantêm permissões próprias. |
-| Histórico da recepção | `politica.recepcao.history.read` | Permite ler justificativas no escopo autorizado da liderança. |
-| Ata privada do evento | `politica.eventos.ata.read`, `politica.eventos.ata.write` | Exigem concessão explícita no perfil e respeito ao teto do plano. A página consulta também o evento com `politica.eventos.read`. |
-| Exportar relatório pós-evento C08 | `politica.eventos.read` e `politica.eventos.ata.read` | A exportação privada aplica as mesmas permissões de leitura do evento, ata e acervo interno, com nova validação do consentimento das fotos antes do retorno. |
 | Recepção e fila mínima | `politica.recepcao.read` | A projeção não inclui contatos, partido, notas privadas ou dados financeiros. |
 | Registrar atendimento | `politica.atendimentos.create` | Registro interno e idempotente; não confirma presença em evento. |
 | Eventos, inscrições, check-in e acervo autorizado | `politica.eventos.read` para leitura; `politica.eventos.write` para mutações | Serviços C08 mantêm consentimento, escopo e estados próprios; a permissão não declara presença oficial. |

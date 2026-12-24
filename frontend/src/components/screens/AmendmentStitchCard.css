@@ -17,7 +17,7 @@
   --card-secondary: var(--color-light-secondary-container);
   --card-tertiary: var(--color-light-tertiary-container);
   --card-error: var(--color-light-error-container);
-  width: 100%;
+  width: min(100%, 66.6667vw);
   margin-inline: auto;
   border: revert-layer;
   border-left: 4px solid var(--report-brand);

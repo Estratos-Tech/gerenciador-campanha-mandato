@@ -24,12 +24,6 @@ export const V2_ALERT_CENTER_ACTIONS = ["orcamento.alertas.mark_read"] as const;
 // Internal finance adapters only; no Callable, route, profile or plan receives these automatically.
 export const V2_FINANCE_ACTIONS = ["orcamento.financeiro.read", "orcamento.financeiro.write", "orcamento.financeiro.settings.manage"] as const;
 export const V2_MY_RESULT_ACTIONS = ["politica.resultados.meu.read", "politica.resultados.meu.manage", "politica.resultados.custos.read", "politica.instagram.read"] as const;
-export const V2_RECEPTION_AND_MINUTES_ACTIONS = [
-  "politica.recepcao.manage",
-  "politica.recepcao.history.read",
-  "politica.eventos.ata.read",
-  "politica.eventos.ata.write",
-] as const;
 const legacyActions = [...new Set(Object.values(MANDATO_PROFILES).flatMap((p) => [...p]))];
 const area = (id: string) =>
   (V2_STRATEGY_ACTIONS as readonly string[]).includes(id)
@@ -93,10 +87,6 @@ const labels: Record<string, string> = {
   "politica.territorio.read": "Consultar mapa territorial e eleitos",
   "politica.eventos.read": "Consultar eventos",
   "politica.eventos.write": "Gerenciar eventos",
-  "politica.recepcao.manage": "Chamar, concluir, retirar e recolocar atendimentos",
-  "politica.recepcao.history.read": "Consultar histórico e justificativas da recepção",
-  "politica.eventos.ata.read": "Consultar atas privadas de eventos",
-  "politica.eventos.ata.write": "Editar atas privadas de eventos",
   "politica.recepcao.read": "Consultar recepção",
   "politica.atendimentos.create": "Registrar atendimento",
   "politica.segmentos.read": "Consultar segmentos",
@@ -106,7 +96,7 @@ const labels: Record<string, string> = {
   "politica.estrategias.analyze": "Consultar IA de estratégias",
 };
 export const V2_PERMISSIONS = Object.freeze(
-  [...legacyActions, ...V2_RECEPTION_AND_MINUTES_ACTIONS, ...V2_ADMIN_ACTIONS, ...V2_STRATEGY_ACTIONS, ...V2_TERRITORY_ACTIONS, ...V2_ELECTORAL_PLAN_ACTIONS, ...V2_LEGISLATIVE_RESEARCH_ACTIONS, ...V2_NEWS_ACTIONS, ...V2_OFFICIAL_AGENDA_ACTIONS, ...V2_AGENDA_MOBILIZATION_ACTIONS, ...V2_ALERT_CENTER_ACTIONS, ...V2_DELIVERY_ACTIONS, ...V2_FINANCE_ACTIONS, ...V2_MY_RESULT_ACTIONS].sort().map((id) =>
+  [...legacyActions, ...V2_ADMIN_ACTIONS, ...V2_STRATEGY_ACTIONS, ...V2_TERRITORY_ACTIONS, ...V2_ELECTORAL_PLAN_ACTIONS, ...V2_LEGISLATIVE_RESEARCH_ACTIONS, ...V2_NEWS_ACTIONS, ...V2_OFFICIAL_AGENDA_ACTIONS, ...V2_AGENDA_MOBILIZATION_ACTIONS, ...V2_ALERT_CENTER_ACTIONS, ...V2_DELIVERY_ACTIONS, ...V2_FINANCE_ACTIONS, ...V2_MY_RESULT_ACTIONS].sort().map((id) =>
     Object.freeze({
       id,
       areaId: area(id),

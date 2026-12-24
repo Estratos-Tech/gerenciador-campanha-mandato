@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
-import { legislativePageOptions } from "./legislative-query-options";
+import { legislative, type ServerPage } from "./legislative-client";
 
 export function useLegislativePage<T>(
   action: string,
@@ -14,8 +14,15 @@ export function useLegislativePage<T>(
   const tenantId = accessContext?.workspace?.tenantId;
   const [cursors, setCursors] = useState<Array<string | undefined>>([undefined]);
   const query = useQuery({
-    ...legislativePageOptions<T>(user?.uid, tenantId, action, extra, pageSize, cursors.at(-1)),
+    queryKey: ["legislative", user?.uid, tenantId, action, extra, pageSize, cursors.at(-1)],
+    queryFn: () =>
+      legislative<ServerPage<T>>(action, {
+        ...extra,
+        limit: pageSize,
+        ...(cursors.at(-1) ? { afterId: cursors.at(-1) } : {}),
+      }),
     enabled: Boolean(tenantId) && enabled,
+    staleTime: 30_000,
   });
   return {
     ...query,

@@ -3,25 +3,26 @@
 import {SpatialButton, SpatialInput, SpatialSelect, SpatialPanel} from '@/design-system';
 import {ResearchDesignIcon} from './legislative-research/ResearchDesignIcon';
 import copyStyles from "./legislative-research/research-copy.module.css";
-import { OfficialSourceMultiselect } from './legislative-research/OfficialSourceMultiselect';
-import { researchSourcesOptions, researchHistoryOptions, legislativeAccessDenied } from './legislative-research/legislative-query-options';
+import { OfficialSourceMultiselect, type OfficialSourceOption } from './legislative-research/OfficialSourceMultiselect';
+import { requestResearch } from './legislative-research/research-api';
+import { officialSourcesRequest } from './legislative-research/official-source-contract.js';
 import { TrackingButton } from './legislative-research/TrackingDialog';
 import { propositionFromOfficialRow } from './legislative-research/legislative-tracking-contract.js';
 import Link from 'next/link';
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
 import { PaginatedList } from './legislative-research/PaginatedList';
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Sparkles } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { Badge, GlassPanel } from "@/components/ui/SpatialPrimitives";
-import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { callCallable, mapReasonToPtBr, normalizeCallableError } from "@/lib/backend/callables";
 
 type Evidence = { id: string; source: string; kind: "projeto" | "norma" | "movimentacao" | "publicacao"; title: string; summary: string; status: string; url: string; sourceId?: string; documentUrl?: string; author?: string; date?: string; organ?: string };
 type Analysis = { analyzedAt: string; evidenceCount: number; ideas: { title: string; gap: string; proposal: string; differences: string; review: string; evidenceIds: string[] }[] };
 type Result = { id: string; topic: string; author?: string; checkedAt: string; limits: string; rows: Evidence[]; sources: { source: string; status: string; message: string; url?: string }[]; sourceIds?: string[]; start?: string; end?: string; analysis?: Analysis };
+type History = { history: { id: string; topic: string; author?: string; checkedAt: string; analyzed: boolean }[] };
 type Action = "history" | "get" | "search" | "analyze";
 const PAGE_SIZE = 3;
 
@@ -50,7 +51,6 @@ export function SavedLegislativeResearchView() {
   const scope = ["legislative-research", user?.uid, tenantId] as const;
   const canRead = Boolean(navigationContext?.effectivePermissionIds.includes("legislativo.pesquisa.read"));
   const canAnalyze = Boolean(navigationContext?.effectivePermissionIds.includes("legislativo.pesquisa.analyze"));
-  const [blocked, setBlocked] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [topic, setTopic] = useState("");
   const [author, setAuthor] = useState("");
@@ -58,24 +58,14 @@ export function SavedLegislativeResearchView() {
   const [sourceIds, setSourceIds] = useState<string[]>(['camara', 'senado']);
   const [start, setStart] = useState(() => new Date(Date.parse(today + 'T12:00:00Z') - 6 * 86400000).toISOString().slice(0,10));
   const [end, setEnd] = useState(today);
-  const catalog = useQuery({ ...researchSourcesOptions(scope, tenantId), enabled: !blocked && canRead && Boolean(tenantId) });
+  const catalog = useQuery<{ details: OfficialSourceOption[] }>({ queryKey: [...scope, 'sources'], queryFn: () => requestResearch(officialSourcesRequest(tenantId)), enabled: canRead && Boolean(tenantId), staleTime: 300000 });
   const [result, setResult] = useState<Result | null>(null);
   const [filter, setFilter] = useState<"all" | "projeto" | "norma" | "movimentacao">("all");
   const [page, setPage] = useState(1);
   const evidenceSectionRef = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState("");
-  const history = useQuery({ ...researchHistoryOptions(scope), enabled: !blocked && canRead && Boolean(tenantId) });
-  const accessDenied = legislativeAccessDenied(catalog.error) || legislativeAccessDenied(history.error);
-  useEffect(() => {
-    if (!accessDenied || blocked) return;
-    setBlocked(true);
-    setResult(null);
-    void client.cancelQueries({ queryKey: scope });
-    client.removeQueries({ queryKey: scope });
-    void refreshSessionContext();
-  }, [accessDenied, blocked, client, user?.uid, tenantId, refreshSessionContext]);
-
+  const history = useQuery({ queryKey: [...scope, "history"], queryFn: () => research<History>("history"), enabled: canRead && Boolean(tenantId), staleTime: 30_000 });
 
   async function run(action: Exclude<Action, "history">, extra: Record<string, unknown>) {
     if (busy || !canRead || (action === "analyze" && !canAnalyze)) return;
@@ -195,7 +185,7 @@ export function SavedLegislativeResearchView() {
             </GlassPanel>;
           })}
           {!rows.length && <GlassPanel className="research-copy-empty"><h2>Nenhum registro encontrado</h2><p>Confira os filtros e a cobertura das fontes. O resultado não comprova ausência de propostas sobre o tema.</p></GlassPanel>}
-          <SpatialPagination label="Páginas das evidências" page={currentPage} pages={totalPages} onPageChange={goToPage} summary={`Página ${currentPage} de ${totalPages} (carregados)`} className="research-results-pagination" />
+          <nav aria-label="Páginas das evidências" className="research-results-pagination"><SpatialButton variant="outline" size="sm" type="button" className="legislative-button" disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)}>Anterior</SpatialButton><span aria-live="polite">Página {currentPage} de {totalPages} (carregados)</span><SpatialButton variant="outline" size="sm" type="button" className="legislative-button" disabled={currentPage === totalPages} onClick={() => goToPage(currentPage + 1)}>Próxima</SpatialButton></nav>
           <details className="research-source-details"><summary>Cobertura e evidências da consulta</summary><p>{result.limits}</p><p>{result.start && result.end ? `Período: ${result.start} a ${result.end}` : 'Consulta anterior sem filtro de período.'}</p>{result.sources.map(source => <div key={source.source}><Badge tone={source.status === 'ok' ? 'secondary' : 'tertiary'}>{source.status === 'ok' ? 'Disponível' : source.status === 'error' ? 'Indisponível' : 'Cobertura parcial'}</Badge><strong>{source.source}</strong><p>{source.message}</p>{officialUrl(source.url) && <a href={officialUrl(source.url)!} target="_blank" rel="noopener noreferrer">Conferir fonte oficial</a>}</div>)}</details>
         </> : busy === 'search' || busy === 'get' ? null : <GlassPanel className="research-copy-empty"><Search size={24} aria-hidden="true" /><h2>Pesquise nas fontes oficiais</h2><p>Informe um tema ou autor, escolha as fontes e o período. As consultas ficam salvas no histórico do gabinete.</p></GlassPanel>}
       </section>

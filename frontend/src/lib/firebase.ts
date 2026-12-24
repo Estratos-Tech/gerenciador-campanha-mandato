@@ -2,7 +2,7 @@
 
 import { getApp, getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
 import {
-  indexedDBLocalPersistence,
+  browserLocalPersistence,
   connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
@@ -110,12 +110,7 @@ export function getFirebaseServices(): {
   if (typeof window !== "undefined") {
     if (!persistenceConfigured) {
       persistenceConfigured = true;
-      void setPersistence(cachedAuth, indexedDBLocalPersistence).then(async () => {
-        if (!("serviceWorker" in navigator)) return;
-        const params = new URLSearchParams({ key: rawConfig.apiKey, project: rawConfig.projectId, app: rawConfig.appId });
-        if (useEmulators) params.set("emulator", process.env.NEXT_PUBLIC_AUTH_EMULATOR_URL || "http://127.0.0.1:9099");
-        await navigator.serviceWorker.register("/budget-session.js?" + params);
-      }).catch(() => {
+      void setPersistence(cachedAuth, browserLocalPersistence).catch(() => {
         // Ignore persistence restriction in private browsing
       });
     }

@@ -97,36 +97,6 @@ const accepted = async (f) => {
   return uid;
 };
 
-test("C10 salvar funcionalidades propaga teto sem alterar acordo, preço ou fatura emitida", async () => {
-  const { readMandatoPlanCeiling } = require("../lib/mandato-plan-entitlements");
-  const f = await setup();
-  await activate(f);
-  await accepted(f);
-  const tenantId = f.deployment.resourceId;
-  f.setTime("2026-02-01T12:00:00Z");
-  const invoice = await f.mut({ action: "generateInvoice", tenantId, competence: "2026-02" });
-  const agreementRef = db.doc(`mandatoBillingAgreements/${tenantId}`);
-  const chargeRef = db.doc(`mandatoBillingCharges/${invoice.resourceId}`);
-  const beforeAgreement = (await agreementRef.get()).data(), beforeCharge = (await chargeRef.get()).data();
-  const ceiling = () => db.runTransaction(async tx => readMandatoPlanCeiling(db, tx, tenantId,
-    (await tx.get(db.doc(`tenants/${tenantId}`))).data()));
-  assert.ok(!(await ceiling()).has("umbrella.manage"));
-  await f.mut({ action: "savePlan", planId: f.planId, expectedRevision: 1, status: "active",
-    plan: { ...f.plan, monthlyAmountCents: 90000, permissionIds: [...permissions, "umbrella.manage"] } });
-  assert.ok((await ceiling()).has("umbrella.manage"));
-  const targetPlanId = randomUUID();
-  await f.mut({ action: "savePlan", planId: targetPlanId, expectedRevision: null, status: "active", plan: f.plan });
-  const downgrade = { tenantId, planId: targetPlanId, planRevision: 1, effectiveCompetence: "2027-01" };
-  const preview = await f.call({ action: "previewPlanChange", ...downgrade });
-  assert.equal(preview.umbrellaLossPolicyRequired, true);
-  await assert.rejects(f.mut({ action: "changePlan", ...downgrade, expectedRevision: beforeAgreement.revision }), reason("INVALID_REQUEST"));
-  await f.mut({ action: "savePlan", planId: f.planId, expectedRevision: 2, status: "active", plan: f.plan });
-  assert.ok(!(await ceiling()).has("umbrella.manage"));
-  assert.deepEqual((await agreementRef.get()).data(), beforeAgreement);
-  assert.deepEqual((await chargeRef.get()).data(), beforeCharge);
-  assert.equal(beforeCharge.dueCents, 10000);
-});
-
 test('C10 registra candidatura e número confirmados pelo servidor na implantação', async () => {
   const f = await setup();
   const original = f.options.resolveIdentity;

@@ -99,9 +99,6 @@ test("C08 acervo conserva objeto imutável e recusa foto após revogação do co
     (await f.call({ action: "listPhotos", eventId: f.eventId })).items[0].subjectEvidence,
     "OPERATOR_DECLARATION",
   );
-  const page = await f.call({ action: "listPhotos", eventId: f.eventId });
-  assert.equal(page.items[0].subjectCount, 1);
-  assert.equal(page.items[0].registrationIds, undefined);
   await f.registration.update({ "consents.photos": false });
   await assert.rejects(
     f.call({ action: "getPhotoLink", eventId: f.eventId, photoId: first.photoId }),

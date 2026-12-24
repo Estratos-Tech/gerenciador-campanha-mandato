@@ -106,7 +106,7 @@ export async function handleWhatsAppAssistant(req:CallableRequest){
     if(!lookup.ok)throw new HttpsError('failed-precondition','Não foi possível verificar o número conectado na Meta. Confira o ID e o token.');
     const phone=await lookup.json() as any;if(String(phone.display_phone_number||'').replace(/\D/g,'')!==c.businessPhone||phone.code_verification_status!=='VERIFIED')throw new HttpsError('failed-precondition','O número da Meta não corresponde ao número real informado ou ainda não foi verificado. Conclua o cadastro e a verificação do número na Meta.');
    }
-   tx.set(integration,{encrypted:seal(c),enabled:v.enabled===true||v.enabled===undefined&&old?.enabled===true,version:randomUUID(),updatedAt:Timestamp.now(),updatedBy:uid});});
+   tx.set(integration,{encrypted:seal(c),enabled:v.enabled===true,version:randomUUID(),updatedAt:Timestamp.now(),updatedBy:uid});});
  }else if(action!=='state')throw new HttpsError('invalid-argument','Ação inválida.');
  const [cs,root,log]=await Promise.all([contacts.where('tenantId','==',tenantId).get(),integration.get(),jobs.where('tenantId','==',tenantId).limit(100).get()]);
  const r=root.data(),c=unseal(r?.encrypted);

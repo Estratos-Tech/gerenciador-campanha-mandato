@@ -2,7 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMandato } from "./MandatoProvider";
-import { budgetContextOptions } from "@/lib/budget-query-options";
+import {
+  amendmentsCall,
+  type AmendmentContext,
+} from "@/lib/backend/amendments";
 
 /** Dashboard, consultation and saved details share one authorized, memory-only context. */
 export function useAmendmentScope() {
@@ -16,8 +19,13 @@ export function useAmendmentScope() {
     navigationContext?.memberRevision,
   ];
   const context = useQuery({
-    ...budgetContextOptions(scope, tenantId),
+    queryKey: [...scope, "context", "saved"],
     enabled: Boolean(tenantId),
+    staleTime: 5 * 60_000,
+    queryFn: () =>
+      amendmentsCall<AmendmentContext>(tenantId, "context", {
+        savedOnly: true,
+      }),
   });
   return {
     tenantId,

@@ -6,10 +6,9 @@
   margin-block: var(--mp-page-gutter);
   margin-inline: auto;
   min-block-size: calc(100dvh - 2 * var(--mp-page-gutter));
-  border-radius: 22px;
-  overflow: hidden;
-  background: var(--mp-shell-fill);
   border: 1px solid var(--mp-shell-border);
+  border-radius: 22px;
+  background: var(--mp-shell-fill);
   box-shadow: var(--mp-shell-shadow);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
@@ -22,8 +21,7 @@
 .mp-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; border: 1px solid var(--color-light-outline-variant); border-radius: var(--radius); padding: 8px 12px; background: var(--mp-field-fill); color: var(--color-light-on-surface); font-family: var(--font-label, Arial), sans-serif; font-weight: 600; font-size: 14px; line-height: 20px; transition: transform 120ms var(--ease-state-change),box-shadow 120ms var(--ease-state-change),background-color 120ms var(--ease-state-change); cursor: pointer; }
 .mp-button[data-size="sm"] { min-height: 32px; padding: 6px 12px; font-size: 11px; line-height: 16px; letter-spacing: .4px; }
 .mp-button[data-size="icon"] { width: 36px; height: 36px; min-height: 36px; padding: 0; }
-.mp-button[data-variant="primary"], .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); color: var(--mp-primary-text); border-color: transparent; box-shadow: var(--mp-shadow-control); }
-.dark .mp-button[data-variant="primary"], .dark .prime-gradient { background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%); color: var(--color-dark-on-primary); }
+.mp-button[data-variant="primary"], .prime-gradient { background: var(--mp-primary-fill); color: var(--mp-primary-text); border-color: transparent; box-shadow: var(--mp-shadow-control); }
 .mp-button[data-variant="secondary"] { background: var(--color-light-secondary); color: var(--color-light-on-secondary); border-color: transparent; box-shadow: var(--mp-shadow-control); }
 .mp-button[data-variant="destructive"] { background: var(--color-light-error); color: var(--color-light-on-error); border-color: transparent; box-shadow: var(--mp-shadow-control); }
 .mp-button[data-variant="ghost"] { background: transparent; border-color: transparent; box-shadow: none; }
@@ -133,8 +131,7 @@
 .mp-assistant form { display:flex; gap:8px; }
 .mp-assistant form > .mp-field-wrap { flex:1; }
 /* Existing primary actions adopt the same solid fill as the selected control library. */
-.mp-button.mp-button[data-variant="primary"] { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); color: var(--mp-primary-text); }
-.dark .mp-button.mp-button[data-variant="primary"] { background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%); color: var(--color-dark-on-primary); }
+.mp-button.mp-button[data-variant="primary"] { background: var(--mp-primary-fill); color: var(--mp-primary-text); }
 .mp-button.mp-button[data-variant="outline"] { background: var(--mp-field-fill); }
 .mp-checkbox-control { position:relative; display:inline-flex; width:16px; height:16px; flex:none; }
 .mp-checkbox-control > input { position:absolute; inset:0; margin:0; width:16px; height:16px; opacity:0; z-index:1; }
@@ -154,39 +151,3 @@
 .mp-button.mp-button[data-loading="true"] { background:var(--color-light-primary-container); color:var(--color-light-on-primary-container); box-shadow:none; opacity:1; }
 .mp-button.mp-button:disabled:not([data-loading="true"]) { background:var(--color-light-surface-variant); color:var(--color-light-outline); border-color:transparent; box-shadow:none; opacity:.65; }
 .mp-checkbox-control > input:checked + .mp-checkbox-mark, .mp-radio-card > input:checked + .mp-radio-mark { background:var(--color-accent); }
-
-/* Shared form compositions: themed select, searchable multiselect, checkbox group and filter card. */
-.mp-filter-bar { border: 1px solid var(--mp-atomic-border); border-radius: var(--radius-lg); background: var(--mp-panel-fill); box-shadow: var(--mp-shadow-panel); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); color: var(--color-light-on-surface); }
-.mp-form-label { display:block; font-family:var(--font-label, Arial), sans-serif; font-size:14px; line-height:20px; font-weight:600; color:var(--color-light-on-surface); }
-.mp-select-trigger { width:100%; min-height:40px; justify-content:space-between; border-radius:var(--radius); background:var(--mp-field-fill); color:var(--color-light-on-surface); }
-.mp-select-trigger-form { min-height:44px; border-color:var(--color-light-outline-variant); background:color-mix(in srgb,var(--mp-field-fill) 82%,transparent); }
-.mp-select-trigger .mp-select-value { overflow:hidden; min-width:0; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
-.mp-select-menu { padding:8px; background:var(--mp-overlay-fill); }
-.mp-select-options { display:grid; gap:3px; min-width:15rem; }
-.mp-select-option { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:9px 10px; border:1px solid transparent; border-radius:var(--radius); background:transparent; color:var(--color-light-on-surface); text-align:left; }
-.mp-select-option:hover, .mp-select-option[aria-selected="true"] { border-color:var(--mp-atomic-border); background:var(--color-light-primary-container); color:var(--color-light-on-primary-container); }
-.mp-select-option span { display:grid; gap:2px; min-width:0; }
-.mp-select-option small, .mp-multiselect-option small { color:var(--color-light-on-surface-variant); font-size:12px; }
-.mp-multiselect-panel { display:grid; gap:8px; min-width:min(22rem, calc(100vw - 32px)); }
-.mp-multiselect-search-wrap { display:flex; align-items:center; gap:8px; padding:0 10px; border:1px solid var(--color-light-outline-variant); border-radius:var(--radius); background:var(--mp-field-fill); color:var(--color-light-outline); }
-.mp-multiselect-search { width:100%; min-height:36px; border:0; outline:0; background:transparent; color:var(--color-light-on-surface); }
-.mp-multiselect-search::placeholder { color:var(--color-light-outline); }
-.mp-multiselect-options { display:grid; gap:2px; max-height:18rem; overflow-y:auto; }
-.mp-multiselect-option { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; border:1px solid transparent; border-radius:var(--radius); background:transparent; color:var(--color-light-on-surface); text-align:left; }
-.mp-multiselect-option:hover, .mp-multiselect-option[aria-selected="true"] { border-color:var(--mp-atomic-border); background:var(--color-light-surface-variant); }
-.mp-multiselect-option > span:last-child { display:grid; gap:2px; min-width:0; }
-.mp-multiselect-option .mp-checkbox-mark { display:grid; place-items:center; width:16px; height:16px; flex:none; border:1px solid var(--color-light-outline-variant); border-radius:4px; color:var(--color-light-on-primary); }
-.mp-multiselect-option[aria-selected="true"] .mp-checkbox-mark { border-color:var(--color-light-primary); background:var(--color-light-primary); }
-.mp-multiselect-footer { display:flex; align-items:center; justify-content:flex-end; gap:12px; padding-top:8px; border-top:1px solid var(--color-light-outline-variant); color:var(--color-light-on-surface-variant); font-size:12px; }
-.mp-multiselect-footer > span { margin-right:auto; }
-.mp-link-button { border:0; background:transparent; color:var(--color-light-primary); font:600 12px/18px var(--font-label, Arial), sans-serif; }
-.mp-selection-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.mp-selection-chips-form { padding-top:2px; }
-.mp-checkbox-group { min-width:0; border:0; padding:0; margin:0; }
-.mp-checkbox-options { display:grid; grid-template-columns:repeat(auto-fit, minmax(12rem, 1fr)); gap:8px; margin-top:8px; }
-.mp-checkbox-option { display:flex; align-items:flex-start; gap:9px; min-width:0; padding:10px; border:1px solid var(--color-light-outline-variant); border-radius:var(--radius); background:var(--mp-field-fill); cursor:pointer; }
-.mp-checkbox-option:has(input:checked) { border-color:var(--color-light-primary); background:color-mix(in srgb, var(--color-light-primary-container) 45%, var(--mp-field-fill)); }
-.mp-checkbox-option input { width:16px; height:16px; flex:none; margin-top:2px; accent-color:var(--color-light-primary); }
-.mp-checkbox-option span { display:grid; gap:2px; min-width:0; }
-.mp-checkbox-option small { color:var(--color-light-on-surface-variant); font-size:12px; line-height:18px; }
-.mp-checkbox-group:disabled, .mp-checkbox-group:disabled .mp-checkbox-option { cursor:not-allowed; opacity:.6; }

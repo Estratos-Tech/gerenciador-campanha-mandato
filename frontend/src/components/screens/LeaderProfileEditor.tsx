@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { PencilLine, X } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { GlassPanel } from "@/components/ui/SpatialPrimitives";
 import { offices, stateCodes, type LeaderProfile } from "@/lib/backend/political-directory";
 import { emptyLeaderDraft, validateLeaderDraft, type LeaderDraft } from "@/lib/backend/leader-registration";
 import type { ProfileEntry, ProfileRequest } from "@/lib/backend/leader-profile";
@@ -11,11 +11,11 @@ export const profilePrimary = `${profileButton} prime-gradient text-light-on-pri
 export const profileControl = "w-full min-w-0 rounded-lg px-3 py-2 atomic-border text-body-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface focus-visible:outline-2 focus-visible:outline-offset-2";
 export const profileMuted = "text-light-on-surface-variant dark:text-dark-on-surface-variant";
 
-export type EditorKind = "identity" | "note" | "visit" | "demand" | "event" | "unlink" | "removeNote";
+export type EditorKind = "identity" | "note" | "visit" | "demand" | "event" | "amendment" | "unlink";
 
 const titles: Record<EditorKind, string> = {
-  identity: "Editar dados declarados", note: "Editar anotação", removeNote: "Remover anotação", visit: "Registrar Atendimento",
-  demand: "Registro de demanda", event: "Vincular evento", unlink: "Desvincular referência",
+  identity: "Editar dados declarados", note: "Nova anotação interna", visit: "Registro de visita",
+  demand: "Registro de demanda", event: "Vincular evento", amendment: "Vincular emenda", unlink: "Desvincular referência",
 };
 export const visitLabels = { planned: "Planejada", recorded: "Registrada", cancelled: "Cancelada" };
 export const demandLabels = { open: "Aberta", in_progress: "Em andamento", closed: "Encerrada", cancelled: "Cancelada" };
@@ -28,16 +28,10 @@ function Field({ name, label, children }: { name: string; label: string; childre
   </div>;
 }
 
-export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel, submit, notice }: {
+export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel, submit }: {
   kind: EditorKind; leader: LeaderProfile; entry?: ProfileEntry; busy: boolean; locked: boolean;
-  notice?: ReactNode; cancel: () => void; submit: (request: ProfileRequest) => void;
+  cancel: () => void; submit: (request: ProfileRequest) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const node = dialog.current!;
-    node.showModal();
-    return () => node.close();
-  }, []);
   const [error, setError] = useState("");
   const [status, setStatus] = useState(entry?.fields?.status || (kind === "visit" ? "planned" : "open"));
   const fields = entry?.fields;
@@ -66,17 +60,22 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
       if ("error" in result) return setError(result.error);
       return write("mandatoPolitical", "saveLeader", { fields: result.fields });
     }
-    if (kind === "removeNote") return write("mandatoPolitical", "removeLeaderNote", { noteId:entry?.id });
     if (kind === "note") {
       const body = value("body");
       if (!body) return setError("Escreva a anotação antes de salvar.");
-      return write("mandatoPolitical", "editLeaderNote", { noteId:entry?.id, body });
+      return write("mandatoPolitical", "addLeaderNote", { body });
     }
     if (kind === "unlink") return write("mandatoPoliticalRelations", "unlinkRelation", { relationId: entry?.id });
     if (kind === "event") {
       const eventId = value("eventId");
       if (!uuid.test(eventId)) return setError("Informe o identificador completo do evento.");
       return write("mandatoPoliticalRelations", "linkEvent", { eventId });
+    }
+    if (kind === "amendment") {
+      const amendment = value("amendment"), year = Number(value("year"));
+      if (!Number.isInteger(year) || !/^\d{12}$/.test(amendment) || !amendment.startsWith(String(year)))
+        return setError("Informe o exercício e um código de emenda de 12 dígitos que comece com esse exercício.");
+      return write("mandatoPoliticalRelations", "linkAmendment", { amendment, year });
     }
     const subject = value("subject"), body = value("body"), resolution = status === "closed" ? value("resolution") : null;
     if (!subject || !body || status === "closed" && !resolution) return setError("Preencha o assunto, o relato e, se encerrada, a resolução.");
@@ -89,18 +88,10 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
     });
   }
 
-  return <dialog ref={dialog} aria-labelledby="leader-edit-title"
-    onCancel={event => { event.preventDefault(); if (!busy && !locked) cancel(); }}
-    className="atomic-border fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-lg bg-light-surface p-0 text-light-on-surface shadow-soft-premium backdrop:bg-light-on-background/35 backdrop:backdrop-blur-sm dark:bg-dark-surface dark:text-dark-on-surface dark:backdrop:bg-dark-background/70">
-    <header className="flex items-center gap-2.5 border-b border-light-outline-variant px-gutter-lg py-gutter-md dark:border-dark-outline-variant">
-      <span className="grid size-9 shrink-0 place-items-center rounded bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"><PencilLine size={20}/></span>
-      <div className="min-w-0 flex-1"><h2 id="leader-edit-title" className="font-headline text-title-md">{titles[kind]}</h2>
-        <p className={profileMuted + " break-words text-label-sm"}>{[leader.name,leader.municipalityNameDeclared].filter(Boolean).join(" • ")}</p></div>
-      <button type="button" disabled={busy || locked} aria-label="Fechar modal" onClick={cancel} className="grid size-8 place-items-center rounded hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"><X size={18}/></button>
-    </header>
-    {notice}
-    <form onSubmit={save} autoComplete="off">
-      <fieldset disabled={busy || locked} className="grid min-w-0 gap-3 p-gutter-lg disabled:opacity-70">
+  return <GlassPanel className="p-gutter-md">
+    <h2 className="mb-3 font-headline text-title-md">{titles[kind]}</h2>
+    <form onSubmit={save} className="grid gap-4" autoComplete="off">
+      <fieldset disabled={busy || locked} className="grid min-w-0 gap-3 disabled:opacity-70">
         {kind === "identity" && <>
           {addInput("name", "Nome completo", leader.name, { required: true, maxLength: 200 })}
           <div className="grid gap-3 sm:grid-cols-3">
@@ -122,10 +113,10 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
             {addInput("city", "Município declarado", leader.municipalityNameDeclared ?? "", { maxLength: 120 })}
           </div>
         </>}
-        {kind === "note" && textarea("body", "Anotação", entry?.body)}
-        {kind === "removeNote" && <p className="text-body-sm">Remover esta anotação{entry?.hasPhoto ? " e a foto anexada" : ""} do perfil?</p>}
+        {kind === "note" && textarea("body", "Anotação")}
         {(kind === "visit" || kind === "demand") && <>
           {addInput("subject", "Assunto", fields?.subject, { required: true, maxLength: 200 })}
+          {textarea("body", "Relato", fields?.body)}
           <div className="grid gap-3 sm:grid-cols-2">
             {kind === "visit" ? addInput("date", "Data da visita", fields?.date ?? "", { type: "date", required: true })
               : addInput("dueOn", "Prazo", fields?.dueOn ?? "", { type: "date" })}
@@ -135,17 +126,20 @@ export function LeaderProfileEditor({ kind, leader, entry, busy, locked, cancel,
               </select>
             </Field>
           </div>
-          {textarea("body", kind === "visit" ? "Descrição" : "Relato", fields?.body)}
           {status === "closed" && textarea("resolution", "Resolução", fields?.resolution ?? "")}
         </>}
         {kind === "event" && addInput("eventId", "Identificador do evento", "", { required: true, maxLength: 36 })}
+        {kind === "amendment" && <div className="grid gap-3 sm:grid-cols-2">
+          {addInput("year", "Exercício", "", { required: true, maxLength: 4, inputMode: "numeric" })}
+          {addInput("amendment", "Código oficial da emenda", "", { required: true, maxLength: 12, inputMode: "numeric" })}
+        </div>}
         {kind === "unlink" && <p className={profileMuted}>A desvinculação será registrada no histórico do perfil.</p>}
       </fieldset>
       {error && <p role="alert" className="text-body-sm">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-light-outline-variant bg-light-surface-variant/50 px-gutter-lg py-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-variant/50">
+      <div className="flex flex-wrap justify-end gap-2">
         <button type="button" disabled={busy || locked} className={profileButton} onClick={cancel}>Cancelar</button>
-        <button type="submit" disabled={busy || locked} className="rounded bg-light-primary px-4 py-2 text-label-sm font-semibold text-light-on-primary shadow-soft-btn dark:bg-dark-primary dark:text-dark-on-primary">{busy ? "Salvando…" : kind === "unlink" ? "Confirmar desvinculação" : kind === "removeNote" ? "Confirmar remoção" : "Salvar"}</button>
+        <button type="submit" disabled={busy || locked} className={profilePrimary}>{busy ? "Salvando…" : kind === "unlink" ? "Confirmar desvinculação" : "Salvar"}</button>
       </div>
     </form>
-  </dialog>;
+  </GlassPanel>;
 }

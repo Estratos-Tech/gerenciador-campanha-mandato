@@ -1,6 +1,6 @@
 "use client";
 import { amendmentErrorMessage } from "@/lib/backend/amendments";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMandato } from "../MandatoProvider";
 import { ConsultationDialog } from "../ui/ConsultationDialog";
 import { LoadingIndicator } from "../ui/LoadingIndicator";
@@ -20,14 +20,19 @@ const date = (value?: string) =>
   value ? value.slice(0, 10).split("-").reverse().join("/") : "Não informada";
 type Program = Pick<TransferProgram, "sourceId" | "code" | "year"> &
   Partial<TransferProgram>;
-export const programDetailKey = ["programs", "detail"] as const;
-
-export function useProgramDetailOptions(p: Program, notificationId?: string) {
+export function ProgramContent({
+  program: raw,
+  notificationId,
+  linked = true,
+}: {
+  program: Program;
+  notificationId?: string;
+  linked?: boolean;
+}) {
   const {
     user,
     accessContext,
     navigationContext,
-    snapshotTimestamp,
     hasPermission,
     sessionRevoked,
     refreshSessionContext,
@@ -38,9 +43,10 @@ export function useProgramDetailOptions(p: Program, notificationId?: string) {
     !!user &&
     !sessionRevoked &&
     hasPermission("orcamento.emendas.read");
-  const options = queryOptions({
+  const p = repairProgramPayload(raw);
+  const detail = useQuery({
     queryKey: [
-      ...programDetailKey,
+      "program-details",
       user?.uid,
       tenant,
       navigationContext?.policyRevision,
@@ -48,9 +54,8 @@ export function useProgramDetailOptions(p: Program, notificationId?: string) {
       p.year,
       p.sourceId,
       p.code,
-      notificationId ?? null,
-      snapshotTimestamp,
     ],
+    enabled: allowed && linked && !!p.sourceId,
     staleTime: 300_000,
     retry: false,
     queryFn: async () => {
@@ -67,31 +72,15 @@ export function useProgramDetailOptions(p: Program, notificationId?: string) {
       }
     },
   });
-  return { allowed, options, snapshotTimestamp };
-}
-
-export function ProgramContent({
-  program: raw,
-  notificationId,
-  linked = true,
-}: {
-  program: Program;
-  notificationId?: string;
-  linked?: boolean;
-}) {
-  const p = repairProgramPayload(raw);
-  const { allowed, options } = useProgramDetailOptions(p, notificationId);
-  const enabled = allowed && linked && !!p.sourceId;
-  const detail = useQuery({ ...options, enabled });
-  const d = enabled && !detail.isError ? detail.data : undefined;
+  const d = allowed && !detail.isError ? detail.data : undefined;
   const url = officialProgramUrl(d?.sourceUrl || p.sourceUrl || "");
   if (!allowed)
     return <p role="alert">Seu acesso a este programa está indisponível.</p>;
   return (
     <article className={box}>
-      {enabled && detail.isPending ? (
+      {linked && detail.isPending ? (
         <LoadingIndicator>Carregando detalhes oficiais…</LoadingIndicator>
-      ) : enabled && detail.isError ? (
+      ) : detail.isError ? (
         <div role="alert">
           <p>
             Detalhes do programa indisponíveis.{" "}

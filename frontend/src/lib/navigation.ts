@@ -33,7 +33,7 @@ export const MACRO_AREAS: {
   defaultRoute: string;
 }[] = [
   { id: "gestao", label: "Gestão do Gabinete", defaultRoute: "/gestao-acessos" },
-  { id: "legislativo", label: "Legislativo", defaultRoute: "/pesquisa-legislativa" },
+  { id: "legislativo", label: "Legislativo", defaultRoute: "/producao-legislativa" },
   { id: "orcamento", label: "Orçamento", defaultRoute: "/dashboard" },
   { id: "politica", label: "Atuação Política", defaultRoute: "/diretorio-liderancas" },
 ];
@@ -233,6 +233,17 @@ export const ALL_SCREENS: ScreenEntry[] = [
 
   // Legislativo
   {
+    id: "producao-legislativa",
+    number: "3.42",
+    title: "Produção Legislativa",
+    route: "/producao-legislativa",
+    macro: "legislativo",
+    macroLabel: "Legislativo",
+    description: "Consulta de proposições e tramitação oficial na Câmara e no Senado.",
+    shellType: "app",
+    destinationId: "legislative.production",
+  },
+  {
     id: "cadastro-proposicao",
     number: "3.13",
     title: "Minutas de Proposição",
@@ -425,7 +436,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "diretorio-liderancas",
     number: "3.21",
-    title: "Recepção e Carômetro",
+    title: "Diretório de Lideranças",
     route: "/diretorio-liderancas",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -546,7 +557,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
   {
     id: "modo-recepcao",
     number: "3.35",
-    title: "Recepção e Carômetro",
+    title: "Modo Recepção",
     route: "/modo-recepcao",
     macro: "politica",
     macroLabel: "Atuação Política",
@@ -572,8 +583,7 @@ export const ALL_SCREENS: ScreenEntry[] = [
     macro: "politica",
     macroLabel: "Atuação Política",
     description: "Links de captação por QR Code, cadastros recebidos e autoatendimento.",
-    shellType: "app",
-    destinationId: "political.leaders",
+    shellType: "public",
   },
 
   // Rede Legada (Jornada 9)
@@ -612,8 +622,6 @@ export const ALL_SCREENS: ScreenEntry[] = [
   },
 
   // Gestão do Gabinete & Sistema
-  { id: "guarda-chuva", number: "C12", title: "Guarda-Chuva Parlamentar", route: "/guarda-chuva", macro: "gestao", macroLabel: "Gestão do Gabinete", description: "Gabinetes parlamentares vinculados, convites e cobranças.", shellType: "app", destinationId: "office.umbrella" },
-  { id: "ativar-guarda-chuva", number: "C12", title: "Convite Guarda-Chuva", route: "/ativar-guarda-chuva", macro: "sistema", macroLabel: "Sistema", description: "Aceite de vínculo parlamentar", shellType: "public", menuHidden: true },
   {
     id: "gestao-acessos",
     number: "3.26",
@@ -708,7 +716,6 @@ const SINGLE_SEGMENT_ALIASES: Record<string, string> = {
   coach: "ai-mandato-coach",
   relatorios: "retrospectiva-relatorios",
   programas: "consulta-programas",
-  "producao-legislativa": "pesquisa-legislativa",
 };
 
 export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
@@ -796,8 +803,6 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
   if (head === "eventos") {
     const subMap: Record<string, string> = {
       detalhe: "detalhe-evento",
-      novo: "cadastro-evento",
-      anotacoes: "anotacoes-evento",
       portaria: "portaria-checkin",
       acervo: "acervo-fotos",
       comunicacao: "comunicacao-segmentada",
@@ -839,7 +844,7 @@ export function resolveCatchAllRoute(segments: string[]): ResolvedRoute | null {
 
   if (head === "legislativo") {
     const subMap: Record<string, string> = {
-      producao: "pesquisa-legislativa",
+      producao: "producao-legislativa",
       minutas: "cadastro-proposicao",
       monitores: "monitoramento-legislativo",
       planos: "propostas",

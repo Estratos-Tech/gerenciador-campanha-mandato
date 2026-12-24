@@ -4,14 +4,9 @@ import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { updatePassword } from "firebase/auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { selfProfileOptions } from "@/lib/cabinet-query-options";
-import { useInitialRead, useInitialInfiniteRead } from "@/components/useInitialRead";
-import { useIntentPrefetch } from "@/components/useIntentPrefetch";
-import { teamMembersOptions, teamProfilesOptions, teamAssignableOptions, teamCatalogOptions, teamProfileOptions,
-  type TeamMemberDto, type TeamProfileDto, type PermissionCatalogItemDto } from "@/lib/team-query-options";
 import {
   AlertTriangle,
   ArrowRight,
@@ -39,8 +34,7 @@ import {
 import { ShellScenario, useMandato } from "@/components/MandatoProvider";
 import { getFirebaseServices } from "@/lib/firebase";
 import { permissionPages } from "@/lib/permission-pages";
-import { requiredAccountName } from "@/lib/account-name";
-import dynamic from "next/dynamic";
+import { SuperadminConsolePanel } from "@/components/screens/SuperadminConsolePanel";
 import {
   BackendCallableError,
   callCallable,
@@ -56,6 +50,33 @@ import {
   Modal,
   PageHeader,
 } from "@/components/ui/SpatialPrimitives";
+
+interface TeamMemberDto {
+  uid: string;
+  displayName?: string;
+  name?: string;
+  active: boolean;
+  revision: number;
+  profileIds: string[];
+  role?: string;
+}
+
+interface TeamProfileDto {
+  id: string;
+  name: string;
+  kind: "system" | "custom";
+  status: "active" | "archived";
+  revision: number;
+  permissionIds?: string[];
+  permissionCount?: number;
+}
+
+interface PermissionCatalogItemDto {
+  id: string;
+  areaId: string;
+  label: string;
+  delegable: boolean;
+}
 
 function GroupCheckbox({ label, items, selected = [], onChange }: {
   label: string;
@@ -146,10 +167,33 @@ interface SessionInvitationRecord {
   token?: string;
 }
 
+type TeamPage<T> = {
+  policyRevision: number;
+  items: T[];
+  nextCursor: string | null;
+  canManageSelf?: boolean;
+};
+
 function accessDenied(error: unknown) {
   return error instanceof BackendCallableError && (
     error.code === "permission-denied" || error.code === "unauthenticated" || error.reason === "ACTION_FORBIDDEN"
   );
+}
+
+function readTeamPage<T>(action: string, params: Record<string, unknown>) {
+  return callCallable<Record<string, unknown>, TeamPage<T>>("mandatoTeam", { version: 2, action, ...params });
+}
+
+async function readTeamOptions<T>(action: string, support: Record<string, unknown>) {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 10; page++) {
+    const result: TeamPage<T> = await readTeamPage(action, { ...support, pageSize: 50, ...(cursor && { cursor }) });
+    items.push(...result.items);
+    cursor = result.nextCursor;
+    if (!cursor) break;
+  }
+  return items;
 }
 
 function maskEmail(email: string): string {
@@ -163,7 +207,7 @@ function maskEmail(email: string): string {
 // pertence apenas à identidade Firebase atual e ao link aberto neste documento.
 const acceptedTeamInvites = new WeakMap<import("firebase/auth").User, string>();
 
-export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: { invitationOnly?: boolean; umbrellaContext?: { token: string; permissionIds: string[] } } = {}) {
+export function GestaoAcessosView({ invitationOnly = false }: { invitationOnly?: boolean } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inviteTeamTokenParam = searchParams.get("conviteEquipe");
@@ -174,7 +218,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     accessContext,
     navigationContext,
     supportToken,
-    hasPermission: hasOwnPermission,
+    hasPermission,
     signInWithEmail,
     signInWithGoogle,
     registerWithEmail,
@@ -220,8 +264,6 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
   const [acceptTokenInput, setAcceptTokenInput] = useState(inviteTeamTokenParam || "");
   const [acceptCreatingPassword, setAcceptCreatingPassword] = useState(false);
   const [acceptEmail, setAcceptEmail] = useState("");
-  const [acceptFirstName, setAcceptFirstName] = useState("");
-  const [acceptLastName, setAcceptLastName] = useState("");
   const [acceptPassword, setAcceptPassword] = useState("");
   const [acceptConfirmPassword, setAcceptConfirmPassword] = useState("");
   const [verificationSent, setVerificationSent] = useState(false);
@@ -240,13 +282,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     }
   }, [inviteTeamTokenParam, user]);
 
-  const hasPermission = (permission: string) => umbrellaContext ? umbrellaContext.permissionIds.includes(permission) : hasOwnPermission(permission);
-  const scopedCallable = useCallback(<TReq, TRes,>(name: string, payload: TReq): Promise<TRes> => {
-    if (!umbrellaContext) return callCallable<TReq,TRes>(name, payload);
-    if (name !== "mandatoTeam" && name !== "mandatoMembership") return Promise.reject(new BackendCallableError("failed-precondition", "Operação não disponível neste contexto delegado."));
-    return callCallable<TReq & { umbrellaToken: string },TRes>(name, { ...payload, umbrellaToken: umbrellaContext.token });
-  }, [umbrellaContext]);
-  const effectiveSupportToken = invitationOnly || umbrellaContext ? undefined : supportToken || undefined;
+  const effectiveSupportToken = invitationOnly ? undefined : supportToken || undefined;
   const isV2 = !invitationOnly && accessContext?.workspace?.authorizationMode === "c02-v2";
   const isLegacyWorkspace = Boolean(accessContext?.workspace) && !isV2;
   const canReadMembers = Boolean(effectiveSupportToken) || (!invitationOnly && hasPermission("gabinete.equipe.read"));
@@ -264,52 +300,42 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
 
   const queryClient = useQueryClient();
   const enabled = Boolean(user && (isV2 || effectiveSupportToken));
-  const support = umbrellaContext ? { umbrellaToken: umbrellaContext.token } : effectiveSupportToken ? { supportToken: effectiveSupportToken } : {};
-  const membersQuery = useInitialInfiniteRead({
-    ...teamMembersOptions(memberActiveFilter, support),
+  const support = effectiveSupportToken ? { supportToken: effectiveSupportToken } : {};
+  const membersQuery = useInfiniteQuery({
+    queryKey: ["mandatoTeam", "members", memberActiveFilter],
     enabled: enabled && canReadMembers && tab === "membros",
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => readTeamPage<TeamMemberDto>("listMembers", {
+      ...support, pageSize: 20, ...(pageParam && { cursor: pageParam }),
+      ...(memberActiveFilter !== "all" && { active: memberActiveFilter === "active" }),
+    }),
+    getNextPageParam: last => last.nextCursor,
   });
   // A tabela de membros também apresenta os nomes dos perfis atribuídos.
-  const profilesQuery = useInitialInfiniteRead({
-    ...teamProfilesOptions(profileStatusFilter, support),
+  const profilesQuery = useInfiniteQuery({
+    queryKey: ["mandatoTeam", "profiles", profileStatusFilter],
     enabled: enabled && canReadProfiles && (tab === "perfis" || (tab === "membros" && canReadMembers)),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => readTeamPage<TeamProfileDto>("listProfiles", {
+      ...support, pageSize: 20, ...(pageParam && { cursor: pageParam }),
+      ...(profileStatusFilter !== "all" && { status: profileStatusFilter }),
+    }),
+    getNextPageParam: last => last.nextCursor,
   });
   const assignments = useQuery({
-    ...teamAssignableOptions(support),
+    queryKey: ["mandatoTeam", "assignable"],
     enabled: enabled && canAssign && Boolean(editingMember || inviteModalOpen),
-    staleTime: effectiveSupportToken ? 0 : 15_000,
+    queryFn: () => readTeamOptions<TeamProfileDto>("listAssignableProfiles", support),
   });
   const catalog = useQuery({
-    ...teamCatalogOptions(support),
+    queryKey: ["mandatoTeam", "catalog"],
     enabled: enabled && canReadProfiles && Boolean(viewProfile || profileModalOpen),
-    staleTime: effectiveSupportToken ? 0 : 15_000,
+    queryFn: () => readTeamOptions<PermissionCatalogItemDto>("listPermissionCatalog", support),
   });
-  const intent = useIntentPrefetch(enabled && !effectiveSupportToken && !invitationOnly);
-  function prepareAssignable() {
-    if (canAssign) intent.prepare(() => void queryClient.prefetchQuery(teamAssignableOptions(support)));
-  }
-  function prepareCatalog() {
-    if (canReadProfiles) intent.prepare(() => void queryClient.prefetchQuery(teamCatalogOptions(support)));
-  }
-  function prepareProfile(profile: TeamProfileDto) {
-    if (!canReadProfiles) return;
-    intent.prepare(() => {
-      const options = teamProfileOptions(profile.id, support);
-      const cached = queryClient.getQueryData<TeamProfileDto>(options.queryKey);
-      void queryClient.prefetchQuery({ ...options, staleTime: cached && cached.revision !== profile.revision ? 0 : options.staleTime });
-      void queryClient.prefetchQuery(teamCatalogOptions(support));
-    });
-  }
-  async function readProfile(profile: TeamProfileDto) {
-    const options = teamProfileOptions(profile.id, support);
-    const cached = queryClient.getQueryData<TeamProfileDto>(options.queryKey);
-    if (canReadProfiles) void queryClient.prefetchQuery(teamCatalogOptions(support));
-    return queryClient.fetchQuery({ ...options, staleTime: effectiveSupportToken || (cached && cached.revision !== profile.revision) ? 0 : options.staleTime });
-  }
   const queries = [membersQuery, profilesQuery, assignments, catalog];
   const denied = queries.some(q => accessDenied(q.error));
   useEffect(() => {
-    if (denied && !effectiveSupportToken && !umbrellaContext) markSessionRevoked();
+    if (denied && !effectiveSupportToken) markSessionRevoked();
   }, [denied, effectiveSupportToken, markSessionRevoked]);
 
   const readError = queries.find(q => q.isEnabled && q.error)?.error;
@@ -346,13 +372,13 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setErrorMsg(null);
     try {
       if (pendingTeamOp.kind === "team") {
-        const res = await scopedCallable<Record<string, unknown>, { status: string; revision?: number }>(
+        const res = await callCallable<Record<string, unknown>, { status: string; revision?: number }>(
           "mandatoTeam",
           { version: 2, action: "inspectOperation", operationId: pendingTeamOp.operationId },
         );
         showToast(`Operação (${pendingTeamOp.label}): status ${res.status}.`, "info");
       } else {
-        const res = await scopedCallable<Record<string, unknown>, { status: string; revision?: number }>(
+        const res = await callCallable<Record<string, unknown>, { status: string; revision?: number }>(
           "mandatoMembership",
           {
             version: 2,
@@ -364,7 +390,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
       }
       setPendingTeamOp(null);
       await loadTeamData();
-      if (!umbrellaContext) await refreshSessionContext();
+      await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -383,7 +409,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
-      await scopedCallable("mandatoTeam", {
+      await callCallable("mandatoTeam", {
         version: 2,
         action: "assignProfiles",
         uid: editingMember.uid,
@@ -400,7 +426,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
         return;
       }
       await loadTeamData();
-      if (!umbrellaContext) await refreshSessionContext();
+      await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -423,7 +449,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
-      await scopedCallable("mandatoMembership", {
+      await callCallable("mandatoMembership", {
         version: 2,
         action: "setMemberActive",
         uid: m.uid,
@@ -442,7 +468,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
         return;
       }
       await loadTeamData();
-      if (!umbrellaContext) await refreshSessionContext();
+      await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -468,7 +494,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await scopedCallable<
+      const res = await callCallable<
         Record<string, unknown>,
         { resourceId: string; revision: number; policyRevision: number; token?: string }
       >("mandatoMembership", {
@@ -518,7 +544,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await scopedCallable<
+      const res = await callCallable<
         Record<string, unknown>,
         { resourceId: string; revision: number; policyRevision: number; token?: string }
       >("mandatoMembership", {
@@ -567,7 +593,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await scopedCallable<
+      const res = await callCallable<
         Record<string, unknown>,
         { resourceId: string; revision: number; policyRevision: number }
       >("mandatoMembership", {
@@ -614,11 +640,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
-      // Auth can restore a User with fresh display data while the cached ID token
-      // still carries the previous email/email_verified claims. The callable
-      // validates the identity from that token, so refresh it before accepting.
-      if (user) await user.getIdToken(true);
-      await scopedCallable("mandatoMembership", {
+      await callCallable("mandatoMembership", {
         version: 2,
         action: "acceptInvitation",
         token: cleanToken,
@@ -627,7 +649,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
       if (user && inviteTeamTokenParam === cleanToken) acceptedTeamInvites.set(user, cleanToken);
       setTeamInviteAccepted(true);
       showToast("Convite de equipe aceito! Carregando seu acesso ao gabinete...", "success");
-      if (!umbrellaContext) await refreshSessionContext();
+      await refreshSessionContext();
       await loadTeamData();
     } catch (err) {
       const n =
@@ -654,7 +676,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setErrorMsg(null);
     try {
       if (editingProfile) {
-        await scopedCallable("mandatoTeam", {
+        await callCallable("mandatoTeam", {
           version: 2,
           action: "updateProfile",
           profileId: editingProfile.id,
@@ -666,7 +688,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
         });
         showToast("Perfil customizado atualizado.", "success");
       } else {
-        await scopedCallable("mandatoTeam", {
+        await callCallable("mandatoTeam", {
           version: 2,
           action: "createProfile",
           name: profileName.trim(),
@@ -681,7 +703,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
       setProfileName("");
       setProfilePermIds([]);
       await loadTeamData();
-      if (!umbrellaContext) await refreshSessionContext();
+      await refreshSessionContext();
     } catch (err) {
       const n =
         err instanceof BackendCallableError
@@ -701,7 +723,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
     setLoading(true);
     setErrorMsg(null);
     try {
-      await scopedCallable("mandatoTeam", {
+      await callCallable("mandatoTeam", {
         version: 2,
         action: "archiveProfile",
         profileId: p.id,
@@ -749,7 +771,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               <button
                 type="button"
                 onClick={() => setInviteModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn" onFocus={prepareAssignable} onBlur={intent.cancel} onMouseEnter={prepareAssignable} onMouseLeave={intent.cancel}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded prime-gradient text-light-on-primary text-label-sm shadow-soft-btn"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>Convidar Assessor</span>
@@ -912,9 +934,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                             {canAssign && (!isSelf || canManageSelf) && m.active && (
                               <button
                                 type="button"
-                                onFocus={prepareAssignable} onBlur={intent.cancel} onMouseEnter={prepareAssignable} onMouseLeave={intent.cancel}
                                 onClick={() => {
-                                  intent.cancel();
                                   setEditingMember(m);
                                   setSelectedProfileIds(m.profileIds);
                                 }}
@@ -993,9 +1013,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               {canManageProfiles && hasPermission("gabinete.perfis.create") && (
                 <button
                   type="button"
-                  onFocus={prepareCatalog} onBlur={intent.cancel} onMouseEnter={prepareCatalog} onMouseLeave={intent.cancel}
                   onClick={() => {
-                    intent.cancel();
                     setEditingProfile(null);
                     setProfileName("");
                     setProfilePermIds([]);
@@ -1035,37 +1053,42 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                 <p className="text-[12px] text-light-on-surface-variant">
                   Permissões: {p.permissionIds ? p.permissionIds.length : p.permissionCount ?? "—"}
                 </p>
-                <button type="button" className="self-start underline text-label-sm" onMouseEnter={() => prepareProfile(p)} onMouseLeave={intent.cancel} onFocus={() => prepareProfile(p)} onBlur={intent.cancel} onClick={async () => {
-                  intent.cancel();
+                <button type="button" className="self-start underline text-label-sm" onClick={async () => {
                   try {
-                    const detail = await readProfile(p);
-                    setViewProfile(detail);
+                    const result = await callCallable<Record<string, unknown>, { profile: TeamProfileDto }>("mandatoTeam", {
+                      version: 2, action: "getProfile", profileId: p.id,
+                      ...(effectiveSupportToken ? { supportToken: effectiveSupportToken } : {}),
+                    });
+                    setViewProfile(result.profile);
                   } catch (err) {
                     const error = err instanceof BackendCallableError ? err : new BackendCallableError("unknown", "Não foi possível consultar o perfil.");
-                    if (accessDenied(error) && !effectiveSupportToken) markSessionRevoked();
                     setErrorMsg(mapReasonToPtBr(error.reason, error.message));
                   }
                 }}>Ver permissões</button>
                 {p.status === "active" && canManageProfiles && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {hasPermission("gabinete.perfis.update") && (
+                    {p.kind === "custom" && hasPermission("gabinete.perfis.update") && (
                       <button
                         type="button"
-                        onFocus={() => prepareProfile(p)} onBlur={intent.cancel} onMouseEnter={() => prepareProfile(p)} onMouseLeave={intent.cancel}
                         onClick={async () => {
-                          intent.cancel();
                           try {
-                            const detail = await readProfile(p);
-                            setEditingProfile(detail);
-                            setProfileName(detail.name);
-                            setProfilePermIds(detail.permissionIds || []);
+                            const detail = await callCallable<
+                              Record<string, unknown>,
+                              { profile: TeamProfileDto }
+                            >("mandatoTeam", {
+                              version: 2,
+                              action: "getProfile",
+                              profileId: p.id,
+                            });
+                            setEditingProfile(detail.profile);
+                            setProfileName(detail.profile.name);
+                            setProfilePermIds(detail.profile.permissionIds || []);
                             setProfileModalOpen(true);
                           } catch (err) {
                             const n =
                               err instanceof BackendCallableError
                                 ? err
                                 : new BackendCallableError("unknown", "Erro.");
-                            if (accessDenied(n) && !effectiveSupportToken) markSessionRevoked();
                             setErrorMsg(mapReasonToPtBr(n.reason, n.message));
                           }
                         }}
@@ -1191,10 +1214,6 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input type="text" required value={acceptFirstName} onChange={(e) => setAcceptFirstName(e.target.value)} placeholder="Nome" autoComplete="given-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
-                      <input type="text" required value={acceptLastName} onChange={(e) => setAcceptLastName(e.target.value)} placeholder="Sobrenome" autoComplete="family-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="password"
                         value={acceptPassword}
@@ -1207,7 +1226,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                         value={acceptConfirmPassword}
                         onChange={(e) => setAcceptConfirmPassword(e.target.value)}
                         placeholder="Confirmar senha"
-                        className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Confirmar senha"
+                        className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1219,17 +1238,12 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                             setErrorMsg("Informe um e-mail válido e senha com no mínimo 6 caracteres.");
                             return;
                           }
-                          const displayName = requiredAccountName(acceptFirstName, acceptLastName);
-                          if (!displayName) {
-                            setErrorMsg("Informe nome e sobrenome para criar a conta.");
-                            return;
-                          }
                           if (acceptPassword !== acceptConfirmPassword) {
                             setErrorMsg("A confirmação da senha não confere.");
                             return;
                           }
                           try {
-                            await registerWithEmail(acceptEmail, acceptPassword, { displayName });
+                            await registerWithEmail(acceptEmail, acceptPassword);
                             setVerificationSent(true);
                             showToast("Conta criada e e-mail de verificação enviado! Confirme no seu e-mail e revalide.", "info");
                           } catch (err) {
@@ -1373,8 +1387,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                 {canInvite && (
                   <button
                     type="button"
-                    onFocus={prepareAssignable} onBlur={intent.cancel} onMouseEnter={prepareAssignable} onMouseLeave={intent.cancel}
-                onClick={() => { intent.cancel(); setInviteModalOpen(true); }}
+                    onClick={() => setInviteModalOpen(true)}
                     className="px-3 py-1.5 rounded bg-light-primary-container text-light-on-primary-container text-label-sm"
                   >
                     + Novo Convite
@@ -1478,14 +1491,14 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
                       value={inspectInviteId}
                       onChange={(e) => setInspectInviteId(e.target.value)}
                       placeholder="ID do convite"
-                      className="flex-1 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm" aria-label="ID do convite"
+                      className="flex-1 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
                     />
                     <button
                       type="button"
                       onClick={async () => {
                         if (!inspectInviteId.trim()) return;
                         try {
-                          const res = await scopedCallable<
+                          const res = await callCallable<
                             Record<string, unknown>,
                             {
                               invitationId: string;
@@ -1602,7 +1615,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
             placeholder="E-mail institucional do assessor"
-            className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="E-mail institucional do assessor"
+            className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
           />
           <div className="flex flex-col gap-1">
             <label className="text-label-sm text-light-outline">Validade (dias, máximo 7)</label>
@@ -1612,7 +1625,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
               max={7}
               value={inviteDays}
               onChange={(e) => setInviteDays(Math.max(1, Math.min(7, Number(e.target.value) || 3)))}
-              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Validade (dias, máximo 7)"
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
             />
           </div>
           <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
@@ -1674,7 +1687,7 @@ export function GestaoAcessosView({ invitationOnly = false, umbrellaContext }: {
             value={profileName}
             onChange={(e) => setProfileName(e.target.value)}
             placeholder="Nome do perfil (ex.: Assessoria de Emendas)"
-            className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Nome do perfil (ex.: Assessoria de Emendas)"
+            className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
           />
           {permCatalog.some(item => item.delegable) && (
             <button
@@ -1723,52 +1736,68 @@ export function MeuPerfilView() {
     sendVerification,
     reloadCurrentUser,
     showToast,
-    markSessionRevoked,
   } = useMandato();
 
-  const canReadSelf = hasDestination("office.self") && hasPermission("gabinete.perfil.self.read");
-  const client = useQueryClient();
-  const selfQuery = useInitialRead({ ...selfProfileOptions(), enabled: Boolean(user && canReadSelf) });
-  const initial = canReadSelf ? selfQuery.data : undefined;
-  const loading = selfQuery.isFetching;
+  const canReadSelf = hasDestination("office.self");
   const canUpdateSelf = hasPermission("gabinete.perfil.self.update");
   const [verificationBusy, setVerificationBusy] = useState(false);
   const [verificationError, setVerificationError] = useState<string | null>(null);
 
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
-  const [theme, setTheme] = useState<"light" | "dark" | "system">(initial?.preferences.theme ?? "system");
-  const [density, setDensity] = useState<"comfortable" | "compact">(initial?.preferences.density ?? "comfortable");
-  const [reduceMotion, setReduceMotion] = useState(initial?.preferences.reduceMotion ?? false);
-  const [revision, setRevision] = useState<number>(initial?.revision ?? 0);
-  const [provenance, setProvenance] = useState<string>(initial?.provenance ?? "PROFILE_RECORD");
-  const [updatedAt, setUpdatedAt] = useState<string | null>(initial?.updatedAt ?? null);
+  const [displayName, setDisplayName] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark" | "system">("system");
+  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [revision, setRevision] = useState<number>(0);
+  const [provenance, setProvenance] = useState<string>("PROFILE_RECORD");
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [pendingOpId, setPendingOpId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (selfQuery.error) {
-      const error = selfQuery.error instanceof BackendCallableError ? selfQuery.error : new BackendCallableError("unknown", "Erro ao carregar perfil próprio.");
-      setErrorMsg(mapReasonToPtBr(error.reason, error.message));
-      if (accessDenied(error)) markSessionRevoked();
-      return;
-    }
-    const res = selfQuery.data;
-    if (!res || !canReadSelf) return;
-    setDisplayName(res.displayName);
-    setTheme(res.preferences.theme);
-    setDensity(res.preferences.density);
-    setReduceMotion(res.preferences.reduceMotion);
-    setRevision(res.revision);
-    setUpdatedAt(res.updatedAt);
-    setProvenance(res.provenance);
+  const loadSelf = useCallback(async () => {
+    if (!user || !canReadSelf) return;
+    setLoading(true);
     setErrorMsg(null);
-  }, [selfQuery.data, selfQuery.error, canReadSelf, markSessionRevoked]);
+    try {
+      const res = await callCallable<
+        { version: 1; action: "get" },
+        {
+          version: 1;
+          uid: string;
+          revision: number;
+          displayName: string;
+          preferences: {
+            theme: "light" | "dark" | "system";
+            density: "comfortable" | "compact";
+            reduceMotion: boolean;
+          };
+          updatedAt: string | null;
+          provenance: string;
+        }
+      >("mandatoSelf", { version: 1, action: "get" });
 
-  async function loadSelf() {
-    await client.invalidateQueries({ queryKey: selfProfileOptions().queryKey, refetchType: "none" });
-    await selfQuery.refetch();
-  }
+      setDisplayName(res.displayName);
+      setTheme(res.preferences.theme);
+      setDensity(res.preferences.density);
+      setReduceMotion(res.preferences.reduceMotion);
+      setRevision(res.revision);
+      setUpdatedAt(res.updatedAt);
+      setProvenance(res.provenance);
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Erro ao carregar perfil próprio.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }, [user, canReadSelf]);
+
+  useEffect(() => {
+    void loadSelf();
+  }, [loadSelf]);
 
   async function handleSaveSelf(e: React.FormEvent) {
     e.preventDefault();
@@ -1895,7 +1924,7 @@ export function MeuPerfilView() {
         </div>
       )}
 
-      {canReadSelf && !accessDenied(selfQuery.error) ? <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+      {canReadSelf ? <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
         <CursorCard className="lg:col-span-4 p-gutter-lg flex flex-col items-center text-center gap-3">
           <AvatarInitials name={displayName || user?.email || "Membro"} size="xl" tone="primary" />
           <h2 className="font-headline text-headline-md">{displayName || "—"}</h2>
@@ -1913,7 +1942,7 @@ export function MeuPerfilView() {
           <form onSubmit={(e) => void handleSaveSelf(e)} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <label className="text-label-sm text-light-outline">Nome de Exibição *</label>
-              <input aria-label="Nome de Exibição *"
+              <input
                 type="text"
                 required
                 maxLength={200}
@@ -1930,7 +1959,7 @@ export function MeuPerfilView() {
                 <select
                   value={theme}
                   onChange={(e) => setTheme(e.target.value as "light" | "dark" | "system")}
-                  className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Tema"
+                  className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
                 >
                   <option value="system">Seguir sistema</option>
                   <option value="light">Claro (Glacial Slate)</option>
@@ -1942,7 +1971,7 @@ export function MeuPerfilView() {
                 <select
                   value={density}
                   onChange={(e) => setDensity(e.target.value as "comfortable" | "compact")}
-                  className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Densidade"
+                  className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
                 >
                   <option value="comfortable">Confortável</option>
                   <option value="compact">Compacta</option>
@@ -2081,7 +2110,7 @@ export function AiMandatoCoachView() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Descreva o foco do briefing..."
-            className="flex-1 px-3 py-2.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm" aria-label="Descreva o foco do briefing..."
+            className="flex-1 px-3 py-2.5 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-body-sm"
           />
           <button
             type="submit"
@@ -2220,11 +2249,9 @@ export function LoginMandatoView() {
     showToast,
   } = useMandato();
 
-  // Preserve browser autofill and typing before hydration.
-  const emailInput = React.useRef<HTMLInputElement>(null);
-  const passwordInput = React.useRef<HTMLInputElement>(null);
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
   const [signingIn, setSigningIn] = useState(false);
-  const canSignIn = authReady && !accessLoading && !user && firebaseConfigured && !signingIn;
   const [resuming, setResuming] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [enterAfterSignIn, setEnterAfterSignIn] = useState(false);
@@ -2249,11 +2276,11 @@ export function LoginMandatoView() {
 
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (!canSignIn) return;
+    if (signingIn) return;
     setErrorMsg("");
     setSigningIn(true);
     try {
-      const signed = await signInWithEmail(emailInput.current!.value, passwordInput.current!.value);
+      const signed = await signInWithEmail(emailInput, passwordInput);
       if (signed) {
         const ctx = await ensureSessionContext();
         if (ctx?.platformAdmin && ctx.capabilities.includes("platform.enter")) {
@@ -2271,7 +2298,7 @@ export function LoginMandatoView() {
   }
 
   async function handleGoogleLogin() {
-    if (!canSignIn) return;
+    if (signingIn) return;
     setErrorMsg("");
     setSigningIn(true);
     try {
@@ -2355,7 +2382,7 @@ export function LoginMandatoView() {
           </div>
         )}
 
-        {user && (!authReady || accessLoading) ? (
+        {!authReady || accessLoading ? (
           <LoadingIndicator>Verificando seu vínculo e acesso ao gabinete…</LoadingIndicator>
         ) : user ? (
           <div className="flex flex-col gap-4">
@@ -2511,7 +2538,7 @@ export function LoginMandatoView() {
 
             <button
               type="button"
-              disabled={!canSignIn}
+              disabled={signingIn || !firebaseConfigured}
               onClick={() => void handleGoogleLogin()}
               className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant text-label-lg shadow-soft-btn disabled:opacity-50"
             >
@@ -2531,8 +2558,8 @@ export function LoginMandatoView() {
                 <input
                   type="email"
                   required
-                  aria-label="E-mail institucional" ref={emailInput}
-                  autoComplete="username"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="nome@gabinete.leg.br"
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                 />
@@ -2542,8 +2569,8 @@ export function LoginMandatoView() {
                 <input
                   type="password"
                   required
-                  aria-label="Senha" ref={passwordInput}
-                  autoComplete="current-password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="••••••••"
                   className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                 />
@@ -2616,8 +2643,6 @@ export function OnboardingMandatoView() {
   // Auth branch for accepting deployment invitation (Google or email/password; optional first-access password setup)
   const [creatingPassword, setCreatingPassword] = useState(true);
   const [authEmail, setAuthEmail] = useState("");
-  const [authFirstName, setAuthFirstName] = useState("");
-  const [authLastName, setAuthLastName] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authConfirmPassword, setAuthConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
@@ -2794,11 +2819,6 @@ export function OnboardingMandatoView() {
       setErrorMsg("Informe um e-mail válido e senha com no mínimo 6 caracteres.");
       return;
     }
-    const displayName = requiredAccountName(authFirstName, authLastName);
-    if (!displayName) {
-      setErrorMsg("Informe nome e sobrenome para criar a conta.");
-      return;
-    }
     if (authPassword !== authConfirmPassword) {
       setErrorMsg("A confirmação da senha não confere.");
       return;
@@ -2806,7 +2826,7 @@ export function OnboardingMandatoView() {
     setBusy(true);
     setErrorMsg(null);
     try {
-      await registerWithEmail(authEmail.trim(), authPassword, { sendVerification: false, displayName });
+      await registerWithEmail(authEmail.trim(), authPassword, { sendVerification: false });
       showToast("Senha criada. Agora aceite o convite para entrar no gabinete.", "success");
     } catch (err) {
       if ((err as {code?:string})?.code === 'auth/email-already-in-use') {
@@ -3171,12 +3191,8 @@ export function OnboardingMandatoView() {
                   onChange={(e) => setAuthEmail(e.target.value)}
                   readOnly={inviteChannel === "deployment" && Boolean(inspectedRecipient)}
                   placeholder="E-mail autorizado no convite"
-                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="E-mail autorizado no convite"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                 />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input type="text" required value={authFirstName} onChange={(e) => setAuthFirstName(e.target.value)} placeholder="Nome" autoComplete="given-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
-                  <input type="text" required value={authLastName} onChange={(e) => setAuthLastName(e.target.value)} placeholder="Sobrenome" autoComplete="family-name" className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" />
-                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="password"
@@ -3185,7 +3201,7 @@ export function OnboardingMandatoView() {
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
                     placeholder="Criar senha (mín. 6 caracteres)"
-                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Criar senha (mín. 6 caracteres)"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                   />
                   <input
                     type="password"
@@ -3194,7 +3210,7 @@ export function OnboardingMandatoView() {
                     value={authConfirmPassword}
                     onChange={(e) => setAuthConfirmPassword(e.target.value)}
                     placeholder="Confirmar senha"
-                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Confirmar senha"
+                    className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3226,7 +3242,7 @@ export function OnboardingMandatoView() {
                   onChange={(e) => setAuthEmail(e.target.value)}
                   readOnly={inviteChannel === "deployment" && Boolean(inspectedRecipient)}
                   placeholder="E-mail institucional"
-                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="E-mail institucional"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                 />
                 <input
                   type="password"
@@ -3234,7 +3250,7 @@ export function OnboardingMandatoView() {
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
                   placeholder="Senha"
-                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Senha"
+                  className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
@@ -3495,11 +3511,6 @@ export function OnboardingMandatoView() {
     </div>
   );
 }
-
-const SuperadminConsolePanel = dynamic(
-  () => import("./SuperadminConsolePanel").then(module => module.SuperadminConsolePanel),
-  { loading: () => <LoadingIndicator fullScreen>Carregando console…</LoadingIndicator> },
-);
 
 export function SuperadminConsoleView({ initialTab }: { initialTab?: string }) {
   return <SuperadminConsolePanel initialTab={initialTab} />;

@@ -114,8 +114,6 @@ for (const mobile of [false, true])
       mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
     );
     if (mobile) {
-      // This scenario downloads development chunks through a 200 kB/s connection.
-      test.setTimeout(120_000);
       const network = await page.context().newCDPSession(page);
       await network.send("Network.enable");
       await network.send("Network.emulateNetworkConditions", {
@@ -214,7 +212,7 @@ test("exercício anterior não consulta a baseline corrente", async ({ page }) =
     page.getByRole("heading", { name: "Baseline monitorada", exact: true }),
   ).toBeVisible();
   const before = p.calls.filter((c) => c.data.action === "programAlerts").length;
-  await page.getByRole("combobox",{name:"Exercício do gabinete"}).selectOption("2025");
+  await page.getByRole("button", { name: "2025", exact: true }).click();
   await expect(
     page.getByText("Histórico de alertas indisponível para 2025.", { exact: false }),
   ).toBeVisible();
@@ -236,46 +234,4 @@ test("revogação ao atualizar retira dados previamente carregados", async ({ pa
   await expect(page.getByRole("alert").filter({ hasText: "Acesso revogado" })).toBeVisible();
   await expect(page.getByRole("heading", { name: program.name })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Exportar página CSV" })).toHaveCount(0);
-});
-
-test("foco antecipa o detalhe e o modal reutiliza a leitura sem marcar alertas", async ({ page }) => {
-  const p = await persona(page, permissions, ["budget.programs"], false, service());
-  await p.login("/consulta-programas");
-  const trigger = page.getByRole("button", { name: "Ver detalhes" });
-  const details = () => p.calls.filter(c => c.data.action === "programDetails");
-  await trigger.focus();
-  await expect.poll(() => details().length).toBe(1);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  for (let i = 0; i < 2; i++) {
-    await trigger.click();
-    await expect(page.getByRole("dialog").getByText("Descrição oficial do programa")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(trigger).toBeFocused();
-  }
-  expect(details()).toHaveLength(1);
-  expect(p.calls.some(c => c.data.action === "markNotificationRead")).toBeFalsy();
-  await page.getByRole("button", { name: "Atualizar", exact: true }).last().click();
-  await expect.poll(() => p.calls.filter(c => c.data.action === "programs").length).toBe(2);
-  await trigger.click();
-  await expect(page.getByRole("dialog").getByText("Descrição oficial do programa")).toBeVisible();
-  expect(details()).toHaveLength(2);
-});
-
-test("detalhe pelo alerta não autoriza reutilização no catálogo", async ({ page }) => {
-  const backend = service();
-  const p = await persona(page, permissions, ["budget.programs"], false, (name, data) => {
-    if (data.action === "programDetails" && !data.programNotificationId)
-      return { error: { status: "PERMISSION_DENIED", message: "Vínculo removido" } };
-    return backend(name, data);
-  });
-  await p.login("/alertas-programas");
-  const triggers = page.getByRole("button", { name: "Ver detalhes" });
-  await triggers.first().click();
-  await expect(page.getByRole("dialog").getByText("Descrição oficial do programa")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await triggers.last().click();
-  await expect(page.getByRole("dialog").getByText(/Detalhes do programa indisponíveis/)).toBeVisible();
-  await expect(page.getByText("Descrição oficial do programa")).toHaveCount(0);
-  expect(p.calls.filter(c => c.data.action === "programDetails").map(c => c.data.programNotificationId))
-    .toEqual(["a".repeat(64), undefined]);
 });

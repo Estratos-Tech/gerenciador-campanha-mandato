@@ -3,9 +3,6 @@
 import { AlertCenter } from "../AlertCenter";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useInitialRead } from "@/components/useInitialRead";
-import { integrationHealthOptions, type IntegrationHealthItemDto } from "@/lib/cabinet-query-options";
 import Link from "next/link";
 import {
   Receipt,
@@ -137,7 +134,7 @@ export function RegistrosManuaisView() {
               value={nota}
               onChange={(e) => setNota(e.target.value)}
               placeholder="Descreva a diligência, protocolo ou contato realizado..."
-              className="sm:col-span-2 px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-body-sm" aria-label="Descreva a diligência, protocolo ou contato realizado..."
+              className="sm:col-span-2 px-3 py-2 rounded bg-light-surface dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant text-body-sm"
             />
             <button
               type="submit"
@@ -254,7 +251,7 @@ export function FinanceiroView() {
               value={contractId}
               onChange={(e) => setContractId(e.target.value)}
               placeholder="contractId"
-              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm" aria-label="contractId"
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
             />
             <button
               type="button"
@@ -291,7 +288,7 @@ export function FinanceiroView() {
               value={duplicateId}
               onChange={(e) => setDuplicateId(e.target.value)}
               placeholder="expenseId / duplicateId"
-              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm" aria-label="expenseId / duplicateId"
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-mono text-mono-sm"
             />
             <select
               value={decision}
@@ -306,7 +303,7 @@ export function FinanceiroView() {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Observação da revisão"
-              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm" aria-label="Observação da revisão"
+              className="px-3 py-2 rounded bg-light-surface border border-light-outline-variant text-body-sm"
             />
             <button
               type="button"
@@ -502,6 +499,13 @@ export function ReembolsosView() {
   );
 }
 
+interface IntegrationHealthItemDto {
+  source: "transparencia" | "transferegov" | "parcerias" | "siop_graphql" | "siop_soap";
+  credential: string;
+  lastAttempt: { status: string; checkedAt: string } | null;
+  lastGoodSnapshot: { successAt: string; sourcePublishedAt: string | null } | null;
+}
+
 const SOURCE_LABELS: Record<IntegrationHealthItemDto["source"], string> = {
   transparencia: "Portal da Transparência (CGU)",
   transferegov: "Transferegov",
@@ -539,15 +543,12 @@ export function CertificadoApisView() {
 }
 
 function PersonalSiopSettings() {
-  const { fiscalYear, hasPermission, showToast, markSessionRevoked } = useMandato();
+  const { fiscalYear, hasPermission, showToast } = useMandato();
   const [year, setYear] = useState<number>(Number(fiscalYear) || 2026);
-  const client = useQueryClient();
-  const health = useInitialRead(integrationHealthOptions(year));
-  const [operationLoading, setLoading] = useState(false);
-  const loading = operationLoading || health.isFetching;
-  const [sources, setSources] = useState<IntegrationHealthItemDto[]>(health.data?.sources ?? []);
-  const [graphqlRevision, setGraphqlRevision] = useState<string | null>(health.data?.graphqlRevision ?? null);
-  const [healthLoaded, setHealthLoaded] = useState(Boolean(health.data));
+  const [loading, setLoading] = useState(false);
+  const [sources, setSources] = useState<IntegrationHealthItemDto[]>([]);
+  const [graphqlRevision, setGraphqlRevision] = useState<string | null>(null);
+  const [healthLoaded, setHealthLoaded] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // SIOP GraphQL credentials form
@@ -560,38 +561,47 @@ function PersonalSiopSettings() {
     checkedAt: string;
   } | null>(null);
   const [portalKey, setPortalKey] = useState("");
-  const [portalApi, setPortalApi] = useState<{ credential: string; revision: string | null }>(health.data?.portalApi ?? { credential: "unknown", revision: null });
+  const [portalApi, setPortalApi] = useState<{ credential: string; revision: string | null }>({ credential: "unknown", revision: null });
   const [portalTest, setPortalTest] = useState<{ status: string; checkedAt: string } | null>(null);
 
   const canManage = hasPermission("gabinete.integracoes.manage");
 
-  useEffect(() => {
-    if (health.error) {
-      const error = health.error instanceof BackendCallableError ? health.error : new BackendCallableError("unknown", "Falha ao consultar saúde das integrações.");
-      setErrorMsg(mapReasonToPtBr(error.reason, error.message));
-      if (["permission-denied", "unauthenticated"].includes(error.code) || error.reason === "ACTION_FORBIDDEN") markSessionRevoked();
-      return;
-    }
-    const res = health.data;
-    if (!res) {
-      setSources([]);
-      setHealthLoaded(false);
-      setGraphqlRevision(null);
-      setPortalApi({ credential: "unknown", revision: null });
-      return;
-    }
+  const loadHealth = useCallback(async () => {
+    setLoading(true);
     setErrorMsg(null);
-    setSources(res.sources || []);
-    setHealthLoaded(true);
-    setGraphqlRevision(res.graphqlRevision ?? null);
-    setPortalApi(res.portalApi || { credential: "unknown", revision: null });
-    if (!res.graphqlRevision) setMethod(prev => prev === "clear" ? "token" : prev);
-  }, [health.data, health.error, year, markSessionRevoked]);
+    try {
+      const res = await callCallable<
+        { version: 1; action: "getHealth"; year: number },
+        {
+          version: 1;
+          year: number;
+          sources: IntegrationHealthItemDto[];
+          graphqlRevision: string | null;
+          portalApi?: { credential: string; revision: string | null };
+        }
+      >("mandatoIntegrations", { version: 1, action: "getHealth", year });
+      setSources(res.sources || []);
+      setHealthLoaded(true);
+      const rev = res.graphqlRevision ?? null;
+      setGraphqlRevision(rev);
+      setPortalApi(res.portalApi || { credential: "unknown", revision: null });
+      if (!rev) {
+        setMethod((prev) => (prev === "clear" ? "token" : prev));
+      }
+    } catch (err) {
+      const n =
+        err instanceof BackendCallableError
+          ? err
+          : new BackendCallableError("unknown", "Falha ao consultar saúde das integrações.");
+      setErrorMsg(mapReasonToPtBr(n.reason, n.message));
+    } finally {
+      setLoading(false);
+    }
+  }, [year]);
 
-  async function loadHealth() {
-    await client.invalidateQueries({ queryKey: ["integration-health"], refetchType: "none" });
-    await health.refetch();
-  }
+  useEffect(() => {
+    void loadHealth();
+  }, [loadHealth]);
 
   async function handleSaveCredentials(e: React.FormEvent) {
     e.preventDefault();

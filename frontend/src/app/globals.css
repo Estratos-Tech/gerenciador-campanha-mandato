@@ -24,25 +24,16 @@
     background-size: auto, auto, 48px 48px, 48px 48px;
   }
   .dark .surface-texture {
-    background-color: #070B16;
-    background-image:
-      radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem),
-      radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem),
-      linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
-    background-size: auto, auto, 48px 48px, 48px 48px;
-  }
-  body.surface-texture {
-    background-color: #EDF3F8;
-    background-image:
-      radial-gradient(circle at 86% 6%, rgba(10, 42, 114, 0.16), transparent 36rem),
-      radial-gradient(circle at 12% 78%, rgba(114, 154, 250, 0.18), transparent 30rem),
-      linear-gradient(to right, rgba(10, 42, 114, 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(10, 42, 114, 0.04) 1px, transparent 1px);
-    background-size: auto, auto, 48px 48px, 48px 48px;
+    background:
+      radial-gradient(ellipse at 50% 37%, #1A3472 0%, #101D3C 31%, transparent 69%),
+      #070B16;
     background-attachment: fixed;
   }
-  .dark body.surface-texture {
+  body.surface-texture:has([data-research-design="figma-22-853"]) {
+    background: linear-gradient(135deg, #f1f3f5 0%, #dce2e9 55%, #e9edf2 100%);
+    background-attachment: fixed;
+  }
+  .dark body.surface-texture:has([data-research-design="figma-22-853"]) {
     background: linear-gradient(135deg, #070b16 0%, #101d3c 55%, #0d172b 100%);
     background-attachment: fixed;
   }
@@ -56,8 +47,7 @@
   .shadow-soft-btn { box-shadow: var(--mp-shadow-control); }
   .atomic-border { border: 1px solid var(--mp-atomic-border); }
 
-  .prime-gradient { background: linear-gradient(125deg, #071E52 0%, #0A2A72 58%, #1D4ED8 100%); color: var(--mp-primary-text); }
-  .dark .prime-gradient { background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%); color: var(--color-dark-on-primary); }
+  .prime-gradient { background: var(--mp-primary-fill); color: var(--mp-primary-text); }
 
   .result-hero {
     background: linear-gradient(125deg, #071E52, #0A2A72);
@@ -189,85 +179,4 @@
 @keyframes mpShimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-@layer utilities {
-  /* C12 variants exported from the original Stitch project. */
-  .umbrella-stitch-shell {
-    margin: 8px;
-    min-height: calc(100vh - 16px);
-    border-radius: 20px;
-  }
-  @media (min-width: 1024px) {
-    .umbrella-stitch-shell {
-      margin: 12px;
-      min-height: calc(100vh - 24px);
-      border-radius: 22px;
-    }
-  }
-  .dark body.surface-texture:has(.umbrella-stitch-shell, #leader-context) {
-    background-color: #070B16;
-    background-image: radial-gradient(circle at 72% 12%, rgba(39, 72, 148, 0.36), transparent 34rem), radial-gradient(circle at 18% 78%, rgba(91, 65, 168, 0.20), transparent 30rem), linear-gradient(to right, rgba(114, 154, 250, 0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(114, 154, 250, 0.055) 1px, transparent 1px);
-    background-size: auto, auto, 48px 48px, 48px 48px;
-  }
-  .leadership-stitch-shell main .card-surface {
-    background: var(--color-light-surface);
-    backdrop-filter: none;
-  }
-  .dark .leadership-stitch-shell main .card-surface {
-    background: var(--color-dark-surface);
-  }
-  .dark .frosted-screen-container.umbrella-stitch-shell {
-    background: linear-gradient(150deg, rgba(13, 23, 43, 0.68) 0%, rgba(7, 11, 22, 0.56) 100%);
-    border: 1px solid rgba(166, 197, 255, 0.16);
-    box-shadow: 0 16px 48px rgba(2, 6, 21, 0.55), inset 0 1px 0 rgba(166, 197, 255, 0.22);
-  }
-  .dark .umbrella-member-list .umbrella-member-row { border-color: var(--color-dark-outline-variant); }
-  .dark body:has(.umbrella-stitch-shell) .prime-gradient {
-    background: linear-gradient(125deg, #1E3A8A 0%, #1D4ED8 55%, #2563EB 100%);
-    color: var(--color-light-on-primary);
-  }
-  .umbrella-stitch-shell .rounded { border-radius: 10px; }
-  @media (max-width: 1023px) {
-    .umbrella-stitch-shell .umbrella-invite-button { border-radius: 9999px; padding: 6px 12px; }
-  }
-  @media (min-width: 1024px) {
-    .umbrella-member-list {
-      border-radius: 18px;
-      overflow-x: auto;
-      background: color-mix(in srgb, var(--color-light-surface) 85%, transparent);
-      border: 1px solid var(--color-light-outline-variant);
-      box-shadow: 0 1px 2px rgba(10,42,114,.08), 0 8px 20px rgba(10,42,114,.06);
-    }
-    .dark .umbrella-member-list { background: color-mix(in srgb, var(--color-dark-surface) 85%, transparent); border-color: var(--color-dark-outline-variant); }
-    .umbrella-member-list .umbrella-member-row { background: transparent; border: 0; border-bottom: 1px solid var(--color-light-outline-variant); border-radius: 0; box-shadow: none; }
-  }
-  .dark .umbrella-stitch-shell .card-surface {
-    background: color-mix(in srgb, var(--color-dark-surface) 85%, transparent);
-  }
-
-}
-
-/* Stitch uses opaque cards inside the leadership slot and a translucent navigation rail. */
-.leadership-stitch-shell main .mp-panel {
-  --mp-panel-fill: var(--color-light-surface);
-  backdrop-filter: none;
-}
-.dark .leadership-stitch-shell main .mp-panel {
-  --mp-panel-fill: var(--color-dark-surface);
-}
-.frosted-screen-container.public-event-registration {
-  inline-size: 100%;
-  max-inline-size: 42rem;
-  min-block-size: calc(100dvh - 16px);
-  margin: 8px auto;
-  border-radius: 18px;
-  overflow: clip;
-  backdrop-filter: blur(22px) saturate(135%);
-}
-
-/* Os gradientes dos eventos mantêm o rótulo branco nos dois temas. */
-.prime-gradient.event-primary,
-.dark .prime-gradient.event-primary {
-  color: #fff;
 }

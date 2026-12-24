@@ -32,4 +32,4 @@ Portas, arquivos e limites estão em [Operação](../docs/operations.md#desenvol
 
 ## Design system
 
-A fonte visual exclusiva é o projeto original Stitch DESIGN_V2, conforme o [fluxo obrigatório](../DESIGN.md). A implementação compartilhada está em `src/design-system/`; sua origem nos quadros Figma é histórica. Importe seus componentes de `@/design-system`; `SpatialPrimitives` preserva os consumidores existentes. Tokens, variantes e mapeamento dos nós estão no [guia do design system](../docs/frontend-design-system.md).
+O padrão visual vigente está em `src/design-system/`, derivado dos cinco quadros selecionados no Figma. Importe seus componentes de `@/design-system`; `SpatialPrimitives` preserva os consumidores existentes. Tokens, variantes e mapeamento dos nós estão no [guia do design system](../docs/frontend-design-system.md).

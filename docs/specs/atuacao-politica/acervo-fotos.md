@@ -2,7 +2,7 @@
 
 **Entrada no menu** `/acervo-fotos`. **Destino da jornada** `/eventos/acervo?event=<id>`.
 
-A galeria paginada consulta as fotos do evento. O envio aceita JPEG e PNG de até 2 MiB por foto, com declaração de consentimento e seleção manual de inscritos. O acesso à imagem usa um link temporário para a geração autorizada. O cenário AP11 em `frontend/e2e/ap11-ap12.spec.ts` cobre a jornada com dados sintéticos.
+A prévia filtra gradientes por cidade. O C08 autoriza bytes por evento e geração da foto.
 
 ## Cartão do Trello e checklists por etapa
 

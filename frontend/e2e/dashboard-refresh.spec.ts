@@ -20,14 +20,14 @@ test("Dashboard coleta o ano da barra superior e acompanha o progresso até rele
   await fixture.login("/dashboard");
   const refresh = page.getByRole("button", { name: "Atualizar", exact: true });
   await expect(refresh).toBeEnabled();
-  await page.getByRole("combobox", {name:"Exercício do gabinete"}).selectOption("2025");
+  await page.getByRole("button", { name: "2025", exact: true }).click();
   await expect.poll(() => fixture.calls.some(call => call.data.action === "savedDashboard" && call.data.filter.year === 2025)).toBe(true);
   await expect(refresh).toBeEnabled();
   const searches = fixture.calls.filter(call => call.data.action === "savedDashboard").length;
   await refresh.click();
   await expect(page.getByRole("button", { name: "Atualizando…", exact: true })).toBeDisabled();
   await expect(page.getByRole("progressbar", { name: "Progresso da atualização do retrato" })).toHaveAttribute("value", "4");
-  await expect(page.getByRole("combobox", {name:"Exercício do gabinete"})).toBeDisabled();
+  await expect(page.getByRole("button", { name: "2026", exact: true })).toBeDisabled();
   expect(fixture.calls.filter(call => call.data.action === "sync").map(call => call.data.year)).toEqual([2025]);
   release();
   await expect(refresh).toBeEnabled();

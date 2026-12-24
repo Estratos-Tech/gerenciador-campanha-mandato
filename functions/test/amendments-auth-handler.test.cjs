@@ -15,7 +15,8 @@ test('benchmark C05 revalida identidade e acesso e usa somente cota RP6 confirma
  await user.set({active:true,role:'admin',tenantId:tenant});
  const scope=db.collection('amendmentMonitors').doc(tenant).collection('scopes').doc(amendmentScopeHash(2026,'9999'));
  await scope.set({year:2026,authorCode:'9999',schemaVersion:2,generatedAt:Timestamp.now(),sourceStatuses:{siop:'ok'}});
- await scope.collection('sources').doc('siop').set({status:'ok'});
+ const siopSuccessAt=Timestamp.fromMillis(Date.now()-60*60*1000);
+ await scope.collection('sources').doc('siop').set({status:'ok',successAt:siopSuccessAt});
  for(const [i,rp,budgetAmount] of [[1,'RP6',100],[2,'RP7',900]]){
   const amendment=`20269999000${i}`,row={source:'siop',id:'budget-'+i,amendment,year:2026,rp,budgetAmount,
    budgetProgrammingCode:'p',budgetClassificationCode:'c',beneficiary:'',status:'Indicada',date:'',amount:null,payment:false,detail:''};
@@ -25,7 +26,7 @@ test('benchmark C05 revalida identidade e acesso e usa somente cota RP6 confirma
  let calls=0;
  position.housePosition=async(year,current,author,quota)=>{calls++;assert.equal(quota,100);assert.equal(author,'9999');return {status:'available',rank:1};};
  try{
-  const result=await handleAmendments(request);assert.equal(result.rank,1);assert.ok(result.quotaGeneratedAt);
+  const result=await handleAmendments(request);assert.equal(result.rank,1);assert.equal(result.quotaGeneratedAt,siopSuccessAt.toDate().toISOString());
   position.housePosition=async()=>{await user.update({active:false});return {status:'available',rank:1};};
   await assert.rejects(handleAmendments(request),{code:'permission-denied'});
   await user.update({active:true});
@@ -35,11 +36,8 @@ test('benchmark C05 revalida identidade e acesso e usa somente cota RP6 confirma
   assert.equal((await handleAmendments(request)).status,'unavailable');
   await scope.update({sourceStatuses:{siop:'partial'}});
   await scope.collection('sources').doc('siop').update({status:'partial'});
-  position.housePosition=async(_year,_current,_author,quota)=>{
-   calls++;assert.equal(quota,0);return {status:'available',rank:1,paidPercentage:null};
-  };
-  const withoutQuota=await handleAmendments(request);
-  assert.equal(withoutQuota.rank,1);assert.equal(withoutQuota.paidPercentage,null);assert.equal(calls,2);
+  position.housePosition=async()=>{calls++;throw Error('Comparação pública simulada indisponível');};
+  assert.equal((await handleAmendments(request)).rank,null);assert.equal(calls,2);
  }finally{position.housePosition=original;}
 });
 test('resumo territorial C05 cobre todo o recorte antes da paginação e respeita filtros e tenant',async()=>{
@@ -198,28 +196,4 @@ test('payment notifications preserve read state on repeated events and carry the
   publicPortal.collectPublicPortal=async()=>{throw new Error('Fonte indisponível');};await expireTransparency();await call({action:'sync'});
   const preserved=await call({action:'unifiedSearch',filter:{year:2025,page:1}});assert.equal(preserved.total,1);assert.equal(preserved.cacheStatus,'partial');assert.equal(preserved.rows[0].amendment,row.amendment);
  }finally{Object.assign(core,{json:saved.json,transferPages:saved.transferPages,siop:saved.siop,transferegov:saved.transferegov});publicPortal.collectPublicPortal=saved.collectPublicPortal;publicTransfers.publicPlanHistory=saved.publicPlanHistory;collective.collectiveMonitor=saved.collective;parcerias.operationalParcerias=saved.parcerias;discricionarias.collectDiscretionaryProposals=saved.discricionarias;impedimentos.publicImpediments=saved.impedimentos;Object.assign(programs,{transferPrograms:saved.transferPrograms,addExplicitProgramMatches:saved.addExplicitProgramMatches});await db.collection('users').doc(uid).update({tenantId:a});}
-});
-
-test('catálogo recebe UF legada na projeção autorizada e descarta resposta após revogação', async t => {
-  const programs = require('../lib/transfer-programs');
-  const tenant = prefix+'catalog', operator = prefix+'reader';
-  const user = db.collection('users').doc(operator);
-  await user.set({active:true, role:'admin', tenantId:tenant});
-  await db.collection('tenants').doc(tenant).set({
-    status:'active', tseUf:'ro', parliamentarian:{name:'AUTORIA SINTÉTICA', budgetAuthorCode:'9999'},
-  });
-  const call = () => handleAmendments({auth:{uid:operator, token:{}}, data:{
-    tenantId:tenant, action:'programs', filter:{year:2026, geographicScope:'own', states:['SP']},
-  }});
-  let revoke = false;
-  t.mock.method(programs, 'searchTransferPrograms', async (_, states) => {
-    assert.deepEqual(states, ['RO']);
-    if (revoke) await user.update({active:false});
-    return {rows:[], total:0, page:1};
-  });
-  t.mock.method(programs, 'addExplicitProgramMatches', async rows => rows);
-  t.mock.method(require('../lib/amendments-core'), 'siop', async () => []);
-  assert.equal((await call()).scopeLabel, 'RO');
-  revoke = true;
-  await assert.rejects(call(), {code:'permission-denied'});
 });

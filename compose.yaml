@@ -1,7 +1,6 @@
 name: campanha-fns-fontes-publicas
 services:
   functions:
-    restart: unless-stopped
     build:
       context: .
       target: functions-emulator
@@ -39,7 +38,7 @@ services:
       target: development
     init: true
     ports:
-      - "${FRONTEND_DEV_BIND_IP:-127.0.0.1}:${FRONTEND_DEV_PORT:-5173}:5173"
+      - "${FRONTEND_DEV_BIND_IP:-127.0.0.1}:${FRONTEND_DEV_PORT:-5173}:3000"
     env_file:
       - path: ${FRONTEND_DEV_ENV_FILE:-./frontend/.env.local}
         required: false

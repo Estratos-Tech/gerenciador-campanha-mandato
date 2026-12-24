@@ -4,20 +4,65 @@ import { AlertCenter } from "./AlertCenter";
 import { useAlertAccess } from "@/lib/backend/alerts";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 
+import { DiretorioLiderancasView } from "./screens/LeaderDirectoryViews";
+import { PerfilLiderancaView } from "./screens/LeaderProfileView";
+import { CadastroLiderancaView, LeaderCreationReceipt } from "./screens/LeaderRegistrationView";
 import { leadershipRead } from "@/lib/backend/political-directory";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
-import { FinanceLegacyPreview } from "@/components/screens/FinanceLegacyPreview";
-import { CadastroLiderancaView, LeaderCreationReceipt } from "./screens/LeaderRegistrationView";
 import React, { Suspense } from "react";
-import { UmbrellaView, UmbrellaInvitationView } from "@/components/screens/UmbrellaView";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Landmark, LogOut, Moon, Shield, Sun } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConsultaProgramasView, AlertasProgramasView } from "@/components/screens/ProgramsViews";
+import { FinanceLegacyPreview } from "@/components/screens/FinanceLegacyPreview";
+import { StrategyView } from "@/components/screens/StrategyView";
+import { ElectoralPlansPanel } from "@/components/integration/ElectoralPlansPanel";
 import { useMandato } from "@/components/MandatoProvider";
 import { ALL_SCREENS } from "@/lib/navigation";
 import { GlassPanel } from "@/components/ui/SpatialPrimitives";
+import {
+  DashboardExecutivoView,
+  PosicaoCamaraView,
+  RestosAPagarView,
+} from "@/components/screens/BudgetCoreViews";
+import { BeneficiariosEntidadesView } from "@/components/screens/BeneficiariesView";
+import { AcompanhamentoKanbanView } from "@/components/screens/AmendmentTrackingView";
+import { ConsultaEmendasConnectedView, DetalheEmendaConnectedView } from "@/components/screens/AmendmentsConnectedViews";
+import {
+  AlertasExecucaoView,
+  CertificadoApisView,
+  EmpenhosOrdensView,
+  FinanceiroView,
+  PagamentosView,
+  ReembolsosView,
+  RegistrosManuaisView,
+} from "@/components/screens/FinanceAndOpsViews";
+import { CadastroProposicaoView } from "@/components/screens/LegislativeDraftsView";
+import { MonitoramentoLegislativoView, ProducaoLegislativaView } from "@/components/screens/LegislativeOfficialViews";
+import { LegislativeResearchView } from "@/components/screens/LegislativeResearchView";
+import {
+  MapaTerritorialView,
+  MeuResultadoView,
+  Resultados2026View,
+} from "@/components/screens/ResultsAndMapViews";
+import {
+  AgendaEventosView,
+  AgendaOficialView,
+  AnotacoesEventoView,
+  CadastroEventoView,
+  CartaoQrAssessorView,
+  DetalheEventoView,
+  InscricaoPublicaView,
+  ModoRecepcaoView,
+  PortariaCheckinView,
+} from "@/components/screens/EventsAndAgendaViews";
+import {
+  AcervoFotosView,
+  ComunicacaoSegmentadaView,
+  ResumoTerritorialDiscursoView,
+  RetrospectivaRelatoriosView,
+} from "@/components/screens/OutreachAndCommsViews";
 import {
   AiMandatoCoachView,
   AppShellC02View,
@@ -28,44 +73,6 @@ import {
   SuperadminConsoleView,
 } from "@/components/screens/CabinetAndSystemViews";
 
-const DiretorioLiderancasView = React.lazy(() => import("./screens/LeaderDirectoryViews").then(m => ({ default: m.DiretorioLiderancasView })));
-const PerfilLiderancaView = React.lazy(() => import("./screens/LeaderProfileView").then(m => ({ default: m.PerfilLiderancaView })));
-const StrategyView = React.lazy(() => import("@/components/screens/StrategyView").then(m => ({ default: m.StrategyView })));
-const ElectoralPlansPanel = React.lazy(() => import("@/components/integration/ElectoralPlansPanel").then(m => ({ default: m.ElectoralPlansPanel })));
-const DashboardExecutivoView = React.lazy(() => import("@/components/screens/BudgetCoreViews").then(m => ({ default: m.DashboardExecutivoView })));
-const PosicaoCamaraView = React.lazy(() => import("@/components/screens/BudgetCoreViews").then(m => ({ default: m.PosicaoCamaraView })));
-const RestosAPagarView = React.lazy(() => import("@/components/screens/BudgetCoreViews").then(m => ({ default: m.RestosAPagarView })));
-const BeneficiariosEntidadesView = React.lazy(() => import("@/components/screens/BeneficiariesView").then(m => ({ default: m.BeneficiariosEntidadesView })));
-const AcompanhamentoKanbanView = React.lazy(() => import("@/components/screens/AmendmentTrackingView").then(m => ({ default: m.AcompanhamentoKanbanView })));
-const ConsultaEmendasConnectedView = React.lazy(() => import("@/components/screens/AmendmentsConnectedViews").then(m => ({ default: m.ConsultaEmendasConnectedView })));
-const DetalheEmendaConnectedView = React.lazy(() => import("@/components/screens/AmendmentsConnectedViews").then(m => ({ default: m.DetalheEmendaConnectedView })));
-const AlertasExecucaoView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.AlertasExecucaoView })));
-const CertificadoApisView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.CertificadoApisView })));
-const EmpenhosOrdensView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.EmpenhosOrdensView })));
-const FinanceiroView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.FinanceiroView })));
-const PagamentosView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.PagamentosView })));
-const ReembolsosView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.ReembolsosView })));
-const RegistrosManuaisView = React.lazy(() => import("@/components/screens/FinanceAndOpsViews").then(m => ({ default: m.RegistrosManuaisView })));
-const CadastroProposicaoView = React.lazy(() => import("@/components/screens/LegislativeDraftsView").then(m => ({ default: m.CadastroProposicaoView })));
-const MonitoramentoLegislativoView = React.lazy(() => import("@/components/screens/LegislativeOfficialViews").then(m => ({ default: m.MonitoramentoLegislativoView })));
-const LegislativeResearchView = React.lazy(() => import("@/components/screens/LegislativeResearchView").then(m => ({ default: m.LegislativeResearchView })));
-const MapaTerritorialView = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.MapaTerritorialView })));
-const MeuResultadoView = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.MeuResultadoView })));
-const Resultados2026View = React.lazy(() => import("@/components/screens/ResultsAndMapViews").then(m => ({ default: m.Resultados2026View })));
-const AgendaEventosView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AgendaEventosView })));
-const OfficialAgendaConnectedView = React.lazy(() => import("@/components/screens/OfficialAgendaConnectedView").then(m => ({ default: m.OfficialAgendaConnectedView })));
-const InscricaoPublicaView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.InscricaoPublicaView })));
-const AdvisorIntakeView = React.lazy(() => import("@/components/screens/PoliticalIntakeViews").then(m => ({ default: m.AdvisorIntakeView })));
-const PublicIntakeView = React.lazy(() => import("@/components/screens/PoliticalIntakeViews").then(m => ({ default: m.PublicIntakeView })));
-const ReceptionView = React.lazy(() => import("@/components/screens/PoliticalReceptionView").then(m => ({ default: m.ReceptionView })));
-const AnotacoesEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.AnotacoesEventoView })));
-const CadastroEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.CadastroEventoView })));
-const DetalheEventoView = React.lazy(() => import("@/components/screens/EventsAndAgendaViews").then(m => ({ default: m.DetalheEventoView })));
-const PortariaNominalView = React.lazy(() => import("@/components/screens/EventOperations").then(m => ({ default: m.PortariaNominalView })));
-const AcervoFotosView = React.lazy(() => import("@/components/screens/EventOperations").then(m => ({ default: m.AcervoFotosView })));
-const ComunicacaoSegmentadaView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.ComunicacaoSegmentadaView })));
-const ResumoTerritorialDiscursoView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.ResumoTerritorialDiscursoView })));
-const RetrospectivaRelatoriosView = React.lazy(() => import("@/components/screens/OutreachAndCommsViews").then(m => ({ default: m.RetrospectivaRelatoriosView })));
 const OfficialNewsView = React.lazy(() => import("@/components/screens/OfficialNewsView"));
 
 function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; support: boolean }) {
@@ -149,7 +156,9 @@ function GestaoAcessosEntry({ workspace, support }: { workspace: boolean; suppor
 // The imported screens that still use fixtures or lack a compatible API remain
 // available in source for their integration stages.
 const pendingScreens = new Set([
-  "comunicacao-segmentada",
+  "inscricao-publica", "cartao-qr-assessor", "portaria-checkin", "modo-recepcao",
+  "agenda-eventos", "cadastro-evento", "detalhe-evento", "anotacoes-evento",
+  "acervo-fotos", "comunicacao-segmentada",
   "financeiro", "pagamentos", "reembolsos",
   "resumo-territorial-discurso",
   "registros-manuais",
@@ -231,14 +240,10 @@ export function ScreenRouter({
   const verified = Boolean(user && accessContext?.uid === user.uid);
   const platform = verified && accessContext?.platformAdmin && accessContext.capabilities.includes("platform.enter");
   const screen = ALL_SCREENS.find(item => item.id === slug);
-  const destinationAllowed = Boolean(screen && (
-    (screen.destinationId && navigationContext?.destinationIds.includes(screen.destinationId)) ||
-    (slug === "pesquisa-legislativa" && navigationContext?.destinationIds.includes("legislative.production"))
-  ));
   const workspace = Boolean(verified && accessContext?.workspace?.authorizationMode === "c02-v2" &&
     accessContext.capabilities.includes("workspace.enter") &&
     accessContext.workspace.tenantId === navigationContext?.tenantId &&
-    screen && (slug === "meu-perfil" || destinationAllowed || slug === "app-shell"));
+    screen && (slug === "meu-perfil" || (screen.destinationId ? navigationContext?.destinationIds.includes(screen.destinationId) : slug === "app-shell")));
 
   switch (slug) {
     case "entrar":
@@ -252,26 +257,13 @@ export function ScreenRouter({
         <Suspense
           fallback={<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>}
         >
-          <GestaoAcessosEntry
-            workspace={workspace}
-            support={Boolean(platform && supportToken)}
-          />
+          <GestaoAcessosEntry workspace={workspace} support={Boolean(platform && supportToken)} />
         </Suspense>
       );
     case "superadmin-console":
-      return (
-        <SuperadminConsoleView
-          key={user?.uid ?? "anonymous"}
-          initialTab={routeParams?.tab}
-        />
-      );
+      return <SuperadminConsoleView key={user?.uid ?? "anonymous"} initialTab={routeParams?.tab} />;
   }
 
-  if (slug === "inscricao-publica")
-    return <Suspense fallback={<WorkspaceLoading />}><InscricaoPublicaView key={routeParams?.token} token={routeParams?.token} /></Suspense>;
-  if (slug === "cartao-qr-assessor" && routeParams?.token)
-    return <Suspense fallback={<WorkspaceLoading />}><PublicIntakeView key={routeParams.token} token={routeParams.token} /></Suspense>;
-  if (slug === "ativar-guarda-chuva") return <UmbrellaInvitationView/>;
   if (slug === "central-alertas") {
     if (!authReady || accessLoading) return <WorkspaceLoading />;
     if (accessError) return <AccessStatus />;
@@ -283,8 +275,7 @@ export function ScreenRouter({
     if (!authReady || accessLoading) return <WorkspaceLoading />;
     if (accessError) return <AccessStatus />;
     if (!verified || !accessContext?.workspace || accessContext.workspace.authorizationMode !== "c02-v2" ||
-        !accessContext.capabilities.includes("workspace.enter") || accessContext.workspace.tenantId !== navigationContext?.tenantId ||
-        !navigationContext?.effectivePermissionIds.includes("orcamento.financeiro.read"))
+        !accessContext.capabilities.includes("workspace.enter") || accessContext.workspace.tenantId !== navigationContext?.tenantId)
       return <UnavailableScreen denied />;
     return <AppShell><FinanceLegacyPreview /></AppShell>;
   }
@@ -302,22 +293,11 @@ export function ScreenRouter({
   const ownReceipt = canWriteLeadership && receipt?.resourceId === routeParams?.leaderId ? receipt : null;
   if ((isRegistration && !canWriteLeadership) || (isLeadershipRoute && !canReadLeadership &&
       (slug !== "perfil-lideranca" || !ownReceipt))) return <UnavailableScreen denied />;
-  const requiredAction: Record<string, string> = {
-    "cadastro-evento": "politica.eventos.write",
-    "anotacoes-evento": "politica.eventos.ata.read",
-    "cartao-qr-assessor": canWriteLeadership ? leadershipWrite : leadershipRead,
-    pagamentos: "orcamento.financeiro.read",
-    reembolsos: "orcamento.financeiro.read",
-  };
-  if (requiredAction[slug] && !navigationContext?.effectivePermissionIds.includes(requiredAction[slug]))
-    return <UnavailableScreen denied />;
   if (pendingScreens.has(slug)) return <AppShell><IntegrationScreen /></AppShell>;
 
   // Telas internas dentro do AppShell
   const content = (() => {
     switch (slug) {
-      case "guarda-chuva":
-        return <UmbrellaView key={`${user?.uid ?? "anonymous"}:${navigationContext?.tenantId ?? "none"}`} />;
       case "dashboard":
       case "dashboard-executivo":
         return <DashboardExecutivoView />;
@@ -351,6 +331,8 @@ export function ScreenRouter({
         return <ReembolsosView />;
       case "certificado-apis":
         return <CertificadoApisView />;
+      case "producao-legislativa":
+        return <ProducaoLegislativaView />;
       case "comunicacao-noticias":
         return <Suspense fallback={<LoadingIndicator fullScreen>Carregando página…</LoadingIndicator>}><OfficialNewsView /></Suspense>;
       case "pesquisa-legislativa":
@@ -374,12 +356,7 @@ export function ScreenRouter({
       case "mapa-territorial":
         return <MapaTerritorialView />;
       case "agenda-oficial":
-        return <OfficialAgendaConnectedView />;
-      case "cartao-qr-assessor":
-        return <AdvisorIntakeView />;
-      case "modo-recepcao":
-        return canReadLeadership ? <DiretorioLiderancasView initialReceptionOpen /> : <ReceptionView compact />;
-
+        return <AgendaOficialView />;
       case "agenda-eventos":
         return <AgendaEventosView />;
       case "cadastro-evento":
@@ -399,8 +376,6 @@ export function ScreenRouter({
           : <DiretorioLiderancasView />;
       case "acervo-fotos":
         return <AcervoFotosView />;
-      case "portaria-checkin":
-        return <Suspense fallback={<WorkspaceLoading />}><PortariaNominalView /></Suspense>;
       case "comunicacao-segmentada":
         return <ComunicacaoSegmentadaView />;
       case "resumo-territorial-discurso":
@@ -420,11 +395,5 @@ export function ScreenRouter({
     }
   })();
 
-  return (
-    <AppShell>
-      <Suspense fallback={<LoadingIndicator>Carregando página…</LoadingIndicator>}>
-        {content}
-      </Suspense>
-    </AppShell>
-  );
+  return <AppShell>{content}</AppShell>;
 }

@@ -231,7 +231,7 @@ export function useAlertSummary() {
       queryKey: [...access.scope, "summary", provider],
       staleTime: 60_000,
       refetchOnWindowFocus: "always" as const,
-      refetchOnMount: true,
+      refetchOnMount: "always" as const,
       enabled:
         provider === "mandate"
           ? access.origins.includes("official")
@@ -300,34 +300,6 @@ export function useAlertSummary() {
       ),
   };
 }
-export function alertFeedOptions(
-  scope: unknown[],
-  platform: boolean,
-  origin: AlertOrigin,
-  filters: Record<string, unknown> = {},
-) {
-  const filter = origin === "deliveries" ? filters : {};
-  return {
-    queryKey: [...scope, "feed", origin, filter],
-    staleTime: 60_000,
-    refetchOnWindowFocus: "always" as const,
-    refetchOnMount: "always" as const,
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }: { pageParam: string | null }) => {
-      const result = await alertRequest(origin, "page", platform, {
-        ...filter,
-        ...(pageParam ? { cursor: pageParam } : {}),
-      });
-      if (!Array.isArray(result.events)) throw Error("Lista de alertas incompatível.");
-      return {
-        ...result,
-        events: result.events.map((event: any) => normalize(origin, event)),
-      } as AlertPage;
-    },
-    getNextPageParam: (page: AlertPage) => page.nextCursor,
-  };
-}
-
 export function useAlertFeeds(
   visible: AlertOrigin[],
   filters: Record<string, unknown> = {},
@@ -335,10 +307,28 @@ export function useAlertFeeds(
   const access = useAlertAccess(),
     client = useQueryClient();
   function useFeed(origin: AlertOrigin) {
+    const filter = origin === "deliveries" ? filters : {};
     // Fixed hook order; only requested origins load pages.
     return useInfiniteQuery({
-      ...alertFeedOptions(access.scope, access.platform, origin, filters),
+      queryKey: [...access.scope, "feed", origin, filter],
       enabled: access.origins.includes(origin) && visible.includes(origin),
+      staleTime: 60_000,
+      refetchOnWindowFocus: "always" as const,
+      refetchOnMount: "always" as const,
+      initialPageParam: null as string | null,
+      queryFn: async ({ pageParam }) => {
+        const result = await alertRequest(origin, "page", access.platform, {
+          ...filter,
+          ...(pageParam ? { cursor: pageParam } : {}),
+        });
+        if (!Array.isArray(result.events))
+          throw Error("Lista de alertas incompatível.");
+        return {
+          ...result,
+          events: result.events.map((event: any) => normalize(origin, event)),
+        } as AlertPage;
+      },
+      getNextPageParam: (page) => page.nextCursor,
     });
   }
   const a = useFeed("amendments"),

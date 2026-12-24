@@ -15,7 +15,6 @@ function service() {
   return (name: string, data: { action: string; cursor?: string; category?: string }) => {
     if (name !== "mandatoNews") return;
     switch (data.action) {
-      case "alertSummary": return {result:{version:1,unread:marked?0:1}};
       case "state":
         return {
           result: {
@@ -95,7 +94,7 @@ for (const [scenario, permissions] of [
     await page.goto("/agenda-eventos");
     await expect(page.getByRole("navigation", { name: "Macroáreas" })).toBeVisible();
     await expect(page.locator('a[href="/comunicacao"]')).toHaveCount(0);
-    expect(p.calls.filter(c => c.name === "mandatoNews").every(c => permissions.some(permission => permission === read) && c.data.action === "alertSummary")).toBe(true);
+    expect(p.calls.some((c) => c.name === "mandatoNews")).toBe(false);
   });
 }
 for (const mobile of [false, true]) {
@@ -133,7 +132,7 @@ for (const mobile of [false, true]) {
       expect(
         p.calls
           .filter((c) => c.name === "mandatoNews")
-          .every((c) => ["publicationPage", "state", "alertSummary"].includes(c.data.action)),
+          .every((c) => ["publicationPage", "state"].includes(c.data.action)),
       ).toBe(true);
       await page.getByRole("button", { name: "Próxima página" }).focus();
       await page.keyboard.press("Enter");
@@ -292,130 +291,3 @@ for (const [grant, control] of [
     );
   });
 }
-
-test("menu antecipa publicações e estado salvo em paralelo sem buscar notícias na web", async ({ page }) => {
-  let release!: () => void;
-  const pending = new Promise<void>(resolve => { release = resolve; });
-  const news = service();
-  const operator = await persona(page, [...grants, "politica.liderancas.read"], [destination, "political.leaders"], false, async (name, data) => {
-    if (name === "mandatoPolitical" && data.action === "listLeaders") return {
-      result: { version: 1, items: [], nextAfterId: null, scanned: 0, total: null, filterScope: "SCAN_WINDOW" },
-    };
-    if (name === "mandatoNews" && data.action === "publicationPage") await pending;
-    return news(name, data);
-  });
-  await operator.login("/diretorio-liderancas");
-  await expect(page.getByRole("heading", { name: "Recepção e Carômetro" })).toBeVisible();
-  const target = page.getByRole("link", { name: "Notícias e Falas", exact: true }).first();
-  await target.hover();
-  try {
-    await expect.poll(() => operator.calls.filter(call => call.name === "mandatoNews" && call.data.action === "publicationPage")).toHaveLength(1);
-    await expect.poll(() => operator.calls.filter(call => call.name === "mandatoNews" && call.data.action === "state")).toHaveLength(1);
-    await expect(page.getByRole("heading", { name: "Recepção e Carômetro" })).toBeVisible();
-    await target.click();
-  } finally { release(); }
-  await expect(page.getByText("Publicação de teste · Dr. Fernando Máximo")).toBeVisible();
-  expect(operator.calls.filter(call => call.name === "mandatoNews" && call.data.action === "publicationPage")).toHaveLength(1);
-  expect(operator.calls.filter(call => call.name === "mandatoNews" && call.data.action === "state")).toHaveLength(1);
-  expect(operator.calls.some(call => call.name === "mandatoNews" && ["webNews", "preferences", "deliveries", "searchLogs", "runNow", "readAll"].includes(call.data.action))).toBe(false);
-});
-
-test("recusa da consulta antecipada bloqueia Notícias após a navegação", async ({ page }) => {
-  let release!: () => void;
-  const pending = new Promise<void>(resolve => { release = resolve; });
-  const destinations = [destination, "political.leaders"];
-  const news = service();
-  const operator = await persona(page, [read, "politica.liderancas.read"], destinations, false, async (name, data) => {
-    if (name === "mandatoPolitical" && data.action === "listLeaders") return {
-      result: { version: 1, items: [], nextAfterId: null, scanned: 0, total: null, filterScope: "SCAN_WINDOW" },
-    };
-    if (name === "mandatoNews" && data.action === "publicationPage") {
-      await pending;
-      destinations.splice(destinations.indexOf(destination), 1);
-      return { error: { status: "PERMISSION_DENIED", message: "Acesso revogado." } };
-    }
-    return news(name, data);
-  });
-  await operator.login("/diretorio-liderancas");
-  const target = page.getByRole("link", { name: "Notícias e Falas", exact: true }).first();
-  await target.hover();
-  try {
-    await expect.poll(() => operator.calls.filter(call => call.name === "mandatoNews" && call.data.action === "publicationPage")).toHaveLength(1);
-    await target.click();
-    await expect(page).toHaveURL(/\/comunicacao$/);
-  } finally { release(); }
-  await expect(page.getByText("Acesso indisponível").first()).toBeVisible();
-  await expect(page.getByText("Publicação de teste · Dr. Fernando Máximo")).toHaveCount(0);
-  await expect.poll(() => operator.calls.filter(call => call.data.action === "getNavigationContext").length).toBeGreaterThan(1);
-});
-
-test("benchmark da navegação para Diretório e Notícias", async ({ browser, baseURL }) => {
-  test.skip(!process.env.BENCH_POLITICAL_NAVIGATION, "Medição optativa em build local de produção.");
-  test.setTimeout(120_000);
-  const delayMs = 400;
-  const samples: { mode: string; directoryMs: number; newsMs: number }[] = [];
-  for (const mode of ["cold", "prefetch"]) {
-    const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 850 } });
-    try {
-      await page.addInitScript(saveData => {
-        Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData, effectiveType: "4g" } });
-      }, mode === "cold");
-      const reply = service();
-      const p = await persona(page, [read, "politica.liderancas.read", "orcamento.emendas.read"],
-        [destination, "political.leaders", "budget.dashboard"], false, async (name, data) => {
-          if (name === "mandatoPolitical" && data.action === "listLeaders") {
-            await new Promise(resolve => setTimeout(resolve, delayMs));
-            return { result: { version: 1, nextAfterId: null, scanned: 1, total: null, filterScope: "SCAN_WINDOW",
-              items: [{ id: "lider-medicao", name: "Liderança sintética medida", active: true, revision: 1,
-                officeDeclared: "councillor", partyDeclared: "TESTE", uf: "SP", municipalityCodeDeclared: "3550308",
-                municipalityNameDeclared: "São Paulo", provenance: "CABINET_DECLARATION", updatedAt: null }] } };
-          }
-          if (name === "mandatoNews" && ["publicationPage", "state"].includes(data.action)) {
-            await new Promise(resolve => setTimeout(resolve, delayMs));
-            if (data.action === "publicationPage") return { result: { nextCursor: null, events: [{
-              id: "b".repeat(64), title: "Publicação sintética medida", source: "camara", publishedAt: "2026-12-10",
-              url: "https://www.camara.leg.br/", read: false,
-            }] } };
-          }
-          return reply(name, data);
-        });
-      await p.login("/dashboard");
-      await expect(page.getByRole("heading", { name: "Etapa financeira por emenda" })).toBeVisible();
-      async function measure(trigger: import("@playwright/test").Locator, content: string, actions: string[]) {
-        const count = (action: string) => p.calls.filter(call => call.data.action === action).length;
-        for (const action of actions) expect(count(action)).toBe(0);
-        await trigger.hover();
-        await page.waitForTimeout(800);
-        for (const action of actions) expect(count(action)).toBe(mode === "prefetch" ? 1 : 0);
-        await trigger.evaluate((element, expected) => {
-          type TimingWindow = Window & { politicalTiming?: number };
-          const timing = window as TimingWindow;
-          timing.politicalTiming = undefined;
-          element.addEventListener("click", () => {
-            const start = performance.now();
-            function check() {
-              if (document.body.innerText.includes(expected)) {
-                requestAnimationFrame(() => { timing.politicalTiming = performance.now() - start; });
-              } else requestAnimationFrame(check);
-            }
-            requestAnimationFrame(check);
-          }, { once: true, capture: true });
-        }, content);
-        await trigger.click();
-        await expect(page.getByText(content, { exact: true })).toBeVisible();
-        await page.waitForFunction(() => typeof (window as Window & { politicalTiming?: number }).politicalTiming === "number", null, { timeout: 10_000 });
-        const elapsed = Math.round(await page.evaluate(() => (window as Window & { politicalTiming?: number }).politicalTiming!));
-        for (const action of actions) expect(count(action)).toBe(1);
-        return elapsed;
-      }
-      const directoryMs = await measure(page.getByRole("navigation", { name: "Macroáreas" }).getByRole("link", { name: "Atuação Política", exact: true }),
-        "Liderança sintética medida", ["listLeaders"]);
-      const newsMs = await measure(page.getByRole("link", { name: "Notícias e Falas", exact: true }).first(),
-        "Publicação sintética medida", ["publicationPage", "state"]);
-      samples.push({ mode, directoryMs, newsMs });
-    } finally {
-      await page.close();
-    }
-  }
-  console.log("BENCH_POLITICAL_NAVIGATION", JSON.stringify({ delayMs, samples }));
-});

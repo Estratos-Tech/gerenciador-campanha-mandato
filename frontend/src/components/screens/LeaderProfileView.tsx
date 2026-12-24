@@ -1,41 +1,30 @@
 "use client";
 
-import { attendanceHistoryQuery, attendanceLabels } from "@/lib/backend/political-reception";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowDown, Wallet, History, ArrowLeft, Camera, Download, Trash2, Link2, NotebookPen, PencilLine } from "lucide-react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, CalendarDays, ClipboardList, Handshake, History, ImageIcon, Newspaper, NotebookPen } from "lucide-react";
 import { useMandato } from "@/components/MandatoProvider";
 import { LeaderCreationReceipt } from "@/components/screens/LeaderRegistrationView";
-import { sourceName } from "@/lib/amendment-consultation";
-import { LeaderProposalCardActions } from "./LeaderProposalCardActions";
-import { brl, LeaderContacts, LeaderGallery, LeaderPhoto, preparePhoto, useRelationship } from "./LeaderRelationship";
-import { LeaderProposalPicker } from "./LeaderProposalPicker";
+import { LeaderAmendmentsDetail } from "@/components/screens/LeaderAmendmentsDetail";
 import { AvatarInitials, GlassPanel } from "@/components/ui/SpatialPrimitives";
-import { SpatialPagination } from "@/components/ui/SpatialPagination";
 import { generateOperationId, normalizeCallableError } from "@/lib/backend/callables";
-import { directoryError, leaderProfileQuery, leadershipRead, offices } from "@/lib/backend/political-directory";
+import { directoryError, getLeader, offices, type LeaderProfile } from "@/lib/backend/political-directory";
 import { leadershipWrite } from "@/lib/backend/leader-registration";
 import {
-  leaderEntriesQuery, readProfileVersions, submitProfileOperation,
+  readLeaderContacts, readProfileEntries, readProfileVersions, submitProfileOperation,
   type ProfileEntry, type ProfileOperation, type ProfileRequest, type ProfileTab, type RecordTab,
 } from "@/lib/backend/leader-profile";
 import { LeaderProfileEditor, demandLabels, profileButton, profileControl, profileMuted, profilePrimary, visitLabels, type EditorKind } from "./LeaderProfileEditor";
 
 const tabs = [
-  ["notes", "Feed / Linha do Tempo"],
-  ["proposals", "Propostas Orçamentárias"],
-  ["photos", "Fotos Junto"],
-  ["events", "Eventos & Compromissos"],
+  ["notes", "Notas", NotebookPen], ["visits", "Visitas", CalendarDays], ["demands", "Demandas", ClipboardList],
+  ["events", "Eventos", Handshake], ["amendments", "Emendas", Newspaper],
+  ["history", "Histórico", History], ["photos", "Fotos", ImageIcon],
 ] as const;
-type VisibleTab = typeof tabs[number][0];
-const panel = "flex min-w-0 flex-col gap-3 rounded-lg bg-light-surface dark:bg-dark-surface p-gutter-md shadow-soft-premium atomic-border";
-const action = "inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-label-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary disabled:opacity-50 hover:enabled:opacity-90";
-const chip = "inline-flex items-center gap-1 rounded bg-light-surface-variant dark:bg-dark-surface-variant px-2.5 py-1 text-label-sm disabled:opacity-60 hover:enabled:underline";
-const pagination = "atomic-border rounded-lg bg-light-surface px-gutter-md py-3 shadow-soft-premium dark:bg-dark-surface";
-const singular = { notes: "Anotação", visits: "Visita", demands: "Demanda", events: "Evento", amendments: "Emenda", proposals: "Proposta" };
-const editors = { notes: "note", visits: "visit", demands: "demand", events: "event", amendments: "unlink", proposals: "unlink" } as const;
+const labels = Object.fromEntries(tabs.map(([id, label]) => [id, label])) as Record<ProfileTab, string>;
+const singular = { notes: "Anotação", visits: "Visita", demands: "Demanda", events: "Evento", amendments: "Emenda" };
+const editors = { notes: "note", visits: "visit", demands: "demand", events: "event", amendments: "amendment" } as const;
+const addLabels = { notes: "Nova anotação", visits: "Registrar visita", demands: "Abrir demanda", events: "Vincular evento", amendments: "Vincular emenda" };
 const statuses: Record<string, string> = { ...visitLabels, ...demandLabels };
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const dateLabel = (value: string | null | undefined) => {
@@ -77,15 +66,8 @@ function ReadNotice({ error, retry, profile = false }: { error?: unknown; retry:
 function entryName(entry: ProfileEntry, tab: RecordTab) {
   return entry.fields?.subject ?? entry.target?.title ?? (
     entry.targetState === "unavailable" ? `${singular[tab]} · Alvo indisponível`
-      : entry.targetState === "unlinked" ? tab === "proposals" ? "Proposta indisponível" : `${singular[tab]} · Vínculo removido` : singular[tab]
+      : entry.targetState === "unlinked" ? `${singular[tab]} · Vínculo removido` : singular[tab]
   );
-}
-
-function ProposalUnlinkedBadge({entry}: {entry: ProfileEntry}) {
-  if (entry.kind !== "proposal" || entry.active !== false) return null;
-  return <span className="inline-flex w-fit items-center gap-1 rounded-full bg-light-tertiary-container px-2 py-0.5 text-label-sm font-semibold text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">
-    Desvinculada
-  </span>;
 }
 
 function HistoryVersions({ leaderId, tab, entry }: { leaderId: string; tab: Exclude<RecordTab, "notes">; entry: ProfileEntry }) {
@@ -118,60 +100,6 @@ function HistoryVersions({ leaderId, tab, entry }: { leaderId: string; tab: Excl
   </div>;
 }
 
-type EditEntry = (kind:EditorKind, entry:ProfileEntry)=>void;
-
-function NoteActions({entry, onEdit}:{entry:ProfileEntry;onEdit:EditEntry}) {
-  return <div className="flex flex-wrap items-center gap-2">
-    <button type="button" className={chip} onClick={()=>onEdit("note",entry)}><PencilLine size={15}/>Editar</button>
-    <button type="button" className="inline-flex items-center gap-1 rounded bg-light-error-container/70 px-2.5 py-1.5 text-label-sm text-light-on-error-container dark:bg-dark-error-container/60 dark:text-dark-on-error-container" onClick={()=>onEdit("removeNote",entry)}><Trash2 size={15}/>Remover anotação</button>
-  </div>;
-}
-
-function ProposalCard({ leaderId, entry, canEdit, onEdit }: {
-  leaderId: string; entry: ProfileEntry; canEdit: boolean; onEdit: EditEntry;
-}) {
-  const [opened, setOpened] = useState(false);
-  const proposal = entry.target?.proposal;
-  const date = dateLabel(entry.updatedAt ?? entry.createdAt);
-  const title = proposal ? "Proposta Orçamentária " + proposal.number : entryName(entry, "proposals");
-  const versions = <button type="button" className={chip + " px-3 py-1.5"} aria-expanded={opened}
-    onClick={() => setOpened(!opened)}><History size={16}/>{opened ? "Ocultar versões" : "Ver versões"}</button>;
-  const unlink = canEdit && entry.active ? () => onEdit("unlink", entry) : undefined;
-  return <article className={panel} aria-label={title}>
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className={"grid size-9 shrink-0 place-items-center rounded " + (entry.active
-          ? "bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container"
-          : "bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container")}>
-          <Wallet size={20}/>
-        </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="min-w-0 break-words text-label-lg">{title}</h3>
-            <ProposalUnlinkedBadge entry={entry}/>
-          </div>
-          <p className={profileMuted + " text-label-sm"}>Declaração do gabinete · Revisão {entry.revision}
-            {proposal && " • Fonte: " + sourceName(proposal.source)}</p>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 font-mono text-mono-sm tabular-nums">
-        {date && <span className={profileMuted + " rounded bg-light-surface-variant px-2 py-0.5 dark:bg-dark-surface-variant"}>{date}</span>}
-        {entry.amounts?.registered != null && <span className="font-semibold text-light-primary dark:text-dark-primary">{brl.format(entry.amounts.registered)}</span>}
-      </div>
-    </div>
-    {proposal ? <>
-      {(proposal.object || proposal.beneficiary) && <p className={profileMuted + " break-words text-body-sm"}>
-        {[proposal.object, proposal.beneficiary && "Proponente: " + proposal.beneficiary].filter(Boolean).join(" • ")}
-      </p>}
-      <LeaderProposalCardActions proposal={proposal} unlink={unlink} versions={versions}/>
-    </> : <>
-      <p className={profileMuted + " text-body-sm"}>Os detalhes da proposta estão indisponíveis. O histórico do vínculo permanece acessível.</p>
-      <div className="flex gap-2">{versions}{unlink && <button className={chip} onClick={unlink}>Desvincular</button>}</div>
-    </>}
-    {opened && <HistoryVersions leaderId={leaderId} tab="proposals" entry={entry}/>}
-  </article>;
-}
-
 function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
   leaderId: string; tab: RecordTab; active: boolean; history: boolean; canEdit: boolean;
   onEdit: (kind: EditorKind, entry: ProfileEntry) => void;
@@ -179,13 +107,12 @@ function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [opened, setOpened] = useState<string>();
   const cursor = cursors.at(-1) ?? null;
-  const query = useQuery(leaderEntriesQuery(leaderId, tab, cursor, active));
-  const value = query.isError ? { error: query.error } : query.data ? { data: query.data } : undefined;
-  const retry = () => void query.refetch();
+  const load = useCallback(() => readProfileEntries(leaderId, tab, cursor, active), [leaderId, tab, cursor, active]);
+  const { value, retry } = useRead(load);
   if (!value || "error" in value) return <ReadNotice error={value && "error" in value ? value.error : undefined} retry={retry} />;
   return <div className="grid gap-3">
     {value.data.items.length === 0 && <GlassPanel className="p-gutter-md"><p className={profileMuted}>Nenhum registro neste recorte.</p></GlassPanel>}
-    {value.data.items.map(entry => tab === "proposals" ? <ProposalCard key={entry.id} leaderId={leaderId} entry={entry} canEdit={canEdit} onEdit={onEdit}/> : <article key={entry.id} className="min-w-0" aria-label={entryName(entry, tab)}>
+    {value.data.items.map(entry => <article key={entry.id} className="min-w-0" aria-label={entryName(entry, tab)}>
       <GlassPanel className="grid min-w-0 gap-2 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -200,12 +127,9 @@ function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
       </div>
       {entry.targetState === "unavailable" && <p className={profileMuted}>Os detalhes do alvo estão indisponíveis. As versões autorizadas do vínculo permanecem no histórico.</p>}
       {(entry.createdAt || entry.fields?.date || entry.fields?.dueOn || entry.target?.startsAt) && <p className={`text-body-sm ${profileMuted}`}>
-        {dateLabel(entry.updatedAt ?? entry.createdAt ?? entry.fields?.date ?? entry.fields?.dueOn ?? entry.target?.startsAt)}
+        {dateLabel(entry.fields?.date ?? entry.fields?.dueOn ?? entry.target?.startsAt ?? entry.createdAt)}
       </p>}
       {(entry.body || entry.fields?.body) && <p className="whitespace-pre-wrap break-words text-body-sm">{entry.body ?? entry.fields?.body}</p>}
-      {entry.hasPhoto && <LeaderPhoto leaderId={leaderId} noteId={entry.id}/>}
-      {canEdit && tab === "notes" && <NoteActions entry={entry} onEdit={onEdit}/>}
-      {entry.fields?.date && <p className="text-body-sm">Data da visita · {dateLabel(entry.fields.date)}</p>}
       {entry.fields?.resolution && <p className="whitespace-pre-wrap break-words text-body-sm">Resolução · {entry.fields.resolution}</p>}
       {tab !== "notes" && <>
         <button type="button" className={`${profileButton} justify-self-start`} aria-expanded={opened === entry.id}
@@ -214,109 +138,23 @@ function EntryList({ leaderId, tab, active, history, canEdit, onEdit }: {
       </>}
       </GlassPanel>
     </article>)}
-    <SpatialPagination className={pagination}
-      label="Páginas do perfil da liderança"
-      page={cursors.length}
-      onPageChange={nextPage => {
-        setOpened(undefined);
-        if (nextPage < cursors.length) setCursors(old => old.slice(0, -1));
-        else if (value.data.next !== null) setCursors(old => [...old, value.data.next]);
-      }}
-      previousDisabled={cursors.length <= 1}
-      nextDisabled={value.data.next === null}
-      previousLabel="Página anterior"
-      nextLabel="Próxima página"
-    />
+    <div className="flex flex-wrap gap-2">
+      {cursors.length > 1 && <button type="button" className={profileButton} onClick={() => { setOpened(undefined); setCursors(old => old.slice(0, -1)); }}>Página anterior</button>}
+      {value.data.next !== null && <button type="button" className={profileButton} onClick={() => { setOpened(undefined); setCursors(old => [...old, value.data.next]); }}>Próxima página</button>}
+    </div>
   </div>;
 }
 
-function Timeline({ leaderId, events, amendments, canEdit, onEdit }: { leaderId: string; events: boolean; amendments: boolean; canEdit:boolean; onEdit:EditEntry }) {
-  type FeedSource = RecordTab | "unlinkedProposals";
-  const [pages,setPages] = useState<Partial<Record<FeedSource,string>>[]>([{}]);
-  const cursor = pages.at(-1)!;
-  const sources: FeedSource[] = ["notes", "visits", "demands"];
-  if (events) sources.push("events");
-  if (amendments) sources.push("proposals", "unlinkedProposals");
-  // Each active filter has its own Firestore cursor, even when both render as proposals.
-  const tabFor = (source: FeedSource): RecordTab => source === "unlinkedProposals" ? "proposals" : source;
-  const results = useQueries({ queries: sources.map(source =>
-    leaderEntriesQuery(leaderId, tabFor(source), cursor[source] ?? null, source !== "unlinkedProposals")) });
-  const merged = results.flatMap((result, index) => result.isError ? [] : (result.data?.items ?? []).map(entry => ({
-    entry, source: sources[index], kind: tabFor(sources[index]),
-    date: entry.updatedAt ?? entry.createdAt ?? entry.fields?.date ?? entry.target?.startsAt,
-  }))).sort((a, b) => (Date.parse(b.date ?? "") || 0) - (Date.parse(a.date ?? "") || 0));
-  const rows = merged.slice(0,3);
-  const next = {...cursor};
-  for (const {source,entry} of rows) next[source] = entry.id;
-  const hasMore = merged.length > rows.length || results.some(result => result.data?.next);
-  return <>
-    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-label-sm">
-      <span className={profileMuted + " font-semibold uppercase"}>Linha do Tempo • <span className="hidden sm:inline">Ordenada por data </span>decrescente</span>
-      <span className="inline-flex items-center gap-1 text-light-primary dark:text-dark-primary"><ArrowDown size={15}/>Mais recentes<span className="hidden sm:inline"> primeiro</span></span>
-    </div>
-    {results.map((result, i) => result.isError && <div key={sources[i]} className="text-body-sm">
-      {sources[i] === "unlinkedProposals" ? "Propostas desvinculadas" : singular[tabFor(sources[i])]}<ReadNotice error={result.error} retry={() => void result.refetch()} />
-    </div>)}
-    {results.some(result => result.isPending) && <p role="status">Carregando…</p>}
-    {results.every(result => result.isSuccess) && !rows.length && <p className={panel}>Nenhum registro neste recorte.</p>}
-    {rows.map(({ entry, kind, date }) => kind === "proposals" ? <ProposalCard key={kind + ":" + entry.id} leaderId={leaderId} entry={entry} canEdit={canEdit} onEdit={onEdit}/> : <article className={panel} key={kind + ":" + entry.id}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container"><NotebookPen size={18}/></span>
-        <div className="min-w-0">
-          <h3 className="break-words text-label-lg">{entryName(entry, kind)}</h3>
-          <p className={profileMuted + " text-label-sm"}>{[dateLabel(date) ?? "Data indisponível", singular[kind], "Declaração do gabinete", entry.fields && statuses[entry.fields.status]].filter(Boolean).join(" • ")}</p>
-        </div>
-      </div>
-      </div>
-      <p className={profileMuted + " whitespace-pre-wrap break-words text-body-sm"}>{entry.body ?? entry.fields?.body ?? (kind === "events" ? "O vínculo com um evento não comprova presença." : "O vínculo não comprova execução financeira.")}</p>
-      {entry.hasPhoto && <LeaderPhoto leaderId={leaderId} noteId={entry.id}/>}
-      {kind === "notes" && canEdit && <NoteActions entry={entry} onEdit={onEdit}/>}
-    </article>)}
-    <SpatialPagination className={pagination} label="Páginas do Feed" page={pages.length} nextDisabled={!hasMore || results.some(r=>r.isPending)}
-      onPageChange={page=>setPages(page<pages.length ? pages.slice(0,-1) : [...pages,next])}/>
-  </>;
-}
-
-function ReceptionHistory({leaderId}:{leaderId:string}) {
-  const [cursors,setCursors]=useState<(string|null)[]>([null]);
-  const query=useQuery(attendanceHistoryQuery(leaderId,cursors.at(-1) ?? null));
-  const next=query.data?.nextAfterId;
-  return <section className={panel} aria-label="Histórico da recepção">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-headline text-title-md">Histórico da recepção</h2>
-      <span className="rounded-full px-2 py-0.5 bg-light-primary-container dark:bg-dark-primary-container text-label-sm">Permissão ativa</span>
-    </div>
-    {query.isError ? <p role="alert">Histórico indisponível. <button onClick={()=>void query.refetch()}>Tentar novamente</button></p>
-      : query.isPending ? <p role="status">Carregando histórico…</p>
-      : !query.data.items.length ? <p className="text-body-sm">Nenhuma movimentação nesta página.</p>
-      : query.data.items.map(item=><article key={item.id} className="p-3 rounded bg-light-surface-variant/50 dark:bg-dark-surface-variant/50 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="text-label-sm">{item.fromState==="withdrawn"&&item.toState==="waiting"?"Reinserção":attendanceLabels[item.toState]}</strong>
-          <time dateTime={item.createdAt} className="font-mono text-mono-sm tabular-nums">{dateLabel(item.createdAt)}</time>
-        </div>
-        {item.reason&&<p className="break-words text-body-sm">{item.reason}</p>}
-      </article>)}
-    {(next||cursors.length>1)&&<SpatialPagination label="Histórico da recepção" page={cursors.length} pending={query.isFetching} nextDisabled={!next||query.isError}
-      onPageChange={n=>setCursors(n<cursors.length?cursors.slice(0,-1):next?[...cursors,next]:cursors)}/>}
-  </section>;
-}
-
 export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
-  const client = useQueryClient();
   const router = useRouter();
-  const { leaderDirectoryReturn, leaderRegistration, hasPermission, sessionRevoked, markSessionRevoked } = useMandato();
-  const [tab, setTab] = useState<VisibleTab>("notes");
-  const [feedKind, setFeedKind] = useState<RecordTab | "all">("all");
-  const [picking, setPicking] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => { setSlot(document.getElementById("leader-context")); }, []);
+  const { leaderDirectoryReturn, leaderRegistration, hasPermission } = useMandato();
+  const [tab, setTab] = useState<ProfileTab>("notes");
+  const [historyTab, setHistoryTab] = useState<RecordTab>("notes");
   const [active, setActive] = useState(true);
-  const [photo,setPhoto] = useState("");
-  const [preparing,setPreparing] = useState(false);
-  const [photoError,setPhotoError] = useState("");
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [loaded, setLoaded] = useState<LeaderProfile>();
+  const [contacts, setContacts] = useState<Awaited<ReturnType<typeof readLeaderContacts>>>();
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactError, setContactError] = useState(false);
   const [editor, setEditor] = useState<{ kind: EditorKind; entry?: ProfileEntry }>();
   const [pending, setPending] = useState<ProfileOperation>();
   const [issue, setIssue] = useState("");
@@ -325,31 +163,37 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
   const [epoch, setEpoch] = useState(0);
   const alive = useRef(false);
   const running = useRef(false);
-
-  const options = leaderProfileQuery(leaderId);
-  const allowed = !sessionRevoked && hasPermission(leadershipRead);
-  const profile = useQuery({ ...options, enabled: allowed });
-  const leader = allowed && !profile.isError ? profile.data : undefined;
-  const retry = () => void profile.refetch();
-  useQuery({ ...leaderEntriesQuery(leaderId, "notes", null, true), enabled: allowed && tab === "notes" });
-  useEffect(() => {
-    if (profile.error && ["permission-denied", "unauthenticated"].includes(normalizeCallableError(profile.error).code)) {
-      markSessionRevoked();
-    }
-  }, [profile.error, markSessionRevoked]);
+  const contactRun = useRef(0);
+  const load = useCallback(() => getLeader(leaderId), [leaderId]);
+  const { value, retry } = useRead(load);
+  const leader = loaded ?? (value && "data" in value ? value.data : null);
   const receipt = leaderRegistration.current.receipt;
   const canWrite = hasPermission(leadershipWrite);
   const events = hasPermission("politica.eventos.read");
   const amendments = hasPermission("orcamento.emendas.read");
-  const canSee = (section: RecordTab) => section === "events" ? events : section === "proposals" ? amendments : true;
+  const canSee = (section: RecordTab) => section === "events" ? events : section === "amendments" ? amendments : true;
 
   useEffect(() => {
     alive.current = true;
     window.scrollTo({ top: 0, behavior: "instant" });
-    return () => { alive.current = false; };
+    return () => { alive.current = false; contactRun.current++; };
   }, [leaderId]);
 
-  const relationship = useRelationship(leaderId, !!leader, amendments, events);
+  async function toggleContacts() {
+    if (!canWrite || !leader?.contactsAvailable || contactBusy) return;
+    setContactError(false);
+    if (contacts) { setContacts(undefined); return; }
+    const request = ++contactRun.current;
+    setContactBusy(true);
+    try {
+      const data = await readLeaderContacts(leaderId);
+      if (contactRun.current === request) setContacts(data);
+    } catch {
+      if (contactRun.current === request) setContactError(true);
+    } finally {
+      if (contactRun.current === request) setContactBusy(false);
+    }
+  }
 
   async function send(request?: ProfileRequest, mode: "send" | "inspect" | "repeat" = "send") {
     if (running.current || !leader || !canWrite) return;
@@ -369,26 +213,19 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     setRepeat(false);
     try {
       const confirmed = await submitProfileOperation(operation, mode === "inspect");
-      if (confirmed) {
-        void client.invalidateQueries({ queryKey: ["leader-directory"] });
-        await client.cancelQueries({ queryKey: ["leader-profile", leaderId] });
-        void client.invalidateQueries({ queryKey: ["leader-profile", leaderId], refetchType: "none" });
-      }
       if (!alive.current) return;
       if (!confirmed) {
         setRepeat(true);
         setIssue("O recibo ainda não está disponível. Consulte novamente ou reenvie a mesma alteração.");
         return;
       }
-      if (operation.action.action === "linkProposals") setPicking(false);
-      if (operation.action.action === "addLeaderNote") { setDraft(""); setPhoto(""); setPhotoError(""); }
       setPending(undefined);
       setEditor(undefined);
       setEpoch(n => n + 1);
-      client.setQueryData(options.queryKey, { ...leader, revision: operation.action.expectedRevision + 1 });
-      void client.invalidateQueries({ queryKey: ["leader-profile", leaderId, "entries"] });
+      setLoaded({ ...leader, revision: operation.action.expectedRevision + 1 });
       try {
-        await client.fetchQuery({ ...options, staleTime: 0 });
+        const updated = await getLeader(leaderId);
+        if (alive.current) setLoaded(updated);
       } catch {
         if (alive.current) setIssue("A gravação foi confirmada. Atualize a página para recarregar o perfil.");
       }
@@ -401,12 +238,11 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
       } else if (failure.code === "aborted") {
         setIssue("O perfil foi atualizado por outra operação. Confira os dados antes de salvar novamente.");
         try {
-          await client.fetchQuery({ ...options, staleTime: 0 });
-          void client.invalidateQueries({ queryKey: ["leader-profile", leaderId, "entries"] });
-          if (alive.current) setEpoch(n => n + 1);
+          const updated = await getLeader(leaderId);
+          if (alive.current) { setLoaded(updated); setEpoch(n => n + 1); }
         } catch { if (alive.current) setIssue("Não foi possível atualizar a revisão. O rascunho continua aberto."); }
       } else {
-        setIssue(failure.code === "already-exists" ? "Uma das propostas já está vinculada. Revise a seleção. Nenhum vínculo novo foi salvo." : failure.code === "permission-denied" ? "Você não tem permissão para esta alteração."
+        setIssue(failure.code === "permission-denied" ? "Você não tem permissão para esta alteração."
           : failure.code === "not-found" ? "A referência está indisponível no seu escopo."
           : "A alteração foi recusada. Confira os campos e a disponibilidade do serviço.");
       }
@@ -416,13 +252,8 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     }
   }
 
-  function prefetchTab(next: ProfileTab) {
-    if (!allowed || !leader || next === "history" || next === "photos" || !canSee(next)) return;
-    void client.prefetchQuery(leaderEntriesQuery(leaderId, next, null, true));
-  }
-
   function selectTab(next: ProfileTab) {
-    if (tabs.some(([key]) => key === next)) setTab(next as VisibleTab);
+    setTab(next);
     setActive(true);
   }
 
@@ -437,146 +268,101 @@ export function PerfilLiderancaView({ leaderId }: { leaderId: string }) {
     document.getElementById(`ap03-tab-${tabs[next][0]}`)?.focus();
   }
 
-  const section = tab === "photos" ? "notes" : tab === "notes" && feedKind !== "all" ? feedKind : tab;
-  const locked = preparing || busy || Boolean(pending) || Boolean(editor);
+  const section = tab === "history" ? historyTab : tab;
   const startEditor = (kind: EditorKind, entry?: ProfileEntry) => {
     if (!pending && !busy) { setIssue(""); setEditor({ kind, entry }); }
   };
-  const picker = picking && amendments && canWrite && leader?.active && <LeaderProposalPicker leaderId={leaderId}
-    disabled={locked} cancel={() => { setPicking(false); setIssue(""); }}
-    save={items => void send({ callable: "mandatoPoliticalRelations", action: {
-      action: "linkProposals", proposals: items.map(({ id, amendment }) => ({ id, amendment })),
-    } })} />;
-  const proposalButton = amendments && canWrite && <button type="button" aria-expanded={picking} aria-controls="leader-proposals"
-    className={chip} disabled={locked || !leader?.active} onClick={() => setPicking(value => !value)}><Link2 size={18}/>Vincular propostas</button>;
-  const notice = issue && <GlassPanel className="grid gap-2 p-4">
+  return <div className="flex min-w-0 flex-col gap-gutter-lg">
+    <button type="button" className={`${profileButton} self-start`} onClick={() => {
+      if (leaderDirectoryReturn.current?.leaderId === leaderId) router.back();
+      else router.push("/diretorio-liderancas");
+    }}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao diretório</button>
+    {receipt?.resourceId === leaderId && canWrite && <LeaderCreationReceipt receipt={receipt} />}
+    {!leader ? <ReadNotice error={value && "error" in value ? value.error : undefined} retry={retry} profile /> : <>
+      <GlassPanel className="grid gap-4 p-gutter-md">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <AvatarInitials name={leader.name} size="lg" />
+            <div className="min-w-0">
+              <p className={`text-label-sm ${profileMuted}`}>Perfil da liderança · {leader.active ? "Ativa" : "Inativa"}</p>
+              <h1 className="break-words font-headline text-headline-lg">{leader.name}</h1>
+              <p className={`text-body-sm ${profileMuted}`}>Declaração do gabinete · Revisão {leader.revision}</p>
+            </div>
+          </div>
+          {canWrite && <div className="flex flex-wrap gap-2">
+            {leader.contactsAvailable && <button type="button" className={profileButton} disabled={contactBusy} onClick={() => void toggleContacts()}>
+              {contacts ? "Ocultar contatos" : contactBusy ? "Consultando…" : "Consultar contatos"}
+            </button>}
+            <button type="button" className={profilePrimary} disabled={busy || Boolean(pending)} onClick={() => startEditor("identity")}>Editar dados</button>
+          </div>}
+        </div>
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ["Cargo declarado", leader.officeDeclared ? offices[leader.officeDeclared] : "Não informado"],
+            ["Partido declarado", leader.partyDeclared ?? "Não informado"],
+            ["Localidade declarada", [leader.municipalityNameDeclared, leader.uf].filter(Boolean).join(" / ") || "Não informada"],
+            ["Código IBGE", leader.municipalityCodeDeclared ?? "Não informado"],
+          ].map(([label, content]) => <div key={label} className="min-w-0"><dt className={`text-label-sm ${profileMuted}`}>{label}</dt><dd className="break-words text-body-sm">{content}</dd></div>)}
+        </dl>
+        {canWrite && contactError && <p role="alert">Não foi possível consultar os contatos.</p>}
+        {canWrite && contacts && <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg atomic-border p-3" aria-label="Contatos declarados">
+          <p className="break-all text-body-sm">Telefone · {contacts.phone ?? "Não informado"}</p>
+          <p className="break-all text-body-sm">E-mail · {contacts.email ?? "Não informado"}</p>
+        </div>}
+      </GlassPanel>
+
+      {issue && <GlassPanel className="grid gap-2 p-4">
         <p role="alert">{issue}</p>
         {pending && <div className="flex flex-wrap gap-2">
           <button type="button" className={profilePrimary} disabled={busy} onClick={() => void send(undefined, "inspect")}>Consultar recibo</button>
           {repeat && <button type="button" className={profileButton} disabled={busy} onClick={() => void send(undefined, "repeat")}>Reenviar a mesma alteração</button>}
         </div>}
-      </GlassPanel>;
-  return <div className="flex min-w-0 flex-col gap-2 sm:gap-gutter-md">
-    {slot && createPortal(<>
-      <nav className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5" aria-label="Histórico de navegação">
-        <button type="button" aria-label="Voltar ao Diretório" className="inline-flex shrink-0 items-center gap-1 text-label-sm text-light-primary dark:text-dark-primary hover:underline" onClick={() => {
-          if (leaderDirectoryReturn.current?.leaderId === leaderId) router.back();
-          else router.push("/diretorio-liderancas");
-        }}><ArrowLeft size={18} /><span className="hidden sm:inline">Voltar ao Diretório</span></button>
-        <span aria-hidden="true" className="hidden sm:inline">•</span><span className="shrink-0 text-label-sm sm:text-label-lg">Atuação Política</span>
-        <span aria-hidden="true">•</span><span className={profileMuted + " truncate text-label-sm sm:text-body-sm"}>{leader?.name ?? "Perfil da Liderança"}</span>
-      </nav>
-      <button type="button" className={action + " shadow-soft-btn"} disabled title="Exportação ainda indisponível"><Download size={16}/><span className="hidden sm:inline">Exportar Dossiê</span> PDF</button>
-    </>, slot)}
-    {receipt?.resourceId === leaderId && canWrite && <LeaderCreationReceipt receipt={receipt} />}
-    {!leader ? <ReadNotice error={profile.error ?? undefined} retry={retry} profile /> : <>
-      {process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.startsWith("demo-") && <span className="w-fit rounded-full bg-light-tertiary-container px-2.5 py-0.5 text-label-sm text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">TEST • Dados sintéticos</span>}
-      <section className={panel + " max-sm:p-3.5 sm:gap-gutter-md"}>
-        <div className="flex flex-col items-start gap-3">
-          <div className="flex min-w-0 max-w-full items-start gap-3 sm:gap-4 max-sm:[&>:first-child]:size-11 max-sm:gap-2.5">
-            <AvatarInitials name={leader.name} size="xl" />
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="break-words font-headline text-title-md max-sm:leading-[1.25] sm:text-headline-lg">{leader.name}</h1>
-                <span className="rounded-full bg-light-secondary-container px-2.5 py-0.5 text-label-sm text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container">Vínculo declarado · {leader.active ? "Ativo" : "Inativo"}</span>
-                {leader.intakeReviewRequired && <span className="rounded-full px-2.5 py-0.5 text-label-sm bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container">Captação retirada · Revisão necessária</span>}
-              </div>
-              <p className={profileMuted + " text-body-md break-words"}>{[leader.officeDeclared && offices[leader.officeDeclared], leader.partyDeclared, [leader.municipalityNameDeclared, leader.uf].filter(Boolean).join(" / "), "Organização indisponível"].filter(Boolean).join(" • ")}</p>
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className={chip}>Temas indisponíveis</span>
-                {canWrite && <button type="button" className={chip} disabled={locked} onClick={() => startEditor("identity")}>Editar dados</button>}
-                <span className={profileMuted + " text-mono-sm font-mono"}>{leader.municipalityCodeDeclared && "IBGE " + leader.municipalityCodeDeclared + " · "}Rev. {leader.revision}</span>
-              </div>
-              {canWrite && leader.contactsAvailable && <LeaderContacts leaderId={leader.id}/>}
-            </div>
-          </div>
-          {canWrite && <button type="button" className={action + " justify-center py-2 shadow-soft-btn max-sm:w-full"} disabled={locked || !leader.active} onClick={() => startEditor("visit")}><PencilLine size={18}/>Registrar Atendimento</button>}
-        </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-light-outline-variant pt-2 sm:gap-3 sm:pt-3 dark:border-dark-outline-variant md:grid-cols-4" aria-label="Métricas do perfil">
-          {relationship.metrics.map(([label,value],index) => <div key={label} className="flex min-w-0 flex-col rounded bg-light-surface-variant/50 p-2.5 sm:p-3 dark:bg-dark-surface-variant/50">
-            <span className={profileMuted + " text-label-sm uppercase max-sm:text-[10px] max-sm:leading-tight"}>{label}</span>
-            <span className={"break-words font-headline text-headline-md tabular-nums max-sm:text-[15px] max-sm:leading-tight " + (!index?"text-light-primary dark:text-dark-primary":index===3?"text-light-on-tertiary-container dark:text-dark-on-tertiary-container":"")}>{value}</span>
-            {!index && relationship.count != null && <span className={profileMuted + " text-label-sm"}>{relationship.count} {relationship.count===1?"proposta vinculada":"propostas vinculadas"}</span>}
-          </div>)}
-        </div>
-        <div role="tablist" aria-label="Abas do perfil" className="flex min-w-0 gap-1.5 overflow-x-auto pt-2 sm:flex-wrap">
-          {tabs.map(([key, label], index) => <button type="button" role="tab" key={key} id={`ap03-tab-${key}`}
-            aria-selected={tab === key} aria-controls="ap03-panel" tabIndex={tab === key ? 0 : -1}
-            className={`whitespace-nowrap rounded max-sm:rounded-full px-3.5 py-1.5 text-label-sm focus-visible:outline-2 ${tab === key
-              ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container" : `bg-light-surface-variant dark:bg-dark-surface-variant ${profileMuted}`}`}
-            onClick={() => selectTab(key)} onKeyDown={event => navigateTabs(event, index)} onMouseEnter={() => prefetchTab(key)} onFocus={() => prefetchTab(key)}>{label}{relationship.counts[key] != null && ` (${relationship.counts[key]})`}</button>)}
-        </div>
-      </section>
-
-      {!editor && notice}
+      </GlassPanel>}
       {editor && canWrite && <LeaderProfileEditor key={`${editor.kind}:${editor.entry?.id ?? "new"}`} leader={leader} kind={editor.kind}
-        entry={editor.entry} notice={notice} busy={busy} locked={Boolean(pending)} cancel={() => { setEditor(undefined); setIssue(""); }} submit={request => void send(request)} />}
+        entry={editor.entry} busy={busy} locked={Boolean(pending)} cancel={() => { setEditor(undefined); setIssue(""); }} submit={request => void send(request)} />}
 
-      <section id="ap03-panel" role="tabpanel" aria-labelledby={`ap03-tab-${tab}`} className="grid min-w-0 grid-cols-1 items-start gap-2 sm:gap-gutter-md lg:grid-cols-12">
-        <div className={tab === "notes" ? "flex min-w-0 flex-col gap-2 sm:gap-gutter-md lg:col-span-8" : "grid min-w-0 gap-gutter-md lg:col-span-12"}>
-          {canWrite && <input hidden ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Arquivo da foto" onChange={async event=>{
-                  const file=event.target.files?.[0]; event.target.value="";
-                  if (!file) return;
-                  selectTab("notes"); setFeedKind("all");
-                  setPreparing(true); setPhotoError(""); setPhoto("");
-                  try { setPhoto(await preparePhoto(file)); }
-                  catch (error) { setPhotoError(error instanceof Error && !(error instanceof DOMException) ? error.message : "Foto inválida."); }
-                  finally {setPreparing(false);}
-                }}/>}
-          {tab === "notes" && canWrite && <form className={panel} onSubmit={event => {
-            event.preventDefault();
-            if (!locked && leader.active && (draft.trim() || photo)) void send({ callable: "mandatoPolitical", action: { action: "addLeaderNote", body: draft.trim(), ...(photo ? {photo} : {}) } });
-          }}>
-            <textarea aria-label="Atualização de relacionamento" rows={2} required={!photo} maxLength={5000} disabled={locked || !leader.active}
-              placeholder={`Registrar atualização de relacionamento, reunião ou proposta orçamentária com ${leader.name}...`}
-              value={draft} onChange={event => setDraft(event.target.value)}
-              className="w-full rounded border border-light-outline-variant bg-light-surface-variant/60 px-3 py-2 text-body-sm focus:border-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-variant dark:focus:border-dark-primary" />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={locked || !leader.active} className={chip} onClick={()=>fileInput.current?.click()}><Camera size={18}/>{preparing?"Preparando…":"Anexar foto"}</button>
-                {proposalButton}
-              </div>
-              <button type="submit" className={action+" max-sm:w-full max-sm:justify-center"} disabled={locked || !leader.active || (!draft.trim() && !photo)}>Publicar no Histórico</button>
-            </div>
-            {photoError && <p role="alert">{photoError}</p>}
-            {photo && <div className="flex items-center gap-3"><img alt="Prévia da foto" className="size-24 rounded object-cover" src={"data:image/jpeg;base64,"+photo}/><button type="button" className={chip} disabled={locked} onClick={()=>setPhoto("")}>Retirar foto</button></div>}
-          </form>}
-          {(tab === "notes" || tab === "proposals") && picker}
-          {tab === "photos" ? <>
-            {canWrite && <button type="button" className={chip+" justify-self-start"} disabled={locked || !leader.active} onClick={()=>fileInput.current?.click()}><Camera size={18}/>Anexar foto</button>}
-            <LeaderGallery key={epoch} leaderId={leaderId}/>
-          </> : tab === "notes" && feedKind === "all" ?
-            <Timeline key={epoch} leaderId={leader.id} events={events} amendments={amendments} canEdit={canWrite && !locked} onEdit={startEditor} /> :
-            canSee(section) ? <>
-              {(section === "events" || section === "proposals") && <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button className={chip} aria-pressed={active} onClick={() => setActive(true)}>Vínculos ativos</button>
-                  <button className={chip} aria-pressed={!active} onClick={() => setActive(false)}>Desvinculados</button>
-                  {section === "proposals" ? proposalButton : canWrite && <button className={action} disabled={locked || !leader.active} onClick={() => startEditor("event")}>Vincular evento</button>}
-                </div>
-                <p className={profileMuted + " text-body-sm"}>{section === "events" ? "O vínculo com um evento não comprova presença." : "O vínculo é uma declaração do gabinete e não comprova execução financeira."}</p>
-              </>}
-              <EntryList key={`${section}:${active}:${epoch}`} leaderId={leader.id} tab={section} active={active}
-                history={(section === "proposals" || section === "events") && !active} canEdit={canWrite && !locked} onEdit={startEditor} />
-            </> : <p className={panel}>Seu perfil não tem permissão para consultar {section === "proposals" ? "propostas" : "eventos"}.</p>}
+      <GlassPanel className="p-2">
+        <div role="tablist" aria-label="Seções do perfil" className="flex flex-wrap gap-1">
+          {tabs.map(([key, label, Icon], index) => <button type="button" role="tab" key={key} id={`ap03-tab-${key}`}
+            aria-selected={tab === key} aria-controls="ap03-panel" tabIndex={tab === key ? 0 : -1}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-label-sm focus-visible:outline-2 ${tab === key
+              ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container" : profileMuted}`}
+            onClick={() => selectTab(key)} onKeyDown={event => navigateTabs(event, index)}><Icon size={16} aria-hidden="true" />{label}</button>)}
         </div>
-        {tab === "notes" && <aside className="contents lg:col-span-4 lg:grid lg:min-w-0 lg:gap-gutter-md">
-          <div className={panel + " max-lg:order-first max-sm:p-3.5"}>
-            <h2 className="font-headline text-title-md">Resumo de Relacionamento</h2>
-            <dl className="grid gap-1.5 text-body-sm sm:gap-2">
-              {relationship.summary.map(([label,value],index) => <div key={label} className="flex items-center justify-between gap-2">
-                <dt className={profileMuted}>{label}</dt><dd className={"text-right font-medium tabular-nums " + (index===1?"text-light-secondary dark:text-dark-secondary":"")}>{value}</dd>
-              </div>)}
-            </dl>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Tipo de registro" className={profileControl} value={feedKind} onChange={event => setFeedKind(event.target.value as typeof feedKind)}>
-              <option value="all">Todos os registros</option><option value="notes">Notas</option><option value="visits">Visitas</option><option value="demands">Demandas</option>
-            </select>
-            {canWrite && <button type="button" className={chip} disabled={locked || !leader.active} onClick={() => startEditor("demand")}>Abrir demanda</button>}
-          </div>
-          {hasPermission("politica.recepcao.history.read") && !sessionRevoked && <ReceptionHistory key={leader.id} leaderId={leader.id}/>}
-        </aside>}
+      </GlassPanel>
+      <section id="ap03-panel" role="tabpanel" aria-labelledby={`ap03-tab-${tab}`} className="grid min-w-0 gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-headline text-title-md">{labels[tab]}</h2>
+          {tab !== "photos" && tab !== "history" && canWrite && canSee(tab) &&
+            <button type="button" className={profilePrimary} disabled={busy || Boolean(pending) || !leader.active}
+              onClick={() => startEditor(editors[tab])}>{addLabels[tab]}</button>}
+        </div>
+        {tab === "photos" ? <GlassPanel className="p-gutter-md">
+          <p>Acervo da liderança em integração.</p><p className={profileMuted}>A consulta depende de um contrato para vincular fotos autorizadas ao perfil.</p>
+        </GlassPanel> : <>
+          {tab === "history" && <>
+            <GlassPanel className="grid gap-3 p-4">
+              <label className="grid max-w-sm gap-1 text-label-sm" htmlFor="ap03-history-kind">Categoria do histórico
+                <select id="ap03-history-kind" className={profileControl} value={historyTab} onChange={event => { setHistoryTab(event.target.value as RecordTab); setActive(true); }}>
+                  {tabs.filter(([key]) => key !== "history" && key !== "photos").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+              <p className={`text-body-sm ${profileMuted}`}>Retiradas e recolocações da recepção aguardam a integração do histórico de atendimento.</p>
+            </GlassPanel>
+            {canSee(historyTab) && (historyTab === "events" || historyTab === "amendments") &&
+              <div role="group" aria-label="Situação do vínculo" className="flex flex-wrap gap-2">
+                <button type="button" className={profileButton} aria-pressed={active} onClick={() => setActive(true)}>Vínculos ativos</button>
+                <button type="button" className={profileButton} aria-pressed={!active} onClick={() => setActive(false)}>Desvinculados</button>
+              </div>}
+          </>}
+          {section === "amendments" && canSee(section) && <p className={profileMuted}>O vínculo é uma declaração do gabinete e não comprova execução financeira.</p>}
+          {section === "events" && canSee(section) && <p className={profileMuted}>O vínculo com um evento não comprova presença.</p>}
+          {section !== "photos" && (canSee(section)
+            ? <EntryList key={`${tab}:${section}:${active}:${epoch}`} leaderId={leader.id} tab={section} active={active}
+                history={tab === "history"} canEdit={canWrite} onEdit={startEditor} />
+            : <GlassPanel className="p-gutter-md"><p>Seu perfil não tem permissão para consultar {labels[section].toLowerCase()}.</p></GlassPanel>)}
+          {tab === "amendments" && amendments && <LeaderAmendmentsDetail leaderId={leader.id} />}
+        </>}
       </section>
     </>}
   </div>;

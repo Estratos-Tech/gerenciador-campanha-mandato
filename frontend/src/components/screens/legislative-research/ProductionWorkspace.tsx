@@ -11,22 +11,20 @@ import type { LegislativeHouse, LegislativeProposition, LegislativeSearchResult 
 import { requestResearch } from './research-api';
 import styles from './production.module.css';
 import { TrackingDialog } from './TrackingDialog';
-import { useTrackingPrefetch } from './use-tracking-prefetch';
 
 type Target = { house: LegislativeHouse; id: string };
 const keyOf = (item: Target) => `${item.house}:${item.id}`;
 
 export function ProductionWorkspace({ tenantId }: { tenantId: string }) {
   const params = useSearchParams();
-  const prefetch = useTrackingPrefetch();
   const linkedHouse = params.get('house');
   const linkedId = params.get('id');
   const initialTarget: Target | null = (linkedHouse === 'camara' || linkedHouse === 'senado') && /^[1-9]\d{0,17}$/.test(linkedId || '') ? { house: linkedHouse, id: linkedId! } : null;
   const [tab, setTab] = useState<'general' | 'own'>('general');
   const [house, setHouse] = useState<LegislativeHouse>(initialTarget?.house || 'camara');
-  const [type, setType] = useState(() => params.get('type') || 'PL');
-  const [number, setNumber] = useState(() => params.get('number') || '');
-  const [year, setYear] = useState(() => params.get('year') || String(new Date().getFullYear()));
+  const [type, setType] = useState('PL');
+  const [number, setNumber] = useState('');
+  const [year, setYear] = useState(String(new Date().getFullYear()));
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<LegislativeProposition[]>([]);
   const [report, setReport] = useState<LegislativeSearchResult | null>(null);
@@ -100,7 +98,7 @@ export function ProductionWorkspace({ tenantId }: { tenantId: string }) {
           {busy === 'search' && <p role="status" className={styles.notice}>Consultando o catálogo oficial…</p>}
           {report && <p className={styles.coverage}>{report.capturedAt && !Number.isNaN(Date.parse(report.capturedAt)) ? `Consulta em ${new Date(report.capturedAt).toLocaleString('pt-BR')}. ` : 'Consulta realizada. '}{report.warnings.join(' ')}</p>}
           {!rows.length && busy !== 'search' && <div className={styles.empty}><h2>Consulte proposições oficiais</h2><p>Use os filtros acima ou abra um interesse salvo para conferir a tramitação.</p></div>}
-          <ol className={styles.cards}>{rows.slice((currentPage - 1) * 10, currentPage * 10).map(row => <li key={keyOf(row)}><button type="button" aria-pressed={selected?.house === row.house && selected.id === row.id} onClick={() => inspect({ house: row.house, id: row.id })} onMouseEnter={() => prefetch.prepare({ house: row.house, id: row.id })} onMouseLeave={prefetch.cancel} onFocus={() => prefetch.prepare({ house: row.house, id: row.id })} onBlur={prefetch.cancel}><span className={styles.cardTop}><span className={styles.mono}>{row.title || `ID ${row.id}`}</span><span>{row.house === 'camara' ? 'Câmara' : 'Senado'}</span></span><strong>{row.summary || 'Ementa não informada pela fonte.'}</strong><span className={styles.cardBottom}><span>Situação: {row.status || 'Não informada'}</span><span>{row.organ || 'Órgão não informado'}</span></span></button></li>)}</ol>
+          <ol className={styles.cards}>{rows.slice((currentPage - 1) * 10, currentPage * 10).map(row => <li key={keyOf(row)}><button type="button" aria-pressed={selected?.house === row.house && selected.id === row.id} onClick={() => inspect({ house: row.house, id: row.id })}><span className={styles.cardTop}><span className={styles.mono}>{row.title || `ID ${row.id}`}</span><span>{row.house === 'camara' ? 'Câmara' : 'Senado'}</span></span><strong>{row.summary || 'Ementa não informada pela fonte.'}</strong><span className={styles.cardBottom}><span>Situação: {row.status || 'Não informada'}</span><span>{row.organ || 'Órgão não informado'}</span></span></button></li>)}</ol>
           {!!rows.length && <div className={styles.pagination}><Pagination page={currentPage} pages={pages} total={rows.length} label="Páginas de proposições carregadas" onChange={setPage} />{report?.nextPage && rows.length < 2000 && <button type="button" disabled={!!busy} onClick={() => void search(report.nextPage)} className={styles.more}>Recuperar mais</button>}</div>}
         </section>
         {selected && <TrackingDialog key={keyOf(selected)} target={selected} onClose={() => setSelected(null)} />}

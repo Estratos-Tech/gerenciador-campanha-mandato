@@ -1,5 +1,4 @@
 export const permissionPages: readonly [string, string][] = [
-  ["umbrella.", "Gestão do Gabinete · Guarda-Chuva"],
   ["gabinete.perfis.", "Gestão do Gabinete · Perfis e permissões"],
   ["gabinete.equipe.", "Gestão do Gabinete · Equipe"],
   ["gabinete.integracoes.", "Gestão do Gabinete · Integrações"],

@@ -1,8 +1,8 @@
-# Implementação do design system
+# Design system do Figma
 
-O projeto original Stitch é a autoridade visual conforme o [ADR 070](adr/ADR-070-stitch-fonte-visual.md) e o [fluxo obrigatório](../DESIGN.md). Os componentes em `frontend/src/design-system/` são a implementação compartilhada existente. Os nós Figma abaixo registram sua origem histórica. Novas mudanças visuais seguem a exportação do Stitch, preservando contratos e consumidores.
+O padrão visual do frontend é a seleção do arquivo Figma `VkIXasUUXn8HDv3IRuLXcT`, implementada em `frontend/src/design-system/`. Ela substitui definições visuais independentes por tokens e componentes compartilhados. O layout raiz carrega esse padrão em todas as páginas; estilos de domínio continuam responsáveis pela composição e por destaques semânticos específicos.
 
-## Mapeamento histórico da implementação
+## Fontes canônicas
 
 | Nó | Família | Implementação |
 | --- | --- | --- |
@@ -14,11 +14,9 @@ O projeto original Stitch é a autoridade visual conforme o [ADR 070](adr/ADR-07
 
 `components.css` implementa as variantes e os estados. `SpatialPrimitives.tsx` continua sendo uma camada de compatibilidade: os painéis e badges existentes usam os novos componentes, e cards com cursor usam o mesmo material e os mesmos tokens. Novas interfaces devem importar de `@/design-system`, sem copiar estilos do protótipo.
 
-As composições de formulário em `components/ui/FormControls.tsx` reutilizam os mesmos tokens e o `DropdownPanel` compartilhado: `SpatialFilterBar` fornece o card temático de filtros, `SpatialSelectField` fornece o dropdown customizado, `SpatialMultiSelect` fornece busca, seleção múltipla e chips removíveis, e `SpatialCheckboxGroup` fornece grupos de permissões/filtros com estados selecionado e desabilitado. Esses componentes preservam os elementos nativos de checkbox dentro de uma apresentação Spatial e não alteram contratos de dados ou autorização.
-
 ## Fidelidade e semântica
 
-A implementação herdada utiliza a paleta a seguir; sua correspondência com o Stitch deve ser verificada conforme DESIGN.md: azul executivo `#0A2A72`, esmeralda `#047857`, âmbar `#F59E0B`, erro `#DC2626`, canvas `#EDF3F8` e superfície `#FFFFFF` com transparência conforme o material. Alguns rótulos hexadecimais do quadro de fundamentos divergem dos seus preenchimentos, inclusive contêineres primário/secundário; esses textos demonstrativos não substituem as cores efetivas do design.
+Os preenchimentos reais e a hierarquia dos componentes selecionados determinam a paleta: azul executivo `#0A2A72`, esmeralda `#047857`, âmbar `#F59E0B`, erro `#DC2626`, canvas `#EDF3F8` e superfície `#FFFFFF` com transparência conforme o material. Alguns rótulos hexadecimais do quadro de fundamentos divergem dos seus preenchimentos, inclusive contêineres primário/secundário; esses textos demonstrativos não substituem as cores efetivas do design.
 
 Plus Jakarta Sans é usada nos cabeçalhos, Inter nos controles e dados, e Source Code Pro nos identificadores. Raios são 6, 10, 14 e 18 px, com 22 px no shell. Painéis usam vidro a 75%, sobreposições a 85%, blur de 24 px e elevação em três camadas. Movimento usa `cubic-bezier(0.16,1,0.3,1)`, com 120 ms em estados, 200 ms em menus e 280 ms em superfícies. A preferência por movimento reduzido desativa as animações não essenciais.
 
@@ -29,8 +27,6 @@ Plus Jakarta Sans é usada nos cabeçalhos, Inter nos controles e dados, e Sourc
 `SpatialButton` oferece variantes primária, secundária, outline, ghost e destrutiva, tamanhos normal, pequeno e ícone, além de carregamento/desabilitado. Botões de ícone exigem nome acessível no consumidor. `SpatialField` associa rótulo, ajuda e erro ao controle por ID; os campos preservam atributos nativos, validação e callbacks existentes. Valores monetários podem usar prefixo/sufixo e numerais tabulares, sem interpretar códigos ou substituir quantias ausentes por zero.
 
 Checkbox, switch, rádio e slider usam elementos nativos. Seleção de arquivo valida o tamanho configurado e retorna o arquivo ao consumidor; não afirma upload concluído. O assistente invoca o callback fornecido; não inclui transporte nem respostas fabricadas. Telemetria diferencia fonte consultada, parcial, indisponível e não consultada, sem inventar latência.
-
-Selects compartilhados devem usar `SpatialSelectField` em vez do menu nativo quando a tela exigir a apresentação Spatial; o menu é renderizado em sobreposição temática, com foco, Escape e restauração de foco tratados pelo `DropdownPanel`. Multiselects devem usar `SpatialMultiSelect`, que filtra por texto normalizado, mantém a seleção controlada e expõe cada item também como chip removível. `SpatialCheckboxGroup` deve ser usado quando a seleção múltipla precisar de opções visíveis fora de um dropdown.
 
 O shell usa `--mp-page-max-width` e `--mp-page-gutter`, largura que considera bordas e margens automáticas simétricas. O padrão vale para a navegação compartilhada, incluindo Pesquisa Legislativa. Estilos específicos de uma tela não devem deslocar ou ultrapassar esse limite.
 

@@ -61,58 +61,8 @@ const submit = (token) => ({
   name: "Pessoa sintética",
   phone: "5500000000000",
   email: "fixture@example.test",
-  category: "leadership",
   consentVersion: "intake_v1",
   consents: { service: true, whatsapp: false, email: false },
-});
-test('Aceite de liderança, atribuição e contagem por link e assessor', async () => {
-  const f = await setup();
-  const second = await f.call({...f.command, operationId: randomUUID()});
-  const q = {...submit(f.link.token), consentVersion: 'intake_v2', details: {officeDeclared: 'community', partyDeclared: 'PSD', uf: 'RO', municipalityCodeDeclared: '1100205', municipalityNameDeclared: 'Porto Velho'}};
-  const submitted = await f.publicCall(q);
-  const voter = {...submit(second.token), category: 'voter', phone: '5500000000001', email: 'voter@example.test'};
-  await f.publicCall(voter);
-  const list = await f.call({action: 'listCaptures', linkId: f.link.linkId});
-  assert.deepEqual(list.items.map(x => x.id), [q.submissionId]);
-  assert.equal((await f.call({action: 'getCapture', captureId: q.submissionId})).details.uf, 'RO');
-  const command = {action: 'acceptCapture', captureId: q.submissionId, operationId: randomUUID()};
-  const [a,b] = await Promise.all([f.call(command), f.call(command)]);
-  assert.deepEqual(a,b);
-  const source = await db.doc(`sources/${a.leaderId}`).get();
-  assert.equal(source.get('tenantId'), f.tenant);
-  const profile = db.doc(`mandatoPolitical/${f.tenant}/leaderProfiles/${a.leaderId}`);
-  assert.deepEqual((await profile.get()).get('intakeOrigin'), {captureId: q.submissionId, linkId: f.link.linkId, issuerUid: f.uid});
-  assert.equal((await f.call({action:'listCaptures', category:'leadership', pendingOnly:true})).items.length, 0);
-  await assert.rejects(f.call({action:'acceptCapture', captureId:voter.submissionId, operationId:randomUUID()}), {code:'failed-precondition'});
-  const counts = (await f.call({action:'listLinks'})).items.find(x => x.linkId === f.link.linkId);
-  assert.deepEqual([counts.received, counts.accepted, counts.withdrawn], [1,1,0]);
-  const metrics = (await f.call({action:'listAdvisorMetrics'})).items.find(x => x.issuerUid === f.uid);
-  assert.deepEqual([metrics.received, metrics.accepted, metrics.withdrawn], [2,1,0]);
-  await f.publicCall({action:'withdraw', token:submitted.managementToken});
-  assert.equal((await profile.get()).get('intakeReviewRequired'), true);
-  assert.equal((await f.capture(q.submissionId).get()).get('details'), null);
-  const withdrawn = await f.call({action:'getLink', linkId:f.link.linkId});
-  assert.deepEqual([withdrawn.received, withdrawn.accepted, withdrawn.withdrawn], [1,1,1]);
-  const other = await setup();
-  await assert.rejects(other.call(command), {code:'not-found'});
-  assert.equal((await other.call({action:'listAdvisorMetrics'})).items.some(x => x.issuerUid === f.uid), false);
-});
-test('Aceite completa dados de captura legada e paginação por link mantém o recorte', async () => {
-  const f = await setup();
-  const q = submit(f.link.token);
-  await f.publicCall(q);
-  const batch = db.batch();
-  const {Timestamp} = require('firebase-admin/firestore');
-  for (let i = 0; i < 20; i++) batch.create(f.capture(randomUUID()), {schemaVersion:1, tenantId:f.tenant, issuerUid:f.uid, rootLeaderId:null, linkId:f.link.linkId, name:'Captura sintética', category:'voter', state:'received', createdAt:Timestamp.now()});
-  await batch.commit();
-  const first = await f.call({action:'listCaptures', linkId:f.link.linkId});
-  assert.equal(first.items.length,20);
-  const second = await f.call({action:'listCaptures', linkId:f.link.linkId, afterId:first.nextAfterId});
-  assert.equal(second.items.length,1);
-  assert.equal(new Set([...first.items,...second.items].map(x=>x.id)).size,21);
-  const result = await f.call({action:'acceptCapture', captureId:q.submissionId, operationId:randomUUID(), details:{officeDeclared:'community',uf:'RO',municipalityNameDeclared:'Porto Velho',municipalityCodeDeclared:'1100205'}});
-  assert.equal((await db.doc(`mandatoPolitical/${f.tenant}/leaderProfiles/${result.leaderId}`).get()).get('officeDeclared'),'community');
-  assert.equal((await f.call({action:'getLink',linkId:f.link.linkId})).received,21);
 });
 test("C07 QR opaco resolve origem e concilia concorrência sem gravar token ou alterar cadastros legados", async () => {
   const f = await setup(),
@@ -140,7 +90,6 @@ test("C07 QR opaco resolve origem e concilia concorrência sem gravar token ou a
   assert.equal(list.items[0].phone, undefined);
   assert.equal(list.items[0].email, undefined);
   assert.equal(list.items[0].source, "ADVISOR_CAPABILITY");
-  assert.equal(list.items[0].category, "leadership");
   const full = await f.call({ action: "getCapture", captureId: q.submissionId });
   assert.equal(full.phone, q.phone);
   const receipts = await db
@@ -150,17 +99,6 @@ test("C07 QR opaco resolve origem e concilia concorrência sem gravar token ou a
   assert.deepEqual((await db.doc(`users/${f.uid}`).get()).data(), before);
   assert.equal((await db.collection("people").where("tenantId", "==", f.tenant).get()).size, 0);
   assert.equal((await db.collection("sources").where("tenantId", "==", f.tenant).get()).size, 0);
-});
-test("C07 classifica captura existente de forma idempotente e mantém a fronteira sem criar liderança", async () => {
-  const f = await setup(), q = submit(f.link.token), first = await f.publicCall(q);
-  const operationId = randomUUID();
-  const classified = await f.call({ action: "classifyCapture", captureId: q.submissionId, operationId, category: "voter" });
-  assert.equal(classified.category, "voter");
-  assert.deepEqual(await f.call({ action: "classifyCapture", captureId: q.submissionId, operationId, category: "voter" }), classified);
-  assert.equal((await f.call({ action: "listCaptures" })).items[0].category, "voter");
-  assert.equal((await f.call({ action: "getCapture", captureId: q.submissionId })).category, "voter");
-  assert.equal((await db.collection("sources").where("tenantId", "==", f.tenant).get()).size, 0);
-  assert.equal(typeof first.managementToken, "string");
 });
 test("C07 captação recusa origem, privilégios, dados não previstos e consentimento incompleto", async () => {
   const f = await setup(),
@@ -172,7 +110,6 @@ test("C07 captação recusa origem, privilégios, dados não previstos e consent
     { role: "admin" },
     { body: "texto livre" },
     { cpf: "sintético" },
-    { category: "other" },
     { consents: { service: true } },
     { consents: { service: true, whatsapp: false, email: false, photos: true } },
     { consents: { service: false, whatsapp: false, email: false } },
@@ -254,7 +191,7 @@ test("C07 revogação do link, troca de tenant/raiz e grant perdido bloqueiam no
 test("C07 limites cumulativos, paginação e rotação conservam conciliação e não duplicam captação", async () => {
   const f = await setup(),
     a = submit(f.link.token),
-    b = { ...submit(f.link.token), phone: "5500000000001", email: "other@example.test" };
+    b = submit(f.link.token);
   await f.publicCall(a);
   await f.publicCall(b);
   const first = await f.call({ action: "listCaptures", limit: 1 }),
@@ -342,26 +279,4 @@ test("C07 revoga canal isolado sem cancelar atendimento e o retry não restaura 
     await assert.rejects(handleMandatoIntake(db, undefined, { ...command, purposes }), {
       code: "invalid-argument",
     });
-});
-
-test("C07 bloqueia contatos repetidos entre links e categorias, inclusive concorrentes", async () => {
-  const f = await setup(),
-    otherLink = await f.call({ ...f.command, operationId: randomUUID() }),
-    first = submit(f.link.token),
-    second = { ...submit(otherLink.token), phone: `+${first.phone}`, email: null, category: "voter" };
-  const results = await Promise.allSettled([f.publicCall(first), f.publicCall(second)]);
-  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
-  assert.equal(results.find((r) => r.status === "rejected").reason.code, "already-exists");
-  const winner = results[0].status === "fulfilled" ? first : second;
-  const receipt = await f.publicCall(winner);
-  assert.equal((await f.call({ action: "listCaptures" })).items.length, 1);
-  await assert.rejects(f.publicCall({ ...submit(otherLink.token), phone: `+${first.phone}`, email: null }), { code: "already-exists" });
-  await f.publicCall({ action: "withdraw", token: receipt.managementToken });
-  const newCapture = submit(otherLink.token);
-  const newReceipt = await f.publicCall(newCapture);
-  await assert.rejects(f.publicCall({ ...submit(f.link.token), phone: null, email: newCapture.email.toUpperCase(), category: "voter" }), { code: "already-exists" });
-  assert.equal((await f.publicCall(newCapture)).managementToken, newReceipt.managementToken);
-  assert.equal((await f.call({ action: "listCaptures" })).items.filter((r) => r.state === "received").length, 1);
-  const foreign = await setup();
-  assert.equal((await foreign.publicCall(submit(foreign.link.token))).status, "received");
 });

@@ -48,19 +48,3 @@ Ligar mandatoIntake.createLink, getPublicForm, submit, listCaptures, revokeLink 
 ## Referências de implementação
 
 [Comparação visual](../atuacao-politica-stitch.md) · [Integração e permissões](../atuacao-politica-backend.md) · [Contrato C07](../mandato-prime-political-contract.md)
-
-## Implementação AP04 · revisão local 21/12/2026
-
-O cliente usa `mandatoIntake` para emissão com vencimento explícito (até sete dias), listagem paginada e recuperação de links já emitidos (`listLinks/getLink`), revogação, consulta paginada de capturas, formulário público, submissão e gestão posterior dos consentimentos. A capacidade associa a captura ao gabinete e emissor no servidor. Não cria `sources` nem liderança. Nome e canais são autodeclarados; inscrição e envio de mensagem não são inferidos.
-
-O formulário de liderança inclui cargo, partido, UF, município e código IBGE. Cada link exibe contagens históricas de recebidos, aceitos e retirados; a seleção delimita as capturas paginadas e filtros. O painel de comparação por assessor mostra agregados do gabinete. O botão Concluir cadastro abre a revisão e o aceite protegido; capturas legadas podem ter seus campos faltantes completados. A operação cria o perfil e registra origem e responsável conforme o [contrato C07](../mandato-prime-political-contract.md#captação-por-credencial-do-assessor-rf-06).
-
-A entrada aceita `politica.liderancas.read` ou `politica.liderancas.write`: somente leitura consulta capturas; somente escrita lista, recupera, emite e revoga links sem consultar capturas. Novos cadastros escolhem entre Liderança e Eleitor; o assessor pode corrigir a categoria, e cadastros de liderança permanecem como pendentes até cadastro manual no Diretório. Os dados usam o cache isolado por conta, gabinete e permissões do `ScopedQueryProvider`. Após recarga, o primeiro link ativo da página é recuperado pelo serviço; o QR só reaparece após nova confirmação explícita. Selecionar outro link também exige confirmação. Se o token estiver indisponível após rotação da chave, cópia e QR ficam bloqueados e a revogação continua disponível.
-
-A repetição após resultado incerto conserva `operationId` ou `submissionId` e o payload original. Consentimentos opcionais começam desmarcados; retirada e revogação usam a capacidade de gestão devolvida ao participante. Nenhum token ou dado pessoal é salvo em localStorage, logs ou documentação.
-
-Referências originais exportadas antes da transposição: projeto `8312957410390299811`, nós `node_9461380250753218194` (assessor), `node_15702460603383741399` (público mobile) e `node_13748198583793925046` (inscrição pública histórica). As variantes operacionais corrigem os textos históricos sobre WhatsApp e QR de entrada para refletir a finalidade de atendimento.
-
-Verificação de backend: `functions/test/mandato-intake.integration.cjs` executado em emulador Firestore do projeto demo. Teste V2 específico em `functions/test/mandato-intake-v2.integration.cjs` protege emissão, origem, revogação, retirada e ausência de criação de liderança.
-
-A recuperação reutiliza as variantes originais do projeto `8312957410390299811`: assessor desktop `node_8375278117418186670` e móvel `node_15078177065394629276`, versionadas em `docs/references/stitch/ap04-assessor/`. `frontend/e2e/ap456-operacional.spec.ts` cobre recarga e nova confirmação, paginação, falha recuperável, token indisponível e separação de permissões. Essa revisão não executou testes nem nova comparação visual; as divergências registradas na auditoria local de 21/12/2026 permanecem pendentes de revalidação.

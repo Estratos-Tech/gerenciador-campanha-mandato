@@ -2,14 +2,12 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMandato } from "@/components/MandatoProvider";
 import { BackendCallableError, callCallable, generateOperationId } from "@/lib/backend/callables";
 import { GlassPanel, Modal } from "@/components/ui/SpatialPrimitives";
 import { MyResultOverview } from "./MyResultOverview";
 import type { MyResultInstagram } from "./MyResultSocial";
-import { useInitialRead } from "@/components/useInitialRead";
-import { myResultOverviewKey, myResultOverviewOptions, myResultTerritoryKey, myResultTerritoryOptions, politicalAccessDenied } from "@/lib/political-query-options";
 
 type Binding = { year: number; office: number; uf: string; number: string; sequence: string };
 type Candidate = {
@@ -71,8 +69,8 @@ const states = "ac al ap am ba ce df es go ma mt ms mg ms pa pb pr pe pi rj rn r
 const fieldClass =
   "w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-3 py-2 text-body-sm";
 const queryRoot = ["my-result"] as const;
-const overviewKey = myResultOverviewKey;
-const territoryKey = myResultTerritoryKey;
+const overviewKey = [...queryRoot, "overview"] as const;
+const territoryKey = [...queryRoot, "territory"] as const;
 
 function setElectionFilters(year: number | undefined, turn: number) {
   const url = new URL(window.location.href);
@@ -81,6 +79,13 @@ function setElectionFilters(year: number | undefined, turn: number) {
   if (turn === 1) url.searchParams.delete("turno");
   else url.searchParams.set("turno", String(turn));
   if (url.href !== window.location.href) window.history.pushState(null, "", url);
+}
+
+function accessDenied(error: unknown) {
+  return error instanceof BackendCallableError && (
+    ["permission-denied", "unauthenticated"].includes(error.code) ||
+    ["ACTION_FORBIDDEN", "AUTH_REQUIRED", "TENANT_UNAVAILABLE", "POLICY_UNAVAILABLE"].includes(error.reason ?? "")
+  );
 }
 
 export function MyResultPanel() {
@@ -110,14 +115,30 @@ export function MyResultPanel() {
   const [uncertain, setUncertain] = useState(false);
   const canManage = hasPermission("politica.resultados.meu.manage");
 
-  const overviewQuery = useInitialRead(myResultOverviewOptions(year, turn));
-  const overviewDenied = politicalAccessDenied(overviewQuery.error);
-  const binding = overviewDenied ? undefined : overviewQuery.data?.binding;
-  const territoryQuery = useInitialRead({
-    ...myResultTerritoryOptions(binding, overviewQuery.data?.revision, turn),
-    enabled: Boolean(binding && overviewQuery.data?.state === "linked"),
+  const overviewQuery = useQuery({
+    queryKey: [...overviewKey, year ?? "latest", turn],
+    queryFn: () => callCallable<Record<string, unknown>, Overview>("mandatoMyResult", {
+      version: 1,
+      action: "get",
+      turn,
+      ...(year === undefined ? {} : { year }),
+    }),
   });
-  const denied = overviewDenied || politicalAccessDenied(territoryQuery.error);
+  const overviewDenied = accessDenied(overviewQuery.error);
+  const binding = overviewDenied ? undefined : overviewQuery.data?.binding;
+  const territoryQuery = useQuery({
+    queryKey: [...territoryKey, binding, overviewQuery.data?.revision, turn],
+    enabled: Boolean(binding && overviewQuery.data?.state === "linked"),
+    queryFn: async () => {
+      const response = await callCallable<Record<string, unknown>, { territory: Territory }>(
+        "mandatoMyResult",
+        { version: 1, action: "territory", turn, year: binding?.year },
+      );
+      if (!response.territory) throw new Error("Distribuição territorial indisponível.");
+      return response.territory;
+    },
+  });
+  const denied = overviewDenied || accessDenied(territoryQuery.error);
   useEffect(() => {
     if (denied) markSessionRevoked("ACTION_FORBIDDEN");
   }, [denied, markSessionRevoked]);

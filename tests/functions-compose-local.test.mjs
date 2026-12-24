@@ -18,7 +18,7 @@ test('invalid backend mount fails before credential acquisition',async()=>{
 test('Compose failure cleans the private credential and does not pass inherited CLI tokens',async()=>{
  let cleaned=0;
  await assert.rejects(()=>launchCompose({FIREBASE_TOKEN:''},{config,frontendConfig:{},isFile:()=>true,prepareIdentity:async()=>({path:'/tmp/fixture-private/credential.json',cleanup:()=>{cleaned++;}}),spawn:(command,args,options)=>{
-  assert.equal(command,'docker');assert.equal(args.includes('--abort-on-container-exit'),false);
+  assert.equal(command,'docker');assert.ok(args.includes('--abort-on-container-exit'));
   assert.equal(Object.hasOwn(options.env,'FIREBASE_TOKEN'),false);
   assert.equal(options.env.FUNCTIONS_LOCAL_CREDENTIAL_DIR,'/tmp/fixture-private');
   assert.equal(options.env.FUNCTIONS_LOCAL_ENV_FILE,config.FUNCTIONS_LOCAL_ENV_FILE);
